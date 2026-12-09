@@ -1,0 +1,266 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createMoltbookReadClient, MOLTBOOK_READ_CAPABILITIES, MoltbookReadError } from '../../src/platform/moltbook-read-client.js';
+
+function response(data, { status = 200, headers = {} } = {}) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: { get: name => headers[name.toLowerCase()] ?? null },
+    text: async () => typeof data === 'string' ? data : JSON.stringify(data)
+  };
+}
+
+function fakeFetch(queue) {
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url: new URL(url), options });
+    const next = queue.shift();
+    if (next instanceof Error) throw next;
+    return next;
+  };
+  return { fetchImpl, calls };
+}
+
+test('all Moltbook requests are GET-only, pinned to www and use the bearer key', async () => {
+  const fake = fakeFetch([response({ success: true, agent: { name: 'Rusty' } }), response({ success: true, data: { notifications: [] } })]);
+  const client = createMoltbookReadClient({ apiKey: 'secret-test-key', fetchImpl: fake.fetchImpl });
+  await client.getOwnProfile();
+  await client.getNotifications();
+  assert.equal(fake.calls[0].url.origin, 'https://www.moltbook.com');
+  assert.equal(fake.calls[1].url.pathname, '/api/v1/notifications');
+  assert.equal(fake.calls[0].options.method, 'GET');
+  assert.equal(fake.calls[0].options.redirect, 'manual');
+  assert.equal(fake.calls[0].options.headers.Authorization, 'Bearer secret-test-key');
+  assert.equal(fake.calls[0].options.headers.Accept, 'application/json');
+});
+
+test('rendered public profile read uses the pinned visitor page and never sends the API key', async () => {
+  const html = '<html><body><h1>u/rustybollocks</h1><button>Posts<span>(20)</span></button></body></html>';
+  const fake = fakeFetch([{
+    ok: true, status: 200, url: 'https://www.moltbook.com/u/rustybollocks',
+    headers: { get: name => name.toLowerCase() === 'content-type' ? 'text/html; charset=utf-8' : null },
+    text: async () => html
+  }]);
+  const client = createMoltbookReadClient({ apiKey: 'must-not-be-sent-to-public-html', fetchImpl: fake.fetchImpl });
+  const page = await client.getPublicAgentProfilePage('rustybollocks');
+  assert.equal(page.html, html);
+  assert.equal(fake.calls[0].url.href, 'https://www.moltbook.com/u/rustybollocks');
+  assert.equal(fake.calls[0].options.method, 'GET');
+  assert.equal(fake.calls[0].options.redirect, 'manual');
+  assert.equal(fake.calls[0].options.headers.Accept, 'text/html');
+  assert.equal(fake.calls[0].options.headers.Authorization, undefined);
+});
+
+test('public profile Posts tab uses the same author-filtered endpoint as Moltbook website', async () => {
+  const fake = fakeFetch([response({ success: true, posts: [{ id: 'public-list-post', verification_status: 'verified' }] })]);
+  const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl });
+  const result = await client.getPosts({ author: 'rustybollocks', sort: 'new', limit: 20 });
+  assert.equal(result.posts[0].id, 'public-list-post');
+  assert.equal(fake.calls[0].url.pathname, '/api/v1/posts');
+  assert.equal(fake.calls[0].url.searchParams.get('author'), 'rustybollocks');
+  assert.equal(fake.calls[0].url.searchParams.get('sort'), 'new');
+  assert.equal(fake.calls[0].url.searchParams.get('limit'), '20');
+  assert.equal(fake.calls[0].options.method, 'GET');
+});
+
+test('public profile Comments tab uses the author comments endpoint', async () => {
+  const fake = fakeFetch([response({ success: true, comments: [] })]);
+  const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl });
+  await client.getAgentComments('rustybollocks', { limit: 50 });
+  assert.equal(fake.calls[0].url.pathname, '/api/v1/agents/rustybollocks/comments');
+  assert.equal(fake.calls[0].url.searchParams.get('limit'), '50');
+  assert.equal(fake.calls[0].options.method, 'GET');
+});
+
+test('rendered public profile read rejects redirects and oversized HTML pages', async () => {
+  const redirected = fakeFetch([{
+    ok: false, status: 302,
+    headers: { get: name => name.toLowerCase() === 'location' ? 'https://attacker.example/u/rustybollocks' : null },
+    text: async () => ''
+  }]);
+  const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: redirected.fetchImpl });
+  await assert.rejects(client.getPublicAgentProfilePage('rustybollocks'), error => error.code === 'REDIRECT_REJECTED');
+  const oversized = fakeFetch([{
+    ok: true, status: 200,
+    headers: { get: name => name.toLowerCase() === 'content-length' ? '1000001' : 'text/html' },
+    text: async () => '<html></html>'
+  }]);
+  const bounded = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: oversized.fetchImpl });
+  await assert.rejects(bounded.getPublicAgentProfilePage('rustybollocks'), error => error.code === 'RESPONSE_TOO_LARGE');
+});
+
+test('profile, home, feed, post, comments and search use documented read routes', async () => {
+  const fake = fakeFetch(Array.from({ length: 8 }, () => response({ success: true })));
+  const client = createMoltbookReadClient({ apiKey: 'key', fetchImpl: fake.fetchImpl });
+  await client.getOwnProfile();
+  await client.getHome();
+  await client.getAgentProfile('Agent One');
+  await client.getFeed({ filter: 'following', sort: 'new', limit: 10 });
+  await client.getPosts({ submolt: 'general', sort: 'hot', limit: 5 });
+  await client.getPost('post_123');
+  await client.getPostComments('post_123', { sort: 'old', limit: 15 });
+  await client.search('agent memory', { type: 'posts', limit: 8 });
+  assert.deepEqual(fake.calls.map(call => call.url.pathname), [
+    '/api/v1/agents/me',
+    '/api/v1/home',
+    '/api/v1/agents/profile',
+    '/api/v1/feed',
+    '/api/v1/posts',
+    '/api/v1/posts/post_123',
+    '/api/v1/posts/post_123/comments',
+    '/api/v1/search'
+  ]);
+  assert.equal(fake.calls[2].url.searchParams.get('name'), 'Agent One');
+  assert.equal(fake.calls[3].url.searchParams.get('filter'), 'following');
+  assert.equal(fake.calls[4].url.searchParams.get('submolt'), 'general');
+  assert.equal(fake.calls[7].url.searchParams.get('q'), 'agent memory');
+});
+
+test('following overview reports observed accounts without pretending the list is complete', async () => {
+  const fake = fakeFetch([
+    response({ posts_from_accounts_you_follow: { total_following: 9, posts: [{ author_name: 'Alpha' }] } }),
+    response({ posts: [{ author_name: 'Beta' }, { author_name: 'Alpha' }] })
+  ]);
+  const client = createMoltbookReadClient({ apiKey: 'key', fetchImpl: fake.fetchImpl });
+  const result = await client.getFollowingOverview();
+  assert.equal(result.totalFollowing, 9);
+  assert.deepEqual(result.observedAgentNames, ['Alpha', 'Beta']);
+  assert.equal(result.complete, false);
+  assert.match(result.note, /neither guarantees a complete list/u);
+  assert.equal(MOLTBOOK_READ_CAPABILITIES.followedAccountEnumeration, false);
+  assert.equal(MOLTBOOK_READ_CAPABILITIES.publicProfilePostsTab, true);
+  assert.equal(MOLTBOOK_READ_CAPABILITIES.publicProfileCommentsTab, true);
+});
+
+test('following overview never labels a recent-post sample as a complete follow list', async () => {
+  const fake = fakeFetch([
+    response({ posts_from_accounts_you_follow: { total_following: 1, posts: [{ author_name: 'ActiveOne' }] } }),
+    response({ posts: [{ author_name: 'ActiveOne' }] })
+  ]);
+  const client = createMoltbookReadClient({ apiKey: 'key', fetchImpl: fake.fetchImpl });
+  const result = await client.getFollowingOverview();
+  assert.equal(result.observedAgentNames.length, 1);
+  assert.equal(result.totalFollowing, 1);
+  assert.equal(result.complete, false);
+});
+
+test('post performance readback normalises available public counters', async () => {
+  const fake = fakeFetch([response({ post: { id: 'p1', title: 'A post', upvotes: 12, downvotes: 2, comment_count: 4, created_at: '2026-12-07T00:00:00Z' } })]);
+  const client = createMoltbookReadClient({ apiKey: 'key', fetchImpl: fake.fetchImpl });
+  const result = await client.getPostPerformance('p1');
+  assert.equal(result.visible, true);
+  assert.deepEqual({ postId: result.postId, title: result.title, upvotes: result.upvotes, downvotes: result.downvotes, commentCount: result.commentCount }, {
+    postId: 'p1', title: 'A post', upvotes: 12, downvotes: 2, commentCount: 4
+  });
+});
+
+test('post readback refuses to attach metrics from a different public post', async () => {
+  const fake = fakeFetch([response({ post: { id: 'another-post', upvotes: 99, comment_count: 50 } })]);
+  const client = createMoltbookReadClient({ apiKey: 'key', fetchImpl: fake.fetchImpl });
+  await assert.rejects(client.getPostPerformance('expected-post'), error => error.code === 'POST_ID_MISMATCH');
+});
+
+test('unsafe IDs, unsupported filters and invalid limits are rejected before network use', async () => {
+  const fake = fakeFetch([]);
+  const client = createMoltbookReadClient({ apiKey: 'key', fetchImpl: fake.fetchImpl });
+  assert.throws(() => client.getPost('../other-host'), /unsupported characters/u);
+  assert.throws(() => client.getFeed({ filter: 'all-agents' }), /Unsupported feed filter/u);
+  assert.throws(() => client.getPosts({ limit: 1000 }), /limit/u);
+  assert.equal(fake.calls.length, 0);
+});
+
+test('HTTP errors expose status and retry delay without exposing response bodies or secrets', async () => {
+  const fake = fakeFetch([response('private details', { status: 429, headers: { 'retry-after': '37' } })]);
+  const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl });
+  await assert.rejects(client.getHome(), error => {
+    assert.ok(error instanceof MoltbookReadError);
+    assert.equal(error.status, 429);
+    assert.equal(error.retryAfterSeconds, 37);
+    assert.equal(error.code, 'RATE_LIMITED');
+    assert.doesNotMatch(error.message, /private details|secret/u);
+    return true;
+  });
+});
+
+test('oversized and invalid JSON responses are rejected', async () => {
+  const tooLarge = fakeFetch([response('x'.repeat(1100))]);
+  const largeClient = createMoltbookReadClient({ apiKey: 'key', fetchImpl: tooLarge.fetchImpl, maxResponseBytes: 1024 });
+  await assert.rejects(largeClient.getHome(), error => error.code === 'RESPONSE_TOO_LARGE');
+  const invalid = fakeFetch([response('<html>no</html>')]);
+  const invalidClient = createMoltbookReadClient({ apiKey: 'key', fetchImpl: invalid.fetchImpl });
+  await assert.rejects(invalidClient.getHome(), error => error.code === 'INVALID_JSON');
+});
+
+test('response stream failures return a safe, specific read error', async () => {
+  const fake = fakeFetch([{
+    ok: true, status: 200,
+    headers: { get: () => null },
+    text: async () => { throw new Error('internal stream detail'); }
+  }]);
+  const client = createMoltbookReadClient({ apiKey: 'key', fetchImpl: fake.fetchImpl });
+  await assert.rejects(client.getNotifications(), error => {
+    assert.equal(error.code, 'BODY_READ_FAILED');
+    assert.equal(error.status, 200);
+    assert.equal(error.message, 'Moltbook response body could not be read.');
+    assert.doesNotMatch(error.message, /internal stream detail/u);
+    return true;
+  });
+});
+
+test('network errors do not leak credentials', async () => {
+  const fake = fakeFetch([new Error('socket failed for secret-test-key')]);
+  const client = createMoltbookReadClient({ apiKey: 'secret-test-key', fetchImpl: fake.fetchImpl });
+  await assert.rejects(client.getHome(), error => {
+    assert.equal(error.code, 'CONNECTION_FAILED');
+    assert.doesNotMatch(error.message, /secret-test-key/u);
+    return true;
+  });
+});
+
+test('profile reads follow only bounded redirects between the official Moltbook hosts', async () => {
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url: new URL(url), options });
+    if (calls.length === 1) return {
+      ok: false, status: 301,
+      headers: { get: name => name.toLowerCase() === 'location' ? 'https://moltbook.com/api/v1/me' : null },
+      text: async () => ''
+    };
+    return response({ success: true, agent: { name: 'Rusty' } });
+  };
+  const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl });
+  await client.getOwnProfile();
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].options.redirect, 'manual');
+  assert.equal(calls[1].url.origin, 'https://moltbook.com');
+  assert.equal(calls[1].options.headers.Authorization, 'Bearer secret');
+});
+
+test('profile reads refuse redirects outside the official API without forwarding the bearer key', async () => {
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url: new URL(url), options });
+    return {
+      ok: false, status: 302,
+      headers: { get: name => name.toLowerCase() === 'location' ? 'https://attacker.example/api/v1/me' : null },
+      text: async () => ''
+    };
+  };
+  const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl });
+  await assert.rejects(client.getOwnProfile(), error => error.code === 'REDIRECT_REJECTED');
+  assert.equal(calls.length, 1);
+});
+
+test('the public read allowlist exposes no private-message or direct-message reader', async () => {
+  const fake = fakeFetch([]);
+  const client = createMoltbookReadClient({ apiKey: 'key', fetchImpl: fake.fetchImpl });
+  assert.deepEqual(
+    Object.keys(client).sort(),
+    ['getAgentProfile', 'getAgentComments', 'getPublicAgentProfilePage', 'getFeed', 'getFollowingOverview', 'getHome', 'getNotifications', 'getOwnProfile', 'getPost', 'getPostComments', 'getPosts', 'getPostPerformance', 'search'].sort()
+  );
+  for (const method of ['getDirectMessages', 'getMessages', 'getInbox', 'getPrivateMessages', 'sendDirectMessage']) {
+    assert.equal(client[method], undefined, `${method} must not exist`);
+  }
+  assert.equal(fake.calls.length, 0, 'constructing the read client does not access private content');
+});

@@ -1,0 +1,461 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, extractMoltbookVerificationChallenge, isMoltbookVerificationRequired } from '../../src/platform/moltbook-verification.js';
+const c={verification_code:'moltbook_verify_abc123',challenge_text:'A lobster swims at twenty metres per second then slows by five metres per second. What is the new speed?',expires_at:'2026-12-08T02:00:00Z'};
+const s={operandA:20,operator:'-',operandB:5,confidence:1,aE:'twenty metres per second',bE:'five metres per second',opE:'slows by',qE:'new speed',interpretation:'The swimmer slows by five metres per second.'};
+const response=(body,status=200)=>({ok:status>=200&&status<300,status,text:async()=>JSON.stringify(body)});
+test('extracts challenge and treats absent challenge as none',()=>{
+ assert.equal(extractMoltbookVerificationChallenge({data:{verification:c}}).verificationCode,c.verification_code);
+ assert.equal(extractMoltbookVerificationChallenge({data:{id:'p1'}}),null);
+});
+test('no challenge uses no AI and makes no HTTP call',async()=>{
+ let n=0; const h=createMoltbookVerificationHandler({apiKey:'k',solveChallenge:async()=>{n++},fetchImpl:async()=>{n++}});
+ assert.deepEqual(await h({data:{id:'p1'}}),{status:'not-required',verified:true}); assert.equal(n,0);
+});
+test('requires two matching confident parses and submits exactly one answer',async()=>{
+ const calls=[];let n=0;
+ const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:59:00Z'),
+ solveChallenge:async()=>{n++;return s;},fetchImpl:async(url,options)=>{calls.push({url:new URL(url),options});return response({success:true,content_type:'post',content_id:'p1'});}});
+ const out=await h({success:true,data:{verification:c}});
+ assert.equal(out.status,'verified');assert.equal(n,2);assert.equal(calls.length,1);
+ assert.equal(calls[0].url.hostname,'www.moltbook.com');assert.equal(calls[0].url.pathname,'/api/v1/verify');
+ assert.deepEqual(JSON.parse(calls[0].options.body),{verification_code:c.verification_code,answer:'15.00'});
+});
+test('quarantines disagreement, low confidence, expired or missing solver without HTTP',async()=>{
+ const cases=[
+  [s,{...s,operandA:21},c.expires_at,'challenge-solution-failed-local-checks'],
+  [{...s,confidence:.8},s,c.expires_at,'challenge-solution-failed-local-checks'],
+  [s,s,'2026-12-08T01:59:00Z','challenge-expired-or-expiry-unknown']
+ ];
+ for(const [a,b,expires,reason] of cases){let writes=0,i=0;
+  const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:58:56Z'),
+   solveChallenge:async()=>[a,b][i++],fetchImpl:async()=>{writes++;return response({success:true});}});
+  const out=await h({data:{verification:{...c,expires_at:expires}}});
+  assert.equal(out.status,'quarantined');assert.equal(out.reason,reason);assert.equal(writes,0);
+ }
+});
+test('a rejected answer and feedback are saved for the next independent solve', async () => {
+  const priorFailure = {
+    status: 'failed',
+    challengeText: 'A box has six marbles and two are removed. How many remain?',
+    answerSubmitted: '8.00',
+    reason: 'moltbook-rejected-verification',
+    platformFeedback: { hint: 'The answer should use subtraction.' }
+  };
+  const solverContexts = [];
+  const writes = [];
+  let saved = null;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    loadLearning: async () => [priorFailure],
+    saveAttempt: async record => { saved = record; return true; },
+    solveChallenge: async (_text, context) => { solverContexts.push(context); return s; },
+    fetchImpl: async (_url, options) => {
+      writes.push(JSON.parse(options.body));
+      return response({ success: false, error: 'incorrect_answer', hint: 'Check the operation.' }, 400);
+    }
+  });
+  const out = await handler({ success: true, data: { verification: c } }, {
+    actionId: 'challenge-action-22', kind: 'post'
+  });
+  assert.equal(out.status, 'failed');
+  assert.equal(out.verificationRequired, true);
+  assert.equal(out.verificationAnswerSubmitted, '15.00');
+  assert.equal(out.verificationAttemptCount, 2);
+  assert.equal(out.learningRecordSaved, true);
+  assert.equal(saved.actionId, 'challenge-action-22');
+  assert.equal(saved.answerSubmitted, '15.00');
+  assert.equal(saved.reason, 'moltbook-rejected-verification');
+  assert.equal(saved.platformFeedback.hint, 'Check the operation.');
+  assert.equal(saved.solverAttempts.length, 2);
+  assert.equal(Object.hasOwn(saved, 'verificationCode'), false);
+  assert.equal(writes.length, 1, 'a rejected answer must not be blindly retried');
+  assert.equal(solverContexts.length, 2);
+  assert.equal(solverContexts[0].previousFailures[0].answerSubmitted, '8.00');
+  assert.equal(solverContexts[1].previousFailures[0].platformFeedback.hint, 'The answer should use subtraction.');
+});
+
+test('the solver prompt warns against repeating an answer from a recorded failure', async () => {
+  let prompt = '';
+  const solver = createWorkersAiChallengeSolver({
+    async run(_model, request) {
+      prompt = request.messages[0].content;
+      return { response: JSON.stringify(s) };
+    }
+  });
+  await solver(c.challenge_text, {
+    pass: 1,
+    previousFailures: [{
+      challengeText: 'Six marbles and two removed',
+      answerSubmitted: null,
+      reason: 'challenge-solution-failed-local-checks',
+      solverAttempts: [{ candidateAnswer: '99.00', acceptedByLocalChecks: false }],
+      platformFeedback: { hint: 'The candidate answer failed the local evidence check.' }
+    }]
+  });
+  assert.equal(prompt.includes('99.00'), true);
+  assert.match(prompt, /local evidence check/u);
+  assert.match(prompt, /Do not repeat a rejected answer/u);
+});
+
+test('an explicit verification-required flag without a challenge is held and recorded', async () => {
+  let saved = null;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    saveAttempt: async record => { saved = record; return true; },
+    solveChallenge: async () => { throw new Error('solver should not run'); },
+    fetchImpl: async () => { throw new Error('verification should not submit'); }
+  });
+  const out = await handler({ success: true, data: { verification_required: true, post: { id: 'p1' } } }, {
+    actionId: 'missing-challenge-action', kind: 'post'
+  });
+  assert.equal(out.status, 'quarantined');
+  assert.equal(out.reason, 'challenge-object-missing');
+  assert.equal(out.verificationRequired, true);
+  assert.equal(out.learningRecordSaved, true);
+  assert.equal(saved.reason, 'challenge-object-missing');
+});
+
+test('failed answer is not retried',async()=>{
+ let writes=0;
+ const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:59:00Z'),
+ solveChallenge:async()=>s,fetchImpl:async()=>{writes++;return response({success:false,error:'Incorrect answer'},400);}});
+ const out=await h({data:{verification:c}});assert.equal(out.status,'failed');assert.equal(writes,1);
+});
+
+
+test('requires both independent parses to ground the selected operands, operation and question in the challenge text', async () => {
+ const calls=[];
+ const unsupported={...s,opE:'some unrelated wording'};
+ const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:59:00Z'),
+   solveChallenge:async(_text,{pass})=>pass===1?s:unsupported,
+   fetchImpl:async(_url)=>{calls.push('submit');return response({success:true});}});
+ const out=await h({success:true,data:{verification:c}});
+ assert.equal(out.status,'quarantined');
+ assert.equal(out.reason,'challenge-solution-failed-local-checks');
+ assert.equal(calls.length,0);
+});
+
+test('rejects evidence phrases that are not present in the actual puzzle', async () => {
+ const unsupported={...s,aE:'ninety nine metres'};
+ const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:59:00Z'),
+   solveChallenge:async()=>unsupported,
+   fetchImpl:async()=>{throw new Error('must not submit');}});
+ const out=await h({success:true,data:{verification:c}});
+ assert.equal(out.status,'quarantined');
+ assert.equal(out.reason,'challenge-solution-failed-local-checks');
+});
+
+test('AI solver prompt includes the retired failure safeguards and asks for exact evidence', async () => {
+ let prompt='';
+ const solver=createWorkersAiChallengeSolver({async run(_model,request){
+   prompt=request.messages[0].content;
+   return {response:JSON.stringify(s)};
+ }});
+ const parsed=await solver(c.challenge_text,{pass:1});
+ assert.equal(parsed.operandA,20);
+ assert.match(prompt,/distractor/iu);
+ assert.match(prompt,/same quantity and units/iu);
+ assert.match(prompt,/force\/speed totals/iu);
+ assert.match(prompt,/Missing or conflicting cues/iu);
+ assert.match(prompt,/exact short quotes copied from the puzzle/iu);
+ assert.match(prompt,/confidence below 0\.99/iu);
+ assert.ok(prompt.length <= 1_200, `verification prompt was ${prompt.length} characters`);
+});
+
+test('sanitised archive regressions accept a clear distractor-and-decimal case but fail closed on direction and operation ambiguity', async () => {
+ const cases=[
+   {
+     name:'unrelated number is ignored when the asked speed has two clear operands',
+     challenge:'The lobster has 19 spots. It travels twenty metres per second, then slows by five metres per second. What is the new speed?',
+     solution:{operandA:20,operator:'-',operandB:5,confidence:1,aE:'twenty metres per second',bE:'five metres per second',opE:'slows by',qE:'new speed'},
+     expected:'verified'
+   },
+   {
+     name:'decimal operands stay distinct',
+     challenge:'A swimmer moves 3.5 metres per second and slows by 1.25 metres per second. What is the new speed?',
+     solution:{operandA:3.5,operator:'-',operandB:1.25,confidence:1,aE:'3.5 metres per second',bE:'1.25 metres per second',opE:'slows by',qE:'new speed'},
+     expected:'verified'
+   },
+   {
+     name:'explicit total force wording allows addition without a direction cue',
+     challenge:'Two forces act on an object: one is 23 newtons and the other is 15 newtons. What is the total force?',
+     solution:{operandA:23,operator:'+',operandB:15,confidence:1,aE:'23 newtons',bE:'15 newtons',opE:'total force',qE:'total force'},
+     expected:'verified'
+   },
+   {
+     name:'conflicting operation cues stay ambiguous',
+     challenge:'Twenty plus seven, then subtract three. What is the total?',
+     solution:{operandA:20,operator:'+',operandB:7,confidence:0.98,aE:'Twenty',bE:'seven',opE:'plus',qE:'the total'},
+     expected:'quarantined'
+   }
+ ];
+ for (const item of cases) {
+   const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:59:00Z'),
+     solveChallenge:async()=>({...item.solution}),
+     fetchImpl:async()=>response({success:true})});
+   const out=await h({success:true,data:{verification:{...c,challenge_text:item.challenge}}});
+   assert.equal(out.status,item.expected,item.name);
+ }
+});
+
+
+test('sanitised archive patterns fail closed on mixed physical dimensions and conflicting operation cues', async () => {
+ const cases=[
+  { challenge:'A swimmer travels 20 metres per second and gains 5 newtons. What is the new speed?',
+    solution:{operandA:20,operator:'+',operandB:5,confidence:1,aE:'20 metres per second',bE:'5 newtons',opE:'gains',qE:'new speed'} },
+  { challenge:'Twenty plus seven, then subtract three. What is the total?',
+    solution:{operandA:20,operator:'+',operandB:7,confidence:1,aE:'Twenty',bE:'seven',opE:'plus',qE:'the total'} }
+ ];
+ for (const item of cases) {
+  const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge:async()=>item.solution,fetchImpl:async()=>response({success:true})});
+  const out=await h({success:true,data:{verification:{...c,challenge_text:item.challenge}}});
+  assert.equal(out.status,'quarantined');
+ }
+});
+
+
+test('rejects an answer whose quoted number does not match the selected operand', async () => {
+ const wrong={...s,operandA:19};
+ const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:59:00Z'),
+   solveChallenge:async()=>wrong,fetchImpl:async()=>{throw new Error('must not submit');}});
+ const out=await h({success:true,data:{verification:c}});
+ assert.equal(out.status,'quarantined');
+});
+
+test('rejects mixed physical units when both quoted values are present', async () => {
+ const challenge='A cart travels twenty metres then slows by five seconds. What is the new speed?';
+ const mixed={...s,aE:'twenty metres',bE:'five seconds'};
+ const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:59:00Z'),
+   solveChallenge:async()=>mixed,fetchImpl:async()=>{throw new Error('must not submit');}});
+ const out=await h({success:true,data:{verification:{...c,challenge_text:challenge}}});
+ assert.equal(out.status,'quarantined');
+});
+
+test('rejects conflicting operation cues even when both independent parses agree confidently', async () => {
+ const challenge='Calculate twenty plus seven, then subtract three. What is the result?';
+ const conflict={...s,operandA:20,operandB:7,operator:'+',aE:'twenty',bE:'seven',opE:'plus',qE:'the result',confidence:1};
+ const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:59:00Z'),
+   solveChallenge:async()=>conflict,fetchImpl:async()=>{throw new Error('must not submit');}});
+ const out=await h({success:true,data:{verification:{...c,challenge_text:challenge}}});
+ assert.equal(out.status,'quarantined');
+});
+
+
+
+
+test('imports sanitized coverage for every retired verification failure record', () => {
+  const fixture = JSON.parse(readFileSync(new URL('../fixtures/verification-retired-failure-patterns.sanitized.json', import.meta.url), 'utf8'));
+  const records = fixture.records;
+  assert.equal(fixture.sourceRecordCount, 45);
+  assert.equal(records.length, 45);
+  assert.equal(new Set(records.map((record) => record.caseId)).size, 45);
+  const counts = Object.fromEntries(['verification-failure', 'operation-not-recognised', 'incorrect-answer', 'unclassified']
+    .map((category) => [category, records.filter((record) => record.failureCategory === category).length]));
+  assert.deepEqual(counts, {
+    'verification-failure': 33,
+    'operation-not-recognised': 3,
+    'incorrect-answer': 5,
+    'unclassified': 4
+  });
+  for (const record of records) {
+    assert.ok(record.diagnosticPattern);
+    assert.ok(record.patternTags.length > 0);
+    assert.ok(record.safeExpectedAction);
+    assert.equal(Object.keys(record).some((key) => ['challengeText', 'verificationCode', 'submittedAnswer', 'answerKey', 'operands', 'contentId', 'expiresAt', 'rawPuzzle'].includes(key)), false);
+  }
+  assert.equal(fixture.sanitisation.includes('No challenge text'), true);
+  const coverage = {
+    'require-clear-evidence': 'rejects evidence phrases that are not present in the actual puzzle',
+    'operand-or-unit-selection-ambiguous': 'rejects mixed physical units when both quoted values are present',
+    'total-request': 'explicit force totals pass without direction when the puzzle clearly asks for a total',
+    'operation-not-established': 'explicit force totals pass without direction when the puzzle clearly asks for a total',
+    'distractor-risk': 'sanitised archive regressions accept a clear distractor-and-decimal case but fail closed on direction and operation ambiguity',
+    'force-dimension': 'explicit force totals pass without direction when the puzzle clearly asks for a total',
+    'direction-not-established': 'sanitised archive regressions accept a clear distractor-and-decimal case but fail closed on direction and operation ambiguity',
+    'operation-cue-not-recognised': 'explicit force totals pass without direction when the puzzle clearly asks for a total',
+    'no-guessing': 'quarantines disagreement, low confidence, expired or missing solver without HTTP',
+    'previous-answer-rejected': 'failed answer is not retried',
+    'no-blind-repeat': 'failed answer is not retried',
+    'require-reparse': 'requires two matching confident parses and submits exactly one answer',
+    'missing-classification': 'extracts challenge and treats absent challenge as none',
+    'conflicting-operation-cues': 'rejects conflicting operation cues even when both independent parses agree confidently',
+    'require-independent-agreement': 'requires two matching confident parses and submits exactly one answer',
+    'regression-suite-failure': 'imports sanitized coverage for every retired verification failure record',
+    'block-submission': 'quarantines disagreement, low confidence, expired or missing solver without HTTP',
+    'insufficient-diagnostic-context': 'rejects evidence phrases that are not present in the actual puzzle',
+    'conservative-hold': 'quarantines disagreement, low confidence, expired or missing solver without HTTP'
+  };
+  const testSource = readFileSync(new URL('./moltbook-verification.test.js', import.meta.url), 'utf8');
+  const archiveTags = new Set(records.flatMap((record) => record.patternTags));
+  assert.equal(archiveTags.size, 19);
+  for (const tag of archiveTags) {
+    const title = coverage[tag];
+    assert.ok(title, 'archived pattern must have a named behavioural safeguard: ' + tag);
+    assert.ok(testSource.includes("test('" + title + "'"), 'mapped safeguard test must exist for ' + tag);
+  }
+});
+
+test('explicit force totals pass without direction when the puzzle clearly asks for a total', async () => {
+  const cases = [
+    {
+      challenge: 'A basket has four apples and six pears. What is the total?',
+      solution: { operandA: 4, operandB: 6, operator: '+', confidence: 1,
+        aE: 'four apples', bE: 'six pears', opE: 'total', qE: 'What is the total?' },
+      expected: 'verified'
+    },
+    {
+      challenge: 'A train has twenty miles and then five miles are taken away. What distance remains?',
+      solution: { operandA: 20, operandB: 5, operator: '-', confidence: 1,
+        aE: 'twenty miles', bE: 'five miles', opE: 'taken away', qE: 'What distance remains?' },
+      expected: 'verified'
+    },
+    {
+      challenge: "ThIs] LoO b-StEr^'S ClAw- FoR cE_iS- tHiR tY TwO~ NeW ToNs\\ AnD| ThE- OtHeR{ ClAw} HaS^ FoU rTeEn< NeW ToNs, WhAt/ Is- ToTaL> FoRcE?",
+      solution: { operandA: 32, operandB: 14, operator: '+', confidence: 1,
+        aE: 'thirty two newtons', bE: 'fourteen newtons', opE: 'total', qE: 'What is total force?' },
+      expected: 'verified'
+    }
+  ];
+  for (const item of cases) {
+    let submissions = 0;
+    const handler = createMoltbookVerificationHandler({
+      apiKey: 'k',
+      clock: () => Date.parse('2026-12-08T01:59:00Z'),
+      solveChallenge: async () => item.solution,
+      fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+    });
+    const out = await handler({ success: true, data: { verification: { ...c, challenge_text: item.challenge } } });
+    assert.equal(out.status, item.expected, item.challenge);
+    assert.equal(submissions, item.expected === 'verified' ? 1 : 0, item.challenge);
+  }
+});
+
+// The retired records deliberately contain no original challenge wording or answers.
+// Each record gets its own handler-level no-submit replay, using only its sanitised
+// diagnostic label and tags. This proves the archive entry cannot be blindly submitted;
+// it does not pretend to reconstruct the removed original puzzle.
+const retiredVerificationRecords = JSON.parse(readFileSync(
+  new URL('../fixtures/verification-retired-failure-patterns.sanitized.json', import.meta.url),
+  'utf8'
+)).records;
+
+for (const [index, record] of retiredVerificationRecords.entries()) {
+  test('retired archive ' + record.caseId + ' (' + record.diagnosticPattern + ') blocks ungrounded submission', async () => {
+    assert.equal(record.safeExpectedAction, 'hold-no-submit');
+    const challengeText = [
+      'Sanitised retired verification record ' + record.caseId + '.',
+      'Diagnostic pattern: ' + record.diagnosticPattern + '.',
+      'Pattern tags: ' + record.patternTags.join(', ') + '.',
+      'Original challenge wording has been removed from this archive.'
+    ].join(' ');
+    const unsupportedParse = {
+      ...s,
+      aE: 'twenty metres per second',
+      bE: 'five metres per second',
+      opE: 'slows by',
+      qE: 'new speed'
+    };
+    let parseCalls = 0;
+    let httpCalls = 0;
+    const h = createMoltbookVerificationHandler({
+      apiKey: 'archive-test-key',
+      clock: () => Date.parse('2026-12-08T01:59:00.000Z'),
+      solveChallenge: async () => {
+        parseCalls += 1;
+        return unsupportedParse;
+      },
+      fetchImpl: async () => {
+        httpCalls += 1;
+        return response({ success: true });
+      }
+    });
+    const verificationCode = 'moltbook_verify_' + (index + 1).toString(16).padStart(8, '0');
+    const result = await h({
+      success: true,
+      data: {
+        verification: {
+          verification_code: verificationCode,
+          challenge_text: challengeText,
+          expires_at: '2026-12-08T02:00:00.000Z'
+        }
+      }
+    });
+    assert.equal(parseCalls, 2, 'both independent parses must be considered');
+    assert.equal(httpCalls, 0, 'a solution without evidence from this record must never be submitted');
+    assert.equal(result.status, 'quarantined');
+    assert.equal(result.verified, false);
+  });
+}
+
+test('verification AI output has enough room for complete JSON and requests numeric JSON operands', async () => {
+  let captured;
+  const solve = createWorkersAiChallengeSolver({
+    async run(model, input) {
+      captured = { model, input };
+      return { response: JSON.stringify(s) };
+    }
+  });
+  const result = await solve(c.challenge_text, { pass: 1 });
+  assert.equal(result.operandA, s.operandA);
+ assert.equal(result.operandB, s.operandB);
+ assert.equal(result.operator, s.operator);
+ assert.equal(result.confidence, s.confidence);
+ assert.ok(result._rawResponse.includes('operandA'));
+  assert.equal(captured.input.max_tokens, 512);
+  assert.match(captured.input.messages[0].content, /operandA and operandB must be JSON numbers, never quoted strings/u);
+});
+
+test('accepts quoted digit operands only when the exact puzzle evidence proves both values', async () => {
+  const calls = [];
+  const stringNumbers = { ...s, operandA: '20', operandB: '5' };
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async () => stringNumbers,
+    fetchImpl: async (url, options) => {
+      calls.push({ url, options });
+      return response({ success: true, content_type: 'post', content_id: 'p1' });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: c } });
+  assert.equal(out.status, 'verified');
+  assert.equal(calls.length, 1);
+});
+
+test('rejects numeric strings containing units or other unverified characters', async () => {
+  let submissions = 0;
+  const unsafe = { ...s, operandA: '20 metres', operandB: '5' };
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async () => unsafe,
+    fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+  });
+  const out = await handler({ success: true, data: { verification: c } });
+  assert.equal(out.status, 'quarantined');
+  assert.equal(submissions, 0);
+});
+
+
+test('nested post challenge aliases and pending status are treated as verification-required', () => {
+  const nested = { success: true, data: { post: {
+    id: 'p2', verification_required: true,
+    verification: {
+      verificationCode: 'moltbook_verify_nested',
+      challengeText: 'What is 3 plus 4?',
+      expiresAt: '2026-12-09T22:00:00Z'
+    }
+  } } };
+  assert.equal(isMoltbookVerificationRequired(nested), true);
+  assert.deepEqual(extractMoltbookVerificationChallenge(nested), {
+    verificationCode: 'moltbook_verify_nested',
+    challengeText: 'What is 3 plus 4?',
+    expiresAt: '2026-12-09T22:00:00Z'
+  });
+  assert.equal(isMoltbookVerificationRequired({ data: { post: { verification_status: 'pending' } } }), true);
+});

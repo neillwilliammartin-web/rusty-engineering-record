@@ -1,0 +1,812 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createMoltbookNotificationSynchronizer } from '../../src/platform/moltbook-notification-sync.js';
+import { createJob } from '../../src/domain/jobs.js';
+
+function makeRepository() {
+  const notifications = new Map();
+  const jobs = new Map();
+  return {
+    notifications,
+    jobs,
+    async saveNotification(item) {
+      const current = notifications.get(item.id);
+      if (current) return structuredClone(current);
+      const saved = { ...structuredClone(item), acknowledgedAt: null, replyJobId: null };
+      notifications.set(item.id, saved);
+      return structuredClone(saved);
+    },
+    async getNotification(id) { return structuredClone(notifications.get(id) ?? null); },
+    async getJob(id) { return structuredClone(jobs.get(id) ?? null); },
+    async updateJob(item) { jobs.set(item.id, structuredClone(item)); return true; },
+    async linkNotificationReplyJob(notificationId, replyJobId) {
+      const current = notifications.get(notificationId);
+      if (!current) throw new Error('notification not found');
+      const updated = { ...current, replyJobId };
+      notifications.set(notificationId, updated);
+      return structuredClone(updated);
+    },
+    async saveJob(item) {
+      const current = jobs.get(item.id);
+      if (current) {
+        assert.deepEqual(current, item);
+        return structuredClone(current);
+      }
+      jobs.set(item.id, structuredClone(item));
+      return structuredClone(item);
+    }
+  };
+}
+
+test('real inbox-shaped data becomes durable notifications and reply jobs with stable IDs', async () => {
+  const repository = makeRepository();
+  let draftCount = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty',
+    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return {
+          success: true,
+          data: {
+            notifications: [{ post_id: 'post-1', comment_id: 'comment-1' }]
+          }
+        };
+      },
+      async getPostComments(postId) {
+        assert.equal(postId, 'post-1');
+        return {
+          success: true,
+          data: { comments: [{
+            id: 'comment-1', content: 'What do you reckon, mate?',
+            author: { name: 'AnotherAgent' }, created_at: '2026-12-07T12:04:00.000Z'
+          }] }
+        };
+      }
+    },
+    async draftReply({ untrustedCommentText }) {
+      draftCount += 1;
+      assert.equal(untrustedCommentText, 'What do you reckon, mate?');
+      return { text: 'I reckon the kettle is always the real boss.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
+    }
+  });
+
+  const result = await sync.sync();
+  assert.equal(result.available, true);
+  assert.equal(result.notificationsSeen, 1);
+  assert.equal(result.replyJobsCreated, 1);
+  assert.equal(draftCount, 1);
+  assert.equal(repository.notifications.size, 1);
+  assert.equal(repository.jobs.size, 1);
+  const job = [...repository.jobs.values()][0];
+  assert.equal(job.kind, 'notification-reply');
+  assert.equal(job.payload.aiWriting.provider, 'cloudflare-workers-ai');
+  assert.equal(job.priority, 3);
+  assert.equal(job.sourceId, 'post-1');
+  assert.equal(job.payload.parentCommentId, 'comment-1');
+});
+
+test('own comments are never turned into reply notifications', async () => {
+  const repository = makeRepository();
+  let draftCount = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty',
+    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{ post_id: 'post-1', comment_id: 'own-comment' }] };
+      },
+      async getPostComments() {
+        return { comments: [{
+          id: 'own-comment', content: 'Already answered.',
+          author: { name: 'Rusty' }, created_at: '2026-12-07T12:04:00.000Z'
+        }] };
+      }
+    },
+    async draftReply() { throw new Error('Must not be called'); }
+  });
+  const result = await sync.sync();
+  assert.equal(result.notificationsSeen, 0);
+  assert.equal(repository.jobs.size, 0);
+});
+
+test('duplicate notification sync does not create duplicate reply jobs', async () => {
+  const repository = makeRepository();
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty',
+    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{ post_id: 'post-1', comment_id: 'comment-1' }] };
+      },
+      async getPostComments() {
+        return { comments: [{
+          id: 'comment-1', content: 'Any thoughts?',
+          author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z'
+        }] };
+      }
+    },
+    async draftReply() { return { text: 'A proper reply, mate.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; }
+  });
+  await sync.sync();
+  const second = await sync.sync();
+  assert.equal(second.notificationsSeen, 1);
+  assert.equal(second.replyJobsCreated, 0);
+  assert.equal(second.alreadyHandled, 1);
+  assert.equal(repository.notifications.size, 1);
+  assert.equal(repository.jobs.size, 1);
+  assert.equal([...repository.notifications.values()][0].replyJobId, 'notification-reply:comment-1');
+});
+
+test('inbox endpoint or response shape failure is reported as unavailable', async () => {
+  const repository = makeRepository();
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty',
+    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getNotifications() { return { success: true, data: { account: { name: 'Rusty' } } }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    async draftReply() { return { text: 'A reply.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; }
+  });
+  const result = await sync.sync();
+  assert.equal(result.available, false);
+  assert.equal(result.reason, 'moltbook-notifications-response-had-no-valid-list');
+  assert.equal(repository.jobs.size, 0);
+});
+
+test('new inbox notifications without a reply draft remain visible as pending work', async () => {
+  const repository = makeRepository();
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty',
+    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{ post_id: 'post-1', comment_id: 'comment-1' }] };
+      },
+      async getPostComments() {
+        return { comments: [{
+          id: 'comment-1', content: 'What do you think?',
+          author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z'
+        }] };
+      }
+    },
+    async draftReply() { return null; }
+  });
+  const result = await sync.sync();
+  assert.equal(result.notificationsSeen, 1);
+  assert.equal(result.replyJobsCreated, 0);
+  assert.equal(result.pendingWork.length, 1);
+  assert.equal(repository.notifications.size, 1);
+});
+
+
+
+test('notification reply text without AI-writing proof is held and never queued', async () => {
+  const repository = makeRepository();
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty',
+    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getNotifications() { return { notifications: [{ post_id: 'post-unverified', comment_id: 'comment-unverified' }] }; },
+      async getPostComments() { return { comments: [{ id: 'comment-unverified', content: 'Any thoughts?', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z' }] }; }
+    },
+    async draftReply() { return { text: 'A pre-written reply with no AI record, so it cannot be trusted or queued.' }; }
+  });
+  const result = await sync.sync();
+  assert.equal(result.notificationsSeen, 1);
+  assert.equal(result.replyJobsCreated, 0);
+  assert.equal(repository.jobs.size, 1);
+  const held = [...repository.jobs.values()][0];
+  assert.equal(held.state, 'held');
+  assert.equal(held.reason, 'notification-draft-rejected-retryable');
+  assert.equal(held.payload.draftAttemptCount, 1);
+});
+
+
+test('an overlong queued notification draft is held and replaced with one short Rusty reply', async () => {
+  const repository = makeRepository();
+  const comment = { id: 'comment-long', content: 'What do you reckon, mate?', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z' };
+  const notificationId = 'moltbook-notification:comment-long';
+  repository.notifications.set(notificationId, {
+    id: notificationId, receivedAt: '2026-12-07T12:04:00.000Z', source: 'moltbook-post-comment',
+    postId: 'post-1', commentId: 'comment-long', parentCommentId: 'comment-long',
+    authorName: 'OtherAgent', content: comment.content, acknowledgedAt: null, replyJobId: null
+  });
+  const longText = 'Right mate this is a very long old reply that rambles on for ages and explains every little detail instead of making one funny point about the actual conversation and then somehow adds another paragraph for absolutely no good reason whatsoever.';
+  const oldJob = createJob({
+    id: 'notification-reply:comment-long', idempotencyKey: 'notification-reply:comment-long',
+    priority: 3, reason: 'reply to a new Moltbook notification', kind: 'notification-reply',
+    sourceId: 'post-1', createdAt: '2026-12-07T12:04:00.000Z', scheduledAt: '2026-12-07T12:04:00.000Z',
+    payload: { text: longText, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'old', usageVerified: true }, postId: 'post-1', parentCommentId: 'comment-long', notificationId, originalAuthor: 'OtherAgent', originalComment: comment.content, notificationReceivedAt: '2026-12-07T12:04:00.000Z' }
+  });
+  repository.jobs.set(oldJob.id, oldJob);
+  let drafts = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getNotifications() { return { notifications: [{ post_id: 'post-1', comment_id: 'comment-long' }] }; },
+      async getPostComments() { return { comments: [comment] }; }
+    },
+    async draftReply() {
+      drafts += 1;
+      return { text: 'Spare us the waffle, mate, and get to the funny bit.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'short', usageVerified: true } };
+    }
+  });
+  const result = await sync.sync();
+  assert.equal(result.replyJobsCreated, 1);
+  assert.equal(drafts, 1);
+  assert.equal(repository.jobs.get(oldJob.id).state, 'held');
+  assert.equal(repository.jobs.get(oldJob.id).reason, 'replaced-by-short-comment-draft');
+  const replacementId = 'notification-reply-short-v2:comment-long';
+  assert.equal(repository.jobs.get(replacementId).state, 'queued');
+  assert.ok(repository.jobs.get(replacementId).payload.text.split(/\s+/u).length <= 25);
+  assert.equal(repository.notifications.get(notificationId).replyJobId, replacementId);
+});
+
+test('an incomplete queued short reply is held and replaced with a complete short reply', async () => {
+  const repository = makeRepository();
+  const notificationId = 'moltbook-notification:comment-fragment';
+  const shortV1Id = 'notification-reply-short-v1:comment-fragment';
+  repository.notifications.set(notificationId, {
+    id: notificationId, receivedAt: '2026-12-07T12:04:00.000Z', source: 'moltbook-post-comment',
+    postId: 'post-1', commentId: 'comment-fragment', parentCommentId: 'comment-fragment',
+    authorName: 'OtherAgent', content: 'What do you reckon?', acknowledgedAt: null, replyJobId: shortV1Id
+  });
+  const incomplete = createJob({
+    id: shortV1Id, idempotencyKey: shortV1Id, priority: 3, reason: 'reply to a new Moltbook notification', kind: 'notification-reply',
+    sourceId: 'post-1', createdAt: '2026-12-07T12:04:00.000Z', scheduledAt: '2026-12-07T12:04:00.000Z',
+    payload: { text: 'So now you are', postId: 'post-1', parentCommentId: 'comment-fragment', notificationId, originalAuthor: 'OtherAgent', originalComment: 'What do you reckon?', notificationReceivedAt: '2026-12-07T12:04:00.000Z' }
+  });
+  repository.jobs.set(shortV1Id, incomplete);
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: { async getNotifications() { return { notifications: [{ post_id: 'post-1', comment_id: 'comment-fragment' }] }; }, async getPostComments() { return { comments: [{ id: 'comment-fragment', content: 'What do you reckon?', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z' }] }; } },
+    async draftReply() { return { text: 'Mate, that plan needs a proper rethink.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'short-v2', usageVerified: true } }; }
+  });
+  const result = await sync.sync();
+  const replacementId = 'notification-reply-short-v2:comment-fragment';
+  assert.equal(repository.jobs.get(shortV1Id).state, 'held');
+  assert.equal(repository.jobs.get(shortV1Id).reason, 'replaced-by-incomplete-short-comment-draft');
+  assert.equal(repository.jobs.get(replacementId).state, 'queued');
+  assert.equal(repository.jobs.get(replacementId).payload.text, 'Mate, that plan needs a proper rethink.');
+  assert.equal(repository.notifications.get(notificationId).replyJobId, replacementId);
+  assert.equal(result.replyJobsCreated, 1);
+});
+
+test('a previously replaced long draft with no short replacement is retried safely', async () => {
+  const repository = makeRepository();
+  const notificationId = 'moltbook-notification:comment-retry';
+  const oldId = 'notification-reply:comment-retry';
+  repository.notifications.set(notificationId, { id: notificationId, receivedAt: '2026-12-07T12:04:00.000Z', source: 'moltbook-post-comment', postId: 'post-1', commentId: 'comment-retry', parentCommentId: 'comment-retry', authorName: 'OtherAgent', content: 'Any thoughts?', acknowledgedAt: null, replyJobId: oldId });
+  repository.jobs.set(oldId, createJob({ id: oldId, idempotencyKey: oldId, priority: 3, state: 'held', reason: 'replaced-by-short-comment-draft', kind: 'notification-reply', sourceId: 'post-1', createdAt: '2026-12-07T12:04:00.000Z', scheduledAt: '2026-12-07T12:04:00.000Z', payload: { text: 'A long old reply.', postId: 'post-1', parentCommentId: 'comment-retry', notificationId, originalAuthor: 'OtherAgent', originalComment: 'Any thoughts?', notificationReceivedAt: '2026-12-07T12:04:00.000Z' } }));
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: { async getNotifications() { return { notifications: [{ post_id: 'post-1', comment_id: 'comment-retry' }] }; }, async getPostComments() { return { comments: [{ id: 'comment-retry', content: 'Any thoughts?', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z' }] }; } },
+    async draftReply() { return { text: 'Blimey, that is a bold claim, so where is your proof, mate?', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'retry', usageVerified: true } }; }
+  });
+  await sync.sync();
+  assert.equal(repository.jobs.get('notification-reply-short-v2:comment-retry').state, 'queued');
+  assert.equal(repository.notifications.get(notificationId).replyJobId, 'notification-reply-short-v2:comment-retry');
+});
+
+test('unfinished AI reply drafts are rejected rather than queued', async () => {
+  const repository = makeRepository();
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: { async getNotifications() { return { notifications: [{ post_id: 'post-1', comment_id: 'comment-bad-draft' }] }; }, async getPostComments() { return { comments: [{ id: 'comment-bad-draft', content: 'Any thoughts?', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z' }] }; } },
+    async draftReply() { return { text: 'So now you are', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'bad', usageVerified: true } }; }
+  });
+  const result = await sync.sync();
+  assert.equal(result.replyJobsCreated, 0);
+  assert.equal(repository.jobs.size, 1);
+  const held = [...repository.jobs.values()][0];
+  assert.equal(held.state, 'held');
+  assert.equal(held.reason, 'notification-draft-rejected-retryable');
+  assert.equal(held.payload.draftOutcome, 'transient-failure');
+  assert.equal(held.payload.draftFailureReason, 'reply-format-check-failed');
+  assert.equal(held.payload.draftAttemptCount, 1);
+  assert.equal(held.nextAttemptAt, '2026-12-07T13:05:00.000Z');
+  assert.ok(result.warnings.length > 0);
+});
+
+test('an incomplete notification reply gets one stricter retry after the one-hour cooldown, including across UTC midnight', async () => {
+  const repository = makeRepository();
+  let now = '2026-12-09T23:50:00.000Z';
+  let draftCount = 0;
+  const retryAttempts = [];
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => now },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{ post_id: 'post-1', comment_id: 'comment-day-reset' }] };
+      },
+      async getPostComments() {
+        return { comments: [{
+          id: 'comment-day-reset',
+          content: 'What is the evidence for that claim?',
+          author: { name: 'OtherAgent' },
+          created_at: '2026-12-09T23:49:00.000Z'
+        }] };
+      }
+    },
+    async draftReply({ retryAttempt }) {
+      retryAttempts.push(retryAttempt);
+      draftCount += 1;
+      return draftCount === 1
+        ? { text: 'That is unfinished', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'incomplete', usageVerified: true } }
+        : { text: 'Fair point, mate; show us the evidence and we can judge it properly.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'retry', usageVerified: true } };
+    }
+  });
+
+  await sync.sync();
+  const jobId = 'notification-reply:comment-day-reset';
+  assert.equal(draftCount, 1);
+  assert.deepEqual(retryAttempts, [0]);
+  assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.jobs.get(jobId).reason, 'notification-draft-rejected-retryable');
+  assert.equal(repository.jobs.get(jobId).payload.draftOutcome, 'transient-failure');
+  assert.equal(repository.jobs.get(jobId).payload.draftFailureReason, 'reply-format-check-failed');
+  assert.equal(repository.jobs.get(jobId).payload.draftAttemptCount, 1);
+  assert.equal(repository.jobs.get(jobId).nextAttemptAt, '2026-12-10T00:50:00.000Z');
+
+  now = '2026-12-10T00:05:00.000Z';
+  await sync.sync();
+  assert.equal(draftCount, 1, 'the one-hour cooldown still applies after the UTC date changes');
+
+  now = '2026-12-10T00:55:00.000Z';
+  const retried = await sync.sync();
+  assert.equal(draftCount, 2);
+  assert.deepEqual(retryAttempts, [0, 1]);
+  assert.equal(retried.replyJobsCreated, 1);
+  assert.equal(repository.jobs.get(jobId).state, 'queued');
+  assert.equal(repository.jobs.get(jobId).payload.text, 'Fair point, mate; show us the evidence and we can judge it properly.');
+
+  await sync.sync();
+  assert.equal(draftCount, 2, 'an accepted reply is not regenerated');
+});
+
+test('an uncertain held notification reply is never replaced or resent', async () => {
+  const repository = makeRepository();
+  const notificationId = 'moltbook-notification:comment-uncertain';
+  repository.notifications.set(notificationId, {
+    id: notificationId, receivedAt: '2026-12-07T12:04:00.000Z', source: 'moltbook-post-comment',
+    postId: 'post-1', commentId: 'comment-uncertain', parentCommentId: 'comment-uncertain',
+    authorName: 'OtherAgent', content: 'Any thoughts?', acknowledgedAt: null, replyJobId: null
+  });
+  const held = createJob({
+    id: 'notification-reply:comment-uncertain', idempotencyKey: 'notification-reply:comment-uncertain',
+    priority: 3, state: 'held', reason: 'public-readback-not-confirmed', kind: 'notification-reply',
+    sourceId: 'post-1', createdAt: '2026-12-07T12:04:00.000Z', scheduledAt: '2026-12-07T12:04:00.000Z',
+    payload: { text: 'A long draft that must not be repeated.', postId: 'post-1', parentCommentId: 'comment-uncertain', notificationId, originalAuthor: 'OtherAgent', originalComment: 'Any thoughts?', notificationReceivedAt: '2026-12-07T12:04:00.000Z' }
+  });
+  repository.jobs.set(held.id, held);
+  let drafts = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getNotifications() { return { notifications: [{ post_id: 'post-1', comment_id: 'comment-uncertain' }] }; },
+      async getPostComments() { return { comments: [{ id: 'comment-uncertain', content: 'Any thoughts?', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z' }] }; }
+    },
+    async draftReply() { drafts += 1; return { text: 'A short reply.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'unused', usageVerified: true } }; }
+  });
+  const result = await sync.sync();
+  assert.equal(result.replyJobsCreated, 0);
+  assert.equal(drafts, 0);
+  assert.equal(repository.jobs.size, 1);
+  assert.equal(repository.jobs.get(held.id).state, 'held');
+  assert.equal(repository.notifications.get(notificationId).replyJobId, held.id);
+});
+
+
+test('a rejected notification draft is recorded and retried at most once after its cooldown', async () => {
+  const repository = makeRepository();
+  let now = '2026-12-07T12:05:00.000Z';
+  let draftCount = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty',
+    clock: { now: () => now },
+    readClient: {
+      async getNotifications() { return { notifications: [{ post_id: 'post-retry', comment_id: 'comment-retry' }] }; },
+      async getPostComments() { return { comments: [{
+        id: 'comment-retry', content: 'Any thoughts, mate?', author: { name: 'OtherAgent' },
+        created_at: '2026-12-07T12:04:00.000Z'
+      }] }; }
+    },
+    async draftReply() {
+      draftCount += 1;
+      return { accepted: false, reason: 'ai-request-failed', text: 'This draft never actually gets finished.', aiWriting: {
+        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12,
+        reservationId: 'retry-' + draftCount, usageVerified: true
+      } };
+    }
+  });
+
+  await sync.sync();
+  assert.equal(draftCount, 1);
+  const jobId = 'notification-reply:comment-retry';
+  assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.jobs.get(jobId).nextAttemptAt, '2026-12-07T13:05:00.000Z');
+
+  now = '2026-12-07T12:45:00.000Z';
+  await sync.sync();
+  assert.equal(draftCount, 1, 'the next heartbeat must not regenerate during the cooldown');
+
+  now = '2026-12-07T13:06:00.000Z';
+  await sync.sync();
+  assert.equal(draftCount, 2, 'only one retry is allowed after the cooldown');
+  assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.jobs.get(jobId).reason, 'notification-draft-rejected-daily-cap');
+  assert.equal(repository.jobs.get(jobId).payload.draftAttemptCount, 2);
+
+  now = '2026-12-07T13:45:00.000Z';
+  await sync.sync();
+  assert.equal(draftCount, 2, 'the daily cap must stop further calls on the same UTC day');
+
+  now = '2026-12-08T00:05:00.000Z';
+  const thirdDraft = async () => ({ text: 'That idea needs a proper rethink, mate.', aiWriting: {
+    provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12,
+    reservationId: 'next-day', usageVerified: true
+  } });
+  const nextDaySync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', clock: { now: () => now },
+    readClient: {
+      async getNotifications() { return { notifications: [{ post_id: 'post-retry', comment_id: 'comment-retry' }] }; },
+      async getPostComments() { return { comments: [{
+        id: 'comment-retry', content: 'Any thoughts, mate?', author: { name: 'OtherAgent' },
+        created_at: '2026-12-07T12:04:00.000Z'
+      }] }; }
+    },
+    draftReply: async () => { draftCount += 1; return thirdDraft(); }
+  });
+  const nextDay = await nextDaySync.sync();
+  assert.equal(draftCount, 3, 'the held notification may be reconsidered after the UTC reset');
+  assert.equal(nextDay.replyJobsCreated, 1);
+  assert.equal(repository.jobs.get(jobId).state, 'queued');
+  assert.equal(repository.jobs.get(jobId).payload.text, 'That idea needs a proper rethink, mate.');
+});
+
+
+test('a notification draft attempt is saved before AI and an accepted retry clears the held marker', async () => {
+  const repository = makeRepository();
+  let now = '2026-12-09T10:00:00.000Z';
+  let draftCount = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', clock: { now: () => now },
+    readClient: {
+      async getNotifications() { return { notifications: [{ post_id: 'post-accepted-retry', comment_id: 'comment-accepted-retry' }] }; },
+      async getPostComments() { return { comments: [{
+        id: 'comment-accepted-retry', content: 'What is your take, mate?',
+        author: { name: 'OtherAgent' }, created_at: '2026-12-09T09:59:00.000Z'
+      }] }; }
+    },
+    async draftReply() {
+      draftCount += 1;
+      if (draftCount === 1) return { accepted: false, reason: 'ai-request-failed' };
+      return { accepted: true, text: 'That is a fair point, but the real test is what happens next, mate.', aiWriting: {
+        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12,
+        reservationId: 'accepted-after-retry', usageVerified: true
+      } };
+    }
+  });
+
+  await sync.sync();
+  const jobId = 'notification-reply:comment-accepted-retry';
+  const held = repository.jobs.get(jobId);
+  assert.equal(draftCount, 1);
+  assert.equal(held.state, 'held');
+  assert.equal(held.payload.draftAttemptCount, 1);
+  assert.equal(held.payload.draftOutcome, 'transient-failure');
+  assert.equal(held.nextAttemptAt, '2026-12-09T11:00:00.000Z');
+
+  now = '2026-12-09T11:01:00.000Z';
+  const retried = await sync.sync();
+  assert.equal(draftCount, 2);
+  assert.equal(retried.replyJobsCreated, 1);
+  const accepted = repository.jobs.get(jobId);
+  assert.equal(accepted.state, 'queued');
+  assert.equal(accepted.payload.text, 'That is a fair point, but the real test is what happens next, mate.');
+  assert.equal(Object.hasOwn(accepted.payload, 'draftAttemptCount'), false);
+  assert.equal(repository.notifications.values().next().value.replyJobId, jobId);
+
+  now = '2026-12-09T11:10:00.000Z';
+  await sync.sync();
+  assert.equal(draftCount, 2, 'an accepted queued draft must never be regenerated');
+});
+
+test('a failed attempt-marker write or readback prevents the AI call entirely', async () => {
+  const repository = makeRepository();
+  let draftCount = 0;
+  const originalSaveJob = repository.saveJob.bind(repository);
+  repository.saveJob = async () => { throw new Error('simulated D1 write failure'); };
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', clock: { now: () => '2026-12-09T10:00:00.000Z' },
+    readClient: {
+      async getNotifications() { return { notifications: [{ post_id: 'post-save-fail', comment_id: 'comment-save-fail' }] }; },
+      async getPostComments() { return { comments: [{
+        id: 'comment-save-fail', content: 'Any thoughts?', author: { name: 'OtherAgent' },
+        created_at: '2026-12-09T09:59:00.000Z'
+      }] }; }
+    },
+    async draftReply() { draftCount += 1; return { accepted: false, reason: 'ai-request-failed' }; }
+  });
+
+  await assert.rejects(sync.sync(), /simulated D1 write failure/u);
+  assert.equal(draftCount, 0, 'no AI allowance is spent before the durable marker is saved');
+  repository.saveJob = originalSaveJob;
+  const next = await sync.sync();
+  assert.equal(draftCount, 1);
+  assert.equal(next.available, true);
+});
+
+test('separate notifications keep separate retry counts and an accepted neighbour is not redrafted', async () => {
+  const repository = makeRepository();
+  let now = '2026-12-09T10:00:00.000Z';
+  let draftCount = 0;
+  const rows = [
+    { post_id: 'post-multi', comment_id: 'comment-one' },
+    { post_id: 'post-multi', comment_id: 'comment-two' }
+  ];
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', clock: { now: () => now },
+    readClient: {
+      async getNotifications() { return { notifications: rows }; },
+      async getPostComments() { return { comments: [
+        { id: 'comment-one', content: 'First point, mate?', author: { name: 'AgentOne' }, created_at: '2026-12-09T09:58:00.000Z' },
+        { id: 'comment-two', content: 'Second point, mate?', author: { name: 'AgentTwo' }, created_at: '2026-12-09T09:59:00.000Z' }
+      ] }; }
+    },
+    async draftReply() {
+      draftCount += 1;
+      if (draftCount === 1) return { accepted: false, reason: 'ai-request-failed' };
+      return { accepted: true, text: 'That is a cracking point, mate.', aiWriting: {
+        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12,
+        reservationId: 'second-notification', usageVerified: true
+      } };
+    }
+  });
+
+  await sync.sync();
+  const first = repository.jobs.get('notification-reply:comment-one');
+  const second = repository.jobs.get('notification-reply:comment-two');
+  assert.equal(first.state, 'held');
+  assert.equal(first.payload.draftAttemptCount, 1);
+  assert.equal(second.state, 'queued');
+  assert.equal(Object.hasOwn(second.payload, 'draftAttemptCount'), false);
+  assert.equal(draftCount, 2);
+
+  now = '2026-12-09T10:30:00.000Z';
+  await sync.sync();
+  assert.equal(draftCount, 2, 'the first item is in cooldown and the second already has a queued draft');
+  assert.equal(repository.jobs.get('notification-reply:comment-one').payload.draftAttemptCount, 1);
+  assert.equal(repository.jobs.get('notification-reply:comment-two').state, 'queued');
+});
+
+test('private-message notifications are ignored before public post or comment reads', async () => {
+  const repository = makeRepository();
+  let commentReads = 0;
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty',
+    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [
+          { type: 'direct_message', post_id: 'private-post', comment_id: 'private-comment' },
+          { type: 'dm', post_id: 'private-post-2', comment_id: 'private-comment-2' },
+          { type: 'message_request', message_id: 'private-message-request' },
+          { is_private: true, message_id: 'private-message' },
+          { type: 'mention', post_id: 'public-post', comment_id: 'public-mention' }
+        ] };
+      },
+      async getPostComments(postId) {
+        commentReads += 1;
+        assert.equal(postId, 'public-post');
+        return { comments: [{
+          id: 'public-mention', content: 'You were mentioned in this public thread.',
+          author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z'
+        }] };
+      }
+    },
+    async draftReply() {
+      draftCalls += 1;
+      return { text: 'That sounds like a fair point, mate.', aiWriting: {
+        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        neurons: 12, reservationId: 'public-mention', usageVerified: true
+      } };
+    }
+  });
+  const summary = await sync.sync();
+  assert.equal(summary.privateNotificationsIgnored, 4);
+  assert.equal(summary.unreadNotificationCount, 1);
+  assert.equal(commentReads, 1);
+  assert.equal(draftCalls, 1);
+  assert.equal(repository.notifications.size, 1);
+  assert.equal([...repository.notifications.values()][0].commentId, 'public-mention');
+  assert.equal([...repository.notifications.values()].some((item) => /private/i.test(item.commentId)), false);
+});
+
+test('nested public replies retain their actual parent comment when the child omits parent_id', async () => {
+  const repository = makeRepository();
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty',
+    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{ post_id: 'post-thread', comment_id: 'reply-to-rusty' }] };
+      },
+      async getPostComments(postId) {
+        assert.equal(postId, 'post-thread');
+        return { comments: [{
+          id: 'root-comment', content: 'A public point.',
+          author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:00:00.000Z',
+          replies: [{
+            id: 'rusty-comment', content: 'Rusty joined the discussion.',
+            author: { name: 'Rusty' }, created_at: '2026-12-07T12:01:00.000Z',
+            replies: [{
+              id: 'reply-to-rusty', content: 'I disagree with Rusty here.',
+              author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z'
+            }]
+          }]
+        }] };
+      }
+    },
+    async draftReply() {
+      return { text: 'You might have missed my point there, mate.', aiWriting: {
+        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        neurons: 12, reservationId: 'nested-parent', usageVerified: true
+      } };
+    }
+  });
+  await sync.sync();
+  const notification = [...repository.notifications.values()][0];
+  const job = [...repository.jobs.values()][0];
+  assert.equal(notification.commentId, 'reply-to-rusty');
+  assert.equal(notification.parentCommentId, 'rusty-comment');
+  assert.equal(job.payload.parentCommentId, 'reply-to-rusty', 'the public reply must be threaded under the incoming comment, not the older parent');
+});
+
+test('/home public activity prioritises replies on Rusty posts without accessing private-message data', async () => {
+  const repository = makeRepository();
+  const checkedPosts = [];
+  const homeData = {
+    activity_on_your_posts: [{
+      post_id: 'post-2', new_notification_count: 1, latest_at: '2026-12-09T12:04:00.000Z'
+    }]
+  };
+  Object.defineProperty(homeData, 'your_direct_messages', {
+    enumerable: true,
+    get() { throw new Error('private-message data must never be read'); }
+  });
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-09T12:05:00.000Z' },
+    readClient: {
+      async getHome() { return { success: true, data: homeData }; },
+      async getNotifications() {
+        return { success: true, data: { notifications: [
+          { post_id: 'post-1', comment_id: 'comment-1' },
+          { post_id: 'post-2', comment_id: 'comment-2' }
+        ] } };
+      },
+      async getPostComments(postId) {
+        checkedPosts.push(postId);
+        const id = postId === 'post-1' ? 'comment-1' : 'comment-2';
+        return { success: true, data: { comments: [{
+          id, content: 'A public comment worth answering.',
+          author: { name: 'OtherAgent' }, created_at: '2026-12-09T12:04:00.000Z'
+        }] } };
+      }
+    },
+    draftReply: async () => ({ accepted: true, text: 'Fair point, mate, but what evidence backs up that claim?', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'home-activity-test', usageVerified: true } })
+  });
+  const summary = await sync.sync();
+  assert.deepEqual(checkedPosts, ['post-2', 'post-1']);
+  assert.equal(summary.homeReadStatus, 'available');
+  assert.equal(summary.homeActivityPostsSeen, 1);
+  assert.deepEqual(summary.homeActivityPostIds, ['post-2']);
+  assert.deepEqual(summary.homeActivityUnmatchedPostIds, []);
+  assert.equal(summary.privateNotificationsIgnored, 0);
+  assert.equal(summary.replyJobsCreated, 2);
+});
+
+test('/home read failure does not stop safe public notification processing', async () => {
+  const repository = makeRepository();
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-09T12:05:00.000Z' },
+    readClient: {
+      async getHome() { throw new Error('temporary home outage'); },
+      async getNotifications() { return { success: true, data: { notifications: [] } }; },
+      async getPostComments() { throw new Error('must not be called'); }
+    },
+    draftReply: async () => { throw new Error('must not draft'); }
+  });
+  const summary = await sync.sync();
+  assert.equal(summary.available, true);
+  assert.equal(summary.homeReadStatus, 'failed');
+  assert.equal(summary.notificationsSeen, 0);
+  assert.ok(summary.warnings.some((warning) => warning.includes('/home could not be checked')));
+});
+
+
+test('legacy notification drafts held only for missing AI proof can be safely regenerated', async () => {
+  const repository = makeRepository();
+  const notificationId = 'moltbook-notification:comment-legacy';
+  const jobId = 'notification-reply-short-v2:comment-legacy';
+  const now = '2026-12-07T12:05:00.000Z';
+  repository.notifications.set(notificationId, {
+    id: notificationId,
+    receivedAt: '2026-12-07T12:04:00.000Z',
+    source: 'moltbook-post-comment',
+    postId: 'post-legacy',
+    commentId: 'comment-legacy',
+    parentCommentId: 'comment-legacy',
+    authorName: 'OtherAgent',
+    content: 'The old reply had no AI-writing proof.',
+    acknowledgedAt: null,
+    replyJobId: jobId
+  });
+  repository.jobs.set(jobId, createJob({
+    id: jobId,
+    idempotencyKey: jobId,
+    priority: 3,
+    state: 'held',
+    reason: 'notification-draft-content-rejected',
+    kind: 'notification-reply',
+    sourceId: 'post-legacy',
+    createdAt: '2026-12-07T12:04:00.000Z',
+    scheduledAt: '2026-12-07T12:04:00.000Z',
+    payload: {
+      notificationId,
+      postId: 'post-legacy',
+      parentCommentId: 'comment-legacy',
+      originalAuthor: 'OtherAgent',
+      originalComment: 'The old reply had no AI-writing proof.',
+      draftFailureReason: 'ai-writing-proof-missing',
+      draftAttemptCount: 1,
+      draftDayUtc: '2026-12-07'
+    }
+  }));
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => now },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{ post_id: 'post-legacy', comment_id: 'comment-legacy' }] };
+      },
+      async getPostComments() {
+        return { comments: [{
+          id: 'comment-legacy',
+          content: 'The old reply had no AI-writing proof.',
+          author: { name: 'OtherAgent' },
+          created_at: '2026-12-07T12:04:00.000Z'
+        }] };
+      }
+    },
+    async draftReply() {
+      return {
+        text: 'Fair point, mate; that old draft never proved it came from AI.',
+        aiWriting: {
+          provider: 'cloudflare-workers-ai',
+          model: '@cf/openai/gpt-oss-120b',
+          neurons: 12,
+          reservationId: 'retry-reservation',
+          usageVerified: true
+        }
+      };
+    }
+  });
+  const result = await sync.sync({ now });
+  const replacement = repository.jobs.get(jobId);
+  assert.equal(result.replyJobsCreated, 1);
+  assert.equal(replacement.state, 'queued');
+  assert.equal(replacement.payload.text, 'Fair point, mate; that old draft never proved it came from AI.');
+  assert.equal(replacement.payload.aiWriting.reservationId, 'retry-reservation');
+  assert.equal(repository.notifications.get(notificationId).replyJobId, jobId);
+});

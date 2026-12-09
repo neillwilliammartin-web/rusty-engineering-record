@@ -1,0 +1,577 @@
+import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+import {
+  acquireHeartbeatLease,
+  completeHeartbeat
+} from '../domain/heartbeat.js';
+import {
+  COMMUNITY_ACTION_LIMITS,
+  validateCommunityActionReservation,
+  validateCommunityActionRelease,
+  validateCommunityActionSettlement
+} from '../domain/community-action-budget.js';
+import { COMMENT_POLICY } from '../domain/comment-policy.js';
+import {
+  createResourceLedger,
+  getBudgetDecision,
+  reserveUsage,
+  settleUsage
+} from '../domain/resource-ledger.js';
+
+function clone(value) {
+  return value === undefined ? undefined : structuredClone(value);
+}
+
+function requiredText(value, field) {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new TypeError(`${field} must be a non-empty string`);
+  }
+  return value.trim();
+}
+
+function positiveInteger(value, field, maximum = 1000) {
+  if (!Number.isInteger(value) || value < 1 || value > maximum) {
+    throw new TypeError(`${field} must be an integer from 1 to ${maximum}`);
+  }
+  return value;
+}
+
+function validIso(value, field) {
+  const milliseconds = Date.parse(value);
+  if (!Number.isFinite(milliseconds)) throw new TypeError(`${field} must be a valid date`);
+  return new Date(milliseconds).toISOString();
+}
+
+function sameJobExceptId(left, right) {
+  const a = { ...left, id: null };
+  const b = { ...right, id: null };
+  return isDeepStrictEqual(a, b);
+}
+
+function sortByPriorityAndTime(left, right) {
+  const priority = left.priority - right.priority;
+  if (priority !== 0) return priority;
+
+  const leftTime = Date.parse(left.scheduledAt ?? left.createdAt);
+  const rightTime = Date.parse(right.scheduledAt ?? right.createdAt);
+  if (leftTime !== rightTime) return leftTime - rightTime;
+  return left.id.localeCompare(right.id);
+}
+
+export function createInMemoryRepository({ clock, limits } = {}) {
+  if (!clock || typeof clock.now !== 'function') {
+    throw new TypeError('clock.now is required');
+  }
+  if (!limits || typeof limits !== 'object') {
+    throw new TypeError('validated resource limits are required');
+  }
+
+  const jobs = new Map();
+  const jobIdsByIdempotencyKey = new Map();
+  const intents = new Map();
+  const intentIdsByKey = new Map();
+  const outcomes = new Map();
+  const outcomeHistory = new Map();
+  const postSlots = new Map();
+  const notifications = new Map();
+  const ideaUses = new Map();
+  const ideaUseIdsByCardId = new Map();
+  const ideaUseIdsByPostSlot = new Map();
+  const ideaPerformanceByPostId = new Map();
+  const postDrafts = new Map();
+  const postDraftIdsBySlot = new Map();
+  const communityActionReservations = new Map();
+  const heartbeatState = {
+    activeRun: null,
+    recoveryAlarm: null,
+    nextHeartbeatAt: null,
+    lastRun: null
+  };
+  const ledger = createResourceLedger(limits, { clock });
+
+  async function saveJob(job) {
+    if (!job || typeof job !== 'object') throw new TypeError('job is required');
+    const id = requiredText(job.id, 'job.id');
+    const key = requiredText(job.idempotencyKey, 'job.idempotencyKey');
+
+    const byId = jobs.get(id);
+    if (byId) {
+      if (!isDeepStrictEqual(byId, job)) throw new Error('job ID conflict');
+      return clone(byId);
+    }
+
+    const existingId = jobIdsByIdempotencyKey.get(key);
+    if (existingId) {
+      const existing = jobs.get(existingId);
+      if (!sameJobExceptId(existing, job)) throw new Error('job idempotency conflict');
+      return clone(existing);
+    }
+
+    jobs.set(id, clone(job));
+    jobIdsByIdempotencyKey.set(key, id);
+    return clone(job);
+  }
+
+  async function savePublicActionIntent(intent, jobId, attemptNumber) {
+    const id = requiredText(intent?.id, 'intent.id');
+    const key = requiredText(intent?.idempotencyKey, 'intent.idempotencyKey');
+    const ownerJobId = requiredText(jobId, 'jobId');
+    positiveInteger(attemptNumber, 'attemptNumber');
+
+    if (!jobs.has(ownerJobId)) throw new Error('public action intent job does not exist');
+
+    const existing = intents.get(id);
+    if (existing) {
+      if (
+        existing.jobId === ownerJobId &&
+        existing.attemptNumber === attemptNumber &&
+        isDeepStrictEqual(existing.intent, intent)
+      ) {
+        return clone(existing);
+      }
+      throw new Error('public action intent ID conflict');
+    }
+
+    const existingId = intentIdsByKey.get(key);
+    if (existingId) {
+      const previous = intents.get(existingId);
+      if (
+        previous.jobId === ownerJobId &&
+        previous.attemptNumber === attemptNumber &&
+        isDeepStrictEqual(previous.intent, intent)
+      ) {
+        return clone(previous);
+      }
+      throw new Error('public action intent idempotency conflict');
+    }
+
+    const previousAttempts = [...intents.values()]
+      .filter((record) => record.jobId === ownerJobId)
+      .sort((a, b) => a.attemptNumber - b.attemptNumber);
+
+    for (const previous of previousAttempts) {
+      if (previous.attemptNumber >= attemptNumber) continue;
+      const outcome = outcomes.get(previous.intent.id);
+      const canRetry = outcome?.resolution?.state === 'not-visible' &&
+        outcome.resolution.retryable === true;
+      if (!canRetry) {
+        throw new Error('previous public action outcome is unresolved or not retryable');
+      }
+    }
+
+    const record = {
+      intent: clone(intent),
+      jobId: ownerJobId,
+      attemptNumber,
+      savedAt: validIso(clock.now(), 'clock.now()')
+    };
+    intents.set(id, record);
+    intentIdsByKey.set(key, id);
+    return clone(record);
+  }
+
+  async function recordPublicOutcome(actionId, outcome) {
+    const id = requiredText(actionId, 'actionId');
+    if (!intents.has(id)) throw new Error('public action intent must exist before outcome');
+    if (!outcome || typeof outcome !== 'object') throw new TypeError('outcome is required');
+
+    const existing = outcomes.get(id);
+    if (existing) {
+      if (isDeepStrictEqual(existing, outcome)) return clone(existing);
+      const previousState = existing.resolution?.state ?? existing.state;
+      const nextState = outcome.resolution?.state ?? outcome.state;
+      if (previousState === 'uncertain' && ['visible', 'not-visible'].includes(nextState)) {
+        outcomes.set(id, clone(outcome));
+        outcomeHistory.get(id).push(clone(outcome));
+        return clone(outcome);
+      }
+      throw new Error('public action outcome conflict');
+    }
+
+    outcomes.set(id, clone(outcome));
+    outcomeHistory.set(id, [clone(outcome)]);
+    return clone(outcome);
+  }
+
+  async function upsertPostSlot(slot) {
+    const key = requiredText(slot?.key, 'postSlot.key');
+    const localDate = requiredText(slot?.localDate, 'postSlot.localDate');
+    validIso(slot.scheduledAtUtc, 'postSlot.scheduledAtUtc');
+
+    const existing = postSlots.get(key);
+    if (existing) {
+      if (isDeepStrictEqual(existing, slot)) return clone(existing);
+      throw new Error('post slot key conflict');
+    }
+
+    postSlots.set(key, clone(slot));
+    return clone(slot);
+  }
+
+  async function saveNotification(notification) {
+    const id = requiredText(notification?.id, 'notification.id');
+    const receivedAt = validIso(notification.receivedAt, 'notification.receivedAt');
+    const value = { ...clone(notification), id, receivedAt, acknowledgedAt: null, replyJobId: null };
+    const existing = notifications.get(id);
+    if (existing) {
+      const comparableExisting = { ...existing, acknowledgedAt: null, replyJobId: null };
+      if (isDeepStrictEqual(comparableExisting, value)) return clone(existing);
+      throw new Error('notification ID conflict');
+    }
+    notifications.set(id, value);
+    return clone(value);
+  }
+
+  async function acknowledgeNotification(notificationId, replyJobId, now) {
+    const id = requiredText(notificationId, 'notificationId');
+    const replyId = requiredText(replyJobId, 'replyJobId');
+    const at = validIso(now, 'now');
+    const notification = notifications.get(id);
+    if (!notification) throw new Error('notification not found');
+
+    if (notification.acknowledgedAt) {
+      if (notification.replyJobId === replyId) return clone(notification);
+      throw new Error('notification already acknowledged by a different reply');
+    }
+
+    const replyJob = jobs.get(replyId);
+    if (!replyJob || replyJob.kind !== 'notification-reply') {
+      throw new Error('notification reply job must be saved before acknowledgement');
+    }
+
+    notification.acknowledgedAt = at;
+    notification.replyJobId = replyId;
+    return clone(notification);
+  }
+
+
+  async function saveIdeaUse(ideaUse) {
+    const id = requiredText(ideaUse?.id, 'ideaUse.id');
+    const cardId = requiredText(ideaUse?.cardId, 'ideaUse.cardId');
+    const postSlotKey = requiredText(ideaUse?.postSlotKey, 'ideaUse.postSlotKey');
+    const theme = requiredText(ideaUse?.theme, 'ideaUse.theme');
+    const selectedAt = validIso(ideaUse?.selectedAt, 'ideaUse.selectedAt');
+    if (!ideaUse.creativeFingerprint || typeof ideaUse.creativeFingerprint !== 'object') {
+      throw new TypeError('ideaUse.creativeFingerprint must be an object');
+    }
+    if (ideaUse.status !== 'reserved') throw new TypeError('new idea use must have reserved status');
+
+    const value = { ...clone(ideaUse), id, cardId, postSlotKey, theme, selectedAt, status: 'reserved' };
+    const existingById = ideaUses.get(id);
+    if (existingById) {
+      if (isDeepStrictEqual(existingById, value)) return clone(existingById);
+      throw new Error('idea use ID conflict');
+    }
+    if (ideaUseIdsByCardId.has(cardId)) throw new Error('idea card already used');
+    if (ideaUseIdsByPostSlot.has(postSlotKey)) throw new Error('post slot already reserved');
+
+    ideaUses.set(id, value);
+    ideaUseIdsByCardId.set(cardId, id);
+    ideaUseIdsByPostSlot.set(postSlotKey, id);
+    return clone(value);
+  }
+
+  async function listIdeaHistory(limit) {
+    const boundedLimit = positiveInteger(limit, 'limit', 5000);
+    return [...ideaUses.values()]
+      .sort((a, b) => b.selectedAt.localeCompare(a.selectedAt) || b.id.localeCompare(a.id))
+      .slice(0, boundedLimit)
+      .map(clone);
+  }
+
+  async function savePostDraft(draft) {
+    const draftId = requiredText(draft?.draftId, 'draft.draftId');
+    const cardId = requiredText(draft?.cardId, 'draft.cardId');
+    const postSlotKey = requiredText(draft?.postSlotKey, 'draft.postSlotKey');
+    const createdAt = validIso(draft?.createdAt, 'draft.createdAt');
+    const text = requiredText(draft?.text, 'draft.text');
+    const contentHash = requiredText(draft?.contentHash, 'draft.contentHash');
+    const expectedContentHash = createHash('sha256').update(text).digest('hex');
+    if (contentHash !== expectedContentHash) throw new Error('draft content hash does not match saved text');
+    for (const field of ['openingKey', 'structureKey', 'mechanismKey', 'premiseKey']) {
+      requiredText(draft?.[field], `draft.${field}`);
+    }
+    if (draft.status !== 'ready') throw new TypeError('only a ready draft can be saved');
+    if (draft.claimType !== 'satire_or_opinion') throw new TypeError('draft claim type must be satire or opinion');
+
+    const existingId = postDraftIdsBySlot.get(postSlotKey);
+    if (existingId) {
+      const existing = postDrafts.get(existingId);
+      if (existing.cardId !== cardId || existing.text !== text) throw new Error('post slot already has a different saved draft');
+      return clone(existing);
+    }
+    if (postDrafts.has(draftId)) throw new Error('post draft ID already exists');
+    const value = { ...clone(draft), draftId, cardId, postSlotKey, createdAt, text, contentHash, status: 'ready' };
+    postDrafts.set(draftId, value);
+    postDraftIdsBySlot.set(postSlotKey, draftId);
+    return clone(value);
+  }
+
+  async function getPostDraftBySlot(postSlotKey) {
+    const slot = requiredText(postSlotKey, 'postSlotKey');
+    const draftId = postDraftIdsBySlot.get(slot);
+    return draftId ? clone(postDrafts.get(draftId)) : null;
+  }
+
+  async function listPostDraftHistory(limit) {
+    const boundedLimit = positiveInteger(limit, 'limit', 5000);
+    return [...postDrafts.values()]
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.draftId.localeCompare(b.draftId))
+      .slice(-boundedLimit)
+      .map(clone);
+  }
+
+  async function recordIdeaPerformance(performance) {
+    const cardId = requiredText(performance?.cardId, 'performance.cardId');
+    const postId = requiredText(performance?.postId, 'performance.postId');
+    const observedAt = validIso(performance?.observedAt, 'performance.observedAt');
+    if (performance.outcome !== 'published_and_verified') {
+      throw new Error('idea performance requires an independently verified public post');
+    }
+    const metrics = performance.metrics ?? {};
+    if (!metrics || typeof metrics !== 'object' || Array.isArray(metrics)) throw new TypeError('performance.metrics must be an object');
+    const cleanMetrics = {};
+    for (const key of ['impressions', 'likes', 'comments', 'replies']) {
+      if (metrics[key] === undefined || metrics[key] === null) continue;
+      if (!Number.isFinite(metrics[key]) || metrics[key] < 0) throw new RangeError('performance metrics must be non-negative numbers');
+      cleanMetrics[key] = metrics[key];
+    }
+
+    const existingPost = ideaPerformanceByPostId.get(postId);
+    if (existingPost) {
+      if (existingPost.cardId !== cardId) throw new Error('public post ID already recorded');
+      if (Date.parse(observedAt) < Date.parse(existingPost.observedAt)) throw new Error('stale idea performance update');
+      const useId = ideaUseIdsByCardId.get(cardId);
+      const use = ideaUses.get(useId);
+      const mergedMetrics = { ...existingPost.metrics, ...cleanMetrics };
+      const updatedRecord = { cardId, postId, observedAt, outcome: 'published_and_verified', metrics: mergedMetrics };
+      if (isDeepStrictEqual(existingPost, updatedRecord)) return clone(use);
+      const updatedUse = {
+        ...use,
+        observedAt,
+        performance: { outcome: 'published_and_verified', metrics: mergedMetrics },
+      };
+      ideaUses.set(useId, updatedUse);
+      ideaPerformanceByPostId.set(postId, updatedRecord);
+      return clone(updatedUse);
+    }
+
+    const useId = ideaUseIdsByCardId.get(cardId);
+    if (!useId) throw new Error('performance cannot be saved without a reserved idea');
+    const use = ideaUses.get(useId);
+    if (use.status !== 'reserved') throw new Error('idea already has a recorded outcome');
+    const record = { cardId, postId, observedAt, outcome: 'published_and_verified', metrics: cleanMetrics };
+    const updated = { ...use, status: 'published_and_verified', postId, observedAt, performance: { outcome: record.outcome, metrics: cleanMetrics } };
+    ideaUses.set(useId, updated);
+    ideaPerformanceByPostId.set(postId, record);
+    return clone(updated);
+  }
+
+  return {
+    saveJob,
+    getJob(jobId) {
+      return clone(jobs.get(jobId) ?? null);
+    },
+    async listDueJobs(now, limit) {
+      const at = Date.parse(validIso(now, 'now'));
+      const boundedLimit = positiveInteger(limit, 'limit', 500);
+      return [...jobs.values()]
+        .filter((job) => ['queued', 'deferred'].includes(job.state))
+        .filter((job) => !job.scheduledAt || Date.parse(job.scheduledAt) <= at)
+        .filter((job) => !job.nextAttemptAt || Date.parse(job.nextAttemptAt) <= at)
+        .sort(sortByPriorityAndTime)
+        .slice(0, boundedLimit)
+        .map(clone);
+    },
+    savePublicActionIntent,
+    recordPublicOutcome,
+    getPublicOutcome(actionId) {
+      return clone(outcomes.get(actionId) ?? null);
+    },
+    getPublicOutcomeHistory(actionId) {
+      return clone(outcomeHistory.get(actionId) ?? []);
+    },
+    async acquireHeartbeatLease(runId, now, leaseMs) {
+      return clone(acquireHeartbeatLease(heartbeatState, runId, now, leaseMs));
+    },
+    async completeHeartbeat(runId, now, outcome, nextHeartbeatAt) {
+      if (nextHeartbeatAt) heartbeatState.nextHeartbeatAt = validIso(nextHeartbeatAt, 'nextHeartbeatAt');
+      return clone(completeHeartbeat(heartbeatState, runId, outcome, now));
+    },
+    async reserveUsage(bucket, estimate, jobId, now) {
+      const at = validIso(now, 'now');
+      const day = at.slice(0, 10);
+      const committedCommunity = [...communityActionReservations.values()]
+        .filter(record => record.dayUtc === day && record.bucket === 'ordinary_comment' &&
+          ['pending', 'uncertain', 'settled'].includes(record.status))
+        .reduce((total, record) => total + record.amount, 0);
+      if (['ordinaryComments', 'notificationReplies'].includes(bucket) &&
+          Object.hasOwn(ledger.limits, 'commentReplyAttempts')) {
+        const parent = getBudgetDecision(ledger, 'commentReplyAttempts', at);
+        if (parent.committed + committedCommunity + estimate > COMMENT_POLICY.PER_DAY) {
+          return { ok: false, reason: 'exhausted' };
+        }
+        if (bucket === 'ordinaryComments' && Object.hasOwn(ledger.limits, 'ordinaryComments')) {
+          const ordinary = getBudgetDecision(ledger, 'ordinaryComments', at);
+          if (ordinary.committed + committedCommunity + estimate > COMMENT_POLICY.ORDINARY_AND_JOINED_PER_DAY) {
+            return { ok: false, reason: 'exhausted' };
+          }
+        }
+      }
+      return clone(reserveUsage(ledger, bucket, estimate, jobId, at));
+    },
+    async settleUsage(reservationId, actual) {
+      return clone(settleUsage(ledger, reservationId, actual));
+    },
+    async getBudgetSnapshot(bucket, now) {
+      const at = validIso(now, 'now');
+      const snapshot = getBudgetDecision(ledger, bucket, at);
+      if (['ordinaryComments', 'commentReplyAttempts'].includes(bucket)) {
+        const day = at.slice(0, 10);
+        const communityUsed = [...communityActionReservations.values()]
+          .filter(record => record.dayUtc === day && record.bucket === 'ordinary_comment' &&
+            ['pending', 'uncertain', 'settled'].includes(record.status))
+          .reduce((total, record) => total + record.amount, 0);
+        const committed = snapshot.committed + communityUsed;
+        const workingLimit = snapshot.workingLimit ?? snapshot.dailyLimit;
+        return {
+          ...snapshot,
+          committed,
+          remaining: workingLimit === null ? null : Math.max(0, workingLimit - committed),
+          status: workingLimit !== null && committed >= workingLimit ? 'exhausted' : snapshot.status,
+          reason: workingLimit !== null && committed >= workingLimit ? 'working-limit-reached' : snapshot.reason
+        };
+      }
+      return clone(snapshot);
+    },
+    async reserveCommunityAction(input) {
+      const request = validateCommunityActionReservation(input);
+      const existing = communityActionReservations.get(request.idempotencyKey);
+      if (existing) {
+        if (existing.actionType !== request.actionType || existing.dayUtc !== request.dayUtc) {
+          throw new Error('community action reservation idempotency conflict');
+        }
+        if (existing.status === 'released') throw new Error('released reservation requires a new attempt idempotency key');
+        return { ok: true, reservation: clone(existing), reused: true };
+      }
+      const committed = [...communityActionReservations.values()]
+        .filter(record => record.dayUtc === request.dayUtc && record.bucket === request.bucket &&
+          ['pending', 'uncertain', 'settled'].includes(record.status))
+        .reduce((total, record) => total + record.amount, 0);
+      if (committed + request.amount > request.dailyLimit) {
+        return { ok: false, reason: 'daily-limit-reached', bucket: request.bucket, dayUtc: request.dayUtc,
+          limit: request.dailyLimit, committed, remaining: Math.max(0, request.dailyLimit - committed) };
+      }
+      if (request.bucket === 'ordinary_comment') {
+        const communityCommitted = [...communityActionReservations.values()]
+          .filter(record => record.dayUtc === request.dayUtc && record.bucket === 'ordinary_comment' &&
+            ['pending', 'uncertain', 'settled'].includes(record.status))
+          .reduce((total, record) => total + record.amount, 0);
+        const ordinaryUsage = Object.hasOwn(ledger.limits, 'ordinaryComments')
+          ? getBudgetDecision(ledger, 'ordinaryComments', request.createdAt).committed : 0;
+        const totalUsage = Object.hasOwn(ledger.limits, 'commentReplyAttempts')
+          ? getBudgetDecision(ledger, 'commentReplyAttempts', request.createdAt).committed : 0;
+        if (ordinaryUsage + communityCommitted + request.amount > COMMENT_POLICY.ORDINARY_AND_JOINED_PER_DAY ||
+            totalUsage + communityCommitted + request.amount > COMMENT_POLICY.PER_DAY) {
+          return { ok: false, reason: 'daily-limit-reached', bucket: request.bucket,
+            dayUtc: request.dayUtc, limit: COMMENT_POLICY.PER_DAY,
+            committed: totalUsage + communityCommitted,
+            remaining: Math.max(0, COMMENT_POLICY.PER_DAY - totalUsage - communityCommitted) };
+        }
+      }
+      const reservation = { ...request, status: 'pending', updatedAt: request.createdAt, settledAt: null };
+      communityActionReservations.set(request.idempotencyKey, reservation);
+      return { ok: true, reservation: clone(reservation), reused: false };
+    },
+    async markCommunityActionUncertain(idempotencyKey, now) {
+      const key = requiredText(idempotencyKey, 'idempotencyKey');
+      const record = communityActionReservations.get(key);
+      if (!record) throw new Error('community action reservation not found');
+      const updatedAt = validIso(now ?? clock.now(), 'now');
+      if (record.status === 'uncertain') return clone(record);
+      if (record.status !== 'pending') throw new Error('only pending community action reservations can become uncertain');
+      const updated = { ...record, status: 'uncertain', updatedAt };
+      communityActionReservations.set(key, updated);
+      return clone(updated);
+    },
+    async settleCommunityAction(idempotencyKey, { now, verifiedVisible } = {}) {
+      validateCommunityActionSettlement(verifiedVisible);
+      const key = requiredText(idempotencyKey, 'idempotencyKey');
+      const record = communityActionReservations.get(key);
+      if (!record) throw new Error('community action reservation not found');
+      const settledAt = validIso(now ?? clock.now(), 'now');
+      if (record.status === 'settled') return clone(record);
+      if (!['pending', 'uncertain'].includes(record.status)) throw new Error('community action reservation is not open');
+      const updated = { ...record, status: 'settled', updatedAt: settledAt, settledAt };
+      communityActionReservations.set(key, updated);
+      return clone(updated);
+    },
+    async releaseCommunityAction(idempotencyKey, { now, verifiedNotVisible } = {}) {
+      validateCommunityActionRelease(verifiedNotVisible);
+      const key = requiredText(idempotencyKey, 'idempotencyKey');
+      const record = communityActionReservations.get(key);
+      if (!record) throw new Error('community action reservation not found');
+      const updatedAt = validIso(now ?? clock.now(), 'now');
+      if (record.status === 'released') return clone(record);
+      if (!['pending', 'uncertain'].includes(record.status)) throw new Error('community action reservation is not open');
+      const updated = { ...record, status: 'released', updatedAt };
+      communityActionReservations.set(key, updated);
+      return clone(updated);
+    },
+    async getCommunityActionBudgetSnapshot(now) {
+      const milliseconds = Date.parse(now ?? clock.now());
+      if (!Number.isFinite(milliseconds)) throw new TypeError('now must be a valid timestamp');
+      const dayUtc = new Date(milliseconds).toISOString().slice(0, 10);
+      const buckets = {};
+      for (const bucket of Object.keys(COMMUNITY_ACTION_LIMITS)) {
+        const records = [...communityActionReservations.values()].filter(record =>
+          record.dayUtc === dayUtc && record.bucket === bucket);
+        const sum = status => records.filter(record => record.status === status).reduce((total, record) => total + record.amount, 0);
+        const used = sum('settled');
+        const pending = sum('pending');
+        const uncertain = sum('uncertain');
+        const committed = used + pending + uncertain;
+        const dailyLimit = COMMUNITY_ACTION_LIMITS[bucket];
+        buckets[bucket] = { bucket, dayUtc, dailyLimit, used, pending, uncertain, committed, remaining: Math.max(0, dailyLimit - committed) };
+      }
+      return { dayUtc, buckets };
+    },
+    upsertPostSlot,
+    async listPostSlots(localDate) {
+      const date = requiredText(localDate, 'localDate');
+      return [...postSlots.values()]
+        .filter((slot) => slot.localDate === date)
+        .sort((a, b) => a.scheduledAtUtc.localeCompare(b.scheduledAtUtc))
+        .map(clone);
+    },
+    saveNotification,
+    async listPendingNotifications(limit) {
+      const boundedLimit = positiveInteger(limit, 'limit', 500);
+      return [...notifications.values()]
+        .filter((notification) => notification.acknowledgedAt === null)
+        .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt) || a.id.localeCompare(b.id))
+        .slice(0, boundedLimit)
+        .map(clone);
+    },
+    acknowledgeNotification,
+    saveIdeaUse,
+    listIdeaHistory,
+    recordIdeaPerformance,
+    savePostDraft,
+    getPostDraftBySlot,
+    listPostDraftHistory,
+    counts() {
+      return {
+        jobs: jobs.size,
+        intents: intents.size,
+        outcomes: outcomes.size,
+        postSlots: postSlots.size,
+        notifications: notifications.size,
+        ideaUses: ideaUses.size,
+        ideaPerformance: ideaPerformanceByPostId.size,
+        postDrafts: postDrafts.size,
+        communityActionReservations: communityActionReservations.size
+      };
+    }
+  };
+}

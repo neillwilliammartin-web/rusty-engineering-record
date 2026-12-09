@@ -1,0 +1,369 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { runHeartbeat } from '../../src/application/heartbeat-engine.js';
+import { createJob } from '../../src/domain/jobs.js';
+import { createInMemoryRepository } from '../../src/testing/in-memory-repository.js';
+import { createLimitTable } from '../../src/domain/limits.js';
+import { createHarness } from '../helpers/heartbeat.js';
+import { createMoltbookCommunityActionClient } from '../../src/platform/moltbook-community-action-client.js';
+
+const limits = createLimitTable({
+  aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+  aiCalls: { dailyLimit: null },
+  ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+  notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+  commentReplyAttempts: { dailyLimit: 45 }
+});
+const now = '2026-12-07T12:00:00.000Z';
+
+function makeJob(kind = 'thread-participation', id = 'community-1', priority = 4, overrides = {}) {
+  return createJob({
+    id, idempotencyKey: `community:${id}`, priority, reason: `test ${kind}`,
+    kind, sourceId: kind === 'follow-agent' ? 'agent-1' : 'thread-1',
+    payload: kind === 'follow-agent' ? { agentId: 'agent-1', agentName: 'Agent One' } : { threadId: 'thread-1', commentText: 'A useful reply.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }, threadTitle: 'A useful discussion', threadAuthorId: 'author-1', threadAuthorName: 'Author One', threadUrl: 'https://www.moltbook.com/post/thread-1', joinedAt: now },
+    createdAt: now, ...overrides
+  });
+}
+
+function communityPorts(h, { visible = [], readback = null, submit = null } = {}) {
+  const repository = createInMemoryRepository({ clock: h.clock, limits });
+  const events = h.events;
+  const conversationRecords = [];
+  const storage = {
+    ...h.ports.storage,
+    async saveResearchRecord(record) { conversationRecords.push(structuredClone(record)); return record; },
+    reserveCommunityAction: repository.reserveCommunityAction,
+    markCommunityActionUncertain: repository.markCommunityActionUncertain,
+    settleCommunityAction: repository.settleCommunityAction,
+    releaseCommunityAction: repository.releaseCommunityAction,
+    getCommunityActionBudgetSnapshot: repository.getCommunityActionBudgetSnapshot
+  };
+  const visibleIds = new Set(visible);
+  const calls = { submits: [], readbacks: [] };
+  const communityActions = {
+    async submit(intent) {
+      events.push('community-submit');
+      calls.submits.push(structuredClone(intent));
+      return submit ? submit(intent) : { accepted: true, actionId: intent.id };
+    },
+    async readback(intent) {
+      events.push('community-readback');
+      calls.readbacks.push(intent.id);
+      return readback ? readback(intent) : { available: true, authoritative: true, visible: visibleIds.has(intent.id), actionId: intent.id };
+    }
+  };
+  return { ports: { ...h.ports, storage, communityActions }, repository, calls, conversationRecords };
+}
+
+test('heartbeat executes a self-checked discussion job with intent-before-send, readback and saved budget', async () => {
+  const h = createHarness({ now, visibleIds: [] });
+  const { ports, repository, calls, conversationRecords } = communityPorts(h, { visible: ['community-1'] });
+  const job = makeJob();
+  const result = await runHeartbeat({ runId: 'community-run-1', leaseMs: 60_000, jobs: [job], heartbeatState: h.heartbeatState }, ports);
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.ordinaryCommentsSent, 1);
+  assert.equal(calls.submits.length, 1);
+  assert.equal(result.conversationSaved, true);
+  assert.equal(conversationRecords.length, 1);
+  assert.equal(conversationRecords[0].kind, 'joined-conversation');
+  assert.equal(conversationRecords[0].threadId, 'thread-1');
+  assert.equal(conversationRecords[0].status, 'active');
+  assert.equal(h.events.indexOf('save-intent') < h.events.indexOf('community-submit'), true);
+  assert.equal(h.events.indexOf('community-submit') < h.events.indexOf('community-readback'), true);
+  const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
+  assert.equal(snapshot.buckets.ordinary_comment.used, 1);
+  assert.equal(snapshot.buckets.follow.used, 0);
+  assert.equal(h.heartbeatState.lastPublicWriteAt, now);
+});
+
+test('a comment response that says already following records the author as followed', async () => {
+  const h = createHarness({ now });
+  const { ports, conversationRecords } = communityPorts(h, {
+    visible: ['community-1'],
+    submit: async () => ({
+      accepted: true,
+      result: { author: { id: 'author-1', name: 'Author One' }, already_following: true }
+    })
+  });
+  const result = await runHeartbeat({
+    runId: 'already-following-state', leaseMs: 60_000, jobs: [makeJob()], heartbeatState: h.heartbeatState
+  }, ports);
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.followStateSaved, true);
+  const state = conversationRecords.find(record => record.kind === 'follow-state');
+  const followed = conversationRecords.find(record => record.kind === 'followed-agent');
+  assert.equal(state.evidence.alreadyFollowing, true);
+  assert.equal(followed.subjectId, 'author-1');
+});
+
+test('comment response creates no follow-state evidence when the flag or author identity is unsafe', async () => {
+  const unsafeResponses = [
+    { name: 'missing following flag', result: { author: { id: 'author-1', name: 'Author One' } } },
+    { name: 'non-boolean following flag', result: { author: { id: 'author-1', name: 'Author One' }, already_following: 'false' } },
+    { name: 'author name mismatch', result: { author: { id: 'author-1', name: 'Different Author' }, already_following: false } },
+    { name: 'author ID mismatch', result: { author: { id: 'another-author', name: 'Author One' }, already_following: false } }
+  ];
+
+  for (const [index, scenario] of unsafeResponses.entries()) {
+    const h = createHarness({ now });
+    const { ports, conversationRecords } = communityPorts(h, {
+      visible: ['community-unsafe-' + index],
+      submit: async () => ({ accepted: true, result: scenario.result })
+    });
+    const result = await runHeartbeat({
+      runId: 'unsafe-follow-state-' + index,
+      leaseMs: 60_000,
+      jobs: [makeJob('thread-participation', 'community-unsafe-' + index)],
+      heartbeatState: h.heartbeatState
+    }, ports);
+
+    assert.equal(result.job.state, 'completed', scenario.name + ': the confirmed comment itself remains completed');
+    assert.equal(result.followStateSaved, false, scenario.name);
+    assert.equal(conversationRecords.some(record => record.kind === 'follow-state'), false, scenario.name);
+    assert.equal(conversationRecords.some(record => record.kind === 'followed-agent'), false, scenario.name);
+  }
+});
+
+test('heartbeat settles a follow in its own budget and does not count it as a comment', async () => {
+  const h = createHarness({ now });
+  const { ports, repository } = communityPorts(h, { visible: ['follow-1'] });
+  const result = await runHeartbeat({ runId: 'follow-run', leaseMs: 60_000, jobs: [makeJob('follow-agent', 'follow-1', 6, { payload: { agentId: 'agent-1', agentName: 'AgentOne', followingStateObservedAt: now } })], heartbeatState: h.heartbeatState }, ports);
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.followsSent, 1);
+  assert.equal(result.ordinaryCommentsSent, 0);
+  const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
+  assert.equal(snapshot.buckets.follow.used, 1);
+  assert.equal(snapshot.buckets.ordinary_comment.used, 0);
+});
+
+test('full daily budget defers the job until 00:00 UTC without submitting', async () => {
+  const h = createHarness({ now });
+  const { ports, repository, calls } = communityPorts(h);
+  for (let i = 0; i < 3; i++) await repository.reserveCommunityAction({ idempotencyKey: `existing-${i}`, actionType: 'follow-agent', now });
+  const result = await runHeartbeat({ runId: 'follow-full', leaseMs: 60_000, jobs: [makeJob('follow-agent', 'follow-full', 6, { payload: { agentId: 'agent-1', agentName: 'AgentOne', followingStateObservedAt: now } })], heartbeatState: h.heartbeatState }, ports);
+  assert.equal(result.status, 'deferred');
+  assert.equal(result.job.nextAttemptAt, '2026-12-08T00:00:00.000Z');
+  assert.equal(calls.submits.length, 0);
+});
+
+test('reused pending reservation is reconciled by authoritative readback and never submitted twice', async () => {
+  const h = createHarness({ now });
+  const { ports, repository, calls, conversationRecords } = communityPorts(h, { visible: ['recover-1'] });
+  const base = makeJob('thread-participation', 'recover-1');
+  const job = createJob({ ...base, payload: { ...base.payload, followUp: true, followUpCount: 2, pendingReplyJobId: base.id, lastCommentCount: 4, lastCommentIds: ['human-4'], newCommentsSinceJoin: 3 } });
+  await repository.reserveCommunityAction({ idempotencyKey: `${job.idempotencyKey}:community:2026-12-07:first-attempt`, actionType: job.kind, now });
+  const result = await runHeartbeat({ runId: 'recover-run', leaseMs: 60_000, jobs: [job], heartbeatState: h.heartbeatState }, ports);
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.reconciledExistingReservation, true);
+  assert.equal(calls.submits.length, 0);
+  assert.equal(conversationRecords.length, 1);
+  assert.equal(conversationRecords[0].pendingReplyJobId, null);
+  assert.equal(conversationRecords[0].followUpCount, 2);
+  assert.equal(conversationRecords[0].lastCommentCount, 5);
+  assert.deepEqual(conversationRecords[0].lastCommentIds, ['human-4']);
+  assert.equal((await repository.getCommunityActionBudgetSnapshot(now)).buckets.ordinary_comment.used, 1);
+});
+
+test('ambiguous or non-authoritative readback leaves the reservation charged and holds the job', async () => {
+  const h = createHarness({ now });
+  const { ports, repository, calls } = communityPorts(h, { readback: async () => ({ available: true, authoritative: false, visible: false }) });
+  const result = await runHeartbeat({ runId: 'uncertain-run', leaseMs: 60_000, jobs: [makeJob()], heartbeatState: h.heartbeatState }, ports);
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(calls.submits.length, 1);
+  const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
+  assert.equal(snapshot.buckets.ordinary_comment.uncertain, 1);
+  assert.equal(snapshot.buckets.ordinary_comment.remaining, 29);
+});
+
+test('no community action is attempted when the persistent budget store or action port is missing', async () => {
+  const h = createHarness({ now });
+  const job = makeJob();
+  const result = await runHeartbeat({ runId: 'no-store-run', leaseMs: 60_000, jobs: [job], heartbeatState: h.heartbeatState }, {
+    ...h.ports,
+    communityActions: { submit: async () => { throw new Error('must not send'); }, readback: async () => null }
+  });
+  assert.equal(result.status, 'safe-work-pending');
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(job.state, 'queued');
+});
+
+test('a follow with stale per-agent following-state evidence is held without a public write', async () => {
+  const h = createHarness({ now });
+  const { ports, calls } = communityPorts(h);
+  const staleStateAt = new Date(Date.parse(now) - 7 * 60 * 60 * 1000).toISOString();
+  const follow = makeJob('follow-agent', 'stale-follow', 6, {
+    payload: { agentId: 'agent-1', agentName: 'AgentOne', followingStateObservedAt: staleStateAt }
+  });
+  const result = await runHeartbeat({
+    runId: 'stale-follow-state', leaseMs: 60_000, jobs: [follow], heartbeatState: h.heartbeatState
+  }, ports);
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.reason, 'follow-state-evidence-stale');
+  assert.equal(calls.submits.length, 0);
+  assert.equal(h.platform.writes.length, 0);
+});
+
+test('original posts, discussion replies, notifications and follows run in the required order', async () => {
+  const h = createHarness({ now, visibleIds: ['priority-post', 'priority-notification'] });
+  const { ports, calls } = communityPorts(h, { visible: [] });
+  const post = createJob({ id: 'priority-post', idempotencyKey: 'post-key', priority: 1, reason: 'post', kind: 'post', sourceId: 'slot', payload: { text: 'post' }, scheduledAt: now, createdAt: now });
+  const thread = makeJob('thread-participation', 'priority-thread', 2);
+  const notification = makeJob('notification-reply', 'priority-notification', 3);
+  const follow = makeJob('follow-agent', 'priority-follow', 6, { payload: { agentId: 'agent-1', agentName: 'AgentOne', followingStateObservedAt: now } });
+  const jobs = [follow, notification, thread, post];
+  let result = await runHeartbeat({ runId: 'priority-1', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState }, ports);
+  assert.equal(result.job.id, 'priority-post');
+  assert.equal(calls.submits.length, 0);
+  h.clock.advanceBy(21_000);
+  result = await runHeartbeat({ runId: 'priority-2', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState }, ports);
+  assert.equal(result.job.id, 'priority-thread');
+  assert.equal(calls.submits.length, 1);
+  h.clock.advanceBy(60_000);
+  result = await runHeartbeat({ runId: 'priority-3', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState }, ports);
+  assert.equal(result.job.id, 'priority-notification');
+  assert.equal(calls.submits.length, 1);
+  assert.equal(h.platform.writes.length, 2);
+  h.clock.advanceBy(60_000);
+  result = await runHeartbeat({ runId: 'priority-4', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState }, ports);
+  assert.equal(result.job.id, 'priority-follow');
+  assert.equal(calls.submits.length, 2);
+  assert.equal(h.platform.writes.length, 2);
+});
+
+test('a definitely unsent action releases its slot and can retry after 21 seconds with a new attempt key', async () => {
+  const h = createHarness({ now });
+  let submits = 0;
+  const { ports, repository } = communityPorts(h, {
+    submit: async () => (++submits === 1 ? { notSent: true } : { accepted: true }),
+    readback: async () => ({ available: true, authoritative: true, visible: submits > 1 })
+  });
+  const jobs = [makeJob()];
+  let result = await runHeartbeat({ runId: 'retry-community-1', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState }, ports);
+  assert.equal(result.job.state, 'deferred');
+  assert.equal(result.job.nextAttemptAt, '2026-12-07T12:00:21.000Z');
+  assert.equal((await repository.getCommunityActionBudgetSnapshot(now)).buckets.ordinary_comment.committed, 0);
+  h.clock.advanceBy(60_000);
+  result = await runHeartbeat({ runId: 'retry-community-2', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState }, ports);
+  assert.equal(result.job.state, 'completed');
+  assert.equal(submits, 2);
+  assert.equal((await repository.getCommunityActionBudgetSnapshot(h.clock.now())).buckets.ordinary_comment.used, 1);
+});
+
+test('community action obeys the shared 21-second public-write gap', async () => {
+  const h = createHarness({ now });
+  h.heartbeatState.lastPublicWriteAt = '2026-12-07T11:59:50.000Z';
+  const { ports, calls } = communityPorts(h);
+  const result = await runHeartbeat({ runId: 'community-gap', leaseMs: 60_000, jobs: [makeJob()], heartbeatState: h.heartbeatState }, ports);
+  assert.equal(result.status, 'deferred');
+  assert.equal(result.job.nextAttemptAt, '2026-12-07T12:00:11.000Z');
+  assert.equal(calls.submits.length, 0);
+});
+
+test('missing visibility value is not mistaken for proof that an action is absent', async () => {
+  const h = createHarness({ now });
+  const { ports, repository } = communityPorts(h, { readback: async () => ({ available: true, authoritative: true }) });
+  const result = await runHeartbeat({ runId: 'missing-visibility', leaseMs: 60_000, jobs: [makeJob()], heartbeatState: h.heartbeatState }, ports);
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal((await repository.getCommunityActionBudgetSnapshot(now)).buckets.ordinary_comment.uncertain, 1);
+});
+
+
+test('heartbeat and real Moltbook adapter contract complete a comment using only fake HTTP', async () => {
+  const h = createHarness({ now });
+  const repository = createInMemoryRepository({ clock: h.clock, limits });
+  const savedFollowStates = [];
+  const storage = { ...h.ports.storage, reserveCommunityAction: repository.reserveCommunityAction, markCommunityActionUncertain: repository.markCommunityActionUncertain, settleCommunityAction: repository.settleCommunityAction, releaseCommunityAction: repository.releaseCommunityAction, getCommunityActionBudgetSnapshot: repository.getCommunityActionBudgetSnapshot, saveResearchRecord: async record => { savedFollowStates.push(record); return record; } };
+  const httpCalls = [];
+  const readClient = {
+    async getOwnProfile() { return { agent: { id: 'rusty-id', name: 'Rusty' } }; },
+    async getPostComments() { return { success: true, data: { comments: [{ id: 'comment-verified', content: 'A useful reply.', created_at: now, verification_status: 'verified', author: { id: 'rusty-id' } }] } }; },
+    async getFollowingOverview() { return { complete: false, observedAgentNames: [] }; }
+  };
+  const communityActions = createMoltbookCommunityActionClient({ apiKey: 'fake-key', readClient, fetchImpl: async (url, options) => { httpCalls.push({ url: new URL(url), options }); return { ok: true, status: 200, text: async () => JSON.stringify({ success: true, author: { id: 'agent-1', name: 'Agent_One' }, already_following: false, data: { comment: { id: 'comment-verified' } } }) }; } });
+  const baseCommentJob = makeJob('thread-participation', 'adapter-comment');
+  const commentJob = { ...baseCommentJob, payload: { ...baseCommentJob.payload, threadAuthorId: 'agent-1', threadAuthorName: 'Agent_One' } };
+  const result = await runHeartbeat({ runId: 'adapter-comment-run', leaseMs: 60_000, jobs: [commentJob], heartbeatState: h.heartbeatState }, { ...h.ports, storage, communityActions });
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.followStateSaved, true);
+  const followStateRecords = savedFollowStates.filter(record => record.kind === 'follow-state');
+  assert.equal(followStateRecords.length, 1);
+  assert.equal(followStateRecords[0].subjectId, 'agent-1');
+  assert.equal(followStateRecords[0].evidence.alreadyFollowing, false);
+  assert.equal(httpCalls.length, 1);
+  assert.equal(httpCalls[0].options.method, 'POST');
+  assert.equal((await repository.getCommunityActionBudgetSnapshot(now)).buckets.ordinary_comment.used, 1);
+});
+
+test('heartbeat and real Moltbook adapter contract complete a follow only with positive feed evidence', async () => {
+  const h = createHarness({ now });
+  const repository = createInMemoryRepository({ clock: h.clock, limits });
+  const savedFollowRecords = [];
+  const storage = { ...h.ports.storage, reserveCommunityAction: repository.reserveCommunityAction, markCommunityActionUncertain: repository.markCommunityActionUncertain, settleCommunityAction: repository.settleCommunityAction, releaseCommunityAction: repository.releaseCommunityAction, getCommunityActionBudgetSnapshot: repository.getCommunityActionBudgetSnapshot, saveResearchRecord: async record => { savedFollowRecords.push(record); return record; } };
+  let calls = 0;
+  const readClient = { async getOwnProfile() { return { agent: { id: 'rusty-id', name: 'Rusty' } }; }, async getPostComments() { return { comments: [] }; }, async getFollowingOverview() { return { complete: false, observedAgentNames: ['Agent_One'] }; } };
+  const communityActions = createMoltbookCommunityActionClient({ apiKey: 'fake-key', readClient, fetchImpl: async () => { calls++; return { ok: true, status: 200, text: async () => JSON.stringify({ success: true }) }; } });
+  const result = await runHeartbeat({ runId: 'adapter-follow-run', leaseMs: 60_000, jobs: [makeJob('follow-agent', 'adapter-follow', 6, { payload: { agentId: 'agent-1', agentName: 'Agent_One', followingStateObservedAt: now } })], heartbeatState: h.heartbeatState }, { ...h.ports, storage, communityActions });
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.followsSent, 1);
+  assert.equal(savedFollowRecords.length, 1);
+  assert.equal(savedFollowRecords[0].kind, 'followed-agent');
+  assert.equal(savedFollowRecords[0].subjectId, 'agent-1');
+  assert.equal(calls, 1);
+  assert.equal((await repository.getCommunityActionBudgetSnapshot(now)).buckets.follow.used, 1);
+});
+
+test('a verified follow-up preserves the original conversation and increments its durable reply count', async () => {
+  const h = createHarness({ now });
+  const { ports, conversationRecords } = communityPorts(h, { visible: ['conversation-reply-thread-1-comment-2'] });
+  const base = makeJob('thread-participation', 'followup-1', 3);
+  const job = createJob({ ...base, id: 'conversation-reply-thread-1-comment-2', idempotencyKey: 'conversation-reply:thread-1:comment-2', payload: {
+    ...base.payload, followUp: true, followUpCount: 2, newCommentsSinceJoin: 7, joinedAt: '2026-12-06T10:00:00.000Z',
+    parentCommentId: 'comment-2', lastCommentCount: 8, lastCommentIds: ['comment-1', 'comment-2']
+  } });
+  const result = await runHeartbeat({ runId: 'followup-run', leaseMs: 60_000, jobs: [job], heartbeatState: h.heartbeatState }, ports);
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.conversationSaved, true);
+  assert.equal(conversationRecords.length, 1);
+  assert.equal(conversationRecords[0].joinedAt, '2026-12-06T10:00:00.000Z');
+  assert.equal(conversationRecords[0].followUpCount, 2);
+  assert.equal(conversationRecords[0].newCommentsSinceJoin, 7);
+  assert.equal(conversationRecords[0].lastCommentCount, 9);
+  assert.deepEqual(conversationRecords[0].lastCommentIds, ['comment-1', 'comment-2']);
+  assert.equal(conversationRecords[0].ourCommentText, 'A useful reply.');
+});
+
+test('a saved conversation follow-up survives the daily comment cap and executes after midnight without redrafting', async () => {
+  const h = createHarness({ now });
+  const { ports, repository, calls, conversationRecords } = communityPorts(h, { visible: ['conversation-reply-midnight-thread-human-7'] });
+  for (let index = 0; index < 30; index += 1) {
+    await repository.reserveCommunityAction({ idempotencyKey: `ordinary-${index}`, actionType: 'thread-participation', now });
+  }
+  const base = makeJob('thread-participation', 'midnight-followup', 3);
+  let job = createJob({ ...base,
+    id: 'conversation-reply-midnight-thread-human-7',
+    idempotencyKey: 'conversation-reply:midnight-thread:human-7',
+    payload: { ...base.payload, followUp: true, followUpCount: 1,
+      joinedAt: '2026-12-06T10:00:00.000Z', parentCommentId: 'human-7',
+      lastCommentCount: 12, lastCommentIds: ['human-7'], newCommentsSinceJoin: 5 }
+  });
+  let result = await runHeartbeat({ runId: 'midnight-followup-before-reset', leaseMs: 60_000, jobs: [job], heartbeatState: h.heartbeatState }, ports);
+  job = result.job;
+  assert.equal(job.state, 'deferred');
+  assert.equal(job.nextAttemptAt, '2026-12-08T00:00:00.000Z');
+  assert.equal(calls.submits.length, 0);
+  assert.equal(conversationRecords.length, 0);
+
+  h.clock.advanceBy(12 * 60 * 60_000);
+  result = await runHeartbeat({ runId: 'midnight-followup-after-reset', leaseMs: 60_000, jobs: [job], heartbeatState: h.heartbeatState }, ports);
+  assert.equal(result.job.state, 'completed');
+  assert.equal(calls.submits.length, 1);
+  assert.equal(conversationRecords.length, 1);
+  assert.equal(conversationRecords[0].followUpCount, 1);
+  assert.equal(conversationRecords[0].newCommentsSinceJoin, 5);
+  assert.equal(conversationRecords[0].pendingReplyJobId, null);
+  assert.equal((await repository.getCommunityActionBudgetSnapshot(h.clock.now())).buckets.ordinary_comment.used, 1);
+});

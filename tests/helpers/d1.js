@@ -1,0 +1,26 @@
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+
+export function createD1() {
+  const database = new DatabaseSync(':memory:');
+  for (const file of [
+    'migrations/0001_research_history.sql',
+    'migrations/0002_community_action_budgets.sql',
+    'migrations/0003_persistent_heartbeat_runtime.sql',
+    'migrations/0004_ai_usage_source.sql'
+  ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
+  return {
+    prepare(sql) {
+      let values = [];
+      return {
+        bind(...args) { values = args; return this; },
+        async first() { return database.prepare(sql).get(...values) ?? null; },
+        async all() { return { results: database.prepare(sql).all(...values) }; },
+        async run() {
+          const result = database.prepare(sql).run(...values);
+          return { meta: { changes: Number(result.changes) } };
+        }
+      };
+    }
+  };
+}

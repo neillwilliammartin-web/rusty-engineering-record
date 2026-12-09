@@ -1,0 +1,334 @@
+import { createJob, transitionJob } from '../domain/jobs.js';
+import { saveConfirmedConversationRecord } from './conversation-record.js';
+import { createPublicActionIntent, resolvePublicAction } from '../domain/public-actions.js';
+
+const WRITE_GAP_MS = 21_000;
+
+function iso(value) {
+  const milliseconds = Date.parse(value);
+  if (!Number.isFinite(milliseconds)) throw new TypeError('valid timestamp required');
+  return new Date(milliseconds).toISOString();
+}
+
+function nextMidnight(now) {
+  const next = new Date(now);
+  next.setUTCHours(24, 0, 0, 0);
+  return next.toISOString();
+}
+
+function defer(job, reason, nextAttemptAt) {
+  const base = job.state === 'deferred' ? transitionJob(job, 'queued') : job;
+  return transitionJob(base, 'deferred', { reason, nextAttemptAt });
+}
+
+function publicReadbackState(readback) {
+  if (readback?.available !== true || readback?.authoritative !== true ||
+      typeof readback.visible !== 'boolean') return 'unavailable';
+  if (readback.visible && readback.verified === false) return 'unavailable';
+  return readback.visible ? 'visible' : 'not-visible';
+}
+
+function reservationKey(job, now) {
+  if (typeof job.payload?.communityReservationKey === 'string' && job.payload.communityReservationKey) return job.payload.communityReservationKey;
+  const attempt = job.nextAttemptAt ?? 'first-attempt';
+  return `${job.idempotencyKey}:community:${now.slice(0, 10)}:${attempt}`;
+}
+
+function replacePayload(job, payload) {
+  return createJob({ ...job, payload });
+}
+
+function nextRecoveryCheck(now) {
+  return new Date(Date.parse(now) + 30 * 60_000).toISOString();
+}
+
+async function saveJob(job, storage, jobs) {
+  if (Array.isArray(jobs)) {
+    const index = jobs.findIndex(item => item.id === job.id);
+    if (index >= 0) jobs[index] = job;
+  }
+  const saved = await storage.updateJob(job);
+  if (saved !== true) throw new Error('community-action-job-save-not-confirmed');
+  return job;
+}
+
+async function reconcileReusedReservation({ job, intent, reservation, now, storage, communityActions, jobs }) {
+  let readback;
+  try { readback = await communityActions.readback(intent); } catch { readback = null; }
+  const state = publicReadbackState(readback);
+  const running = transitionJob(job, 'running', { reason: 'reconciling-existing-community-action-reservation' });
+  let resolution;
+  if (state === 'visible') {
+    resolution = { state: 'visible', retryable: false, reason: 'reused-reservation-publicly-visible' };
+    await storage.settleCommunityAction(reservation.idempotencyKey, { now, verifiedVisible: true });
+  } else if (state === 'not-visible') {
+    resolution = { state: 'not-visible', retryable: true, reason: 'reused-reservation-publicly-not-visible' };
+    await storage.releaseCommunityAction(reservation.idempotencyKey, { now, verifiedNotVisible: true });
+  } else {
+    resolution = { state: 'uncertain', retryable: false, reason: 'reused-reservation-readback-unavailable-or-not-authoritative' };
+    await storage.markCommunityActionUncertain(reservation.idempotencyKey, now);
+  }
+  await storage.recordOutcome({
+    actionId: intent.id,
+    idempotencyKey: intent.idempotencyKey,
+    transportOutcome: 'unknown-before-recovery',
+    publicReadback: state,
+    resolution
+  });
+  let conversationSaved = true;
+  if (resolution.state === 'visible' && job.kind === 'thread-participation') {
+    try { await saveConfirmedConversationRecord({ job, now, readback, storage }); }
+    catch { conversationSaved = false; }
+  }
+  let updated;
+  if (!conversationSaved) updated = transitionJob(running, 'held', { reason: 'conversation-record-save-not-confirmed', nextAttemptAt: nextRecoveryCheck(now) });
+  else if (resolution.state === 'visible') updated = transitionJob(running, 'completed', { reason: resolution.reason });
+  else if (resolution.state === 'not-visible') {
+    const retryable = replacePayload(running, { ...(running.payload ?? {}), communityReservationKey: null });
+    updated = defer(retryable, resolution.reason, new Date(Date.parse(now) + WRITE_GAP_MS).toISOString());
+  } else updated = transitionJob(running, 'held', { reason: resolution.reason, nextAttemptAt: nextRecoveryCheck(now) });
+  await saveJob(updated, storage, jobs);
+  if (!conversationSaved) {
+    return { status: 'partial', job: updated, resolution, publicReadback: state, publicWrites: 0, ordinaryCommentsSent: 0, reconciledExistingReservation: true };
+  }
+  return { status: 'processed', job: updated, resolution, publicReadback: state,
+    publicWrites: 0, ordinaryCommentsSent: 0, reconciledExistingReservation: true,
+    conservativeWriteGapStartedAt: now };
+}
+
+export async function executeCommunityActionJob({ job, now, storage, communityActions, jobs }) {
+  const observedAt = iso(now);
+  if (!job || !['follow-agent', 'thread-participation'].includes(job.kind)) {
+    throw new TypeError('follow or thread participation job required');
+  }
+  const requiredMethods = ['saveIntent', 'recordOutcome', 'updateJob', 'reserveCommunityAction',
+    'markCommunityActionUncertain', 'settleCommunityAction', 'releaseCommunityAction'];
+  const missingStorageMethods = requiredMethods.filter(method => typeof storage?.[method] !== 'function');
+  if (!storage || missingStorageMethods.length) {
+    return { status: 'safe-work-pending', reason: `community-action-budget-store-unavailable:${missingStorageMethods.join(',')}`, publicWrites: 0, ordinaryCommentsSent: 0 };
+  }
+  if (!communityActions || typeof communityActions.submit !== 'function' || typeof communityActions.readback !== 'function') {
+    return { status: 'safe-work-pending', reason: 'community-action-port-unavailable', publicWrites: 0, ordinaryCommentsSent: 0 };
+  }
+
+  const { communityReservationKey: _reservationKey, ...publicPayload } = job.payload ?? {};
+  const intent = createPublicActionIntent({
+    id: job.id,
+    idempotencyKey: job.idempotencyKey,
+    kind: job.kind,
+    sourceId: job.sourceId,
+    payload: publicPayload,
+    createdAt: job.createdAt ?? observedAt
+  });
+
+  if (job.kind === 'follow-agent') {
+    const stateAt = Date.parse(intent.payload?.followingStateObservedAt ?? '');
+    const stateAge = Date.parse(observedAt) - stateAt;
+    if (!Number.isFinite(stateAt) || stateAge < 0 || stateAge > 6 * 60 * 60 * 1000) {
+      const held = transitionJob(job, 'held', { reason: 'follow-state-evidence-stale' });
+      await saveJob(held, storage, jobs);
+      return { status: 'held', job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsSent: 0 };
+    }
+  }
+
+  let intentSaved = false;
+  try {
+    if (job.payload?.communityReservationKey && typeof storage.getPublicActionIntent === 'function') {
+      const savedIntent = await storage.getPublicActionIntent(job.id);
+      intentSaved = Boolean(savedIntent && savedIntent.idempotencyKey === intent.idempotencyKey &&
+        savedIntent.kind === intent.kind && savedIntent.sourceId === intent.sourceId &&
+        JSON.stringify(savedIntent.payload) === JSON.stringify(intent.payload));
+    } else {
+      intentSaved = Boolean(await storage.saveIntent(intent));
+    }
+  } catch { intentSaved = false; }
+  if (!intentSaved) {
+    const held = transitionJob(job, 'held', { reason: 'community-action-intent-save-not-confirmed' });
+    await saveJob(held, storage, jobs);
+    return { status: 'held', job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsSent: 0 };
+  }
+
+  if (!job.payload?.communityReservationKey) {
+    const keyed = replacePayload(job, { ...(job.payload ?? {}), communityReservationKey: reservationKey(job, observedAt) });
+    await saveJob(keyed, storage, jobs);
+    job = keyed;
+  }
+
+  let reserved;
+  try {
+    const stableKey = reservationKey(job, observedAt);
+    const existingReservation = typeof storage.getCommunityActionReservation === 'function'
+      ? await storage.getCommunityActionReservation(stableKey) : null;
+    if (existingReservation && existingReservation.status !== 'released') {
+      reserved = { ok: true, reservation: existingReservation, reused: true };
+    } else {
+      reserved = await storage.reserveCommunityAction({
+        idempotencyKey: stableKey,
+        actionType: job.kind,
+        now: observedAt
+      });
+    }
+  } catch {
+    return { status: 'partial', job, reason: 'community-action-budget-store-unavailable', publicWrites: 0, ordinaryCommentsSent: 0 };
+  }
+  if (!reserved?.ok) {
+    const deferred = defer(job, reserved?.reason ?? 'community-action-budget-unavailable', nextMidnight(observedAt));
+    await saveJob(deferred, storage, jobs);
+    return { status: 'deferred', job: deferred, reason: deferred.reason, nextAttemptAt: deferred.nextAttemptAt,
+      publicWrites: 0, ordinaryCommentsSent: 0 };
+  }
+
+  if (reserved.reused === true) {
+    try {
+      return await reconcileReusedReservation({ job, intent, reservation: reserved.reservation, now: observedAt, storage, communityActions, jobs });
+    } catch {
+      const held = transitionJob(job, 'held', { reason: 'community-action-recovery-could-not-be-confirmed', nextAttemptAt: nextRecoveryCheck(observedAt) });
+      await saveJob(held, storage, jobs);
+      return { status: 'held', job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsSent: 0 };
+    }
+  }
+
+  const running = transitionJob(job, 'running', { reason: 'community-action-intent-and-budget-saved' });
+  await saveJob(running, storage, jobs);
+
+  let transportOutcome;
+  let submitResponse = null;
+  try {
+    submitResponse = await communityActions.submit(intent);
+    transportOutcome = submitResponse?.accepted === true ? 'accepted'
+      : submitResponse?.notSent === true ? 'not-sent' : 'rejected';
+  } catch (error) {
+    transportOutcome = error?.notSent === true ? 'not-sent' : 'timeout';
+  }
+
+  let readback;
+  try { readback = await communityActions.readback(intent); } catch { readback = null; }
+  const publicReadback = publicReadbackState(readback);
+  const resolution = resolvePublicAction(intent, transportOutcome, publicReadback);
+
+  let followStateSaved = false;
+  if (intent.kind === 'thread-participation' && resolution.state === 'visible') {
+    const responseData = submitResponse?.result;
+    const alreadyFollowing = responseData?.already_following ?? responseData?.data?.already_following;
+    const returnedAuthor = responseData?.author ?? responseData?.data?.author;
+    const expectedAuthorId = String(intent.payload?.threadAuthorId ?? '');
+    const expectedAuthorName = String(intent.payload?.threadAuthorName ?? '');
+    const authorNameMatches = typeof returnedAuthor?.name === 'string' &&
+      returnedAuthor.name.toLowerCase() === expectedAuthorName.toLowerCase();
+    const authorIdMatches = !returnedAuthor?.id || String(returnedAuthor.id) === expectedAuthorId;
+    if (typeof storage?.saveResearchRecord === 'function' && expectedAuthorId && expectedAuthorName &&
+        typeof alreadyFollowing === 'boolean' && authorNameMatches && authorIdMatches) {
+      try {
+        await storage.saveResearchRecord({
+          id: 'follow-state:' + expectedAuthorId,
+          kind: 'follow-state',
+          lane: 'moltbook',
+          subjectId: expectedAuthorId,
+          title: expectedAuthorName,
+          status: alreadyFollowing ? 'already-following' : 'not-following',
+          createdAt: observedAt,
+          evidence: {
+            source: 'moltbook-comment-response',
+            alreadyFollowing,
+            threadId: String(intent.payload?.threadId ?? ''),
+            jobId: intent.id
+          }
+        });
+        followStateSaved = true;
+        if (alreadyFollowing) {
+          try {
+            await storage.saveResearchRecord({
+              id: 'followed-agent:' + expectedAuthorId,
+              kind: 'followed-agent',
+              lane: 'moltbook',
+              subjectId: expectedAuthorId,
+              title: expectedAuthorName,
+              status: 'confirmed',
+              createdAt: observedAt,
+              evidence: { source: 'moltbook-comment-response', jobId: intent.id }
+            });
+          } catch {
+            // The positive per-agent state record is already durable; it still blocks a repeat follow.
+          }
+        }
+      } catch {
+        followStateSaved = false;
+      }
+    }
+  }
+
+  let outcomeSaved = true;
+  try {
+    await storage.recordOutcome({ actionId: intent.id, idempotencyKey: intent.idempotencyKey,
+      transportOutcome, publicReadback, resolution });
+  } catch { outcomeSaved = false; }
+
+  let budgetSaved = true;
+  try {
+    if (resolution.state === 'visible') {
+      await storage.settleCommunityAction(reserved.reservation.idempotencyKey, { now: observedAt, verifiedVisible: true });
+    } else if (resolution.state === 'not-visible') {
+      await storage.releaseCommunityAction(reserved.reservation.idempotencyKey, { now: observedAt, verifiedNotVisible: true });
+    } else {
+      await storage.markCommunityActionUncertain(reserved.reservation.idempotencyKey, observedAt);
+    }
+  } catch { budgetSaved = false; }
+
+  const attempted = transportOutcome !== 'not-sent' || resolution.state === 'visible';
+  let conversationSaved = true;
+  if (resolution.state === 'visible' && job.kind === 'thread-participation') {
+    try { await saveConfirmedConversationRecord({ job, now: observedAt, readback, storage }); }
+    catch { conversationSaved = false; }
+  }
+
+  let followedRecordSaved = job.kind !== 'follow-agent';
+  if (resolution.state === 'visible' && job.kind === 'follow-agent') {
+    try {
+      if (typeof storage?.saveResearchRecord !== 'function') throw new Error('followed-agent record storage unavailable');
+      await storage.saveResearchRecord({
+        id: 'followed-agent:' + String(job.payload?.agentId ?? ''),
+        kind: 'followed-agent',
+        lane: 'moltbook',
+        subjectId: String(job.payload?.agentId ?? ''),
+        title: String(job.payload?.agentName ?? ''),
+        status: 'confirmed',
+        createdAt: observedAt,
+        evidence: { source: 'authoritative-following-readback', jobId: job.id }
+      });
+      followedRecordSaved = true;
+    } catch {
+      followedRecordSaved = false;
+    }
+  }
+
+  let updated;
+  if (resolution.state === 'visible' && budgetSaved && outcomeSaved && conversationSaved && followedRecordSaved) {
+    updated = transitionJob(running, 'completed', { reason: resolution.reason });
+  } else if (resolution.state === 'not-visible' && resolution.retryable && budgetSaved && outcomeSaved) {
+    const retryable = replacePayload(running, { ...(running.payload ?? {}), communityReservationKey: null });
+    updated = defer(retryable, resolution.reason, new Date(Date.parse(observedAt) + WRITE_GAP_MS).toISOString());
+  } else {
+    const reason = !budgetSaved ? 'community-action-budget-transition-not-confirmed'
+      : !outcomeSaved ? 'community-action-outcome-save-not-confirmed'
+        : !conversationSaved ? 'conversation-record-save-not-confirmed'
+          : !followedRecordSaved ? 'followed-agent-record-save-not-confirmed' : resolution.reason;
+    updated = transitionJob(running, 'held', { reason, nextAttemptAt: nextRecoveryCheck(observedAt) });
+  }
+  await saveJob(updated, storage, jobs);
+
+  return {
+    status: budgetSaved && outcomeSaved && conversationSaved ? 'processed' : 'partial',
+    job: updated,
+    resolution,
+    transportOutcome,
+    publicReadback,
+    publicWrites: attempted ? 1 : 0,
+    ordinaryCommentsSent: job.kind === 'thread-participation' && attempted ? 1 : 0,
+    followsSent: job.kind === 'follow-agent' && attempted ? 1 : 0,
+    budgetSaved,
+    outcomeSaved,
+    conversationSaved,
+    followedRecordSaved,
+    followStateSaved
+  };
+}

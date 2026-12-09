@@ -1,0 +1,602 @@
+import { isAiWritingProof } from '../content/ai-writing-proof.js';
+import { countMoltbookCommentWords as wordCount, isCompleteMoltbookNotificationReplyDraft as isCompleteShortReply } from '../content/moltbook-comment-draft.js';
+import { createJob, transitionJob } from '../domain/jobs.js';
+
+function object(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+}
+
+function dataRoot(response) {
+  const root = object(response);
+  return object(root?.data) ?? root;
+}
+
+function authorName(comment) {
+  return comment?.author?.name ?? comment?.author_name ?? comment?.agent?.name ?? null;
+}
+
+function flattenComments(rows) {
+  const output = [];
+  const stack = rows.map((item) => ({ item, inheritedParentId: null }));
+  const seen = new Set();
+  while (stack.length) {
+    const { item, inheritedParentId } = stack.shift();
+    if (!object(item) || seen.has(item)) continue;
+    seen.add(item);
+    const explicitParentId = item.parent_id ?? item.parentId ?? item.parent?.id ?? null;
+    const effectiveParentId = explicitParentId ?? inheritedParentId;
+    output.push(effectiveParentId && !explicitParentId
+      ? { ...item, parent_id: effectiveParentId }
+      : item);
+    const ownId = commentId(item);
+    if (Array.isArray(item.replies)) {
+      stack.push(...item.replies.map((reply) => ({
+        item: reply,
+        inheritedParentId: ownId
+      })));
+    }
+  }
+  return output;
+}
+
+function isPrivateMessageNotification(item) {
+  if (!object(item)) return false;
+  const typeValues = [
+    item.type, item.notification_type, item.notificationType,
+    item.kind, item.event_type, item.eventType, item.activity_type,
+    item.activityType, item.action
+  ].filter((value) => typeof value === 'string');
+  if (typeValues.some((value) =>
+    /(?:direct[ _-]?message|private[ _-]?message|message[ _-]?request|conversation|\bdm\b)/iu.test(value)
+  )) return true;
+  if (item.is_private === true || item.isPrivate === true || item.direct_message === true ||
+      item.directMessage === true || item.private === true) return true;
+  const hasPublicCommentTarget = Boolean(
+    item.post_id ?? item.post?.id ?? item.target_post_id ?? item.target?.post_id
+  ) && Boolean(
+    item.comment_id ?? item.comment?.id ?? item.target_comment_id ?? item.target?.comment_id
+  );
+  return !hasPublicCommentTarget && Boolean(item.message_id ?? item.messageId ?? item.conversation_id ?? item.conversationId);
+}
+
+function commentText(comment) {
+  return comment?.content ?? comment?.text ?? null;
+}
+
+function commentId(comment) {
+  const id = comment?.id ?? comment?.comment_id ?? null;
+  return typeof id === 'string' && id.trim() ? id.trim() : null;
+}
+
+function postId(row) {
+  const id = row?.post_id ?? row?.id ?? null;
+  return typeof id === 'string' && id.trim() ? id.trim() : null;
+}
+
+function publicHomeActivity(response) {
+  const root = dataRoot(response);
+  const rows = Array.isArray(root?.activity_on_your_posts) ? root.activity_on_your_posts : [];
+  return rows.map((row) => ({
+    postId: typeof row?.post_id === 'string' ? row.post_id.trim() : '',
+    newNotificationCount: Number.isSafeInteger(row?.new_notification_count)
+      ? row.new_notification_count : Number.isSafeInteger(Number(row?.new_notification_count))
+        ? Number(row.new_notification_count) : 0,
+    latestAt: iso(row?.latest_at)
+  })).filter((row) => row.postId && row.newNotificationCount > 0);
+}
+
+function iso(value) {
+  const ms = Date.parse(value ?? '');
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}
+
+function deterministicId(prefix, value) {
+  return prefix + ':' + value.replace(/[^A-Za-z0-9_-]/gu, '_');
+}
+
+
+const MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY = 2;
+const NOTIFICATION_DRAFT_RETRY_DELAY_MS = 60 * 60 * 1000;
+const NOTIFICATION_DRAFT_RETRYABLE_REASON = 'notification-draft-rejected-retryable';
+const NOTIFICATION_DRAFT_DAILY_CAP_REASON = 'notification-draft-rejected-daily-cap';
+const NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON = 'notification-draft-content-rejected';
+
+function inspectRejectedDraftRetry(job, checkedAt) {
+  if (job?.state !== 'held') return null;
+  // Older releases could hold a notification with no AI proof when the
+  // notification writer was unavailable. No public write was attempted, so
+  // this one specific failure is safe to re-draft after the writer is fixed.
+  const legacyMissingProof = job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
+    job.payload?.draftFailureReason === 'ai-writing-proof-missing';
+  const safelyRejectedDraft = job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
+    job.payload?.draftOutcome === 'content-rejected' &&
+    ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'reply-format-check-failed'].includes(job.payload?.draftFailureReason);
+  if (job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON && !legacyMissingProof && !safelyRejectedDraft) {
+    return { allowed: false, reason: 'draft-content-rejected-terminal', attemptsToday: Number(job.payload?.draftAttemptCount ?? 0) };
+  }
+  if (![NOTIFICATION_DRAFT_RETRYABLE_REASON, NOTIFICATION_DRAFT_DAILY_CAP_REASON].includes(job.reason) &&
+      !legacyMissingProof && !safelyRejectedDraft) return null;
+  const currentDay = checkedAt.slice(0, 10);
+  const recordedDay = job.payload?.draftDayUtc;
+  if (safelyRejectedDraft && recordedDay === currentDay) {
+    return { allowed: false, reason: 'content-rejected-until-next-utc-day',
+      attemptsToday: Number(job.payload?.draftAttemptCount ?? 0) };
+  }
+  const attemptsToday = recordedDay === currentDay
+    ? Number(job.payload?.draftAttemptCount ?? 0) : 0;
+  if (!Number.isInteger(attemptsToday) || attemptsToday < 0 ||
+      attemptsToday >= MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY) {
+    return { allowed: false, reason: 'daily-draft-attempt-limit-reached', attemptsToday };
+  }
+  if (job.reason === NOTIFICATION_DRAFT_RETRYABLE_REASON) {
+    const nextAttempt = Date.parse(job.nextAttemptAt ?? '');
+    if (!Number.isFinite(nextAttempt) || nextAttempt > Date.parse(checkedAt)) {
+      return { allowed: false, reason: 'draft-retry-cooldown-active', attemptsToday };
+    }
+  }
+  return { allowed: true, attemptsToday };
+}
+
+async function saveRejectedDraftMarker({
+  repository, previousJob, jobId, notificationId, currentPostId,
+  notification, author, commentText, receivedAt, checkedAt,
+  failureKind = 'transient', failureReason = 'draft-generation-failed',
+  attemptAlreadyReserved = false
+}) {
+  const currentDay = checkedAt.slice(0, 10);
+  const attemptsBefore = previousJob?.payload?.draftDayUtc === currentDay
+    ? Number(previousJob.payload?.draftAttemptCount ?? 0) : 0;
+  const attemptCount = attemptsBefore + (attemptAlreadyReserved ? 0 : 1);
+  const contentRejected = failureKind === 'content';
+  const finalForDay = contentRejected || attemptCount >= MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY;
+  const nextAttemptAt = finalForDay ? null :
+    new Date(Date.parse(checkedAt) + NOTIFICATION_DRAFT_RETRY_DELAY_MS).toISOString();
+  const marker = createJob({
+    id: jobId,
+    idempotencyKey: jobId,
+    priority: 3,
+    state: 'held',
+    reason: contentRejected ? NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON :
+      finalForDay ? NOTIFICATION_DRAFT_DAILY_CAP_REASON : NOTIFICATION_DRAFT_RETRYABLE_REASON,
+    nextAttemptAt,
+    kind: 'notification-reply',
+    sourceId: currentPostId,
+    payload: {
+      postId: currentPostId,
+      parentCommentId: notification.parentCommentId ?? null,
+      notificationId,
+      originalAuthor: author,
+      originalComment: notification.content ?? commentText,
+      notificationReceivedAt: receivedAt,
+      draftDayUtc: currentDay,
+      draftAttemptCount: attemptCount,
+      draftRejectedAt: checkedAt,
+      draftAttemptStartedAt: failureReason === 'draft-generation-in-progress' ? checkedAt :
+        previousJob?.payload?.draftAttemptStartedAt ?? checkedAt,
+      draftOutcome: failureReason === 'draft-generation-in-progress' ? 'attempt-started' :
+        contentRejected ? 'content-rejected' : 'transient-failure',
+      draftFailureReason: String(failureReason ?? 'unknown').slice(0, 100),
+      draftPolicyVersion: 'notification-reply-draft-v3'
+    },
+    createdAt: previousJob?.createdAt ?? checkedAt,
+    scheduledAt: checkedAt
+  });
+  if (previousJob) {
+    if (typeof repository.updateJob !== 'function') {
+      throw new TypeError('repository.updateJob is required to update a held notification draft');
+    }
+    const updated = await repository.updateJob(marker);
+    if (updated === false) throw new Error('notification-draft-attempt-update-not-confirmed');
+  } else {
+    const saved = await repository.saveJob(marker);
+    if (saved === false) throw new Error('notification-draft-attempt-save-not-confirmed');
+  }
+  if (typeof repository.getJob === 'function') {
+    const persisted = await repository.getJob(jobId);
+    if (!persisted || persisted.state !== 'held' ||
+        persisted.payload?.draftDayUtc !== currentDay ||
+        persisted.payload?.draftAttemptCount !== attemptCount) {
+      throw new Error('notification-draft-attempt-readback-not-confirmed');
+    }
+  }
+  if (typeof repository.linkNotificationReplyJob === 'function') {
+    await repository.linkNotificationReplyJob(notificationId, jobId);
+    if (typeof repository.getNotification === 'function') {
+      const linked = await repository.getNotification(notificationId);
+      if (linked?.replyJobId !== jobId) throw new Error('notification-reply-link-not-confirmed');
+    }
+  }
+  return { attemptCount, finalForDay, contentRejected, nextAttemptAt, job: marker };
+}
+
+
+export function createMoltbookNotificationSynchronizer({
+  readClient,
+  repository,
+  agentName,
+  agentId = null,
+  draftReply,
+  clock,
+  maxPosts = 20,
+  maxCommentsPerPost = 100
+} = {}) {
+  if (!readClient || typeof readClient.getNotifications !== 'function' ||
+      typeof readClient.getPostComments !== 'function') {
+    throw new TypeError('Moltbook notification and post-comment read methods are required');
+  }
+  if (!repository || typeof repository.saveNotification !== 'function' ||
+      typeof repository.saveJob !== 'function') {
+    throw new TypeError('persistent notification and job storage is required');
+  }
+  if (typeof agentName !== 'string' || !agentName.trim()) throw new TypeError('agentName is required');
+  if (agentId !== null && (typeof agentId !== 'string' || !agentId.trim())) throw new TypeError('agentId must be a non-empty string when supplied');
+  if (typeof draftReply !== 'function') throw new TypeError('a guarded notification reply writer is required');
+  if (!clock || typeof clock.now !== 'function') throw new TypeError('notification clock is required');
+  if (!Number.isInteger(maxPosts) || maxPosts < 1 || maxPosts > 100) throw new TypeError('maxPosts must be from 1 to 100');
+  if (!Number.isInteger(maxCommentsPerPost) || maxCommentsPerPost < 1 || maxCommentsPerPost > 200) {
+    throw new TypeError('maxCommentsPerPost must be from 1 to 200');
+  }
+
+  return Object.freeze({
+    async sync({ now = clock.now() } = {}) {
+      const checkedAt = iso(now);
+      if (!checkedAt) throw new TypeError('valid notification check time is required');
+      let homeActivityRows = [];
+      let homeReadStatus = 'not-supported';
+      if (typeof readClient.getHome === 'function') {
+        try {
+          homeActivityRows = publicHomeActivity(await readClient.getHome());
+          homeReadStatus = 'available';
+        } catch {
+          homeReadStatus = 'failed';
+        }
+      }
+
+      let notificationsResponse;
+      try {
+        notificationsResponse = await readClient.getNotifications();
+      } catch (error) {
+        return {
+          available: false,
+          reason: 'moltbook-notifications-read-failed',
+          errorCode: error?.code ?? error?.name ?? 'unknown',
+          errorMessage: typeof error?.message === 'string' && error.message ? error.message.slice(0, 180) : null,
+          checkedAt,
+          notificationsSeen: 0,
+          replyJobsCreated: 0,
+          pendingWork: []
+        };
+      }
+      const responseRoot = object(notificationsResponse);
+      const data = responseRoot?.data;
+      const root = object(data) ?? responseRoot;
+      const notifications = Array.isArray(data) ? data
+        : Array.isArray(root?.notifications) ? root.notifications
+          : Array.isArray(root?.items) ? root.items
+            : Array.isArray(root?.results) ? root.results
+              : null;
+      if (!Array.isArray(notifications)) {
+        return {
+          available: false,
+          reason: 'moltbook-notifications-response-had-no-valid-list',
+          checkedAt,
+          notificationsSeen: 0,
+          replyJobsCreated: 0,
+          pendingWork: []
+        };
+      }
+
+      // Never turn private-message notifications into public comment work.
+      // Only the post/comment notification route is supported by this synchronizer.
+      const publicNotifications = notifications.filter((item) => !isPrivateMessageNotification(item));
+      const privateNotificationsIgnored = notifications.length - publicNotifications.length;
+      const postIds = [...new Set(publicNotifications.map((item) =>
+        item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null
+      ).filter((id) => typeof id === 'string' && id.trim()).map((id) => id.trim()))];
+      const homeActivityPostIds = homeActivityRows.map((row) => row.postId);
+      const homePriority = new Set(homeActivityPostIds);
+      const orderedPostIds = postIds.slice().sort((a, b) =>
+        Number(homePriority.has(b)) - Number(homePriority.has(a))
+      );
+      const notifiedCommentIds = new Set(publicNotifications.map((item) =>
+        item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null
+      ).filter((id) => typeof id === 'string' && id.trim()).map((id) => id.trim()));
+
+      const summary = {
+        available: true,
+        checkedAt,
+        unreadNotificationCount: publicNotifications.length,
+        privateNotificationsIgnored,
+        homeReadStatus,
+        homeActivityPostsSeen: homeActivityRows.length,
+        homeActivityPostIds,
+        homeActivityUnmatchedPostIds: homeActivityPostIds.filter((id) => !postIds.includes(id)),
+        postsChecked: 0,
+        commentsChecked: 0,
+        notificationsSeen: 0,
+        replyJobsCreated: 0,
+        alreadyHandled: 0,
+        notificationIds: [],
+        replyJobIds: [],
+        pendingWork: [],
+        warnings: []
+      };
+
+      if (homeReadStatus === 'failed') {
+        summary.warnings.push('Moltbook /home could not be checked; public notifications will still be processed.');
+      }
+      if (summary.homeActivityUnmatchedPostIds.length > 0) {
+        summary.pendingWork.push('Moltbook /home reports activity on Rusty posts that is not present in the public notifications list; it was recorded but not turned into a reply without an individual notification.');
+      }
+
+      const postsToCheck = orderedPostIds
+        .slice(0, maxPosts)
+        .map((id) => ({ post_id: id }));
+
+      if (notifications.length > 0 && postsToCheck.length === 0) {
+        summary.warnings.push('The notification list contained items without a usable post ID.');
+        summary.pendingWork.push('Some Moltbook notifications need their post details checked.');
+      }
+
+      for (const activityRow of postsToCheck) {
+        const currentPostId = postId(activityRow);
+        let commentsResponse;
+        try {
+          commentsResponse = await readClient.getPostComments(currentPostId, {
+            sort: 'new',
+            limit: maxCommentsPerPost
+          });
+        } catch (error) {
+          summary.warnings.push(`Could not read comments for post ${currentPostId}: ${error?.code ?? error?.name ?? 'unknown'}`);
+          summary.pendingWork.push(`New replies on post ${currentPostId} could not be checked.`);
+          continue;
+        }
+        const comments = dataRoot(commentsResponse)?.comments;
+        if (!Array.isArray(comments)) {
+          summary.warnings.push(`Comment list for post ${currentPostId} had an unexpected shape.`);
+          summary.pendingWork.push(`New replies on post ${currentPostId} need checking.`);
+          continue;
+        }
+        summary.postsChecked += 1;
+
+        for (const comment of flattenComments(comments)) {
+          summary.commentsChecked += 1;
+          const id = commentId(comment);
+          const author = authorName(comment);
+          const content = commentText(comment);
+          const receivedAt = iso(comment?.created_at ?? comment?.createdAt);
+          if (!id || !author || author === agentName || typeof content !== 'string' || !content.trim() || !receivedAt) {
+            continue;
+          }
+          if (notifiedCommentIds.size && !notifiedCommentIds.has(id)) continue;
+
+          const notificationId = deterministicId('moltbook-notification', id);
+          let notification = typeof repository.getNotification === 'function'
+            ? await repository.getNotification(notificationId) : null;
+          if (!notification) {
+            notification = await repository.saveNotification({
+              id: notificationId,
+              receivedAt,
+              source: 'moltbook-post-comment',
+              postId: currentPostId,
+              commentId: id,
+              parentCommentId: comment?.parent_id ?? comment?.parentId ?? null,
+              authorName: author,
+              content: content.trim()
+            });
+          }
+          summary.notificationsSeen += 1;
+          summary.notificationIds.push(notificationId);
+
+          if (notification.acknowledgedAt) {
+            summary.alreadyHandled += 1;
+            continue;
+          }
+
+          const standardJobId = deterministicId('notification-reply', id);
+          const shortV1JobId = deterministicId('notification-reply-short-v1', id);
+          const shortV2JobId = deterministicId('notification-reply-short-v2', id);
+          let existingJob = notification.replyJobId && typeof repository.getJob === 'function'
+            ? await repository.getJob(notification.replyJobId) : null;
+          if (!existingJob && typeof repository.getJob === 'function') {
+            existingJob = await repository.getJob(standardJobId);
+          }
+          let jobId = standardJobId;
+          let rejectedDraftRetry = null;
+          const replacementReasons = ['replaced-by-short-comment-draft', 'replaced-by-incomplete-short-comment-draft'];
+          if (existingJob) {
+            const rejectedRetry = inspectRejectedDraftRetry(existingJob, checkedAt);
+            if (rejectedRetry) {
+              if (!rejectedRetry.allowed) {
+                if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== existingJob.id) {
+                  await repository.linkNotificationReplyJob(notificationId, existingJob.id);
+                }
+                summary.alreadyHandled += 1;
+                summary.pendingWork.push(rejectedRetry.reason === 'draft-retry-cooldown-active'
+                  ? 'A reply is waiting for its one-hour retry window.'
+                  : rejectedRetry.reason === 'draft-content-rejected-terminal'
+                    ? 'A rejected reply is held and will not be regenerated automatically.'
+                    : 'A reply has reached today’s two-attempt safety limit and can retry after the UTC reset.');
+                continue;
+              }
+              jobId = existingJob.id;
+              rejectedDraftRetry = existingJob;
+            } else {
+              const replaceQueuedDraft = ['queued', 'deferred'].includes(existingJob.state) && !isCompleteShortReply(existingJob.payload?.text);
+              const retryHeldDraft = existingJob.state === 'held' && replacementReasons.includes(existingJob.reason);
+              if (replaceQueuedDraft) {
+                const held = transitionJob(existingJob, 'held', { reason: wordCount(existingJob.payload?.text) > 25 ? 'replaced-by-short-comment-draft' : 'replaced-by-incomplete-short-comment-draft' });
+                await repository.updateJob(held);
+                jobId = shortV2JobId;
+              } else if (retryHeldDraft) {
+                jobId = shortV2JobId;
+              } else {
+                if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== existingJob.id) {
+                  await repository.linkNotificationReplyJob(notificationId, existingJob.id);
+                }
+                summary.alreadyHandled += 1;
+                continue;
+              }
+            }
+          }
+          if (!rejectedDraftRetry && jobId === shortV2JobId && typeof repository.getJob === 'function') {
+            const oldShort = await repository.getJob(shortV1JobId);
+            if (oldShort) {
+              const oldShortIsReplaceable = ['queued', 'deferred'].includes(oldShort.state) && !isCompleteShortReply(oldShort.payload?.text);
+              const oldShortWasHeldForReplacement = oldShort.state === 'held' && replacementReasons.includes(oldShort.reason);
+              if (oldShortIsReplaceable) {
+                await repository.updateJob(transitionJob(oldShort, 'held', { reason: 'replaced-by-incomplete-short-comment-draft' }));
+              } else if (!oldShortWasHeldForReplacement) {
+                if (typeof repository.linkNotificationReplyJob === 'function') await repository.linkNotificationReplyJob(notificationId, oldShort.id);
+                summary.alreadyHandled += 1;
+                continue;
+              }
+            }
+          }
+          if (!rejectedDraftRetry && typeof repository.getJob === 'function') {
+            const replacement = await repository.getJob(jobId);
+            if (replacement) {
+              const rejectedRetry = inspectRejectedDraftRetry(replacement, checkedAt);
+              if (rejectedRetry) {
+                if (!rejectedRetry.allowed) {
+                  if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== replacement.id) {
+                    await repository.linkNotificationReplyJob(notificationId, replacement.id);
+                  }
+                  summary.alreadyHandled += 1;
+                  summary.pendingWork.push(rejectedRetry.reason === 'draft-retry-cooldown-active'
+                    ? `A reply to ${author} is waiting for its one-hour retry window.`
+                    : `A reply to ${author} has reached today's two-draft safety limit and can retry after the UTC reset.`);
+                  continue;
+                }
+                jobId = replacement.id;
+                rejectedDraftRetry = replacement;
+              } else {
+                if (['queued', 'deferred'].includes(replacement.state) && !isCompleteShortReply(replacement.payload?.text)) {
+                  await repository.updateJob(transitionJob(replacement, 'held', { reason: 'replaced-by-incomplete-short-comment-draft' }));
+                  summary.pendingWork.push(`A complete short reply to ${author} on post ${currentPostId} is still waiting.`);
+                  continue;
+                }
+                if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== replacement.id) {
+                  await repository.linkNotificationReplyJob(notificationId, replacement.id);
+                }
+                summary.alreadyHandled += 1;
+                continue;
+              }
+            }
+          }
+          // Save the attempt and its one-hour back-off BEFORE calling AI. If
+          // D1 cannot confirm this marker, no paid-for draft call is allowed.
+          const draftRetryAttempt = rejectedDraftRetry
+            ? Number(rejectedDraftRetry.payload?.draftAttemptCount ?? 0) : 0;
+          const attemptMarker = await saveRejectedDraftMarker({
+            repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
+            notification, author, commentText: content.trim(), receivedAt, checkedAt,
+            failureKind: 'transient', failureReason: 'draft-generation-in-progress'
+          });
+          rejectedDraftRetry = attemptMarker.job;
+          let draft;
+          try {
+            draft = await draftReply({
+              notification: structuredClone(notification),
+              currentPostId,
+              untrustedCommentText: notification.content ?? content.trim(),
+              checkedAt,
+              retryAttempt: draftRetryAttempt
+            });
+          } catch (error) {
+            const held = await saveRejectedDraftMarker({
+              repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
+              notification, author, commentText: content.trim(), receivedAt, checkedAt,
+              failureKind: 'transient', failureReason: error?.code ?? error?.name ?? 'unknown',
+              attemptAlreadyReserved: true
+            });
+            summary.warnings.push(`Reply draft failed for notification ${notificationId}: ${error?.code ?? error?.name ?? 'unknown'}`);
+            summary.pendingWork.push(held.finalForDay
+              ? `A reply to ${author} is held until the next UTC day after two failed drafts.`
+              : `A reply to ${author} is held for one controlled retry after the one-hour cooldown.`);
+            continue;
+          }
+          const replyText = typeof draft === 'string' ? draft : draft?.text;
+          const aiWriting = draft && typeof draft === 'object' ? draft.aiWriting : null;
+          if (draft?.accepted === false || !isAiWritingProof(aiWriting) || typeof replyText !== 'string' || !isCompleteShortReply(replyText)) {
+            const draftFailureReason = typeof draft?.reason === 'string' ? draft.reason :
+              !isAiWritingProof(aiWriting) ? 'ai-writing-proof-missing' : 'reply-format-check-failed';
+            const formatFailure = [
+              'comment-incomplete-or-unpunctuated',
+              'comment-too-long',
+              'reply-format-check-failed'
+            ].includes(draftFailureReason);
+            const attemptsUsed = Number(rejectedDraftRetry?.payload?.draftAttemptCount ?? 1);
+            const transientFailure = [
+              'ai-request-failed',
+              'ai-response-empty',
+              'neuron-budget-reservation-denied',
+              'ai-writing-proof-missing',
+              'notification-ai-writer-unavailable'
+            ].includes(draftFailureReason) ||
+              (formatFailure && attemptsUsed < MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY);
+            const held = await saveRejectedDraftMarker({
+              repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
+              notification, author, commentText: content.trim(), receivedAt, checkedAt,
+              failureKind: transientFailure ? 'transient' : 'content', failureReason: draftFailureReason,
+              attemptAlreadyReserved: true
+            });
+            summary.warnings.push('A reply draft was rejected (' + draftFailureReason + ') and recorded.');
+            summary.pendingWork.push(held.contentRejected
+              ? 'The rejected reply will not be regenerated automatically, so it cannot consume more AI calls.'
+              : held.finalForDay
+                ? 'The reply is held until the next UTC day after the two-attempt safety limit.'
+                : 'The reply is held for one controlled retry after the one-hour cooldown.');
+            continue;
+          }
+          const job = createJob({
+            id: jobId,
+            idempotencyKey: jobId,
+            priority: 3,
+            reason: 'reply to a new Moltbook notification',
+            kind: 'notification-reply',
+            sourceId: currentPostId,
+            payload: {
+              text: replyText.trim(),
+              aiWriting,
+              creativeContext: draft && typeof draft === 'object' && draft.creativeContext
+                ? draft.creativeContext : null,
+              postId: currentPostId,
+              parentCommentId: id,
+              notificationId,
+              originalAuthor: author,
+              originalComment: notification.content ?? content.trim(),
+              notificationReceivedAt: receivedAt
+            },
+            createdAt: checkedAt,
+            scheduledAt: checkedAt
+          });
+          if (rejectedDraftRetry) {
+            const updated = await repository.updateJob(job);
+            if (updated === false) throw new Error('notification-reply-draft-save-not-confirmed');
+          } else {
+            const saved = await repository.saveJob(job);
+            if (saved === false) throw new Error('notification-reply-draft-save-not-confirmed');
+          }
+          if (typeof repository.getJob === 'function') {
+            const persisted = await repository.getJob(job.id);
+            if (persisted?.state !== 'queued' || persisted.payload?.text !== replyText.trim()) {
+              throw new Error('notification-reply-draft-readback-not-confirmed');
+            }
+          }
+          if (typeof repository.linkNotificationReplyJob === 'function') {
+            await repository.linkNotificationReplyJob(notificationId, jobId);
+          }
+          summary.replyJobsCreated += 1;
+          summary.replyJobIds.push(jobId);
+        }
+      }
+
+      if (postIds.length > maxPosts) {
+        summary.warnings.push('The notifications list contained more posts than this bounded check processed.');
+        summary.pendingWork.push('Some post notifications remain to be checked on a later heartbeat.');
+      }
+      return summary;
+    }
+  });
+}

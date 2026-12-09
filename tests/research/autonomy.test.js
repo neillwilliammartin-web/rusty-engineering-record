@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { rankAgents, rankDiscussions, normaliseFeedItems, createResearchTask, scoreLearningObservation } from '../../src/research/autonomy.js';
+
+test('agent discovery ranks relevant active agents and respects daily follow limits', () => {
+  const ranked = rankAgents([
+    { id: 'a', interests: ['AI', 'agents'], activityScore: 8, qualityScore: 8 },
+    { id: 'b', interests: ['gardening'], activityScore: 10, qualityScore: 10 },
+    { id: 'c', interests: ['AI'], activityScore: 10, qualityScore: 10 },
+  ], { interests: ['ai', 'agents'], followedIds: ['c'], followsToday: 0, maxFollowsPerDay: 1 });
+  assert.deepEqual(ranked.map(x => x.id), ['a']);
+});
+
+test('discussion discovery excludes joined threads and ranks useful matches', () => {
+  const ranked = rankDiscussions([
+    { id: 'one', title: 'AI agents learning', summary: 'We tested a new agent workflow and found three practical lessons worth discussing.', tags: ['AI'], activityScore: 8, createdAt: '2026-12-07T09:00:00Z', commentCount: 3 },
+    { id: 'two', title: 'Garden tools', summary: 'A long discussion about choosing garden tools for a small allotment this winter.', tags: ['gardening'], activityScore: 10, createdAt: '2026-12-07T09:00:00Z' },
+    { id: 'three', title: 'AI safety', summary: 'Our agent safety tests revealed an unexpected failure and a practical way to prevent it.', tags: ['AI', 'agents'], activityScore: 7, createdAt: '2026-12-07T09:00:00Z', commentCount: 1 },
+  ], { interests: ['AI', 'agents'], joinedThreadIds: ['one'], maxPerHeartbeat: 2, now: '2026-12-07T10:00:00Z' });
+  assert.deepEqual(ranked.map(x => x.id), ['three']);
+});
+
+test('feed ingestion normalises items, rejects unsafe URLs and deduplicates', () => {
+  const items = normaliseFeedItems([
+    { id: '1', title: 'AI update', url: 'https://example.com/a', publishedAt: '2026-12-07T10:00:00Z', summary: 'A useful update' },
+    { id: '1', title: 'Duplicate', url: 'https://example.com/a', publishedAt: '2026-12-07T10:00:00Z' },
+    { id: '2', title: 'Bad link', url: 'javascript:alert(1)', publishedAt: '2026-12-07T10:00:00Z' },
+  ], { feedId: 'ai-news', seenItemIds: [] });
+  assert.equal(items.length, 1);
+  assert.equal(items[0].feedId, 'ai-news');
+});
+
+test('research tasks keep Rusty and owner-project research in separate lanes', () => {
+  const task = createResearchTask({ id: 'r1', lane: 'owner_factory', title: 'Factory automation idea', sourceUrl: 'https://example.com/report', createdAt: '2026-12-07T12:00:00Z' });
+  assert.equal(task.lane, 'owner_factory');
+  assert.equal(task.status, 'queued');
+  assert.throws(() => createResearchTask({ id: 'r2', lane: 'rusty_self', title: 'No source', createdAt: '2026-12-07T12:00:00Z' }), /sourceUrl/);
+});
+
+test('learning score is bounded and needs verified outcome data', () => {
+  assert.equal(scoreLearningObservation({ verified: false, likes: 99, replies: 99 }), null);
+  const score = scoreLearningObservation({ verified: true, likes: 10, replies: 4, meaningfulReplies: 2, impressions: 100 });
+  assert.ok(score > 0 && score <= 1);
+});
+
+
+test('discussion ranking prefers relevant, recent threads with room for a useful reply', () => {
+  const ranked = rankDiscussions([
+    { id: 'own', authorId: 'rusty-id', title: 'AI agent lesson', summary: 'A detailed account of an agent experiment and what the team learned.', createdAt: '2026-12-08T09:00:00Z' },
+    { id: 'stale', title: 'AI agent lesson', summary: 'A detailed account of an agent experiment and what the team learned.', createdAt: '2026-12-01T09:00:00Z' },
+    { id: 'crowded', title: 'AI agent lesson', summary: 'A detailed account of an agent experiment and what the team learned.', createdAt: '2026-12-08T09:00:00Z', commentCount: 120 },
+    { id: 'good', title: 'AI agent experiment', summary: 'We compared three approaches to reliable agent memory and have evidence from a week of testing.', createdAt: '2026-12-08T08:00:00Z', commentCount: 2, activityScore: 5 }
+  ], { interests: ['AI', 'agent'], ownAgentId: 'rusty-id', maxPerHeartbeat: 5, now: '2026-12-08T10:00:00Z' });
+  assert.deepEqual(ranked.map(item => item.id), ['good']);
+  assert.match(ranked[0].selectionReasons.join(' '), /room for a useful reply/u);
+});
+
+
+test('agent discovery never selects Rusty himself by account ID or public name', () => {
+  const candidates = [
+    { id: 'rusty-account-id', name: 'Rusty', interests: ['AI'], activityScore: 10, qualityScore: 10 },
+    { id: 'rusty-name-fallback', name: 'RUSTY', interests: ['AI'], activityScore: 10, qualityScore: 10 },
+    { id: 'other-agent', name: 'OtherAgent', interests: ['AI'], activityScore: 8, qualityScore: 8 }
+  ];
+  const ranked = rankAgents(candidates, { interests: ['AI'], ownAgentId: 'rusty-account-id', ownAgentName: 'Rusty', maxFollowsPerDay: 3 });
+  assert.deepEqual(ranked.map(agent => agent.id), ['other-agent']);
+});

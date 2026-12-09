@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildHeartbeatReport,
+  createHeartbeatEvent,
+  formatHeartbeatReport
+} from '../../src/application/heartbeat-reporting.js';
+
+test('report gives a plain-English result with counts, pending work, allowance and proof references', () => {
+  const events = [
+    createHeartbeatEvent({
+      id: 'event-1', heartbeatId: 'hb-1', at: '2026-12-07T14:15:00.000Z',
+      type: 'worker-step-finished', description: 'Rusty checked his public profile.',
+      details: { workerRunId: 'worker-1' }
+    }),
+    createHeartbeatEvent({
+      id: 'event-2', heartbeatId: 'hb-1', at: '2026-12-07T14:16:00.000Z',
+      type: 'public-action-confirmed', description: 'Rusty published a post and it appeared on his profile.',
+      details: { confirmed: true, attempted: true, actionKind: 'post', actionId: 'post-1', jobId: 'job-1' }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-1', startedAt: '2026-12-07T14:15:00.000Z',
+    updatedAt: '2026-12-07T14:16:00.000Z', status: 'in-progress',
+    events, pendingWork: ['Two comments are still waiting.'],
+    profileCheck: { available: true, publicRecentPostsCount: 2, publicRecentCommentsCount: 3, latestPublicPostAt: '2026-12-08T21:05:00.000Z', latestPublicPostId: 'public-post-1', latestPublicCommentAt: '2026-12-08T21:20:00.000Z', latestPublicCommentId: 'public-comment-2' },
+    problems: [], resourceUsage: { aiNeurons: { used: 120, remaining: 880, pending: 0, uncertain: 0 } }
+  });
+  assert.equal(report.counts.workerRuns, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 1);
+  assert.equal(report.counts.postsConfirmed, 1);
+  assert.match(report.plainEnglish, /not finished yet/i);
+  assert.match(report.plainEnglish, /Two comments are still waiting/);
+  assert.match(report.plainEnglish, /AI neurons: used 120; left 880/);
+  assert.match(report.plainEnglish, /post-1/);
+  assert.match(report.plainEnglish, /Latest public post: 2026-12-08T21:05:00.000Z \(ID public-post-1\)/);
+  assert.match(report.plainEnglish, /Latest public comment: 2026-12-08T21:20:00.000Z \(ID public-comment-2\)/);
+});
+
+test('report refuses to call in-progress work completed and records no evidence as unknown', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-2', startedAt: '2026-12-07T14:15:00.000Z',
+    updatedAt: '2026-12-07T14:15:30.000Z'
+  });
+  assert.equal(report.finishedAt, null);
+  assert.match(formatHeartbeatReport(report), /Finished: Not finished yet/);
+  assert.match(formatHeartbeatReport(report), /No allowance snapshot was saved/);
+});
+
+test('event identity is mandatory so retries can be safely recorded once', () => {
+  assert.throws(() => createHeartbeatEvent({
+    heartbeatId: 'hb-1', at: '2026-12-07T14:00:00.000Z', type: 'started'
+  }), /event id required/);
+  assert.throws(() => createHeartbeatEvent({
+    id: 'e-1', heartbeatId: 'hb-1', at: 'bad', type: 'started'
+  }), /valid date/);
+});

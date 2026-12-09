@@ -1,0 +1,133 @@
+# Decision Log
+
+This log records important decisions, the reasons for them, and open questions. It distinguishes between agreed design and verified implementation.
+
+---
+
+## Decision 001 — Workers KV free-tier write limit is a design problem (2026-12)
+
+**Context**
+
+The owner received a Cloudflare email reporting:
+
+> “You have exceeded the daily Workers KV free tier limit of 1,000 put operations.”
+
+Further Workers KV put requests return HTTP 429 errors.
+
+**Why this matters**
+
+- The free tier allows only 1,000 writes (puts) to different keys per day.
+- Routine reliance on KV writes for normal operation will repeatedly hit this limit.
+- A 429 on a write must not stop unrelated work or silence Rusty.
+- Simply catching the 429 error does **not** fix the underlying design problem.
+
+**Decision**
+
+1. Treat the KV write limit as a serious reliability and design issue.
+2. Move durable operational state to **D1** as the sole durable operational store.
+3. Remove routine Workers KV writes from the normal operating path.
+4. Identify every routine KV write once the authoritative source is available.
+5. Ensure a KV 429 does not cascade into unrelated departments failing or Rusty becoming silent.
+6. Test the replacement offline before any production change is considered.
+7. Measure actual free-tier usage and confirm the design stays within £0 limits.
+
+**Status**
+
+Agreed design direction. **Not yet implemented.** Source audit of current KV usage has not yet been performed because the authoritative source has not been supplied and verified.
+
+---
+
+## Decision 002 — D1 as sole durable operational store
+
+**Decision**
+
+- D1 is the only store used for durable operational records (jobs, states, notification identities, accounting, etc.).
+- Workers KV must not be used for routine operational writes.
+
+**Rationale**
+
+- Avoids the hard 1,000-write daily free-tier ceiling.
+- Provides a clearer, queryable model for job state, recovery and accounting.
+- Supports the required action state machine and idempotency records.
+
+**Status**
+
+Agreed. Not yet implemented. No D1 schema or migration has been built or tested in this work.
+
+---
+
+## Decision 003 — Action state machine and idempotency
+
+**Decision**
+
+Every public action carries:
+
+- A unique durable job ID
+- An idempotency key
+
+States include at least:
+
+Prepared → Submitted → Accepted → Independently checked → Publicly visible
+
+plus Uncertain and Failed.
+
+Rules:
+
+- Do not assume Moltbook honours external idempotency keys.
+- Never automatically repeat an Uncertain public submission; first check whether it appeared.
+- Keep enough durable records to recover safely after restarts or crashes.
+
+**Status**
+
+Agreed design. Not yet implemented or tested.
+
+---
+
+## Decision 004 — Failure isolation
+
+**Decision**
+
+A single failed department or resource must not stop unrelated safe departments.
+
+If a daily allowance is exhausted, lock only the work that depends on that allowance. Explain the reason and the reset time.
+
+**Status**
+
+Agreed. Implementation status unknown until source is audited.
+
+---
+
+## Decision 005 — No production changes without explicit owner approval
+
+**Decision**
+
+No production code, configuration, schedules, D1, KV or public activity changes may occur without the owner’s explicit approval.
+
+Before any deployment the following must be complete:
+
+1. Authoritative source obtained and verified
+2. Source audit completed
+3. Offline integrated tests completed with full results
+4. Resource usage reviewed against free limits
+5. Recovery and rollback plan prepared
+6. Explicit owner approval obtained
+
+**Status**
+
+Standing rule.
+
+---
+
+## Open items / unknowns
+
+- Authoritative source of the current Rusty implementation has not yet been supplied and verified.
+- Exact list of current routine KV writes is therefore unknown.
+- Actual free-tier consumption figures (Workers requests, CPU time, D1 rows, Workers AI Neurons, KV operations) have not been measured in this work.
+- Cloudflare free CPU limit figures and previously observed values require proper verification (wall-clock vs actual CPU time).
+- No offline integrated test results exist yet.
+
+These unknowns must remain recorded as unknowns until evidence is available.
+
+---
+
+*Log started 2026-12-09 with initial documentation.*

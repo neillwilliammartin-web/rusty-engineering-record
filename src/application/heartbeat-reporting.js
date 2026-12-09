@@ -1,0 +1,234 @@
+const STATUS_TEXT = Object.freeze({
+  'in-progress': 'Rusty is still working. This heartbeat is not finished yet.',
+  completed: 'Rusty finished this heartbeat.',
+  'completed-with-holds': 'Rusty finished the available work, but one or more items are on hold and still need checking.',
+  paused: 'Rusty is paused while an issue is checked.',
+  held: 'Rusty stopped this heartbeat safely because something needs checking.',
+  failed: 'This heartbeat failed. Do not treat it as successful.',
+  'allowance-exhausted': 'Rusty reached the daily allowance limit and is locked until the reset.'
+});
+
+function validTime(value, name) {
+  const ms = Date.parse(value);
+  if (!Number.isFinite(ms)) throw new TypeError(`${name} must be a valid date`);
+  return new Date(ms).toISOString();
+}
+
+function cleanLine(value) {
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+function countEvents(events, predicate) {
+  return events.filter(predicate).length;
+}
+
+export function createHeartbeatEvent({ id, heartbeatId, at, type, description, details = {} }) {
+  if (typeof id !== 'string' || !id.trim()) throw new TypeError('event id required');
+  if (typeof heartbeatId !== 'string' || !heartbeatId.trim()) throw new TypeError('heartbeat id required');
+  if (typeof type !== 'string' || !type.trim()) throw new TypeError('event type required');
+  if (!details || typeof details !== 'object' || Array.isArray(details)) {
+    throw new TypeError('event details must be an object');
+  }
+  return {
+    id: id.trim(),
+    heartbeatId: heartbeatId.trim(),
+    at: validTime(at, 'event time'),
+    type: type.trim(),
+    description: cleanLine(description) ?? 'An event was recorded without a description.',
+    details: structuredClone(details)
+  };
+}
+
+export function buildHeartbeatReport({
+  heartbeatId, startedAt, updatedAt, finishedAt = null, stoppedAt = null,
+  status = 'in-progress', scheduledSlot = null, events = [],
+  pendingWork = [], problems = [], resourceUsage = {}, profileCheck = null, evidence = {}
+}) {
+  if (typeof heartbeatId !== 'string' || !heartbeatId.trim()) throw new TypeError('heartbeatId required');
+  const validStatuses = Object.keys(STATUS_TEXT);
+  if (!validStatuses.includes(status)) throw new TypeError('unsupported heartbeat report status');
+  if (!Array.isArray(events) || !Array.isArray(pendingWork) || !Array.isArray(problems)) {
+    throw new TypeError('events, pendingWork and problems must be arrays');
+  }
+  const start = validTime(startedAt, 'heartbeat start');
+  const updated = validTime(updatedAt, 'heartbeat update');
+  const finish = finishedAt === null ? null : validTime(finishedAt, 'heartbeat finish');
+  const normalizedEvents = events.map((event) => createHeartbeatEvent(event));
+  const confirmed = (event) => event.details?.confirmed === true ||
+    event.details?.resolution === 'visible' || event.type === 'public-action-confirmed';
+  const attempted = (event) => event.details?.attempted === true ||
+    event.type === 'public-action-attempted' || event.type === 'public-action-confirmed';
+  const actionKind = (kind) => (event) => event.details?.actionKind === kind ||
+    event.details?.jobKind === kind;
+  const counts = {
+    workerRuns: countEvents(normalizedEvents, (event) => event.type === 'worker-step-finished'),
+    publicActionsAttempted: countEvents(normalizedEvents, attempted),
+    publicActionsConfirmed: countEvents(normalizedEvents, confirmed),
+    postsConfirmed: countEvents(normalizedEvents, (event) => confirmed(event) && actionKind('post')(event)),
+    commentsConfirmed: countEvents(normalizedEvents, (event) => confirmed(event) &&
+      ['ordinary-comment', 'thread-participation'].includes(event.details?.actionKind ?? event.details?.jobKind)),
+    notificationRepliesConfirmed: countEvents(normalizedEvents, (event) => confirmed(event) &&
+      (event.details?.actionKind ?? event.details?.jobKind) === 'notification-reply'),
+    followsConfirmed: countEvents(normalizedEvents, (event) => confirmed(event) &&
+      (event.details?.actionKind ?? event.details?.jobKind) === 'follow-agent'),
+    profileChecks: countEvents(normalizedEvents, (event) => ['profile-check-completed', 'profile-check-unavailable'].includes(event.type)),
+    profileChecksVerified: countEvents(normalizedEvents, (event) => event.type === 'profile-check-completed'),
+    profileChecksUnavailable: countEvents(normalizedEvents, (event) => event.type === 'profile-check-unavailable'),
+    notificationsSeen: countEvents(normalizedEvents, (event) => event.type === 'notification-seen'),
+    notificationsReplied: countEvents(normalizedEvents, (event) => event.type === 'notification-reply-confirmed'),
+    notificationsAcknowledged: countEvents(normalizedEvents, (event) => event.type === 'notification-acknowledged'),
+    researchItemsSaved: countEvents(normalizedEvents, (event) => event.type === 'research-item-saved'),
+    researchWarnings: countEvents(normalizedEvents, (event) => event.type === 'research-warning'),
+    heldItems: countEvents(normalizedEvents, (event) => event.type === 'public-action-held' || event.type === 'work-item-held'),
+    errors: countEvents(normalizedEvents, (event) => event.type === 'error-detected' || event.details?.error === true)
+  };
+  const descriptions = normalizedEvents
+    .filter((event) => ['worker-step-finished', 'public-action-confirmed', 'public-action-held', 'error-detected'].includes(event.type))
+    .map((event) => event.description);
+  const cleanPending = pendingWork.map(cleanLine).filter(Boolean);
+  const cleanProblems = problems.map(cleanLine).filter(Boolean);
+  const resourceSnapshot = structuredClone(resourceUsage ?? {});
+  const proof = {
+    heartbeatId: heartbeatId.trim(),
+    eventIds: normalizedEvents.map((event) => event.id),
+    notificationIds: normalizedEvents.map((event) => event.details?.notificationId).filter(Boolean),
+    researchSourceIds: normalizedEvents.map((event) => event.details?.sourceId).filter(Boolean),
+    workerRunIds: normalizedEvents.map((event) => event.details?.workerRunId).filter(Boolean),
+    actionIds: normalizedEvents.map((event) => event.details?.actionId).filter(Boolean),
+    jobIds: normalizedEvents.map((event) => event.details?.jobId).filter(Boolean),
+    ...(evidence && typeof evidence === 'object' ? structuredClone(evidence) : {})
+  };
+  const report = {
+    heartbeatId: heartbeatId.trim(),
+    startedAt: start,
+    updatedAt: updated,
+    finishedAt: finish,
+    stoppedAt: stoppedAt === null ? null : validTime(stoppedAt, 'heartbeat stopped time'),
+    scheduledSlot: scheduledSlot === null ? null : validTime(scheduledSlot, 'scheduled slot'),
+    status,
+    statusText: STATUS_TEXT[status],
+    counts,
+    whatHappened: descriptions,
+    stillWaiting: cleanPending,
+    problems: cleanProblems,
+    resourceUsage: resourceSnapshot,
+    profileCheck: profileCheck && typeof profileCheck === 'object' ? structuredClone(profileCheck) : null,
+    proof
+  };
+  report.plainEnglish = formatHeartbeatReport(report);
+  return report;
+}
+
+export function formatHeartbeatReport(report) {
+  if (!report || typeof report !== 'object' || !STATUS_TEXT[report.status]) {
+    throw new TypeError('valid heartbeat report required');
+  }
+  const lines = [
+    "RUSTY'S HEARTBEAT REPORT",
+    `Result: ${report.statusText ?? STATUS_TEXT[report.status]}`,
+    `Started: ${report.startedAt}`,
+    `Last updated: ${report.updatedAt}`,
+    `Finished: ${report.finishedAt ?? 'Not finished yet'}`,
+    `Stopped at: ${report.stoppedAt ?? 'Not stopped'}`,
+    `Heartbeat reference: ${report.heartbeatId}`,
+    '',
+    'WHAT RUSTY DID'
+  ];
+  const did = Array.isArray(report.whatHappened) ? report.whatHappened : [];
+  lines.push(...(did.length ? did.map((line) => `- ${line}`) : ['- No completed work has been recorded yet.']));
+  lines.push('', 'STILL WAITING');
+  const waiting = Array.isArray(report.stillWaiting) ? report.stillWaiting : [];
+  lines.push(...(waiting.length ? waiting.map((line) => `- ${line}`) : ['- No waiting work was reported.']));
+  lines.push('', 'PROBLEMS');
+  const problems = Array.isArray(report.problems) ? report.problems : [];
+  lines.push(...(problems.length ? problems.map((line) => `- ${line}`) : ['- No problems recorded.']));
+  lines.push('', 'RECORDED COUNTS');
+  for (const [label, value] of Object.entries(report.counts ?? {})) {
+    lines.push(`- ${label.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`)}: ${value}`);
+  }
+  lines.push('', 'DAILY ALLOWANCE');
+  const allowanceEntries = Object.entries(report.resourceUsage ?? {}).filter(([name]) => name !== 'aiUsage');
+  lines.push(...(allowanceEntries.length
+    ? allowanceEntries.map(([name, value]) => {
+        if (!value || typeof value !== 'object') return `- ${name}: ${String(value)}`;
+        const used = value.used ?? 'unknown';
+        const remaining = value.remaining ?? 'unknown';
+        const pending = value.pending ?? 0;
+        const uncertain = value.uncertain ?? 0;
+        const label = name === 'aiNeurons' ? 'AI neurons'
+          : name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+        return `- ${label}: used ${used}; left ${remaining}; waiting ${pending}; uncertain ${uncertain}`;
+      })
+    : ['- No allowance snapshot was saved.']));
+  const aiUsage = report.resourceUsage?.aiUsage;
+  if (aiUsage && typeof aiUsage === 'object') {
+    lines.push('', 'AI USE BY JOB');
+    lines.push(`- AI calls recorded: ${aiUsage.calls ?? 'unknown'}; charged: ${aiUsage.committed ?? 'unknown'}; provider-measured: ${aiUsage.measured ?? 0}; estimated: ${aiUsage.estimated ?? 0}; left in working budget: ${aiUsage.remaining ?? 'unknown'}`);
+    lines.push(`- Daily pace: ${aiUsage.paceStatus ?? 'unknown'}; projected full-day use: ${Math.round(aiUsage.projectedDailyUsage ?? 0)} of ${aiUsage.workingLimit ?? 'unknown'} Neurons`);
+    for (const [purpose, value] of Object.entries(aiUsage.purposes ?? {})) {
+      lines.push(`- ${purpose.replace(/-/g, ' ')}: ${value.calls} calls; measured ${value.measured}; estimated ${value.estimated}; waiting ${value.pending}; uncertain ${value.uncertain}`);
+    }
+  }
+  lines.push('', 'PROOF YOU CAN CHECK');
+  lines.push(`- Saved heartbeat record: ${report.heartbeatId}`);
+  lines.push(`- Profile checks attempted: ${report.counts?.profileChecks ?? 0}`);
+  lines.push(`- Profile checks confirmed: ${report.counts?.profileChecksVerified ?? 0}`);
+  lines.push(`- Profile checks unavailable: ${report.counts?.profileChecksUnavailable ?? 0}`);
+  const profileFeed = report.profileCheck ?? {};
+  lines.push(`- Public profile feed: ${Number.isInteger(profileFeed.publicRecentPostsCount) ? profileFeed.publicRecentPostsCount : 'not confirmed'} recent posts; ${Number.isInteger(profileFeed.publicRecentCommentsCount) ? profileFeed.publicRecentCommentsCount : 'not confirmed'} recent comments`);
+  lines.push(`- Latest public post: ${profileFeed.latestPublicPostAt ?? 'not confirmed'}${profileFeed.latestPublicPostId ? ` (ID ${profileFeed.latestPublicPostId})` : ''}`);
+  lines.push(`- Latest public comment: ${profileFeed.latestPublicCommentAt ?? 'not confirmed'}${profileFeed.latestPublicCommentId ? ` (ID ${profileFeed.latestPublicCommentId})` : ''}`);
+  lines.push(`- Notifications seen: ${report.counts?.notificationsSeen ?? 0}`);
+  lines.push(`- Notification replies confirmed: ${report.counts?.notificationsReplied ?? 0}`);
+  lines.push(`- Notifications acknowledged: ${report.counts?.notificationsAcknowledged ?? 0}`);
+  lines.push(`- Research items saved: ${report.counts?.researchItemsSaved ?? 0}`);
+  lines.push(`- Event records: ${report.proof?.eventIds?.length ?? 0}`);
+  lines.push(`- Worker runs: ${report.proof?.workerRunIds?.length ?? 0}`);
+  lines.push(`- Public action records: ${report.proof?.actionIds?.length ?? 0}`);
+  lines.push(`- Job records: ${report.proof?.jobIds?.length ?? 0}`);
+  for (const [label, values] of [
+    ['Event IDs', report.proof?.eventIds],
+    ['Worker run IDs', report.proof?.workerRunIds],
+    ['Public action IDs', report.proof?.actionIds],
+    ['Job IDs', report.proof?.jobIds]
+  ]) {
+    if (Array.isArray(values) && values.length) lines.push(`- ${label}: ${values.join(', ')}`);
+  }
+  return lines.join('\n');
+}
+
+export async function saveHeartbeatProgress(repository, {
+  heartbeatId, startedAt, at, status = 'in-progress', scheduledSlot = null,
+  event, pendingWork = [], problems = [], resourceUsage = {}, evidence = {}
+}) {
+  if (!repository || typeof repository.recordHeartbeatEvent !== 'function' ||
+      typeof repository.listHeartbeatEvents !== 'function' ||
+      typeof repository.saveHeartbeatReport !== 'function') {
+    throw new TypeError('heartbeat report storage is incomplete');
+  }
+  const savedEvent = createHeartbeatEvent(event);
+  if (savedEvent.heartbeatId !== heartbeatId) throw new Error('event belongs to a different heartbeat');
+  const eventSave = await repository.recordHeartbeatEvent(savedEvent);
+  if (eventSave?.saved !== true) throw new Error('heartbeat event was not confirmed as saved');
+  const events = await repository.listHeartbeatEvents(heartbeatId, 500);
+  const finishedAt = ['completed', 'completed-with-holds'].includes(status) ? at : null;
+  const stoppedAt = ['paused', 'held', 'failed', 'allowance-exhausted'].includes(status) ? at : null;
+  const report = buildHeartbeatReport({
+    heartbeatId, startedAt, updatedAt: at, finishedAt, stoppedAt, status, scheduledSlot,
+    events, pendingWork, problems, resourceUsage, evidence
+  });
+  const reportSave = await repository.saveHeartbeatReport(report);
+  if (reportSave?.saved !== true) throw new Error('heartbeat report was not confirmed as saved');
+  return { report, text: formatHeartbeatReport(report) };
+}
+
+export async function readHeartbeatReport(repository, heartbeatId) {
+  if (!repository || typeof repository.getHeartbeatReport !== 'function' ||
+      typeof repository.listHeartbeatEvents !== 'function') {
+    throw new TypeError('heartbeat report reading is incomplete');
+  }
+  const report = await repository.getHeartbeatReport(heartbeatId);
+  if (!report) return null;
+  const events = await repository.listHeartbeatEvents(heartbeatId, 500);
+  return { report, events, text: formatHeartbeatReport(report) };
+}

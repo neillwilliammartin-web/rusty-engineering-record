@@ -1,0 +1,756 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createJob } from '../../src/domain/jobs.js';
+import * as engine from '../../src/application/heartbeat-engine.js';
+import { createHarness } from '../helpers/heartbeat.js';
+
+function job(id, kind, priority, now, scheduledAt = null) {
+  return createJob({
+    id, idempotencyKey: `moltbook:${id}`, priority,
+    reason: `queued ${kind}`, kind, sourceId: id,
+    payload: { text: `text for ${id}` }, scheduledAt, createdAt: now
+  });
+}
+
+test('prioritises a due original post and saves intent before submit and public readback', async () => {
+  assert.equal(typeof engine.runHeartbeat, 'function');
+  const now = '2026-12-07T09:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['post-1'] });
+  const jobs = [
+    job('comment-1', 'ordinary-comment', 2, now),
+    job('post-1', 'post', 1, now, now)
+  ];
+  const result = await engine.runHeartbeat({
+    runId: 'run-1', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState, utcDateCount: 0
+  }, h.ports);
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.id, 'post-1');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(h.events.indexOf('save-intent') < h.events.indexOf('submit'), true);
+  assert.equal(h.events.indexOf('submit') < h.events.indexOf('readback'), true);
+  assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-07'], 1);
+});
+
+test('a due scheduled post is processed before autonomous research is allowed to run', async () => {
+  const now = '2026-12-07T09:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['post-priority-1'] });
+  let researchCalls = 0;
+  let notificationSyncCalls = 0;
+  h.ports.notifications = { async sync() { notificationSyncCalls += 1; return { available: true, pendingWork: [] }; } };
+  h.ports.research = { async runCycle() { researchCalls += 1; return { discussionsFound: 10 }; } };
+  const result = await engine.runHeartbeat({
+    runId: 'post-before-research', leaseMs: 60_000,
+    jobs: [job('post-priority-1', 'post', 1, now, now)],
+    heartbeatState: h.heartbeatState, utcDateCount: 0
+  }, h.ports);
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.id, 'post-priority-1');
+  assert.equal(researchCalls, 0);
+  assert.equal(notificationSyncCalls, 0);
+});
+
+test('a due community comment is processed before notification drafting and discovery', async () => {
+  const now = '2026-12-07T09:02:00.000Z';
+  const h = createHarness({ now, visibleIds: ['comment-before-notification'] });
+  let researchCalls = 0;
+  let notificationSyncCalls = 0;
+  h.ports.notifications = { async sync() { notificationSyncCalls += 1; return { available: false, reason: 'inbox-unavailable' }; } };
+  h.ports.research = { async runCycle() { researchCalls += 1; return { discussionsFound: 10 }; } };
+  const result = await engine.runHeartbeat({
+    runId: 'comment-before-notification', leaseMs: 60_000,
+    jobs: [job('comment-before-notification', 'ordinary-comment', 4, now)],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.id, 'comment-before-notification');
+  assert.equal(notificationSyncCalls, 1);
+  assert.equal(researchCalls, 0);
+});
+
+test('an unverified inbox never sends an old notification reply but does not block an ordinary comment', async () => {
+  const now = '2026-12-07T09:03:00.000Z';
+  const h = createHarness({ now, visibleIds: ['comment-during-inbox-outage'] });
+  h.ports.notifications = { async sync() { return { available: false, reason: 'inbox-unavailable' }; } };
+  const result = await engine.runHeartbeat({
+    runId: 'safe-comment-during-inbox-outage', leaseMs: 60_000,
+    jobs: [
+      job('old-notification-reply', 'notification-reply', 1, now),
+      job('comment-during-inbox-outage', 'ordinary-comment', 4, now)
+    ],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.id, 'comment-during-inbox-outage');
+  assert.equal(h.events.includes('submit'), true);
+  assert.equal(h.events.some(item => item.includes('old-notification-reply')), false);
+});
+
+test('the daily post cap parks posts until UTC reset but still allows ordinary comments', async () => {
+  const now = '2026-12-08T22:50:00.000Z';
+  const h = createHarness({ now, visibleIds: ['comment-after-daily-post-cap'] });
+  h.heartbeatState.postCountByUtcDate = { '2026-12-08': 5 };
+  let notificationSyncCalls = 0;
+  h.ports.notifications = { async sync() { notificationSyncCalls += 1; return { available: true, pendingWork: [] }; } };
+  const scheduledPostBase = job('post-after-daily-post-cap', 'post', 1, now);
+  const scheduledPost = { ...scheduledPostBase, payload: { ...scheduledPostBase.payload, postSlotKey: '2026-12-08:mischief-humour' } };
+  const jobs = [scheduledPost, job('comment-after-daily-post-cap', 'ordinary-comment', 4, now)];
+  const result = await engine.runHeartbeat({
+    runId: 'comment-after-daily-post-cap',
+    leaseMs: 60_000,
+    jobs,
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.id, 'comment-after-daily-post-cap');
+  assert.equal(notificationSyncCalls, 1);
+  assert.equal(h.events.includes('submit'), true);
+  assert.equal(jobs[0].state, 'deferred');
+  assert.equal(jobs[0].nextAttemptAt, '2026-12-09T00:00:00.000Z');
+});
+
+test('the daily post cap does not block notifications or research when no other work is due', async () => {
+  const now = '2026-12-08T22:51:00.000Z';
+  const h = createHarness({ now });
+  h.heartbeatState.postCountByUtcDate = { '2026-12-08': 5 };
+  let notificationSyncCalls = 0;
+  let researchCalls = 0;
+  h.ports.notifications = { async sync() { notificationSyncCalls += 1; return { available: true, pendingWork: [] }; } };
+  h.ports.research = { async runCycle() { researchCalls += 1; return { discussionsFound: 3 }; } };
+  const result = await engine.runHeartbeat({
+    runId: 'research-after-daily-post-cap',
+    leaseMs: 60_000,
+    jobs: [job('post-after-daily-post-cap', 'post', 1, now)],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'idle');
+  assert.equal(notificationSyncCalls, 1);
+  assert.equal(researchCalls, 1);
+  assert.equal(h.events.includes('submit'), false);
+});
+
+test('a notification inbox outage does not stop independent discussion discovery', async () => {
+  const now = '2026-12-07T09:04:00.000Z';
+  const h = createHarness({ now });
+  let researchCalls = 0;
+  h.ports.notifications = { async sync() { return { available: false, reason: 'inbox-unavailable' }; } };
+  h.ports.research = { async runCycle() { researchCalls += 1; return { discussionsFound: 10 }; } };
+  const result = await engine.runHeartbeat({
+    runId: 'inbox-outage-before-discovery', leaseMs: 60_000,
+    jobs: [],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'safe-work-pending');
+  assert.equal(result.reason, 'notification-inbox-unavailable');
+  assert.equal(researchCalls, 1);
+});
+
+test('pending notification work is handled before autonomous research or discovery', async () => {
+  const now = '2026-12-07T09:05:00.000Z';
+  const h = createHarness({ now });
+  let researchCalls = 0;
+  h.ports.notifications = { async sync() { return { available: true, pendingWork: [{ id: 'notification-1' }] }; } };
+  h.ports.storage.listOpenJobs = async () => [];
+  h.ports.research = { async runCycle() { researchCalls += 1; return { discussionsFound: 10 }; } };
+  const result = await engine.runHeartbeat({
+    runId: 'notification-before-research', leaseMs: 60_000, jobs: [],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'safe-work-pending');
+  assert.equal(researchCalls, 0);
+});
+
+test('defers a write until 21 seconds after the last public attempt', async () => {
+  const now = '2026-12-07T12:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['comment-1'] });
+  h.heartbeatState.lastPublicWriteAt = '2026-12-07T11:59:50.000Z';
+  const jobs = [job('comment-1', 'ordinary-comment', 2, now)];
+  const result = await engine.runHeartbeat({
+    runId: 'run-2', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'deferred');
+  assert.equal(jobs[0].state, 'deferred');
+  assert.equal(jobs[0].nextAttemptAt, '2026-12-07T12:00:11.000Z');
+  assert.equal(h.platform.writes.length, 0);
+});
+
+test('holds an uncertain write and never sends the same action again', async () => {
+  const now = '2026-12-07T12:00:00.000Z';
+  const h = createHarness({ now });
+  const jobs = [job('comment-uncertain', 'ordinary-comment', 2, now)];
+  const first = await engine.runHeartbeat({
+    runId: 'run-3', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(first.resolution.state, 'uncertain');
+  assert.equal(first.job.state, 'held');
+  h.clock.set('2026-12-07T12:15:00.000Z');
+  h.heartbeatState.nextHeartbeatAt = '2026-12-07T12:30:00.000Z';
+  const second = await engine.runHeartbeat({
+    runId: 'run-4', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(second.status, 'idle');
+  assert.equal(h.platform.writes.length, 1);
+});
+
+test('does not send if the intent cannot be saved first', async () => {
+  const now = '2026-12-07T12:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['comment-1'], saveIntent: false });
+  const jobs = [job('comment-1', 'ordinary-comment', 2, now)];
+  const result = await engine.runHeartbeat({
+    runId: 'run-5', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'held');
+  assert.equal(result.job.reason, 'intent-save-not-confirmed');
+  assert.equal(h.platform.writes.length, 0);
+});
+
+test('parks a sixth post until the next UTC day without stopping other work', async () => {
+  const now = '2026-12-07T22:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['post-6'] });
+  h.heartbeatState.postCountByUtcDate['2026-12-07'] = 5;
+  const jobs = [job('post-6', 'post', 1, now, now)];
+  const result = await engine.runHeartbeat({
+    runId: 'run-6', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState, utcDateCount: 5
+  }, h.ports);
+  assert.equal(result.status, 'idle');
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(jobs[0].state, 'held');
+});
+
+test('one heartbeat sends at most three ordinary comments', async () => {
+  const now = '2026-12-07T12:00:00.000Z';
+  const ids = ['c1', 'c2', 'c3', 'c4'];
+  const h = createHarness({ now, visibleIds: ids });
+  const jobs = ids.map((id) => job(id, 'ordinary-comment', 2, now));
+  const result = await engine.runHeartbeat({
+    runId: 'run-7', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.ordinaryCommentsSent <= 3, true);
+  assert.equal(h.platform.writes.length <= 3, true);
+});
+
+test('checks the public profile on every acquired heartbeat, even with an empty queue', async () => {
+  const now = '2026-12-07T13:00:00.000Z';
+  const h = createHarness({ now });
+  const result = await engine.runHeartbeat({
+    runId: 'run-profile-check', leaseMs: 60_000, jobs: [],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'idle');
+  assert.equal(h.platform.profileChecks.length, 1);
+  assert.equal(h.events[0], 'profile-check');
+});
+
+test('every heartbeat saves the full public post and comment snapshot for owner readback', async () => {
+  const now = '2026-12-09T07:45:00.000Z';
+  const h = createHarness({ now });
+  h.platform.setPublicProfileSnapshot({
+    available: true,
+    profile: { name: 'rustybollocks', id: 'rusty-1', publicUrl: 'https://www.moltbook.com/u/rustybollocks' },
+    publicFeed: {
+      source: 'moltbook-public-agent-profile',
+      publicProfileUrl: 'https://www.moltbook.com/u/rustybollocks',
+      recentPosts: 1,
+      recentComments: 1,
+      posts: [{ id: 'post-live-1', title: 'A post', text: 'Exact public post text.',
+        verificationStatus: 'verified', profileListedAndVerified: true,
+        publicUrl: 'https://www.moltbook.com/post/post-live-1' }],
+      comments: [{ id: 'comment-live-1', postId: 'post-live-1', text: 'Exact public comment text.',
+        verificationStatus: 'verified', profileListedAndVerified: true,
+        publicUrl: 'https://www.moltbook.com/post/post-live-1' }]
+    }
+  });
+  const result = await engine.runHeartbeat({
+    runId: 'run-profile-snapshot', logicalHeartbeatId: 'logical-profile-snapshot',
+    leaseMs: 60_000, jobs: [], heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'idle');
+  const saved = h.storage.heartbeatEvents.find(event => event.type === 'profile-check-completed');
+  assert.ok(saved);
+  assert.equal(saved.details.publicActivitySnapshot.posts[0].text, 'Exact public post text.');
+  assert.equal(saved.details.publicActivitySnapshot.comments[0].text, 'Exact public comment text.');
+  assert.equal(saved.details.publicActivitySnapshot.comments[0].verificationStatus, 'verified');
+});
+
+test('unavailable public profile is recorded but does not block an original post', async () => {
+  const now = '2026-12-07T13:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['post-profile'] });
+  h.platform.setProfileAvailable(false);
+  const jobs = [job('post-profile', 'post', 1, now, now)];
+  const result = await engine.runHeartbeat({
+    runId: 'run-profile-unavailable', leaseMs: 60_000, jobs,
+    heartbeatState: h.heartbeatState, utcDateCount: 0
+  }, h.ports);
+  assert.equal(result.status, 'processed');
+  assert.equal(h.platform.writes.length, 1);
+  assert.equal(h.platform.writes[0].kind, 'post');
+  assert.equal(jobs[0].state, 'completed');
+  assert.equal(h.events.includes('profile-check'), true);
+  assert.equal(h.events.indexOf('profile-check') < h.events.indexOf('submit'), true);
+});
+
+test('unavailable public profile does not block an ordinary comment', async () => {
+  const now = '2026-12-07T13:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['comment-profile'] });
+  h.platform.setProfileAvailable(false);
+  const jobs = [job('comment-profile', 'ordinary-comment', 2, now)];
+  const result = await engine.runHeartbeat({
+    runId: 'run-comment-profile-unavailable', leaseMs: 60_000, jobs,
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'processed');
+  assert.equal(h.platform.writes.length, 1);
+  assert.equal(h.platform.writes[0].kind, 'ordinary-comment');
+  assert.equal(jobs[0].state, 'completed');
+});
+
+test('notification inbox failure does not block a due original post', async () => {
+  const now = '2026-12-07T13:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['post-notification-outage'] });
+  h.ports.notifications = { sync: async () => ({ available: false, reason: 'inbox-temporarily-unavailable' }) };
+  const jobs = [job('post-notification-outage', 'post', 1, now, now)];
+  const result = await engine.runHeartbeat({
+    runId: 'run-inbox-unavailable', leaseMs: 60_000, jobs,
+    heartbeatState: h.heartbeatState, utcDateCount: 0
+  }, h.ports);
+  assert.equal(result.status, 'processed');
+  assert.equal(h.platform.writes.length, 1);
+  assert.equal(jobs[0].state, 'completed');
+});
+
+test('saves the action intent before attempting a resource reservation', async () => {
+  const now = '2026-12-07T14:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['comment-budget'] });
+  const jobToRun = job('comment-budget', 'ordinary-comment', 2, now);
+  const state = h.ledger;
+  const reserved = state.reservations;
+  const result = await engine.runHeartbeat({
+    runId: 'run-budget-order', leaseMs: 60_000, jobs: [jobToRun],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'processed');
+  assert.equal(h.storage.intents.length, 1);
+  assert.equal(reserved.size, 1);
+});
+
+test('post heartbeat automatically publishes its saved, self-checked draft without owner approval', async () => {
+  const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
+  const { createLimitTable } = await import('../../src/domain/limits.js');
+  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const { ideaCards } = await import('../../src/content/idea-cards.js');
+  const now = '2026-12-07T09:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['post-idea-auto'] });
+  const slot = createDailyPostSlots('2026-12-07')[0];
+  const post = createJob({ id: 'post-idea-auto', idempotencyKey: 'moltbook:auto-post', priority: 1,
+    reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
+  const limits = createLimitTable({
+    aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
+    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 45 }
+  });
+  const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
+  let writingInput;
+  const writing = { async draftPost(input) {
+    writingInput = input;
+    return { accepted: true, text: 'A robot can organise the office, but apparently nobody has told it where the kettle lives. We have automated everything except the one machine that actually matters. What would you delegate first?' };
+  } };
+  const result = await engine.runHeartbeat({ runId: 'run-auto-post', leaseMs: 60000, jobs: [post], heartbeatState: h.heartbeatState, utcDateCount: 0 },
+    { ...h.ports, ideaRepository, ideaCards, writing, researchRepository: { async listResearchRecords() { return []; } } });
+  assert.equal(result.status, 'processed');
+  assert.equal(h.platform.writes.length, 1);
+  assert.equal(h.events.includes('save-intent'), true);
+  const [savedDraft] = await ideaRepository.listPostDraftHistory(10);
+  assert.equal(savedDraft.status, 'ready');
+  assert.equal(savedDraft.aiGenerated, true);
+  assert.match(savedDraft.text, /where the kettle lives/);
+  assert.equal(writingInput.writingBrief.kind, 'post');
+  assert.equal(writingInput.writingBrief.themes.length, 5);
+  assert.equal(Object.hasOwn(savedDraft, 'reviewStatus'), false);
+});
+
+test('post heartbeat holds safely when no fresh theme-matched idea exists', async () => {
+  const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
+  const { createLimitTable } = await import('../../src/domain/limits.js');
+  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const now = '2026-12-07T09:00:00.000Z';
+  const h = createHarness({ now });
+  const slot = createDailyPostSlots('2026-12-07')[0];
+  const post = createJob({
+    id: 'post-no-idea', idempotencyKey: 'moltbook:no-idea', priority: 1,
+    reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
+    payload: { text: 'prepared text', postSlotName: slot.name, postSlotKey: slot.key },
+    scheduledAt: now, createdAt: now,
+  });
+  const limits = createLimitTable({
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiCalls: { dailyLimit: null },
+    ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 45 },
+  });
+  const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
+  const result = await engine.runHeartbeat({
+    runId: 'run-no-idea', leaseMs: 60_000, jobs: [post], heartbeatState: h.heartbeatState, utcDateCount: 0,
+  }, { ...h.ports, ideaRepository, ideaCards: [] });
+  assert.equal(result.status, 'held');
+  assert.equal(result.reason, 'no-fresh-idea-available');
+  assert.equal(h.events.includes('save-intent'), false);
+  assert.equal(h.events.includes('submit'), false);
+});
+
+test('failed idea learning storage never repeats an already visible public post', async () => {
+  const { ideaCards } = await import('../../src/content/idea-cards.js');
+  const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
+  const { createLimitTable } = await import('../../src/domain/limits.js');
+  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const { reserveIdeaForPost } = await import('../../src/content/idea-service.js');
+  const { selectPostDraft, createAiPostDraft } = await import('../../src/content/post-writer.js');
+  const now = '2026-12-07T09:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['post-learning-fail'] });
+  const slot = createDailyPostSlots('2026-12-07')[0];
+  const post = createJob({
+    id: 'post-learning-fail', idempotencyKey: `moltbook:${slot.key}`, priority: 1,
+    reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
+    payload: { text: 'prepared post text', postSlotName: slot.name, postSlotKey: slot.key },
+    scheduledAt: now, createdAt: now,
+  });
+  const limits = createLimitTable({
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiCalls: { dailyLimit: null },
+    ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 45 },
+  });
+  const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
+  const selected = await reserveIdeaForPost(ideaRepository, ideaCards, { theme: slot.name, postSlotKey: slot.key, selectedAt: now });
+  const baseDraft = selectPostDraft(selected.card, { history: [], createdAt: now, postSlotKey: slot.key });
+  const draft = createAiPostDraft(selected.card, baseDraft, 'A robot can organise the office, but apparently nobody has told it where the kettle lives. We have automated everything except the one machine that actually matters. What would you delegate first?', { history: [], createdAt: now });
+  const savedDraft = await ideaRepository.savePostDraft(draft);
+  ideaRepository.recordIdeaPerformance = async () => { throw new Error('offline learning store'); };
+  const input = { runId: 'run-learning-fail-1', leaseMs: 60_000, jobs: [post], heartbeatState: h.heartbeatState, utcDateCount: 0 };
+  const ports = { ...h.ports, ideaRepository, ideaCards };
+  const first = await engine.runHeartbeat(input, ports);
+  assert.equal(first.status, 'processed');
+  assert.equal(first.job.state, 'completed');
+  assert.equal(first.ideaLearningRecordSaved, false);
+  assert.equal(h.events.filter((event) => event === 'submit').length, 1);
+  const second = await engine.runHeartbeat({ ...input, runId: 'run-learning-fail-2' }, ports);
+  assert.equal(second.status, 'idle');
+  assert.equal(h.events.filter((event) => event === 'submit').length, 1);
+});
+
+test('runs bounded autonomous research after the required public profile check without blocking posting', async () => {
+  const now = '2026-12-07T13:00:00.000Z';
+  const h = createHarness({ now });
+  h.ports.research = { async runCycle() { return { agentsFound: 2, discussionsFound: 3, feedItemsFound: 4 }; } };
+  const result = await engine.runHeartbeat({ runId: 'research-run', leaseMs: 60_000, jobs: [], heartbeatState: h.heartbeatState }, h.ports);
+  assert.equal(result.status, 'idle');
+  assert.equal(result.research.agentsFound, 2);
+  assert.equal(result.research.discussionsFound, 3);
+  assert.equal(h.events.includes('profile-check'), true);
+});
+
+test('research failure is isolated and does not stop normal heartbeat processing', async () => {
+  const now = '2026-12-07T13:05:00.000Z';
+  const h = createHarness({ now });
+  h.ports.research = { async runCycle() { throw new Error('feed timeout'); } };
+  const result = await engine.runHeartbeat({ runId: 'research-fail-run', leaseMs: 60_000, jobs: [], heartbeatState: h.heartbeatState }, h.ports);
+  assert.equal(result.status, 'idle');
+  assert.deepEqual(result.research.warnings, ['research-cycle:feed timeout']);
+});
+
+
+test('scheduled post is held rather than publishing a deterministic draft when the AI writer is unavailable', async () => {
+  const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
+  const { createLimitTable } = await import('../../src/domain/limits.js');
+  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const { ideaCards } = await import('../../src/content/idea-cards.js');
+  const now = '2026-12-08T09:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['post-no-ai-writer'] });
+  const slot = createDailyPostSlots('2026-12-08')[0];
+  const post = createJob({ id: 'post-no-ai-writer', idempotencyKey: 'moltbook:no-ai-writer', priority: 1,
+    reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
+  const limits = createLimitTable({
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 45 }
+  });
+  const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
+  const result = await engine.runHeartbeat({ runId: 'run-post-no-ai-writer', leaseMs: 60_000, jobs: [post], heartbeatState: h.heartbeatState, utcDateCount: 0 },
+    { ...h.ports, ideaRepository, ideaCards });
+  assert.equal(result.status, 'held');
+  assert.equal(result.reason, 'accounted-ai-post-writer-unavailable');
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal((await ideaRepository.listPostDraftHistory(10)).length, 0);
+});
+
+
+test('original posts wait thirty minutes after a previous post attempt', async () => {
+  const now = '2026-12-07T09:15:00.000Z';
+  const h = createHarness({ now });
+  h.heartbeatState.lastPostAttemptAt = '2026-12-07T09:00:00.000Z';
+  const result = await engine.runHeartbeat({
+    runId: 'post-cooldown', leaseMs: 60_000,
+    jobs: [job('post-cooldown', 'post', 1, now, now)],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, h.ports);
+
+  assert.equal(result.status, 'idle');
+  assert.equal(h.events.includes('submit'), false);
+  assert.equal(h.platform.writes.length, 0);
+});
+
+test('the three-community-comment heartbeat cap does not stop research or discovery', async () => {
+  const now = '2026-12-07T11:00:00.000Z';
+  const h = createHarness({ now });
+  h.heartbeatState.commentActionsByHeartbeat = { heartbeatId: 'logical-hb-1', count: 3 };
+  let researchCalls = 0;
+  let notificationReads = 0;
+  h.ports.notifications = {
+    async sync() { notificationReads += 1; return { available: true, pendingWork: [] }; }
+  };
+  h.ports.research = {
+    async runCycle() { researchCalls += 1; return { discussionsFound: 6 }; }
+  };
+
+  const result = await engine.runHeartbeat({
+    runId: 'run-comment-cap', logicalHeartbeatId: 'logical-hb-1',
+    leaseMs: 60_000,
+    jobs: [
+      job('ordinary-at-cap', 'ordinary-comment', 2, now),
+      job('joined-thread-at-cap', 'thread-participation', 2, now)
+    ],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.status, 'idle');
+  assert.equal(notificationReads, 1);
+  assert.equal(researchCalls, 1);
+  assert.equal(h.events.includes('submit'), false);
+  assert.equal(h.heartbeatState.commentActionsByHeartbeat.count, 3);
+});
+
+test('a notification reply can still run after the three community-comment slots are used', async () => {
+  const now = '2026-12-07T11:15:00.000Z';
+  const h = createHarness({ now, visibleIds: ['notification-at-cap'] });
+  h.heartbeatState.commentActionsByHeartbeat = { heartbeatId: 'logical-hb-1', count: 3 };
+
+  const result = await engine.runHeartbeat({
+    runId: 'run-notification-separate-cap',
+    logicalHeartbeatId: 'logical-hb-1',
+    leaseMs: 60_000,
+    jobs: [job('notification-at-cap', 'notification-reply', 3, now)],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.kind, 'notification-reply');
+  assert.equal(h.events.includes('submit'), true);
+  assert.equal(h.heartbeatState.commentActionsByHeartbeat.count, 3);
+  assert.equal(h.heartbeatState.notificationReplyActionsByHeartbeat.count, 1);
+});
+
+test('a ready community discussion takes priority over a waiting notification reply', async () => {
+  const now = '2026-12-07T13:00:00.000Z';
+  const notification = createJob({
+    id: 'notification-oldest', idempotencyKey: 'notification-oldest', priority: 3,
+    reason: 'notification reply', kind: 'notification-reply', sourceId: 'post-1',
+    payload: { text: 'A timely reply.', notificationReceivedAt: '2026-12-07T09:00:00.000Z' },
+    createdAt: now, scheduledAt: now
+  });
+  const discussion = job('discussion-ready', 'ordinary-comment', 2, now);
+  const h = createHarness({ now, visibleIds: ['discussion-ready'] });
+  let inboxReads = 0;
+  h.ports.notifications = {
+    async sync() { inboxReads += 1; return { available: true, pendingWork: [] }; }
+  };
+
+  const result = await engine.runHeartbeat({
+    runId: 'community-before-notification-run',
+    logicalHeartbeatId: 'notification-fairness-hb',
+    leaseMs: 60_000,
+    jobs: [discussion, notification],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(inboxReads, 1, 'the inbox is checked even while discussion comments are ready');
+  assert.equal(result.job.id, 'discussion-ready');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(h.heartbeatState.commentActionsByHeartbeat.count, 1);
+  assert.equal(h.heartbeatState.notificationReplyActionsByHeartbeat?.count ?? 0, 0);
+});
+
+test('after its reserved notification reply, the same heartbeat can serve discussions before more notifications', async () => {
+  const now = '2026-12-07T14:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['discussion-second'] });
+  h.heartbeatState.commentActionsByHeartbeat = {
+    heartbeatId: 'notification-fairness-hb-2', count: 1
+  };
+  h.heartbeatState.notificationReplyActionsByHeartbeat = {
+    heartbeatId: 'notification-fairness-hb-2', count: 1
+  };
+  const discussion = job('discussion-second', 'ordinary-comment', 2, now);
+  const notification = job('notification-second', 'notification-reply', 3, now);
+  h.ports.notifications = {
+    async sync() { return { available: true, pendingWork: [] }; }
+  };
+
+  const result = await engine.runHeartbeat({
+    runId: 'notification-fairness-run-2',
+    logicalHeartbeatId: 'notification-fairness-hb-2',
+    leaseMs: 60_000,
+    jobs: [notification, discussion],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.job.id, 'discussion-second');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(h.heartbeatState.commentActionsByHeartbeat.count, 2);
+  assert.equal(h.heartbeatState.notificationReplyActionsByHeartbeat.count, 1);
+});
+
+test('a recent community comment never delays a due original post', async () => {
+  const now = '2026-12-09T09:15:00.000Z';
+  const h = createHarness({ now, visibleIds: ['post-due-after-community-comment'] });
+  h.heartbeatState.lastPublicWriteAt = '2026-12-09T09:14:00.000Z';
+  h.heartbeatState.lastPostAttemptAt = null;
+  const duePost = createJob({
+    id: 'post-due-after-community-comment',
+    idempotencyKey: '2026-12-09:participation',
+    priority: 1,
+    reason: 'scheduled original post',
+    kind: 'post',
+    sourceId: '2026-12-09:participation',
+    payload: { text: 'The scheduled original post is due now.' },
+    scheduledAt: now,
+    createdAt: '2026-12-09T00:00:00.000Z'
+  });
+  const result = await engine.runHeartbeat({
+    runId: 'post-after-community-comment',
+    logicalHeartbeatId: 'post-after-community-comment',
+    leaseMs: 60_000,
+    jobs: [duePost],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.job.kind, 'post');
+  assert.equal(h.platform.writes.length, 1);
+});
+
+test('a public post visible without a required verification mark is held, not marked complete or retried', async () => {
+  const now = '2026-12-09T09:00:00.000Z';
+  const h = createHarness({ now });
+  h.ports.platform.submit = async intent => ({
+    accepted: true, status: 201, remoteId: 'visible-unverified-post',
+    verificationRequired: true, verificationStatus: 'pending', verified: false, actionId: intent.id
+  });
+  h.ports.platform.readPublic = async (_actionId, _intent, submission) => ({
+    available: true, visible: true, verified: false,
+    remoteId: submission.remoteId, verificationStatus: 'pending',
+    evidence: 'public-profile-post-visible-but-verification-not-confirmed'
+  });
+  const result = await engine.runHeartbeat({
+    runId: 'run-visible-unverified',
+    leaseMs: 60_000,
+    jobs: [job('visible-unverified-post', 'post', 1, now, now)],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0,
+    logicalHeartbeatId: 'heartbeat-visible-unverified'
+  }, h.ports);
+  assert.notEqual(result.job.state, 'completed');
+  assert.equal(h.ports.storage.outcomes[0].publicReadback, 'unavailable');
+  assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.visible, true);
+  assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.verificationStatus, 'pending');
+  assert.equal(h.platform.writes.length, 0, 'the readback must not trigger a second public write');
+});
+
+test('heartbeat stores the exact submission and verified public-readback evidence for a post', async () => {
+  const now = '2026-12-09T09:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['proof-post-1'] });
+  h.ports.platform.submit = async (intent) => ({
+    accepted: true,
+    status: 201,
+    remoteId: 'moltbook-post-proof-1',
+    verificationRequired: true,
+    verificationStatus: 'verified',
+    verified: true,
+    actionId: intent.id
+  });
+  h.ports.platform.readPublic = async (actionId, intent, submission) => ({
+    available: true,
+    visible: true,
+    remoteId: submission.remoteId,
+    verificationStatus: 'verified',
+    evidence: 'public-post-id-content-author-time-and-verification-confirmed'
+  });
+
+  const result = await engine.runHeartbeat({
+    runId: 'run-public-proof',
+    leaseMs: 60_000,
+    jobs: [job('proof-post-1', 'post', 1, now, now)],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0,
+    logicalHeartbeatId: 'heartbeat-public-proof'
+  }, h.ports);
+
+  assert.equal(result.status, 'processed');
+  assert.equal(h.ports.storage.outcomes.length, 1);
+  const outcome = h.ports.storage.outcomes[0];
+  assert.equal(outcome.transportOutcome, 'accepted');
+  assert.equal(outcome.publicReadback, 'visible');
+  assert.equal(outcome.submissionEvidence.status, 201);
+  assert.equal(outcome.submissionEvidence.remoteId, 'moltbook-post-proof-1');
+  assert.equal(outcome.submissionEvidence.verificationRequired, true);
+  assert.equal(outcome.submissionEvidence.verificationStatus, 'verified');
+  assert.equal(outcome.submissionEvidence.verified, true);
+  assert.equal(outcome.publicReadbackEvidence.available, true);
+  assert.equal(outcome.publicReadbackEvidence.visible, true);
+  assert.equal(outcome.publicReadbackEvidence.remoteId, 'moltbook-post-proof-1');
+  assert.equal(outcome.publicReadbackEvidence.publicUrl, 'https://www.moltbook.com/post/moltbook-post-proof-1');
+  assert.equal(outcome.publicReadbackEvidence.verificationStatus, 'verified');
+  assert.equal(outcome.publicReadbackEvidence.evidence, 'public-post-id-content-author-time-and-verification-confirmed');
+  assert.equal(outcome.resolution.state, 'visible');
+});
+
+
+test('saved notification replies stay runnable when inbox sync is intentionally skipped, but not when it failed', async () => {
+  const now = '2026-12-09T14:15:30.000Z';
+  const reply = job('saved-notification-reply', 'notification-reply', 3, now, now);
+  const h = createHarness({ now, visibleIds: [reply.id] });
+  let syncCalls = 0;
+  h.ports.notifications = { async sync() { syncCalls += 1; return { available: false }; } };
+
+  // This is a continuation after a due post already caused inbox sync to be
+  // skipped. The queued reply came from an earlier successful read, so it
+  // must still be allowed to run without repeating that read.
+  const result = await engine.runHeartbeat({
+    runId: 'worker-notification-continuation',
+    logicalHeartbeatId: 'rusty-normal-20261209074500000',
+    isContinuation: true,
+    leaseMs: 60_000,
+    jobs: [reply],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, h.ports);
+  assert.equal(syncCalls, 0, 'continuations must not repeat the inbox read');
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.id, reply.id);
+
+  const blocked = createHarness({ now, visibleIds: [] });
+  const unread = job('saved-notification-reply-after-failed-read', 'notification-reply', 3, now, now);
+  blocked.ports.notifications = { async sync() { throw new Error('the inbox read really failed'); } };
+  const held = await engine.runHeartbeat({
+    runId: 'worker-notification-failed-read',
+    logicalHeartbeatId: 'rusty-normal-20261209081500000',
+    isContinuation: true,
+    notificationSyncSummary: { available: false },
+    leaseMs: 60_000,
+    jobs: [unread],
+    heartbeatState: blocked.heartbeatState,
+    utcDateCount: 0
+  }, blocked.ports);
+  assert.notEqual(held.job?.id, unread.id);
+  assert.equal(blocked.platform.writes.length, 0, 'a recorded failed inbox read must still hold notification replies');
+});
