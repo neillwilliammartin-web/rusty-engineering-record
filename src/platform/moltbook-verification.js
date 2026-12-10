@@ -453,13 +453,72 @@ function checkedSolution(value, challengeText, diagnostics = null) {
       evidence.question.length < 3 || !source.includes(evidence.operandA) ||
       !source.includes(evidence.operandB) || !source.includes(evidence.question)) return fail('operand-or-question-evidence-not-grounded');
   const rawOperationEvidence = rawEvidence.operation;
-  const operationCues = {
-    '+': /(?:plus|add|adds|added|adding|sum|total|altogether|inall|combined|together|increaseby|increasedby|samedirection)/u,
-    '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
-    '*': /(?:times|multipliedby|productof)/u,
-    '/': /(?:dividedby|quotient|over)/u
+const OPERATION_CUES = Object.freeze({
+  '+': /(?:plus|add|adds|added|adding|sum|total|altogether|inall|combined|together|increaseby|increasedby|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|samedirection)/u,
+  '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
+  '*': /(?:times|multipliedby|productof)/u,
+  '/': /(?:dividedby|quotient|over)/u
+});
+
+function deriveGroundedOperandEvidence(value, challengeText) {
+  if (!Number.isFinite(value)) return null;
+  const source = normalizeEvidence(challengeText);
+  const candidates = [];
+  for (const [phrase, number] of NUMBER_WORD_VALUES) {
+    if (number !== value || countOccurrences(source, phrase) !== 1) continue;
+    const units = unitSignatureAfterEvidence(challengeText, phrase);
+    if (units) candidates.push({ evidence: phrase, units });
+  }
+  const numericText = String(value);
+  if (/^\\d+(?:\\.\\d+)?$/u.test(numericText)) {
+    const escaped = numericText.replace('.', '\\.');
+    const numericPattern = new RegExp('(?:^|[^0-9])' + escaped + '(?:[^0-9]|$)', 'u');
+    if (numericPattern.test(String(challengeText))) {
+      const units = unitSignatureAfterEvidence(challengeText, numericText);
+      if (units) candidates.push({ evidence: numericText, units });
+    }
+  }
+  return candidates.length === 1 ? candidates[0] : null;
+}
+
+function deriveQuestionEvidence(source) {
+  const markers = ['whatis', 'whatare', 'whatwas', 'howmany', 'howmuch', 'howfast', 'howfar', 'calculate', 'determine', 'which'];
+  let start = -1;
+  for (const marker of markers) start = Math.max(start, source.lastIndexOf(marker));
+  return start >= 0 ? source.slice(start, Math.min(source.length, start + 60)) : null;
+}
+
+function deriveGroundedEvidence(value, challengeText) {
+  const item = obj(value);
+  if (!item) return value;
+  const existing = {
+    aE: cleanEvidenceText(item.aE ?? item.operandAEvidence, 100),
+    bE: cleanEvidenceText(item.bE ?? item.operandBEvidence, 100),
+    opE: cleanEvidenceText(item.opE ?? item.operationEvidence, 100),
+    qE: cleanEvidenceText(item.qE ?? item.questionEvidence, 140)
   };
-  const detectedOperations = Object.entries(operationCues)
+  if (existing.aE && existing.bE && existing.opE && existing.qE) return item;
+  const source = normalizeEvidence(challengeText);
+  const candidateA = existing.aE
+    ? { evidence: existing.aE, units: unitSignature(existing.aE) || unitSignatureAfterEvidence(challengeText, existing.aE) }
+    : deriveGroundedOperandEvidence(finiteOperand(item.operandA), challengeText);
+  const candidateB = existing.bE
+    ? { evidence: existing.bE, units: unitSignature(existing.bE) || unitSignatureAfterEvidence(challengeText, existing.bE) }
+    : deriveGroundedOperandEvidence(finiteOperand(item.operandB), challengeText);
+  if (!candidateA || !candidateB || !candidateA.units || candidateA.units !== candidateB.units) return item;
+  const operation = existing.opE || OPERATION_CUES[item.operator]?.exec(source)?.[0] || null;
+  const question = existing.qE || deriveQuestionEvidence(source);
+  if (!operation || !question) return item;
+  return {
+    ...item,
+    aE: existing.aE || candidateA.evidence,
+    bE: existing.bE || candidateB.evidence,
+    opE: operation,
+    qE: question,
+    _evidenceDerivedFromSource: true
+  };
+}
+  const detectedOperations = Object.entries(OPERATION_CUES)
     .filter(([, pattern]) => pattern.test(source)).map(([operator]) => operator);
   if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return fail('multiple-or-conflicting-operation-cues');
   const sourceCueSupportsOperator = detectedOperations.length === 1 && detectedOperations[0] === value.operator;
@@ -467,7 +526,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     challengeText, rawEvidence.operandA, rawEvidence.operandB, rawOperationEvidence
   );
   if (evidence.operation.length >= 2 && !source.includes(evidence.operation)) return fail('operation-evidence-not-grounded');
-  if (!operationCues[value.operator].test(evidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-evidence-not-recognised');
+  if (!OPERATION_CUES[value.operator].test(evidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-evidence-not-recognised');
   if (evidence.operation.length < 2 && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-symbol-or-cue-not-grounded');
   const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence);
   const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence);
@@ -573,7 +632,8 @@ function summarizeSolverOutput(value, pass, challengeText) {
       operation: cleanEvidenceText(item.opE ?? item.operationEvidence, 100),
       question: cleanEvidenceText(item.qE ?? item.questionEvidence, 140)
     } : null,
-    rawResponse
+    rawResponse,
+    evidenceDerivedFromSource: item?._evidenceDerivedFromSource === true
   };
 }
 
@@ -722,9 +782,10 @@ export function createMoltbookVerificationHandler({
       solveChallenge(challenge.challengeText, { pass: 1, previousFailures }),
       solveChallenge(challenge.challengeText, { pass: 2, previousFailures })
     ]);
-    const outputs = settled.map(result => result.status === 'fulfilled'
+    const rawOutputs = settled.map(result => result.status === 'fulfilled'
       ? result.value : { _error: 'solver-call-failed', _rawResponse: safeText(result.reason?.message, 300) });
     const solverFailed = settled.some(result => result.status === 'rejected');
+    const outputs = rawOutputs.map(value => deriveGroundedEvidence(value, challenge.challengeText));
 
     const first = checkedSolution(outputs[0], challenge.challengeText);
     const second = checkedSolution(outputs[1], challenge.challengeText);
