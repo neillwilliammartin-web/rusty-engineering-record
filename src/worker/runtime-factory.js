@@ -170,16 +170,26 @@ export function createRustyWorkerRuntime(env, {
   const aiWriting = env.AI && !draftNotificationReply
     ? createAccountedAiWritingService({ ai: env.AI, repository: runtime.repository, clock })
     : null;
+  let sharedDraftHistoryPromise;
+  let sharedResearchRecordsPromise;
   const buildSharedWritingMaterials = async (input = {}, lane = 'community-writing', limits = {}) => {
     const now = Number.isFinite(Date.parse(input.checkedAt ?? '')) ? input.checkedAt : clock.now();
-    let history = [];
-    let researchRecords = [];
-    try {
-      if (typeof runtime.repository.listPostDraftHistory === 'function') history = await runtime.repository.listPostDraftHistory(120);
-    } catch { history = []; }
-    try {
-      if (typeof runtime.researchRepository?.listResearchRecords === 'function') researchRecords = await runtime.researchRepository.listResearchRecords({ limit: 100 });
-    } catch { researchRecords = []; }
+    sharedDraftHistoryPromise ??= (async () => {
+      try {
+        return typeof runtime.repository.listPostDraftHistory === 'function'
+          ? await runtime.repository.listPostDraftHistory(120) : [];
+      } catch { return []; }
+    })();
+    sharedResearchRecordsPromise ??= (async () => {
+      try {
+        return typeof runtime.researchRepository?.listResearchRecords === 'function'
+          ? await runtime.researchRepository.listResearchRecords({ limit: 100 }) : [];
+      } catch { return []; }
+    })();
+    const [history, researchRecords] = await Promise.all([
+      sharedDraftHistoryPromise,
+      sharedResearchRecordsPromise
+    ]);
     const creative = buildInspirationContext({
       now,
       history: [...history, ...researchRecords.filter(item => item.kind === 'creative-use' && item.status === 'used')],
