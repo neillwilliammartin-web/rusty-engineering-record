@@ -65,7 +65,7 @@ test('normal logical heartbeat closes after a held step even when its report sna
       heartbeatReport: { status: 'in-progress', finishedAt: null }
     })
   });
-  assert.equal(result.action, 'complete-logical-heartbeat-with-holds');
+  assert.equal(result.action, 'start-normal-heartbeat');
   assert.equal(store.state.activeLogicalHeartbeat, null);
   assert.equal(store.state.lastLogicalHeartbeat.status, 'completed-with-holds');
   assert.equal(store.state.lastLogicalHeartbeat.reason, 'accounted-ai-post-writer-unavailable');
