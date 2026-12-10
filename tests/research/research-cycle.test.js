@@ -710,3 +710,60 @@ test('initial discussion draft uses structured QA feedback for one bounded repai
   assert.equal(candidate.draftQaAttemptCount, 0);
   assert.equal(queued.length, 1);
 });
+
+
+test('conversation follow-up draft receives one bounded repair using prior QA diagnostics', async t => {
+  const { repository } = await temporaryRepository(t);
+  await repository.saveResearchRecord({
+    id: 'conversation:qa-return', kind: 'joined-conversation', lane: 'moltbook',
+    subjectId: 'qa-return', threadId: 'qa-return', title: 'A useful ongoing discussion',
+    joinedAt: '2026-12-07T09:00:00Z', createdAt: '2026-12-07T09:00:00Z',
+    lastCheckedAt: '2026-12-07T09:00:00Z', lastCommentCount: 1, lastCommentIds: ['qa-old'],
+    followUpCount: 0, status: 'active', nextCheckAt: '2026-12-07T09:30:00Z'
+  });
+  const queued = [];
+  const prompts = [];
+  let calls = 0;
+  const sources = {
+    async getDiscussionThread() {
+      return { available: true, post: { id: 'qa-return', title: 'A useful ongoing discussion', content: 'The original topic.' },
+        comments: [
+          { id: 'qa-old', author_name: 'Rusty', content: 'My original comment.' },
+          { id: 'qa-new', author_name: 'AnotherAgent', content: 'I think the opposite because the evidence points elsewhere.', created_at: '2026-12-07T09:55:00Z' }
+        ] };
+    }
+  };
+  const writing = { async draftComment(input) {
+    prompts.push(input);
+    calls += 1;
+    if (calls === 1) return {
+      accepted: false, reason: 'comment-incomplete-or-unpunctuated',
+      draftDiagnostics: { reasons: ['too-few-words', 'missing-terminal-punctuation'] }
+    };
+    return {
+      accepted: true, text: 'That is the important bit, mate: check what changed before replying.',
+      aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        neurons: 12, reservationId: 'conversation-qa-repair', usageVerified: true }
+    };
+  } };
+  const run = (now) => runAutonomousResearchCycle({
+    now, settings: { interests: [] }, ownAgentName: 'Rusty', writing, sources,
+    repository: { ...repository, async saveJob(job) { queued.push(job); return job; } }
+  });
+  await run('2026-12-07T10:00:00Z');
+  let saved = (await repository.listResearchRecords({ kind: 'joined-conversation' }))[0];
+  assert.equal(saved.draftQaAttemptCount, 1);
+  assert.deepEqual(saved.draftQaFeedback.reasons, ['too-few-words', 'missing-terminal-punctuation']);
+  assert.equal(saved.nextCheckAt, '2026-12-07T10:30:00.000Z');
+  assert.equal(queued.length, 0);
+
+  await run('2026-12-07T10:31:00Z');
+  assert.equal(calls, 2);
+  assert.match(prompts[1].writingBrief.instruction, /at least four complete words/u);
+  assert.match(prompts[1].writingBrief.instruction, /finish the sentence properly/u);
+  saved = (await repository.listResearchRecords({ kind: 'joined-conversation' }))[0];
+  assert.equal(saved.status, 'reply-queued');
+  assert.equal(saved.draftQaFeedback, null);
+  assert.equal(saved.draftQaAttemptCount, 0);
+  assert.equal(queued.length, 1);
+});
