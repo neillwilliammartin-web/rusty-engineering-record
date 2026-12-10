@@ -247,3 +247,10 @@ The project owner has confirmed that Rusty's current development and deployment 
 8. **Move away from Vercel:** once GitHub branch integrity, CI, Cloudflare deployment and rollback have been verified, stop using Vercel for Rusty and retain only the GitHub + Cloudflare workflow.
 
 The earlier 647/669 result from the incomplete reconstruction is superseded; the authoritative complete source tree passed 687/687.
+
+
+## Wrangler schedule fix — 2026-12-10
+
+The candidate configuration cadence mismatch is now fixed on `rusty-cpu-preflight-20261210`: both production and isolated configs declare `15,45 * * * *`. The isolated config retains isolated D1/TEST_KV and public actions false. A regression test covers both configs.
+
+Validation after the change: **688/688 tests passed**, zero failures/skips; both production and isolated Wrangler dry-run builds succeeded. This does not authorise deployment. The production config still targets live D1 and has public actions enabled; use only the isolated config for the next safe validation stage, after reviewing its wrapper and CPU/allowance gates.
