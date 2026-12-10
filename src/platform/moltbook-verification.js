@@ -439,6 +439,14 @@ function unitSignature(value) {
       }
     }
     if (canonical) {
+      // A unit must be grounded by a preceding number or a unit denominator.
+      // This avoids mistaking ordinal prose such as "the second scientist" for time.
+      if (!previousNumber && !previousUnit && !denominator) {
+        previousNumber = false;
+        previousUnit = false;
+        denominator = false;
+        continue;
+      }
       if (token.length === 1 && !previousNumber && !previousUnit && !denominator) {
         previousNumber = false;
         continue;
