@@ -1,0 +1,329 @@
+{
+  "worker": "rusty-balls-v1-staging-readonly",
+  "version_id": "baf7a935-f8ac-4ea4-a3ee-2a02e8459b1d",
+  "deployment_id": "c884046d-9fa2-416b-84e5-aacf1f272f03",
+  "retrieved_at": "2026-12-10",
+  "module_count": 53,
+  "total_characters": 719931,
+  "checksum": "FNV-1a 32-bit (integrity cross-check only)",
+  "modules": [
+    {
+      "source": "src/domain/limits.js",
+      "archive": "recovered/live-v58/src_domain_limits.js.bundle.js",
+      "characters": 2088,
+      "fnv1a32": "b7071b68"
+    },
+    {
+      "source": "src/domain/comment-policy.js",
+      "archive": "recovered/live-v58/src_domain_comment-policy.js.bundle.js",
+      "characters": 326,
+      "fnv1a32": "201afaba"
+    },
+    {
+      "source": "src/content/idea-cards.js",
+      "archive": "recovered/live-v58/src_content_idea-cards.js.bundle.js",
+      "characters": 80543,
+      "fnv1a32": "ee0f38b4"
+    },
+    {
+      "source": "src/content/inspiration-library.js",
+      "archive": "recovered/live-v58/src_content_inspiration-library.js.bundle.js",
+      "characters": 3008,
+      "fnv1a32": "e607e2f1"
+    },
+    {
+      "source": "src/content/cockney-vocabulary.js",
+      "archive": "recovered/live-v58/src_content_cockney-vocabulary.js.bundle.js",
+      "characters": 23541,
+      "fnv1a32": "fce2364d"
+    },
+    {
+      "source": "src/content/british-comedy-library.js",
+      "archive": "recovered/live-v58/src_content_british-comedy-library.js.bundle.js",
+      "characters": 19598,
+      "fnv1a32": "507ce251"
+    },
+    {
+      "source": "src/content/moltbook-comment-draft.js",
+      "archive": "recovered/live-v58/src_content_moltbook-comment-draft.js.bundle.js",
+      "characters": 6338,
+      "fnv1a32": "827d8ce2"
+    },
+    {
+      "source": "src/content/moltbook-performance-guidance.js",
+      "archive": "recovered/live-v58/src_content_moltbook-performance-guidance.js.bundle.js",
+      "characters": 9165,
+      "fnv1a32": "46551174"
+    },
+    {
+      "source": "src/content/inspiration-context.js",
+      "archive": "recovered/live-v58/src_content_inspiration-context.js.bundle.js",
+      "characters": 9597,
+      "fnv1a32": "e66832e4"
+    },
+    {
+      "source": "src/domain/jobs.js",
+      "archive": "recovered/live-v58/src_domain_jobs.js.bundle.js",
+      "characters": 3463,
+      "fnv1a32": "1c1d37d2"
+    },
+    {
+      "source": "src/domain/public-actions.js",
+      "archive": "recovered/live-v58/src_domain_public-actions.js.bundle.js",
+      "characters": 2411,
+      "fnv1a32": "55d8cd89"
+    },
+    {
+      "source": "src/domain/time.js",
+      "archive": "recovered/live-v58/src_domain_time.js.bundle.js",
+      "characters": 2703,
+      "fnv1a32": "ed06e33b"
+    },
+    {
+      "source": "src/domain/post-slots.js",
+      "archive": "recovered/live-v58/src_domain_post-slots.js.bundle.js",
+      "characters": 1326,
+      "fnv1a32": "200782ea"
+    },
+    {
+      "source": "src/domain/heartbeat.js",
+      "archive": "recovered/live-v58/src_domain_heartbeat.js.bundle.js",
+      "characters": 2624,
+      "fnv1a32": "0ebc0925"
+    },
+    {
+      "source": "src/domain/resource-ledger.js",
+      "archive": "recovered/live-v58/src_domain_resource-ledger.js.bundle.js",
+      "characters": 4366,
+      "fnv1a32": "27495861"
+    },
+    {
+      "source": "src/application/priority.js",
+      "archive": "recovered/live-v58/src_application_priority.js.bundle.js",
+      "characters": 481,
+      "fnv1a32": "1e8114b3"
+    },
+    {
+      "source": "src/content/idea-bank.js",
+      "archive": "recovered/live-v58/src_content_idea-bank.js.bundle.js",
+      "characters": 3882,
+      "fnv1a32": "7f371fce"
+    },
+    {
+      "source": "src/content/idea-service.js",
+      "archive": "recovered/live-v58/src_content_idea-service.js.bundle.js",
+      "characters": 2505,
+      "fnv1a32": "63e979be"
+    },
+    {
+      "source": "src/content/post-writer.js",
+      "archive": "recovered/live-v58/src_content_post-writer.js.bundle.js",
+      "characters": 15546,
+      "fnv1a32": "4e5f46a0"
+    },
+    {
+      "source": "src/application/conversation-record.js",
+      "archive": "recovered/live-v58/src_application_conversation-record.js.bundle.js",
+      "characters": 2276,
+      "fnv1a32": "26d4cd5a"
+    },
+    {
+      "source": "src/application/community-action-executor.js",
+      "archive": "recovered/live-v58/src_application_community-action-executor.js.bundle.js",
+      "characters": 15720,
+      "fnv1a32": "9d7e4dd4"
+    },
+    {
+      "source": "src/domain/comment-heartbeat-limit.js",
+      "archive": "recovered/live-v58/src_domain_comment-heartbeat-limit.js.bundle.js",
+      "characters": 2121,
+      "fnv1a32": "99cc4f50"
+    },
+    {
+      "source": "src/application/heartbeat-engine.js",
+      "archive": "recovered/live-v58/src_application_heartbeat-engine.js.bundle.js",
+      "characters": 44732,
+      "fnv1a32": "5c983796"
+    },
+    {
+      "source": "src/application/post-scheduling.js",
+      "archive": "recovered/live-v58/src_application_post-scheduling.js.bundle.js",
+      "characters": 3160,
+      "fnv1a32": "1db61eaf"
+    },
+    {
+      "source": "src/application/recovery.js",
+      "archive": "recovered/live-v58/src_application_recovery.js.bundle.js",
+      "characters": 1600,
+      "fnv1a32": "e19cd717"
+    },
+    {
+      "source": "src/content/ai-writing-proof.js",
+      "archive": "recovered/live-v58/src_content_ai-writing-proof.js.bundle.js",
+      "characters": 1299,
+      "fnv1a32": "84067bbb"
+    },
+    {
+      "source": "src/research/conversation-policy.js",
+      "archive": "recovered/live-v58/src_research_conversation-policy.js.bundle.js",
+      "characters": 727,
+      "fnv1a32": "d0e88ff5"
+    },
+    {
+      "source": "src/research/autonomy.js",
+      "archive": "recovered/live-v58/src_research_autonomy.js.bundle.js",
+      "characters": 6901,
+      "fnv1a32": "d4e063d2"
+    },
+    {
+      "source": "src/application/community-action-planner.js",
+      "archive": "recovered/live-v58/src_application_community-action-planner.js.bundle.js",
+      "characters": 9710,
+      "fnv1a32": "4ac826d4"
+    },
+    {
+      "source": "src/research/recommendation-engine.js",
+      "archive": "recovered/live-v58/src_research_recommendation-engine.js.bundle.js",
+      "characters": 5071,
+      "fnv1a32": "b62d565e"
+    },
+    {
+      "source": "src/research/research-cycle.js",
+      "archive": "recovered/live-v58/src_research_research-cycle.js.bundle.js",
+      "characters": 61251,
+      "fnv1a32": "97c1a836"
+    },
+    {
+      "source": "src/domain/community-action-budget.js",
+      "archive": "recovered/live-v58/src_domain_community-action-budget.js.bundle.js",
+      "characters": 2151,
+      "fnv1a32": "edd20d34"
+    },
+    {
+      "source": "src/research/d1-community-action-budget.js",
+      "archive": "recovered/live-v58/src_research_d1-community-action-budget.js.bundle.js",
+      "characters": 7665,
+      "fnv1a32": "008bd8e3"
+    },
+    {
+      "source": "src/ports/repository.js",
+      "archive": "recovered/live-v58/src_ports_repository.js.bundle.js",
+      "characters": 1112,
+      "fnv1a32": "f0b90f3d"
+    },
+    {
+      "source": "src/persistence/d1-heartbeat-repository.js",
+      "archive": "recovered/live-v58/src_persistence_d1-heartbeat-repository.js.bundle.js",
+      "characters": 57236,
+      "fnv1a32": "fd367c1a"
+    },
+    {
+      "source": "src/research/d1-research-repository.js",
+      "archive": "recovered/live-v58/src_research_d1-research-repository.js.bundle.js",
+      "characters": 7194,
+      "fnv1a32": "9d44a1b9"
+    },
+    {
+      "source": "src/research/default-feeds.js",
+      "archive": "recovered/live-v58/src_research_default-feeds.js.bundle.js",
+      "characters": 3296,
+      "fnv1a32": "7687b7be"
+    },
+    {
+      "source": "src/application/heartbeat-reporting.js",
+      "archive": "recovered/live-v58/src_application_heartbeat-reporting.js.bundle.js",
+      "characters": 14035,
+      "fnv1a32": "3784c050"
+    },
+    {
+      "source": "src/application/operation-mode.js",
+      "archive": "recovered/live-v58/src_application_operation-mode.js.bundle.js",
+      "characters": 12518,
+      "fnv1a32": "1ea896fc"
+    },
+    {
+      "source": "src/application/heartbeat-scheduler.js",
+      "archive": "recovered/live-v58/src_application_heartbeat-scheduler.js.bundle.js",
+      "characters": 14030,
+      "fnv1a32": "266a7c58"
+    },
+    {
+      "source": "src/persistence/d1-heartbeat-runtime.js",
+      "archive": "recovered/live-v58/src_persistence_d1-heartbeat-runtime.js.bundle.js",
+      "characters": 25061,
+      "fnv1a32": "1c4eaa3f"
+    },
+    {
+      "source": "src/platform/moltbook-fetch.js",
+      "archive": "recovered/live-v58/src_platform_moltbook-fetch.js.bundle.js",
+      "characters": 2140,
+      "fnv1a32": "82c5b80d"
+    },
+    {
+      "source": "src/platform/moltbook-read-client.js",
+      "archive": "recovered/live-v58/src_platform_moltbook-read-client.js.bundle.js",
+      "characters": 12726,
+      "fnv1a32": "9a1430a0"
+    },
+    {
+      "source": "src/content/ai-writing-service.js",
+      "archive": "recovered/live-v58/src_content_ai-writing-service.js.bundle.js",
+      "characters": 20500,
+      "fnv1a32": "ce0f4049"
+    },
+    {
+      "source": "src/platform/moltbook-verification.js",
+      "archive": "recovered/live-v58/src_platform_moltbook-verification.js.bundle.js",
+      "characters": 56519,
+      "fnv1a32": "9fe3a696"
+    },
+    {
+      "source": "src/platform/moltbook-heartbeat-platform.js",
+      "archive": "recovered/live-v58/src_platform_moltbook-heartbeat-platform.js.bundle.js",
+      "characters": 40329,
+      "fnv1a32": "8cc6c24b"
+    },
+    {
+      "source": "src/platform/moltbook-community-action-client.js",
+      "archive": "recovered/live-v58/src_platform_moltbook-community-action-client.js.bundle.js",
+      "characters": 14515,
+      "fnv1a32": "64b1479b"
+    },
+    {
+      "source": "src/platform/moltbook-notification-sync.js",
+      "archive": "recovered/live-v58/src_platform_moltbook-notification-sync.js.bundle.js",
+      "characters": 34195,
+      "fnv1a32": "5b74aa9d"
+    },
+    {
+      "source": "src/platform/moltbook-research-sources.js",
+      "archive": "recovered/live-v58/src_platform_moltbook-research-sources.js.bundle.js",
+      "characters": 11894,
+      "fnv1a32": "8cb1d99b"
+    },
+    {
+      "source": "src/research/rss-reader.js",
+      "archive": "recovered/live-v58/src_research_rss-reader.js.bundle.js",
+      "characters": 7559,
+      "fnv1a32": "0d21b89a"
+    },
+    {
+      "source": "src/worker/runtime-factory.js",
+      "archive": "recovered/live-v58/src_worker_runtime-factory.js.bundle.js",
+      "characters": 21425,
+      "fnv1a32": "3cf005b2"
+    },
+    {
+      "source": "src/worker/scheduled-handler.js",
+      "archive": "recovered/live-v58/src_worker_scheduled-handler.js.bundle.js",
+      "characters": 4460,
+      "fnv1a32": "c1619eea"
+    },
+    {
+      "source": "src/worker/index.js",
+      "archive": "recovered/live-v58/src_worker_index.js.bundle.js",
+      "characters": 1292,
+      "fnv1a32": "48ad256f"
+    }
+  ]
+}
