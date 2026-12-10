@@ -367,3 +367,10 @@ Added `tests/replay/actual-runtime-public-lanes.test.js`. This uses the real `cr
 All four jobs must finish as completed; two use the platform adapter and two the community-action adapter. No real network or Moltbook request is permitted in this test. The test uses a deterministic offline AI binding and is an actual D1 runtime integration, not a Cloudflare live-action test.
 
 CI run [48624054574](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48624054574) passed: **697 tests, 0 failures**. Both production and isolated Wrangler dry-runs passed. This is test-only; isolated Worker remains v92. The two 24-hour replay tests also passed in this run. A prior CI run briefly failed their exact wake/profile count assertions (95 vs 96 and 97 vs 96), but the current run passes both unchanged; retain this as a test-stability observation rather than altering the expected workload count.
+
+
+### Isolated diagnostics endpoint hardened — 2026-12-10 19:08 UTC
+
+The isolated `/network-self-test` endpoint is now GET-only and rate-limited to one invocation per 30 seconds per Worker isolate. Its test now verifies POST is rejected with 405 and an immediate repeated GET is rejected with 429, in addition to requiring the network guard to block real runtime-reader attempts. This limits accidental public diagnostic abuse; the endpoint exposes no credentials or source content.
+
+CI run [48624326288](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48624326288) passed: **697 tests, 0 failures**, production and isolated Wrangler dry-runs passed. This is source/test-only; current deployed isolated Worker remains v92 pending the guarded deployment of this endpoint hardening.
