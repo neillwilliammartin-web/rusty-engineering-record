@@ -271,7 +271,7 @@ const UNIT_WORDS = Object.freeze({
 
 function unitSignature(value) {
   if (typeof value !== 'string') return '';
-  const tokens = value.toLocaleLowerCase('en-US').match(/\\d+(?:\\.\\d+)?|[a-z]+|\\//gu) ?? [];
+  const tokens = value.toLocaleLowerCase('en-US').match(/\d+(?:\.\d+)?|[a-z]+|\/|\\/gu) ?? [];
   const units = [];
   let denominator = false;
   let previousNumber = false;
@@ -282,7 +282,7 @@ function unitSignature(value) {
       previousNumber = false;
       continue;
     }
-    if (/^\\d/u.test(token) || NUMBER_WORD_VALUES.has(token)) {
+    if (/^\d/u.test(token) || NUMBER_WORD_VALUES.has(token)) {
       previousNumber = true;
       continue;
     }
@@ -322,7 +322,7 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
   const start = normalized.indexOf(phrase);
   if (start < 0) return '';
   const rawEnd = positions[start + phrase.length - 1] + 1;
-  const tokens = raw.slice(rawEnd, rawEnd + 80).toLocaleLowerCase('en-US').match(/\\d+(?:\\.\\d+)?|[a-z]+|\\//gu) ?? [];
+  const tokens = raw.slice(rawEnd, rawEnd + 80).toLocaleLowerCase('en-US').match(/\d+(?:\.\d+)?|[a-z]+|\/|\\/gu) ?? [];
   const units = [];
   let denominator = false;
   let previousNumber = true;
