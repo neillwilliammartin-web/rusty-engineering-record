@@ -29,6 +29,8 @@ const NOTIFICATION_QUALITY_FEEDBACK_RULES = Object.freeze({
   'too-similar-to-recent-material': 'Use a genuinely new point and different wording.',
   'draft-length-out-of-range': 'Keep the reply within the correct length limits.',
   'too-few-words': 'Write at least four complete words.',
+  'line-break': 'Write a single clean paragraph without line breaks.',
+  'sentence-count-out-of-range': 'Write exactly one complete sentence.'
   'too-many-words': 'Keep the reply to no more than 25 words.',
   'missing-terminal-punctuation': 'Finish with terminal punctuation.',
   'trailing-ellipsis': 'Finish the thought; do not end with an ellipsis.',
@@ -51,6 +53,7 @@ const GENERAL_WRITING_QUALITY_FEEDBACK_RULES = Object.freeze({
   'too-similar-to-recent-material': 'Use a genuinely new point and different wording.',
   'draft-length-out-of-range': 'Stay within the character and word limits for the current writing task.',
   'too-few-words': 'Meet the minimum word count required for the current writing task.',
+  'line-break': 'Write a single clean paragraph without line breaks.',
   'too-many-words': 'Stay within the word limit for the current writing task; avoid padding.',
   'missing-terminal-punctuation': 'Finish with terminal punctuation.',
   'trailing-ellipsis': 'Finish the thought; do not end with an ellipsis.',
