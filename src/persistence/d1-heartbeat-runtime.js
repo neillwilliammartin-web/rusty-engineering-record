@@ -435,18 +435,16 @@ export function createD1HeartbeatRuntime({
 
       const remainingJobs = dueJobs(await repository.listOpenJobs(maxJobs), finishedAt);
       const resources = await resourceSnapshot(finishedAt);
-      const allowanceExhausted = Object.values(resources).some((item) => item?.status === 'exhausted');
+      const exhaustedBuckets = Object.entries(resources)
+        .filter(([bucket, item]) => bucket !== 'aiUsage' && item?.status === 'exhausted')
+        .map(([bucket]) => bucket);
       let reportStatus = 'in-progress';
       const publicActionUnconfirmed = result.publicWrites > 0 && result.resolution?.state !== 'visible';
       if (result.status === 'failed') reportStatus = 'failed';
       else if (result.status === 'held' || publicActionUnconfirmed ||
         (result.job?.state === 'held' && result.publicWrites > 0)) reportStatus = 'held';
       else if (result.status === 'partial') reportStatus = 'paused';
-      else if (allowanceExhausted && ['deferred', 'safe-work-pending'].includes(result.status)) {
-        reportStatus = 'allowance-exhausted';
-      } else if (result.status === 'safe-work-pending') {
-        // Nothing safe is runnable in this step. Keep pending jobs, but finish
-        // this heartbeat so its report cannot remain in progress all day.
+      else if (['deferred', 'safe-work-pending'].includes(result.status)) {
         reportStatus = 'completed-with-holds';
       } else if (remainingJobs.length === 0 && ['processed', 'idle'].includes(result.status)) {
         reportStatus = 'completed';
@@ -454,6 +452,11 @@ export function createD1HeartbeatRuntime({
         reportStatus = 'completed';
       }
       const problems = [...(notificationSync?.warnings ?? [])];
+      if (exhaustedBuckets.length) {
+        problems.push(
+          `Daily working limit reached for ${exhaustedBuckets.join(', ')}; only work requiring those resources is held until the UTC reset. Other work remains eligible.`
+        );
+      }
       if (result.profileCheck?.available === false) {
         problems.push(`Public profile check unavailable (${result.profileCheck.reason ?? 'unknown'}); public posts and comments were not blocked.`);
       }
