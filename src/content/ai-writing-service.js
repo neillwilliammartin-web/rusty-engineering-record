@@ -247,13 +247,14 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const text = responseText(result);
     if (!text || text === '[SKIP]') return { accepted: false, reason: text === '[SKIP]' ? 'no-worthy-contribution' : 'ai-response-empty', neurons: settled };
     const wordCount = countMoltbookCommentWords(text);
-    if (kind === 'comment' && wordCount > 70) return { accepted: false, reason: 'comment-too-long', neurons: settled, wordCount };
     if (kind === 'comment') {
       const draftDiagnostics = purpose === 'notification-reply'
         ? inspectMoltbookNotificationReplyDraft(text)
         : inspectMoltbookCommentDraft(text);
       if (!draftDiagnostics.valid) return { accepted: false,
-        reason: purpose === 'notification-reply' ? 'notification-reply-incomplete-or-too-long' : 'comment-incomplete-or-unpunctuated',
+        reason: purpose === 'notification-reply'
+          ? 'notification-reply-incomplete-or-too-long'
+          : draftDiagnostics.reasons.includes('too-many-words') ? 'comment-too-long' : 'comment-incomplete-or-unpunctuated',
         neurons: settled, wordCount, draftDiagnostics };
     }
     if (kind === 'recommendation') {
