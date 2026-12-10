@@ -82,7 +82,7 @@ function parsePartialJsonObject(source) {
 
 function parseJson(s) {
   try { const value = JSON.parse(s); return obj(value); } catch {
-    const match = s.match(/\\{[\\s\\S]*\\}/u);
+    const match = s.match(/\{[\s\S]*\}/u);
     if (match) {
       try { return obj(JSON.parse(match[0])); } catch { /* Recover only the known, complete fields below. */ }
     }
@@ -258,7 +258,7 @@ const UNIT_WORDS = Object.freeze({
 
 function unitSignature(value) {
   if (typeof value !== 'string') return '';
-  const tokens = value.toLocaleLowerCase('en-US').match(/[a-z]+|\\//gu) ?? [];
+  const tokens = value.toLocaleLowerCase('en-US').match(/[a-z]+|\/|\\/gu) ?? [];
   const units = [];
   let denominator = false;
   for (let index = 0; index < tokens.length; index += 1) {
@@ -292,7 +292,7 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
   const start = normalized.indexOf(phrase);
   if (start < 0) return '';
   const rawEnd = positions[start + phrase.length - 1] + 1;
-  const tokens = raw.slice(rawEnd, rawEnd + 80).toLocaleLowerCase('en-US').match(/[a-z]+|\\//gu) ?? [];
+  const tokens = raw.slice(rawEnd, rawEnd + 80).toLocaleLowerCase('en-US').match(/[a-z]+|\/|\\/gu) ?? [];
   let denominator = false;
   for (let index = 0; index < tokens.length; index += 1) {
     let token = tokens[index];
