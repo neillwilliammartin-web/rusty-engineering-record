@@ -1,0 +1,297 @@
+{
+  "backup_date": "2026-12-10",
+  "source_database": "rusty-balls-v1-live",
+  "source_database_id": "7d3e71bd-77c5-4840-9e72-f38686a900b6",
+  "captured_utc": "2026-12-10T22:28:00Z",
+  "format": "logical SQL schema and INSERT chunks",
+  "table_row_counts": {
+    "d1_migrations": 5,
+    "rusty_community_action_reservations": 0,
+    "rusty_learning_records": 0,
+    "rusty_research_records": 616,
+    "rusty_research_schedules": 5,
+    "rusty_runtime_records": 2587,
+    "rusty_usage_reservations": 161,
+    "temp_stage88_worker_bundle": 10,
+    "temp_stage89_worker_bundle": 115,
+    "temp_stage90_worker_bundle": 104,
+    "temp_stage91_worker_bundle": 104,
+    "temp_stage92_worker_bundle": 106,
+    "temp_stage93_gzip_chunks": 99,
+    "temp_stage93_worker_bundle": 113,
+    "temp_stage94_gzip_chunks": 99
+  },
+  "total_rows": 4124,
+  "excluded_internal_tables": {
+    "_cf_KV": "Cloudflare provider-internal table; query API returns SQLITE_AUTH",
+    "sqlite_sequence": "SQLite-managed sequence table; recreated automatically"
+  },
+  "files": [
+    {
+      "path": "backups/2026-12-10/README.md",
+      "git_blob_sha": "acec2e5e6b5b4ad8b17961e28df2002cd0132b2b",
+      "bytes": 1317
+    },
+    {
+      "path": "backups/2026-12-10/data/d1_migrations/part-000.sql",
+      "git_blob_sha": "beb5e82a005fe8bbdecc436265a8c3244e33fb63",
+      "bytes": 627
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_research_records/part-000.sql",
+      "git_blob_sha": "ca349d0610213fc8a410610d5f7eb42e57986ffa",
+      "bytes": 128321
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_research_records/part-001.sql",
+      "git_blob_sha": "04d6c7a52335acaed815a6fd705d0cd37b3c0ffd",
+      "bytes": 113615
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_research_records/part-002.sql",
+      "git_blob_sha": "8b31636ac00042b095d64c7b8febbe6b453808aa",
+      "bytes": 170003
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_research_records/part-003.sql",
+      "git_blob_sha": "c2aa69bd96329aff8dd71a35f612e9e10fc3e3cb",
+      "bytes": 121499
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_research_records/part-004.sql",
+      "git_blob_sha": "e5ea44f89b5f0c1cd09034ecb8d4c2d093e0163c",
+      "bytes": 176819
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_research_records/part-005.sql",
+      "git_blob_sha": "fad7d7498eb2f49fea1ec390686ed69732b93840",
+      "bytes": 232156
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_research_records/part-006.sql",
+      "git_blob_sha": "656e4941c987cc2a2450e5466a29b56147d7fd58",
+      "bytes": 31411
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_research_schedules/part-000.sql",
+      "git_blob_sha": "f3ebf220883c0aa5234cc6b908a692d56241ce7a",
+      "bytes": 552
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-000.sql",
+      "git_blob_sha": "681692e8d35f2c41e7cd3150e25780c62f669fec",
+      "bytes": 149379
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-001.sql",
+      "git_blob_sha": "51333f7c6c2b7b3c690e13bdcad15f83b664cf5b",
+      "bytes": 149748
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-002.sql",
+      "git_blob_sha": "637e0a9f04f5519d0fbd01362ea39b587719dbb8",
+      "bytes": 190746
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-003.sql",
+      "git_blob_sha": "62bc716547e5ad7cc1d822a7214b5dc2d7ec315d",
+      "bytes": 91985
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-004.sql",
+      "git_blob_sha": "b3160f403c1e4802fd8dd98223295a1ef0a310eb",
+      "bytes": 91862
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-005.sql",
+      "git_blob_sha": "7ca1028fdcd7db5fbb99d1d911b24f2348c8fd65",
+      "bytes": 91778
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-006.sql",
+      "git_blob_sha": "e8394cfa12be492bf66189119dc6955def839c6e",
+      "bytes": 158954
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-007.sql",
+      "git_blob_sha": "18f6f1404a496099c69ff4a645029c8cb2248c71",
+      "bytes": 153686
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-008.sql",
+      "git_blob_sha": "d16edd76412b56f669f655c42f4a699107310390",
+      "bytes": 244879
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-009.sql",
+      "git_blob_sha": "525378b2968faa0d21598c39cd0159a7a0473193",
+      "bytes": 98141
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-010.sql",
+      "git_blob_sha": "66bf793f5842022eae12aa4d4819392d2c61d39c",
+      "bytes": 96018
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-011.sql",
+      "git_blob_sha": "030f94aa4de35b0372a954383e23befe3eef4060",
+      "bytes": 95721
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-012.sql",
+      "git_blob_sha": "fbdb5cf9ddac21af92ddc3ba267d7a81a63bf5d1",
+      "bytes": 95741
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-013.sql",
+      "git_blob_sha": "7dba8aa188a5f343e7cde8fb7edb8ffb73733ee6",
+      "bytes": 101254
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-014.sql",
+      "git_blob_sha": "b23af3bdd75ce4154c2dff1bd96ab363319d678e",
+      "bytes": 99636
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-015.sql",
+      "git_blob_sha": "bcf368610b76bc564972a871a870c65829bb62a3",
+      "bytes": 98700
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-016.sql",
+      "git_blob_sha": "a3bd2fd10a2be7d22beb0b347f5ed115866a92dd",
+      "bytes": 162531
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-017.sql",
+      "git_blob_sha": "3626e09ca99906d9db5e2ef1b584dfb8b16c1558",
+      "bytes": 273575
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-018.sql",
+      "git_blob_sha": "e901dcd1b27b7bbdc3bee47fc8001f140d057cd3",
+      "bytes": 207134
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-019.sql",
+      "git_blob_sha": "3869638423944c7a4142e43ad5b895cb01542813",
+      "bytes": 164191
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-020.sql",
+      "git_blob_sha": "653a30b2772370984a255995e024133dc3f1acf7",
+      "bytes": 162413
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-021.sql",
+      "git_blob_sha": "516f2a51932302b4f58badf3836dc7c38a598f30",
+      "bytes": 164178
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-022.sql",
+      "git_blob_sha": "4e3cb18ab4ae53426347cdbf786002f1656d87e0",
+      "bytes": 164185
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-023.sql",
+      "git_blob_sha": "09d6f0cb7cb89f78ef6c2ec20dc726c7e41e08ed",
+      "bytes": 198109
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-024.sql",
+      "git_blob_sha": "cce9f6dca7e5984143b84c411fca15de507cd8a1",
+      "bytes": 333716
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_runtime_records/part-025.sql",
+      "git_blob_sha": "ec0eacb9c7b49c6542566ef1b9d4ee24e4475782",
+      "bytes": 230031
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_usage_reservations/part-000.sql",
+      "git_blob_sha": "cc407353acccb48ec178ef0b37590e74cdf802f0",
+      "bytes": 47147
+    },
+    {
+      "path": "backups/2026-12-10/data/rusty_usage_reservations/part-001.sql",
+      "git_blob_sha": "a4b9df32e56dcf17776c5ded1df4b08a1ca23c2c",
+      "bytes": 28295
+    },
+    {
+      "path": "backups/2026-12-10/data/temp_stage88_worker_bundle/part-000.sql",
+      "git_blob_sha": "aeca89953f532d7c0dbf3b504a879a6249273658",
+      "bytes": 15800
+    },
+    {
+      "path": "backups/2026-12-10/data/temp_stage89_worker_bundle/part-000.sql",
+      "git_blob_sha": "6bdfe7c55bb17b760a212cd95c306b251512d9c3",
+      "bytes": 158090
+    },
+    {
+      "path": "backups/2026-12-10/data/temp_stage89_worker_bundle/part-001.sql",
+      "git_blob_sha": "051819fd06fc4335cd2f5318c1ebafc3bfaac5dd",
+      "bytes": 22382
+    },
+    {
+      "path": "backups/2026-12-10/data/temp_stage90_worker_bundle/part-000.sql",
+      "git_blob_sha": "674fe8cf2ba49ac8503747400940c0262a8b082a",
+      "bytes": 178090
+    },
+    {
+      "path": "backups/2026-12-10/data/temp_stage90_worker_bundle/part-001.sql",
+      "git_blob_sha": "7e9ffe4f8d9ca7ff5b10b02e43c2b9aee013c3f2",
+      "bytes": 6428
+    },
+    {
+      "path": "backups/2026-12-10/data/temp_stage91_worker_bundle/part-000.sql",
+      "git_blob_sha": "d7ee29d256d497d97d7ae3ffec426150a766cded",
+      "bytes": 178090
+    },
+    {
+      "path": "backups/2026-12-10/data/temp_stage91_worker_bundle/part-001.sql",
+      "git_blob_sha": "3ece266adce28b24b3201a26b5fd803acb6dd366",
+      "bytes": 6936
+    },
+    {
+      "path": "backups/2026-12-10/data/temp_stage92_worker_bundle/part-000.sql",
+      "git_blob_sha": "66dd0810569c7173c9709a99704948ecf87a0719",
+      "bytes": 178090
+    },
+    {
+      "path": "backups/2026-12-10/data/temp_stage92_worker_bundle/part-001.sql",
+      "git_blob_sha": "0bc904bb01e9398a4b72ffe051571d4c6470b073",
+      "bytes": 9896
+    },
+    {
+      "path": "backups/2026-12-10/data/temp_stage93_gzip_chunks/part-000.sql",
+      "git_blob_sha": "e5726f4eb7a669b167949bf636a70798eb2a44d2",
+      "bytes": 191059
+    },
+    {
+      "path": "backups/2026-12-10/data/temp_stage93_worker_bundle/part-000.sql",
+      "git_blob_sha": "02f2e5361224d4a8ff2b655697d67d588f55114f",
+      "bytes": 168090
+    },
+    {
+      "path": "backups/2026-12-10/data/temp_stage93_worker_bundle/part-001.sql",
+      "git_blob_sha": "67f3bd5168080c0096a8825c4bcc78b0eea9c2ac",
+      "bytes": 20710
+    },
+    {
+      "path": "backups/2026-12-10/data/temp_stage94_gzip_chunks/part-000.sql",
+      "git_blob_sha": "3bcc7d3c581160f1eeaa241f583498be12d7ba62",
+      "bytes": 192063
+    },
+    {
+      "path": "backups/2026-12-10/schema.sql",
+      "git_blob_sha": "830d0680d438e16968de83acc44ef6ab8ddc4831",
+      "bytes": 4408
+    }
+  ],
+  "verification": {
+    "all_files_present": true,
+    "backup_file_count": 52,
+    "total_backup_bytes": 6450185,
+    "secret_scan": "No live credential value detected; only documented placeholder YOUR_SECRET_KEY examples; public contact email in vendor example content."
+  }
+}
