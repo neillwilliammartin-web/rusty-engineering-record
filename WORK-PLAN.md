@@ -103,3 +103,11 @@ The earlier "source not supplied" blockers are stale relative to the later offli
 8. Prepare a precise promotion/rollback plan. Keep live Rusty unchanged until the owner approves a release after the evidence gates pass.
 
 **Known offline test result:** 678/678 tests passed, 0 failed, 0 skipped. This is not a substitute for the outstanding runtime, usage or CPU measurements.
+
+
+## CPU investigation follow-up (2026-12-10)
+
+1. Trace the isolated version 86 19 ms Cron outlier through its scheduler/runtime steps; do not assume D1 is responsible because individual D1 SQL spans were each below 2 ms.
+2. Collect additional current-version Cron CPU samples for both live version 58 and isolated version 86, grouped by exact script version and scheduled trigger.
+3. Compare CPU distributions only after a representative sample has accumulated; four samples per Worker are not enough to establish stable p95 or compliance.
+4. Keep the CPU gate open if any current-version sample exceeds 10 ms. Do not deploy or change live configuration as part of this diagnostic work.
