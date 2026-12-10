@@ -233,7 +233,7 @@ test('isolated scheduled heartbeat uses local offline adapters without network r
     scheduledTime: Date.parse('2026-12-10T19:15:00.000Z')
   }, { DB, RUSTY_LIVE_STARTED_AT: '2026-12-10T00:00:00.000Z' });
 
-  assert.equal(result.ran, true);
+  assert.equal(result.ran, true, JSON.stringify(result));
   assert.equal(result.publicWrites, 0);
   assert.equal(result.heartbeatStatus, 'completed');
   assert.equal(logs.length, 1);
