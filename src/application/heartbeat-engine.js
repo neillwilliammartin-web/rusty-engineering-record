@@ -182,55 +182,59 @@ export async function runHeartbeat(input, ports) {
     input.heartbeatState.recoveryAlarm = lease.leaseExpiresAt;
   }
 
-  let profileCheck;
-  try {
-    profileCheck = await ports.platform.checkPublicProfile();
-  } catch (error) {
-    profileCheck = {
-      available: false,
-      reason: 'public-profile-check-failed',
-      errorCode: error?.code ?? error?.name ?? 'unknown'
+  const canReuseProfileCheck = input.isContinuation === true &&
+    input.profileCheckSummary && typeof input.profileCheckSummary.available === 'boolean';
+  if (!canReuseProfileCheck) {
+    let profileCheck;
+    try {
+      profileCheck = await ports.platform.checkPublicProfile();
+    } catch (error) {
+      profileCheck = {
+        available: false,
+        reason: 'public-profile-check-failed',
+        errorCode: error?.code ?? error?.name ?? 'unknown'
+      };
+    }
+    input.profileCheckSummary = {
+      available: profileCheck?.available === true,
+      reason: profileCheck?.available === true ? null : profileCheck?.reason ?? 'public-profile-unavailable',
+      errorCode: profileCheck?.available === true ? null : profileCheck?.errorCode ?? null,
+      profileName: profileCheck?.profile?.name ?? null,
+      publicRecentPostsCount: Number.isInteger(profileCheck?.publicFeed?.recentPosts) ? profileCheck.publicFeed.recentPosts : null,
+      publicRecentCommentsCount: Number.isInteger(profileCheck?.publicFeed?.recentComments) ? profileCheck.publicFeed.recentComments : null,
+      latestPublicPostId: profileCheck?.publicFeed?.latestPostId ?? null,
+      latestPublicPostAt: profileCheck?.publicFeed?.latestPostAt ?? null,
+      latestPublicCommentId: profileCheck?.publicFeed?.latestCommentId ?? null,
+      latestPublicCommentAt: profileCheck?.publicFeed?.latestCommentAt ?? null,
+      publicActivitySnapshot: profileCheck?.available === true ? profileCheck.publicFeed ?? null : null,
+      checkedAt: now
     };
-  }
-  input.profileCheckSummary = {
-    available: profileCheck?.available === true,
-    reason: profileCheck?.available === true ? null : profileCheck?.reason ?? 'public-profile-unavailable',
-    errorCode: profileCheck?.available === true ? null : profileCheck?.errorCode ?? null,
-    profileName: profileCheck?.profile?.name ?? null,
-    publicRecentPostsCount: Number.isInteger(profileCheck?.publicFeed?.recentPosts) ? profileCheck.publicFeed.recentPosts : null,
-    publicRecentCommentsCount: Number.isInteger(profileCheck?.publicFeed?.recentComments) ? profileCheck.publicFeed.recentComments : null,
-    latestPublicPostId: profileCheck?.publicFeed?.latestPostId ?? null,
-    latestPublicPostAt: profileCheck?.publicFeed?.latestPostAt ?? null,
-    latestPublicCommentId: profileCheck?.publicFeed?.latestCommentId ?? null,
-    latestPublicCommentAt: profileCheck?.publicFeed?.latestCommentAt ?? null,
-    publicActivitySnapshot: profileCheck?.available === true ? profileCheck.publicFeed ?? null : null
-  };
 
-  if (typeof ports.storage.recordHeartbeatEvent === 'function' && input.logicalHeartbeatId) {
-    const verified = input.profileCheckSummary.available;
-    await ports.storage.recordHeartbeatEvent({
-      id: `${input.runId}:profile-check`,
-      heartbeatId: input.logicalHeartbeatId,
-      at: now,
-      type: verified ? 'profile-check-completed' : 'profile-check-unavailable',
-      description: verified
-        ? 'Rusty checked his public Moltbook profile and confirmed it is reachable.'
-        : 'Rusty could not confirm his public profile, but continued the heartbeat. Normal post and comment safeguards still apply.',
-      details: {
-        workerRunId: input.runId, profileName: input.profileCheckSummary.profileName,
-        available: verified, reason: input.profileCheckSummary.reason,
-        errorCode: input.profileCheckSummary.errorCode,
-        publicRecentPostsCount: input.profileCheckSummary.publicRecentPostsCount,
-        publicRecentCommentsCount: input.profileCheckSummary.publicRecentCommentsCount,
-        latestPublicPostId: input.profileCheckSummary.latestPublicPostId,
-        latestPublicPostAt: input.profileCheckSummary.latestPublicPostAt,
-        latestPublicCommentId: input.profileCheckSummary.latestPublicCommentId,
-        latestPublicCommentAt: input.profileCheckSummary.latestPublicCommentAt,
-        publicActivitySnapshot: input.profileCheckSummary.publicActivitySnapshot
-      }
-    });
+    if (typeof ports.storage.recordHeartbeatEvent === 'function' && input.logicalHeartbeatId) {
+      const verified = input.profileCheckSummary.available;
+      await ports.storage.recordHeartbeatEvent({
+        id: `${input.runId}:profile-check`,
+        heartbeatId: input.logicalHeartbeatId,
+        at: now,
+        type: verified ? 'profile-check-completed' : 'profile-check-unavailable',
+        description: verified
+          ? 'Rusty checked his public Moltbook profile and confirmed it is reachable.'
+          : 'Rusty could not confirm his public profile, but continued the heartbeat. Normal post and comment safeguards still apply.',
+        details: {
+          workerRunId: input.runId, profileName: input.profileCheckSummary.profileName,
+          available: verified, reason: input.profileCheckSummary.reason,
+          errorCode: input.profileCheckSummary.errorCode,
+          publicRecentPostsCount: input.profileCheckSummary.publicRecentPostsCount,
+          publicRecentCommentsCount: input.profileCheckSummary.publicRecentCommentsCount,
+          latestPublicPostId: input.profileCheckSummary.latestPublicPostId,
+          latestPublicPostAt: input.profileCheckSummary.latestPublicPostAt,
+          latestPublicCommentId: input.profileCheckSummary.latestPublicCommentId,
+          latestPublicCommentAt: input.profileCheckSummary.latestPublicCommentAt,
+          publicActivitySnapshot: input.profileCheckSummary.publicActivitySnapshot
+        }
+      });
+    }
   }
-
   // A full daily post allowance parks post work only. It must not stop comments,
   // notification replies or research from using their separate daily allowances.
   await parkDailyLimitedPosts(input, ports, now, nowMs);
