@@ -11926,6 +11926,7 @@ function createRustyWorkerRuntime(env, {
 // src/worker/isolated-test-entry.js
 var blockedFetchCalls = 0;
 var lastD1ReplayAt = 0;
+var isolatedCpuDiagnosticInFlight = false;
 var blockedFetch = async () => {
   blockedFetchCalls += 1;
   throw new Error("ISOLATED_TEST_BLOCK: outbound requests are disabled");
@@ -12091,6 +12092,40 @@ var isolated_test_entry_default = {
     const url = new URL(request.url);
     if (request.method !== "GET") return new Response("Method not allowed", { status: 405 });
     if (url.pathname === "/health") return Response.json({ ok: true, mode: "isolated-candidate-runtime", scheduled: false });
+    if (url.pathname === "/profile-check" || url.pathname === "/notification-sync") {
+      if (!env.DB || typeof env.DB.prepare !== "function") {
+        return Response.json({ ok: false, error: "Isolated D1 binding missing" }, { status: 500 });
+      }
+      if (isolatedCpuDiagnosticInFlight) {
+        return Response.json({ ok: false, busy: true, message: "Another isolated CPU diagnostic is already running." }, { status: 409 });
+      }
+      isolatedCpuDiagnosticInFlight = true;
+      const fixtureRunId = crypto.randomUUID();
+      const runtime = testRuntime(env, {
+        fetchImpl: (input, init) => isolatedCpuFixtureFetch(input, init, fixtureRunId),
+        draftNotificationReply: async () => ({ accepted: false, reason: "isolated-cpu-fixture-draft-disabled" })
+      });
+      try {
+        const result = url.pathname === "/profile-check" ? await runtime.ports.platform.checkPublicProfile() : await runtime.ports.notifications.sync();
+        return Response.json({
+          ok: true,
+          mode: url.pathname === "/profile-check" ? "isolated-profile-check-only" : "isolated-notification-sync-only",
+          result,
+          publicWritesEnabled: runtime.publicWritesEnabled,
+          externalNetwork: "fixture-GET-only; non-GET blocked",
+          blockedOutboundAttempts: blockedFetchCalls
+        });
+      } catch (error) {
+        return Response.json({
+          ok: false,
+          error: String(error?.message ?? error),
+          externalNetwork: "fixture-GET-only; non-GET blocked",
+          blockedOutboundAttempts: blockedFetchCalls
+        }, { status: 500 });
+      } finally {
+        isolatedCpuDiagnosticInFlight = false;
+      }
+    }
     if (url.pathname === "/active-heartbeat") {
       if (!env.DB || typeof env.DB.prepare !== "function") {
         return Response.json({ ok: false, error: "Isolated D1 binding missing" }, { status: 500 });
