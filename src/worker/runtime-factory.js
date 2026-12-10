@@ -247,9 +247,9 @@ export function createRustyWorkerRuntime(env, {
 
   const notificationWriter = draftNotificationReply ?? (aiWriting ? async (input) => {
     const creativeContext = await buildSharedWritingMaterials(input, 'notification-reply', {
-      maxInspiration: 3,
-      maxResearch: 2,
-      maxVocabulary: 4,
+      maxInspiration: 1,
+      maxResearch: 1,
+      maxVocabulary: 3,
       maxIdeaPromptPool: 1
     });
     const creativeContextForWriting = {
