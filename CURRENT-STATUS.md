@@ -576,3 +576,18 @@ A GitHub Actions CI run completed successfully on the PR merge ref:
 The isolated deployment workflow remains manual-only and has now been updated to require branch `rusty-source-integrated-20261210` plus the exact `DEPLOY-ISOLATED` input. It deploys only `wrangler.isolated-test.jsonc`; no automatic deployment trigger exists. It still requires the owner to add the `CLOUDFLARE_API_TOKEN` Actions secret.
 
 No Cloudflare Worker deployment, D1/KV write, secret change, or Moltbook public action occurred. The live Worker remains untouched. The 688 CI tests and dry-runs do not close the real CPU, full-day AI usage, integrated 24-hour runtime, retired verification, public-action or writing-route evidence gates.
+
+
+## Isolated scheduled-handler fix and latest CI — 2026-12-10 14:49 UTC
+
+The isolated candidate initially lacked a scheduled export despite declaring a Cron trigger. This was corrected before deployment: `src/worker/isolated-test-entry.js` now exports `scheduled`, delegates to the shared scheduled handler, and applies the D1-only off-mode preflight before creating the isolated runtime. Its runtime uses the fake AI adapter, outbound-fetch blocker, isolated D1/TEST_KV and public-actions=false.
+
+A new regression test executes the isolated scheduled entrypoint against a future off-mode D1 marker and verifies `stay-off`, zero runtime steps and zero public writes.
+
+Latest CI: [run 48572339753](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48572339753) completed successfully:
+- **689 tests passed, 0 failed, 0 skipped**.
+- Production dry-run passed (725.48 KiB / 176.03 KiB gzip).
+- Isolated dry-run passed (733.62 KiB / 178.09 KiB gzip), showing isolated D1, TEST_KV and public-actions=false.
+- No Worker deployment or live D1/KV mutation occurred.
+
+Draft PR [#1](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1) is now mergeable but remains intentionally unmerged. The isolated deployment workflow is manual-only, restricted to `rusty-source-integrated-20261210` and `DEPLOY-ISOLATED`; it requires the owner to add `CLOUDFLARE_API_TOKEN`. Actual scheduled CPU performance remains unproven until the isolated candidate is deployed and measured.
