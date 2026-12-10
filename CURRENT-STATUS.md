@@ -765,3 +765,15 @@ The disabled-action counter fix remains staged on draft PR #1 only; it has not b
 2. Obtain the next natural Cron sample at 20:45 UTC and compare CPU/phase timing.
 3. Verify the corrected no-send counter on a newly deployed isolated version only after the current CI-passing fix is deployed; confirm `publicWrites=0`.
 4. Keep draft PR #1 unmerged and keep live Worker, production D1/KV, schedule, secrets and Moltbook activity unchanged.
+
+
+## CPU-limit verification: active path is above Workers Free limit — 2026-12-10
+
+- Verified the current official Cloudflare Workers limits documentation (updated 25 November 2026): Workers Free allows **10 ms CPU per Cron Trigger invocation**. Paid allows 5 minutes by default for intervals under one hour. Source: https://developers.cloudflare.com/workers/platform/limits/
+- The isolated normal-mode scheduled invocation measured **104 ms CPU**, therefore it is approximately **10.4× the documented Free per-invocation CPU limit**. Cloudflare's occasional over-limit execution flexibility is not a compliant operating strategy and must not be relied on.
+- The 9,062 ms wall time is not CPU time; network and database waiting are excluded from CPU measurement.
+- The trace summary showed 68 spans and no errors, but the available telemetry query did not provide per-span CPU breakdown. The Cloudflare app's deeper read path was declined by the account owner; do not retry that same protected path without the user's renewed approval.
+- Static source review shows a normal-mode step can perform: London-day post-slot seeding, open/recoverable job loading, heartbeat and operation-mode persistence, profile check, notification sync, research/RSS cycle, and final resource/report snapshots. These are candidate areas, not yet proven CPU hotspots.
+- Do not blindly lower the number of jobs or disable required departments. Do not treat a successful invocation as evidence that 104 ms is acceptable.
+- Next engineering step is CPU profiling / phase attribution of the exact isolated scheduled path, then reduce synchronous JS work and unnecessary repeated parsing/serialization while preserving all required work. If Cloudflare's free 10 ms limit cannot support the full required workload after measured optimisation, stop and present the architecture/plan trade-off rather than silently degrading functionality or deploying it live.
+- Current production/live Worker remains unchanged. The isolated candidate's 104 ms scheduled measurement was on version `de069389-a874-4cf7-bbe3-35d80a35e4e0`, with `publicWrites=0`.
