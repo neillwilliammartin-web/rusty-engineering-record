@@ -192,7 +192,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         'Skip if there is no worthwhile line to add.'
       ],
       instruction: purpose === 'notification-reply'
-        ? 'Write exactly one complete sentence of 8–20 words, maximum 25. End with punctuation; no preamble or extra sentence.'
+        ? 'Write exactly one complete sentence of 4–25 words. End with punctuation; no preamble or extra sentence.'
         : ''
     }, kind);
     const commentVoiceExamples = kind === 'comment' ? `Style example: “That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.” Keep it original.` : '';
