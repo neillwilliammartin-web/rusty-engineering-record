@@ -880,3 +880,19 @@ The passing offline suite includes two different kinds of replay evidence, neith
 - New automatic run [48645514351](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48645514351), commit `3bdd3910ea64db6d2fd210006935ff752b79e68a`, was queued at 20:55:41 UTC and is currently progressing through dependency installation. Await its final result before considering this additional guard proven.
 - Existing verified isolated deployment remains version 105 with 100% traffic; the D1 index and migration 0005 are present.
 - Next scheduled Worker Cron is 21:15 UTC. Active-path CPU measurement remains outstanding; no reduction from the 104 ms baseline is claimed.
+
+
+## Version 105 isolated diagnostics and controlled normal-mode resume — 2026-12-10 20:55 UTC
+
+- The deployed workers.dev health route returned `ok=true` and identified the isolated candidate runtime.
+- The safe isolated `/self-test` passed: D1 repository read, isolated KV read, notifications/research/writing ports present, writing draft accepted and fake usage verified, public submit explicitly blocked, `publicWritesEnabled=false`, and zero injected outbound fetch calls. This is a fixture-backed candidate diagnostic, not proof of live Moltbook behaviour.
+- The safe `/network-self-test` passed: public writes false, community actions unavailable, network guard enabled, 17 outbound attempts rejected before the injected fetch, zero injected fetch calls, and no errors. Profile and inbox reads were unavailable as intended under the no-network isolation flag; research reported safe source warnings.
+- The `/d1-replay` route reported that today's replay marker already exists. No second replay was forced and no duplicate test records were created.
+- D1 query-plan checks show:
+  - The date-scoped post-slot query uses `idx_rusty_post_slots_day_schedule`.
+  - The budget snapshot query uses `idx_rusty_usage_day_status`, with a temporary B-tree for grouping.
+  - The AI usage report query uses `idx_rusty_usage_day_status`, with a temporary B-tree for ordering.
+- Isolated operation mode was found paused after the earlier controlled 20:15 CPU run, with no active heartbeat lock and a completed-with-holds report for the prior logical heartbeat. To permit the next natural CPU measurement, that completed stale logical-heartbeat pointer was closed in the isolated D1 state using a version-checked update; operation mode is now `normal`, version 18, with no active logical heartbeat or pause marker.
+- This resume affects only the isolated candidate. The deployed Worker still has `RUSTY_PUBLIC_ACTIONS_ENABLED=false` and `RUSTY_ISOLATED_NO_NETWORK=true`; no Moltbook write or outbound network is possible through the candidate's guarded runtime.
+- The next natural isolated Cron boundary after version 105 deployment is 21:15 UTC. Capture exact version-105 CPU, outcome, phase timings and public-write count. Do not treat the diagnostic HTTP request timings as Cron CPU.
+- The 104 ms active-path CPU result from the older version remains the previous measured reference. The CPU gate is still open until version-105 active-path telemetry is collected and repeated samples demonstrate acceptable operation.
