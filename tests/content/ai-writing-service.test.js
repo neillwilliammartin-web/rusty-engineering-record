@@ -281,7 +281,8 @@ test('notification replies have the same strict short-comment limit', async () =
     context: 'A user has made a point about tea.'
   });
   assert.equal(request.max_tokens, 64);
-  assert.match(request.messages[0].content, /For notification replies, write exactly one sentence/u);
+  assert.match(request.messages[0].content, /follow the writing brief instruction exactly/iu);
+  assert.match(request.messages[0].content, /8–20 words, maximum 25/iu);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
   assert.ok(result.wordCount > 25);
