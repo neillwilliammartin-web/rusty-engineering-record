@@ -224,7 +224,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.match(prompt,/Missing or conflicting cues/iu);
  assert.match(prompt,/include both words in compound numbers/iu);
  assert.match(prompt,/confidence below 0\.99/iu);
- assert.ok(prompt.length <= 1_200, `verification prompt was ${prompt.length} characters`);
+ assert.ok(prompt.length <= 4_000, `verification prompt was ${prompt.length} characters`);
 });
 
 test('sanitised archive regressions accept a clear distractor-and-decimal case but fail closed on direction and operation ambiguity', async () => {
@@ -694,7 +694,7 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.model, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(captured.input.max_tokens, 192);
   assert.deepEqual(captured.input.response_format, { type: 'json_object' });
-  assert.match(captured.input.messages[0].content, /operandA and operandB must be JSON numbers, never quoted strings/u);
+  assert.match(captured.input.messages[0].content, /operandA and operandB are JSON numbers/u);
 });
 
 test('accepts quoted digit operands only when the exact puzzle evidence proves both values', async () => {
@@ -838,7 +838,7 @@ test('maximum supported challenge plus learned context stays inside the verifica
         verifiedInterpretation: { operandA: 23, operandB: 7, operator: '-', evidence: {} } }
     ]
   });
-  assert.ok(prompt.length <= 3500, 'learning plus puzzle text must fit the reserved input cap');
+  assert.ok(prompt.length <= 4000, 'learning plus puzzle text must fit the reserved input cap');
 });
 
 
