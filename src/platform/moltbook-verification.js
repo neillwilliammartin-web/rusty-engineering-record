@@ -328,6 +328,14 @@ function canonicalUnitWord(token) {
       Math.min(editDistance(compact, 'newton'), editDistance(compact, 'newtons')) <= 2) {
     return 'newton';
   }
+  if (compact.length >= 4 &&
+      Math.min(
+        editDistance(compact, 'centimetre'), editDistance(compact, 'centimetres'),
+        editDistance(compact, 'centimeter'), editDistance(compact, 'centimeters'),
+        editDistance(compact, 'cms')
+      ) <= 2) {
+    return 'centimetre';
+  }
   return null;
 }
 
@@ -451,8 +459,8 @@ function finiteOperand(value) {
 }
 
 const OPERATION_CUES = Object.freeze({
-  '+': /(?:plus|add|adds|added|adding|sum|total|altogether|inall|combined|together|increaseby|increasedby|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|samedirection)/u,
-  '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
+  '+': /(?:plus|add|adds|added|adding|sum|total|altogether|inall|combined|together|increaseby|increasedby|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|samedirection)/u,
+  '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|reducespeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
   '*': /(?:times|multipliedby|productof)/u,
   '/': /(?:dividedby|quotient|over)/u
 });
@@ -557,7 +565,14 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   if (evidence.operation.length < 2 && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-symbol-or-cue-not-grounded');
   const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence);
   const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence);
-  if (dimensionA && dimensionB && dimensionA !== dimensionB) return fail('operand-dimensions-conflict');
+  const speedMagnitudeChange = physicalDimension(challengeText) === 'speed' &&
+    /(?:slowsby|reducedby|reducespeedby|decreasedby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby)/u.test(evidence.operation + source) &&
+    /(?:speed|velocity)/u.test(evidence.question + source);
+  const speedTimeProduct = value.operator === '*' &&
+    ((dimensionA === 'speed' && dimensionB === 'time') || (dimensionA === 'time' && dimensionB === 'speed')) &&
+    /for/u.test(evidence.operation) &&
+    /(?:howfar|distance|travel)/u.test(evidence.question + source);
+  if (dimensionA && dimensionB && dimensionA !== dimensionB && !speedTimeProduct) return fail('operand-dimensions-conflict');
   const dimension = source;
   const asksForce = /(?:force|newtons?)/u.test(dimension);
   const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(dimension);
@@ -575,7 +590,11 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const sourceUnits = unitSignature(challengeText);
   const unitsA = unitSignature(rawEvidence.operandA) || unitSignatureAfterEvidence(challengeText, rawEvidence.operandA);
   const unitsB = unitSignature(rawEvidence.operandB) || unitSignatureAfterEvidence(challengeText, rawEvidence.operandB);
-  if ((sourceUnits && (!unitsA || !unitsB)) || unitsA !== unitsB) return fail('unit-evidence-mismatch');
+  const inheritedSpeedUnit = speedMagnitudeChange && Boolean(sourceUnits) &&
+    ((!unitsA && unitsB === sourceUnits) || (!unitsB && unitsA === sourceUnits));
+  const validSpeedTimeProduct = speedTimeProduct && Boolean(unitsA) && Boolean(unitsB);
+  if (!inheritedSpeedUnit && !validSpeedTimeProduct &&
+      ((sourceUnits && (!unitsA || !unitsB)) || unitsA !== unitsB)) return fail('unit-evidence-mismatch');
   const n = value.operator === '+' ? operandA + operandB :
     value.operator === '-' ? operandA - operandB :
     value.operator === '*' ? operandA * operandB : operandA / operandB;
