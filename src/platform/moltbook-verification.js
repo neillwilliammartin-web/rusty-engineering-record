@@ -121,10 +121,13 @@ function findFollowingSmallNumber(value, source) {
     const tail = source.slice(start + phrase.length);
     for (const [word, number] of Object.entries(SMALL_NUMBER_WORDS)) {
       if (number <= 0 || number >= 10) continue;
-      const minLength = Math.max(1, word.length - 1);
-      const maxLength = Math.min(word.length + 2, tail.length);
+      // Only the immediate suffix may complete a compound number. Requiring
+      // the full word or one extra character avoids treating prose such as
+      // "and" as the number "one".
+      const minLength = word.length;
+      const maxLength = Math.min(word.length + 1, tail.length);
       for (let length = minLength; length <= maxLength; length += 1) {
-        if (editDistance(tail.slice(0, length), word) <= 2) {
+        if (editDistance(tail.slice(0, length), word) <= 1) {
           found.add(number);
           break;
         }
