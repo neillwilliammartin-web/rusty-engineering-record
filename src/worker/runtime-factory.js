@@ -166,7 +166,12 @@ export function createRustyWorkerRuntime(env, {
     ...liveHeartbeatPlatform,
     submit: publicWritesEnabled
       ? liveHeartbeatPlatform.submit
-      : async () => { throw new Error('Rusty public actions are disabled by the environment'); }
+      : async () => {
+        const error = new Error('Rusty public actions are disabled by the environment');
+        error.code = 'PUBLIC_ACTIONS_DISABLED';
+        error.notSent = true;
+        throw error;
+      }
   });
   const communityActions = publicWritesEnabled
     ? createMoltbookCommunityActionClient({ apiKey, readClient, fetchImpl: runtimeFetch, verificationHandler: verificationAdapter })
