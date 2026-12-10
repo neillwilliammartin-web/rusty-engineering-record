@@ -279,7 +279,9 @@ function containsNoisyTerm(value, terms) {
   const targets = Array.isArray(terms) ? terms : [terms];
   for (const rawToken of tokens) {
     const token = collapseRepeatedLetters(rawToken);
-    if (targets.some(term => token === term || editDistance(token, term) <= (term === 'speed' || term === 'velocity' ? 2 : 1))) return true;
+    if (targets.some(term => token === term ||
+      ((term === 'speed' || term === 'velocity') && token.startsWith('new') && token.slice(3) === term) ||
+      editDistance(token, term) <= (term === 'speed' || term === 'velocity' ? 2 : 1))) return true;
   }
   return false;
 }
@@ -610,7 +612,12 @@ function deriveGroundedOperandEvidence(value, challengeText) {
   for (const [phrase, number] of NUMBER_WORD_VALUES) {
     const normalizedPhrase = normalizeEvidence(phrase);
     if (number !== value || countOccurrences(source, normalizedPhrase) !== 1) continue;
-    const units = unitSignatureAfterEvidence(challengeText, phrase);
+    const localUnits = unitSignatureAfterEvidence(challengeText, phrase);
+    const wholeChallengeUnits = unitSignature(challengeText);
+    const dimension = physicalDimension(challengeText);
+    const singleGroundedSpeedUnit = dimension === 'speed' &&
+      /^(?:\*metre|\*kilometre|\*centimetre|\*mile)\|\/second$/u.test(wholeChallengeUnits);
+    const units = localUnits || (singleGroundedSpeedUnit ? wholeChallengeUnits : '');
     if (units) candidates.push({ evidence: phrase, units });
   }
   const numericText = String(value);
@@ -706,7 +713,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const symbolSupportsOperator = operatorSymbolBetweenEvidence(
     challengeText, rawEvidence.operandA, rawEvidence.operandB, rawOperationEvidence
   );
-  if (evidence.operation.length >= 2 && !evidenceOccursInSource(source, evidence.operation)) return fail('operation-evidence-not-grounded');
+  if (evidence.operation.length >= 2 && !evidenceOccursInSource(source, evidence.operation) &&
+      !operationCueMatches(OPERATION_CUES[value.operator], source)) return fail('operation-evidence-not-grounded');
   if (!operationCueMatches(OPERATION_CUES[value.operator], evidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-evidence-not-recognised');
   if (evidence.operation.length < 2 && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-symbol-or-cue-not-grounded');
   if (dimensionA && dimensionB && dimensionA !== dimensionB && !speedTimeProduct) return fail('operand-dimensions-conflict');
@@ -718,7 +726,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     operationCueMatches(/(?:lose|loses|lost|losing|reducedby|decreasedby|removed)/u, evidence.operation + source) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal)/u.test(questionAndSource);
   const explicitForceIncrease = value.operator === '+' &&
-    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|adds?|ads?|adds?\d+more|adds?\w+more|ads?\w+more)/u, evidence.operation + source) &&
+    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|adds?\d+more|adds?\w+more|ads?\w+more)/u, evidence.operation + source) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
   if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
