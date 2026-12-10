@@ -127,7 +127,7 @@ function candidateOrder(card) {
 }
 
 function candidateIsFresh(candidate, history) {
-  const recent = history.slice(-100);
+  const recent = history.slice(-40);
   if (recent.some((entry) => entry.premiseKey === candidate.premiseKey)) return false;
   if (recent.slice(-10).some((entry) => entry.openingKey === candidate.openingKey)) return false;
   if (recent.slice(-5).some((entry) => entry.structureKey === candidate.structureKey)) return false;
@@ -209,7 +209,7 @@ export function scoreCreativeRepetition(candidate, history = []) {
     for (const key of aliases[field] ?? [field]) if (item?.[key] !== undefined && item?.[key] !== null) return item[key];
     return undefined;
   };
-  for (const previous of history.slice(-100)) {
+  for (const previous of history.slice(-40)) {
     let score = 0;
     for (const [field, weight] of fields) score += fieldSimilarity(valueFor(candidate, field), valueFor(previous, field)) * weight;
     highest = Math.max(highest, score);
@@ -227,7 +227,7 @@ export function createAiPostDraft(card, baseDraft, generatedText, {
   if (!text) return { status: 'held', reason: 'ai-post-text-empty' };
   const timestamp = requiredText(createdAt ?? baseDraft.createdAt, 'createdAt');
   if (!Number.isFinite(Date.parse(timestamp))) throw new TypeError('createdAt must be a valid date');
-  const duplicate = history.slice(-100).some(entry =>
+  const duplicate = history.slice(-40).some(entry =>
     typeof entry?.text === 'string' && overlap(entry.text, text) >= 0.55
   );
   if (duplicate) return { status: 'held', reason: 'ai-post-too-similar-to-recent-history' };
