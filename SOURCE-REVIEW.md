@@ -354,3 +354,16 @@ Latest GitHub Actions run [48623421337](https://github.com/neillwilliammartin-we
 - No deployment occurred from this CI run.
 
 The previously failed test run was due to a wake-array edit affecting the separate five-post replay; the array boundaries were corrected, and the latest run verifies both replay tests pass. The deployed isolated Worker is now v93 with public actions and outbound network disabled. The live Moltbook Worker remains untouched.
+
+
+### Real D1 heartbeat integration across all four public action lanes — 2026-12-10 19:06 UTC
+
+Added `tests/replay/actual-runtime-public-lanes.test.js`. This uses the real `createRustyWorkerRuntime`, actual D1 persistence/repository, actual heartbeat engine and scheduled D1 runtime. It feeds four separately scheduled heartbeat slots through offline-only platform/community adapters:
+- ordinary comment: public intent, D1 usage reservation, submission/readback, budget settlement
+- thread participation: community-action reservation, authoritative readback, joined-conversation record, shared ordinary-comment budget settlement
+- notification reply: D1 notification record, reply job, platform submission/readback, notification acknowledgement and reply budget settlement
+- follow agent: fresh evidence validation, community-action reservation, authoritative readback and followed-agent record
+
+All four jobs must finish as completed; two use the platform adapter and two the community-action adapter. No real network or Moltbook request is permitted in this test. The test uses a deterministic offline AI binding and is an actual D1 runtime integration, not a Cloudflare live-action test.
+
+CI run [48624054574](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48624054574) passed: **697 tests, 0 failures**. Both production and isolated Wrangler dry-runs passed. This is test-only; isolated Worker remains v92. The two 24-hour replay tests also passed in this run. A prior CI run briefly failed their exact wake/profile count assertions (95 vs 96 and 97 vs 96), but the current run passes both unchanged; retain this as a test-stability observation rather than altering the expected workload count.
