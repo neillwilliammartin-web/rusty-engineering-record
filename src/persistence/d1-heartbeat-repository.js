@@ -665,15 +665,19 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END) AS amount
         FROM rusty_usage_reservations,json_each(chain_json)
         WHERE day_utc=? GROUP BY json_each.value,status`, day);
+      // Aggregate the grouped D1 rows once. The previous bucket-by-row nested
+      // loop repeated the same scan for every budget bucket on each heartbeat.
+      const totalsByBucket = new Map();
+      for (const row of rowsForDay) {
+        const totals = totalsByBucket.get(row.bucket) ?? { used: 0, pending: 0, uncertain: 0 };
+        if (row.status === 'settled') totals.used += Number(row.amount ?? 0);
+        if (row.status === 'pending') totals.pending += Number(row.amount ?? 0);
+        if (row.status === 'unknown') totals.uncertain += Number(row.amount ?? 0);
+        totalsByBucket.set(row.bucket, totals);
+      }
       const snapshots = {};
       for (const [bucket, limit] of Object.entries(limits)) {
-        const totals = { used: 0, pending: 0, uncertain: 0 };
-        for (const row of rowsForDay) {
-          if (row.bucket !== bucket) continue;
-          if (row.status === 'settled') totals.used += Number(row.amount ?? 0);
-          if (row.status === 'pending') totals.pending += Number(row.amount ?? 0);
-          if (row.status === 'unknown') totals.uncertain += Number(row.amount ?? 0);
-        }
+        const totals = totalsByBucket.get(bucket) ?? { used: 0, pending: 0, uncertain: 0 };
         const committed = totals.used + totals.pending + totals.uncertain;
         const remaining = limit.workingLimit === null ? null : Math.max(0, limit.workingLimit - committed);
         const base = { bucket, dayUtc: day, ...totals, committed, dailyLimit: limit.dailyLimit,
