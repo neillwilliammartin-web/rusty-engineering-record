@@ -392,3 +392,29 @@ Read-only live D1 inspection confirms the 03:45 UTC heartbeat stopped with `allo
 Do not mislabel the current state as a manually configured off marker: the latest saved report says `allowance-exhausted`. The previously discussed scheduler fix remains offline and cannot currently be accessed. The original Vercel sandbox timed out; snapshot restore was blocked by a 402 Hobby snapshot-storage quota, and stopped-session file access returns 410. No snapshots or billing settings were changed. GitHub engineering-record is docs-only, not source code.
 
 **Decision:** Keep production unchanged. Do not edit/deploy until offline executable source is restored from snapshot or supplied via its actual repository. Once available, reproduce resource-specific verification exhaustion and prove unrelated scheduler work remains eligible, then run full suite and isolated runtime tests.
+
+
+---
+
+## Decision 019 — Recover the authoritative source from the persistent Vercel Drive, then move source control to GitHub (2026-12-10)
+
+**Decision**
+
+Use Vercel only as a temporary recovery/build environment. Keep the full Rusty source and test suite under GitHub review, and keep Cloudflare Workers + D1 as the runtime/state platform. Retire Vercel after the GitHub source branch and Cloudflare deployment workflow are verified.
+
+**Evidence**
+
+- The persistent Vercel Drive `rusty-final-v1-source-20261207-a` contains the complete source workspace. The earlier snapshot-only restore omitted the mounted `/workspace` drive; this was a recovery-path issue, not source loss.
+- Current local source branch: `rusty-cpu-preflight`, commit `f858376`; working tree clean.
+- Source/test inventory: 57 source files and 67 test files.
+- Fresh offline test result: **687 passed, 0 failed, 0 skipped**.
+- GitHub branch [`rusty-cpu-preflight-20261210`](https://github.com/neillwilliammartin-web/rusty-engineering-record/tree/rusty-cpu-preflight-20261210) verified at commit `f85837601b12dba7974d06efb38a649e7a0c837c`. This publishes the later live-v58 reconciliation and D1 off-mode preflight commits for review.
+- Production and isolated Wrangler dry-run builds both succeeded. The production config still targets live D1 and has public actions enabled; it must not be deployed until the Cron/config and release gates are reconciled. The isolated config uses isolated D1/TEST_KV and public actions disabled.
+
+**Safety boundary**
+
+No live Worker deployment, Cloudflare setting change, D1/KV write, secret change, route/schedule change, or Moltbook public action occurred during recovery. The isolated candidate remains separate. The 687-test offline pass is not proof of live CPU compliance or full-day runtime behaviour.
+
+**Next**
+
+Continue engineering from the GitHub branch, resolve remaining source/config and live-evidence gates, and use Cloudflare for any future deployment only after isolated validation and explicit owner approval.
