@@ -5,6 +5,24 @@
   "compatibility_date": "2026-12-09",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "persist": true,
+      "invocation_logs": true
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "persist": true
+    },
+    "issues": {
+      "enabled": true
+    }
+  },
   "preview_urls": false,
   "d1_databases": [{"binding":"DB","database_name":"rusty-isolated-worker-test-20261209","database_id":"3284e779-cdd8-4f8a-a4fb-b169e3cb2d18","migrations_dir":"migrations"}],
   "kv_namespaces": [{"binding":"TEST_KV","id":"f5d978ef948d4d09a92e8ef26c6a4c34"}],
