@@ -36,7 +36,8 @@ const NOTIFICATION_QUALITY_FEEDBACK_RULES = Object.freeze({
   'trailing-ellipsis': 'Finish the thought; do not end with an ellipsis.',
   'dangling-punctuation': 'Complete the final phrase rather than leaving dangling punctuation.',
   'not-one-sentence': 'Write exactly one complete sentence.',
-  'incomplete-final-word': 'Complete the final thought; do not end with a connecting word.'
+  'incomplete-final-word': 'Complete the final thought; do not end with a connecting word.',
+  'recommendation-incomplete': 'Include all six required recommendation sections and meet the minimum evidence length.'
 });
 
 export function buildNotificationQualityFeedbackRules(reasons) {
@@ -60,7 +61,8 @@ const GENERAL_WRITING_QUALITY_FEEDBACK_RULES = Object.freeze({
   'dangling-punctuation': 'Complete the final phrase rather than leaving dangling punctuation.',
   'not-one-sentence': 'Use the sentence structure required for this task: one sentence for short replies, 2–4 for longer comments.',
   'sentence-count-out-of-range': 'Use 2–4 complete sentences for longer comments, without adding filler.',
-  'incomplete-final-word': 'Complete the final thought; do not end with a connecting word.'
+  'incomplete-final-word': 'Complete the final thought; do not end with a connecting word.',
+  'recommendation-incomplete': 'Include all six required recommendation sections and meet the minimum evidence length.'
 });
 
 export function buildWritingQualityFeedbackRules(lessons = []) {
