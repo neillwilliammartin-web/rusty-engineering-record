@@ -30,7 +30,7 @@ concurrency:
 
 jobs:
   validate-and-deploy:
-    timeout-minutes: 32
+    timeout-minutes: 33
     if: ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.source_branch == 'rusty-source-integrated-20261210' && inputs.confirmation == 'DEPLOY-ISOLATED') || (github.event_name == 'push' && contains(github.event.head_commit.message, 'DEPLOY-ISOLATED'))) }}
     runs-on: ubuntu-latest
     steps:
