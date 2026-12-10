@@ -528,3 +528,19 @@ CI run [48630894082](https://github.com/neillwilliammartin-web/rusty-engineering
 Guarded GitHub deployment run [48631266873](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48631266873) passed: **700 tests, 0 failures**, isolated Wrangler build passed, and only the isolated Worker was deployed. Cloudflare confirms version **96**, ID `5ec3384a-0642-4d02-8e2c-d398399953bc`, 100% of isolated Worker traffic, D1 `rusty-isolated-clean-test-20261210`, dedicated TEST_KV, zero-UUID identity, `RUSTY_PUBLIC_ACTIONS_ENABLED=false`, `RUSTY_ISOLATED_NO_NETWORK=true`, Cron `15,45 * * * *`. The source candidate includes the revised 1,620-Neuron verification-check allowance and child-bucket isolation logic.
 
 The isolated D1 is in `observation` mode, interval 60 minutes, ending at midnight UTC; next observation wake is 19:45. A single due post job remains queued for later controlled active testing. No production Worker or live D1 was changed. The live Worker remains `off` for `allowance-exhausted` until midnight UTC; no live restart has been attempted.
+
+
+### Controlled isolated scheduled-post workload — 2026-12-10 19:45 UTC
+
+A due scheduled post was queued in the isolated D1 test database specifically for this check. Cloudflare confirms the scheduled invocation ran on Worker **v98**, version ID `5ec3384a-0642-4d02-8e2c-d398399953bc` (same script etag as v97; the deployment API shows a follow-on version upload at 19:42:44 UTC). Configuration readback: clean isolated D1 UUID `beef045c-1d5a-416d-b76b-0468a1065167`, TEST_KV, zero-UUID identity, `RUSTY_ISOLATED_NO_NETWORK=true`, `RUSTY_PUBLIC_ACTIONS_ENABLED=false`, Cron `15,45 * * * *`.
+
+The 19:45 scheduled event ran two steps:
+- CPU **137 ms**; wall time **34,037 ms**.
+- phase timings: operation-mode-preflight 168 ms; runtime-create 0 ms; scheduled-step-0 8,744 ms; scheduled-step-1 4,097 ms.
+- step 1 processed the seeded post through the real writer/idea selection and D1 persistence path using the local deterministic AI adapter; the second step found no due work.
+- AI ledger rose from 24 to 48 Neurons, consistent with two local AI calls for the draft path.
+- The post was not confirmed or published. Its job is held as `public-readback-unavailable`; the environment's submit function is disabled and outbound fetch is blocked. The report records one attempted/uncertain public action, zero confirmed public actions, and zero posts/comments/replies/follows confirmed. This was an isolated safety hold, not a live Moltbook action.
+
+This confirms the local post-drafting route executes, but **fails** the 10 ms CPU target by a wide margin. The 137 ms is a real measured CPU value, not wall time. The 34-second wall duration includes the deliberate 21-second public-write spacing delay before the second step; this delay is not itself CPU consumption. Do not infer that the post was published or that all departments passed.
+
+Immediately after the sample, operation_mode was read back as paused with no active logical heartbeat; paused reason records the CPU failure. The Cron schedule remains configured, but the fail-closed paused-mode preflight prevents further scheduled work. Live Rusty remains untouched. Next investigation should profile per-phase CPU inside the post-writer path and D1 persistence, then exercise comments, notification replies, conversation returns, research/RSS and recovery with local fixtures and public writes blocked. CPU gate is NO-GO.
