@@ -25,7 +25,7 @@ test('AI writer reads GPT-OSS Responses API output text and settles measured neu
       output: [
         { type: 'reasoning', summary: 'private reasoning is not writing text' },
         { type: 'message', role: 'assistant', content: [
-          { type: 'output_text', text: 'A proper Cockney reply, mate.' }
+          { type: 'output_text', text: 'A proper Cockney reply, mate; the whole point is to keep the kettle in charge of its own destiny.' }
         ] }
       ],
       usage: { neurons: 18.25 }
@@ -137,7 +137,7 @@ test('large writing briefs are compacted without losing Rusty voice and useful c
 
 test('missing usage settles the full reservation conservatively', async () => {
   const repo = repository();
-  const writer = createAccountedAiWritingService({ ai: { async run() { return { response: 'A draft.' }; } }, repository: repo, clock });
+  const writer = createAccountedAiWritingService({ ai: { async run() { return { response: 'A proper draft that is long enough to meet the scheduled post length rule, mate.' }; } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'post', subject: 'A topic' });
   assert.equal(result.accepted, true);
   assert.equal(result.usageVerified, false);
@@ -404,7 +404,7 @@ test('overlong general comments return specific word-count QA feedback for repai
 test('all writing kinds reject generic AI cliches and possible credentials before accepting a draft', async () => {
   for (const [kind, draft] of [
     ['post', 'In today’s fast-paced world, the cleverest trick is knowing when the system has quietly changed its behaviour.'],
-    ['comment', 'That is a useful point, mate. Bearer abcdefghijklmnop should never be public.']
+    ['comment', 'That is a useful point, mate, and Bearer abcdefghijklmnop should never be public.']
   ]) {
     const writer = createAccountedAiWritingService({
       ai: { async run() { return { response: draft, usage: { neurons: 8 } }; } },
