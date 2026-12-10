@@ -42,6 +42,67 @@ const repeatsRecentText = (value, recentTokenSets) => {
   return false;
 };
 
+const recentHistoryCache = new WeakMap();
+const freshResearchCache = new WeakMap();
+
+function getRecentHistory(history) {
+  const key = Array.isArray(history) ? history : [];
+  let cached = recentHistoryCache.get(key);
+  if (!cached) {
+    const recent = [...key].sort((a, b) => {
+      const left = Date.parse(a?.createdAt ?? '') || 0;
+      const right = Date.parse(b?.createdAt ?? '') || 0;
+      return left - right;
+    }).slice(-100);
+    cached = {
+      recent,
+      usedIds: new Set(recent.flatMap(item => item.inspirationIds ?? [])),
+      recentTokenSets: recent.map(item => item.text).filter(Boolean).map(tokenSet)
+    };
+    recentHistoryCache.set(key, cached);
+  }
+  return cached;
+}
+
+function getFreshResearch(research, history, recentTokenSets, now) {
+  const researchKey = Array.isArray(research) ? research : [];
+  const historyKey = Array.isArray(history) ? history : [];
+  let byHistory = freshResearchCache.get(researchKey);
+  if (!byHistory) {
+    byHistory = new WeakMap();
+    freshResearchCache.set(researchKey, byHistory);
+  }
+  let byHour = byHistory.get(historyKey);
+  if (!byHour) {
+    byHour = new Map();
+    byHistory.set(historyKey, byHour);
+  }
+  const hour = new Date(now).toISOString().slice(0, 13);
+  if (byHour.has(hour)) return byHour.get(hour);
+  const nowMs = Date.parse(now);
+  const researchCutoff = nowMs - 30 * 86400000;
+  const fresh = researchKey
+    .filter(item => ['discussion-candidate','rss-item','research-observation'].includes(item.kind))
+    .filter(item => item.kind === 'discussion-candidate' || !item.lane || item.lane === 'rusty_self')
+    .filter(item => item.kind !== 'rss-item' || (Number.isFinite(Date.parse(item.publishedAt ?? item.createdAt ?? '')) && Date.parse(item.publishedAt ?? item.createdAt ?? '') >= researchCutoff && Date.parse(item.publishedAt ?? item.createdAt ?? '') <= nowMs))
+    .filter(item => item.status !== 'ignored' && item.status !== 'rejected')
+    .map(item => ({
+      id: item.id,
+      kind: item.kind,
+      title: clean(item.title),
+      summary: clean(item.recommendationText ?? item.summary ?? item.description ?? item.content),
+      source: clean(item.sourceUrl ?? item.source ?? item.lane),
+      lane: item.lane ?? null,
+      publishedAt: item.publishedAt ?? item.createdAt ?? null,
+      trust: item.trust ?? 'untrusted-source-content',
+    }))
+    .filter(item => item.title || item.summary)
+    .filter(item => !repeatsRecentText(item.title + ' ' + item.summary, recentTokenSets));
+  if (byHour.size >= 8) byHour.clear();
+  byHour.set(hour, fresh);
+  return fresh;
+}
+
 /** Assemble varied background ingredients; never return a card as a script/topic. */
 export function buildInspirationContext({
   now,
@@ -57,15 +118,7 @@ export function buildInspirationContext({
   maxIdeaPromptPool = 300,
 } = {}) {
   if (!Number.isFinite(Date.parse(now))) throw new TypeError('valid context timestamp is required');
-  const recent = [...history].sort((a, b) => {
-    const left = Date.parse(a?.createdAt ?? '') || 0;
-    const right = Date.parse(b?.createdAt ?? '') || 0;
-    return left - right;
-  }).slice(-100);
-  const usedIds = new Set(recent.flatMap(item => item.inspirationIds ?? []));
-  // Tokenise each old post once. Re-tokenising both sides for every research
-  // item made this quadratic comparison needlessly expensive on every Cron.
-  const recentTokenSets = recent.map(item => item.text).filter(Boolean).map(tokenSet);
+  const { recent, usedIds, recentTokenSets } = getRecentHistory(history);
   const seed = hash(new Date(now).toISOString().slice(0, 13));
   const rankedAvailable = getRankedAvailable(library, usedIds, seed);
   const selected = [];
@@ -89,25 +142,7 @@ export function buildInspirationContext({
     }
   }
 
-  const researchCutoff = Date.parse(now) - 30 * 86400000;
-  const freshResearch = research
-    .filter(item => ['discussion-candidate','rss-item','research-observation'].includes(item.kind))
-    .filter(item => item.kind === 'discussion-candidate' || !item.lane || item.lane === 'rusty_self')
-    .filter(item => item.kind !== 'rss-item' || (Number.isFinite(Date.parse(item.publishedAt ?? item.createdAt ?? '')) && Date.parse(item.publishedAt ?? item.createdAt ?? '') >= researchCutoff && Date.parse(item.publishedAt ?? item.createdAt ?? '') <= Date.parse(now)))
-    .filter(item => item.status !== 'ignored' && item.status !== 'rejected')
-    .map(item => ({
-      id: item.id,
-      kind: item.kind,
-      title: clean(item.title),
-      summary: clean(item.recommendationText ?? item.summary ?? item.description ?? item.content),
-      source: clean(item.sourceUrl ?? item.source ?? item.lane),
-      lane: item.lane ?? null,
-      publishedAt: item.publishedAt ?? item.createdAt ?? null,
-      trust: item.trust ?? 'untrusted-source-content',
-    }))
-    .filter(item => item.title || item.summary)
-    .filter(item => !repeatsRecentText(item.title + ' ' + item.summary, recentTokenSets))
-    .slice(0, Math.max(0, maxResearch));
+  const freshResearch = getFreshResearch(research, history, recentTokenSets, now).slice(0, Math.max(0, maxResearch));
 
   return Object.freeze({
     timestamp: new Date(now).toISOString(),
