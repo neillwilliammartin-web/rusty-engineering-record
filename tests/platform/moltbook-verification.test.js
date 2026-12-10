@@ -330,13 +330,15 @@ test('force totals require direction while clear scalar totals remain verifiable
       challenge: 'A] lOoO bS-tEr ]eX^eR tS~ FoR-tY fIvE ]nOoToNs- uMm \\\\, aNd- pU^sH sS wItH/ TwEn-Ty SeVeN ]nOoToNs~, wHaT iS ]tO+taL fOrcE?',
       solution: { operandA: 45, operandB: 27, operator: '+', confidence: 1,
         aE: 'FoR-tY fIvE', bE: 'TwEn-Ty SeVeN', opE: '+', qE: 'tO+taL fOrcE' },
-      expected: 'quarantined'
+      expected: 'quarantined',
+      failure: 'force-direction-ambiguous'
     },
     {
       challenge: 'A] LoO b-S tEr\'S ClAw ExE rTs ThIrT y FiV e NoOoToOnS, umm ^ AnD WaAtEr- PrEeSsU rE AdDs TwEnTy TwO NoOtOnS ~ WhAt Is ToTaL FoRcE?',
       solution: { operandA: 35, operandB: 22, operator: '+', confidence: 1,
         aE: 'ThIrT y FiV e', bE: 'TwEnTy TwO', opE: 'AdDs', qE: 'WhAt Is ToTaL FoRcE?' },
-      expected: 'quarantined'
+      expected: 'quarantined',
+      failure: 'force-direction-ambiguous'
     }
   ];
   for (const item of cases) {
@@ -349,6 +351,11 @@ test('force totals require direction while clear scalar totals remain verifiable
     });
     const out = await handler({ success: true, data: { verification: { ...c, challenge_text: item.challenge, expires_at: '2099-12-10T00:55:00Z' } } });
     assert.equal(out.status, item.expected, item.challenge);
+    if (item.failure) {
+      for (const attempt of out.verificationAttempts) {
+        assert.ok(attempt.localCheckFailures.includes(item.failure), item.challenge);
+      }
+    }
     assert.equal(submissions, item.expected === 'verified' ? 1 : 0, item.challenge);
   }
 });
