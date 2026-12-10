@@ -722,5 +722,5 @@ test('notification draft learns from legacy quality rejection and makes one dela
   assert.equal(aiCalls.length, 2);
   const secondPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
   assert.match(secondPrompt, /Remove generic AI or cliché wording/u);
-  assert.match(secondPrompt, /Use fresh research only when it fits/u);
+  assert.match(secondPrompt, /use research, comedy and Cockney only when relevant/u);
 });
