@@ -724,3 +724,44 @@ test('notification draft learns from legacy quality rejection and makes one dela
   assert.match(secondPrompt, /Remove generic AI or cliché wording/u);
   assert.match(secondPrompt, /use research, comedy and Cockney only when relevant/u);
 });
+
+
+test('ordinary writing drafts learn from rejected quality checks and persist only sanitised feedback', async () => {
+  const calls = [];
+  const runtime = createRustyWorkerRuntime(env({
+    AI: { async run(model, input) {
+      calls.push({ model, input });
+      return {
+        response: calls.length === 1
+          ? "In today's fast-paced world, the kettle has become the boss of the kitchen."
+          : "That kettle's elected itself head chef, mate; the mugs are plotting a coup.",
+        usage: { neurons: 21 }
+      };
+    } }
+  }), { clock: { now: () => '2026-12-10T03:00:00.000Z' }, fetchImpl: async () => {
+    throw new Error('offline writing-learning test must not access the network');
+  } });
+
+  const input = {
+    purpose: 'community-comment',
+    subject: 'The kettle has started making decisions for the whole kitchen.',
+    sourceText: 'A kettle has started making decisions for the whole kitchen.',
+    context: 'Reply to the actual discussion with an original observation.'
+  };
+  const rejected = await runtime.writing.draftComment(input);
+  assert.equal(rejected.accepted, false);
+  assert.equal(rejected.reason, 'writing-quality-rejected');
+  assert.ok(rejected.draftDiagnostics.reasons.includes('generic-ai-or-cliche-language'));
+
+  const repaired = await runtime.writing.draftComment(input);
+  assert.equal(repaired.accepted, true);
+  assert.equal(calls.length, 2);
+  const secondPrompt = calls[1].input.messages.map(message => message.content).join('\\n');
+  assert.match(secondPrompt, /Remove generic AI or cliché wording/u);
+
+  const lessons = await runtime.researchRepository.listResearchRecords({ kind: 'writing-draft-learning', limit: 10 });
+  assert.equal(lessons.length, 1);
+  assert.deepEqual(lessons[0].diagnosticReasons, ['generic-ai-or-cliche-language']);
+  assert.equal(lessons[0].status, 'rejected');
+  assert.equal(JSON.stringify(lessons[0]).includes("In today's fast-paced world"), false);
+});
