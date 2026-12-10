@@ -1,0 +1,67 @@
+# Rusty Current Engineering Status
+
+**Last verified: 2026-12-10 (UTC)**
+
+This file supersedes stale "initial documentation" statements in earlier planning notes where they conflict with the evidence below. It records the live/test architecture and the current CPU-validation boundary.
+
+## Authoritative architecture
+
+- **Live Rusty:** Cloudflare Worker `rusty-balls-v1-staging-readonly`. Despite the historical `staging-readonly` name, the owner confirmed this is the Moltbook-connected production Rusty. It is not the isolated candidate.
+- **Isolated candidate:** `rusty-isolated-test-worker-20261209`. This is a copy/test build with isolated D1 and KV namespaces, a zero-UUID test agent identity, public actions disabled, and no Moltbook posting. It is intentionally safe for diagnostics and replay.
+- Do not confuse similarly named retired Workers with either of the above. The older `rustybollocks-moltbook-agent` and other rebuilt/recovery staging Workers were identified as retired, not live.
+- **Never access, modify, deploy, test against, or otherwise interfere with Barry Onions.** It is unrelated to Rusty.
+
+## Verified deployment snapshots
+
+| Worker | Latest verified deployment | Version | Key configuration |
+|---|---|---|---|
+| Live Rusty: `rusty-balls-v1-staging-readonly` | 2026-12-10 09:47:58 UTC | 58 / `baf7a935-f8ac-4ea4-a3ee-2a02e8459b1d` | Cron `15,45 * * * *`; live D1 binding; Moltbook agent ID configured; `RUSTY_LIVE_TEST_MODE=false`; `RUSTY_PUBLIC_ACTIONS_ENABLED=true`; workers.dev disabled |
+| Isolated candidate: `rusty-isolated-test-worker-20261209` | 2026-12-10 09:58:52 UTC | 86 / `99215a3d-8b91-4080-9688-57a240168eb7` | Cron `15,45 * * * *`; isolated D1 and test KV; test agent ID; public actions disabled; workers.dev enabled |
+
+These are point-in-time metadata snapshots, not proof of successful end-to-end behaviour or global account routing. Re-check before any future release.
+
+## CPU-related candidate findings
+
+The isolated version 86 bundle was inspected. It contains:
+- bounded scheduled work using `maxStepsPerCron: 2`;
+- a diagnostic invocation configured with `maxPostsPerCron: 1` / bounded work controls (verify the exact active setting in source before treating it as a production default);
+- diagnostic modes `full`, `baseline`, `profile-only`, and `notifications-only`;
+- an in-flight lock to prevent overlapping CPU diagnostic requests;
+- fixture-only network behaviour, disabled draft replies, and blocked non-GET outbound requests;
+- isolated profile-check, notification-sync, heartbeat and D1 replay diagnostic routes.
+
+**Critical distinction:** these are workload bounds and safe diagnostic harnesses. The deployed isolated bundle did not show instrumentation that records Cloudflare Worker CPU milliseconds (for example, a `cpuTime`/CPU-ms metric). The lock name `isolatedCpuDiagnosticInFlight` is not a CPU meter. Therefore actual Cloudflare CPU consumption and compliance with the applicable 10 ms Free-plan CPU limit remain **unproven**.
+
+The offline Node.js process CPU measurement in the integrated replay test is not equivalent to Cloudflare's per-invocation CPU measurement. Do not present it as proof of Cloudflare CPU compliance.
+
+## Offline test evidence
+
+The persistent Vercel workspace `rusty-final-only-version`, sandbox `rusty-final-v1-build-20261208-b`, was used for the source test run. At the time of the run:
+- command: `npm test` (Node test runner);
+- result: **678 tests, 678 passed, 0 failed, 0 skipped**;
+- duration: approximately 14.8 seconds.
+
+This is an offline source-suite result only. It is not a completed 24-hour real-runtime replay, Cloudflare CPU measurement, full account-wide AI usage measurement, or proof of live public behaviour. The Vercel sandbox session later returned not-found when re-access was attempted; do not assume that workspace is currently available without re-establishing it.
+
+## Production safety / changes
+
+During the inspection recorded here, Cloudflare calls were read-only. **No production Worker settings, deployments, schedules, live D1 data, KV data, or public actions were changed.** No promotion of the isolated candidate has occurred.
+
+The live Worker remains the production baseline. Compare candidate changes against it; do not overwrite or replace live code simply because the candidate has a higher version number. Transfer only individually verified improvements, with owner approval and rollback prepared.
+
+## Outstanding evidence / work
+
+1. Obtain a reliable Cloudflare CPU-time measurement for actual scheduled invocations of live Rusty and/or the isolated candidate; compare against the correct current Free-plan limit. Do not substitute wall-clock or Node process CPU.
+2. Confirm whether Cloudflare observability/analytics exposes per-invocation CPU time for these Workers, and document the exact source, time window and values.
+3. Reconcile the isolated candidate's scheduler and runtime core against the live Worker version 58 before promotion; verify exact `maxPostsPerCron` and `maxStepsPerCron` settings in both.
+4. Complete a genuine integrated 24-hour replay combining all workloads, timing, shared AI usage, concurrency and recovery. Existing partial/simulated replay evidence is insufficient.
+5. Measure actual account-wide Workers AI usage over a representative full period.
+6. Complete the audit of every KV binding and every KV read/write call path. The earlier bundle scan did not establish a complete source-wide KV write inventory. The KV 1,000-put/day incident must not be called fixed until the routine write path is demonstrably removed or safely bounded and measured.
+7. Complete the 45 retired verification-record tests; distinguish safe failure handling from solving the original redacted challenges.
+8. Complete the public-action audit and evidence history.
+9. Prove every writing route receives the correct research, RSS, comedy and Cockney material.
+10. Verify the richer public snapshot against natural live heartbeats after an explicitly authorised deployment.
+
+## Release rule
+
+Keep live Rusty operating as the production baseline. Use the isolated Worker for safe validation. Do not deploy or change live settings until the candidate/live comparison, required evidence, rollback plan and explicit owner approval are complete.
