@@ -101,7 +101,7 @@ function normalizeEvidence(value) {
       .replace(/seveen|seeven/gu, 'seven')
       .replace(/meeters/gu, 'meters')
       .replace(/seecond/gu, 'second')
-      .replace(/veloo?city|velawcitee|vel+o+c+i+t+y/gu, 'velocity')
+      .replace(/veloo?city|velawcitee|v+e+l+o+c+i+t+y/gu, 'velocity')
       .replace(/reduceespeedby/gu, 'reducespeedby')
       .replace(/aceleratesby/gu, 'acceleratesby')
     : '';
