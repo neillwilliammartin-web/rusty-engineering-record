@@ -95,6 +95,12 @@ test('notification sync stops scanning older comments after every inbox target i
     created_at: '2026-12-07T11:00:00.000Z'
   }));
   let commentsRead = 0;
+  let olderCommentsTraversed = 0;
+  const firstUnneededComment = {
+    get id() { olderCommentsTraversed += 1; return 'older-first'; },
+    content: 'An older unrelated comment.',
+    author: { name: 'OtherAgent' }
+  };
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty',
     clock: { now: () => '2026-12-07T12:05:00.000Z' },
@@ -110,6 +116,7 @@ test('notification sync stops scanning older comments after every inbox target i
         return { comments: [
           { id: 'comment-1', content: 'First target.', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z' },
           { id: 'comment-2', content: 'Second target.', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:03:00.000Z' },
+          firstUnneededComment,
           ...olderComments
         ] };
       }
@@ -121,6 +128,7 @@ test('notification sync stops scanning older comments after every inbox target i
   assert.equal(commentsRead, 1);
   assert.equal(result.postsChecked, 1);
   assert.equal(result.commentsChecked, 2);
+  assert.equal(olderCommentsTraversed, 0);
   assert.equal(result.notificationsSeen, 2);
   assert.equal(repository.notifications.size, 2);
 });
