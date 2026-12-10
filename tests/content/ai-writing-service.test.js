@@ -399,3 +399,20 @@ test('overlong general comments return specific word-count QA feedback for repai
   assert.ok(result.draftDiagnostics.reasons.includes('too-many-words'));
   assert.equal(result.draftDiagnostics.wordCount, 72);
 });
+
+
+test('all writing kinds reject generic AI cliches and possible credentials before accepting a draft', async () => {
+  for (const [kind, draft] of [
+    ['post', 'In today’s fast-paced world, the cleverest trick is knowing when the system has quietly changed its behaviour.'],
+    ['comment', 'That is a useful point, mate. Bearer abcdefghijklmnop should never be public.']
+  ]) {
+    const writer = createAccountedAiWritingService({
+      ai: { async run() { return { response: draft, usage: { neurons: 8 } }; } },
+      repository: repository(), clock
+    });
+    const result = await writer.draft({ kind, subject: 'A real subject' });
+    assert.equal(result.accepted, false);
+    assert.equal(result.reason, 'writing-quality-rejected');
+    assert.ok(result.draftDiagnostics.reasons.length > 0);
+  }
+});
