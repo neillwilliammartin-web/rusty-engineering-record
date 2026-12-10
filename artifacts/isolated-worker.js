@@ -11954,7 +11954,7 @@ var blockedFetch = async () => {
   blockedFetchCalls += 1;
   throw new Error("ISOLATED_TEST_BLOCK: outbound requests are disabled");
 };
-function testRuntime(env, { fetchImpl = blockedFetch, draftNotificationReply = null } = {}) {
+function testRuntime(env, { fetchImpl = blockedFetch, draftNotificationReply = null, clock = { now: () => (/* @__PURE__ */ new Date()).toISOString() } } = {}) {
   return createRustyWorkerRuntime({
     DB: env.DB,
     MOLTBOOK_API_KEY: "ISOLATED_TEST_ONLY_NOT_A_REAL_KEY",
@@ -11970,7 +11970,7 @@ function testRuntime(env, { fetchImpl = blockedFetch, draftNotificationReply = n
         };
       }
     }
-  }, { fetchImpl, clock: { now: () => (/* @__PURE__ */ new Date()).toISOString() }, draftNotificationReply });
+  }, { fetchImpl, clock, draftNotificationReply });
 }
 function fixtureResponse(value, contentType = "application/json") {
   return new Response(contentType === "application/json" ? JSON.stringify(value) : value, {
@@ -12111,6 +12111,22 @@ async function runD1Replay(env) {
   };
 }
 var isolated_test_entry_default = {
+  async scheduled(controller, env) {
+    const scheduledSlot = new Date(controller.scheduledTime).toISOString();
+    const fixtureRunId = "cron-" + String(controller.scheduledTime);
+    const runtime = testRuntime(env, {
+      fetchImpl: (input, init) => isolatedCpuFixtureFetch(input, init, fixtureRunId),
+      draftNotificationReply: async () => ({ accepted: false, reason: "isolated-cron-fixture-draft-disabled" }),
+      clock: { now: () => scheduledSlot }
+    });
+    const runId = "isolated-cron-" + String(controller.scheduledTime);
+    await runtime.run({
+      runId,
+      logicalHeartbeatId: runId,
+      scheduledSlot,
+      operationMode: "on"
+    });
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method !== "GET") return new Response("Method not allowed", { status: 405 });
