@@ -246,3 +246,12 @@ All four current live Cron traces contain two D1 spans and record 10, 10, 10 and
 **Status**
 
 Investigation lead recorded; root cause remains unknown. No code or deployment change made.
+
+
+---
+
+## Decision 011 — Label isolated Cron CPU as test-harness telemetry (2026-12-10)
+
+The isolated version 86 `scheduled()` handler builds `testRuntime()` with fixture-only outbound fetch, disabled draft replies and public actions disabled. Its 8/7/19/6 ms CPU readings are valid Cloudflare measurements of the isolated test harness, but they are not directly comparable to the live Worker's production runtime workload.
+
+**Decision:** Keep the isolated Worker as the safety harness. Do not claim it is faster or more CPU-efficient than live Rusty from the current four-sample comparison. Any candidate CPU comparison must distinguish fixture-harness runs from production-equivalent runs and continue blocking all public actions.
