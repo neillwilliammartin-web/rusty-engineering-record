@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { buildNotificationQualityFeedbackRules, createRustyWorkerRuntime } from '../../src/worker/runtime-factory.js';
+import { buildNotificationQualityFeedbackRules, buildWritingQualityFeedbackRules, createRustyWorkerRuntime } from '../../src/worker/runtime-factory.js';
 import { createMoltbookCommentDraftAdapter } from '../../src/content/moltbook-performance-guidance.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createDailyPostSlots } from '../../src/domain/post-slots.js';
@@ -765,4 +765,14 @@ test('ordinary writing drafts learn from rejected quality checks and persist onl
   assert.deepEqual(lessons[0].diagnosticReasons, ['generic-ai-or-cliche-language']);
   assert.equal(lessons[0].status, 'rejected');
   assert.equal(JSON.stringify(lessons[0]).includes("In today's fast-paced world"), false);
+});
+
+
+test('shared writing lessons preserve task-relative word limits outside notification replies', () => {
+  const rules = buildWritingQualityFeedbackRules([
+    { contentType: 'comment', purpose: 'community-comment', diagnosticReasons: ['too-many-words', 'generic-ai-or-cliche-language'] }
+  ]);
+  assert.ok(rules.includes('Stay within the word limit for the current writing task; avoid padding.'));
+  assert.ok(rules.includes('Remove generic AI or cliché wording and use a specific original observation.'));
+  assert.equal(rules.some(rule => /25 words/u.test(rule)), false);
 });
