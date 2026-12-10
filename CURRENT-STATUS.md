@@ -242,3 +242,39 @@ A separate persistent-workspace branch, `rusty-live-v58-reconciled`, was created
 - The integrated 24-hour all-workload replay and actual account-wide AI usage still need real-runtime evidence.
 
 **Production safety:** no live D1 writes, Worker setting changes, deployments or public actions were made during this reconciliation. No manual reset of the live operation-mode record was made; it is scheduled to expire at midnight. Barry Onions remains strictly out of scope.
+
+
+## Cloudflare CPU telemetry and off-mode preflight candidate (2026-12-10, 12:42 UTC)
+
+### Actual Workers Observability readings
+
+Cloudflare Workers Observability telemetry was queried for scheduled invocations of the exact deployed versions from 09:47 to 12:30 UTC.
+
+| Worker/version | Per-invocation CPU (ms) | Average | Maximum | P95 |
+|---|---:|---:|---:|---:|
+| Live Rusty v58 | 10, 10, 10, 11, 5 | 9.2 ms | 11 ms | 11 ms |
+| Isolated v86 | 8, 7, 19, 6, 7 | 9.4 ms | 19 ms | 19 ms |
+
+All five live v58 invocations were confirmed as `ran=false`, `action=stay-off`, `stepCount=1`, `maxStepsPerCron=2`, and `publicWrites=0`. They measured the **idle/off path**, not active Rusty work. The isolated v86 samples include one 19 ms outlier at 11:15 UTC; the other four were 6–8 ms. The sampled invocations had successful outcomes; no CPU-limit termination was observed.
+
+Cloudflare documents a 10 ms Free-plan CPU limit per Cron invocation, with tolerance for infrequent overruns. Five samples are too few to establish a reliable percentile, and the active live workload has not yet been measured. Treat the CPU gate as **not yet proven**.
+
+An attempt to use the Worker profiling endpoint returned “no recent executions for this Worker” because no isolate was active when the profile request was made. A profile must be requested immediately after a fresh invocation if the isolate remains available.
+
+### Offline CPU improvement
+
+A further offline branch, `rusty-cpu-preflight`, was committed in the persistent Vercel workspace:
+- Commit: `f858376` — “Add lightweight D1 preflight for off-mode Cron”.
+- Parent: `ce576c2` — live v58 source reconciliation.
+- It performs a single lightweight D1 read of the `operation_mode` record before loading the heavy runtime bundle.
+- If the mode is still off, it returns `stay-off` with zero steps and zero public writes, and emits a `preflight=true` telemetry log.
+- If the marker is expired, malformed, absent, or the D1 read fails, it fails open to the normal runtime. The full runtime factory is dynamically imported only when work is allowed.
+- This is intended to reduce CPU on off-mode Cron invocations; it has **not** yet been measured on Cloudflare or deployed.
+
+**Offline test evidence:** `npm test` — **687 passed, 0 failed, 0 skipped**, duration approximately 14.38 seconds. `git diff --check` passed and the working tree is clean. This remains offline evidence only.
+
+### Live state and safety
+
+The live D1 operation-mode row still says `mode=off`, `offUntil=2026-12-11T00:00:00.000Z`, with first official heartbeat `2026-12-11T00:15:00.000Z`. The last logical heartbeat marker remains 03:45 UTC from the earlier build. No manual reset was made.
+
+No Cloudflare Worker settings, schedules, deployments, live D1 records or public actions were changed during this work. The local code branches are committed in the persistent Vercel workspace but have not yet been pushed to GitHub; the GitHub engineering documentation is up to date. The isolated Worker remains the safe test target, and live Rusty remains untouched.
