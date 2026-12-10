@@ -219,3 +219,30 @@ test('a failed preflight fails open and still runs the normal runtime', async ()
   assert.equal(result.heartbeatStatus, 'completed');
   assert.equal(result.stepBatch.stepCount, 1);
 });
+
+
+test('the scheduled handler stops after a held action with no public write', async () => {
+  let calls = 0;
+  const handler = createScheduledHandler({
+    createRuntime: async () => ({
+      async runScheduledStep() {
+        calls += 1;
+        return {
+          ran: true,
+          status: 'processed',
+          publicWrites: 0,
+          transportOutcome: 'disabled',
+          heartbeatStatus: 'processed',
+          heartbeatReport: { status: 'held' }
+        };
+      }
+    }),
+    logger: null,
+    maxStepsPerCron: 4,
+    sleep: async () => {}
+  });
+  const result = await handler(tick(), {});
+  assert.equal(calls, 1);
+  assert.equal(result.stepBatch.stepCount, 1);
+  assert.equal(result.stepBatch.publicWrites, 0);
+});
