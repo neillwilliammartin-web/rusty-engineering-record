@@ -119,3 +119,8 @@ The earlier "source not supplied" blockers are stale relative to the later offli
 2. Verify the exact build commit and deployment artifact for live version 58 and isolated version 86; do not deploy from the branch until this mismatch is resolved.
 3. Preserve the verified shared bounds (`maxStepsPerCron: 2`, runtime notification `maxPosts: 1`) in the comparison record, while distinguishing the notification synchronizer's unoverridden default of 20.
 4. Treat the isolated 8/7/19/6 ms and live 10/10/10/11 ms readings as small samples only. Investigate the isolated 19 ms outlier and continue version-filtered telemetry collection.
+
+
+## Wrangler config safety gate (2026-12-10)
+
+Before any deployment, reconcile all three candidate config files with the actual live Worker settings. In particular, the production config would change Cron from twice/hour to four/hour, while the observation config schedules every minute and still enables public actions. Do not deploy from the offline branch until Worker name, Cron cadence, live/test mode, public-action flag, D1/KV bindings and rollback target are verified. No deployment was run during this review.
