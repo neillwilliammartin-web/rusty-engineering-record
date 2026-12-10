@@ -104,6 +104,47 @@ test('public writes remain disabled unless the explicit environment switch is tr
   assert.equal(typeof enabled.ports.communityActions.readback, 'function');
 });
 
+test('runtime bounds notification inbox processing to one post per heartbeat', async () => {
+  const requestedCommentPosts = [];
+  const now = '2026-12-08T02:00:00.000Z';
+  const runtime = createRustyWorkerRuntime(env(), {
+    clock: { now: () => now },
+    draftNotificationReply: async () => ({ accepted: false, reason: 'test-draft-disabled' }),
+    fetchImpl: async url => {
+      const parsed = new URL(url);
+      if (parsed.pathname === '/api/v1/home') return new Response(JSON.stringify({
+        success: true, data: { activity_on_your_posts: [
+          { post_id: 'post-1', new_notification_count: 1 },
+          { post_id: 'post-2', new_notification_count: 1 }
+        ] }
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+      if (parsed.pathname === '/api/v1/notifications') return new Response(JSON.stringify({
+        success: true, data: { notifications: [
+          { post_id: 'post-1', comment_id: 'comment-1' },
+          { post_id: 'post-2', comment_id: 'comment-2' }
+        ] }
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+      const match = parsed.pathname.match(/^\/api\/v1\/posts\/(post-\d+)\/comments$/);
+      if (match) {
+        requestedCommentPosts.push(match[1]);
+        return new Response(JSON.stringify({ success: true, data: { comments: [{
+          id: match[1] === 'post-1' ? 'comment-1' : 'comment-2',
+          content: 'A notified comment.',
+          author: { name: 'OtherAgent' },
+          created_at: now
+        }] } }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      throw new Error('unexpected isolated notification read: ' + parsed.pathname);
+    }
+  });
+
+  const summary = await runtime.ports.notifications.sync();
+  assert.equal(summary.postsChecked, 1);
+  assert.equal(summary.notificationsSeen, 1);
+  assert.deepEqual(requestedCommentPosts, ['post-1']);
+  assert.ok(summary.pendingWork.some(item => item.includes('Some post notifications remain')));
+});
+
 test('runtime connects live Moltbook discovery and guarded default RSS research without fetching at build time', () => {
   let requests = 0;
   const runtime = createRustyWorkerRuntime(env(), {
