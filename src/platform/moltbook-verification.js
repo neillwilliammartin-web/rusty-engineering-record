@@ -719,10 +719,13 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const rawOperationEvidence = rawEvidence.operation;
   const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence);
   const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence);
+  const speedChangeText = normalizeEvidence(evidence.operation + source);
+  const speedQuestionText = normalizeEvidence(evidence.question + source);
   const speedMagnitudeChange = (physicalDimension(challengeText) === 'speed' ||
     Boolean(singleGroundedSpeedUnitSignature(challengeText))) &&
-    operationCueMatches(/(?:slowsby|reducedby|reducespeedby|reducesspeedby|reducesspedby|reducingspeedby|decreasedby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby)/u, evidence.operation + source) &&
-    containsNoisyTerm(evidence.question + source, ['speed', 'velocity']);
+    /(?:accelerat\w*by|boost\w*by|slow\w*by|reduc\w*by|decreas\w*by)/u.test(speedChangeText) &&
+    (/(?:new|total)(?:speed|velocity)/u.test(speedQuestionText) ||
+      containsNoisyTerm(evidence.question + source, ['speed', 'velocity']));
   const speedTimeProduct = value.operator === '*' &&
     ((dimensionA === 'speed' && dimensionB === 'time') || (dimensionA === 'time' && dimensionB === 'speed')) &&
     /for/u.test(evidence.operation) &&
