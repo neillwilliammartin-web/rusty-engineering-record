@@ -27,10 +27,9 @@ test('the scheduled entrypoint passes the actual environment to one runtime step
   const result = await app.scheduled({ cron: '* * * * *', scheduledTime: 1_797_000_000_000 }, environment);
 
   assert.equal(result.action, 'wait-for-normal-slot');
-  assert.deepEqual(calls, [
-    'runtime-created',
-    { runId: 'rusty-worker-1797000000000-step-1', stepIndex: 0 }
-  ]);
+  assert.equal(calls[0], 'runtime-created');
+  assert.equal(calls[1].stepIndex, 0);
+  assert.match(calls[1].runId, /^rusty-worker-1797000000000-[0-9a-f-]{36}-step-1$/);
 });
 
 test('release runtime starts five-minute observation once when the live test flag is on', async () => {
