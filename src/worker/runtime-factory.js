@@ -385,7 +385,10 @@ export function createRustyWorkerRuntime(env, {
     agentName,
     agentId,
     draftReply: createMoltbookCommentDraftAdapter(notificationWriter),
-    clock
+    clock,
+    // Keep one post's inbox slice per heartbeat so a large inbox cannot
+    // consume the entire Free-plan Cron CPU allowance in one invocation.
+    maxPosts: 1
   });
 
   const writing = aiWriting ? Object.freeze({
