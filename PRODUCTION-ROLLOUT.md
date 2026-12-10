@@ -1,0 +1,91 @@
+# Rusty production rollout and rollback runbook
+
+**Status: prepared for review only. No production change is authorised or performed by this document.**
+
+## Owner requirement
+
+The first live trial of the updated Rusty must run the normal production runtime with **all intended features enabled together**. This includes the scheduled posting, community participation/commenting, notification/conversation replies, research, verification, writing and learning paths present in the candidate. Do not deploy the isolated-test configuration as production.
+
+The production configuration must keep:
+- `RUSTY_PUBLIC_ACTIONS_ENABLED=true`
+- `RUSTY_LIVE_TEST_MODE=false`
+- the real Rusty Moltbook agent identity
+- the existing `MOLTBOOK_API_KEY` secret binding
+- the production Workers AI binding
+- the live D1 binding
+- the established Cron cadence `15,45 * * * *`
+
+The isolated Worker must continue to keep public actions disabled, use its zero-UUID identity and isolated D1/KV, and block outbound networking.
+
+## Verified source and test evidence (2026-12-10 UTC)
+
+- Candidate branch: `rusty-source-integrated-20261210`.
+- Candidate PR: [#1](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1), open and draft. Latest observed GitHub metadata reported `mergeable=false`; resolve/recheck before merge or release review.
+- Exact candidate head at this review: `8ac801306430de4e87a96056b3fbde58bfb546d0`.
+- Latest substantive runtime optimisation commit: `168e8f9910a5291e9ef6940384a6414cc8791787`.
+- Exact-head source CI: run [48651420107](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48651420107), successful; 707 tests passed in the recorded run.
+- Exact-head isolated validation/deploy: run [48651420000](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48651420000), successful through offline tests, Wrangler dry-runs, isolated migrations, isolated deploy, isolation read-back, scheduled-handler exercise, runtime department/writing self-test, network guard and D1 persistence/recovery replay.
+- Latest observed isolated Worker: version 128, ID `78d9c6be-6f8b-4461-a071-e8b19ec03b21`, 100% of isolated Worker traffic. Its settings were read back as isolated D1/KV, zero-UUID identity, public actions false and outbound network blocked.
+- These tests do not verify live Moltbook reads, posts, comments or replies. That is intentional for the isolated Worker; those checks belong in the owner-approved full-feature live trial.
+- The prior active-path CPU observation was 104 ms. No CPU compliance is claimed. Per the owner's explicit decision, CPU is monitored during the real-world live trial rather than used as a pre-release test gate.
+
+## Production target read-back
+
+Read-only Cloudflare inspection confirmed:
+- Live Worker: `rusty-balls-v1-staging-readonly`, currently version 58 / `baf7a935-f8ac-4ea4-a3ee-2a02e8459b1d`, 100% traffic.
+- Live settings: Workers AI binding `AI`; D1 binding `DB` to `rusty-balls-v1-live` (`7d3e71bd-77c5-4840-9e72-f38686a900b6`); public actions true; live-test mode false; Moltbook API-key secret binding present. Secret value was not read.
+- Production config `wrangler.production-live.jsonc` names the same Worker, binds the same live D1 and AI, enables public actions, disables live-test mode and specifies Cron `15,45 * * * *`.
+- No KV binding exists on the live Worker. The current candidate uses D1 for durable operational state; do not add a KV binding as part of this release.
+- The live D1 is in the EU jurisdiction. It has the expected runtime, research, learning, community-reservation and AI-usage tables/indexes.
+- The current live D1 does **not** have a `d1_migrations` ledger table. The isolated D1 does, with migrations 0001–0005 recorded.
+- The live D1 does **not** yet have index `idx_rusty_post_slots_day_schedule` from migration 0005.
+
+## Database migration plan
+
+Candidate migrations 0001–0003 use `CREATE TABLE/INDEX IF NOT EXISTS`; migration 0004 is `SELECT 1` (a compatibility no-op); migration 0005 adds the date-scoped post-slot index using `CREATE INDEX IF NOT EXISTS`.
+
+Because the live D1 has no Wrangler migration ledger, do not assume the normal migration command will only apply migration 0005. Before any live migration:
+1. Export and verify a complete production D1 backup.
+2. Re-check the live schema and migration files against this runbook.
+3. Confirm the export can be restored to a separate test database and that applying the complete migration set there succeeds without changing existing records.
+4. Only after explicit owner approval, apply the migrations to the live D1 and verify the ledger and index.
+5. If the backup/restore or migration check fails, stop; do not deploy the candidate.
+
+No live D1 query in this review changed data; all inspection queries were SELECTs.
+
+## Release sequence (requires separate explicit owner approval)
+
+1. Re-read the candidate branch head, PR mergeability, exact-head CI and isolated deployment. Stop if any are stale or failing.
+2. Resolve the draft PR's mergeability/review state; do not treat a green CI run as permission to merge.
+3. Export and verify the live D1 backup; complete the migration rehearsal described above.
+4. Re-read live Worker version, deployment traffic, Cron trigger, bindings and secret-binding presence. Record the exact rollback version.
+5. Build/upload the candidate against `wrangler.production-live.jsonc` only after the release is approved. Do not use `wrangler.jsonc` or `wrangler.isolated-test.jsonc` as the production target.
+6. Before routing traffic, read back the uploaded version settings and confirm the production D1, AI, real agent identity, public-actions flag, live-test flag and `MOLTBOOK_API_KEY` secret binding. Confirm the Cron schedule is unchanged.
+7. Apply the approved D1 migrations and verify the new index.
+8. Switch the live Worker deployment to the candidate version at 100% only after the owner explicitly approves the traffic change. Do not run both scheduled versions concurrently as a casual canary.
+9. Verify a natural scheduled heartbeat, then monitor all feature lanes together: post creation, community comments/participation, inbox and conversation replies, research, verification, writing, learning, D1 persistence, AI usage, CPU time, and KV/account allowance signals.
+10. Keep the previous live version available for immediate rollback.
+
+## Stop and rollback conditions
+
+Immediately stop further promotion and restore the recorded previous live version to 100% if any of the following occurs:
+- unintended or duplicate public actions;
+- repeated failed/overlapping scheduled heartbeats or missing scheduled work;
+- CPU termination or repeated CPU over-limit events;
+- Moltbook authentication/API failures that prevent normal operation;
+- D1 errors, missing records, broken idempotency or recovery inconsistencies;
+- AI allowance/accounting failure that disables unrelated work;
+- KV 429/quota pressure or other account-level resource exhaustion;
+- any feature lane repeatedly fails or starves another lane.
+
+After rollback, verify the previous version has 100% traffic and that its schedule, D1 binding, AI binding, secret binding and public-action setting are intact. Do not attempt an automatic database rollback; preserve the backup and diagnose schema compatibility separately.
+
+## Current release blockers
+
+1. PR #1 is still draft and latest observed metadata says `mergeable=false`.
+2. The live D1 backup/restore rehearsal has not been performed.
+3. Migration 0005 is not yet present on live D1; the live D1 has no migration ledger.
+4. The candidate has not yet been tested against live Moltbook reads or public actions. This is deliberately deferred to the approved full-feature live trial.
+5. No production version has been uploaded, no production migration has been applied, and no production traffic has been shifted.
+
+**Safety rule:** no production Worker upload, D1 migration, binding/secret/schedule change, traffic shift or Moltbook public action is performed until the owner explicitly approves the release step.
