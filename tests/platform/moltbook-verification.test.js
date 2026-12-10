@@ -158,7 +158,7 @@ test('the solver prompt warns against repeating an answer from a recorded failur
   });
   assert.equal(prompt.includes('99.00'), false);
   assert.match(prompt, /local evidence checks/u);
-  assert.match(prompt, /Do not guess an unclear operation/u);
+  assert.match(prompt, /Never guess an operation/u);
 });
 
 test('an explicit verification-required flag without a challenge is held and recorded', async () => {
