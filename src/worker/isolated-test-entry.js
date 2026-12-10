@@ -225,6 +225,42 @@ export default {
         isolatedCpuDiagnosticInFlight = false;
       }
     }
+    if (url.pathname === '/recover-stale-run') {
+      if (!env.DB || typeof env.DB.prepare !== 'function') {
+        return Response.json({ ok: false, error: 'Isolated D1 binding missing' }, { status: 500 });
+      }
+      const runtime = testRuntime(env);
+      const now = new Date().toISOString();
+      try {
+        const inspection = await runtime.repository.inspectStaleRun(now);
+        if (inspection.status !== 'stale' || inspection.safeToReleaseLease !== true) {
+          return Response.json({
+            ok: false,
+            released: false,
+            inspection
+          }, { status: 409 });
+        }
+        const release = await runtime.repository.releaseStaleLeaseAfterInspection(inspection.runId, now);
+        const after = await runtime.repository.inspectStaleRun(now);
+        return Response.json({
+          ok: release.released === true && after.status === 'no-active-run',
+          released: release.released === true,
+          reason: release.reason ?? null,
+          inspection: {
+            status: inspection.status,
+            runId: inspection.runId,
+            safeToReleaseLease: inspection.safeToReleaseLease,
+            runningJobs: inspection.runningJobs.length,
+            unresolvedActions: inspection.unresolvedActions.length,
+            pendingReservations: inspection.pendingReservations.length,
+            orphanedCommunityReservations: inspection.orphanedCommunityReservations.length
+          },
+          after: { status: after.status }
+        });
+      } catch (error) {
+        return Response.json({ ok: false, error: String(error?.message ?? error) }, { status: 500 });
+      }
+    }
     if (url.pathname === '/active-heartbeat') {
       if (!env.DB || typeof env.DB.prepare !== 'function') {
         return Response.json({ ok: false, error: 'Isolated D1 binding missing' }, { status: 500 });
