@@ -1,4 +1,4 @@
-const transports = new Set(['accepted', 'rejected', 'timeout', 'not-sent']);
+const transports = new Set(['accepted', 'rejected', 'timeout', 'not-sent', 'disabled']);
 const readbacks = new Set(['visible', 'not-visible', 'unavailable']);
 
 function required(value, name) {
@@ -39,6 +39,9 @@ export function resolvePublicAction(intent, transportOutcome, publicReadback) {
 
   if (publicReadback === 'visible') {
     return { state: 'visible', retryable: false, reason: 'public-readback-confirmed' };
+  }
+  if (transportOutcome === 'disabled') {
+    return { state: 'not-visible', retryable: false, reason: 'public-actions-disabled' };
   }
   if (transportOutcome === 'not-sent') {
     return { state: 'not-visible', retryable: true, reason: 'submission-not-sent' };
