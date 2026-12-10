@@ -11,17 +11,9 @@ The purpose of this record is to keep design, decisions, responsibilities and wo
 - Honest reporting. Never claim something has been fixed, tested or deployed without evidence.
 - Simple, clear explanations.
 
-## Current status (as of initial documentation)
+## Current status
 
-This is a **documentation and engineering-planning exercise**.
-
-- No authoritative, complete Rusty source archive or source workspace has yet been supplied and verified in this work.
-- Therefore no complete source audit has been performed.
-- No proposed changes have been implemented.
-- No offline tests have been claimed as passed.
-- No production deployment has been claimed.
-
-The most urgent known reliability issue is the **Workers KV free-tier write limit** (see below and in the Decision Log).
+See [CURRENT-STATUS.md](CURRENT-STATUS.md) for the verified live-versus-isolated architecture, deployment snapshots, offline test result, CPU evidence boundary, production-safety status and remaining work. This current-status record supersedes the stale initial-status wording in older planning notes.
 
 ## Documents in this repository
 
@@ -30,7 +22,7 @@ The most urgent known reliability issue is the **Workers KV free-tier write limi
 | [FROZEN-SPECIFICATION.md](FROZEN-SPECIFICATION.md) | Agreed design requirements and behavioural rules |
 | [DECISION-LOG.md](DECISION-LOG.md) | Key decisions, including the KV write-limit incident |
 | [RESPONSIBILITIES.md](RESPONSIBILITIES.md) | Roles of Owner, ChatGPT and Grok |
-| [WORK-PLAN.md](WORK-PLAN.md) | Immediate next steps, testing requirements and migration approach |
+| [WORK-PLAN.md](WORK-PLAN.md) | Immediate next steps, testing requirements and migration approach |\n| [CURRENT-STATUS.md](CURRENT-STATUS.md) | Latest verified architecture, deployment and test evidence, and outstanding blockers |
 
 ## Workers KV incident (summary)
 
@@ -51,4 +43,4 @@ No production code, configuration, schedules, D1, KV or public activity changes 
 
 ---
 
-*Initial documentation created 2026-12-09. No further changes until reviewed.*
+*Initial documentation created 2026-12-09. Current engineering evidence is maintained in CURRENT-STATUS.md.*
