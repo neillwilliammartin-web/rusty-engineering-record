@@ -423,7 +423,7 @@ test('actual production scheduled handler replays posts, community comments and 
 });
 
 
-test('actual D1 heartbeat invokes the real research cycle and persists trusted RSS metadata without public writes', async () => {
+test('actual D1 heartbeat invokes the real research cycle and persists RSS provenance as untrusted without public writes', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-09T00:15:00.000Z');
   const platform = createFakePlatform();
@@ -488,7 +488,7 @@ test('actual D1 heartbeat invokes the real research cycle and persists trusted R
 
   const result = await runtime.runScheduledStep({ runId: 'actual-d1-research-heartbeat' });
   const saved = await runtime.researchRepository.listResearchRecords({ kind: 'rss-item', lane: 'owner_factory' });
-  const schedule = await runtime.researchRepository.getSchedule('rss:official-engineering-feed');
+  const schedule = await runtime.researchRepository.getSchedule('feeds');
 
   assert.equal(feedReads, 1, 'the actual heartbeat must invoke the configured RSS source');
   assert.equal(saved.length, 1, 'the research item must persist in D1, not just an in-memory fixture');
@@ -496,7 +496,7 @@ test('actual D1 heartbeat invokes the real research cycle and persists trusted R
   assert.equal(saved[0].trust, 'untrusted-source-content');
   assert.equal(saved[0].authority, 'official publisher');
   assert.equal(saved[0].sourceUrl, 'https://example.com/engineering/update-1');
-  assert.ok(schedule, 'the next RSS research time must persist in D1');
+  assert.ok(schedule, 'the next feed-scan time must persist in D1');
   assert.equal(platform.writes.length, 0, 'research must not publish or comment');
   assert.equal(result.ran, true);
 });
