@@ -500,6 +500,24 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
     previousUnit = false;
     denominator = false;
   }
+  if (!units.length) {
+    const { normalized, offsets } = normalizedTextWithOffsets(raw);
+    const start = normalized.indexOf(phrase);
+    const tail = start < 0 ? '' : collapseRepeatedLetters(normalized.slice(start + phrase.length, start + phrase.length + 100));
+    const noisyUnits = [
+      [/^(?:kilometres?|kilometers?)per(?:hour|hr)/u, '*kilometre|/hour'],
+      [/^(?:miles?)per(?:hour|hr)/u, '*mile|/hour'],
+      [/^(?:metres?|meters?)per(?:second|sec)/u, '*metre|/second'],
+      [/^(?:centimetres?|centimeters?)per(?:second|sec)/u, '*centimetre|/second'],
+      [/^(?:kilometres?|kilometers?)per(?:second|sec)/u, '*kilometre|/second'],
+      [/^(?:newtons?)/u, '*newton'],
+      [/^(?:centimetres?|centimeters?)/u, '*centimetre'],
+      [/^(?:metres?|meters?)/u, '*metre'],
+      [/^(?:kilometres?|kilometers?)/u, '*kilometre']
+    ];
+    const matched = noisyUnits.find(([pattern]) => pattern.test(tail));
+    if (matched) return matched[1];
+  }
   return [...new Set(units)].join('|');
 }
 
@@ -726,15 +744,19 @@ function operatorSymbolBetweenEvidence(challengeText, operandAEvidence, operandB
       const words = between.toLocaleLowerCase('en-US').match(/[a-z]+/gu) ?? [];
       let onlyUnits = true;
       for (let index = 0; index < words.length; index += 1) {
-        if (words[index] === 'per' || Object.hasOwn(UNIT_WORDS, words[index])) continue;
-        if (index + 1 < words.length && Object.hasOwn(UNIT_WORDS, words[index] + words[index + 1])) {
+        if (words[index] === 'per' || Object.hasOwn(UNIT_WORDS, words[index]) || canonicalUnitWord(words[index])) continue;
+        if (index + 1 < words.length && (Object.hasOwn(UNIT_WORDS, words[index] + words[index + 1]) || canonicalUnitWord(words[index] + words[index + 1]))) {
           index += 1;
           continue;
         }
         onlyUnits = false;
         break;
       }
-      if (onlyUnits && between.includes(symbol)) return true;
+      const symbolMatches = symbol === '*' ? /[＊*×]/u.test(between)
+        : symbol === '/' ? /[/÷]/u.test(between)
+          : symbol === '-' ? /[-−–—]/u.test(between)
+            : /[+＋]/u.test(between);
+      if (onlyUnits && symbolMatches) return true;
     }
   }
   return false;
