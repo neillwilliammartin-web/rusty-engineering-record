@@ -50,6 +50,7 @@ test('live V1 release uses the deployed twice-hourly schedule and ends observati
   assert.deepEqual(liveConfig.triggers.crons, ['15,45 * * * *']);
   assert.equal(liveConfig.vars.RUSTY_LIVE_TEST_MODE, 'false');
   assert.equal(liveConfig.vars.RUSTY_PUBLIC_ACTIONS_ENABLED, 'true');
+  assert.equal(liveConfig.vars.RUSTY_ISOLATED_NO_NETWORK, undefined, 'the isolated network kill switch must never leak into production config');
   assert.equal(liveConfig.vars.MOLTBOOK_AGENT_NAME, 'rustybollocks');
   assert.equal(liveConfig.d1_databases[0].database_id, '7d3e71bd-77c5-4840-9e72-f38686a900b6');
   assert.equal(liveConfig.workers_dev, false);
