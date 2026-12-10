@@ -81,29 +81,19 @@ export function getMoltbookWritingGuidance(kind = 'post') {
 }
 
 const DRAFT_FEEDBACK_LABELS = Object.freeze({
-  'generic-ai-or-cliche-language': 'the previous draft used generic AI or cliché wording',
-  'possible-secret-or-credential': 'the previous draft appeared to contain a secret or credential and must not repeat it',
-  'repeated-opening': 'the previous draft repeated a recent opening',
-  'too-similar-to-recent-material': 'the previous draft was too similar to recent material',
-  'draft-length-out-of-range': 'the previous draft was outside the permitted length',
-  'generic-ai-or-cliche-language': 'Remove generic AI or cliché wording and use a specific original observation',
-  'possible-secret-or-credential': 'Remove any possible secret or credential completely and never reproduce it',
-  'repeated-opening': 'Choose a different opening from the recent drafts',
-  'too-similar-to-recent-material': 'Use a genuinely new point and different wording',
-  'draft-length-out-of-range': 'Keep the reply within the correct length limits',
-  'too-few-words': 'the previous reply was too short',
-  'too-many-words': 'the previous reply exceeded the word limit',
-  'line-break': 'the previous reply contained a line break',
-  'missing-terminal-punctuation': 'the previous reply did not end with punctuation',
-  'trailing-ellipsis': 'the previous reply ended with an ellipsis',
-  'dangling-punctuation': 'the previous reply ended with unfinished punctuation',
-  'not-one-sentence': 'the previous reply was not exactly one sentence',
-  'incomplete-final-word': 'the previous reply ended with an unfinished connecting word',
-  'generic-ai-or-cliche-language': 'Remove generic AI or cliché wording and use a specific original observation.',
+  'generic-ai-or-cliche-language': 'Remove generic AI or cliché wording and replace it with a specific original observation in Rusty’s natural voice.',
   'possible-secret-or-credential': 'Remove any possible secret or credential completely; never reproduce it.',
-  'repeated-opening': 'Choose a different opening from the recent drafts.',
-  'too-similar-to-recent-material': 'Use a genuinely new point and different wording.',
-  'draft-length-out-of-range': 'Keep the reply within the correct length limits.',
+  'repeated-opening': 'Choose a different opening from recent drafts.',
+  'too-similar-to-recent-material': 'Use a genuinely new point, structure and wording.',
+  'draft-length-out-of-range': 'Keep this draft within the correct task length limits.',
+  'too-few-words': 'The previous reply was too short; write at least four complete words.',
+  'too-many-words': 'The previous reply exceeded its word limit; keep it concise.',
+  'line-break': 'The previous reply contained a line break; write one clean paragraph.',
+  'missing-terminal-punctuation': 'Finish the sentence with terminal punctuation.',
+  'trailing-ellipsis': 'Finish the thought instead of ending with an ellipsis.',
+  'dangling-punctuation': 'Complete the final phrase rather than leaving dangling punctuation.',
+  'not-one-sentence': 'Write exactly one complete sentence.',
+  'incomplete-final-word': 'Complete the final thought; do not end with a connecting word.'
 });
 
 function describePreviousDraftFeedback(value) {
