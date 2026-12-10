@@ -129,7 +129,7 @@ export function parseMoltbookPublicProfilePosts(html, expectedAgent) {
   if (typeof html !== 'string' || html.length > 1_000_000) {
     return { available: false, reason: 'rendered-profile-html-unavailable', posts: [] };
   }
-  const heading = html.match(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/iu);
+  const heading = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/iu);
   const headingName = stripHtml(heading?.[1] ?? '');
   // Prefer the expected rendered name when present. Some live page variants
   // instead render a generic/stale h1; in that case require matching canonical
