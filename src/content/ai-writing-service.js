@@ -64,10 +64,10 @@ function compactWritingBrief(value, kind) {
   const compact = {
     version: briefText(source.version, 80) || 'rusty-final-v1-writing',
     kind,
-    voice: briefStrings(source.voice, 3, 100),
+    voice: briefStrings(source.voice, 3, 80),
     themes: briefStrings(source.themes, 4, 40),
-    rules: briefStrings(source.rules, 10, 80),
-    instruction: briefText(source.instruction, 280)
+    rules: briefStrings(source.rules, 10, 70),
+    instruction: briefText(source.instruction, 220)
   };
 
   if (source.evidence && typeof source.evidence === 'object') {
@@ -78,24 +78,24 @@ function compactWritingBrief(value, kind) {
     compact.evidence = {
       observedAt: briefText(source.evidence.observedAt, 20),
       ...(measures && Object.keys(measures).length ? { measures } : {}),
-      interpretation: briefText(source.evidence.interpretation, 180)
+      interpretation: briefText(source.evidence.interpretation, 120)
     };
   }
 
   if (Array.isArray(source.creativeIngredients)) {
     compact.creativeIngredients = source.creativeIngredients.slice(0, 2).map(item => ({
       kind: briefText(item?.kind, 40),
-      guidance: briefText(item?.guidance, 140),
-      tags: briefStrings(item?.tags, 3, 28)
+      guidance: briefText(item?.guidance, 120),
+      tags: briefStrings(item?.tags, 3, 24)
     }));
   }
 
   if (Array.isArray(source.cockneyVocabulary)) {
     compact.cockneyVocabulary = source.cockneyVocabulary.slice(0, 3).map(item => ({
-      phrase: briefText(item?.phrase, 40),
-      meaning: briefText(item?.meaning, 70),
-      category: briefText(item?.category, 32),
-      usage: briefText(item?.usage ?? item?.register, 32)
+      phrase: briefText(item?.phrase, 32),
+      meaning: briefText(item?.meaning, 50),
+      category: briefText(item?.category, 24),
+      usage: briefText(item?.usage ?? item?.register, 24)
     }));
   }
 
@@ -104,15 +104,15 @@ function compactWritingBrief(value, kind) {
       topicKey: briefText(item?.topicKey, 48),
       structureKey: briefText(item?.structureKey, 48),
       openingKey: briefText(item?.openingKey, 48),
-      text: briefText(item?.text, 220)
+      text: briefText(item?.text, 160)
     }));
   }
 
   if (Array.isArray(source.research)) {
     compact.research = source.research.slice(0, 2).map(item => ({
-      title: briefText(item?.title, 72),
-      summary: briefText(item?.summary, 150),
-      source: briefText(item?.source, 80)
+      title: briefText(item?.title, 60),
+      summary: briefText(item?.summary, 120),
+      source: briefText(item?.source, 60)
     }));
   }
 
