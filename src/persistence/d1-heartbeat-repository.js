@@ -401,6 +401,14 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     async getNotification(notificationId) {
       return clone(await get('notification', text(notificationId, 'notificationId')));
     },
+    async getNotificationsByIds(ids) {
+      if (!Array.isArray(ids) || ids.length > 200) throw new TypeError('notification IDs must be an array of at most 200 items');
+      const unique = [...new Set(ids.map((id) => text(id, 'notificationId')))];
+      if (!unique.length) return [];
+      const placeholders = unique.map(() => '?').join(',');
+      return (await all(`SELECT payload_json FROM rusty_runtime_records
+        WHERE record_type='notification' AND record_id IN (${placeholders})`, ...unique)).map(parse).map(clone);
+    },
     async getNotificationScanCursor() {
       return clone(await get('notification_scan_cursor', 'singleton'));
     },
