@@ -30,7 +30,7 @@ const NOTIFICATION_QUALITY_FEEDBACK_RULES = Object.freeze({
   'draft-length-out-of-range': 'Keep the reply within the correct length limits.',
   'too-few-words': 'Write at least four complete words.',
   'line-break': 'Write a single clean paragraph without line breaks.',
-  'sentence-count-out-of-range': 'Write exactly one complete sentence.'
+  'sentence-count-out-of-range': 'Write exactly one complete sentence.',
   'too-many-words': 'Keep the reply to no more than 25 words.',
   'missing-terminal-punctuation': 'Finish with terminal punctuation.',
   'trailing-ellipsis': 'Finish the thought; do not end with an ellipsis.',
