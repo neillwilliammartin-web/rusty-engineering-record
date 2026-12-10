@@ -148,6 +148,7 @@ test('all retired failure patterns map into reusable learning guidance without s
   }));
   const guidance = lessons.map(record => buildVerificationLearningGuidance([record])).join('\\n');
   assert.match(guidance, /same or opposite direction/u);
+  assert.match(guidance, /scalar magnitude gains add and losses subtract/u);
   assert.match(guidance, /operation explicitly supported/u);
   assert.match(guidance, /complete operand phrases/u);
   assert.match(guidance, /conflicting operation words/u);
