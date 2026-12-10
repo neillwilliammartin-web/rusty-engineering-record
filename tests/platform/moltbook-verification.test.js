@@ -908,19 +908,19 @@ test('live OCR-noisy speed increases are solved from grounded evidence and indep
     {
       challengeText: 'A] Lo-bS tEr S^wImS[ aT tW/eN tY tHrEe Me^tE rS PeR/ SeCoNdS, AnD SpEeDs^ Up] By[ FiV/e MeTeRs PeR/ SeC oNd, WhAt Is ThE NeW VeLoCiTy?',
       operandA: 23, operandB: 5,
-      aE: 'tW/eN tY tHrEe Me^tE rS PeR/ SeCoNdS',
-      bE: 'FiV/e MeTeRs PeR/ SeC oNd',
-      opE: 'SpEeDs^ Up] By',
-      qE: 'NeW VeLoCiTy',
+      aE: 'twenty three meters per second',
+      bE: 'five meters per second',
+      opE: 'speeds up by',
+      qE: 'new velocity',
       answer: '28.00'
     },
     {
       challengeText: 'A] Lo.oBbSssTeErR ] S^wImS[ aT/ tWeNtY ThReE mE^tErS PeR/ SeCoNd, um] lo.b StErR ~ AnD/ AcCeLeRaTeS ] By/ sEvEn mE^tErS PeR/ SeCoNd | WhAt Is ThE/ nEw SpEeD?',
       operandA: 23, operandB: 7,
-      aE: 'tWeNtY ThReE mE^tErS PeR/ SeCoNd',
-      bE: 'sEvEn mE^tErS PeR/ SeCoNd',
-      opE: 'AcCeLeRaTeS ] By',
-      qE: 'nEw SpEeD',
+      aE: 'twenty three meters per second',
+      bE: 'seven meters per second',
+      opE: 'accelerates by',
+      qE: 'new speed',
       answer: '30.00'
     }
   ];
