@@ -37,10 +37,56 @@ export function isMoltbookVerificationRequired(response) {
     comment?.verification_required === true || comment?.verificationRequired === true ||
     pending || Boolean(extractMoltbookVerificationChallenge(response));
 }
+function readPartialJsonString(source, key) {
+  const marker = new RegExp('"' + key + '"\\s*:\\s*"', 'u');
+  const match = marker.exec(source);
+  if (!match) return null;
+  let value = '';
+  let escaped = false;
+  for (let index = match.index + match[0].length; index < source.length; index += 1) {
+    const character = source[index];
+    if (escaped) {
+      value += character === 'n' ? '\\n' : character === 'r' ? '\\r' : character === 't' ? '\\t' : character;
+      escaped = false;
+    } else if (character === '\\\\') {
+      escaped = true;
+    } else if (character === '"') {
+      return value;
+    } else {
+      value += character;
+    }
+  }
+  return value || null;
+}
+
+function parsePartialJsonObject(source) {
+  const number = key => {
+    const match = source.match(new RegExp('"' + key + '"\\s*:\\s*(-?(?:\\d+(?:\\.\\d+)?|\\.\\d+))', 'u'));
+    return match ? Number(match[1]) : null;
+  };
+  const result = {
+    operandA: number('operandA'),
+    operator: readPartialJsonString(source, 'operator'),
+    operandB: number('operandB'),
+    confidence: number('confidence'),
+    aE: readPartialJsonString(source, 'aE'),
+    bE: readPartialJsonString(source, 'bE'),
+    opE: readPartialJsonString(source, 'opE'),
+    qE: readPartialJsonString(source, 'qE')
+  };
+  if (!Number.isFinite(result.operandA) || !Number.isFinite(result.operandB) ||
+      !Number.isFinite(result.confidence) || !['+', '-', '*', '/'].includes(result.operator) ||
+      !result.aE || !result.bE || !result.opE) return null;
+  return result;
+}
+
 function parseJson(s) {
-  try { const v = JSON.parse(s); return obj(v); } catch {
-    const m = s.match(/\{[\s\S]*\}/u); if (!m) return null;
-    try { return obj(JSON.parse(m[0])); } catch { return null; }
+  try { const value = JSON.parse(s); return obj(value); } catch {
+    const match = s.match(/\\{[\\s\\S]*\\}/u);
+    if (match) {
+      try { return obj(JSON.parse(match[0])); } catch { /* Recover only the known, complete fields below. */ }
+    }
+    return parsePartialJsonObject(s);
   }
 }
 function normalizeEvidence(value) {
@@ -82,6 +128,62 @@ function parseGroundedOperandEvidence(value, expected, source) {
   return null;
 }
 
+const NUMBER_WORD_VALUES = new Map([
+  ...Object.entries(SMALL_NUMBER_WORDS),
+  ...Object.entries(TENS_NUMBER_WORDS)
+]);
+for (const [tensWord, tensValue] of Object.entries(TENS_NUMBER_WORDS)) {
+  for (const [unitWord, unitValue] of Object.entries(SMALL_NUMBER_WORDS)) {
+    if (unitValue > 0 && unitValue < 10) NUMBER_WORD_VALUES.set(tensWord + unitWord, tensValue + unitValue);
+  }
+}
+const NUMBER_WORDS_BY_PREFIX = new Map();
+for (const [word, value] of NUMBER_WORD_VALUES) {
+  const prefix = word[0];
+  if (!NUMBER_WORDS_BY_PREFIX.has(prefix)) NUMBER_WORDS_BY_PREFIX.set(prefix, []);
+  NUMBER_WORDS_BY_PREFIX.get(prefix).push([word, value]);
+}
+
+function editDistance(a, b) {
+  const row = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i += 1) {
+    let diagonal = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const above = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, diagonal + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diagonal = above;
+    }
+  }
+  return row[b.length];
+}
+
+function numberWordMatch(tokens, start) {
+  const matches = [];
+  let joined = '';
+  for (let size = 1; size <= 4 && start + size <= tokens.length; size += 1) {
+    joined += tokens[start + size - 1];
+    if (NUMBER_WORD_VALUES.has(joined)) {
+      matches.push({ value: NUMBER_WORD_VALUES.get(joined), size, distance: 0 });
+      continue;
+    }
+    if (joined.length < 4) continue;
+    const candidates = (NUMBER_WORDS_BY_PREFIX.get(joined[0]) || [])
+      .filter(([word]) => Math.abs(word.length - joined.length) <= 2);
+    for (const [word, value] of candidates) {
+      const distance = editDistance(joined, word);
+      const maximumDistance = size >= 3 || (size === 2 && joined.length >= 7) ? 2 : 1;
+      if (distance <= maximumDistance) matches.push({ value, size, distance });
+    }
+  }
+  if (!matches.length) return null;
+  const longest = Math.max(...matches.map(match => match.size));
+  const atLongest = matches.filter(match => match.size === longest);
+  const bestDistance = Math.min(...atLongest.map(match => match.distance));
+  const best = [...new Set(atLongest.filter(match => match.distance === bestDistance).map(match => match.value))];
+  return best.length === 1 ? { value: best[0], size: longest } : { ambiguous: true };
+}
+
 function parseLeadingNumberEvidence(value) {
   if (typeof value !== 'string') return null;
   const text = value.trim().toLocaleLowerCase('en-US').replace(/[–—−]/gu, '-');
@@ -98,19 +200,32 @@ function parseLeadingNumberEvidence(value) {
   let total = 0;
   let current = 0;
   let started = false;
-  for (; index < tokens.length; index += 1) {
+  let previousWasScale = false;
+  while (index < tokens.length) {
     const token = tokens[index];
-    if (token === 'and' && started) continue;
-    if (Object.hasOwn(SMALL_NUMBER_WORDS, token)) {
-      current += SMALL_NUMBER_WORDS[token]; started = true; continue;
+    if (token === 'and' && started) { index += 1; continue; }
+    const match = numberWordMatch(tokens, index);
+    if (match?.ambiguous) return null;
+    if (match) {
+      if (started && current > 0 && current < 20 && match.value < 20 && !previousWasScale && total === 0) return null;
+      current += match.value;
+      started = true;
+      previousWasScale = false;
+      index += match.size;
+      continue;
     }
-    if (Object.hasOwn(TENS_NUMBER_WORDS, token)) {
-      current += TENS_NUMBER_WORDS[token]; started = true; continue;
+    if (token === 'hundred' && started) {
+      current = (current || 1) * 100;
+      previousWasScale = true;
+      index += 1;
+      continue;
     }
-    if (token === 'hundred' && started) { current = (current || 1) * 100; continue; }
     if ((token === 'thousand' || token === 'million') && started) {
       total += (current || 1) * (token === 'thousand' ? 1_000 : 1_000_000);
-      current = 0; continue;
+      current = 0;
+      previousWasScale = true;
+      index += 1;
+      continue;
     }
     if (token === 'point' && started) {
       const digits = [];
@@ -123,7 +238,7 @@ function parseLeadingNumberEvidence(value) {
       if (!digits.length) return null;
       return sign * (total + current + Number('0.' + digits.join('')));
     }
-    break; // The first non-number word is the unit or the end of the number phrase.
+    break;
   }
   return started ? sign * (total + current) : null;
 }
@@ -183,10 +298,10 @@ function checkedSolution(value, challengeText) {
       (value.operator === '/' && operandB === 0)) return null;
   const source = normalizeEvidence(challengeText);
   const rawEvidence = {
-    operandA: value.aE ?? value.operandAEvidence,
-    operandB: value.bE ?? value.operandBEvidence,
-    operation: value.opE ?? value.operationEvidence,
-    question: value.qE ?? value.questionEvidence
+    operandA: cleanEvidenceText(value.aE ?? value.operandAEvidence, 100),
+    operandB: cleanEvidenceText(value.bE ?? value.operandBEvidence, 100),
+    operation: cleanEvidenceText(value.opE ?? value.operationEvidence, 100),
+    question: cleanEvidenceText(value.qE ?? value.questionEvidence, 140)
   };
   const evidence = {
     operandA: normalizeEvidence(rawEvidence.operandA),
@@ -197,20 +312,23 @@ function checkedSolution(value, challengeText) {
   if (evidence.operandA.length < 1 || evidence.operandB.length < 1 ||
       evidence.question.length < 3 || !source.includes(evidence.operandA) ||
       !source.includes(evidence.operandB) || !source.includes(evidence.question)) return null;
-  const rawOperationEvidence = value.opE ?? value.operationEvidence;
-  if (evidence.operation.length < 2) {
-    if (!['+', '-', '*', '/'].includes(rawOperationEvidence) || !String(challengeText).includes(rawOperationEvidence)) return null;
-  } else if (!source.includes(evidence.operation)) return null;
+  const rawOperationEvidence = rawEvidence.operation;
   const operationCues = {
     '+': /(?:plus|add|adds|added|adding|sum|total|altogether|inall|combined|together|increaseby|increasedby|samedirection)/u,
     '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
     '*': /(?:times|multipliedby|productof)/u,
     '/': /(?:dividedby|quotient|over)/u
   };
-  if (!operationCues[value.operator].test(evidence.operation) && !['+', '-', '*', '/'].includes(rawOperationEvidence)) return null;
   const detectedOperations = Object.entries(operationCues)
     .filter(([, pattern]) => pattern.test(source)).map(([operator]) => operator);
   if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return null;
+  const sourceCueSupportsOperator = detectedOperations.length === 1 && detectedOperations[0] === value.operator;
+  const symbolSupportsOperator = operatorSymbolBetweenEvidence(
+    challengeText, rawEvidence.operandA, rawEvidence.operandB, rawOperationEvidence
+  );
+  if (evidence.operation.length >= 2 && !source.includes(evidence.operation)) return null;
+  if (!operationCues[value.operator].test(evidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return null;
+  if (evidence.operation.length < 2 && !symbolSupportsOperator && !sourceCueSupportsOperator) return null;
   const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence);
   const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence);
   if (dimensionA && dimensionB && dimensionA !== dimensionB) return null;
@@ -219,8 +337,9 @@ function checkedSolution(value, challengeText) {
   const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(dimension);
   const explicitForceAddition = value.operator === '+' &&
     (/(?:totalforce|combinedforce|sumofforces)/u.test(source) || /(?:total|altogether|combined|sum)/u.test(evidence.operation + evidence.question));
-  const explicitForceReduction = value.operator === '-' && /(?:lose|loses|lost|losing|reducedby|decreasedby|removed)/u.test(evidence.operation) &&
-    /(?:remaining|left|reduced|decreased)/u.test(evidence.question);
+  const explicitForceReduction = value.operator === '-' &&
+    /(?:lose|loses|lost|losing|reducedby|decreasedby|removed)/u.test(evidence.operation + source) &&
+    /(?:remaining|left|reduced|decreased)/u.test(evidence.question + source);
   if (asksForce && !hasForceDirection && !explicitForceAddition && !explicitForceReduction) return null;
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return null;
   // If the model quotes only the final word of a compound number, recover the
@@ -243,6 +362,36 @@ function checkedSolution(value, challengeText) {
 
 function safeText(value, maxLength = 500) {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : null;
+}
+
+function cleanEvidenceText(value, maxLength = 140) {
+  if (typeof value !== 'string') return null;
+  return value.trim().replace(/\\\\(["'])/gu, '$1').replace(/^["']+/u, '').replace(/["']+$/u, '').trim().slice(0, maxLength);
+}
+
+function operatorSymbolBetweenEvidence(challengeText, operandAEvidence, operandBEvidence, symbol) {
+  if (!['+', '-', '*', '/'].includes(symbol)) return false;
+  const raw = String(challengeText ?? '');
+  let normalized = '';
+  const positions = [];
+  for (let index = 0; index < raw.length; index += 1) {
+    const character = raw[index].toLocaleLowerCase('en-US');
+    if (/[a-z0-9]/u.test(character)) {
+      normalized += character;
+      positions.push(index);
+    }
+  }
+  const a = normalizeEvidence(operandAEvidence);
+  const b = normalizeEvidence(operandBEvidence);
+  const aStart = normalized.indexOf(a);
+  const bStart = normalized.indexOf(b);
+  if (aStart < 0 || bStart < 0 || aStart === bStart) return false;
+  const earlierEnd = Math.min(aStart + a.length, bStart + b.length);
+  const laterStart = Math.max(aStart, bStart);
+  if (earlierEnd > laterStart) return false;
+  const rawStart = positions[earlierEnd - 1] + 1;
+  const rawEnd = positions[laterStart];
+  return raw.slice(rawStart, rawEnd).includes(symbol);
 }
 
 function summarizeSolverOutput(value, pass, challengeText) {
