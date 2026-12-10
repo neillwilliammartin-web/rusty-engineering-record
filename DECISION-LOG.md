@@ -359,3 +359,16 @@ The five live samples were all `stay-off` invocations with zero public writes. T
 
 
 **12:45 Cron follow-up:** live v58 recorded 14 ms while `stay-off` with `ran=false`, one step and zero public writes; isolated v86 recorded 8 ms. Updated six-sample means are 10.0 ms live and 9.17 ms isolated. The live idle path is therefore demonstrably above the 10 ms threshold on at least two invocations (11 and 14 ms); active live workload CPU is still unmeasured. The profiling endpoint still reports no recent executions for these short scheduled invocations.
+
+
+---
+
+## Decision 016 — Use exact-version raw CPU events; discard mixed-deployment aggregate (2026-12-10)
+
+A fresh 24-hour Cloudflare Workers Observability query was checked against raw events, exact service names and exact deployed version IDs.
+
+- Live v58: seven scheduled runs, 10/14/5/11/10/10/10 ms; mean 10.0 ms, median 10 ms, max 14 ms. All seven logged stay-off, ran=false, zero public writes.
+- Isolated v86: seven scheduled runs, 5/8/7/6/19/7/8 ms; mean 8.57 ms, median 7 ms, max 19 ms. This is fixture/test workload, not production-equivalent.
+- An earlier aggregate query mixed historical deployment versions and an earlier Cron expression, producing 100–500 ms values. Those aggregates are not valid summaries of the current deployed versions and are superseded by exact-version raw event data.
+
+**Decision:** Keep the CPU gate open. Do not claim current live active-workload compliance; no active live run has occurred while the off marker is in force. Investigate the isolated 19 ms run, collect additional exact-version samples, and measure the first natural live heartbeat after the scheduled stop expires. No live settings, D1 data, deployments or public actions changed.
