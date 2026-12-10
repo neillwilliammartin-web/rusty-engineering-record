@@ -267,7 +267,8 @@ test('imports sanitized coverage for every retired verification failure record',
     assert.ok(record.safeExpectedAction);
     assert.equal(Object.keys(record).some((key) => ['challengeText', 'verificationCode', 'submittedAnswer', 'answerKey', 'operands', 'contentId', 'expiresAt', 'rawPuzzle'].includes(key)), false);
   }
-  assert.equal(fixture.sanitisation.includes('No challenge text'), true);
+  assert.equal(fixture.sanitisation.includes('Challenge text'), true);
+  assert.match(fixture.sanitisation, /excluded/u);
   const coverage = {
     'require-clear-evidence': 'rejects evidence phrases that are not present in the actual puzzle',
     'operand-or-unit-selection-ambiguous': 'rejects mixed physical units when both quoted values are present',
