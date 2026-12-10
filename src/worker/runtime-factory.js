@@ -22,6 +22,28 @@ function requiredBinding(value, name) {
   return value.trim();
 }
 
+const NOTIFICATION_QUALITY_FEEDBACK_RULES = Object.freeze({
+  'generic-ai-or-cliche-language': 'Remove generic AI or cliché wording and use a specific original observation.',
+  'possible-secret-or-credential': 'Remove any possible secret or credential completely; never reproduce it.',
+  'repeated-opening': 'Choose a different opening from the recent drafts.',
+  'too-similar-to-recent-material': 'Use a genuinely new point and different wording.',
+  'draft-length-out-of-range': 'Keep the reply within the correct length limits.',
+  'too-few-words': 'Write at least four complete words.',
+  'too-many-words': 'Keep the reply to no more than 25 words.',
+  'missing-terminal-punctuation': 'Finish with terminal punctuation.',
+  'trailing-ellipsis': 'Finish the thought; do not end with an ellipsis.',
+  'dangling-punctuation': 'Complete the final phrase rather than leaving dangling punctuation.',
+  'not-one-sentence': 'Write exactly one complete sentence.',
+  'incomplete-final-word': 'Complete the final thought; do not end with a connecting word.'
+});
+
+export function buildNotificationQualityFeedbackRules(reasons) {
+  if (!Array.isArray(reasons)) return [];
+  return [...new Set(reasons)]
+    .map(reason => NOTIFICATION_QUALITY_FEEDBACK_RULES[reason] ?? null)
+    .filter(Boolean);
+}
+
 const AI_FREE_DAILY_LIMIT = 10_000;
 
 // These are the largest prompt sizes measured in the V1 full-day replay and route integration tests.
@@ -280,22 +302,7 @@ export function createRustyWorkerRuntime(env, {
           ...(input.writingBrief?.rules ?? []),
           'Use fresh research only when it fits the exact comment, otherwise ignore it.',
           'Use one suitable comedy technique and natural Cockney phrasing only when it fits.',
-          ...(Array.isArray(input.previousDraftFeedback?.diagnostics?.reasons)
-            ? input.previousDraftFeedback.diagnostics.reasons.map(reason => ({
-                'generic-ai-or-cliche-language': 'Remove generic AI or cliché wording and use a specific original observation.',
-                'possible-secret-or-credential': 'Remove any possible secret or credential completely; never reproduce it.',
-                'repeated-opening': 'Choose a different opening from the recent drafts.',
-                'too-similar-to-recent-material': 'Use a genuinely new point and different wording.',
-                'draft-length-out-of-range': 'Keep the reply within the correct length limits.',
-                'too-few-words': 'Write at least four complete words.',
-                'too-many-words': 'Keep the reply to no more than 25 words.',
-                'missing-terminal-punctuation': 'Finish with terminal punctuation.',
-                'trailing-ellipsis': 'Finish the thought; do not end with an ellipsis.',
-                'dangling-punctuation': 'Complete the final phrase rather than leaving dangling punctuation.',
-                'not-one-sentence': 'Write exactly one complete sentence.',
-                'incomplete-final-word': 'Complete the final thought; do not end with a connecting word.'
-              }[reason])).filter(value => typeof value === 'string')
-            : [])
+          ...buildNotificationQualityFeedbackRules(input.previousDraftFeedback?.diagnostics?.reasons)
         ]
       }
     });
