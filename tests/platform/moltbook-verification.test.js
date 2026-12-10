@@ -809,3 +809,24 @@ test('independent solver prompts receive verified precedents as positive learnin
   assert.match(prompts[0], /23,7/u);
   assert.doesNotMatch(prompts[0], /15\.00/u);
 });
+
+
+test('maximum supported challenge plus learned context stays inside the verification input reserve', async () => {
+  let prompt = '';
+  const solver = createWorkersAiChallengeSolver({
+    async run(_model, request) {
+      prompt = request.messages[0].content;
+      return { response: JSON.stringify(s) };
+    }
+  });
+  await solver('A'.repeat(2100), {
+    pass: 1,
+    previousFailures: [
+      { status: 'quarantined', reason: 'challenge-solution-failed-local-checks',
+        solverAttempts: [{ localCheckFailures: ['numeric-operand-evidence-mismatch', 'unit-evidence-mismatch'] }] },
+      { status: 'verified', challengeText: 'Twenty three metres then seven metres.',
+        verifiedInterpretation: { operandA: 23, operandB: 7, operator: '-', evidence: {} } }
+    ]
+  });
+  assert.ok(prompt.length <= 3500, 'learning plus puzzle text must fit the reserved input cap');
+});
