@@ -889,3 +889,16 @@ The passing offline suite includes two different kinds of replay evidence, neith
 - **CPU milliseconds were not returned by the Worker handler or the GitHub job logs.** The 5,703 ms value is wall time, not CPU time. The previously measured 104 ms CPU result remains the release blocker; no CPU reduction or compliance is claimed. Obtaining the matching Cloudflare per-invocation CPU-ms field still requires the previously declined protected observability access path; do not retry it without renewed owner approval.
 - This run exercised the scheduled-handler workload with the isolated test adapters and no external network. It is not a production/Cron event and does not replace representative natural Cron sampling.
 - Live Rusty, production D1/KV, production schedule, secrets and Moltbook activity remain untouched. PR #1 remains draft and unmerged.
+
+
+## Expanded isolated validation — 2026-12-10 21:20 UTC
+
+- Candidate head `3f5a7201c0c1e750b9fe702a0cfdb39f2c738a86` passed exact-head workflow [48649927314](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48649927314): **707 tests passed, 0 failed, 0 skipped**.
+- The workflow deployed isolated Worker version **123**, ID `562e6b5d-fcb6-4cc4-a300-6a46ad2558ff`, deployed 2026-12-10 21:19:17 UTC. The deployed settings check passed for isolated D1, isolated KV, zero-UUID test identity, public actions disabled, and outbound network blocked.
+- The on-demand scheduled handler ran a normal-mode heartbeat at `2026-12-10T22:15:00.000Z`: `ran=true`, status `completed`, one scheduled step, **zero public writes**, and zero errors. Step wall time was 5,684 ms; this is not CPU time and is not a Cron event.
+- Runtime self-test passed: candidate runtime created, D1 read and KV read passed, notification and research departments initialised, writing department generated and accepted a draft, AI usage was verified, public submit was blocked, and zero outbound fetches were made.
+- Network proof passed: three outbound attempts were blocked before the injected fetch implementation; zero injected fetch calls and zero errors.
+- Real isolated D1 persistence/recovery checks all passed: save, duplicate-save idempotency, list-once, update, deferred job retention, heartbeat lease acquire/block/release, completion persistence, single physical job record, and cleanup.
+- **Important scope:** these are isolated adapter tests. Profile/inbox/research network reads are intentionally blocked, so live Moltbook read behaviour and public posting/commenting have not been verified by this run.
+- **CPU remains an open release blocker.** The 5,684 ms scheduled-step figure is wall time, not CPU milliseconds. The prior active-path 104 ms CPU sample remains the only measured active Cron CPU evidence; no reduction or Free-plan compliance is claimed.
+- Live Moltbook Worker, production D1/KV, production schedules, secrets and public activity remain untouched. PR #1 remains draft and unmerged.
