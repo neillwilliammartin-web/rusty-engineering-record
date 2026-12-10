@@ -175,9 +175,14 @@ function hasArithmeticSeparator(rawSource, phraseEnd, followingOffset) {
   const rawNext = offsets[phraseEnd + followingOffset];
   if (!Number.isInteger(rawEnd) || !Number.isInteger(rawNext)) return false;
   const separator = String(rawSource).slice(rawEnd + 1, rawNext);
+  // A single OCR prefix character is allowed only when the number matcher
+  // explicitly found the number one character into the following token.
+  const compoundGap = followingOffset === 1
+    ? separator.replace(/^\s*[\p{P}\p{S}]*[a-z]/iu, '')
+    : separator;
   return /[+*/=×÷]/u.test(separator) ||
     (/-/u.test(separator) && /\s/u.test(separator)) ||
-    /[a-z0-9]/iu.test(separator) ||
+    /[a-z0-9]/iu.test(compoundGap) ||
     /\b(?:for|times?|multiplied\s*by|plus|minus|divided\s*by)\b/iu.test(separator);
 }
 
