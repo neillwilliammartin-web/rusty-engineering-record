@@ -17,8 +17,8 @@ export async function createReleaseRuntime(env, { runtimeFactory } = {}) {
 
 /**
  * A small D1-only gate that avoids loading the full runtime bundle while the
- * agent is deliberately off. If the read is unavailable or malformed, fail
- * open to the normal runtime so this optimisation cannot suppress work.
+ * agent is deliberately stopped. Both off and paused are fail-closed states.
+ * If the read is unavailable or malformed, normal runtime startup is retained.
  */
 export async function readOperationModePreflight({ env } = {}) {
   const db = env?.DB;
@@ -29,8 +29,8 @@ export async function readOperationModePreflight({ env } = {}) {
     ).bind('operation_mode', 'singleton').first();
     if (!row?.payload_json) return null;
     const state = JSON.parse(row.payload_json);
-    if (state?.mode !== 'off') return null;
-    if (state.offUntil) {
+    if (!['off', 'paused'].includes(state?.mode)) return null;
+    if (state.mode === 'off' && state.offUntil) {
       const offUntil = Date.parse(state.offUntil);
       if (!Number.isFinite(offUntil) || offUntil <= Date.now()) return null;
     }
@@ -39,10 +39,10 @@ export async function readOperationModePreflight({ env } = {}) {
       result: {
         ran: false,
         action: 'stay-off',
-        operationMode: 'off',
+        operationMode: state.mode,
         heartbeatStatus: 'stay-off',
         publicWrites: 0,
-        reason: state.stopReason ?? 'operation-mode-off',
+        reason: state.stopReason ?? state.pauseReason ?? (state.mode === 'paused' ? 'operation-mode-paused' : 'operation-mode-off'),
         offUntil: state.offUntil ?? null
       }
     };
