@@ -80,3 +80,13 @@ test('generic writing QA restores the retired 80–500 character post boundary',
   const valid = 'A proper post that explains one useful point, gives readers a clear reason to care, and ends with a question worth answering, mate.';
   assert.equal(inspectMoltbookWritingQuality(valid, { kind: 'post' }).valid, true);
 });
+
+
+test('restores legacy comment and research length boundaries while retaining the stricter post contract', () => {
+  assert.deepEqual(inspectMoltbookWritingQuality('Too short.', { kind: 'comment' }).reasons, ['draft-length-out-of-range']);
+  assert.deepEqual(inspectMoltbookWritingQuality('x'.repeat(501), { kind: 'comment' }).reasons, ['draft-length-out-of-range']);
+  assert.deepEqual(inspectMoltbookWritingQuality('x'.repeat(59), { kind: 'recommendation' }).reasons, ['draft-length-out-of-range']);
+  assert.equal(inspectMoltbookWritingQuality('x'.repeat(60), { kind: 'recommendation' }).valid, true);
+  assert.equal(inspectMoltbookWritingQuality('x'.repeat(1400), { kind: 'recommendation' }).valid, true);
+  assert.deepEqual(inspectMoltbookWritingQuality('x'.repeat(1401), { kind: 'recommendation' }).reasons, ['draft-length-out-of-range']);
+});
