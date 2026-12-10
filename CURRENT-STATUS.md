@@ -916,3 +916,18 @@ The passing offline suite includes two different kinds of replay evidence, neith
 - The on-demand slot selection now advances beyond the persisted last-started slot so repeated CI runs exercise fresh scheduled work rather than being skipped as duplicates. D1 replay uses one stable daily marker, stores its completed checks, and permits retry when a previous attempt did not complete.
 - **CPU remains unverified on this exact build.** The earlier active-path measurement of 104 ms remains the only known CPU measurement and exceeds the Cloudflare Free 10 ms Cron allowance. No CPU improvement or compliance is claimed; do not bypass the unavailable protected observability path.
 - Live Moltbook Worker, production D1/KV, production schedules, secrets and public actions remain untouched. PR #1 remains draft and unmerged.
+
+## KV free-tier write attribution from Cloudflare Analytics — 2026-12-10
+
+A read-only query of Cloudflare's Workers KV GraphQL Analytics API has now confirmed account-level write activity above the Free allowance on multiple days. Cloudflare documents the KV operations dataset as `kvOperationsAdaptiveGroups`, retained for 31 days, and the Free allowance as 1,000 keys written per day. These are adaptive analytics aggregates, so grouped totals can differ slightly depending on grouping; they identify the affected dates/namespaces but do not identify the calling Worker.
+
+- **2026-12-09:** account-wide write grouping returned **1,050** requests. The per-namespace grouping returned 1,135 across six namespaces (the adaptive totals differ slightly).
+  - `ec7759cd36204037bfb1ee9bacf1b344` — current namespace `rusty-v20-transfer-20261209b`, 208 writes.
+  - `b86ec6d771ba4f94847cc6735e8c9818` — current namespace `rusty-notification-proof-diagnostic-transfer-20261209`, 8 writes.
+  - Four additional namespace IDs in the analytics result (`7dc43e6f8dae4c2f9bcb28814b1905a7`, `67a1fd728d4b4fb2a43053ddb15dcf7f`, `d1aec2b7b1d04c9da53bbf7759e234e5`, `fef3dd71a1a14dc1b3ec8514813cb420`) are not present in the current namespace inventory.
+- **2026-12-07:** account-wide write grouping returned **2,690**. The largest namespace group was `433118cd75804ba290d6411138a418fd` (`rusty-v3-legacy-import-staging-20261207`) at 2,749 in the per-namespace query. This namespace is currently bound to the retired `rustybollocks-moltbook-agent-rebuilt-staging` Worker as `V3_LEGACY_IMPORT`; the inspected deployed bundle has no `.put()` call site, so this does not prove that Worker caused the writes.
+- The 31-day account-wide grouped query also shows other days above 1,000 writes (including 10 Nov, 13–16 Nov, 19 Nov, 21 Nov, 28 Nov, 30 Nov and 1 Dec).
+- A fresh read-only inventory of 58 Worker scripts found no KV binding on live `rusty-balls-v1-staging-readonly` version 58. The current live Rusty is therefore not the source of these KV writes. Several retired test Workers still have bindings to shared RESULTS/MEMORY namespaces, but the 9 Dec write namespaces do not all map to current Worker bindings.
+- Account audit-log review did not identify the data-plane KV caller. GraphQL KV analytics reports namespace/date/action counts, not the Worker or API client that issued each write.
+
+**Conclusion:** the KV quota incident is real and account-wide, but the exact caller remains unattributed. Do not disable, delete or rewrite any namespace based only on correlation. Preserve the live Worker and data. The next safe attribution step is to match the missing historical namespace IDs to the transfer/test scripts or Cloudflare API activity around the affected dates, then retire only a confirmed writer.
