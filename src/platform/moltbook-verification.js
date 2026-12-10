@@ -177,6 +177,7 @@ function hasArithmeticSeparator(rawSource, phraseEnd, followingOffset) {
   const separator = String(rawSource).slice(rawEnd + 1, rawNext);
   return /[+*/=×÷]/u.test(separator) ||
     (/-/u.test(separator) && /\s/u.test(separator)) ||
+    /[a-z0-9]/iu.test(separator) ||
     /\b(?:for|times?|multiplied\s*by|plus|minus|divided\s*by)\b/iu.test(separator);
 }
 
