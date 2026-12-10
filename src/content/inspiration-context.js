@@ -53,7 +53,7 @@ function getRecentHistory(history) {
       const left = Date.parse(a?.createdAt ?? '') || 0;
       const right = Date.parse(b?.createdAt ?? '') || 0;
       return left - right;
-    }).slice(-100);
+    }).slice(-40);
     cached = {
       recent,
       usedIds: new Set(recent.flatMap(item => item.inspirationIds ?? [])),
