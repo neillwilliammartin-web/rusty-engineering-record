@@ -51,6 +51,22 @@ test('D1 adapter saves and filters research with bound values', async () => {
   assert.equal(db.calls.every(call => !call.sql.includes('agent-candidate')), true);
 });
 
+test('research record reads are cached until a research record changes', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db, { clock: () => '2026-12-10T02:00:00Z' });
+  await repo.saveResearchRecord({ id: 'rss-one', kind: 'rss-item', lane: 'owner_factory', createdAt: '2026-12-10T01:00:00Z' });
+  const first = await repo.listResearchRecords({ kind: 'rss-item', limit: 500 });
+  const second = await repo.listResearchRecords({ kind: 'rss-item', limit: 2000 });
+  assert.equal(first.length, 1);
+  assert.equal(second.length, 1);
+  assert.equal(db.calls.filter(call => call.sql.startsWith('SELECT payload_json FROM rusty_research_records')).length, 1);
+
+  await repo.saveResearchRecord({ id: 'rss-two', kind: 'rss-item', lane: 'owner_factory', createdAt: '2026-12-10T01:30:00Z' });
+  const refreshed = await repo.listResearchRecords({ kind: 'rss-item', limit: 2000 });
+  assert.deepEqual(refreshed.map(record => record.id), ['rss-two', 'rss-one']);
+  assert.equal(db.calls.filter(call => call.sql.startsWith('SELECT payload_json FROM rusty_research_records')).length, 2);
+});
+
 test('D1 adapter stores schedules and prevents duplicate learning for one post', async () => {
   const repo = createD1ResearchRepository(fakeD1());
   await repo.setSchedule('rss', '2026-12-07T11:00:00Z');
