@@ -393,6 +393,21 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     async getNotification(notificationId) {
       return clone(await get('notification', text(notificationId, 'notificationId')));
     },
+    async getNotificationScanCursor() {
+      return clone(await get('notification_scan_cursor', 'singleton'));
+    },
+    async setNotificationScanCursor(postId) {
+      const id = text(postId, 'postId');
+      const timestamp = now();
+      const value = { postId: id, updatedAt: timestamp };
+      const existing = await get('notification_scan_cursor', 'singleton');
+      if (existing) {
+        await replace('notification_scan_cursor', 'singleton', value, { state: 'active', updatedAt: timestamp });
+      } else {
+        await insert('notification_scan_cursor', 'singleton', value, { state: 'active', createdAt: timestamp, updatedAt: timestamp });
+      }
+      return clone(value);
+    },
     async linkNotificationReplyJob(notificationId, replyJobId) {
       const id = text(notificationId, 'notificationId');
       const reply = text(replyJobId, 'replyJobId');
