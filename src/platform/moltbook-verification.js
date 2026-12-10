@@ -816,7 +816,6 @@ export function createMoltbookVerificationHandler({
         verificationRequired: true,
         verificationAttemptCount: verificationAttempts.length,
         verificationAttempts,
-        ...(answerSubmitted ? { verificationAnswerSubmitted: answerSubmitted } : {}),
         ...(platformFeedback ? { verificationFeedback: platformFeedback } : {}),
         learningRecordSaved
       };
@@ -841,8 +840,10 @@ export function createMoltbookVerificationHandler({
     if (typeof loadLearning === 'function') {
       try {
         const records = await loadLearning();
+        // Both verified successes and failures are useful learning evidence.
+        // The solver prompt receives only sanitised interpretations/diagnostics.
         previousFailures = Array.isArray(records)
-          ? records.filter(record => record && record.status !== 'verified').slice(0, 2) : [];
+          ? records.filter(record => record && typeof record === 'object').slice(0, 32) : [];
       } catch {
         previousFailures = [];
       }
