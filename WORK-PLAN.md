@@ -124,3 +124,19 @@ The earlier "source not supplied" blockers are stale relative to the later offli
 ## Wrangler config safety gate (2026-12-10)
 
 Before any deployment, reconcile all three candidate config files with the actual live Worker settings. In particular, the production config would change Cron from twice/hour to four/hour, while the observation config schedules every minute and still enables public actions. Do not deploy from the offline branch until Worker name, Cron cadence, live/test mode, public-action flag, D1/KV bindings and rollback target are verified. No deployment was run during this review.
+
+
+---
+
+## Urgent operational defect discovered and isolated fix prepared (2026-12-10)
+
+1. Live D1 shows the `aiVerificationChecks` bucket exhausted (662.766 used against a 540 limit), while the parent AI-neuron budget and other resource buckets remained available.
+2. The live operation-mode record was set to `off` until 2026-12-11 00:00 UTC. Later Cron invocations are firing but returning `stay-off`; live work has not continued since the 03:45 heartbeat.
+3. Deployed code treated exhaustion of any single resource bucket as a global allowance exhaustion and disabled the whole agent. This violates the failure-isolation requirement.
+4. Offline fix and regression test published to `rusty-source-clean-review` (source commit `6182aaaf79de739fc16b176dde18ddea13096522`; test commit `5688213331b9b59cf10bff5b57fe6b5e8690ccaa`). Full suite: 679/679 passed, zero failures.
+5. Deploy the fix to the isolated Worker only, then test: exhausted verification work remains blocked; unrelated departments continue; operation mode remains normal.
+6. Investigate why measured verification usage exceeded the 540 working limit by 122.766 despite the reservation system.
+7. Re-measure CPU on the corrected isolated version; do not promote while samples exceed the Free 10 ms limit.
+8. Do not modify live D1 mode, deploy to live, or resume public actions until the isolated proof and cutover approval are complete.
+
+See CURRENT-STATUS.md for the underlying D1 values and exact root cause.
