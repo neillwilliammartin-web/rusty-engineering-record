@@ -336,7 +336,16 @@ test('an incomplete notification reply gets one stricter retry after the one-hou
       retryAttempts.push(retryAttempt);
       draftCount += 1;
       return draftCount === 1
-        ? { text: 'That is unfinished', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'incomplete', usageVerified: true } }
+        ? {
+            text: 'That is unfinished',
+            aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'incomplete', usageVerified: true },
+            draftDiagnostics: {
+              valid: false, wordCount: 3, sentenceCount: 0, hasLineBreak: false,
+              hasTerminalPunctuation: false, endsWithEllipsis: false,
+              endsWithDanglingPunctuation: false, finalWord: 'unfinished',
+              reasons: ['too-few-words', 'missing-terminal-punctuation', 'not-one-sentence']
+            }
+          }
         : { text: 'Fair point, mate; show us the evidence and we can judge it properly.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'retry', usageVerified: true } };
     }
   });
@@ -349,6 +358,7 @@ test('an incomplete notification reply gets one stricter retry after the one-hou
   assert.equal(repository.jobs.get(jobId).reason, 'notification-draft-rejected-retryable');
   assert.equal(repository.jobs.get(jobId).payload.draftOutcome, 'transient-failure');
   assert.equal(repository.jobs.get(jobId).payload.draftFailureReason, 'reply-format-check-failed');
+  assert.deepEqual(repository.jobs.get(jobId).payload.draftFailureDiagnostics.reasons, ['too-few-words', 'missing-terminal-punctuation', 'not-one-sentence']);
   assert.equal(repository.jobs.get(jobId).payload.draftAttemptCount, 1);
   assert.equal(repository.jobs.get(jobId).nextAttemptAt, '2026-12-10T00:50:00.000Z');
 
