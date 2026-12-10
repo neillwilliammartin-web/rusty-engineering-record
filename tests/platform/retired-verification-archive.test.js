@@ -227,6 +227,6 @@ test('RVF-044: noisy centimetre-per-second units still ground the same-unit subt
     success: true,
     data: { verification: { ...baseVerification, challenge_text: record.challengeText } }
   });
-  assert.equal(result.status, 'verified');
+  assert.equal(result.status, 'verified', JSON.stringify(result));
   assert.equal(submitted.answer, '18.00');
 });
