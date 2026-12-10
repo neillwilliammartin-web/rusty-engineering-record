@@ -374,3 +374,14 @@ CI run [48624054574](https://github.com/neillwilliammartin-web/rusty-engineering
 The isolated `/network-self-test` endpoint is now GET-only and rate-limited to one invocation per 30 seconds per Worker isolate. Its test now verifies POST is rejected with 405 and an immediate repeated GET is rejected with 429, in addition to requiring the network guard to block real runtime-reader attempts. This limits accidental public diagnostic abuse; the endpoint exposes no credentials or source content.
 
 CI run [48624326288](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48624326288) passed: **697 tests, 0 failures**, production and isolated Wrangler dry-runs passed. This is source/test-only; current deployed isolated Worker remains v92 pending the guarded deployment of this endpoint hardening.
+
+
+### Isolated Worker v94 deployed with durable cross-isolate diagnostic rate limit — 2026-12-10 19:11 UTC
+
+The first GET-only, module-memory diagnostic limiter was not sufficient across Cloudflare isolates: a repeated live request reached a different isolate and returned 200. Corrected this before accepting the endpoint hardening: the limiter now uses one atomic D1 upsert in the isolated database, with a 30-second cutoff, and fails closed with 503 if D1 cannot enforce the limit. The unit test verifies the first GET succeeds, POST is rejected with 405, and an immediate repeat returns 429.
+
+CI run [48624816064](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48624816064) passed: **697 tests, 0 failures**, both Wrangler dry-runs passed. Guarded deployment run [48625002499](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48625002499) succeeded and deployed isolated Worker version **94**, ID `7ef61cd2-de05-4354-91f4-4343d5f635a0`. Cloudflare readback confirms the clean isolated D1, test-only KV, zero-UUID identity, public actions false, outbound network guard true, and Cron `15,45 * * * *`.
+
+Live v94 endpoint check: first GET returned `ok=true`, `networkGuardEnabled=true`, 3 blocked outbound attempts, 0 injected fetch calls, public actions disabled, community actions disabled, no unhandled errors. Immediate second GET returned HTTP **429** even though the requests could be routed to different isolates. D1 readback confirms the persistent `diagnostic_rate_limit/network-self-test` record was written at 19:11:30 UTC. The endpoint is now genuinely rate-limited across isolates.
+
+The isolated operation_mode remains deliberately set to normal for one controlled scheduled runtime invocation at 19:15 UTC. No live Worker or D1 changes.
