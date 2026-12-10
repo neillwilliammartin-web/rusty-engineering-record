@@ -90,7 +90,12 @@ function parseJson(s) {
   }
 }
 function normalizeEvidence(value) {
-  return typeof value === 'string' ? value.toLocaleLowerCase('en-US').replace(/(?<=[a-z])0(?=[a-z])/gu, 'o').replace(/(?<=[a-z])1(?=[a-z])/gu, 'i').replace(/[^a-z0-9]/gu, '').replace(/([a-z])\\1+/gu, '$1') : '';
+  return typeof value === 'string'
+    ? value.toLocaleLowerCase('en-US')
+      .replace(/(?<=[a-z])0(?=[a-z])/gu, 'o')
+      .replace(/(?<=[a-z])1(?=[a-z])/gu, 'i')
+      .replace(/[^a-z0-9]/gu, '')
+    : '';
 }
 
 function countOccurrences(source, phrase) {
@@ -528,7 +533,7 @@ const OPERATION_CUES = Object.freeze({
 
 function operationCueMatches(pattern, value) {
   const normalized = normalizeEvidence(value);
-  return pattern.test(normalized) || pattern.test(normalized.replace(/([a-z])\\1+/gu, '$1'));
+  return pattern.test(normalized) || pattern.test(collapseRepeatedLetters(normalized));
 }
 
 function deriveGroundedOperandEvidence(value, challengeText) {
