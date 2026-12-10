@@ -279,3 +279,12 @@ Validation after the change: **688/688 tests passed**, zero failures/skips; both
 - Production dry-run confirms the live D1/AI and public-actions=true configuration but did not deploy. Isolated dry-run confirms isolated D1/TEST_KV, zero-UUID identity and public-actions=false.
 - Manual isolated deployment workflow is restricted to `rusty-source-integrated-20261210` and requires `DEPLOY-ISOLATED`; it still needs the owner-created `CLOUDFLARE_API_TOKEN` secret.
 - Next: review PR #1, add the scoped Cloudflare token through GitHub Settings, then run and verify only the isolated deployment. Keep live Rusty untouched until CPU, full-day AI usage, integrated 24-hour and remaining evidence gates are closed.
+
+
+## Latest isolated scheduled-path validation — 2026-12-10
+
+The isolated entrypoint now exports a scheduled handler and invokes the D1-only operation-mode preflight before creating the isolated runtime. A regression test proves a future off marker returns stay-off with zero runtime steps and zero public writes. The isolated runtime continues to use fake AI, blocked outbound fetch, isolated D1/TEST_KV and public-actions=false.
+
+GitHub Actions run 48572339753 passed **689/689 tests** and both production and isolated Wrangler dry-runs. The isolated build now includes the scheduled path (733.62 KiB / 178.09 KiB gzip). Draft PR #1 is mergeable but intentionally unmerged.
+
+Next: owner adds scoped `CLOUDFLARE_API_TOKEN`, then manually deploys only the isolated config with `DEPLOY-ISOLATED`; verify deployed bindings, scheduled execution, and actual CPU telemetry. Do not deploy live Rusty yet.
