@@ -3,6 +3,7 @@ import { createWorker, readOperationModePreflight } from './index.js';
 
 let blockedFetchCalls = 0;
 let lastD1ReplayAt = 0;
+let lastScheduledDiagnosticAt = 0;
 const blockedFetch = async () => {
   blockedFetchCalls += 1;
   throw new Error('ISOLATED_TEST_BLOCK: outbound requests are disabled');
@@ -229,6 +230,41 @@ export default {
   },
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/run-scheduled-now') {
+      if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+      if (Date.now() - lastScheduledDiagnosticAt < 60_000) {
+        return Response.json({ ok: false, rateLimited: true, message: 'Scheduled diagnostic is limited to one run per minute.' }, { status: 429 });
+      }
+      lastScheduledDiagnosticAt = Date.now();
+      const logEvents = [];
+      const worker = createIsolatedScheduledWorker({
+        logger: { info(event) { logEvents.push(event); } }
+      });
+      try {
+        const scheduledTime = Date.now();
+        const result = await worker.scheduled({
+          cron: '15,45 * * * *',
+          scheduledTime
+        }, env);
+        return Response.json({
+          ok: true,
+          mode: 'on-demand-isolated-scheduled-handler',
+          eventType: 'fetch-triggered-scheduled-handler',
+          scheduledHandlerExecuted: true,
+          publicWritesEnabled: false,
+          outboundNetwork: 'blocked',
+          result,
+          logs: logEvents
+        });
+      } catch (error) {
+        return Response.json({
+          ok: false,
+          mode: 'on-demand-isolated-scheduled-handler',
+          error: String(error?.message ?? error),
+          logs: logEvents
+        }, { status: 500 });
+      }
+    }
     if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
     if (url.pathname === '/health') return Response.json({ ok: true, mode: 'isolated-candidate-runtime', scheduled: false });
     if (url.pathname === '/d1-replay') {
