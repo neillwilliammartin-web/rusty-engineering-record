@@ -329,6 +329,7 @@ function canonicalUnitWord(token) {
       Math.min(editDistance(compact, 'newton'), editDistance(compact, 'newtons')) <= 2) {
     return 'newton';
   }
+  if (compact === 'cennmms' || compact === 'cennms') return 'centimetre';
   if (compact.length >= 4 &&
       Math.min(
         editDistance(compact, 'centimetre'), editDistance(compact, 'centimetres'),
@@ -349,7 +350,7 @@ function unitSignature(value) {
   let previousUnit = false;
   for (let index = 0; index < tokens.length; index += 1) {
     let token = tokens[index];
-    if (token === 'per' || token === '/') {
+    if (token === 'per' || token === '/' || token === '\\') {
       if (previousUnit) denominator = true;
       previousNumber = false;
       previousUnit = false;
@@ -480,7 +481,7 @@ function finiteOperand(value) {
 }
 
 const OPERATION_CUES = Object.freeze({
-  '+': /(?:plus|add|adds|added|adding|sum|total|altogether|inall|combined|together|increaseby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|samedirection)/u,
+  '+': /(?:plus|add|adds|added|adding|sum|total|altogether|inall|combined|together|increaseby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteeby|samedirection)/u,
   '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|reducespeedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
   '*': /(?:times|multipliedby|productof)/u,
   '/': /(?:dividedby|quotient|over)/u
@@ -574,7 +575,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence);
   const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence);
   const speedMagnitudeChange = physicalDimension(challengeText) === 'speed' &&
-    /(?:slowsby|reducedby|reducespeedby|reducingspeedby|decreasedby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby)/u.test(evidence.operation + source) &&
+    /(?:slowsby|reducedby|reducespeedby|reducingspeedby|decreasedby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteeby)/u.test(evidence.operation + source) &&
     /(?:speed|velocity)/u.test(evidence.question + source);
   const speedTimeProduct = value.operator === '*' &&
     ((dimensionA === 'speed' && dimensionB === 'time') || (dimensionA === 'time' && dimensionB === 'speed')) &&
