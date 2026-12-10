@@ -653,43 +653,37 @@ function operatorSymbolBetweenEvidence(challengeText, operandAEvidence, operandB
 
 function summarizeSolverOutput(value, pass, challengeText) {
   const item = obj(value);
-  const operandA = item ? finiteOperand(item.operandA) : null;
-  const operandB = item ? finiteOperand(item.operandB) : null;
-  const operator = item && ['+', '-', '*', '/'].includes(item.operator) ? item.operator : null;
-  let candidateAnswer = null;
-  if (operandA !== null && operandB !== null && operator && !(operator === '/' && operandB === 0)) {
-    const answer = operator === '+' ? operandA + operandB
-      : operator === '-' ? operandA - operandB
-        : operator === '*' ? operandA * operandB : operandA / operandB;
-    if (Number.isFinite(answer)) candidateAnswer = answer.toFixed(2);
-  }
-  const rawResponse = safeText(item?._rawResponse ?? (typeof value === 'string' ? value : null), 1200);
   const localCheckFailures = [];
   const localCheck = checkedSolution(value, challengeText, localCheckFailures);
   return {
-    pass, operandA, operandB, operator,
+    pass,
+    operandA: item ? finiteOperand(item.operandA) : null,
+    operandB: item ? finiteOperand(item.operandB) : null,
+    operator: item && ['+', '-', '*', '/'].includes(item.operator) ? item.operator : null,
     confidence: Number.isFinite(item?.confidence) ? item.confidence : null,
-    candidateAnswer,
     acceptedByLocalChecks: Boolean(localCheck),
-    localCheckFailures,
+    localCheckFailures: [...new Set(localCheckFailures)],
     evidence: item ? {
       operandA: cleanEvidenceText(item.aE ?? item.operandAEvidence, 100),
       operandB: cleanEvidenceText(item.bE ?? item.operandBEvidence, 100),
       operation: cleanEvidenceText(item.opE ?? item.operationEvidence, 100),
       question: cleanEvidenceText(item.qE ?? item.questionEvidence, 140)
     } : null,
-    rawResponse,
     evidenceDerivedFromSource: item?._evidenceDerivedFromSource === true
   };
+}
+
+function sanitisedFeedbackText(value, limit) {
+  return safeText(value, limit)?.replace(/\b\d+(?:\.\d+)?\b/gu, '[number]') ?? null;
 }
 
 function summarizePlatformFeedback(body, statusCode) {
   const data = obj(body) ?? {};
   return {
     statusCode,
-    error: safeText(data.error ?? data.code, 320),
-    hint: safeText(data.hint, 480),
-    message: safeText(data.message, 320)
+    error: sanitisedFeedbackText(data.error ?? data.code, 160),
+    hint: sanitisedFeedbackText(data.hint, 240),
+    message: sanitisedFeedbackText(data.message, 160)
   };
 }
 
@@ -838,7 +832,7 @@ export function createMoltbookVerificationHandler({
           reason: result.reason ?? null,
           challengeText: challenge?.challengeText?.slice(0, 1200) ?? null,
           solverAttempts: verificationAttempts.map(sanitiseLearningAttempt),
-          ...(verifiedInterpretation ? { verifiedInterpretation } : {}),
+          ...(result.status === 'verified' && verifiedInterpretation ? { verifiedInterpretation } : {}),
           platformFeedback: platformFeedback ? {
             statusCode: platformFeedback.statusCode,
             error: platformFeedback.error,
