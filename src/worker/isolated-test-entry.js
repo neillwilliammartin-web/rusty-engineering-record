@@ -278,11 +278,19 @@ export default {
       });
       try {
         const now = new Date();
-        const scheduledSlot = new Date(now);
-        const minute = now.getUTCMinutes();
-        // Use the next official slot, not the last completed slot. This makes
-        // each on-demand replay execute one fresh heartbeat instead of merely
-        // proving that an already-completed slot is idempotently skipped.
+        const modeRow = await env.DB.prepare(
+          'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?'
+        ).bind('operation_mode', 'singleton').first();
+        let lastStartedAt = NaN;
+        try {
+          lastStartedAt = Date.parse(JSON.parse(modeRow?.payload_json ?? '{}').lastStartedSlot ?? '');
+        } catch { lastStartedAt = NaN; }
+        // Advance beyond both the real clock and the last diagnostic slot.
+        // Repeated CI runs therefore execute fresh heartbeats instead of
+        // idempotently replaying a slot already completed by an earlier run.
+        const baseTime = Math.max(now.getTime(), Number.isFinite(lastStartedAt) ? lastStartedAt + 1 : now.getTime());
+        const scheduledSlot = new Date(baseTime);
+        const minute = scheduledSlot.getUTCMinutes();
         if (minute < 15) {
           scheduledSlot.setUTCMinutes(15, 0, 0);
         } else if (minute < 45) {
