@@ -427,3 +427,12 @@ Continue engineering from the GitHub branch, resolve remaining source/config and
 The candidate Wrangler configs must both declare `15,45 * * * *`, matching the deployed live and isolated Workers' two-per-hour schedule. The production config's former `*/15 * * * *` would have scheduled four runs per hour and is corrected. The isolated config now explicitly declares the two-per-hour schedule while retaining isolated D1/TEST_KV and public actions disabled.
 
 A deployment-config regression test was added. The full suite passes **688/688**, and both Wrangler dry-run builds succeed. This is a source/config correction only: no Worker was deployed. The production config still uses live D1 and public actions true; do not use it for isolated tests or deploy without the production release gate.
+
+
+---
+
+## Decision 021 — Use GitHub Actions for future isolated deployments (2026-12-10)
+
+Use GitHub Actions, not Vercel, as the future deployment runner. A manual-only workflow is published on `rusty-cpu-preflight-20261210`; it is branch-restricted, requires `DEPLOY-ISOLATED`, runs tests and dry-run, and targets only the isolated Worker config. It cannot deploy live Rusty.
+
+The workflow requires the owner to add a scoped `CLOUDFLARE_API_TOKEN` GitHub Actions secret. No token was created or exposed and no workflow run/deployment occurred. Keep Vercel only as temporary recovery infrastructure until the GitHub/Cloudflare workflow is verified.
