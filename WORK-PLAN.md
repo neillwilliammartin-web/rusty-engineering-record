@@ -231,3 +231,19 @@ The project owner has confirmed that Rusty's current development and deployment 
 - Offline Vercel sandbox timed out. Latest snapshot `snap_h18q7tARW0rtSuhAoTihFTDlnMVy` exists, but restore is blocked by Vercel Hobby snapshot-storage quota (HTTP 402); stopped-session file reads return 410. No snapshot deletion or billing changes were made.
 - GitHub engineering record is documentation-only; it does not contain executable source. Do not claim source is editable or deployable until restored/supplied.
 - Next: restore source after owner resolves storage quota or reconnects actual source repo; reproduce per-resource exhaustion; fix only the scheduler gating; run full suite; test isolated; then obtain explicit deployment approval. Preserve live production in the meantime.
+
+
+---
+
+## Source recovery and hosting migration — 2026-12-10
+
+1. **Source recovery is complete.** Use the persistent-drive source tree, not the incomplete bundle-map reconstruction. Current source commit: `f858376`; 57 source files, 67 test files; clean working tree.
+2. **GitHub publication is complete for review.** Use branch [`rusty-cpu-preflight-20261210`](https://github.com/neillwilliammartin-web/rusty-engineering-record/tree/rusty-cpu-preflight-20261210), verified at `f85837601b12dba7974d06efb38a649e7a0c837c`. Do not merge or deploy it automatically.
+3. **Offline suite:** `npm test` = 687/687 passed, zero failures/skips. Re-run against the exact GitHub branch in CI before release.
+4. **Build gate:** production and isolated Wrangler dry-run builds succeeded. The production config still points at live D1 and enables public actions; reconcile its Cron cadence and verify every binding before any production deploy. The isolated config uses isolated D1/TEST_KV and public actions false.
+5. **Isolated validation:** deploy the candidate only to the isolated Worker after comparing its entrypoint and wrapper with the deployed isolated Worker. Prove the D1-only off-mode preflight, allowance-lane isolation, and actual CPU measurements. Keep public actions disabled.
+6. **Live validation:** do not manually reset the live off marker. After its scheduled expiry, observe the natural live heartbeat and collect active-workload CPU telemetry. Keep the 10 ms CPU gate open until representative version-filtered measurements show sustained headroom.
+7. Continue the remaining 24-hour integrated-runtime replay, full account-wide AI usage measurement, 45-record verification audit, public-action audit, and research/RSS/comedy/Cockney writing-route checks.
+8. **Move away from Vercel:** once GitHub branch integrity, CI, Cloudflare deployment and rollback have been verified, stop using Vercel for Rusty and retain only the GitHub + Cloudflare workflow.
+
+The earlier 647/669 result from the incomplete reconstruction is superseded; the authoritative complete source tree passed 687/687.
