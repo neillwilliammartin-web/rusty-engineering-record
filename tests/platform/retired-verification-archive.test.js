@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createMoltbookVerificationHandler } from '../../src/platform/moltbook-verification.js';
+import { buildVerificationLearningGuidance, createMoltbookVerificationHandler } from '../../src/platform/moltbook-verification.js';
 
 const fixture = JSON.parse(readFileSync(new URL('../fixtures/verification-retired-challenges.sanitized.json', import.meta.url), 'utf8'));
 const baseVerification = {
@@ -122,4 +122,35 @@ test('RVF-001: force total without direction remains held even when both operand
   assert.equal(result.reason, 'challenge-solution-failed-local-checks');
   assert.equal(submissions, 0);
   assert.ok(result.verificationAttempts.some(attempt => attempt.localCheckFailures.includes('force-direction-ambiguous')));
+});
+
+
+test('all retired failure patterns map into reusable learning guidance without stored answer keys', () => {
+  const localFailureByPattern = {
+    'force-total-direction-unknown': 'force-direction-ambiguous',
+    'ambiguous-total-only': 'operation-symbol-or-cue-not-grounded',
+    'too-few-unambiguous-operands': 'operand-or-question-evidence-not-grounded',
+    'operation-not-recognised': 'operation-evidence-not-recognised',
+    'preflight-conflicting-operation-wording': 'multiple-or-conflicting-operation-cues',
+    'Incorrect answer': null,
+    'diagnostic-not-recorded': null,
+    'verification-regression-failed': null
+  };
+  const lessons = fixture.records.map(record => ({
+    status: 'quarantined',
+    reason: record.diagnosticReason === 'Incorrect answer'
+      ? 'moltbook-rejected-verification'
+      : record.diagnosticReason === 'diagnostic-not-recorded' ? 'diagnostic-not-recorded'
+        : record.diagnosticReason === 'verification-regression-failed' ? 'verification-regression-failed'
+          : 'challenge-solution-failed-local-checks',
+    solverAttempts: localFailureByPattern[record.diagnosticReason]
+      ? [{ localCheckFailures: [localFailureByPattern[record.diagnosticReason]] }] : []
+  }));
+  const guidance = buildVerificationLearningGuidance(lessons);
+  assert.match(guidance, /same or opposite direction/u);
+  assert.match(guidance, /operation explicitly supported/u);
+  assert.match(guidance, /complete operand phrases/u);
+  assert.match(guidance, /conflicting operation words/u);
+  assert.match(guidance, /platform rejected a previously checked answer/u);
+  assert.doesNotMatch(guidance, /answer key|submitted answer|verification code/iu);
 });
