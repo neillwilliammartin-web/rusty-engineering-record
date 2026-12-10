@@ -7,6 +7,7 @@ on:
       - rusty-source-integrated-20261210
     paths:
       - src/**
+      - tests/**
       - migrations/**
       - package.json
       - package-lock.json
