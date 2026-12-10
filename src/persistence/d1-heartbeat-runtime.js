@@ -248,7 +248,15 @@ export function createD1HeartbeatRuntime({
       );
       const resourceSnapshot = async (at) => {
         const result = {};
+        let batched = null;
+        if (typeof repository.getBudgetSnapshots === 'function') {
+          try { batched = await repository.getBudgetSnapshots(at); } catch { batched = null; }
+        }
         for (const bucket of Object.keys(limits)) {
+          if (batched?.[bucket]) {
+            result[bucket] = batched[bucket];
+            continue;
+          }
           try { result[bucket] = await repository.getBudgetSnapshot(bucket, at); }
           catch { result[bucket] = { status: 'unknown', used: null, remaining: null }; }
         }
