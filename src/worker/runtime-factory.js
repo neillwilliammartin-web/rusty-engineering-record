@@ -232,7 +232,7 @@ export function createRustyWorkerRuntime(env, {
       cockneyVocabulary: creative.cockneyVocabulary.slice(0, limits.maxVocabulary ?? 3).map(item => ({ phrase: String(item.phrase ?? '').slice(0, 30), meaning: String(item.meaning ?? '').slice(0, 35), category: item.category ?? null })),
       ideaPromptPool: creative.ideaPromptPool.slice(0, limits.maxIdeaPromptPool ?? 1).map(item => ({ id: item.id, premise: String(item.premise ?? '').slice(0, 100), category: item.category ?? null })),
       recentHistory: history.filter(item => typeof item?.text === 'string' && item.text.trim())
-        .slice(-4).map(item => ({ text: item.text.slice(0, 220) }))
+        .slice(0, 4).map(item => ({ text: item.text.slice(0, 220) }))
     };
   };
 
