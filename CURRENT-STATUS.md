@@ -468,3 +468,8 @@ The recovered live set covers the Worker entrypoint, scheduled handler, runtime 
 Six selected source files on the GitHub candidate branch were compared with the corresponding live-v58 archived bundle sections. None are byte-identical. This is expected to include bundler transformation differences, so byte mismatch alone is not evidence of a functional mismatch; semantic comparisons must use the recovered code and known configuration values. The earlier source-to-source comparison still identifies 18 of 53 modules needing reconciliation in the offline candidate. Do not deploy the candidate based on byte hashes or test results alone.
 
 The live-v58 archive is the current production baseline evidence. The isolated-v86 archive remains a separate test artifact with its fixture-only entrypoint. Keep the two recovery trees distinct and do not deploy either archive file directly. No live Worker or D1 changes were made.
+
+
+### Archive inventory correction (2026-12-10)
+
+The two previously pending deployed modules `src/content/idea-bank.js` and `src/content/moltbook-comment-draft.js` were recovered successfully after retrying with smaller extraction chunks. The isolated v86 GitHub evidence archive is now **40 of 53 modules**, not 38. The README on `rusty-source-clean-review` has been corrected. The 13 remaining module sections still include several large runtime and content files, so this remains a partial archive, not a deployable build.
