@@ -478,3 +478,24 @@ A follow-on isolated deployment superseded v96. Current Cloudflare readback show
 D1 operation mode currently reads `observation`, interval 60 minutes, started 19:26:36 UTC, deadline midnight, next observation 19:45 UTC; no active logical heartbeat is recorded. This is not the paused state reported for v96 earlier, so the mode transition is explicitly recorded. The next observation tick is a controlled CPU measurement only: no public actions or outbound network are enabled. Inspect the exact v97 scheduled event and D1 report before deciding whether to continue observation or pause again.
 
 GitHub Actions run [48628984594](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48628984594), on branch commit `c58ef4a91e43859f2c051fb0c11aaa5e46ce31de`, passed **699 tests, 0 failures, 0 skipped**, plus both production and isolated Wrangler dry-runs. This is CI validation only, not deployment evidence. The active workload CPU gate remains open pending repeated v97 measurements.
+
+
+### Account-wide Workers KV analytics audit — 2026-12-10 19:33 UTC
+
+Cloudflare GraphQL `kvOperationsAdaptiveGroups` was queried account-wide for 2026-12-08 through 2026-12-10. It returned:
+- 2026-12-09: **1,135 writes**, 1,911 reads, 6 lists.
+- 2026-12-10 (through 19:33 UTC): 0 writes, 15 reads.
+This confirms the 1,000-write free-tier limit was exceeded on 2026-12-09 by 135 writes.
+
+The 1,135 writes grouped by namespace ID on 2026-12-09:
+- `7dc43e6f8dae4c2f9bcb28814b1905a7`: 406 writes; namespace ID no longer appears in the current namespace inventory.
+- `ec7759cd36204037bfb1ee9bacf1b344` (`rusty-v20-transfer-20261209b`): 208 writes.
+- `67a1fd728d4b4fb2a43053ddb15dcf7f`: 207 writes; not in current namespace inventory.
+- `fef3dd71a1a14dc1b3ec8514813cb420`: 156 writes; not in current namespace inventory.
+- `d1aec2b7b1d04c9da53bbf7759e234e5`: 150 writes; not in current namespace inventory.
+- `b86ec6d771ba4f94847cc6735e8c9818` (`rusty-notification-proof-diagnostic-transfer-20261209`): 8 writes.
+These totals reconcile exactly to 1,135. The `RustyBollocks Moltbook Memory` namespace currently listed under ID `0462df716f3047e3b2b25aab7b2aae52` had no writes in this date range (one list request); do not confuse it with the unlisted `7dc43e...` ID.
+
+Read-only inventory of all 52 currently named Rusty/RustyBollocks Workers found 15 with KV bindings. Every one has no Cron schedule except the isolated test Worker. The current live `rusty-balls-v1-staging-readonly` has **no KV binding**. The isolated Worker binds only `TEST_KV` (`f5d978...`), which recorded three reads and zero writes. The legacy archive importer `rustybollocks-moltbook-agent-rebuilt-staging` binds `V3_LEGACY_IMPORT` (`433118...`), has no Cron schedule, and its namespace did not appear in the 2026-12-09 analytics results. All other current Rusty KV-bound Workers in the inventory are retired/test runners with no Cron schedule.
+
+Conclusion: the historical quota breach is confirmed and its write volume is distributed across old transfer/diagnostic namespaces, several of which are no longer present. No currently scheduled production Rusty Worker has a KV binding, and the current isolated test uses KV read-only. This strongly supports containment of recurring Rusty KV writes, but the exact historical caller for each now-unlisted namespace cannot be proven from current bindings alone. Keep the historical incident source attribution qualified; continue account-wide daily KV analytics checks until the old namespaces remain at zero writes.
