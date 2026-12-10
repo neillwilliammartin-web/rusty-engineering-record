@@ -288,3 +288,12 @@ The isolated entrypoint now exports a scheduled handler and invokes the D1-only 
 GitHub Actions run 48572339753 passed **689/689 tests** and both production and isolated Wrangler dry-runs. The isolated build now includes the scheduled path (733.62 KiB / 178.09 KiB gzip). Draft PR #1 is mergeable but intentionally unmerged.
 
 Next: owner adds scoped `CLOUDFLARE_API_TOKEN`, then manually deploys only the isolated config with `DEPLOY-ISOLATED`; verify deployed bindings, scheduled execution, and actual CPU telemetry. Do not deploy live Rusty yet.
+
+
+## Latest isolated-entrypoint and CI work — 2026-12-10
+
+- Corrected the isolated entrypoint to export a scheduled handler wired to `createWorker` with the D1-only operation-mode preflight and isolated test runtime.
+- Added a regression test proving an unexpired off-mode marker returns before runtime creation: preflight true, zero steps, zero public writes, exact D1 SELECT.
+- Latest GitHub CI run 48572357202 passed **689/689** tests and both production and isolated Wrangler dry-runs. CI did not deploy.
+- Cloudflare read-only verification confirms neither Worker has a new deployment. Exact-version telemetry showed no scheduled events in the 13:30–14:55 UTC check window; live D1 remains at the 03:45 UTC allowance-exhausted heartbeat.
+- Next hard gate: add the owner-controlled `CLOUDFLARE_API_TOKEN` secret and manually dispatch the isolated-only workflow. Then verify deployed version, isolated bindings, public-actions=false, and actual CPU samples before proceeding.
