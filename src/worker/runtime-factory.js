@@ -55,7 +55,7 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 3_444, maxOutputTokens: 120 },
   { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: DEFAULT_WRITING_MODEL, calls: 2, maxInputChars: 3_480, maxOutputTokens: 120 },
   { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 15, maxInputChars: 1_880, maxOutputTokens: 120 },
-  { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 6, maxInputChars: 3_500, maxOutputTokens: 192 }
+  { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 6, maxInputChars: 4_000, maxOutputTokens: 192 }
 ]);
 
 function calculateAiDailyBudget() {
