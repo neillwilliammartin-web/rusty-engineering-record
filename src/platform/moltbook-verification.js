@@ -276,7 +276,7 @@ function unitSignature(value) {
   let denominator = false;
   for (let index = 0; index < tokens.length; index += 1) {
     let token = tokens[index];
-    if (token === 'per' || token === '/') { denominator = true; continue; }
+    if ((token === 'per' || token === '/') && units.length > 0) { denominator = true; continue; }
     if (index + 1 < tokens.length && Object.hasOwn(UNIT_WORDS, token + tokens[index + 1])) {
       token += tokens[index + 1];
       index += 1;
@@ -306,15 +306,14 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
   if (start < 0) return '';
   const rawEnd = positions[start + phrase.length - 1] + 1;
   const tokens = raw.slice(rawEnd, rawEnd + 80).toLocaleLowerCase('en-US').match(/[a-z]+|\/|\\/gu) ?? [];
-  let denominator = false;
   for (let index = 0; index < tokens.length; index += 1) {
     let token = tokens[index];
-    if (token === 'per' || token === '/') { denominator = true; continue; }
+    if (token === 'per' || token === '/') continue;
     if (index + 1 < tokens.length && Object.hasOwn(UNIT_WORDS, token + tokens[index + 1])) {
       token += tokens[index + 1];
       index += 1;
     }
-    if (Object.hasOwn(UNIT_WORDS, token)) return (denominator ? '/' : '*') + UNIT_WORDS[token];
+    if (Object.hasOwn(UNIT_WORDS, token)) return '*' + UNIT_WORDS[token];
   }
   return '';
 }
