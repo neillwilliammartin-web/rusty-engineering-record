@@ -782,16 +782,14 @@ export function buildVerificationLearningGuidance(records = []) {
   }
   const verified = source.filter(record => record?.status === 'verified' && record.verifiedInterpretation &&
     typeof record.challengeText === 'string').slice(0, 1);
-  const positive = verified.map((record, index) => {
+  const positive = verified.map(record => {
     const example = record.verifiedInterpretation;
-    return 'Verified precedent: challenge=' +
-      JSON.stringify(safeText(record.challengeText, 90)) +
-      '; accepted operands=' + JSON.stringify([example.operandA, example.operandB]) +
-      '; operation=' + JSON.stringify(example.operator) +
-      '. Moltbook accepted this after independent checks; re-derive the current puzzle independently.';
+    return 'Verified precedent: ' + JSON.stringify(safeText(record.challengeText, 65)) +
+      '; operands=' + JSON.stringify([example.operandA, example.operandB]) +
+      '; operation=' + JSON.stringify(example.operator) + '. Re-derive independently.';
   });
-  return [...positive, ...failed.map((lesson, index) => 'Learning from failed attempt ' + (index + 1) + ': ' + lesson)]
-    .join('\n').slice(0, 420);
+  return [...failed.map((lesson, index) => 'Learning from failed attempt ' + (index + 1) + ': ' + lesson), ...positive]
+    .join('\n').slice(0, 500);
 }
 
 function sanitiseLearningAttempt(item) {
