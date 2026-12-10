@@ -407,7 +407,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (!unique.length) return [];
       const placeholders = unique.map(() => '?').join(',');
       return (await all(`SELECT payload_json FROM rusty_runtime_records
-        WHERE record_type='notification' AND record_id IN (${placeholders})`, ...unique)).map(parse).map(clone);
+        WHERE record_type='notification' AND record_id IN (${placeholders})`, ...unique)).map((row) => clone(parse(row)));
     },
     async getNotificationScanCursor() {
       return clone(await get('notification_scan_cursor', 'singleton'));
