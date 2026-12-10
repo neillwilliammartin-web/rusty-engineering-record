@@ -444,3 +444,28 @@ Cloudflare's current limits documentation says Workers Free Cron CPU is 10 ms pe
 Using `workersInvocationsScheduled` for the known live script `rusty-balls-v1-staging-readonly`, filtering its current `15,45 * * * *` Cron and excluding the pre-v58 deployment samples (only invocations from 10:15 UTC onward), the last 19 samples were:
 10.975, 10.551, 10.353, 11.646, 5.692, 14.474, 10.085, 8.233, 6.288, 8.618, 5.671, 12.642, 9.972, 11.316, 6.979, 14.866, 7.260, 14.115, 8.334 ms.
 Stats: **19 samples; mean 9.898 ms; median 10.085 ms; maximum 14.866 ms; 10/19 above the 10 ms Workers Free Cron CPU limit**. All 19 were reported status success, consistent with Cloudflare's documented tolerance for infrequent overruns. This is repeated, not infrequent, over-limit CPU and remains a production blocker. The live Worker is not changed. Cloudflare source: https://developers.cloudflare.com/workers/platform/limits/.
+
+
+### Isolated v97 network guard and self-test verified; CPU test queued — 2026-12-10 19:31 UTC
+
+A sign-in-free guarded GitHub Actions push fallback deployed only the isolated Worker. Latest isolated Worker is **v97**, version ID `4c9a95d7-446e-4a7a-a047-f21b92208fd5`, deployment ID `1e41a9f2-fcd2-4714-a397-29edffeba867`. It uses the clean isolated D1 UUID `beef045c-1d5a-416d-b76b-0468a1065167`, TEST_KV, zero UUID identity, `RUSTY_ISOLATED_NO_NETWORK=true`, and `RUSTY_PUBLIC_ACTIONS_ENABLED=false`. Cron was restored to `15,45 * * * *`. The D1 operation mode is in a controlled observation window with the next step scheduled for 19:45 UTC; there is no active heartbeat at present.
+
+Live endpoint checks on the same script ETag returned:
+- `/network-self-test`: `ok=true`, public writes false, community actions disabled, network guard enabled, **6 outbound attempts blocked before injected fetch**, injected fetch calls 0, errors 0.
+- `/self-test`: `ok=true`, D1 repository read true, operation mode paused at the time of that check, isolated KV read true, public writes false, community actions unavailable, notifications/research/writing departments ready, writing test accepted with provider usage verified, public submit blocked, external fetch attempts 0, heartbeat not executed.
+
+The v97 code ETag matches v96, so the second guarded deployment did not change the runtime source. This confirms the isolated safety envelope on the currently deployed version. It does not prove live Moltbook access or live department behaviour.
+
+### Retired verification archive mapping audit — 2026-12-10 19:31 UTC
+
+A per-case comparison of the 45 sanitized source diagnostics against the derived failure-pattern index found the index had case labels misaligned: 36 of 45 entries had a mismatched diagnostic pattern and/or failure category. The derived `verification-retired-failure-patterns.sanitized.json` has been rebuilt from the source archive's per-case diagnostic labels. The source challenge archive itself was not changed. A new cross-fixture regression now checks all 45 case IDs, categories and diagnostic-pattern mappings, while retaining the individual no-submit tests for every retired case. Every retired case still expects `hold-no-submit`; this archive does not claim the original challenge answers have been solved.
+
+Latest source CI run [48628967399](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48628967399) passed:
+- **699 tests passed, 0 failed, 0 skipped**.
+- Production Wrangler dry-run passed.
+- Isolated Wrangler dry-run passed against `rusty-isolated-clean-test-20261210`.
+- No deployment was performed by this source CI run.
+
+### CPU status
+
+The prior v95 active heartbeat recorded 92 ms CPU. That version used the older scheduled test adapter, which exercised blocked profile/inbox/research adapters and was not a representative active-workload measurement. v97 now uses deterministic local profile, notification and research adapters for the scheduled isolated harness. A controlled observation step is queued for 19:45 UTC with a due test-only post job in D1; public actions and outbound network remain disabled. Capture the exact v97 CPU sample and D1 outcome, then return operation mode to paused. The 10 ms CPU gate remains **unproven** until that sample is measured. Live Rusty remains untouched.
