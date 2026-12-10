@@ -336,9 +336,11 @@ export function createRustyWorkerRuntime(env, {
         rules: (input.writingBrief?.rules ?? []).slice(0, 5)
       }
     });
-    // Preserve structured rejection reasons for the notification synchronizer.
-    // Returning null here hid incomplete/overlong model output as "AI proof missing".
-    if (!drafted || drafted.accepted !== true) return drafted;
+    // Persist sanitised QA lessons so later notification and ordinary writing routes improve too.
+    if (!drafted || drafted.accepted !== true) {
+      await recordWritingDraftFeedback(input, drafted, 'comment', 'notification-reply');
+      return drafted;
+    }
     return {
       ...drafted,
       creativeContext: {
