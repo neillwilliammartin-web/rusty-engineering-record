@@ -744,10 +744,10 @@ export function buildVerificationLearningGuidance(records = []) {
               ? 'Expired challenges cannot be reused. Solve only the current fresh challenge and check its expiry immediately before submission.'
               : 'A previous challenge was held because its interpretation was not proven. Use the current source text and local evidence checks; never guess.';
     failed.push(guidance);
-    if (failed.length >= 6) break;
+    if (failed.length >= 4) break;
   }
   const verified = source.filter(record => record?.status === 'verified' && record.verifiedInterpretation &&
-    typeof record.challengeText === 'string').slice(0, 2);
+    typeof record.challengeText === 'string').slice(0, 1);
   const positive = verified.map((record, index) => {
     const example = record.verifiedInterpretation;
     return 'Verified precedent ' + (index + 1) + ': challenge=' +
@@ -758,7 +758,7 @@ export function buildVerificationLearningGuidance(records = []) {
       '. Use this only as a parsing example; solve the current challenge independently.';
   });
   return [...failed.map((lesson, index) => 'Learning from failed attempt ' + (index + 1) + ': ' + lesson), ...positive]
-    .join('\n').slice(0, 1500);
+    .join('\n').slice(0, 500);
 }
 
 function sanitiseLearningAttempt(item) {
