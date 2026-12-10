@@ -779,7 +779,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
     const r = await ai.run(model, {
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
-      max_tokens: 512,
+      max_tokens: 192,
       reasoning_effort: 'low',
       chat_template_kwargs: { enable_thinking: false }
     });
