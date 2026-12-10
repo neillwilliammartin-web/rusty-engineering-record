@@ -190,3 +190,16 @@ A local Wrangler dry run of `wrangler.production-live.jsonc` succeeded (631.95 K
 
 
 **12:45 UTC CPU follow-up:** live v58's sixth Cron measured 14 ms while `stay-off`, with no work or public writes. The six-sample live average is 10.0 ms, max 14 ms. Isolated v86's sixth sample was 8 ms; six-sample average 9.17 ms, max 19 ms. Prioritise validating the D1-only off-mode preflight in isolation; do not deploy to live yet.
+
+
+## Tooling correction — Cloudflare + GitHub only (2026-12-10)
+
+The project owner has confirmed that Rusty's current development and deployment workflow is **Cloudflare and GitHub**. Vercel is no longer in use for this project. The previous persistent Vercel sandbox has stopped, so any work plan that depends on re-establishing that sandbox is superseded.
+
+1. Use Cloudflare APIs/Workers Observability for deployed Worker versions, bindings, schedules, D1 state, and CPU telemetry. Keep all production inspection read-only unless an explicitly approved change is being made.
+2. Use GitHub as the source/evidence repository. Publish recovered deployed source artifacts and provenance records there; keep candidate source changes on a review branch.
+3. The exact isolated v86 diagnostic entrypoint was archived at `recovered/isolated-v86/isolated-test-entry.bundle.js` on `rusty-source-clean-review` (commit `5ca0a028f308a0d79adcfc7ef865e9269138e228`). The archive is a recovered deployed module, not a complete reproducible source tree.
+4. Selected deployed v86 modules remain materially different from the GitHub candidate branch. Recover/reconcile the remaining modules and build configuration before any isolated deployment.
+5. Do not change the live Worker, live D1, KV namespaces, public-action setting, or Cron schedule during source recovery. Any deployment must first target the isolated Worker with isolated D1/KV, public actions disabled, fixture-only network, and the deployed two/hour Cron cadence.
+
+**Current gate:** Cloudflare bundle recovery and GitHub source reconciliation; no Vercel dependency; no deployment.
