@@ -160,8 +160,8 @@ test('RVF-012: an explicit speed increase inherits the one unambiguous speed uni
   const record = fixture.records.find(item => item.caseId === 'RVF-012');
   const solution = {
     operandA: 3.5, operator: '+', operandB: 2.2, confidence: 1,
-    aE: 'three point five meters per second', bE: 'two point two',
-    opE: 'boosts velawcitee by', qE: 'new speed'
+    aE: 'three point five meetters per second', bE: 'two point two',
+    opE: 'booosts velawcitee by', qE: 'new speed'
   };
   let submitted;
   const handler = createMoltbookVerificationHandler({
