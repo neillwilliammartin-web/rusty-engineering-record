@@ -115,3 +115,8 @@ Version-filtered trace comparison across the four current Cron runs per Worker s
 - Isolated version 86: three invocations had two D1 spans and CPU of 8, 7 and 6 ms. The 19 ms outlier had seven D1 spans: an `INSERT ... ON CONFLICT DO NOTHING`, an `UPDATE` to the operation-mode record, and five `SELECT` operations. Total measured D1 SQL execution time for that trace was approximately 3.08 ms.
 
 This shows the outlier coincided with additional D1/runtime operations, but SQL execution time itself does not account for the 19 ms CPU. It is a lead for the next investigation, not a proven root cause. The telemetry contains only root invocation and D1 spans for these runs; it does not yet expose scheduler-step CPU breakdowns.
+
+
+## Isolated Cron workload caveat (2026-12-10)
+
+The isolated Worker version 86 `scheduled()` entry point does not execute the live production runtime with real Moltbook/AI network behaviour. Its deployed code constructs `testRuntime()` with a fixture-only fetch adapter, deterministic clock, disabled notification draft replies, public actions disabled, `maxStepsPerCron: 2`, and no-op sleep. Therefore its Cron CPU readings measure the isolated test harness and D1 test-state work, not an apples-to-apples production workload comparison with live Rusty. This is intentional for safety, but it limits what can be concluded from the 8/7/19/6 ms sample. The candidate's HTTP diagnostic routes also use fixture-only network behaviour. Any future candidate comparison must label the workload mode explicitly.
