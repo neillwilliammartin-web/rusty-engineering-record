@@ -58,3 +58,33 @@ test('isolated scheduled runtime uses an empty offline inbox and never reaches e
   assert.equal(heartbeatState.lastRun.status, 'completed');
   assert.doesNotMatch(JSON.stringify(heartbeatState), /notification-inbox-unavailable/u);
 });
+
+
+test('on-demand isolated scheduled endpoint executes the real bounded scheduled handler without public writes', async () => {
+  const env = {
+    DB: createD1(),
+    TEST_KV: { async get() { return null; } },
+    RUSTY_ISOLATED_NO_NETWORK: 'true',
+    RUSTY_TEST_NOW: '2026-12-10T19:15:00.000Z'
+  };
+  const url = 'https://isolated.test/run-scheduled-now';
+  const getRejected = await isolatedWorker.fetch(new Request(url), env);
+  assert.equal(getRejected.status, 405);
+  const response = await isolatedWorker.fetch(new Request(url, { method: 'POST' }), env);
+  const result = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(result.ok, true);
+  assert.equal(result.mode, 'on-demand-isolated-scheduled-handler');
+  assert.equal(result.eventType, 'fetch-triggered-scheduled-handler');
+  assert.equal(result.scheduledHandlerExecuted, true);
+  assert.equal(result.publicWritesEnabled, false);
+  assert.equal(result.outboundNetwork, 'blocked');
+  assert.equal(result.result.operationMode, 'normal');
+  assert.equal(result.result.stepBatch.stepCount, 1);
+  assert.equal(result.logs.length, 1);
+  assert.equal(result.logs[0].event, 'rusty-worker-step-batch-finished');
+  assert.ok(result.logs[0].phaseTimings.some(item => item.phase === 'scheduled-step-0'));
+  const rateLimited = await isolatedWorker.fetch(new Request(url, { method: 'POST' }), env);
+  assert.equal(rateLimited.status, 429);
+});
