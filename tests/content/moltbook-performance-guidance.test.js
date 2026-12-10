@@ -57,9 +57,10 @@ test('notification repair brief uses the exact prior QA findings without retaini
     retryAttempt: 1,
     notification: { content: 'What is the evidence?' },
     previousDraftFeedback: {
-      failureReason: 'reply-format-check-failed',
+      failureReason: 'writing-quality-rejected',
       diagnostics: {
-        reasons: ['too-many-words', 'missing-terminal-punctuation', 'not-one-sentence', 'unknown-private-detail'],
+        reasons: ['too-many-words', 'missing-terminal-punctuation', 'not-one-sentence',
+          'generic-ai-or-cliche-language', 'repeated-opening', 'unknown-private-detail'],
         wordCount: 38
       },
       rejectedDraft
@@ -69,6 +70,8 @@ test('notification repair brief uses the exact prior QA findings without retaini
   assert.match(received.writingBrief.instruction, /previous reply exceeded the word limit/u);
   assert.match(received.writingBrief.instruction, /did not end with punctuation/u);
   assert.match(received.writingBrief.instruction, /not exactly one sentence/u);
+  assert.match(received.writingBrief.instruction, /Remove generic AI or cliché wording/u);
+  assert.match(received.writingBrief.instruction, /Choose a different opening/u);
   assert.doesNotMatch(received.writingBrief.instruction, /unknown-private-detail|original rejected draft/u);
   assert.doesNotMatch(JSON.stringify(received.writingBrief), /original rejected draft/u);
 });
