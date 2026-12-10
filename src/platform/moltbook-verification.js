@@ -336,14 +336,15 @@ function finiteOperand(value) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-function checkedSolution(value, challengeText) {
-  if (!obj(value)) return null;
+function checkedSolution(value, challengeText, diagnostics = null) {
+  const fail = reason => { if (Array.isArray(diagnostics)) diagnostics.push(reason); return null; };
+  if (!obj(value)) return fail('solver-output-not-object');
   const operandA = finiteOperand(value.operandA);
   const operandB = finiteOperand(value.operandB);
   if (operandA === null || operandB === null ||
       !['+', '-', '*', '/'].includes(value.operator) || !Number.isFinite(value.confidence) ||
       value.confidence < 0.99 || value.confidence > 1 ||
-      (value.operator === '/' && operandB === 0)) return null;
+      (value.operator === '/' && operandB === 0)) return fail('invalid-operands-operator-or-confidence');
   const source = normalizeEvidence(challengeText);
   const rawEvidence = {
     operandA: cleanEvidenceText(value.aE ?? value.operandAEvidence, 100),
@@ -359,7 +360,7 @@ function checkedSolution(value, challengeText) {
   };
   if (evidence.operandA.length < 1 || evidence.operandB.length < 1 ||
       evidence.question.length < 3 || !source.includes(evidence.operandA) ||
-      !source.includes(evidence.operandB) || !source.includes(evidence.question)) return null;
+      !source.includes(evidence.operandB) || !source.includes(evidence.question)) return fail('operand-or-question-evidence-not-grounded');
   const rawOperationEvidence = rawEvidence.operation;
   const operationCues = {
     '+': /(?:plus|add|adds|added|adding|sum|total|altogether|inall|combined|together|increaseby|increasedby|samedirection)/u,
@@ -369,17 +370,17 @@ function checkedSolution(value, challengeText) {
   };
   const detectedOperations = Object.entries(operationCues)
     .filter(([, pattern]) => pattern.test(source)).map(([operator]) => operator);
-  if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return null;
+  if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return fail('multiple-or-conflicting-operation-cues');
   const sourceCueSupportsOperator = detectedOperations.length === 1 && detectedOperations[0] === value.operator;
   const symbolSupportsOperator = operatorSymbolBetweenEvidence(
     challengeText, rawEvidence.operandA, rawEvidence.operandB, rawOperationEvidence
   );
-  if (evidence.operation.length >= 2 && !source.includes(evidence.operation)) return null;
-  if (!operationCues[value.operator].test(evidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return null;
-  if (evidence.operation.length < 2 && !symbolSupportsOperator && !sourceCueSupportsOperator) return null;
+  if (evidence.operation.length >= 2 && !source.includes(evidence.operation)) return fail('operation-evidence-not-grounded');
+  if (!operationCues[value.operator].test(evidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-evidence-not-recognised');
+  if (evidence.operation.length < 2 && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-symbol-or-cue-not-grounded');
   const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence);
   const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence);
-  if (dimensionA && dimensionB && dimensionA !== dimensionB) return null;
+  if (dimensionA && dimensionB && dimensionA !== dimensionB) return fail('operand-dimensions-conflict');
   const dimension = source;
   const asksForce = /(?:force|newtons?)/u.test(dimension);
   const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(dimension);
@@ -388,24 +389,24 @@ function checkedSolution(value, challengeText) {
   const explicitForceReduction = value.operator === '-' &&
     /(?:lose|loses|lost|losing|reducedby|decreasedby|removed)/u.test(evidence.operation + source) &&
     /(?:remaining|left|reduced|decreased)/u.test(evidence.question + source);
-  if (asksForce && !hasForceDirection && !explicitForceAddition && !explicitForceReduction) return null;
-  if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return null;
+  if (asksForce && !hasForceDirection && !explicitForceAddition && !explicitForceReduction) return fail('force-direction-ambiguous');
+  if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
   // If the model quotes only the final word of a compound number, recover the
   // missing tens word only when it is immediately adjacent in the actual puzzle
   // and the reconstructed value exactly matches the model's numeric operand.
   const parsedA = parseGroundedOperandEvidence(rawEvidence.operandA, operandA, source);
   const parsedB = parseGroundedOperandEvidence(rawEvidence.operandB, operandB, source);
-  if (parsedA === null || parsedB === null) return null;
+  if (parsedA === null || parsedB === null) return fail('numeric-operand-evidence-mismatch');
   const sourceUnits = unitSignature(challengeText);
   const unitsA = unitSignature(rawEvidence.operandA) || unitSignatureAfterEvidence(challengeText, rawEvidence.operandA);
   const unitsB = unitSignature(rawEvidence.operandB) || unitSignatureAfterEvidence(challengeText, rawEvidence.operandB);
-  if ((sourceUnits && (!unitsA || !unitsB)) || unitsA !== unitsB) return null;
+  if ((sourceUnits && (!unitsA || !unitsB)) || unitsA !== unitsB) return fail('unit-evidence-mismatch');
   const n = value.operator === '+' ? operandA + operandB :
     value.operator === '-' ? operandA - operandB :
     value.operator === '*' ? operandA * operandB : operandA / operandB;
   return Number.isFinite(n) && Math.abs(n) <= 1e9
     ? { a: operandA, b: operandB, op: value.operator, answer: n.toFixed(2), evidence }
-    : null;
+    : fail('answer-out-of-range');
 }
 
 function safeText(value, maxLength = 500) {
@@ -469,16 +470,19 @@ function summarizeSolverOutput(value, pass, challengeText) {
     if (Number.isFinite(answer)) candidateAnswer = answer.toFixed(2);
   }
   const rawResponse = safeText(item?._rawResponse ?? (typeof value === 'string' ? value : null), 1200);
+  const localCheckFailures = [];
+  const localCheck = checkedSolution(value, challengeText, localCheckFailures);
   return {
     pass, operandA, operandB, operator,
     confidence: Number.isFinite(item?.confidence) ? item.confidence : null,
     candidateAnswer,
-    acceptedByLocalChecks: Boolean(checkedSolution(value, challengeText)),
+    acceptedByLocalChecks: Boolean(localCheck),
+    localCheckFailures,
     evidence: item ? {
-      operandA: safeText(item.aE ?? item.operandAEvidence, 100),
-      operandB: safeText(item.bE ?? item.operandBEvidence, 100),
-      operation: safeText(item.opE ?? item.operationEvidence, 100),
-      question: safeText(item.qE ?? item.questionEvidence, 140)
+      operandA: cleanEvidenceText(item.aE ?? item.operandAEvidence, 100),
+      operandB: cleanEvidenceText(item.bE ?? item.operandBEvidence, 100),
+      operation: cleanEvidenceText(item.opE ?? item.operationEvidence, 100),
+      question: cleanEvidenceText(item.qE ?? item.questionEvidence, 140)
     } : null,
     rawResponse
   };
