@@ -142,7 +142,7 @@ function sanitizeDraftDiagnostics(value) {
   return {
     valid: value.valid === true,
     wordCount: Number.isSafeInteger(value.wordCount) ? value.wordCount : null,
-    characterCount: Number.isSafeInteger(value.characterCount) ? value.characterCount : null,
+    ...(Number.isSafeInteger(value.characterCount) ? { characterCount: value.characterCount } : {}),
     sentenceCount: Number.isSafeInteger(value.sentenceCount) ? value.sentenceCount : null,
     hasLineBreak: Boolean(value.hasLineBreak),
     hasTerminalPunctuation: Boolean(value.hasTerminalPunctuation),
