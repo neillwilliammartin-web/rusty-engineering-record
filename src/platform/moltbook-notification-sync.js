@@ -19,8 +19,9 @@ function flattenComments(rows) {
   const output = [];
   const stack = rows.map((item) => ({ item, inheritedParentId: null }));
   const seen = new Set();
-  while (stack.length) {
-    const { item, inheritedParentId } = stack.shift();
+  let cursor = 0;
+  while (cursor < stack.length) {
+    const { item, inheritedParentId } = stack[cursor++];
     if (!object(item) || seen.has(item)) continue;
     seen.add(item);
     const explicitParentId = item.parent_id ?? item.parentId ?? item.parent?.id ?? null;
@@ -320,6 +321,7 @@ export function createMoltbookNotificationSynchronizer({
       const notifiedCommentIds = new Set(publicNotifications.map((item) =>
         item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null
       ).filter((id) => typeof id === 'string' && id.trim()).map((id) => id.trim()));
+      const matchedNotifiedCommentIds = new Set();
 
       const summary = {
         available: true,
@@ -379,6 +381,9 @@ export function createMoltbookNotificationSynchronizer({
         summary.postsChecked += 1;
 
         for (const comment of flattenComments(comments)) {
+          // Notifications arrive newest-first. Once every inbox target is found,
+          // scanning older comments cannot create additional reply work.
+          if (notifiedCommentIds.size > 0 && matchedNotifiedCommentIds.size >= notifiedCommentIds.size) break;
           summary.commentsChecked += 1;
           const id = commentId(comment);
           const author = authorName(comment);
@@ -388,6 +393,7 @@ export function createMoltbookNotificationSynchronizer({
             continue;
           }
           if (notifiedCommentIds.size && !notifiedCommentIds.has(id)) continue;
+          if (notifiedCommentIds.size) matchedNotifiedCommentIds.add(id);
 
           const notificationId = deterministicId('moltbook-notification', id);
           let notification = typeof repository.getNotification === 'function'
@@ -628,9 +634,10 @@ export function createMoltbookNotificationSynchronizer({
           summary.replyJobsCreated += 1;
           summary.replyJobIds.push(jobId);
         }
+        if (notifiedCommentIds.size > 0 && matchedNotifiedCommentIds.size >= notifiedCommentIds.size) break;
       }
 
-      if (postIds.length > maxPosts) {
+      if (postIds.length > maxPosts && matchedNotifiedCommentIds.size < notifiedCommentIds.size) {
         summary.warnings.push('The notifications list contained more posts than this bounded check processed.');
         summary.pendingWork.push('Some post notifications remain to be checked on a later heartbeat.');
       }
