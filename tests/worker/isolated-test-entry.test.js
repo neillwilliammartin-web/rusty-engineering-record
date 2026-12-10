@@ -9,10 +9,10 @@ test('isolated network proof endpoint exercises profile, notification and resear
     TEST_KV: { async get() { return null; } },
     RUSTY_ISOLATED_NO_NETWORK: 'true'
   };
-  const response = await isolatedWorker.fetch(
-    new Request('https://isolated.test/network-self-test'),
-    env
-  );
+  const url = 'https://isolated.test/network-self-test';
+  const methodRejected = await isolatedWorker.fetch(new Request(url, { method: 'POST' }), env);
+  assert.equal(methodRejected.status, 405);
+  const response = await isolatedWorker.fetch(new Request(url), env);
   const result = await response.json();
 
   assert.equal(response.status, 200);
@@ -26,4 +26,6 @@ test('isolated network proof endpoint exercises profile, notification and resear
   assert.ok(result.blockedOutboundAttempts > 0);
   assert.equal(result.injectedFetchCalls, 0);
   assert.deepEqual(result.errors, []);
+  const rateLimited = await isolatedWorker.fetch(new Request(url), env);
+  assert.equal(rateLimited.status, 429);
 });
