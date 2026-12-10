@@ -424,7 +424,7 @@ function unitSignature(value) {
     previousUnit = false;
     denominator = false;
   }
-  return units.join('|');
+  return [...new Set(units)].join('|');
 }
 
 function unitSignatureAfterEvidence(challengeText, evidence) {
@@ -476,7 +476,7 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
     previousUnit = false;
     denominator = false;
   }
-  return units.join('|');
+  return [...new Set(units)].join('|');
 }
 
 function physicalDimension(value) {
