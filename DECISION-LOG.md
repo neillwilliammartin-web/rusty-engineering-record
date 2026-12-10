@@ -301,3 +301,30 @@ The isolated 19 ms single-step notification workload showed multiple D1 spans. T
 **Validation:** dedicated D1 tests verify two SQL statements for a new notification, one for an existing notification, and preservation of the original record. Full offline suite: 682/682 passing.
 
 **Release status:** local candidate commit `77a9992` is in the persistent workspace, alongside prior local commit `f41aa6d`; the branch is two commits ahead of GitHub origin because SSH host-key verification blocked the push. Not deployed. Keep CPU telemetry gate open; this is a code-level optimization hypothesis until measured in a new isolated Cloudflare version.
+
+
+---
+
+## Decision 009 — Use live Worker v58 as the source baseline; verify the new allowance at the next natural heartbeat (2026-12-10)
+
+**Source parity**
+
+The offline branch `rusty-source-clean-review` is stale relative to the current live Worker: 18 of 53 source modules differ from the live version 58 source map. It must not be deployed as-is. A separate local branch `rusty-live-v58-reconciled` was created from the current deployed source baseline, with the lane-isolation change and updated tests. Local commit: `64ae0f3`. This branch is not yet published to GitHub or deployed.
+
+**Correction to the 03:45 allowance finding**
+
+The 03:45 D1 report was produced by the previous live deployment, not version 58. Current live version 58 and isolated version 86 both configure 18 verification calls using Gemma 4, with a 192-token output cap. The current formula allocates 1,620 Neurons to verification checks; the old report's 540 limit is not the current deployed configuration. Current total AI working allocation is 8,281, with a 1,719 reserve.
+
+**Decision**
+
+1. Keep the live D1 off state untouched until its scheduled expiry at 00:00 UTC on 11 December.
+2. At the first official heartbeat (00:15 UTC), verify that the live Worker resumes and reports the new budget correctly.
+3. Continue using live version 58 as the authoritative baseline; preserve the old offline branch and use the reconciled branch for future review.
+4. Keep the stronger lane-isolation change offline until independently reviewed, published and tested in the isolated Worker.
+5. Do not deploy or change production without the release evidence and explicit owner approval.
+
+**Evidence**
+
+- Current live Worker version 58 and isolated Worker version 86 source bundles were inspected read-only.
+- Reconciled local branch test suite: 683 passed, 0 failed, 0 skipped; diff check passed.
+- No production D1 writes, configuration changes, deployments or public actions occurred.
