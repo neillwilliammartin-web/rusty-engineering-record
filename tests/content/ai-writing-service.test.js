@@ -449,3 +449,31 @@ test('verification solver reserve fits two independent passes inside the 160-Neu
   });
   assert.equal(maximumPass, 90);
 });
+
+
+test('credential-bearing external context and recent history are removed before AI sees the writing brief', async () => {
+  let sent = null;
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      sent = input;
+      return { response: 'That is a useful reply, mate, with one clear point and a proper ending.', usage: { neurons: 8 } };
+    } },
+    repository: repository(), clock
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    subject: 'A useful topic',
+    context: 'Public thread context. Bearer abcdefghijklmnop must not reach the model.',
+    sourceText: 'Safe source material should remain available.',
+    writingBrief: {
+      rules: ['Use the supplied evidence carefully.'],
+      recentHistory: [{ text: 'Bearer abcdefghijklmnop should be removed from history.' }]
+    }
+  });
+  assert.equal(result.accepted, true);
+  const prompt = JSON.stringify(sent);
+  assert.equal(prompt.includes('Bearer abcdefghijklmnop'), false);
+  assert.match(prompt, /Safe source material should remain available/u);
+  assert.match(prompt, /Use the supplied evidence carefully/u);
+});
+
