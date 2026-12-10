@@ -773,3 +773,35 @@ test('saved verification learning records omit one-time codes, submitted answers
   assert.equal(saved.verifiedInterpretation.operandB, 5);
   assert.equal(saved.solverAttempts[0].candidateAnswer, undefined);
 });
+
+
+test('independent solver prompts receive verified precedents as positive learning without answer values', async () => {
+  const prompts = [];
+  const precedent = {
+    status: 'verified',
+    challengeText: 'A lobster swims at twenty three metres per second, then slows by seven metres per second. What is the new speed?',
+    verifiedInterpretation: {
+      operandA: 23, operandB: 7, operator: '-',
+      evidence: { operandA: 'twenty three metres per second', operandB: 'seven metres per second', operation: 'slows by' }
+    }
+  };
+  const solver = createWorkersAiChallengeSolver({
+    async run(_model, request) {
+      prompts.push(request.messages[0].content);
+      return { response: JSON.stringify(s) };
+    }
+  });
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-test-key',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    loadLearning: async () => [precedent],
+    solveChallenge: solver,
+    fetchImpl: async () => response({ success: true })
+  });
+  const result = await handler({ success: true, data: { verification: c } });
+  assert.equal(result.status, 'verified');
+  assert.equal(prompts.length, 2);
+  assert.match(prompts[0], /Verified precedent/u);
+  assert.match(prompts[0], /23,7/u);
+  assert.doesNotMatch(prompts[0], /15\.00/u);
+});
