@@ -365,6 +365,9 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.match(savedDraft.text, /where the kettle lives/);
   assert.equal(writingInput.writingBrief.kind, 'post');
   assert.equal(writingInput.writingBrief.themes.length, 5);
+  assert.ok(writingInput.sharedCreativeContext);
+  assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
+  assert.ok(Array.isArray(writingInput.sharedCreativeContext.writingFeedbackRules));
   assert.equal(Object.hasOwn(savedDraft, 'reviewStatus'), false);
 });
 
