@@ -156,3 +156,19 @@ See CURRENT-STATUS.md for the underlying D1 values and exact root cause.
 The deployed isolated Worker v86 includes diagnostic HTTP routes and fixture-only runtime wrappers that are absent from the current offline workspace. Before deploying any update to that Worker, recover/export its exact source or reconstruct and test an equivalent wrapper against the deployed bundle. Record a source hash/provenance manifest tying together source commit, Wrangler config, Worker name, D1/KV bindings and deployment version. Do not overwrite the isolated Worker using the generic production entrypoint until this mismatch is resolved.
 
 A local Wrangler dry run of `wrangler.production-live.jsonc` succeeded (631.95 KiB / 154.81 KiB gzip), but the config has the wrong Cron cadence for the live Worker (four/hour vs deployed two/hour). This is not an isolated config and must not be used to deploy. A dedicated isolated config is still needed, using only isolated D1/KV bindings, fixture-only network, no Moltbook credentials, public actions disabled, and the intended two/hour schedule.
+
+
+---
+
+## Source reconciliation and next natural-heartbeat gate (2026-12-10)
+
+1. Treat live Worker version 58's deployed source map as the current production baseline. The old offline branch `rusty-source-clean-review` is stale in 18 of 53 source modules and must not be deployed as-is.
+2. Review and publish the separate local branch `rusty-live-v58-reconciled` (commit `64ae0f3`) to GitHub. It contains the 18 live-source module reconciliations, the stronger per-lane hold behaviour, and updated tests. It is not yet published or deployed.
+3. Keep live operation mode unchanged until its scheduled expiry at 00:00 UTC on 11 December.
+4. At the first official heartbeat, 00:15 UTC on 11 December, verify normal operation resumes, the verification allocation is 1,620 Neurons, overall AI working budget is 8,281 with a 1,719 reserve, and the report reflects real usage.
+5. Test the reconciled candidate in the isolated Worker before any production promotion.
+6. Obtain a larger version-filtered CPU sample. The 10 ms Free-plan CPU threshold remains unproven; current small samples included readings above 10 ms.
+7. Complete the genuine integrated 24-hour all-workload replay and actual account-wide AI usage measurement.
+8. Keep the 45-record verification audit, public-action audit, writing-route research/RSS/comedy/Cockney checks and natural-heartbeat public snapshot verification as release gates.
+
+**Latest offline test evidence:** 683/683 tests passed against the reconciled current-source workspace; zero failures or skips. This is not proof of live CPU, full-day account usage or real-runtime 24-hour behaviour.
