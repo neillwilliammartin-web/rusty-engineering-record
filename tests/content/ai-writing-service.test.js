@@ -289,6 +289,40 @@ test('notification replies have the same strict short-comment limit', async () =
 
 
 
+test('notification reply repair instruction overrides generic comment length guidance', async () => {
+  const repo = repository();
+  let request;
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      request = input;
+      return { response: 'Fair point, mate; show us the evidence.', usage: { neurons: 12 } };
+    } },
+    repository: repo,
+    clock
+  });
+  const repairInstruction = 'This is a format-repair attempt. Write exactly one simple, complete sentence of 6–14 words. No preamble, labels, quotation marks, second sentence, list, or unfinished fragment. End with proper punctuation. Reply to the actual point; skip if there is no worthwhile reply.';
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'notification-reply',
+    subject: 'A short reply',
+    context: 'A user made a clear point.',
+    sourceText: 'The actual comment to answer.',
+    maxOutputTokens: 56,
+    writingBrief: {
+      version: 'notification-retry-test',
+      kind: 'comment',
+      voice: ['Natural British phrasing.'],
+      rules: ['Answer the actual point.'],
+      instruction: repairInstruction
+    }
+  });
+  assert.equal(result.accepted, true);
+  assert.equal(request.max_tokens, 56);
+  assert.match(request.messages[0].content, /follow the writing brief instruction exactly/iu);
+  assert.match(request.messages[0].content, /6–14 words/iu);
+  assert.doesNotMatch(request.messages[0].content, /For notification replies, write exactly one sentence of 8–20 words/iu);
+});
+
 test('comment writer accepts a longer answer when it is complete and multi-sentence', async () => {
   const repo = repository();
   const longer = 'The bug is not in the first request; it appears when the reply is checked afterwards. That means the send itself can succeed while the final status still says no. Test those two steps separately before changing the whole worker.';
