@@ -219,3 +219,19 @@ The first test iteration incorrectly looked up an individual feed's schedule key
 - No deployment occurred in this CI run.
 
 The new test is intentionally labelled as a deterministic RSS fixture, not proof that live RSS providers are reachable or that all owner research departments have been exercised. Remaining research/department gates include actual source reachability, feed-lane coverage, discussion discovery/initial comments, conversation returns, owner-specific research tasks, and AI-generated recommendations. Keep all of those isolated and network-controlled until the relevant tests are complete.
+
+
+### Cloudflare v89 paused-mode stop-state verified on real Cron — 2026-12-10 18:45 UTC
+
+The first scheduled invocation of isolated Worker v89 after writing the deliberate paused marker was observed in Cloudflare Workers Observability. Exact Worker version ID: de7bbcbf-473a-482a-b8e2-a37a714c30b4. Cron: 15,45 * * * *. Scheduled time: 18:45:01 UTC. Outcome: ok. CPU: **2 ms**; wall time: 78 ms. The structured completion log reports:
+- operationMode=paused
+- action=stay-off
+- preflight=true
+- ran=false
+- stepCount=0
+- publicWrites=0
+- phaseTimings contains only operation-mode-preflight (75 ms wall duration).
+
+A direct D1 readback immediately after that invocation confirms the new clean database still contains exactly one runtime record (the operation_mode singleton) and zero rows in research records, AI usage reservations, community-action reservations, learning records, and research schedules. Thus the actual deployed Worker reached the D1 preflight and stopped without creating a heartbeat, research job, usage reservation, or public action. This is the first real Cloudflare confirmation of the paused-mode fix, beyond the unit regression.
+
+The 2 ms CPU value is only the guarded preflight path; it is not an active-workload CPU result and does not clear the 10 ms active-workload gate. Keep the isolated D1 paused until the next controlled test explicitly changes the mode. Live Worker and live D1 remain untouched.
