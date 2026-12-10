@@ -1735,3 +1735,55 @@ test('safe-work-pending closes the heartbeat report with holds instead of leavin
   assert.equal(stored.status, 'completed-with-holds');
   assert.equal(stored.finishedAt, clock.now());
 });
+
+
+test('an exhausted verification budget holds verification-dependent work without switching off unrelated Rusty work', async () => {
+  const db = createD1();
+  const clock = createFakeClock('2026-12-10T03:45:00.000Z');
+  const platform = createFakePlatform();
+  const runtimeLimits = createLimitTable({
+    aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
+    aiVerificationChecks: { dailyLimit: 540, parent: 'aiNeurons' },
+    ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 45 }
+  });
+  const runtime = createD1HeartbeatRuntime({
+    db,
+    limits: runtimeLimits,
+    clock,
+    platform,
+    notifications: {
+      async sync() {
+        return {
+          available: true,
+          pendingWork: ['A notification reply still needs a safe draft.'],
+          notificationsSeen: 1,
+          warnings: []
+        };
+      }
+    }
+  });
+
+  const reservation = await runtime.repository.reserveUsage(
+    'aiVerificationChecks', 540, 'verification-budget-exhausted', clock.now()
+  );
+  assert.equal(reservation.ok, true);
+  await runtime.repository.settleUsage(reservation.reservation.id, 540, { usageSource: 'measured' });
+  const denied = await runtime.repository.reserveUsage(
+    'aiVerificationChecks', 1, 'blocked-verification-after-exhaustion', clock.now()
+  );
+  assert.equal(denied.ok, false);
+
+  const result = await runtime.runScheduledStep({
+    runId: 'worker-verification-budget-exhausted'
+  });
+
+  assert.equal(result.ran, true);
+  assert.equal(result.heartbeatStatus, 'completed-with-holds');
+  assert.equal(result.operationMode, 'normal');
+  const stored = await runtime.repository.getHeartbeatReport(result.logicalHeartbeatId);
+  assert.equal(stored.status, 'completed-with-holds');
+  assert.ok(stored.problems.some((problem) => problem.includes('aiVerificationChecks')));
+  assert.ok(stored.problems.some((problem) => problem.includes('Other work remains eligible')));
+});
