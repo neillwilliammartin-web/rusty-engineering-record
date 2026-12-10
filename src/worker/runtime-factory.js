@@ -172,6 +172,7 @@ export function createRustyWorkerRuntime(env, {
     : null;
   let sharedDraftHistoryPromise;
   let sharedResearchRecordsPromise;
+  let sharedCreativeHistory;
   const buildSharedWritingMaterials = async (input = {}, lane = 'community-writing', limits = {}) => {
     const now = Number.isFinite(Date.parse(input.checkedAt ?? '')) ? input.checkedAt : clock.now();
     sharedDraftHistoryPromise ??= (async () => {
@@ -190,9 +191,10 @@ export function createRustyWorkerRuntime(env, {
       sharedDraftHistoryPromise,
       sharedResearchRecordsPromise
     ]);
+    sharedCreativeHistory ??= [...history, ...researchRecords.filter(item => item.kind === 'creative-use' && item.status === 'used')];
     const creative = buildInspirationContext({
       now,
-      history: [...history, ...researchRecords.filter(item => item.kind === 'creative-use' && item.status === 'used')],
+      history: sharedCreativeHistory,
       research: researchRecords,
       ideaCards,
       maxInspiration: limits.maxInspiration ?? 4,
