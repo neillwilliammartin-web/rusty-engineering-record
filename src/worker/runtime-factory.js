@@ -302,11 +302,14 @@ export function createRustyWorkerRuntime(env, {
       writingBrief: {
         ...input.writingBrief,
         recentHistory: creativeContext.recentHistory,
+        instruction: [
+          input.writingBrief?.instruction,
+          ...buildNotificationQualityFeedbackRules(input.previousDraftFeedback?.diagnostics?.reasons)
+        ].filter(Boolean).join(' '),
         rules: [
           ...(input.writingBrief?.rules ?? []),
           'Use fresh research only when it fits the exact comment, otherwise ignore it.',
-          'Use one suitable comedy technique and natural Cockney phrasing only when it fits.',
-          ...buildNotificationQualityFeedbackRules(input.previousDraftFeedback?.diagnostics?.reasons)
+          'Use one suitable comedy technique and natural Cockney phrasing only when it fits.'
         ]
       }
     });
