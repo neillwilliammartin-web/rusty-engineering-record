@@ -67,7 +67,7 @@ test('the scheduled handler does not run a second step after the saved heartbeat
     createRuntime: async () => ({
       async runScheduledStep() {
         calls += 1;
-        return { ran: true, publicWrites: 1, heartbeatReport: { status: 'completed' } };
+        return { ran: true, publicWrites: 1, heartbeatStatus: 'completed' };
       }
     }),
     logger: null,
