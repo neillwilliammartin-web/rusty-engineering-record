@@ -137,7 +137,7 @@ test('large writing briefs are compacted without losing Rusty voice and useful c
 
 test('missing usage settles the full reservation conservatively', async () => {
   const repo = repository();
-  const writer = createAccountedAiWritingService({ ai: { async run() { return { response: 'A proper draft that is long enough to meet the scheduled post length rule, mate.' }; } }, repository: repo, clock });
+  const writer = createAccountedAiWritingService({ ai: { async run() { return { response: 'A proper draft that is long enough to meet the scheduled post length rule, mate, without padding the point.' }; } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'post', subject: 'A topic' });
   assert.equal(result.accepted, true);
   assert.equal(result.usageVerified, false);
