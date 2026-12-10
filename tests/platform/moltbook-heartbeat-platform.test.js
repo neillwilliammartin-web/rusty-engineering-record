@@ -356,6 +356,34 @@ test('post readback only confirms exact content, Rusty author and matching time'
   });
 });
 
+test('comment readback handles large threads without quadratic queue shifts', async () => {
+  const comments = Array.from({ length: 150 }, (_, index) => ({
+    id: 'reply-' + index,
+    content: index === 149 ? 'The exact reply.' : 'An unrelated older comment.',
+    post_id: 'post-22',
+    parent_id: 'parent-5',
+    author: { name: 'Rusty', id: 'rusty-1' },
+    verification_status: 'verified',
+    created_at: '2026-12-07T12:02:00.000Z'
+  }));
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'Rusty', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getAgentProfile() {
+        return { success: true, data: { agent: { id: 'rusty-1', name: 'Rusty' }, recentPosts: [], recentComments: comments } };
+      },
+      async getPostComments() { return { success: true, data: { comments } }; }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('notification-reply', 'post-22', {
+    text: 'The exact reply.', parentCommentId: 'parent-5'
+  });
+  const result = await platform.readPublic(action.id, action);
+  assert.equal(result.visible, true);
+  assert.equal(result.remoteId, 'reply-149');
+});
+
 test('comment readback confirms the exact Rusty comment and required parent', async () => {
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret', agentName: 'Rusty', defaultSubmolt: 'general',
