@@ -150,11 +150,12 @@ function findFollowingSmallNumber(value, source, rawSource = source) {
     const tail = collapseRepeatedLetters(source.slice(start + phrase.length));
     for (const [word, number] of Object.entries(SMALL_NUMBER_WORDS)) {
       if (number <= 0 || number >= 10) continue;
+      const normalizedWord = normalizeEvidence(word);
       // A nearby number word completes a compound only when the raw text
       // contains no arithmetic operator between the two phrases. This keeps
       // "twenty three" together without turning "nineteen * seven" into 26.
-      const followingOffset = tail.startsWith(word) ? 0
-        : tail.slice(1, word.length + 1) === word ? 1 : -1;
+      const followingOffset = tail.startsWith(normalizedWord) ? 0
+        : tail.slice(1, normalizedWord.length + 1) === normalizedWord ? 1 : -1;
       if (followingOffset < 0) continue;
       if (hasArithmeticSeparator(rawSource, start + phrase.length, followingOffset)) continue;
       found.add(number);
@@ -197,6 +198,8 @@ for (const [tensWord, tensValue] of Object.entries(TENS_NUMBER_WORDS)) {
     if (unitValue > 0 && unitValue < 10) NUMBER_WORD_VALUES.set(tensWord + unitWord, tensValue + unitValue);
   }
 }
+const NORMALIZED_NUMBER_WORD_VALUES = new Map([...NUMBER_WORD_VALUES]
+  .map(([word, number]) => [normalizeEvidence(word), number]).filter(([word]) => word));
 const NUMBER_WORDS_BY_PREFIX = new Map();
 for (const [word, value] of NUMBER_WORD_VALUES) {
   const prefix = word[0];
@@ -337,7 +340,15 @@ function parseLeadingNumberEvidence(value) {
     }
     break;
   }
-  return started ? sign * (total + current) : null;
+  if (started) return sign * (total + current);
+  const normalizedMatches = [...NORMALIZED_NUMBER_WORD_VALUES.entries()].sort((a, b) => b[0].length - a[0].length);
+  for (const [word, number] of normalizedMatches) {
+    if (!compact.startsWith(word)) continue;
+    const remainder = compact.slice(word.length);
+    if (/^(?:point|hundred|thousand|million)/u.test(remainder)) continue;
+    return number;
+  }
+  return null;
 }
 
 const UNIT_WORDS = Object.freeze({
@@ -525,7 +536,8 @@ function deriveGroundedOperandEvidence(value, challengeText) {
   const source = normalizeEvidence(challengeText);
   const candidates = [];
   for (const [phrase, number] of NUMBER_WORD_VALUES) {
-    if (number !== value || countOccurrences(source, phrase) !== 1) continue;
+    const normalizedPhrase = normalizeEvidence(phrase);
+    if (number !== value || countOccurrences(source, normalizedPhrase) !== 1) continue;
     const units = unitSignatureAfterEvidence(challengeText, phrase);
     if (units) candidates.push({ evidence: phrase, units });
   }
