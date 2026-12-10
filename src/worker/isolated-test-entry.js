@@ -37,7 +37,31 @@ function testRuntime(env, { offlineNotifications = false } = {}) {
 }
 
 function scheduledTestRuntime(env) {
-  return testRuntime(env, { offlineNotifications: true });
+  const runtime = testRuntime(env, { offlineNotifications: true });
+  // The scheduled test harness must not call read adapters that retry against
+  // the deliberately blocked network. Use explicit local responses instead.
+  runtime.ports.platform = {
+    ...runtime.ports.platform,
+    async checkPublicProfile() {
+      return { available: false, reason: 'isolated-network-disabled', posts: [], comments: [] };
+    }
+  };
+  runtime.ports.research = {
+    async runCycle({ now }) {
+      return {
+        agentsSeen: 0,
+        discussionsSeen: 0,
+        feedsChecked: 0,
+        itemsSaved: 0,
+        ownerResearchQueued: 0,
+        initialCommentsQueued: 0,
+        conversationReturnsQueued: 0,
+        warnings: [],
+        completedAt: now
+      };
+    }
+  };
+  return runtime;
 }
 
 /**
