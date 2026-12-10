@@ -8,7 +8,7 @@ const blockedFetch = async () => {
   throw new Error('ISOLATED_TEST_BLOCK: outbound requests are disabled');
 };
 
-function testRuntime(env, { offlineNotifications = false, clock = { now: () => new Date().toISOString() } } = {}) {
+function testRuntime(env, { offlineNotifications = false, clock = null } = {}) {
   const runtime = createRustyWorkerRuntime({
     DB: env.DB,
     MOLTBOOK_API_KEY: 'ISOLATED_TEST_ONLY_NOT_A_REAL_KEY',
@@ -17,6 +17,7 @@ function testRuntime(env, { offlineNotifications = false, clock = { now: () => n
     MOLTBOOK_DEFAULT_SUBMOLT: 'isolated-test',
     RUSTY_PUBLIC_ACTIONS_ENABLED: 'false',
     RUSTY_ISOLATED_NO_NETWORK: env.RUSTY_ISOLATED_NO_NETWORK ?? 'true',
+    RUSTY_LIVE_STARTED_AT: env.RUSTY_LIVE_STARTED_AT ?? null,
     AI: {
       async run() {
         return {
