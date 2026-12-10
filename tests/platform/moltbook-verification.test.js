@@ -682,6 +682,7 @@ test('verification AI output has enough room for complete JSON and requests nume
  assert.equal(result.operator, s.operator);
  assert.equal(result.confidence, s.confidence);
  assert.ok(result._rawResponse.includes('operandA'));
+  assert.equal(captured.model, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(captured.input.max_tokens, 192);
   assert.match(captured.input.messages[0].content, /operandA and operandB must be JSON numbers, never quoted strings/u);
 });
