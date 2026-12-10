@@ -1027,6 +1027,21 @@ test('public profile snapshots bound repeated feed content without losing identi
 });
 
 
+test('canonical profile identity overrides a stale rendered heading', () => {
+  const html = publicProfileShell('rustybollocks').replace(
+    '<div id="__next"></div>',
+    renderProfilePage('somebody-else', [{
+      id: 'canonical-profile-post', title: 'A listed post',
+      author: { id: 'rusty-1', name: 'rustybollocks' }
+    }])
+  );
+  const parsed = parseMoltbookPublicProfilePosts(html, 'rustybollocks');
+  assert.equal(parsed.available, true);
+  assert.equal(parsed.profileName, 'u/rustybollocks');
+  assert.equal(parsed.posts.length, 1);
+  assert.equal(parsed.posts[0].id, 'canonical-profile-post');
+});
+
 test('public profile health check uses the public profile API and never requires browser-rendered HTML', async () => {
   const client = readClient({
     async getPublicAgentProfilePage() {
