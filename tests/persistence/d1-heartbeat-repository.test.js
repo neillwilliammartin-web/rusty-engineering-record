@@ -137,6 +137,25 @@ test('D1 batch job lookup returns only requested existing jobs without duplicate
   assert.deepEqual(await repository.listJobsByIds([]), []);
 });
 
+test('recoverable held-job query excludes unrelated held notifications before parsing', async () => {
+  const { repository } = fixture();
+  const held = (id, kind, reason) => createJob({
+    id, idempotencyKey: `key-${id}`, priority: 2, state: 'held', reason,
+    nextAttemptAt: null, kind, sourceId: id, payload: { text: `held ${id}` },
+    scheduledAt: '2026-12-07T11:00:00.000Z', createdAt: '2026-12-07T11:00:00.000Z'
+  });
+  await repository.saveJob(held('recover-follow', 'follow-agent', 'public-action-outcome-uncertain'));
+  await repository.saveJob(held('recover-thread', 'thread-participation', 'conversation-record-save-not-confirmed'));
+  await repository.saveJob(held('held-notification', 'notification-reply', 'notification-draft-content-rejected'));
+  await repository.saveJob(held('held-comment', 'ordinary-comment', 'public-action-outcome-uncertain'));
+
+  assert.deepEqual(
+    (await repository.listRecoverableHeldJobs()).map(item => item.id).sort(),
+    ['recover-follow', 'recover-thread']
+  );
+  assert.equal((await repository.listHeldJobs()).length, 4);
+});
+
 test('jobs survive repository recreation and due jobs retain priority order', async () => {
   const f = fixture();
   const later = job('job-later', 'ordinary-comment', 3);
