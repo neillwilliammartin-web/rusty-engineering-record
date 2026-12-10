@@ -198,7 +198,8 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     transportOutcome = submitResponse?.accepted === true ? 'accepted'
       : submitResponse?.notSent === true ? 'not-sent' : 'rejected';
   } catch (error) {
-    transportOutcome = error?.notSent === true ? 'not-sent' : 'timeout';
+    transportOutcome = error?.code === 'PUBLIC_ACTIONS_DISABLED' ? 'disabled'
+      : error?.notSent === true ? 'not-sent' : 'timeout';
   }
 
   let readback = null;
