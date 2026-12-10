@@ -79,10 +79,13 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   assert.equal(requests, 0);
 });
 
-test('public writes remain disabled unless the explicit environment switch is true', () => {
+test('public writes remain disabled unless the explicit environment switch is true', async () => {
   const blocked = createRustyWorkerRuntime(env(), { fetchImpl: async () => { throw new Error('must not send'); } });
   assert.equal(blocked.ports.communityActions ?? null, null);
   assert.equal(blocked.publicWritesEnabled, false);
+  await assert.rejects(blocked.ports.platform.submit({}), error =>
+    error.code === 'PUBLIC_ACTIONS_DISABLED' && error.notSent === true
+  );
 
   const enabled = createRustyWorkerRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }), {
     fetchImpl: async () => { throw new Error('not called just by constructing the runtime'); }
