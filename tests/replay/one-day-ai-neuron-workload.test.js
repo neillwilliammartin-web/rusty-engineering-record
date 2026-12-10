@@ -158,7 +158,7 @@ test('community work cannot consume the protected notification reserve and each 
   const calls = [];
   const ai = { async run(model, input) {
     calls.push({ model, input });
-    return { response: 'An original Rusty draft that gives readers a concrete observation and a worthwhile question to consider, mate.', usage: { neurons: measuredNeurons(input, model) } };
+    return { response: 'An original Rusty draft gives readers a concrete observation and a worthwhile question to consider, mate, so what would you try first?', usage: { neurons: measuredNeurons(input, model) } };
   } };
   const runtime = createRustyWorkerRuntime({
     DB: createD1(), MOLTBOOK_API_KEY: 'test-key', MOLTBOOK_AGENT_NAME: 'rustybollocks', MOLTBOOK_AGENT_ID: 'b682038d-a0c4-4db3-bda4-79bb7a103918',
