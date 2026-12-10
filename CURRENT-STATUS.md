@@ -379,3 +379,25 @@ The current GitHub candidate source still differs from the recovered deployed mo
 The Cloudflare-to-GitHub recovery archive now contains **9 of 53** deployed isolated v86 module sections (approximately 281,000 characters), including the isolated entrypoint, scheduler, runtime factory, heartbeat engine/scheduler, D1 heartbeat runtime/repository, Moltbook heartbeat platform and notification synchronizer. The archive manifest is `recovered/isolated-v86/README.md` on `rusty-source-clean-review`, latest manifest commit `ea85846f84f91195ecacfa90d85c4d98882cec9e`. Each recovered module was re-fetched from GitHub and verified against its extraction character count and FNV-1a checksum.
 
 This gives us a preserved, auditable copy of the key deployed runtime sections to compare against the candidate source branch. It is still not the complete 53-module source tree and does not establish a reproducible build. Continue recovery of the remaining 44 sections, prioritising research, verification, AI writing and persistence dependencies before attempting a full source reconstruction. No Worker deployment or production resource changes were made.
+
+
+## Fresh binding and KV-quota attribution check (2026-12-10)
+
+Read-only Cloudflare settings inspection of the two authoritative Rusty Workers confirms:
+
+- Live `rusty-balls-v1-staging-readonly`: bindings are AI, live D1, Moltbook agent ID/name/API-key secret, default submolt, live-test-mode and public-actions flags. **There is no KV namespace binding on the current live Worker.**
+- Isolated `rusty-isolated-test-worker-20261209`: bindings are isolated D1, isolated test identity/configuration, public-actions flag, and one `TEST_KV` namespace (`f5d978ef948d4d09a92e8ef26c6a4c34)). It has no AI or Moltbook API-key binding.
+
+Both Workers have Cloudflare Observability enabled, with persisted invocation logs and traces at 100% head sampling. This confirms the telemetry path is configured; the CPU data above was obtained from the Workers Observability telemetry API.
+
+**KV quota attribution remains unresolved, but the live Rusty Worker itself has no KV binding in its current settings.** The isolated Worker has a test-only KV binding. Therefore, the 1,000-put daily limit email cannot be attributed to the current live Worker from its present bindings. It may refer to another historical/test Worker or another namespace in the account; do not assume it is the active live Rusty runtime. No namespace counters or unrelated Workers were inspected or changed during this check. Before any migration, identify the exact namespace and producer from the email/usage evidence. No KV writes, deletes, namespace edits or live Worker changes were performed.
+
+### Further isolated source recovery
+
+Additional small isolated v86 modules have been archived on `rusty-source-clean-review`:
+
+- `src/domain/limits.js`, `comment-policy.js`, `jobs.js`, `public-actions.js`, `time.js`, `post-slots.js`, `heartbeat.js`
+- `src/content/inspiration-library.js`, `idea-bank.js`
+- `src/application/priority.js`
+
+The archived files retain the deployed module-section text and are evidence artifacts, not clean original sources. Some archive writes committed before a GitHub branch conflict interrupted a multi-file batch; the files listed above were individually checked as present except the final `idea-bank.js` write, which failed and remains pending. The 80 KB `idea-cards.js` and other larger modules remain to recover. No deployment has been attempted.
