@@ -594,3 +594,14 @@ Source correction now in progress:
 - Tag the runtime factory's public-action guard error with code PUBLIC_ACTIONS_DISABLED and notSent=true.
 
 A separate CPU optimization has also been added to idea-bank scoring: once the weighted similarity reaches the rejection threshold, remaining comparisons for that candidate are skipped; accepted candidates still receive the full score. This targets the 300-card × history scan involved in scheduled post drafting. The 137 ms v98 sample remains a failure. Keep the isolated D1 paused until CI passes and the new isolated-only version is deployed. Live Rusty remains untouched.
+
+
+### Post-CPU investigation patch and CI — 2026-12-10 19:52 UTC
+
+The v98 trace confirmed the 137 ms CPU invocation was a scheduled post workload with 99 trace spans, two scheduler steps, one local AI-drafted post, and a deliberate 21-second write-gap wait. The post-writing selection path compares each idea against up to 100 recent creative fingerprints across seven weighted fields. To reduce wasted CPU without changing accepted-candidate scores, `scorePrepared` now short-circuits a candidate as soon as its partial weighted similarity reaches the configured rejection threshold. Accepted candidates still receive the full exact score and retain the same ranking behavior. This is a source-level optimisation hypothesis; no deployed CPU improvement has yet been measured.
+
+The 19:45 sample also exposed a safety-accounting defect: when `RUSTY_PUBLIC_ACTIONS_ENABLED=false`, the submit adapter throws a definitive `PUBLIC_ACTIONS_DISABLED` / `notSent` error, but the engine still attempted a public readback. In an isolated no-network Worker that readback necessarily failed and the known no-send was recorded as uncertain. The engine now skips readback for this explicit disabled outcome, records `publicReadback='not-visible'` and resolves it as non-retryable `public-actions-disabled`. This avoids both an unnecessary blocked fetch and a false uncertain public outcome. A regression test verifies no readback call, no public-write count and a definitive no-send result.
+
+GitHub Actions run [48632916146](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48632916146) passed **702 tests, 0 failures, 0 skipped**, with both production and isolated Wrangler dry-runs successful. This CI run did not deploy either Worker.
+
+Cloudflare readback after the v98 run confirmed the isolated operation mode is paused, no active logical heartbeat remains, and the 15/45 Cron schedule is still configured behind fail-closed preflight. The isolated Worker remains v98 with outbound network and public actions disabled. The live Worker is unchanged. The 10 ms CPU gate remains NO-GO until the optimisation is deployed to the isolated Worker and repeated representative workload measurements confirm improvement.
