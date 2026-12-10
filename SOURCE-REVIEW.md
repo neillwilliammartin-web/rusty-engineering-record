@@ -578,3 +578,19 @@ The current source branch already fixes the disabled-submit error to set `code='
 After the 19:45 run, D1 `operation_mode` was immediately returned to `paused` at 19:45:46 UTC. Heartbeat state confirms `activeRun=null`. Cron remains `15,45 * * * *`. Live Rusty was not changed.
 
 **CPU gate: NO-GO.** The 137.051 ms active-post sample is 13.7× the 10 ms Free-plan Cron CPU limit. This is a measured failure, not a projection. The next isolated run must use the current disabled-submit fix; CPU should then be remeasured. Even if the no-readback fix lowers CPU, do not promote until representative active post, comment and research runs all meet the agreed budget or the account's configured CPU limit is verified and the design is explicitly adjusted.
+
+
+### Second active CPU sample and disabled-submit classification defect — 2026-12-10 19:45 UTC
+
+Isolated Worker v98 (version ID 5ec3384a-0642-4d02-8e2c-d398399953bc) completed a scheduled post-draft attempt under RUSTY_ISOLATED_NO_NETWORK=true and RUSTY_PUBLIC_ACTIONS_ENABLED=false. Cloudflare Observability recorded **137 ms CPU** and 34,037 ms wall time. The structured batch log reports action=continue-logical-heartbeat, status=completed, stepCount=2, publicWrites=1; phase timings were preflight 168 ms, runtime-create 0 ms, scheduled-step-0 8,744 ms, scheduled-step-1 4,097 ms.
+
+D1 confirms the post was drafted locally and the submit path was blocked by the public-actions guard; no external network was available. However, the guard threw a generic Error, so heartbeat-engine classified it as transportOutcome=timeout, attempted a public readback (which was blocked), resolved the action as uncertain, marked the job held, and incremented lastPublicWriteAt/postCountByUtcDate. This is incorrect accounting for an explicit pre-send policy block. No public post was confirmed or sent, but the durable record overstated the attempt as uncertain.
+
+Source correction now in progress:
+- Add an explicit transport outcome disabled for policy-blocked sends.
+- Skip public readback entirely for that outcome.
+- Resolve as not-visible, non-retryable, reason public-actions-disabled.
+- Do not increment public-write counters, lastPublicWriteAt or daily post count; keep the job held.
+- Tag the runtime factory's public-action guard error with code PUBLIC_ACTIONS_DISABLED and notSent=true.
+
+A separate CPU optimization has also been added to idea-bank scoring: once the weighted similarity reaches the rejection threshold, remaining comparisons for that candidate are skipped; accepted candidates still receive the full score. This targets the 300-card × history scan involved in scheduled post drafting. The 137 ms v98 sample remains a failure. Keep the isolated D1 paused until CI passes and the new isolated-only version is deployed. Live Rusty remains untouched.
