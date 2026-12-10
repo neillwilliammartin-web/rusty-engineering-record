@@ -20,6 +20,24 @@ test('vocabulary selection is stable for a seed and avoids excluded phrases', ()
   assert.ok(!excluded.some(entry => entry.phrase === first[0].phrase));
 });
 
+test('small vocabulary selections match the full deterministic ranking', () => {
+  const reference = ({ limit, exclude = [], seed }) => {
+    const excluded = new Set(exclude);
+    let n = 2166136261;
+    for (const char of String(seed)) n = Math.imul(n ^ char.charCodeAt(0), 16777619);
+    return cockneyVocabulary
+      .map((entry, index) => ({ entry, index, rank: Math.imul((index + 1) ^ n, 2654435761) >>> 0 }))
+      .filter(({ entry }) => !excluded.has(entry[0]))
+      .sort((a, b) => a.rank - b.rank || a.index - b.index)
+      .slice(0, limit)
+      .map(({ entry }) => ({ phrase: entry[0], meaning: entry[1], example: entry[2], category: entry[3], register: entry[4] }));
+  };
+  for (const limit of [1, 3, 4, 12, 20, 23, 24, 36]) {
+    const options = { limit, seed: 'cpu-budget-regression', exclude: ['mate', 'geezer'] };
+    assert.deepEqual(getCockneyVocabulary(options), reference(options));
+  }
+});
+
 test('the creative context includes optional vocabulary and anti-caricature guidance', () => {
   const context = buildInspirationContext({ now: '2026-12-08T02:00:00Z', maxVocabulary: 12 });
   assert.equal(context.cockneyVocabulary.length, 12);
