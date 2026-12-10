@@ -263,3 +263,10 @@ Validation after the change: **688/688 tests passed**, zero failures/skips; both
 3. Run the workflow only after the secret is added; verify the resulting isolated Worker version, D1/KV bindings, public-actions=false, and CPU telemetry.
 4. Do not create or run a live deployment workflow until the isolated proof and all production release gates pass.
 5. After GitHub Actions and Cloudflare deployment are independently verified, retire Vercel. Keep existing recovery snapshots/drives until the migration is complete; do not delete backups without owner approval.
+
+
+## Final Vercel exit checkpoint — 2026-12-10
+
+- Complete source and tests are on GitHub branch `rusty-cpu-preflight-20261210` (latest pointer `e5c13a302a9d43ff9811d48a387d45262af0930a)).
+- Temporary Vercel sandboxes have been stopped. Persistent drive/snapshots are retained as recovery backups; no backups were deleted.
+- Continue using GitHub for source/review and Cloudflare for runtime/state. Add `CLOUDFLARE_API_TOKEN` as a GitHub Actions secret, then run the manual isolated-only workflow with `DEPLOY-ISOLATED`. Verify the isolated deployment and CPU telemetry before considering any live release.
