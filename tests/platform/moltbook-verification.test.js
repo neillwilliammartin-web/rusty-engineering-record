@@ -22,6 +22,67 @@ test('requires two matching confident parses and submits exactly one answer',asy
  assert.equal(calls[0].url.hostname,'www.moltbook.com');assert.equal(calls[0].url.pathname,'/api/v1/verify');
  assert.deepEqual(JSON.parse(calls[0].options.body),{verification_code:c.verification_code,answer:'15.00'});
 });
+test('derives missing evidence only from a uniquely grounded speed puzzle', async () => {
+  const challenge = {
+    ...c,
+    challenge_text: 'A] L o^bSt-Er ] S^wImS[ aT/ tWeNtY ThReE mE^tErS PeR/ SeCoNd, um] lo.b StErR ~ AnD/ AcCeLeRaTeS ] By/ sEvEn mE^tErS PeR/ SeCoNd | WhAt Is ThE/ nEw SpEeD?',
+    expires_at: '2026-12-10T01:51:50.993236Z'
+  };
+  const missingEvidence = {
+    operandA: 23, operator: '+', operandB: 7, confidence: 0.99,
+    aE: null, bE: null, opE: null, qE: null
+  };
+  let saved = null;
+  let writes = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-10T01:47:00Z'),
+    saveAttempt: async record => { saved = record; return true; },
+    solveChallenge: async () => missingEvidence,
+    fetchImpl: async () => { writes += 1; return response({ success: true, content_type: 'comment', content_id: 'speed-comment-1' }); }
+  });
+  const out = await handler({ success: true, data: { verification: challenge } }, {
+    actionId: 'derived-speed-evidence', kind: 'notification-reply'
+  });
+  assert.equal(out.status, 'verified');
+  assert.equal(out.verificationAnswerSubmitted, '30.00');
+  assert.equal(writes, 1);
+  assert.equal(saved.solverAttempts.length, 2);
+  assert.equal(saved.solverAttempts[0].acceptedByLocalChecks, true);
+  assert.equal(saved.solverAttempts[0].evidenceDerivedFromSource, true);
+  assert.equal(saved.solverAttempts[0].evidence.operandA, 'twentythree');
+  assert.equal(saved.solverAttempts[0].evidence.operandB, 'seven');
+  assert.equal(saved.solverAttempts[0].evidence.operation, 'acceleratesby');
+});
+
+test('source-derived evidence never bypasses ambiguous force direction', async () => {
+  const challenge = {
+    ...c,
+    challenge_text: 'A] L o^bSt-Er C lAw-FoRcE Is T wEnTy-T hReE NeWtOnS, A nOtHeR C lAw AdDs F iVe NeWtOnS— W hAt Is T oTaL FoRcE? / umm lxObqstwer',
+    expires_at: '2026-12-10T01:51:05.764491Z'
+  };
+  const missingEvidence = {
+    operandA: 23, operator: '+', operandB: 5, confidence: 0.99,
+    aE: null, bE: null, opE: null, qE: null
+  };
+  let writes = 0;
+  let saved = null;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-10T01:47:00Z'),
+    saveAttempt: async record => { saved = record; return true; },
+    solveChallenge: async () => missingEvidence,
+    fetchImpl: async () => { writes += 1; return response({ success: true }); }
+  });
+  const out = await handler({ success: true, data: { verification: challenge } });
+  assert.equal(out.status, 'quarantined');
+  assert.equal(out.reason, 'challenge-solution-failed-local-checks');
+  assert.equal(writes, 0);
+  assert.equal(saved.solverAttempts[0].evidenceDerivedFromSource, true);
+  assert.ok(saved.solverAttempts[0].localCheckFailures.includes('force-direction-ambiguous'));
+  assert.equal(saved.answerSubmitted, null);
+});
+
 test('quarantines disagreement, low confidence, expired or missing solver without HTTP',async()=>{
  const cases=[
   [s,{...s,operandA:21},c.expires_at,'challenge-solution-failed-local-checks'],
