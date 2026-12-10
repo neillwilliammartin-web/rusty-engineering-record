@@ -487,6 +487,11 @@ const OPERATION_CUES = Object.freeze({
   '/': /(?:dividedby|quotient|over)/u
 });
 
+function operationCueMatches(pattern, value) {
+  const normalized = normalizeEvidence(value);
+  return pattern.test(normalized) || pattern.test(normalized.replace(/([a-z])\\1+/gu, '$1'));
+}
+
 function deriveGroundedOperandEvidence(value, challengeText) {
   if (!Number.isFinite(value)) return null;
   const source = normalizeEvidence(challengeText);
@@ -583,24 +588,24 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     /(?:howfar|distance|travel)/u.test(evidence.question + source);
 
   const detectedOperations = Object.entries(OPERATION_CUES)
-    .filter(([, pattern]) => pattern.test(source)).map(([operator]) => operator);
+    .filter(([, pattern]) => operationCueMatches(pattern, source)).map(([operator]) => operator);
   if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return fail('multiple-or-conflicting-operation-cues');
   const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === value.operator) || speedTimeProduct;
   const symbolSupportsOperator = operatorSymbolBetweenEvidence(
     challengeText, rawEvidence.operandA, rawEvidence.operandB, rawOperationEvidence
   );
   if (evidence.operation.length >= 2 && !source.includes(evidence.operation)) return fail('operation-evidence-not-grounded');
-  if (!OPERATION_CUES[value.operator].test(evidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-evidence-not-recognised');
+  if (!operationCueMatches(OPERATION_CUES[value.operator], evidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-evidence-not-recognised');
   if (evidence.operation.length < 2 && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-symbol-or-cue-not-grounded');
   if (dimensionA && dimensionB && dimensionA !== dimensionB && !speedTimeProduct) return fail('operand-dimensions-conflict');
   const dimension = source;
   const asksForce = /(?:force|newtons?)/u.test(dimension);
   const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(dimension);
   const explicitForceReduction = value.operator === '-' &&
-    /(?:lose|loses|lost|losing|reducedby|decreasedby|removed)/u.test(evidence.operation + source) &&
+    operationCueMatches(/(?:lose|loses|lost|losing|reducedby|decreasedby|removed)/u, evidence.operation + source) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal)/u.test(evidence.question + source);
   const explicitForceIncrease = value.operator === '+' &&
-    /(?:gain|gains|gained|increasedby|increaseby|adds?\d+more|adds?\w+more)/u.test(evidence.operation + source) &&
+    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|adds?\d+more|adds?\w+more)/u, evidence.operation + source) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(evidence.question + source);
   if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
