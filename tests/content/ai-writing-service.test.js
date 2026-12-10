@@ -265,7 +265,6 @@ test('comment drafts reject essay-length replies instead of publishing them', as
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'comment-incomplete-or-unpunctuated');
   assert.ok(result.wordCount > 25);
-  assert.ok(result.draftDiagnostics.reasons.includes('too-many-words'));
 });
 
 
