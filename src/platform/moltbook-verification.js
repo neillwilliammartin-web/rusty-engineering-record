@@ -638,7 +638,7 @@ function deriveGroundedOperandEvidence(value, challengeText) {
     // Repeated occurrences of one speed unit still establish one unit system.
     const groundedSpeedUnit = singleGroundedSpeedUnitSignature(challengeText);
     const singleGroundedSpeedUnit = dimension === 'speed' && Boolean(groundedSpeedUnit);
-    const units = localUnits || (singleGroundedSpeedUnit ? groundedSpeedUnit : '');
+    const units = singleGroundedSpeedUnit ? groundedSpeedUnit : localUnits;
     if (units) candidates.push({ evidence: phrase, units });
   }
   const numericText = String(value);
@@ -764,8 +764,9 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const sourceUnits = rawSourceUnits || groundedSpeedUnit;
   const unitsA = unitSignature(rawEvidence.operandA) || unitSignatureAfterEvidence(challengeText, rawEvidence.operandA);
   const unitsB = unitSignature(rawEvidence.operandB) || unitSignatureAfterEvidence(challengeText, rawEvidence.operandB);
-  const inheritedSpeedUnit = speedMagnitudeChange && Boolean(sourceUnits) &&
-    ((!unitsA && unitsB === sourceUnits) || (!unitsB && unitsA === sourceUnits));
+  const inheritedSpeedUnit = speedMagnitudeChange && Boolean(groundedSpeedUnit) &&
+    sourceUnits === groundedSpeedUnit &&
+    ((unitsA === groundedSpeedUnit && !unitsB) || (unitsB === groundedSpeedUnit && !unitsA));
   const forceDimension = physicalDimension(challengeText) === 'force';
   const inheritedForceUnit = explicitForceIncrease && forceDimension &&
     ((!unitsA && unitsB === sourceUnits) || (!unitsB && unitsA === sourceUnits));
