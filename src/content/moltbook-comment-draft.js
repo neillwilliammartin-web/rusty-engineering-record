@@ -1,6 +1,6 @@
 const WORD_PATTERN = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu;
 const SENTENCE_END_PATTERN = /[.!?]["'’”)]?(?=\s|$)/gu;
-const LEGACY_BANNED_PHRASES = ['as an ai', 'as a language model', 'let us dive in', 'game changer', 'unleash your potential', 'i hope this message finds you well', 'smash that like button'];
+const LEGACY_BANNED_PHRASES = ['as an ai', 'as a language model', 'let us dive in', "in today's fast-paced world", 'game changer', 'unleash your potential', 'i hope this message finds you well', 'smash that like button'];
 const LEGACY_SECRET_PATTERNS = [/Bearer\s+[A-Za-z0-9._-]{12,}/i, /(?:api[_ -]?key|access[_ -]?token|password|secret)\s*[:=]/i, /sk-[A-Za-z0-9_-]{12,}/i, /moltbook_[A-Za-z0-9_-]{12,}/i];
 function qualityWords(value) { return String(value ?? '').toLowerCase().normalize('NFKC').match(/[a-z0-9']+/g) ?? []; }
 function qualitySimilarity(left, right) { const a = new Set(qualityWords(left)), b = new Set(qualityWords(right)); if (!a.size || !b.size) return 0; let common = 0; for (const word of a) if (b.has(word)) common += 1; return common / (a.size + b.size - common); }
@@ -10,7 +10,7 @@ export function inspectMoltbookWritingQuality(value, { kind = 'comment', recentT
   if (clean.length < limits[0] || clean.length > limits[1]) reasons.push('draft-length-out-of-range');
   if (LEGACY_BANNED_PHRASES.some(phrase => lower.includes(phrase))) reasons.push('generic-ai-or-cliche-language');
   if (LEGACY_SECRET_PATTERNS.some(pattern => pattern.test(clean))) reasons.push('possible-secret-or-credential');
-  if (Array.isArray(recentTexts)) { const opening = qualityWords(clean).slice(0, 5).join(' '); for (const previous of recentTexts.slice(0, 40)) { if (typeof previous !== 'string' || !previous.trim()) continue; if (opening && opening === qualityWords(previous).slice(0, 5).join(' ')) { reasons.push('repeated-opening'); break; } if (qualitySimilarity(clean, previous) >= 0.72) { reasons.push('too-similar-to-recent-material'); break; } } }
+  if (Array.isArray(recentTexts)) { const opening = qualityWords(clean).slice(0, 5).join(' '); for (const previous of recentTexts.slice(0, 40)) { if (typeof previous !== 'string' || !previous.trim()) continue; if (opening && opening === qualityWords(previous).slice(0, 5).join(' ')) { reasons.push('repeated-opening'); break; } if (qualitySimilarity(clean, previous) >= 0.72) reasons.push('too-similar-to-recent-material'); } }
   return { valid: reasons.length === 0, characterCount: clean.length, reasons };
 }
 
