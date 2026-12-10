@@ -6,7 +6,7 @@ function qualityWords(value) { return String(value ?? '').toLowerCase().normaliz
 function qualitySimilarity(left, right) { const a = new Set(qualityWords(left)), b = new Set(qualityWords(right)); if (!a.size || !b.size) return 0; let common = 0; for (const word of a) if (b.has(word)) common += 1; return common / (a.size + b.size - common); }
 export function inspectMoltbookWritingQuality(value, { kind = 'comment', recentTexts = [] } = {}) {
   const clean = String(value ?? '').trim().replace(/\s+/g, ' '), lower = clean.toLowerCase().replace(/[’‘]/gu, "'"), reasons = [];
-  const limits = kind === 'post' ? [80, 500] : kind === 'comment' ? [1, 500] : [1, 5000];
+  const limits = kind === 'comment' ? [1, 500] : [1, 5000];
   if (clean.length < limits[0] || clean.length > limits[1]) reasons.push('draft-length-out-of-range');
   if (LEGACY_BANNED_PHRASES.some(phrase => lower.includes(phrase))) reasons.push('generic-ai-or-cliche-language');
   if (LEGACY_SECRET_PATTERNS.some(pattern => pattern.test(clean))) reasons.push('possible-secret-or-credential');
