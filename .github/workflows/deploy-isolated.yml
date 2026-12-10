@@ -1,4 +1,4 @@
-# Guarded push fallback deploys only the reviewed isolated source; production is never targeted.
+# Guarded push fallback deploys only the reviewed isolated source; production is never targeted. Network-guard diagnostics are included.
 name: Rusty isolated validation and deploy
 
 on:
