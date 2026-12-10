@@ -1,6 +1,7 @@
 import { inspirationLibrary } from './inspiration-library.js';
 import { getCockneyVocabulary } from './cockney-vocabulary.js';
 import { britishComedyInspirationCards } from './british-comedy-library.js';
+import { moltbookWritingPlaybook } from './moltbook-performance-guidance.js';
 const DEFAULT_INSPIRATION_LIBRARY = Object.freeze([...inspirationLibrary, ...britishComedyInspirationCards]);
 const rankedLibraryCache = new WeakMap();
 
@@ -21,7 +22,6 @@ function getRankedAvailable(library, usedIds, seed) {
   return ranked;
 }
 
-import { moltbookWritingPlaybook } from './moltbook-performance-guidance.js';
 
 const clean = value => String(value ?? '').replace(/\s+/gu, ' ').trim().slice(0, 1200);
 const hash = value => {
