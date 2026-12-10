@@ -104,7 +104,7 @@ function compactWritingBrief(value, kind) {
       topicKey: briefText(item?.topicKey, 48),
       structureKey: briefText(item?.structureKey, 48),
       openingKey: briefText(item?.openingKey, 48),
-      text: briefText(item?.text, 100)
+      text: briefText(item?.text, 220)
     }));
   }
 
