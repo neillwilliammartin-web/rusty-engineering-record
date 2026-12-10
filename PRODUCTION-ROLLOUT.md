@@ -124,3 +124,17 @@ This addendum supersedes earlier rollout statements that the production D1 backu
 - The production D1 ledger now records migrations 0001–0005; the 0005 index is present. Re-read the ledger and live schema before any release step.
 - CPU compliance is not claimed. The owner has asked for CPU to be monitored during the connected real-world trial; the prior 104 ms active-path observation remains a stop/rollback condition until remeasured. Do not use the isolated fixture-only CPU sample as a production workload comparison.
 - Remaining release work: recheck PR #1 head/mergeability and exact-head CI, complete final source-to-deployed-bundle and production-config review, build/upload a new production Worker version with the existing live identity/secret/AI/D1 bindings and unchanged Cron, read back that version's settings, then shift traffic to it at 100% under the approved switch and monitor all feature lanes together. Keep version 58 available for immediate rollback.
+
+
+## Active production version read-back — 2026-12-10 22:23 UTC
+
+This addendum supersedes earlier statements in this runbook that the live Worker was still version 58 and no production deployment had occurred.
+
+- Cloudflare's latest deployment record is 03ec3d24-0a1a-4eaf-84ff-865f551d09c1, created 2026-12-10 22:22:22 UTC, assigning version 61 (20f4dde1-85a4-413e-9f98-42ab806bafab) 100% of production traffic. Version 58 (baf7a935-f8ac-4ea4-a3ee-2a02e8459b1d) remains available as the rollback target. Versions 59–61 have the same script ETag and bundle content.
+- Version 61 settings read-back confirms the production D1 binding, AI binding, real Moltbook identity/name, MOLTBOOK_API_KEY secret binding, public actions true, live-test mode false and Cron 15,45 * * * *. The secret value was not read. No isolated outbound-network guard is configured on the live Worker.
+- The deployed bundle includes the community action client, notification synchronizer, autonomous research, verification, accounted AI writing and shared writing-context modules. This confirms the feature modules are present and the production action flags are enabled; successful end-to-end behaviour still needs to be observed from natural live heartbeats.
+- The live operation mode is still off until 2026-12-11 00:00 UTC after the earlier allowance stop, with the first official heartbeat at 00:15 UTC. The new scheduled preflight honours that saved state and the scheduler automatically returns to normal at expiry; do not manually clear the state early.
+- The production D1 archive and exact scratch restore are complete; all 14 application/staging tables and 4,119 rows were verified, schema/index definitions matched, migrations 0001–0005 replayed on scratch, and the live migration ledger was seeded only after that rehearsal.
+- CPU compliance remains unproven. Monitor actual Cloudflare CPU time by deployed version during the real-world connected trial; treat the prior 104 ms active-path measurement as a stop/rollback condition until remeasured.
+
+**Current action:** do not upload another Worker version. Version 61 is already live at 100%. Monitor its first normal Cron heartbeat at/after 00:15 UTC, check all feature lanes together, and roll back to version 58 if any stop condition is met.
