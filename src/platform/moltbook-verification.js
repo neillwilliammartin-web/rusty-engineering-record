@@ -459,8 +459,8 @@ function finiteOperand(value) {
 }
 
 const OPERATION_CUES = Object.freeze({
-  '+': /(?:plus|add|adds|added|adding|sum|total|altogether|inall|combined|together|increaseby|increasedby|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|samedirection)/u,
-  '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|reducespeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
+  '+': /(?:plus|add|adds|added|adding|sum|total|altogether|inall|combined|together|increaseby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|samedirection)/u,
+  '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|reducespeedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
   '*': /(?:times|multipliedby|productof)/u,
   '/': /(?:dividedby|quotient|over)/u
 });
@@ -553,7 +553,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence);
   const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence);
   const speedMagnitudeChange = physicalDimension(challengeText) === 'speed' &&
-    /(?:slowsby|reducedby|reducespeedby|decreasedby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby)/u.test(evidence.operation + source) &&
+    /(?:slowsby|reducedby|reducespeedby|reducingspeedby|decreasedby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby)/u.test(evidence.operation + source) &&
     /(?:speed|velocity)/u.test(evidence.question + source);
   const speedTimeProduct = value.operator === '*' &&
     ((dimensionA === 'speed' && dimensionB === 'time') || (dimensionA === 'time' && dimensionB === 'speed')) &&
@@ -593,8 +593,10 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const unitsB = unitSignature(rawEvidence.operandB) || unitSignatureAfterEvidence(challengeText, rawEvidence.operandB);
   const inheritedSpeedUnit = speedMagnitudeChange && Boolean(sourceUnits) &&
     ((!unitsA && unitsB === sourceUnits) || (!unitsB && unitsA === sourceUnits));
+  const inheritedForceUnit = explicitForceIncrease && sourceUnits === 'force' &&
+    ((!unitsA && unitsB === sourceUnits) || (!unitsB && unitsA === sourceUnits));
   const validSpeedTimeProduct = speedTimeProduct && Boolean(unitsA) && Boolean(unitsB);
-  if (!inheritedSpeedUnit && !validSpeedTimeProduct &&
+  if (!inheritedSpeedUnit && !inheritedForceUnit && !validSpeedTimeProduct &&
       ((sourceUnits && (!unitsA || !unitsB)) || unitsA !== unitsB)) return fail('unit-evidence-mismatch');
   const n = value.operator === '+' ? operandA + operandB :
     value.operator === '-' ? operandA - operandB :
