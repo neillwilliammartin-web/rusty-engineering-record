@@ -110,7 +110,7 @@ function inspectRejectedDraftRetry(job, checkedAt) {
     job.payload?.draftFailureReason === 'ai-writing-proof-missing';
   const safelyRejectedDraft = job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
     job.payload?.draftOutcome === 'content-rejected' &&
-    ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'reply-format-check-failed', 'notification-reply-incomplete-or-too-long', 'exhausted'].includes(job.payload?.draftFailureReason);
+    ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'reply-format-check-failed', 'notification-reply-incomplete-or-too-long', 'writing-quality-rejected', 'exhausted'].includes(job.payload?.draftFailureReason);
   if (job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON && !legacyMissingProof && !safelyRejectedDraft) {
     return { allowed: false, reason: 'draft-content-rejected-terminal', attemptsToday: Number(job.payload?.draftAttemptCount ?? 0) };
   }
@@ -142,6 +142,7 @@ function sanitizeDraftDiagnostics(value) {
   return {
     valid: value.valid === true,
     wordCount: Number.isSafeInteger(value.wordCount) ? value.wordCount : null,
+    characterCount: Number.isSafeInteger(value.characterCount) ? value.characterCount : null,
     sentenceCount: Number.isSafeInteger(value.sentenceCount) ? value.sentenceCount : null,
     hasLineBreak: Boolean(value.hasLineBreak),
     hasTerminalPunctuation: Boolean(value.hasTerminalPunctuation),
@@ -513,7 +514,8 @@ export function createMoltbookNotificationSynchronizer({
             'comment-incomplete-or-unpunctuated',
             'comment-too-long',
             'reply-format-check-failed',
-            'notification-reply-incomplete-or-too-long'
+            'notification-reply-incomplete-or-too-long',
+            'writing-quality-rejected'
           ].includes(rejectedDraftRetry.payload?.draftFailureReason)
             ? {
                 failureReason: rejectedDraftRetry.payload.draftFailureReason,
@@ -558,7 +560,8 @@ export function createMoltbookNotificationSynchronizer({
               'comment-incomplete-or-unpunctuated',
               'comment-too-long',
               'reply-format-check-failed',
-              'notification-reply-incomplete-or-too-long'
+              'notification-reply-incomplete-or-too-long',
+              'writing-quality-rejected'
             ].includes(draftFailureReason);
             const attemptsUsed = Number(rejectedDraftRetry?.payload?.draftAttemptCount ?? 1);
             const transientFailure = [
