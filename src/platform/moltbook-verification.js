@@ -192,6 +192,19 @@ function parseLeadingNumberEvidence(value) {
     const result = Number(numeric[1].replace(/,/gu, ''));
     return Number.isFinite(result) ? result : null;
   }
+  const compact = normalizeEvidence(value);
+  for (const [tensWord, tens] of Object.entries(TENS_NUMBER_WORDS)) {
+    if (!compact.startsWith(tensWord)) continue;
+    const remainder = compact.slice(tensWord.length);
+    const small = Object.entries(SMALL_NUMBER_WORDS).find(([word, number]) =>
+      number > 0 && number < 10 && remainder.startsWith(word)
+    );
+    if (small) {
+      const afterSmall = remainder.slice(small[0].length);
+      if (!/^(?:hundred|thousand|million|point)/u.test(afterSmall)) return tens + small[1];
+    }
+    if (!/^(?:point|hundred|thousand|million)/u.test(remainder)) return tens;
+  }
   const tokens = text.match(/[a-z]+/gu) ?? [];
   if (!tokens.length) return null;
   let sign = 1;
@@ -401,7 +414,11 @@ function safeText(value, maxLength = 500) {
 
 function cleanEvidenceText(value, maxLength = 140) {
   if (typeof value !== 'string') return null;
-  return value.trim().replace(/^["']+/u, '').replace(/["']+$/u, '').trim().slice(0, maxLength);
+  return value.trim()
+    .replace(/^(?:\\?["'])+/u, '')
+    .replace(/(?:\\?["'])+$/u, '')
+    .trim()
+    .slice(0, maxLength);
 }
 
 function operatorSymbolBetweenEvidence(challengeText, operandAEvidence, operandBEvidence, symbol) {
