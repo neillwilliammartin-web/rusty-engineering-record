@@ -43,6 +43,12 @@ test('confirmed no-send may retry, but rejected and uncertain writes never auto-
   });
 });
 
+test('an environment-disabled action is held without being counted as an attempt', () => {
+  assert.deepEqual(actions.resolvePublicAction(makeIntent(), 'disabled', 'unavailable'), {
+    state: 'not-visible', retryable: false, reason: 'public-actions-disabled'
+  });
+});
+
 test('rejects malformed intents and unknown transport/readback states', () => {
   assert.throws(() => actions.createPublicActionIntent({ id: '', payload: {} }), /id/i);
   assert.throws(() => actions.resolvePublicAction(makeIntent(), 'unknown', 'visible'), /transport/i);
