@@ -235,3 +235,21 @@ The first scheduled invocation of isolated Worker v89 after writing the delibera
 A direct D1 readback immediately after that invocation confirms the new clean database still contains exactly one runtime record (the operation_mode singleton) and zero rows in research records, AI usage reservations, community-action reservations, learning records, and research schedules. Thus the actual deployed Worker reached the D1 preflight and stopped without creating a heartbeat, research job, usage reservation, or public action. This is the first real Cloudflare confirmation of the paused-mode fix, beyond the unit regression.
 
 The 2 ms CPU value is only the guarded preflight path; it is not an active-workload CPU result and does not clear the 10 ms active-workload gate. Keep the isolated D1 paused until the next controlled test explicitly changes the mode. Live Worker and live D1 remain untouched.
+
+
+### Isolated v90 deployment and real Worker endpoint checks — 2026-12-10 18:50 UTC
+
+After adding RUSTY_ISOLATED_NO_NETWORK to runtime-factory and the isolated Wrangler vars, the guarded workflow fallback was triggered by a workflow-only change on main. GitHub Actions run [48620567944](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48620567944) succeeded. The run log confirms **694 tests**, with no failures (including the real D1/RSS heartbeat integration and the outbound-network kill-switch test), the isolated Wrangler dry-run, and the isolated deployment. It did not deploy production config. Isolated Worker version **90**, ID `090cc741-5360-4cfe-95dc-3b2e19ab0330`, deployment ID `ceeb1a7e-b838-4b07-a257-eef95c16570e`. Cloudflare settings readback confirms:
+- DB = clean isolated D1 UUID `beef045c-1d5a-416d-b76b-0468a1065167`
+- TEST_KV only; zero-UUID test identity
+- `RUSTY_PUBLIC_ACTIONS_ENABLED=false`
+- `RUSTY_ISOLATED_NO_NETWORK=true`
+- Cron `15,45 * * * *`
+
+Live isolated HTTP checks at 18:50 UTC:
+- `/health`: `ok=true`, mode isolated-candidate-runtime.
+- `/self-test`: `ok=true`; D1 repository read, isolated KV read, writing test accepted and usage verified, notification and research department ports present, public submit blocked, community action client absent, external fetch attempts 0, heartbeat not run.
+- `/d1-replay`: `ok=true`; real Cloudflare D1 job persistence, idempotent duplicate save, deferred update, job listing, heartbeat lease acquisition, overlapping lease rejection, lease release, heartbeat completion, one physical job record, and cleanup all passed. The endpoint explicitly reports isolated-real-cloudflare-d1, publicWritesEnabled=false, externalFetchAttempts=0, and heartbeatWasTestOnly=true.
+- D1 readback shows the operation_mode pause marker remains in place, no research records or community-action reservations were created, and the D1 replay test job was cleaned up. The test wrote one daily replay marker and heartbeat_state completion record; the self-test produced two measured/settled AI usage reservation rows (actual 12 units each) using the deterministic fake AI runner in the isolated entry. These are isolated test records, not production usage.
+
+Important limitation: /self-test confirms department ports are constructed, and the writing test is accepted/accounted. It does not prove full notification, research, RSS, conversation, community, or all writing-lane behaviour. /d1-replay tests persistence/lease/recovery primitives, not a full scheduled heartbeat with every department. The pause marker remains deliberately set. Next step is to inspect v90's first scheduled Cron event at 19:15 UTC and confirm it remains fail-closed; then plan a controlled unpaused isolated heartbeat using only blocked network and disabled public actions. Do not change live Rusty or its D1. Active workload CPU target, integrated full 24-hour replay, KV account quota evidence, verification failure root-cause audit, and department-route coverage remain open.
