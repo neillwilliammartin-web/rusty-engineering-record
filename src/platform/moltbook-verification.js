@@ -97,8 +97,6 @@ function normalizeEvidence(value) {
       .replace(/[^a-z0-9]/gu, '')
       .replace(/twenenty/gu, 'twenty')
       .replace(/([a-z])\\1+/gu, '$1')
-      .replace(/meters?/gu, 'metre')
-      .replace(/cementers/gu, 'centimeters')
     : '';
 }
 
@@ -136,6 +134,14 @@ function normalizedTextWithOffsets(value) {
     // tolerance is handled by collapseRepeatedLetters at comparison points.
     normalized += character;
     offsets.push(index);
+  }
+  let cursor = 0;
+  while ((cursor = normalized.indexOf('twenenty', cursor)) >= 0) {
+    const original = offsets.slice(cursor, cursor + 8);
+    const corrected = [0, 1, 2, 3, 6, 7].map(index => original[index]);
+    normalized = normalized.slice(0, cursor) + 'twenty' + normalized.slice(cursor + 8);
+    offsets.splice(cursor, 8, ...corrected);
+    cursor += 6;
   }
   return { normalized, offsets };
 }
