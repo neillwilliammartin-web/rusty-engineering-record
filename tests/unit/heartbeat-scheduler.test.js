@@ -53,6 +53,24 @@ test('normal timetable starts on :15 and :45 slots and persists a logical heartb
   assert.equal(next.action, 'start-normal-heartbeat');
 });
 
+test('normal logical heartbeat closes after a held step even when its report snapshot is still in progress', async () => {
+  const store = repository();
+  const result = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-10T02:30:00.000Z',
+    runId: 'worker-normal-held',
+    runStep: async () => ({
+      status: 'held',
+      reason: 'accounted-ai-post-writer-unavailable',
+      heartbeatReport: { status: 'in-progress', finishedAt: null }
+    })
+  });
+  assert.equal(result.action, 'complete-logical-heartbeat-with-holds');
+  assert.equal(store.state.activeLogicalHeartbeat, null);
+  assert.equal(store.state.lastLogicalHeartbeat.status, 'completed-with-holds');
+  assert.equal(store.state.lastLogicalHeartbeat.reason, 'accounted-ai-post-writer-unavailable');
+});
+
 test('profile check evidence is persisted and reused across logical heartbeat continuations', async () => {
   const store = repository();
   const profileCheckSummary = {
