@@ -67,3 +67,59 @@ for (const record of fixture.records) {
     assert.equal(publicSubmissions, 0, record.caseId);
   });
 }
+
+
+test('RVF-005: a real multiplication symbol separates adjacent operands and is solved locally', async () => {
+  const record = fixture.records.find(item => item.caseId === 'RVF-005');
+  const submissions = [];
+  let saved = null;
+  const solution = {
+    operandA: 19, operator: '*', operandB: 7, confidence: 1,
+    aE: 'nineteen', bE: 'seven', opE: '*', qE: 'what is the product'
+  };
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-test-only',
+    clock: () => Date.parse('2026-12-09T08:00:00.000Z'),
+    saveAttempt: async value => { saved = value; return true; },
+    solveChallenge: async () => solution,
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return { ok: true, status: 200, text: async () => JSON.stringify({ success: true }) };
+    }
+  });
+  const result = await handler({
+    success: true,
+    data: { verification: { ...baseVerification, challenge_text: record.challengeText } }
+  }, { actionId: 'retired-RVF-005', kind: record.contentType });
+  assert.equal(result.status, 'verified');
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, 133);
+  assert.equal(Object.hasOwn(result, 'verificationAnswerSubmitted'), false);
+  assert.equal(Object.hasOwn(saved, 'answerSubmitted'), false);
+  assert.equal(Object.hasOwn(saved, 'verificationCode'), false);
+  assert.equal(JSON.stringify(saved).includes('133'), false);
+});
+
+test('RVF-001: force total without direction remains held even when both operands are clear', async () => {
+  const record = fixture.records.find(item => item.caseId === 'RVF-001');
+  let submissions = 0;
+  const solution = {
+    operandA: 23, operator: '+', operandB: 15, confidence: 1,
+    aE: 'twenty three newtons', bE: 'fifteen newtons',
+    opE: 'total force', qE: 'what is the total force'
+  };
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-test-only',
+    clock: () => Date.parse('2026-12-09T08:00:00.000Z'),
+    solveChallenge: async () => solution,
+    fetchImpl: async () => { submissions += 1; return { ok: true, status: 200, text: async () => '{"success":true}' }; }
+  });
+  const result = await handler({
+    success: true,
+    data: { verification: { ...baseVerification, challenge_text: record.challengeText } }
+  });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
+  assert.equal(submissions, 0);
+  assert.ok(result.verificationAttempts.some(attempt => attempt.localCheckFailures.includes('force-direction-ambiguous')));
+});
