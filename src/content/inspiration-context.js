@@ -1,6 +1,26 @@
 import { inspirationLibrary } from './inspiration-library.js';
 import { getCockneyVocabulary } from './cockney-vocabulary.js';
 import { britishComedyInspirationCards } from './british-comedy-library.js';
+const DEFAULT_INSPIRATION_LIBRARY = Object.freeze([...inspirationLibrary, ...britishComedyInspirationCards]);
+const rankedLibraryCache = new WeakMap();
+
+function getRankedAvailable(library, usedIds, seed) {
+  let cache = rankedLibraryCache.get(library);
+  if (!cache) {
+    cache = new Map();
+    rankedLibraryCache.set(library, cache);
+  }
+  const key = `${seed}:${[...usedIds].sort().join(',')}`;
+  if (cache.has(key)) return cache.get(key);
+  const ranked = library
+    .filter(item => item?.id && item.guidance && !usedIds.has(item.id))
+    .map(item => ({ item, rank: hash(item.id + ':' + seed) }))
+    .sort((a, b) => a.rank - b.rank);
+  if (cache.size >= 8) cache.clear();
+  cache.set(key, ranked);
+  return ranked;
+}
+
 import { moltbookWritingPlaybook } from './moltbook-performance-guidance.js';
 
 const clean = value => String(value ?? '').replace(/\s+/gu, ' ').trim().slice(0, 1200);
@@ -28,7 +48,7 @@ export function buildInspirationContext({
   history = [],
   research = [],
   ideaCards = [],
-  library = [...inspirationLibrary, ...britishComedyInspirationCards],
+  library = DEFAULT_INSPIRATION_LIBRARY,
   maxInspiration = 6,
   maxResearch = 4,
   usedVocabulary = [],
@@ -46,11 +66,8 @@ export function buildInspirationContext({
   // Tokenise each old post once. Re-tokenising both sides for every research
   // item made this quadratic comparison needlessly expensive on every Cron.
   const recentTokenSets = recent.map(item => item.text).filter(Boolean).map(tokenSet);
-  const available = library.filter(item => item?.id && item.guidance && !usedIds.has(item.id));
   const seed = hash(new Date(now).toISOString().slice(0, 13));
-  const rankedAvailable = available
-    .map(item => ({ item, rank: hash(item.id + ':' + seed) }))
-    .sort((a,b) => a.rank - b.rank);
+  const rankedAvailable = getRankedAvailable(library, usedIds, seed);
   const selected = [];
   const selectedIds = new Set();
   const selectionLimit = Math.max(0, maxInspiration);
