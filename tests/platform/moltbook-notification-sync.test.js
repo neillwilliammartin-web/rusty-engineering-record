@@ -86,51 +86,56 @@ test('real inbox-shaped data becomes durable notifications and reply jobs with s
   assert.equal(job.payload.parentCommentId, 'comment-1');
 });
 
-test('notification sync stops scanning older comments after every inbox target is found', async () => {
+test('notification sync stops each post scan as soon as that post inbox targets are found', async () => {
   const repository = makeRepository();
-  const olderComments = Array.from({ length: 150 }, (_, index) => ({
-    id: 'older-' + index,
-    content: 'An older unrelated comment.',
-    author: { name: 'OtherAgent' },
-    created_at: '2026-12-07T11:00:00.000Z'
-  }));
+  const commentsByPost = new Map();
+  const olderCommentsTraversed = new Map();
+  for (const post of ['post-1', 'post-2']) {
+    const traversed = { count: 0 };
+    olderCommentsTraversed.set(post, traversed);
+    commentsByPost.set(post, [
+      { id: post + '-comment-1', content: 'First target.', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z' },
+      { id: post + '-comment-2', content: 'Second target.', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:03:00.000Z' },
+      {
+        get id() { traversed.count += 1; return post + '-older-first'; },
+        content: 'An older unrelated comment.',
+        author: { name: 'OtherAgent' }
+      },
+      ...Array.from({ length: 150 }, (_, index) => ({
+        id: post + '-older-' + index,
+        content: 'An older unrelated comment.',
+        author: { name: 'OtherAgent' },
+        created_at: '2026-12-07T11:00:00.000Z'
+      }))
+    ]);
+  }
   let commentsRead = 0;
-  let olderCommentsTraversed = 0;
-  const firstUnneededComment = {
-    get id() { olderCommentsTraversed += 1; return 'older-first'; },
-    content: 'An older unrelated comment.',
-    author: { name: 'OtherAgent' }
-  };
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty',
     clock: { now: () => '2026-12-07T12:05:00.000Z' },
     readClient: {
       async getNotifications() {
-        return { notifications: [
-          { post_id: 'post-1', comment_id: 'comment-1' },
-          { post_id: 'post-1', comment_id: 'comment-2' }
-        ] };
+        return { notifications: ['post-1', 'post-2'].flatMap(post => [
+          { post_id: post, comment_id: post + '-comment-1' },
+          { post_id: post, comment_id: post + '-comment-2' }
+        ]) };
       },
-      async getPostComments() {
+      async getPostComments(postId) {
         commentsRead += 1;
-        return { comments: [
-          { id: 'comment-1', content: 'First target.', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z' },
-          { id: 'comment-2', content: 'Second target.', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:03:00.000Z' },
-          firstUnneededComment,
-          ...olderComments
-        ] };
+        return { comments: commentsByPost.get(postId) };
       }
     },
     async draftReply() { return null; }
   });
 
   const result = await sync.sync();
-  assert.equal(commentsRead, 1);
-  assert.equal(result.postsChecked, 1);
-  assert.equal(result.commentsChecked, 2);
-  assert.equal(olderCommentsTraversed, 0);
-  assert.equal(result.notificationsSeen, 2);
-  assert.equal(repository.notifications.size, 2);
+  assert.equal(commentsRead, 2);
+  assert.equal(result.postsChecked, 2);
+  assert.equal(result.commentsChecked, 4);
+  assert.equal(olderCommentsTraversed.get('post-1').count, 0);
+  assert.equal(olderCommentsTraversed.get('post-2').count, 0);
+  assert.equal(result.notificationsSeen, 4);
+  assert.equal(repository.notifications.size, 4);
 });
 
 test('own comments are never turned into reply notifications', async () => {
