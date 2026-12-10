@@ -287,19 +287,22 @@ const UNIT_WORDS = Object.freeze({
 
 function unitSignature(value) {
   if (typeof value !== 'string') return '';
-  const tokens = value.toLocaleLowerCase('en-US').match(/\d+(?:\.\d+)?|[a-z]+|\/|\\/gu) ?? [];
+  const tokens = value.toLocaleLowerCase('en-US').match(/\\d+(?:\\.\\d+)?|[a-z]+|\\//gu) ?? [];
   const units = [];
   let denominator = false;
   let previousNumber = false;
+  let previousUnit = false;
   for (let index = 0; index < tokens.length; index += 1) {
     let token = tokens[index];
     if (token === 'per' || token === '/') {
-      if (units.length) denominator = true;
+      if (previousUnit) denominator = true;
       previousNumber = false;
+      previousUnit = false;
       continue;
     }
-    if (/^\d/u.test(token) || NUMBER_WORD_VALUES.has(token)) {
+    if (/^\\d/u.test(token) || NUMBER_WORD_VALUES.has(token)) {
       previousNumber = true;
+      previousUnit = false;
       continue;
     }
     if (index + 1 < tokens.length && Object.hasOwn(UNIT_WORDS, token + tokens[index + 1])) {
@@ -307,17 +310,19 @@ function unitSignature(value) {
       index += 1;
     }
     if (Object.hasOwn(UNIT_WORDS, token)) {
-      if (token.length === 1 && !previousNumber && !units.length && !denominator) {
+      if (token.length === 1 && !previousNumber && !previousUnit && !denominator) {
         previousNumber = false;
         continue;
       }
       units.push((denominator ? '/' : '*') + UNIT_WORDS[token]);
       denominator = false;
       previousNumber = false;
+      previousUnit = true;
       continue;
     }
     previousNumber = false;
-    if (denominator) denominator = false;
+    previousUnit = false;
+    denominator = false;
   }
   return units.join('|');
 }
@@ -338,14 +343,16 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
   const start = normalized.indexOf(phrase);
   if (start < 0) return '';
   const rawEnd = positions[start + phrase.length - 1] + 1;
-  const tokens = raw.slice(rawEnd, rawEnd + 80).toLocaleLowerCase('en-US').match(/\d+(?:\.\d+)?|[a-z]+|\/|\\/gu) ?? [];
+  const tokens = raw.slice(rawEnd, rawEnd + 80).toLocaleLowerCase('en-US').match(/\\d+(?:\\.\\d+)?|[a-z]+|\\//gu) ?? [];
   const units = [];
   let denominator = false;
   let previousNumber = true;
+  let previousUnit = false;
   for (let index = 0; index < tokens.length; index += 1) {
     let token = tokens[index];
     if (token === 'per' || token === '/') {
-      if (units.length) denominator = true;
+      if (previousUnit) denominator = true;
+      previousUnit = false;
       continue;
     }
     if (index + 1 < tokens.length && Object.hasOwn(UNIT_WORDS, token + tokens[index + 1])) {
@@ -353,14 +360,17 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
       index += 1;
     }
     if (Object.hasOwn(UNIT_WORDS, token)) {
-      if (token.length === 1 && !previousNumber && !units.length && !denominator) continue;
+      if (token.length === 1 && !previousNumber && !previousUnit && !denominator) continue;
       units.push((denominator ? '/' : '*') + UNIT_WORDS[token]);
       denominator = false;
       previousNumber = false;
+      previousUnit = true;
       continue;
     }
     if (units.length) break;
     previousNumber = false;
+    previousUnit = false;
+    denominator = false;
   }
   return units.join('|');
 }
