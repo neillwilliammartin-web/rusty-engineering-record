@@ -27,6 +27,10 @@ test('numbered D1 migrations build the complete schema from an empty database', 
   ).all().map((row) => row.name);
   assert.ok(indexes.includes('idx_rusty_usage_day_bucket_status'));
   assert.ok(indexes.includes('idx_rusty_usage_day_status'));
+  const runtimeIndexes = database.prepare(
+    "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'rusty_runtime_records'"
+  ).all().map((row) => row.name);
+  assert.ok(runtimeIndexes.includes('idx_rusty_post_slots_day_schedule'));
   database.close();
 });
 
