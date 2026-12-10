@@ -392,6 +392,31 @@ for (const [index, record] of retiredVerificationRecords.entries()) {
   });
 }
 
+test('00:45 live total-force challenge accepts explicit total wording in the question', async () => {
+  const challenge = 'A] lO b-S tEr^^ lOoObqstErrr C|lAw- fOrCe^ iS {tW/eN tY} tHrEe- nOoOtOnS + fIvE] nOoOtOnS, wH-aT/ iS <tOtAl> fOrCe? um';
+  const solution = {
+    operandA: 23, operator: '+', operandB: 5, confidence: 0.99,
+    aE: 'twenty three nootons',
+    bE: 'fIvE] nOoToNs',
+    opE: '+',
+    qE: 'wH-aT/ iS <tOtAl> fOrCe?'
+  };
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-10T00:50:00Z'),
+    solveChallenge: async () => solution,
+    fetchImpl: async () => {
+      submissions += 1;
+      return response({ success: true, content_type: 'comment', content_id: 'live-total-force-test' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge, expires_at: '2026-12-10T00:55:00Z' } } });
+  assert.equal(result.status, 'verified', JSON.stringify(result));
+  assert.equal(result.verificationAnswerSubmitted, '28.00');
+  assert.equal(submissions, 1);
+});
+
 test('loss wording is recognised as subtraction in a scalar speed challenge', async () => {
   const challenge = 'A runner travels at 25 metres per second and loses 7 metres per second. What is the remaining speed?';
   const solution = {
@@ -423,14 +448,14 @@ test('explicit force-loss wording is treated as a magnitude decrease, not vector
   let submissions = 0;
   const handler = createMoltbookVerificationHandler({
     apiKey: 'k',
-    clock: () => Date.now(),
+    clock: () => Date.parse('2026-12-10T00:50:00Z'),
     solveChallenge: async () => solution,
     fetchImpl: async () => {
       submissions += 1;
       return response({ success: true });
     }
   });
-  const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge, expires_at: '2099-12-10T00:55:00Z' } } });
+  const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge, expires_at: '2026-12-10T00:55:00Z' } } });
   assert.equal(result.status, 'verified', JSON.stringify(result));
   assert.equal(result.verificationAnswerSubmitted, '18.00');
   assert.equal(submissions, 1);
