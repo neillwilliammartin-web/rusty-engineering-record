@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createJob } from '../../src/domain/jobs.js';
+import { executeCommunityActionJob } from '../../src/application/community-action-executor.js';
+
+test('disabled community action is a no-send and does not count as a public write', async () => {
+  const released = [];
+  const outcomes = [];
+  let submitCalls = 0;
+  let readbackCalls = 0;
+  const now = '2026-12-10T20:00:00.000Z';
+  const job = createJob({
+    id: 'isolated-disabled-action',
+    idempotencyKey: 'isolated-disabled-action-key',
+    priority: 1,
+    state: 'queued',
+    reason: 'isolated regression test',
+    kind: 'thread-participation',
+    sourceId: 'isolated-thread',
+    payload: { threadId: 'isolated-thread' },
+    createdAt: now,
+    scheduledAt: now
+  });
+  const storage = {
+    async saveIntent() { return true; },
+    async recordOutcome(outcome) { outcomes.push(outcome); return true; },
+    async updateJob() { return true; },
+    async reserveCommunityAction({ idempotencyKey }) {
+      return { ok: true, reservation: { idempotencyKey, status: 'reserved' } };
+    },
+    async releaseCommunityAction(idempotencyKey, details) {
+      released.push({ idempotencyKey, ...details });
+      return true;
+    },
+    async settleCommunityAction() { throw new Error('must not settle a disabled action as visible'); },
+    async markCommunityActionUncertain() { throw new Error('disabled action must not become uncertain'); }
+  };
+  const communityActions = {
+    async submit() {
+      submitCalls += 1;
+      const error = new Error('public actions are disabled');
+      error.code = 'PUBLIC_ACTIONS_DISABLED';
+      throw error;
+    },
+    async readback() {
+      readbackCalls += 1;
+      throw new Error('readback must be skipped after a known no-send');
+    }
+  };
+
+  const result = await executeCommunityActionJob({ job, now, storage, communityActions, jobs: [job] });
+
+  assert.equal(submitCalls, 1);
+  assert.equal(readbackCalls, 0);
+  assert.equal(result.transportOutcome, 'disabled');
+  assert.equal(result.publicReadback, 'not-visible');
+  assert.equal(result.resolution.reason, 'public-actions-disabled');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.ordinaryCommentsSent, 0);
+  assert.equal(result.job.state, 'held');
+  assert.equal(outcomes.length, 1);
+  assert.equal(outcomes[0].transportOutcome, 'disabled');
+  assert.equal(released.length, 1);
+  assert.equal(released[0].verifiedNotVisible, true);
+});
