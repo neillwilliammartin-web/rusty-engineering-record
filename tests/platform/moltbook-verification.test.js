@@ -855,3 +855,34 @@ test('explicit force-magnitude gain is solved as a scalar increase, while plain 
   assert.equal(result.verificationAnswerSubmitted, '18.00');
   assert.equal(submissions, 1);
 });
+
+
+test('Gemma evidence-shaped JSON for a speed reduction passes both local checks and arithmetic', async () => {
+  const challenge = {
+    ...c,
+    challenge_text: 'A lobster swims at twenty three metres per second, then its speed is reduced by seven metres per second. What is the new speed?',
+    expires_at: '2026-12-10T03:00:00Z'
+  };
+  const modelResult = {
+    operandA: 23, operandB: 7, operator: '-', confidence: 1,
+    aE: 'twenty three metres per second',
+    bE: 'seven metres per second',
+    opE: 'reduced by',
+    qE: 'What is the new speed?'
+  };
+  const writes = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-10T02:30:00Z'),
+    solveChallenge: async () => modelResult,
+    fetchImpl: async (_url, options) => {
+      writes.push(JSON.parse(options.body));
+      return response({ success: true, content_type: 'comment', content_id: 'gemma-speed-test' });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: challenge } });
+  assert.equal(out.status, 'verified');
+  assert.equal(out.verificationAnswerSubmitted, '16.00');
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].answer, '16.00');
+});
