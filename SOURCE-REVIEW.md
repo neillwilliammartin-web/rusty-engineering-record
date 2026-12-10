@@ -275,3 +275,10 @@ GitHub Actions run [48621153735](https://github.com/neillwilliammartin-web/rusty
 - No production deployment occurred.
 
 The isolated Worker v90 is already deployed with the network-disable config variable and remains bound to the clean D1, zero-UUID identity and public-actions=false. Its existing isolated entrypoint also has a blocked fetch adapter. The latest pass-through refinement is source/CI-tested and is queued for isolated-only redeployment; keep the D1 paused until that deploy is verified. Live Rusty and live D1 remain untouched.
+
+
+### Isolated Worker v91 deployed with explicit network kill switch — 2026-12-10 18:52 UTC
+
+Guarded GitHub Actions run [48621361591](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48621361591) completed successfully. It reran the full offline test suite, isolated Wrangler dry-run, and deployed only wrangler.isolated-test.jsonc. Cloudflare readback confirms isolated Worker **v91**, version ID aa2de9f1-a506-4de0-83f6-0a35e00e9532, deployment ID 51509199-5968-403d-ab82-bd2192cf4e67, 100% of the isolated Worker’s traffic, clean D1 UUID beef045c-1d5a-416d-b76b-0468a1065167, TEST_KV, zero-UUID identity, RUSTY_ISOLATED_NO_NETWORK=true, RUSTY_PUBLIC_ACTIONS_ENABLED=false, and Cron 15,45 * * * *. The paused singleton remains intact in D1 with reason "awaiting isolated runtime validation".
+
+The live Moltbook-connected Worker and live D1 were not changed. The isolated candidate remains deliberately paused. Next validation is to exercise the deployed /self-test endpoint and/or run a controlled scheduled runtime step with the network and public-action guards in place, then inspect exact-version CPU and D1 writes. The browser automation check of /self-test could not start because its separate automation wallet was below zero; this does not affect the GitHub/Cloudflare deployment or CI. Do not unpause the isolated schedule until a controlled active-run window is explicitly chosen.
