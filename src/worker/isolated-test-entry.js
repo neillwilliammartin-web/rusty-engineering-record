@@ -213,6 +213,43 @@ export default {
         }, { status: 500 });
       }
     }
+    if (url.pathname === '/network-self-test') {
+      try {
+        if (!env.DB || typeof env.DB.prepare !== 'function') throw new Error('Isolated D1 binding missing');
+        const runtime = testRuntime(env);
+        const errors = [];
+        let profile = null;
+        let inbox = null;
+        let research = null;
+        try { profile = await runtime.ports.platform.checkPublicProfile(); }
+        catch (error) { errors.push('profile:' + String(error?.message ?? error)); }
+        try { inbox = await runtime.ports.notifications.sync(); }
+        catch (error) { errors.push('notifications:' + String(error?.message ?? error)); }
+        try { research = await runtime.ports.research.runCycle({ now: new Date().toISOString() }); }
+        catch (error) { errors.push('research:' + String(error?.message ?? error)); }
+        const communityActionsDisabled = (runtime.ports?.communityActions ?? null) === null;
+        return Response.json({
+          ok: errors.length === 0 && blockedFetchCalls === 0 &&
+            runtime.publicWritesEnabled === false && communityActionsDisabled,
+          mode: 'isolated-outbound-network-proof',
+          publicWritesEnabled: runtime.publicWritesEnabled,
+          communityActionsDisabled,
+          profileAvailable: profile?.available === true,
+          inboxAvailable: inbox?.available === true,
+          researchWarnings: Array.isArray(research?.warnings) ? research.warnings.length : null,
+          externalNetwork: 'blocked-before-injected-fetch',
+          injectedFetchCalls: blockedFetchCalls,
+          errors
+        });
+      } catch (error) {
+        return Response.json({
+          ok: false,
+          error: String(error?.message ?? error),
+          externalNetwork: 'blocked-before-injected-fetch',
+          injectedFetchCalls: blockedFetchCalls
+        }, { status: 500 });
+      }
+    }
     if (url.pathname !== '/self-test') return new Response('Not found', { status: 404 });
     try {
       if (!env.DB || typeof env.DB.prepare !== 'function') throw new Error('Isolated D1 binding missing');
