@@ -214,6 +214,13 @@ function collapseRepeatedLetters(value) {
   return String(value ?? '').replace(/([a-z])\1+/gu, '$1');
 }
 
+function evidenceOccursInSource(source, evidence) {
+  const phrase = normalizeEvidence(evidence);
+  if (!phrase) return false;
+  if (source.includes(phrase)) return true;
+  return collapseRepeatedLetters(source).includes(collapseRepeatedLetters(phrase));
+}
+
 function containsNoisyTerm(value, terms) {
   const tokens = String(value ?? '').toLowerCase().match(/[a-z]+/gu) ?? [];
   const targets = Array.isArray(terms) ? terms : [terms];
@@ -595,8 +602,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     question: normalizeEvidence(rawEvidence.question)
   };
   if (evidence.operandA.length < 1 || evidence.operandB.length < 1 ||
-      evidence.question.length < 3 || !source.includes(evidence.operandA) ||
-      !source.includes(evidence.operandB) || !source.includes(evidence.question)) return fail('operand-or-question-evidence-not-grounded');
+      evidence.question.length < 3 || !evidenceOccursInSource(source, evidence.operandA) ||
+      !evidenceOccursInSource(source, evidence.operandB) || !evidenceOccursInSource(source, evidence.question)) return fail('operand-or-question-evidence-not-grounded');
   const rawOperationEvidence = rawEvidence.operation;
   const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence);
   const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence);
@@ -615,7 +622,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const symbolSupportsOperator = operatorSymbolBetweenEvidence(
     challengeText, rawEvidence.operandA, rawEvidence.operandB, rawOperationEvidence
   );
-  if (evidence.operation.length >= 2 && !source.includes(evidence.operation)) return fail('operation-evidence-not-grounded');
+  if (evidence.operation.length >= 2 && !evidenceOccursInSource(source, evidence.operation)) return fail('operation-evidence-not-grounded');
   if (!operationCueMatches(OPERATION_CUES[value.operator], evidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-evidence-not-recognised');
   if (evidence.operation.length < 2 && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-symbol-or-cue-not-grounded');
   if (dimensionA && dimensionB && dimensionA !== dimensionB && !speedTimeProduct) return fail('operand-dimensions-conflict');
@@ -797,7 +804,7 @@ export function buildVerificationLearningGuidance(records = []) {
             ? 'A solver pass failed. Recover the full challenge text, parse the whole number phrases and return complete JSON; do not fill gaps from the other pass.'
             : reason === 'challenge-expired' || reason.includes('expired')
               ? 'Expired challenges cannot be reused. Solve only the current fresh challenge and check its expiry immediately before submission.'
-              : 'A previous challenge was held because its interpretation was not proven. Use the current source text and local evidence checks; never guess.';
+              : 'A previous challenge was held because its interpretation was not proven. Use the current source text and local evidence checks. Do not guess an unclear operation.';
     failed.push(guidance);
     if (failed.length >= 2) break;
   }
