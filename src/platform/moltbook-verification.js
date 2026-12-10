@@ -576,8 +576,11 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(dimension);
   const explicitForceReduction = value.operator === '-' &&
     /(?:lose|loses|lost|losing|reducedby|decreasedby|removed)/u.test(evidence.operation + source) &&
-    /(?:remaining|left|reduced|decreased)/u.test(evidence.question + source);
-  if (asksForce && !hasForceDirection && !explicitForceReduction) return fail('force-direction-ambiguous');
+    /(?:remaining|left|reduced|decreased|newforce|newtotal)/u.test(evidence.question + source);
+  const explicitForceIncrease = value.operator === '+' &&
+    /(?:gain|gains|gained|increasedby|increaseby|adds?\d+more|adds?\w+more)/u.test(evidence.operation + source) &&
+    /(?:newforce|newtotal|totalforce|now|after)/u.test(evidence.question + source);
+  if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
   // If the model quotes only the final word of a compound number, recover the
   // missing tens word only when it is immediately adjacent in the actual puzzle
