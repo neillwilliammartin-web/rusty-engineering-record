@@ -384,3 +384,18 @@ test('general comment rejection returns structured QA diagnostics for the repair
   ]);
   assert.equal(Object.hasOwn(result.draftDiagnostics, 'text'), false);
 });
+
+
+test('overlong general comments return specific word-count QA feedback for repair', async () => {
+  const repo = repository();
+  const longDraft = Array.from({ length: 72 }, () => 'word').join(' ') + '.';
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { return { response: longDraft, usage: { neurons: 8 } }; } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'comment', purpose: 'initial-discussion-comment', subject: 'A real thread' });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'comment-too-long');
+  assert.ok(result.draftDiagnostics.reasons.includes('too-many-words'));
+  assert.equal(result.draftDiagnostics.wordCount, 72);
+});
