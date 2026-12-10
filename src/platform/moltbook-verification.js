@@ -772,7 +772,7 @@ const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'multiple-or-conflicting-operation-cues': 'Check the entire question for conflicting operation words and symbols; if more than one meaning remains, do not guess.',
   'operation-evidence-not-recognised': 'Use only an operation explicitly supported by the question wording or the symbol between the selected operands.',
   'operation-symbol-or-cue-not-grounded': 'Quote the operation cue or symbol from the source; do not infer an operation from the word total alone.',
-  'force-direction-ambiguous': 'For force totals, establish same or opposite direction. A plain total is not enough; only a clearly stated scalar decrease supports subtraction.',
+  'force-direction-ambiguous': 'For force totals, establish same or opposite direction. A plain total is not enough; clearly stated scalar magnitude gains add and losses subtract.',
   'same-operand-evidence-not-distinct': 'Prove the two operands are separate occurrences in the challenge, not one phrase reused twice.',
   'invalid-operands-operator-or-confidence': 'Return two finite numeric operands, one supported operator and confidence of at least 0.99.',
   'solver-output-not-object': 'Return the required JSON object only, with every required field complete.',
