@@ -70,7 +70,7 @@ jobs:
         shell: bash
         run: |
           result="$(npx wrangler d1 execute rusty-isolated-clean-test-20261210 --remote --config wrangler.isolated-test.jsonc --command "SELECT name FROM sqlite_master WHERE type='index' AND name='idx_rusty_post_slots_day_schedule';")"
-          printf '%s\\n' "$result"
+          printf '%s\n' "$result"
           grep -Fq "idx_rusty_post_slots_day_schedule" <<< "$result"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -124,7 +124,7 @@ jobs:
         shell: bash
         run: |
           response="$(curl --fail --silent --show-error "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/self-test")"
-          printf '%s\\n' "$response" | jq .
+          printf '%s\n' "$response" | jq .
           jq -e '
             .ok == true and
             .candidateRuntimeCreated == true and
@@ -144,7 +144,7 @@ jobs:
         shell: bash
         run: |
           response="$(curl --fail --silent --show-error "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/network-self-test")"
-          printf '%s\\n' "$response" | jq .
+          printf '%s\n' "$response" | jq .
           jq -e '
             .ok == true and
             .publicWritesEnabled == false and
@@ -159,7 +159,7 @@ jobs:
         shell: bash
         run: |
           response="$(curl --fail --silent --show-error "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/d1-replay")"
-          printf '%s\\n' "$response" | jq .
+          printf '%s\n' "$response" | jq .
           jq -e '
             .ok == true and
             .mode == "isolated-real-cloudflare-d1" and
