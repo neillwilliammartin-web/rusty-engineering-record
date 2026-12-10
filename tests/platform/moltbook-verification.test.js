@@ -44,7 +44,7 @@ test('derives missing evidence only from a uniquely grounded speed puzzle', asyn
   const out = await handler({ success: true, data: { verification: challenge } }, {
     actionId: 'derived-speed-evidence', kind: 'notification-reply'
   });
-  assert.equal(out.status, 'verified');
+  assert.equal(out.status, 'verified', JSON.stringify(out));
   assert.equal(Object.hasOwn(out, 'verificationAnswerSubmitted'), false);
   assert.equal(writes, 1);
   assert.equal(saved.solverAttempts.length, 2);
