@@ -3,7 +3,6 @@ import { createWorker, readOperationModePreflight } from './index.js';
 
 let blockedFetchCalls = 0;
 let lastD1ReplayAt = 0;
-let lastNetworkSelfTestAt = 0;
 const blockedFetch = async () => {
   blockedFetchCalls += 1;
   throw new Error('ISOLATED_TEST_BLOCK: outbound requests are disabled');
@@ -216,11 +215,24 @@ export default {
     }
     if (url.pathname === '/network-self-test') {
       if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
-      const nowMs = Date.now();
-      if (nowMs - lastNetworkSelfTestAt < 30_000) {
+      const now = new Date().toISOString();
+      const cutoff = new Date(Date.now() - 30_000).toISOString();
+      let rateLimitChanges = 0;
+      try {
+        const rateLimit = await env.DB.prepare(`
+          INSERT INTO rusty_runtime_records (
+            record_type, record_id, state, created_at, updated_at, payload_json
+          ) VALUES ('diagnostic_rate_limit', 'network-self-test', 'active', ?, ?, '{}')
+          ON CONFLICT(record_type, record_id) DO UPDATE SET updated_at=excluded.updated_at
+          WHERE rusty_runtime_records.updated_at <= ?
+        `).bind(now, now, cutoff).run();
+        rateLimitChanges = rateLimit.meta?.changes ?? rateLimit.changes ?? 0;
+      } catch {
+        return Response.json({ ok: false, reason: 'network-self-test-rate-limit-store-unavailable' }, { status: 503 });
+      }
+      if (rateLimitChanges !== 1) {
         return Response.json({ ok: false, reason: 'network-self-test-rate-limited' }, { status: 429 });
       }
-      lastNetworkSelfTestAt = nowMs;
       try {
         if (!env.DB || typeof env.DB.prepare !== 'function') throw new Error('Isolated D1 binding missing');
         const runtime = testRuntime(env);
