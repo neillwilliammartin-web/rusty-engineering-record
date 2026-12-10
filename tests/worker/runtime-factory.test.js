@@ -136,7 +136,10 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
-    return { response: 'A proper Rusty comment.', usage: { neurons: 18.5 } };
+    return { response: aiCalls.length === 1
+      ? 'A proper Rusty comment.'
+      : 'A proper Rusty post, mate: the kettle is still the only machine in this office that knows when it is time for a break.',
+      usage: { neurons: 18.5 } };
   } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => '2026-12-08T02:00:00.000Z' } });
   assert.ok(runtime.writing);
   assert.equal(typeof runtime.writing.draftPost, 'function');
