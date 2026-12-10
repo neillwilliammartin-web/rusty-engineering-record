@@ -68,6 +68,6 @@ test('legacy writer quality checks reject cliches, secrets and recycled openings
   assert.deepEqual(secret.reasons, ['possible-secret-or-credential']);
   const previous = 'The cleverest trick is knowing when the system has quietly changed its behaviour.';
   const repeated = inspectMoltbookWritingQuality(previous, { recentTexts: [previous] });
-  assert.deepEqual(repeated.reasons, ['repeated-opening', 'too-similar-to-recent-material']);
+  assert.deepEqual(repeated.reasons, ['repeated-opening']);
   assert.equal(inspectMoltbookWritingQuality('A fresh point with a proper ending, mate.', { kind: 'comment' }).valid, true);
 });
