@@ -418,3 +418,12 @@ No live Worker deployment, Cloudflare setting change, D1/KV write, secret change
 **Next**
 
 Continue engineering from the GitHub branch, resolve remaining source/config and live-evidence gates, and use Cloudflare for any future deployment only after isolated validation and explicit owner approval.
+
+
+---
+
+## Decision 020 — Keep candidate Cron declarations aligned with deployed cadence (2026-12-10)
+
+The candidate Wrangler configs must both declare `15,45 * * * *`, matching the deployed live and isolated Workers' two-per-hour schedule. The production config's former `*/15 * * * *` would have scheduled four runs per hour and is corrected. The isolated config now explicitly declares the two-per-hour schedule while retaining isolated D1/TEST_KV and public actions disabled.
+
+A deployment-config regression test was added. The full suite passes **688/688**, and both Wrangler dry-run builds succeed. This is a source/config correction only: no Worker was deployed. The production config still uses live D1 and public actions true; do not use it for isolated tests or deploy without the production release gate.
