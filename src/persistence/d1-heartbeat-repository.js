@@ -169,6 +169,14 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     saveResearchRecord,
     saveJob,
     async getJob(id) { return get('job',text(id,'jobId')); },
+    async listJobsByIds(ids) {
+      if (!Array.isArray(ids) || ids.length > 100) throw new TypeError('job IDs must be an array of at most 100 items');
+      const unique = [...new Set(ids.map((id) => text(id, 'jobId')))];
+      if (!unique.length) return [];
+      const placeholders = unique.map(() => '?').join(',');
+      return (await all(`SELECT payload_json FROM rusty_runtime_records
+        WHERE record_type='job' AND record_id IN (${placeholders})`, ...unique)).map(parse);
+    },
     async listOpenJobs(limit=500) {
       const bounded=positive(limit,'limit',2000);
       const result=await all(`SELECT payload_json FROM rusty_runtime_records
