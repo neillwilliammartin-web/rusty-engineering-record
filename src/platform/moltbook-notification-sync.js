@@ -318,10 +318,15 @@ export function createMoltbookNotificationSynchronizer({
       const orderedPostIds = postIds.slice().sort((a, b) =>
         Number(homePriority.has(b)) - Number(homePriority.has(a))
       );
-      const notifiedCommentIds = new Set(publicNotifications.map((item) =>
-        item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null
-      ).filter((id) => typeof id === 'string' && id.trim()).map((id) => id.trim()));
-      const matchedNotifiedCommentIds = new Set();
+      const notifiedCommentIdsByPost = new Map();
+      for (const item of publicNotifications) {
+        const post = item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null;
+        const comment = item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null;
+        if (typeof post !== 'string' || !post.trim() || typeof comment !== 'string' || !comment.trim()) continue;
+        const postIdValue = post.trim();
+        if (!notifiedCommentIdsByPost.has(postIdValue)) notifiedCommentIdsByPost.set(postIdValue, new Set());
+        notifiedCommentIdsByPost.get(postIdValue).add(comment.trim());
+      }
 
       const summary = {
         available: true,
@@ -380,10 +385,13 @@ export function createMoltbookNotificationSynchronizer({
         }
         summary.postsChecked += 1;
 
+        const postNotifiedCommentIds = notifiedCommentIdsByPost.get(currentPostId) ?? new Set();
+        const matchedPostCommentIds = new Set();
         for (const comment of flattenComments(comments)) {
-          // Notifications arrive newest-first. Once every inbox target is found,
-          // scanning older comments cannot create additional reply work.
-          if (notifiedCommentIds.size > 0 && matchedNotifiedCommentIds.size >= notifiedCommentIds.size) break;
+          // Notifications arrive newest-first. Once this post's inbox targets
+          // are found, scanning its older comments cannot create more reply work.
+          if (postNotifiedCommentIds.size > 0 &&
+              matchedPostCommentIds.size >= postNotifiedCommentIds.size) break;
           summary.commentsChecked += 1;
           const id = commentId(comment);
           const author = authorName(comment);
@@ -392,8 +400,8 @@ export function createMoltbookNotificationSynchronizer({
           if (!id || !author || author === agentName || typeof content !== 'string' || !content.trim() || !receivedAt) {
             continue;
           }
-          if (notifiedCommentIds.size && !notifiedCommentIds.has(id)) continue;
-          if (notifiedCommentIds.size) matchedNotifiedCommentIds.add(id);
+          if (postNotifiedCommentIds.size && !postNotifiedCommentIds.has(id)) continue;
+          if (postNotifiedCommentIds.size) matchedPostCommentIds.add(id);
 
           const notificationId = deterministicId('moltbook-notification', id);
           let notification = typeof repository.getNotification === 'function'
@@ -634,10 +642,11 @@ export function createMoltbookNotificationSynchronizer({
           summary.replyJobsCreated += 1;
           summary.replyJobIds.push(jobId);
         }
-        if (notifiedCommentIds.size > 0 && matchedNotifiedCommentIds.size >= notifiedCommentIds.size) break;
+        if (postNotifiedCommentIds.size > 0 &&
+            matchedPostCommentIds.size >= postNotifiedCommentIds.size) break;
       }
 
-      if (postIds.length > maxPosts && (notifiedCommentIds.size === 0 || matchedNotifiedCommentIds.size < notifiedCommentIds.size)) {
+      if (postIds.length > maxPosts) {
         summary.warnings.push('The notifications list contained more posts than this bounded check processed.');
         summary.pendingWork.push('Some post notifications remain to be checked on a later heartbeat.');
       }
