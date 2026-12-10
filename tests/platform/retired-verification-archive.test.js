@@ -105,7 +105,7 @@ test('RVF-001: force total without direction remains held even when both operand
   let submissions = 0;
   const solution = {
     operandA: 23, operator: '+', operandB: 15, confidence: 1,
-    aE: 'twenty three newtons', bE: 'fifteen newtons',
+    aE: 'twenty three', bE: 'fifteen',
     opE: 'total force', qE: 'what is the total force'
   };
   const handler = createMoltbookVerificationHandler({
