@@ -21,7 +21,7 @@ function testRuntime(env, { offlineNotifications = false, clock = null } = {}) {
     AI: {
       async run() {
         return {
-          response: 'A proper isolated test post: the kettle is on, the checks are done, and no one has been bothered.',
+          response: 'By the time the kettle whistled, the council had appointed a pigeon to oversee the pothole inquiry.',
           usage: { neurons: 12 }
         };
       }
@@ -341,6 +341,9 @@ export default {
         writingTestAccepted: writingResult?.accepted === true,
         writingTestUsageVerified: writingResult?.usageVerified === true,
         writingTestText: writingResult?.text ?? null,
+        writingTestReason: writingResult?.reason ?? null,
+        writingTestDiagnostics: writingResult?.draftDiagnostics?.reasons ?? [],
+        writingTestNeurons: writingResult?.neurons ?? null,
         publicSubmitBlocked,
         externalNetwork: 'blocked-by-test-adapter',
         externalFetchAttempts: blockedFetchCalls,
