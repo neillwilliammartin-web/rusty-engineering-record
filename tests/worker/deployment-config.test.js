@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import isolatedWorker from '../../src/worker/isolated-test-entry.js';
+import isolatedWorker, { createIsolatedScheduledWorker } from '../../src/worker/isolated-test-entry.js';
 
 const config = JSON.parse(readFileSync(new URL('../../wrangler.jsonc', import.meta.url), 'utf8'));
 
@@ -118,4 +118,32 @@ test('isolated Worker scheduled entrypoint uses the D1-only off-mode preflight',
     'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?',
     ['operation_mode', 'singleton']
   ]);
+});
+
+
+test('isolated scheduled handler records preflight, runtime and step phase timings in one log', async () => {
+  const logs = [];
+  const worker = createIsolatedScheduledWorker({
+    logger: { info(event) { logs.push(event); } },
+    preflight: async () => null,
+    runtimeFactory: async () => ({
+      async runScheduledStep() {
+        return {
+          ran: true,
+          publicWrites: 0,
+          heartbeatStatus: 'completed',
+          heartbeatReport: { status: 'completed' }
+        };
+      }
+    })
+  });
+  const result = await worker.scheduled(
+    { cron: '15,45 * * * *', scheduledTime: Date.now() },
+    {}
+  );
+  assert.equal(result.stepBatch.stepCount, 1);
+  assert.equal(logs.length, 1);
+  const phases = logs[0].phaseTimings.map(item => item.phase);
+  assert.deepEqual(phases, ['operation-mode-preflight', 'runtime-create', 'scheduled-step-0']);
+  assert.ok(logs[0].phaseTimings.every(item => Number.isFinite(item.durationMs) && item.durationMs >= 0));
 });
