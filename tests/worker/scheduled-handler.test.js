@@ -40,6 +40,26 @@ test('one Cron wake can run the bounded saved-step batch with a full 21-second g
   });
 });
 
+test('replayed Cron deliveries at the same scheduled time get distinct worker run IDs', async () => {
+  const runIds = [];
+  const handler = createScheduledHandler({
+    createRuntime: async () => ({
+      async runScheduledStep({ runId }) {
+        runIds.push(runId);
+        return { ran: false, action: 'wait-for-normal-slot', publicWrites: 0 };
+      }
+    }),
+    logger: null
+  });
+  const controller = tick(Date.parse('2026-12-10T10:15:00.000Z'));
+  await handler(controller, {});
+  await handler(controller, {});
+  assert.equal(runIds.length, 2);
+  assert.notEqual(runIds[0], runIds[1]);
+  assert.match(runIds[0], /^rusty-worker-\\d+-[0-9a-f-]{36}-step-1$/);
+  assert.match(runIds[1], /^rusty-worker-\\d+-[0-9a-f-]{36}-step-1$/);
+});
+
 test('the scheduled handler does not run a second step after the saved heartbeat is complete', async () => {
   let calls = 0;
   let waits = 0;
