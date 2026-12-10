@@ -744,21 +744,20 @@ export function buildVerificationLearningGuidance(records = []) {
               ? 'Expired challenges cannot be reused. Solve only the current fresh challenge and check its expiry immediately before submission.'
               : 'A previous challenge was held because its interpretation was not proven. Use the current source text and local evidence checks; never guess.';
     failed.push(guidance);
-    if (failed.length >= 2) break;
+    if (failed.length >= 1) break;
   }
   const verified = source.filter(record => record?.status === 'verified' && record.verifiedInterpretation &&
     typeof record.challengeText === 'string').slice(0, 1);
   const positive = verified.map((record, index) => {
     const example = record.verifiedInterpretation;
-    return 'Verified precedent ' + (index + 1) + ': challenge=' +
-      JSON.stringify(safeText(record.challengeText, 180)) +
+    return 'Verified precedent: challenge=' +
+      JSON.stringify(safeText(record.challengeText, 90)) +
       '; accepted operands=' + JSON.stringify([example.operandA, example.operandB]) +
-      '; accepted operation=' + JSON.stringify(example.operator) +
-      '; grounded evidence=' + JSON.stringify(example.evidence ?? {}) +
-      '. Use this only as a parsing example; solve the current challenge independently.';
+      '; operation=' + JSON.stringify(example.operator) +
+      '. Moltbook accepted this after independent checks; re-derive the current puzzle independently.';
   });
   return [...positive, ...failed.map((lesson, index) => 'Learning from failed attempt ' + (index + 1) + ': ' + lesson)]
-    .join('\n').slice(0, 400);
+    .join('\n').slice(0, 350);
 }
 
 function sanitiseLearningAttempt(item) {
@@ -790,7 +789,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
       'Force/speed totals need same/opposite direction; explicit force losses are magnitude decreases. Clear scalar totals add; taken away/removed/remaining mean subtraction.',
       'Return JSON only. operandA and operandB must be JSON numbers, never quoted strings; confidence must be numeric. Keys: operandA,operator,operandB,confidence,aE,bE,opE,qE.',
       lessons,
-      'Puzzle:', JSON.stringify(String(challengeText).slice(0, 2100))
+      'Puzzle:', JSON.stringify(String(challengeText).slice(0, 2200))
     ].filter(Boolean).join('\n');
 
     const r = await ai.run(model, {
