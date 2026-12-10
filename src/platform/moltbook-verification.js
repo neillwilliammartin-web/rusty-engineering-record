@@ -110,11 +110,11 @@ function countOccurrences(source, phrase) {
 }
 
 const SMALL_NUMBER_WORDS = Object.freeze({
-  zero: 0, one: 1, two: 2, three: 3, thre: 3, four: 4, five: 5, fiive: 5, six: 6, seven: 7, eight: 8, nine: 9,
-  ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, fiften: 15,
-  sixteen: 16, sixten: 16, seventeen: 17, seventen: 17, eighteen: 18, eighten: 18, nineteen: 19, nineten: 19
+  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+  ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15,
+  sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19
 });
-const TENS_NUMBER_WORDS = Object.freeze({ twenty: 20, twenenty: 20, thirty: 30, forty: 40, fifty: 50,
+const TENS_NUMBER_WORDS = Object.freeze({ twenty: 20, thirty: 30, forty: 40, fifty: 50,
   sixty: 60, seventy: 70, eighty: 80, ninety: 90 });
 
 function normalizedTextWithOffsets(value) {
@@ -291,7 +291,7 @@ function parseLeadingNumberEvidence(value) {
     if (!compact.startsWith(tensWord)) continue;
     const remainder = compact.slice(tensWord.length);
     const small = Object.entries(SMALL_NUMBER_WORDS).find(([word, number]) =>
-      number > 0 && number < 10 && remainder.startsWith(word)
+      number > 0 && number < 10 && remainder.startsWith(normalizeEvidence(word))
     );
     if (small) {
       const afterSmall = remainder.slice(small[0].length);
@@ -846,13 +846,12 @@ export function buildVerificationLearningGuidance(records = []) {
     typeof record.challengeText === 'string').slice(0, 1);
   const positive = verified.map(record => {
     const example = record.verifiedInterpretation;
-    return 'Verified precedent: ' + JSON.stringify(safeText(record.challengeText, 55)) +
-      '; operands=' + JSON.stringify([example.operandA, example.operandB]) +
-      '; operation=' + JSON.stringify(example.operator) +
-      '. Preserve the same explicit physical unit and re-derive independently.';
+    return 'Verified precedent: operands=' + JSON.stringify([example.operandA, example.operandB]) +
+      '; operation=' + JSON.stringify(example.operator) + '. Re-derive independently.';
   });
-  return [...failed.map((lesson, index) => 'Learning from failed attempt ' + (index + 1) + ': ' + lesson), ...positive]
-    .join('\n').slice(0, 280);
+  const negative = failed.slice(0, positive.length ? 1 : 2)
+    .map((lesson, index) => 'Learning from failed attempt ' + (index + 1) + ': ' + lesson.slice(0, 150));
+  return [...negative, ...positive].join('\n').slice(0, 280);
 }
 
 function sanitiseLearningAttempt(item) {
