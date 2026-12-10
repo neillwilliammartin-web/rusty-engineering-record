@@ -1701,6 +1701,57 @@ test('lost completion acknowledgement after atomic lease release does not repeat
 });
 
 
+test('an exhausted shared AI pool holds AI-dependent work without switching off non-AI Rusty work', async () => {
+  const db = createD1();
+  const clock = createFakeClock('2026-12-10T03:45:00.000Z');
+  const platform = createFakePlatform();
+  const runtimeLimits = createLimitTable({
+    aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
+    aiVerificationChecks: { dailyLimit: 540, parent: 'aiNeurons' },
+    ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 45 }
+  });
+  const runtime = createD1HeartbeatRuntime({
+    db,
+    limits: runtimeLimits,
+    clock,
+    platform,
+    notifications: {
+      async sync() {
+        return {
+          available: true,
+          pendingWork: ['A notification reply still needs a safe draft.'],
+          notificationsSeen: 1,
+          warnings: []
+        };
+      }
+    }
+  });
+
+  const reservation = await runtime.repository.reserveUsage(
+    'aiNeurons', 6821, 'shared-ai-budget-exhausted', clock.now()
+  );
+  assert.equal(reservation.ok, true);
+  await runtime.repository.settleUsage(reservation.reservation.id, 6821, { usageSource: 'measured' });
+  const denied = await runtime.repository.reserveUsage(
+    'aiVerificationChecks', 1, 'blocked-verification-after-parent-exhaustion', clock.now()
+  );
+  assert.equal(denied.ok, false);
+
+  const result = await runtime.runScheduledStep({
+    runId: 'worker-shared-ai-budget-exhausted'
+  });
+
+  assert.equal(result.ran, true);
+  assert.equal(result.heartbeatStatus, 'completed-with-holds');
+  assert.equal(result.operationMode, 'normal');
+  const stored = await runtime.repository.getHeartbeatReport(result.logicalHeartbeatId);
+  assert.equal(stored.status, 'completed-with-holds');
+  assert.ok(stored.problems.some((problem) => problem.includes('aiNeurons')));
+  assert.ok(stored.problems.some((problem) => problem.includes('Other work remains eligible')));
+});
+
 test('safe-work-pending closes the heartbeat report with holds instead of leaving it in progress', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-09T17:15:00.000Z');

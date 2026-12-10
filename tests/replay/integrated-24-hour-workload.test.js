@@ -35,7 +35,7 @@ function makeEnvironment(ai, db) {
 
 function verificationAnswer(input) {
   const prompt = String(input.messages?.[0]?.content ?? '');
-  return prompt.includes('Solve final arithmetic question')
+  return prompt.includes('Solve the final arithmetic question')
     ? '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}'
     : 'A useful, original contribution with a fresh angle and a natural British sense of humour.';
 }

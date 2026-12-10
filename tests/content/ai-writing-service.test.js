@@ -31,7 +31,7 @@ test('AI writer reads GPT-OSS Responses API output text and settles measured neu
       usage: { neurons: 18.25 }
     };
   } }, repository: repo, clock });
-  const result = await writer.draft({ kind: 'post', subject: 'A brew', context: 'A private test' });
+  const result = await writer.draft({ kind: 'comment', subject: 'A brew', context: 'A private test' });
   assert.equal(result.accepted, true);
   assert.equal(result.text, 'A proper Cockney reply, mate.');
   assert.equal(result.neurons, 18.25);
@@ -137,8 +137,8 @@ test('large writing briefs are compacted without losing Rusty voice and useful c
 
 test('missing usage settles the full reservation conservatively', async () => {
   const repo = repository();
-  const writer = createAccountedAiWritingService({ ai: { async run() { return { response: 'A draft.' }; } }, repository: repo, clock });
-  const result = await writer.draft({ kind: 'post', subject: 'A topic' });
+  const writer = createAccountedAiWritingService({ ai: { async run() { return { response: 'A proper draft, mate.' }; } }, repository: repo, clock });
+  const result = await writer.draft({ kind: 'comment', subject: 'A topic' });
   assert.equal(result.accepted, true);
   assert.equal(result.usageVerified, false);
   assert.equal(repo.calls[1][2], repo.calls[0][2]);
@@ -281,7 +281,7 @@ test('notification replies have the same strict short-comment limit', async () =
     context: 'A user has made a point about tea.'
   });
   assert.equal(request.max_tokens, 64);
-  assert.match(request.messages[0].content, /For notification replies, write exactly one sentence/u);
+  assert.match(request.messages[0].content, /Notification replies are one complete sentence/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
   assert.ok(result.wordCount > 25);

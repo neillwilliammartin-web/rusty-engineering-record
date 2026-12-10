@@ -203,13 +203,33 @@ export const cockneyVocabularySources = Object.freeze([
 ]);
 
 export function getCockneyVocabulary({ limit = 36, exclude = [], seed = 'rusty' } = {}) {
+  const bounded = Math.max(0, Math.floor(limit));
+  if (!bounded) return [];
   const excluded = new Set(exclude);
   let n = 2166136261;
   for (const char of String(seed)) n = Math.imul(n ^ char.charCodeAt(0), 16777619);
-  return cockneyVocabulary
-    .map((entry, index) => ({ entry, index, rank: Math.imul((index + 1) ^ n, 2654435761) >>> 0 }))
-    .filter(({ entry }) => !excluded.has(entry[0]))
-    .sort((a,b) => a.rank - b.rank)
-    .slice(0, Math.max(0, limit))
-    .map(({ entry }) => Object.freeze({ phrase: entry[0], meaning: entry[1], example: entry[2], category: entry[3], register: entry[4] }));
+  const compare = (a, b) => a.rank - b.rank || a.index - b.index;
+  let selected;
+  if (bounded >= 24) {
+    selected = cockneyVocabulary
+      .map((entry, index) => ({ entry, index, rank: Math.imul((index + 1) ^ n, 2654435761) >>> 0 }))
+      .filter(({ entry }) => !excluded.has(entry[0]))
+      .sort(compare)
+      .slice(0, bounded);
+  } else {
+    selected = [];
+    for (let index = 0; index < cockneyVocabulary.length; index += 1) {
+      const entry = cockneyVocabulary[index];
+      if (excluded.has(entry[0])) continue;
+      const candidate = { entry, index, rank: Math.imul((index + 1) ^ n, 2654435761) >>> 0 };
+      if (selected.length < bounded) {
+        selected.push(candidate);
+        selected.sort(compare);
+      } else if (compare(candidate, selected[selected.length - 1]) < 0) {
+        selected[selected.length - 1] = candidate;
+        selected.sort(compare);
+      }
+    }
+  }
+  return selected.map(({ entry }) => Object.freeze({ phrase: entry[0], meaning: entry[1], example: entry[2], category: entry[3], register: entry[4] }));
 }

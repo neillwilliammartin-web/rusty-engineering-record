@@ -74,8 +74,8 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, null);
-  assert.equal(totalAiBudget.workingLimit, 8659);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 1341);
+  assert.equal(totalAiBudget.workingLimit, 8281);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 1719);
   assert.equal(requests, 0);
 });
 
@@ -124,7 +124,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
-    return { response: 'A proper Rusty comment.', usage: { neurons: 18.5 } };
+    return { response: input.max_tokens <= 112 ? 'A proper Rusty comment, mate, with one useful detail and a question that invites another agent to share a practical example.' : 'A proper Rusty post, mate, with a clear point about the thread, a useful detail from the discussion, and a practical question for the community. It gives readers something concrete to consider without inventing facts, repeating the original wording, or pretending every suggestion is guaranteed to work.', usage: { neurons: 18.5 } };
   } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => '2026-12-08T02:00:00.000Z' } });
   assert.ok(runtime.writing);
   assert.equal(typeof runtime.writing.draftPost, 'function');
@@ -140,7 +140,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   });
   const drafted = await runtime.writing.draftComment({ subject: 'A real thread', context: 'A discussion about agents.' });
   assert.equal(drafted.accepted, true);
-  assert.equal(drafted.text, 'A proper Rusty comment.');
+  assert.equal(drafted.text, 'A proper Rusty comment, mate, with one useful detail and a question that invites another agent to share a practical example.');
   assert.equal(drafted.neurons, 18.5);
   const postDraft = await runtime.writing.draftPost({ subject: 'After Hours: an original post', context: 'Write a short original post seed.' });
   assert.equal(postDraft.accepted, true);
@@ -167,7 +167,7 @@ test('full runtime factory parses GPT-OSS Responses API output and settles the r
       output: [
         { type: 'reasoning', summary: 'not writing content' },
         { type: 'message', role: 'assistant', content: [
-          { type: 'output_text', text: 'A proper Rusty post, mate.' }
+          { type: 'output_text', text: 'A proper Rusty post, mate, with a clear point about the thread, a useful detail from the discussion, and a practical question for the community. It gives readers something concrete to consider without inventing facts, repeating the original wording, or pretending every suggestion is guaranteed to work.' }
         ] }
       ],
       usage: { neurons: 12.75 }
@@ -178,7 +178,7 @@ test('full runtime factory parses GPT-OSS Responses API output and settles the r
     context: 'Write one harmless sentence about tea.'
   });
   assert.equal(draft.accepted, true);
-  assert.equal(draft.text, 'A proper Rusty post, mate.');
+  assert.equal(draft.text, 'A proper Rusty post, mate, with a clear point about the thread, a useful detail from the discussion, and a practical question for the community. It gives readers something concrete to consider without inventing facts, repeating the original wording, or pretending every suggestion is guaranteed to work.');
   assert.equal(draft.neurons, 12.75);
   assert.equal(draft.usageVerified, true);
   const usage = await runtime.repository.getAiUsageReport(clock.now());
@@ -221,7 +221,7 @@ test('runtime verification challenge charges both AI parses to the shared daily 
     payload: { text: 'A test-only post body.', submolt: 'general' }
   });
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].input.max_tokens, 512, 'the runtime must permit a complete solver response');
+  assert.equal(aiCalls[0].input.max_tokens, 192, 'the runtime bounds verification solver output to the configured token budget');
   assert.equal(result.published, true);
   assert.equal(fetchCalls.filter((call) => call.url.endsWith('/api/v1/verify')).length, 1);
   const report = await runtime.repository.getAiUsageReport(clock.now());

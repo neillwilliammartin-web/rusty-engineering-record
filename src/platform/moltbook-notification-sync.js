@@ -15,28 +15,29 @@ function authorName(comment) {
   return comment?.author?.name ?? comment?.author_name ?? comment?.agent?.name ?? null;
 }
 
-function flattenComments(rows) {
-  const output = [];
+function* flattenComments(rows) {
+  // Yield lazily: when inbox targets have all been found, older comments and
+  // their reply trees are never traversed or copied into a second array.
   const stack = rows.map((item) => ({ item, inheritedParentId: null }));
   const seen = new Set();
-  while (stack.length) {
-    const { item, inheritedParentId } = stack.shift();
+  let cursor = 0;
+  while (cursor < stack.length) {
+    const { item, inheritedParentId } = stack[cursor++];
     if (!object(item) || seen.has(item)) continue;
     seen.add(item);
     const explicitParentId = item.parent_id ?? item.parentId ?? item.parent?.id ?? null;
     const effectiveParentId = explicitParentId ?? inheritedParentId;
-    output.push(effectiveParentId && !explicitParentId
+    yield effectiveParentId && !explicitParentId
       ? { ...item, parent_id: effectiveParentId }
-      : item);
+      : item;
     const ownId = commentId(item);
     if (Array.isArray(item.replies)) {
-      stack.push(...item.replies.map((reply) => ({
+      for (const reply of item.replies) stack.push({
         item: reply,
         inheritedParentId: ownId
-      })));
+      });
     }
   }
-  return output;
 }
 
 function isPrivateMessageNotification(item) {
@@ -110,7 +111,7 @@ function inspectRejectedDraftRetry(job, checkedAt) {
     job.payload?.draftFailureReason === 'ai-writing-proof-missing';
   const safelyRejectedDraft = job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
     job.payload?.draftOutcome === 'content-rejected' &&
-    ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'reply-format-check-failed'].includes(job.payload?.draftFailureReason);
+    ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'reply-format-check-failed', 'notification-reply-incomplete-or-too-long', 'writing-quality-rejected', 'exhausted'].includes(job.payload?.draftFailureReason);
   if (job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON && !legacyMissingProof && !safelyRejectedDraft) {
     return { allowed: false, reason: 'draft-content-rejected-terminal', attemptsToday: Number(job.payload?.draftAttemptCount ?? 0) };
   }
@@ -137,10 +138,28 @@ function inspectRejectedDraftRetry(job, checkedAt) {
   return { allowed: true, attemptsToday };
 }
 
+function sanitizeDraftDiagnostics(value) {
+  if (!value || typeof value !== 'object') return null;
+  return {
+    valid: value.valid === true,
+    wordCount: Number.isSafeInteger(value.wordCount) ? value.wordCount : null,
+    ...(Object.hasOwn(value, 'characterCount') ? { characterCount: Number.isSafeInteger(value.characterCount) ? value.characterCount : null } : {}),
+    sentenceCount: Number.isSafeInteger(value.sentenceCount) ? value.sentenceCount : null,
+    hasLineBreak: Boolean(value.hasLineBreak),
+    hasTerminalPunctuation: Boolean(value.hasTerminalPunctuation),
+    endsWithEllipsis: Boolean(value.endsWithEllipsis),
+    endsWithDanglingPunctuation: Boolean(value.endsWithDanglingPunctuation),
+    finalWord: typeof value.finalWord === 'string' ? value.finalWord.slice(0, 24) : null,
+    reasons: Array.isArray(value.reasons)
+      ? value.reasons.filter(reason => typeof reason === 'string').slice(0, 8).map(reason => reason.slice(0, 60))
+      : []
+  };
+}
+
 async function saveRejectedDraftMarker({
   repository, previousJob, jobId, notificationId, currentPostId,
   notification, author, commentText, receivedAt, checkedAt,
-  failureKind = 'transient', failureReason = 'draft-generation-failed',
+  failureKind = 'transient', failureReason = 'draft-generation-failed', failureDiagnostics = null,
   attemptAlreadyReserved = false
 }) {
   const currentDay = checkedAt.slice(0, 10);
@@ -176,6 +195,7 @@ async function saveRejectedDraftMarker({
       draftOutcome: failureReason === 'draft-generation-in-progress' ? 'attempt-started' :
         contentRejected ? 'content-rejected' : 'transient-failure',
       draftFailureReason: String(failureReason ?? 'unknown').slice(0, 100),
+      draftFailureDiagnostics: sanitizeDraftDiagnostics(failureDiagnostics),
       draftPolicyVersion: 'notification-reply-draft-v3'
     },
     createdAt: previousJob?.createdAt ?? checkedAt,
@@ -298,9 +318,15 @@ export function createMoltbookNotificationSynchronizer({
       const orderedPostIds = postIds.slice().sort((a, b) =>
         Number(homePriority.has(b)) - Number(homePriority.has(a))
       );
-      const notifiedCommentIds = new Set(publicNotifications.map((item) =>
-        item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null
-      ).filter((id) => typeof id === 'string' && id.trim()).map((id) => id.trim()));
+      const notifiedCommentIdsByPost = new Map();
+      for (const item of publicNotifications) {
+        const post = item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null;
+        const comment = item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? null;
+        if (typeof post !== 'string' || !post.trim() || typeof comment !== 'string' || !comment.trim()) continue;
+        const postIdValue = post.trim();
+        if (!notifiedCommentIdsByPost.has(postIdValue)) notifiedCommentIdsByPost.set(postIdValue, new Set());
+        notifiedCommentIdsByPost.get(postIdValue).add(comment.trim());
+      }
 
       const summary = {
         available: true,
@@ -329,7 +355,20 @@ export function createMoltbookNotificationSynchronizer({
         summary.pendingWork.push('Moltbook /home reports activity on Rusty posts that is not present in the public notifications list; it was recorded but not turned into a reply without an individual notification.');
       }
 
-      const postsToCheck = orderedPostIds
+      let scanOrder = orderedPostIds;
+      if (typeof repository.getNotificationScanCursor === 'function') {
+        try {
+          const savedCursor = await repository.getNotificationScanCursor();
+          const lastPostId = typeof savedCursor === 'string' ? savedCursor : savedCursor?.postId;
+          const cursorIndex = orderedPostIds.indexOf(lastPostId);
+          if (cursorIndex >= 0 && orderedPostIds.length > 1) {
+            scanOrder = [...orderedPostIds.slice(cursorIndex + 1), ...orderedPostIds.slice(0, cursorIndex + 1)];
+          }
+        } catch {
+          summary.warnings.push('The notification scan cursor could not be read; the normal post order was used.');
+        }
+      }
+      const postsToCheck = scanOrder
         .slice(0, maxPosts)
         .map((id) => ({ post_id: id }));
 
@@ -359,7 +398,14 @@ export function createMoltbookNotificationSynchronizer({
         }
         summary.postsChecked += 1;
 
+        const postNotifiedCommentIds = notifiedCommentIdsByPost.get(currentPostId) ?? new Set();
+        const matchedPostCommentIds = new Set();
+        const commentsToProcess = [];
         for (const comment of flattenComments(comments)) {
+          // Notifications arrive newest-first. Once this post's inbox targets
+          // are found, scanning its older comments cannot create more reply work.
+          if (postNotifiedCommentIds.size > 0 &&
+              matchedPostCommentIds.size >= postNotifiedCommentIds.size) break;
           summary.commentsChecked += 1;
           const id = commentId(comment);
           const author = authorName(comment);
@@ -368,11 +414,29 @@ export function createMoltbookNotificationSynchronizer({
           if (!id || !author || author === agentName || typeof content !== 'string' || !content.trim() || !receivedAt) {
             continue;
           }
-          if (notifiedCommentIds.size && !notifiedCommentIds.has(id)) continue;
+          if (postNotifiedCommentIds.size && !postNotifiedCommentIds.has(id)) continue;
+          if (postNotifiedCommentIds.size) matchedPostCommentIds.add(id);
+          commentsToProcess.push({ comment, id, author, content, receivedAt });
+        }
 
+        let existingNotificationsById = null;
+        if (typeof repository.getNotificationsByIds === 'function' && commentsToProcess.length) {
+          try {
+            const existingNotifications = await repository.getNotificationsByIds(
+              commentsToProcess.map(({ id }) => deterministicId('moltbook-notification', id))
+            );
+            existingNotificationsById = new Map((existingNotifications ?? []).map((item) => [item.id, item]));
+          } catch {
+            summary.warnings.push('Existing notification records could not be batch-read; individual readback was used.');
+          }
+        }
+
+        for (const { comment, id, author, content, receivedAt } of commentsToProcess) {
           const notificationId = deterministicId('moltbook-notification', id);
-          let notification = typeof repository.getNotification === 'function'
-            ? await repository.getNotification(notificationId) : null;
+          let notification = existingNotificationsById
+            ? existingNotificationsById.get(notificationId) ?? null
+            : typeof repository.getNotification === 'function'
+              ? await repository.getNotification(notificationId) : null;
           if (!notification) {
             notification = await repository.saveNotification({
               id: notificationId,
@@ -488,6 +552,21 @@ export function createMoltbookNotificationSynchronizer({
           // D1 cannot confirm this marker, no paid-for draft call is allowed.
           const draftRetryAttempt = rejectedDraftRetry
             ? Number(rejectedDraftRetry.payload?.draftAttemptCount ?? 0) : 0;
+          // Preserve the previous QA result before the in-progress marker is
+          // written. The next draft receives only structured diagnostics,
+          // never the rejected draft text.
+          const previousDraftFeedback = rejectedDraftRetry && [
+            'comment-incomplete-or-unpunctuated',
+            'comment-too-long',
+            'reply-format-check-failed',
+            'notification-reply-incomplete-or-too-long',
+            'writing-quality-rejected'
+          ].includes(rejectedDraftRetry.payload?.draftFailureReason)
+            ? {
+                failureReason: rejectedDraftRetry.payload.draftFailureReason,
+                diagnostics: rejectedDraftRetry.payload.draftFailureDiagnostics ?? null
+              }
+            : null;
           const attemptMarker = await saveRejectedDraftMarker({
             repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
             notification, author, commentText: content.trim(), receivedAt, checkedAt,
@@ -501,7 +580,8 @@ export function createMoltbookNotificationSynchronizer({
               currentPostId,
               untrustedCommentText: notification.content ?? content.trim(),
               checkedAt,
-              retryAttempt: draftRetryAttempt
+              retryAttempt: draftRetryAttempt,
+              previousDraftFeedback
             });
           } catch (error) {
             const held = await saveRejectedDraftMarker({
@@ -524,7 +604,9 @@ export function createMoltbookNotificationSynchronizer({
             const formatFailure = [
               'comment-incomplete-or-unpunctuated',
               'comment-too-long',
-              'reply-format-check-failed'
+              'reply-format-check-failed',
+              'notification-reply-incomplete-or-too-long',
+              'writing-quality-rejected'
             ].includes(draftFailureReason);
             const attemptsUsed = Number(rejectedDraftRetry?.payload?.draftAttemptCount ?? 1);
             const transientFailure = [
@@ -539,6 +621,7 @@ export function createMoltbookNotificationSynchronizer({
               repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
               notification, author, commentText: content.trim(), receivedAt, checkedAt,
               failureKind: transientFailure ? 'transient' : 'content', failureReason: draftFailureReason,
+              failureDiagnostics: draft && typeof draft === 'object' ? draft.draftDiagnostics ?? null : null,
               attemptAlreadyReserved: true
             });
             summary.warnings.push('A reply draft was rejected (' + draftFailureReason + ') and recorded.');
@@ -589,6 +672,12 @@ export function createMoltbookNotificationSynchronizer({
           }
           summary.replyJobsCreated += 1;
           summary.replyJobIds.push(jobId);
+        }
+        if (typeof repository.setNotificationScanCursor === 'function') {
+          try { await repository.setNotificationScanCursor(currentPostId); }
+          catch {
+            summary.warnings.push('The notification scan cursor could not be saved; a later heartbeat may recheck this post.');
+          }
         }
       }
 

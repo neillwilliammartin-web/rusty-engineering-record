@@ -14,11 +14,14 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
     return result.results ?? [];
   };
   const first = (sql, ...values) => db.prepare(sql).bind(...values).first();
+  const recordCache = new Map();
+  const invalidateRecordCache = () => recordCache.clear();
   return Object.freeze({
     async saveResearchRecord(record) {
       if (!record?.id || !record?.kind || !record?.createdAt) throw new TypeError('research record id, kind and createdAt are required');
       const updatedAt = clock();
       await run('INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, lane=excluded.lane, subject_id=excluded.subject_id, updated_at=excluded.updated_at, payload_json=excluded.payload_json', record.id, record.kind, record.lane ?? 'owner_other', record.subjectId ?? null, record.createdAt, updatedAt, JSON.stringify({ ...record, updatedAt }));
+      invalidateRecordCache();
       return { ...record, updatedAt };
     },
     async claimVoteDecision(record) {
@@ -33,7 +36,9 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         record.id, 'vote-decision', 'moltbook', record.subjectId, record.createdAt,
         updatedAt, JSON.stringify({ ...record, status: 'pending', updatedAt })
       );
-      return (result?.meta?.changes ?? result?.changes ?? 0) === 1;
+      const claimed = (result?.meta?.changes ?? result?.changes ?? 0) === 1;
+      if (claimed) invalidateRecordCache();
+      return claimed;
     },
     async claimResearchRecord(id, expectedUpdatedAt, claimedRecord) {
       if (!id || !expectedUpdatedAt || claimedRecord?.id !== id || claimedRecord?.status !== 'in_progress') {
@@ -45,6 +50,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         updatedAt, JSON.stringify({ ...claimedRecord, updatedAt }), id, expectedUpdatedAt, 'research-task', claimedRecord.claimedAt
       );
       const changes = result?.meta?.changes ?? result?.changes ?? 0;
+      if (changes === 1) invalidateRecordCache();
       return changes === 1 ? { ...claimedRecord, updatedAt } : null;
     },
     async updateClaimedResearchRecord(id, claimToken, updatedRecord) {
@@ -55,6 +61,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         updatedAt, JSON.stringify({ ...updatedRecord, updatedAt }), id, 'research-task', claimToken, updatedRecord.updatedAt
       );
       const changes = result?.meta?.changes ?? result?.changes ?? 0;
+      if (changes === 1) invalidateRecordCache();
       return changes === 1 ? { ...updatedRecord, updatedAt } : null;
     },
     async listResearchRecords({ kind, lane, limit = 500 } = {}) {
@@ -64,8 +71,17 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       if (lane) { clauses.push('lane = ?'); values.push(lane); }
       const where = clauses.length ? ' WHERE ' + clauses.join(' AND ') : '';
       const bounded = Math.max(0, Math.min(2000, Math.floor(limit)));
-      const rows = await all('SELECT payload_json FROM rusty_research_records' + where + ' ORDER BY created_at DESC, id DESC LIMIT ?', ...values, bounded);
-      return rows.map(decode);
+      if (bounded === 0) return [];
+      const key = JSON.stringify([kind ?? null, lane ?? null]);
+      let cached = recordCache.get(key);
+      if (!cached || (!cached.complete && cached.limit < bounded)) {
+        const fetchLimit = Math.max(bounded, cached?.limit ?? 0);
+        const rows = await all('SELECT payload_json FROM rusty_research_records' + where + ' ORDER BY created_at DESC, id DESC LIMIT ?', ...values, fetchLimit);
+        const records = rows.map(decode);
+        cached = { records, limit: fetchLimit, complete: records.length < fetchLimit };
+        recordCache.set(key, cached);
+      }
+      return cached.records.slice(0, bounded);
     },
     async saveLearningRecord(record) {
       if (!record?.id || !record?.postId || !record?.observedAt || !Number.isFinite(record.score)) throw new TypeError('learning record id, postId, observedAt and score are required');

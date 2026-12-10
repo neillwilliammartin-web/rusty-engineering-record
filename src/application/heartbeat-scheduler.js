@@ -231,7 +231,8 @@ export async function runScheduledHeartbeatStep({
       scheduledSlot: heartbeat.scheduledSlot,
       operationMode: heartbeat.mode,
       isContinuation: decision.action === 'continue-logical-heartbeat',
-      notificationSyncSummary: heartbeat.notificationSyncSummary ?? null
+      notificationSyncSummary: heartbeat.notificationSyncSummary ?? null,
+      profileCheckSummary: heartbeat.profileCheckSummary ?? null
     });
   } catch (error) {
     const latest = await repository.getOperationModeState();
@@ -255,6 +256,16 @@ export async function runScheduledHeartbeatStep({
   // saved result, its later steps mistake a missing in-memory result for an
   // inbox failure and strand the notification replies already saved in D1.
   if (latest.activeLogicalHeartbeat?.id === heartbeat.id &&
+      result?.profileCheck && typeof result.profileCheck.available === 'boolean') {
+    latest = {
+      ...latest,
+      activeLogicalHeartbeat: {
+        ...latest.activeLogicalHeartbeat,
+        profileCheckSummary: result.profileCheck
+      }
+    };
+  }
+  if (latest.activeLogicalHeartbeat?.id === heartbeat.id &&
       typeof result?.notificationSync?.available === 'boolean') {
     latest = {
       ...latest,
@@ -270,7 +281,8 @@ export async function runScheduledHeartbeatStep({
   }
   let finalState = latest;
 
-  if (stepStatus === 'safe-work-pending' && status === 'completed-with-holds') {
+  if ((stepStatus === 'safe-work-pending' && status === 'completed-with-holds') ||
+      (stepStatus === 'held' && heartbeat.mode === 'normal')) {
     finalState = {
       ...latest,
       activeLogicalHeartbeat: null,
@@ -278,7 +290,7 @@ export async function runScheduledHeartbeatStep({
         ...heartbeat,
         status: 'completed-with-holds',
         finishedAt: completedAt,
-        reason: result?.reason ?? 'safe-work-pending'
+        reason: result?.reason ?? result?.heartbeatReport?.problems?.[0] ?? stepStatus
       }
     };
   } else if (result?.reason === 'three-comment-per-heartbeat-limit-reached' ||

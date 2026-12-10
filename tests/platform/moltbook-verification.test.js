@@ -62,7 +62,6 @@ test('a rejected answer and feedback are saved for the next independent solve', 
   });
   assert.equal(out.status, 'failed');
   assert.equal(out.verificationRequired, true);
-  assert.equal(out.verificationAnswerSubmitted, '15.00');
   assert.equal(out.verificationAttemptCount, 2);
   assert.equal(out.learningRecordSaved, true);
   assert.equal(saved.actionId, 'challenge-action-22');
@@ -89,15 +88,15 @@ test('the solver prompt warns against repeating an answer from a recorded failur
     pass: 1,
     previousFailures: [{
       challengeText: 'Six marbles and two removed',
-      answerSubmitted: null,
+      answerSubmitted: '99.00',
       reason: 'challenge-solution-failed-local-checks',
       solverAttempts: [{ candidateAnswer: '99.00', acceptedByLocalChecks: false }],
       platformFeedback: { hint: 'The candidate answer failed the local evidence check.' }
     }]
   });
-  assert.equal(prompt.includes('99.00'), true);
+  assert.match(prompt, /A previous challenge was held because its interpretation was not proven/iu);
   assert.match(prompt, /local evidence check/u);
-  assert.match(prompt, /Do not repeat a rejected answer/u);
+  assert.equal(prompt.includes('99.00'), false);
 });
 
 test('an explicit verification-required flag without a challenge is held and recorded', async () => {
@@ -161,7 +160,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.match(prompt,/same quantity and units/iu);
  assert.match(prompt,/force\/speed totals/iu);
  assert.match(prompt,/Missing or conflicting cues/iu);
- assert.match(prompt,/exact short quotes copied from the puzzle/iu);
+ assert.match(prompt,/Quote full number phrases and units exactly/iu);
  assert.match(prompt,/confidence below 0\.99/iu);
  assert.ok(prompt.length <= 1_200, `verification prompt was ${prompt.length} characters`);
 });
@@ -181,10 +180,10 @@ test('sanitised archive regressions accept a clear distractor-and-decimal case b
      expected:'verified'
    },
    {
-     name:'explicit total force wording allows addition without a direction cue',
+     name:'ambiguous force totals without a direction cue must be quarantined',
      challenge:'Two forces act on an object: one is 23 newtons and the other is 15 newtons. What is the total force?',
      solution:{operandA:23,operator:'+',operandB:15,confidence:1,aE:'23 newtons',bE:'15 newtons',opE:'total force',qE:'total force'},
-     expected:'verified'
+     expected:'quarantined'
    },
    {
      name:'conflicting operation cues stay ambiguous',
@@ -272,12 +271,12 @@ test('imports sanitized coverage for every retired verification failure record',
   const coverage = {
     'require-clear-evidence': 'rejects evidence phrases that are not present in the actual puzzle',
     'operand-or-unit-selection-ambiguous': 'rejects mixed physical units when both quoted values are present',
-    'total-request': 'explicit force totals pass without direction when the puzzle clearly asks for a total',
-    'operation-not-established': 'explicit force totals pass without direction when the puzzle clearly asks for a total',
+    'total-request': 'explicit force totals pass when the same direction is stated',
+    'operation-not-established': 'explicit force totals pass when the same direction is stated',
     'distractor-risk': 'sanitised archive regressions accept a clear distractor-and-decimal case but fail closed on direction and operation ambiguity',
-    'force-dimension': 'explicit force totals pass without direction when the puzzle clearly asks for a total',
+    'force-dimension': 'sanitised archive regressions accept a clear distractor-and-decimal case but fail closed on direction and operation ambiguity',
     'direction-not-established': 'sanitised archive regressions accept a clear distractor-and-decimal case but fail closed on direction and operation ambiguity',
-    'operation-cue-not-recognised': 'explicit force totals pass without direction when the puzzle clearly asks for a total',
+    'operation-cue-not-recognised': 'sanitised archive regressions accept a clear distractor-and-decimal case but fail closed on direction and operation ambiguity',
     'no-guessing': 'quarantines disagreement, low confidence, expired or missing solver without HTTP',
     'previous-answer-rejected': 'failed answer is not retried',
     'no-blind-repeat': 'failed answer is not retried',
@@ -300,7 +299,7 @@ test('imports sanitized coverage for every retired verification failure record',
   }
 });
 
-test('explicit force totals pass without direction when the puzzle clearly asks for a total', async () => {
+test('explicit force totals pass when the same direction is stated', async () => {
   const cases = [
     {
       challenge: 'A basket has four apples and six pears. What is the total?',
@@ -315,7 +314,7 @@ test('explicit force totals pass without direction when the puzzle clearly asks 
       expected: 'verified'
     },
     {
-      challenge: "ThIs] LoO b-StEr^'S ClAw- FoR cE_iS- tHiR tY TwO~ NeW ToNs\\ AnD| ThE- OtHeR{ ClAw} HaS^ FoU rTeEn< NeW ToNs, WhAt/ Is- ToTaL> FoRcE?",
+      challenge: "ThIs] LoO b-StEr^'S ClAw- FoR cE_iS- tHiR tY TwO~ NeW ToNs\\ AnD| ThE- OtHeR{ ClAw} HaS^ FoU rTeEn< NeW ToNs; both claws pull in the same direction. WhAt/ Is- ToTaL> FoRcE?",
       solution: { operandA: 32, operandB: 14, operator: '+', confidence: 1,
         aE: 'thirty two newtons', bE: 'fourteen newtons', opE: 'total', qE: 'What is total force?' },
       expected: 'verified'
@@ -406,8 +405,8 @@ test('verification AI output has enough room for complete JSON and requests nume
  assert.equal(result.operator, s.operator);
  assert.equal(result.confidence, s.confidence);
  assert.ok(result._rawResponse.includes('operandA'));
-  assert.equal(captured.input.max_tokens, 512);
-  assert.match(captured.input.messages[0].content, /operandA and operandB must be JSON numbers, never quoted strings/u);
+  assert.equal(captured.input.max_tokens, 192);
+  assert.match(captured.input.messages[0].content, /operandA and operandB are JSON numbers, never quoted strings/u);
 });
 
 test('accepts quoted digit operands only when the exact puzzle evidence proves both values', async () => {

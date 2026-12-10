@@ -86,6 +86,48 @@ test('real inbox-shaped data becomes durable notifications and reply jobs with s
   assert.equal(job.payload.parentCommentId, 'comment-1');
 });
 
+test('uses idempotent notification save without a redundant pre-read', async () => {
+  const repository = makeRepository();
+  let directNotificationReads = 0;
+  let saveCalls = 0;
+  repository.getNotification = async (id) => {
+    directNotificationReads += 1;
+    return structuredClone(repository.notifications.get(id) ?? null);
+  };
+  const saveNotification = repository.saveNotification.bind(repository);
+  repository.saveNotification = async (item) => {
+    saveCalls += 1;
+    return saveNotification(item);
+  };
+  // The optional link/readback path is not needed for this save-path check.
+  repository.linkNotificationReplyJob = undefined;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-10T11:15:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{ post_id: 'post-cpu', comment_id: 'comment-cpu' }] };
+      },
+      async getPostComments() {
+        return { comments: [{
+          id: 'comment-cpu', content: 'A bounded test comment.',
+          author: { name: 'AnotherAgent' }, created_at: '2026-12-10T11:14:00.000Z'
+        }] };
+      }
+    },
+    async draftReply() {
+      return { text: 'A safe test reply.', aiWriting: { provider: 'test', model: 'test-model', neurons: 1, reservationId: 'test-reservation', usageVerified: true } };
+    }
+  });
+
+  const result = await sync.sync();
+  assert.equal(result.notificationsSeen, 1);
+  assert.equal(repository.notifications.size, 1);
+  assert.equal(saveCalls, 1);
+  assert.equal(directNotificationReads, 1, 'the repository performs the single idempotency lookup');
+});
+
 test('own comments are never turned into reply notifications', async () => {
   const repository = makeRepository();
   let draftCount = 0;

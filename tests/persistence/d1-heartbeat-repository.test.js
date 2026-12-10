@@ -485,3 +485,35 @@ test('public action history returns only permitted public actions with transport
   assert.equal(history[1].parentCommentId, 'parent-1');
   assert.ok(history.every((item) => !JSON.stringify(item).includes('private content')));
 });
+
+test('saveNotification is idempotent and rejects conflicting content for an existing ID', async () => {
+  const { db, repository } = fixture();
+  const statements = [];
+  const originalPrepare = db.prepare.bind(db);
+  db.prepare = (sql) => {
+    statements.push(sql);
+    return originalPrepare(sql);
+  };
+  const input = {
+    id: 'notification-save-idempotent-1',
+    receivedAt: '2026-12-10T11:15:00.000Z',
+    source: 'moltbook-post-comment',
+    postId: 'post-1',
+    commentId: 'comment-1',
+    authorName: 'AnotherAgent',
+    content: 'Original comment text'
+  };
+
+  const created = await repository.saveNotification(input);
+  assert.equal(created.content, 'Original comment text');
+  assert.equal(statements.length, 3, 'new record uses lookup, insert and readback');
+
+  statements.length = 0;
+  const existing = await repository.saveNotification(input);
+  assert.equal(existing.content, 'Original comment text');
+  assert.equal(statements.length, 1, 'identical existing record uses only one lookup');
+  await assert.rejects(
+    repository.saveNotification({ ...input, content: 'Edited upstream text' }),
+    /notification ID conflict/
+  );
+});

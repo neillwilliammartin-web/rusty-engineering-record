@@ -4,7 +4,7 @@ import { planRecovery } from '../application/recovery.js';
 import { runAutonomousResearchCycle } from '../research/research-cycle.js';
 import { transitionJob } from '../domain/jobs.js';
 import { saveConfirmedConversationRecord } from '../application/conversation-record.js';
-import { createD1HeartbeatRepository, assertD1HeartbeatRepository } from './d1-heartbeat-repository.js';
+import { createD1HeartbeatRepository, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_KINDS, RECOVERABLE_HELD_JOB_REASONS } from './d1-heartbeat-repository.js';
 import { createD1ResearchRepository } from '../research/d1-research-repository.js';
 import { createDefaultResearchSettings } from '../research/default-feeds.js';
 import { saveHeartbeatProgress } from '../application/heartbeat-reporting.js';
@@ -220,19 +220,13 @@ export function createD1HeartbeatRuntime({
       }
       const initialJobs = await repository.listOpenJobs(maxJobs);
       if (typeof repository.listHeldJobs === 'function') {
-        const recoverableReasons = new Set([
-          'reused-reservation-readback-unavailable-or-not-authoritative',
-          'community-action-budget-transition-not-confirmed',
-          'community-action-outcome-save-not-confirmed',
-          'conversation-record-save-not-confirmed',
-          'community-action-recovery-could-not-be-confirmed',
-          'public-action-outcome-uncertain',
-          'public-readback-unavailable',
-          'public-readback-not-confirmed'
-        ]);
-        const held = await repository.listHeldJobs(maxJobs);
+        const recoverableKinds = new Set(RECOVERABLE_HELD_JOB_KINDS);
+        const recoverableReasons = new Set(RECOVERABLE_HELD_JOB_REASONS);
+        const held = typeof repository.listRecoverableHeldJobs === 'function'
+          ? await repository.listRecoverableHeldJobs(maxJobs)
+          : await repository.listHeldJobs(maxJobs);
         for (const heldJob of held) {
-          if (!['follow-agent','thread-participation'].includes(heldJob.kind) || !recoverableReasons.has(heldJob.reason)) continue;
+          if (!recoverableKinds.has(heldJob.kind) || !recoverableReasons.has(heldJob.reason)) continue;
           if (heldJob.nextAttemptAt && Date.parse(heldJob.nextAttemptAt) > Date.parse(now)) continue;
           const queued = transitionJob(heldJob, 'queued', { reason: 'retrying-readback-only-recovery' });
           if (await repository.updateJob(queued) !== true) throw new Error('held-community-recovery-requeue-not-confirmed');
@@ -248,7 +242,15 @@ export function createD1HeartbeatRuntime({
       );
       const resourceSnapshot = async (at) => {
         const result = {};
+        let batched = null;
+        if (typeof repository.getBudgetSnapshots === 'function') {
+          try { batched = await repository.getBudgetSnapshots(at); } catch { batched = null; }
+        }
         for (const bucket of Object.keys(limits)) {
+          if (batched?.[bucket]) {
+            result[bucket] = batched[bucket];
+            continue;
+          }
           try { result[bucket] = await repository.getBudgetSnapshot(bucket, at); }
           catch { result[bucket] = { status: 'unknown', used: null, remaining: null }; }
         }
@@ -309,8 +311,8 @@ export function createD1HeartbeatRuntime({
 
       const finishedAt = clock.now();
       const notificationSync = result.notificationSync;
-      if (notificationSync) {
-        await repository.recordHeartbeatEvent({
+      if (notificationSync && input.isContinuation !== true) {
+        const notificationEvents = [{
           id: `${runId}:notification-inbox-check`,
           heartbeatId: logicalHeartbeatId,
           at: finishedAt,
@@ -324,9 +326,9 @@ export function createD1HeartbeatRuntime({
             replyJobsCreated: notificationSync.replyJobsCreated ?? 0,
             alreadyHandled: notificationSync.alreadyHandled ?? 0
           }
-        });
+        }];
         for (const notificationId of notificationSync.notificationIds ?? []) {
-          await repository.recordHeartbeatEvent({
+          notificationEvents.push({
             id: `${runId}:notification-seen:${notificationId}`,
             heartbeatId: logicalHeartbeatId,
             at: finishedAt,
@@ -335,15 +337,20 @@ export function createD1HeartbeatRuntime({
             details: { workerRunId: runId, notificationId }
           });
         }
-        for (const warning of notificationSync.warnings ?? []) {
-          await repository.recordHeartbeatEvent({
-            id: `${runId}:notification-warning:${(notificationSync.warnings.indexOf(warning) + 1)}`,
+        for (const [index, warning] of (notificationSync.warnings ?? []).entries()) {
+          notificationEvents.push({
+            id: `${runId}:notification-warning:${index + 1}`,
             heartbeatId: logicalHeartbeatId,
             at: finishedAt,
             type: 'research-warning',
             description: `Notification check warning: ${warning}`,
             details: { workerRunId: runId, warning: true }
           });
+        }
+        if (typeof repository.recordHeartbeatEvents === 'function') {
+          await repository.recordHeartbeatEvents(notificationEvents);
+        } else {
+          for (const event of notificationEvents) await repository.recordHeartbeatEvent(event);
         }
       }
 
@@ -436,7 +443,7 @@ export function createD1HeartbeatRuntime({
       const remainingJobs = dueJobs(await repository.listOpenJobs(maxJobs), finishedAt);
       const resources = await resourceSnapshot(finishedAt);
       const exhaustedBuckets = Object.entries(resources)
-        .filter(([bucket, item]) => bucket !== 'aiUsage' && item?.status === 'exhausted')
+        .filter(([, item]) => item?.status === 'exhausted')
         .map(([bucket]) => bucket);
       let reportStatus = 'in-progress';
       const publicActionUnconfirmed = result.publicWrites > 0 && result.resolution?.state !== 'visible';

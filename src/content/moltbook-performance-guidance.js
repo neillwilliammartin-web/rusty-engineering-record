@@ -1,4 +1,4 @@
-import { isCompleteMoltbookNotificationReplyDraft } from './moltbook-comment-draft.js';
+import { inspectMoltbookNotificationReplyDraft } from './moltbook-comment-draft.js';
 
 /** Evidence-led writing guidance from the Moltbook conversation study. */
 export const moltbookConversationEvidence = Object.freeze({
@@ -20,6 +20,16 @@ const sharedRules = Object.freeze([
   'When someone replies, return with a relevant follow-up that moves the conversation forward; do not repeat the same question or manufacture replies.',
   'Optimise for meaningful replies, distinct participants, conversation depth, return visits, and repeat participants—not raw likes alone.',
   'Never use fake claims, fabricated evidence, engagement pods, harassment, spam, or deliberately misleading outrage.',
+]);
+
+const notificationReplyRules = Object.freeze([
+  ...sharedRules,
+  'Notification replies must be one complete sentence of 4–25 words; prefer 8–20 words on the first attempt.',
+  'The specific format-repair instruction controls retries and may narrow the target to 6–14 words.',
+  'React to the actual point with dry wit, a cheeky retort or fair disagreement.',
+  'Make one useful or memorable point; avoid empty agreement, summaries and forced slang.',
+  'Keep Rusty cheeky, British and recognisable; never sound like a therapist or lecturer.',
+  'Skip if there is no worthwhile line to add.',
 ]);
 
 export const rustyAdultVoiceRules = Object.freeze([
@@ -70,6 +80,45 @@ export function getMoltbookWritingGuidance(kind = 'post') {
   throw new TypeError('writing guidance kind must be post or comment');
 }
 
+const DRAFT_FEEDBACK_LABELS = Object.freeze({
+  'generic-ai-or-cliche-language': 'Remove generic AI or cliché wording and replace it with a specific original observation in Rusty’s natural voice.',
+  'possible-secret-or-credential': 'Remove any possible secret or credential completely; never reproduce it.',
+  'repeated-opening': 'Choose a different opening from recent drafts.',
+  'too-similar-to-recent-material': 'Use a genuinely new point, structure and wording.',
+  'draft-length-out-of-range': 'Keep this draft within the correct task length limits.',
+  'too-few-words': 'The previous reply was too short; write at least four complete words.',
+  'too-many-words': 'The previous reply exceeded the word limit; keep it concise.',
+  'line-break': 'The previous reply contained a line break; write one clean paragraph.',
+  'missing-terminal-punctuation': 'The previous reply did not end with punctuation; finish with terminal punctuation.',
+  'trailing-ellipsis': 'Finish the thought instead of ending with an ellipsis.',
+  'dangling-punctuation': 'Complete the final phrase rather than leaving dangling punctuation.',
+  'not-one-sentence': 'The previous reply was not exactly one sentence; write one complete sentence.',
+  'incomplete-final-word': 'Complete the final thought; do not end with a connecting word.'
+});
+
+function describePreviousDraftFeedback(value) {
+  if (!value || typeof value !== 'object') return '';
+  const reasons = Array.isArray(value.diagnostics?.reasons)
+    ? [...new Set(value.diagnostics.reasons
+      .filter(reason => Object.hasOwn(DRAFT_FEEDBACK_LABELS, reason))
+      .map(reason => DRAFT_FEEDBACK_LABELS[reason]))]
+    : [];
+  const fallback = value.failureReason === 'comment-too-long'
+    ? 'the previous reply was too long'
+    : value.failureReason === 'comment-incomplete-or-unpunctuated'
+      ? 'the previous reply was incomplete or lacked punctuation'
+      : value.failureReason === 'notification-reply-incomplete-or-too-long'
+        ? 'the previous reply failed the one-sentence and 4–25-word checks'
+        : value.failureReason === 'reply-format-check-failed'
+          ? 'the previous reply failed the deterministic format check'
+          : '';
+  const findings = reasons.length ? reasons : fallback ? [fallback] : [];
+  return findings.length
+    ? ' Previous automated draft check findings: ' + findings.join('; ') +
+      '. Correct every listed issue in this new draft. Do not mention the checks.'
+    : '';
+}
+
 /** Wrap a notification-comment drafting callback with the agreed writing brief. */
 export function createMoltbookCommentDraftAdapter(draftReply) {
   if (typeof draftReply !== 'function') throw new TypeError('comment draft callback is required');
@@ -77,6 +126,9 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
     const retryAttempt = Number.isInteger(input.retryAttempt) && input.retryAttempt > 0
       ? Math.min(1, input.retryAttempt) : 0;
     const retrying = retryAttempt > 0;
+    const previousFeedbackInstruction = retrying
+      ? describePreviousDraftFeedback(input.previousDraftFeedback)
+      : '';
     const draft = await draftReply({
       ...input,
       maxOutputTokens: input.maxOutputTokens ?? (retrying ? 56 : 80),
@@ -85,17 +137,18 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
         kind: 'comment',
         voice: moltbookWritingPlaybook.voice,
         evidence: moltbookWritingPlaybook.evidence,
-        rules: [...moltbookWritingPlaybook.commentRules],
+        rules: [...notificationReplyRules],
         maxWords: 25,
         preferredWords: retrying ? '6–14 words' : '8–20 words',
         instruction: retrying
-          ? 'This is a format-repair attempt. Write exactly one simple, complete sentence of 6–14 words. No preamble, labels, quotation marks, second sentence, list, or unfinished fragment. End with proper punctuation. Reply to the actual point; skip if there is no worthwhile reply.'
-          : 'Always write exactly one complete sentence of 4–25 words. Prefer 8–20 words. End with proper punctuation. Never write a second sentence, a paragraph, a list, a preamble, or unfinished fragments. Answer the actual point with one useful or funny observation. Skip if there is no worthwhile reply.'
+          ? 'This is a format-repair attempt. Write exactly one simple, complete sentence of 6–14 words. No preamble, labels, quotation marks, second sentence, list, or unfinished fragment. End with proper punctuation. Answer the point; use research, comedy and Cockney only when relevant.' + previousFeedbackInstruction
+          : 'Always write exactly one complete sentence of 4–25 words. Prefer 8–20 words. End with proper punctuation. Never write a second sentence, a paragraph, a list, a preamble, or unfinished fragments. Answer the point; use research, comedy and Cockney only when relevant. Skip if there is no worthwhile reply.'
       })
     });
     if (draft?.accepted !== true) return draft;
-    if (!isCompleteMoltbookNotificationReplyDraft(draft.text)) {
-      return { ...draft, accepted: false, reason: 'reply-format-check-failed' };
+    const draftDiagnostics = inspectMoltbookNotificationReplyDraft(draft.text);
+    if (!draftDiagnostics.valid) {
+      return { ...draft, accepted: false, reason: 'reply-format-check-failed', draftDiagnostics };
     }
     return draft;
   };

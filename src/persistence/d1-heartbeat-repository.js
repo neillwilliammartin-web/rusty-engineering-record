@@ -1,6 +1,18 @@
 import { createD1CommunityActionBudgetRepository } from '../research/d1-community-action-budget.js';
 import { REPOSITORY_METHODS, assertRepositoryContract } from '../ports/repository.js';
 
+export const RECOVERABLE_HELD_JOB_KINDS = Object.freeze(['follow-agent', 'thread-participation']);
+export const RECOVERABLE_HELD_JOB_REASONS = Object.freeze([
+  'reused-reservation-readback-unavailable-or-not-authoritative',
+  'community-action-budget-transition-not-confirmed',
+  'community-action-outcome-save-not-confirmed',
+  'conversation-record-save-not-confirmed',
+  'community-action-recovery-could-not-be-confirmed',
+  'public-action-outcome-uncertain',
+  'public-readback-unavailable',
+  'public-readback-not-confirmed'
+]);
+
 function assertDatabase(db) {
   if (!db || typeof db.prepare !== 'function') throw new TypeError('Cloudflare D1 binding is required');
 }
@@ -169,6 +181,14 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     saveResearchRecord,
     saveJob,
     async getJob(id) { return get('job',text(id,'jobId')); },
+    async listJobsByIds(ids) {
+      if (!Array.isArray(ids) || ids.length > 100) throw new TypeError('job IDs must be an array of at most 100 items');
+      const unique = [...new Set(ids.map((id) => text(id, 'jobId')))];
+      if (!unique.length) return [];
+      const placeholders = unique.map(() => '?').join(',');
+      return (await all(`SELECT payload_json FROM rusty_runtime_records
+        WHERE record_type='job' AND record_id IN (${placeholders})`, ...unique)).map(parse);
+    },
     async listOpenJobs(limit=500) {
       const bounded=positive(limit,'limit',2000);
       const result=await all(`SELECT payload_json FROM rusty_runtime_records
@@ -181,6 +201,18 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const result = await all(`SELECT payload_json FROM rusty_runtime_records
         WHERE record_type='job' AND state='held'
         ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`, bounded);
+      return result.map(parse);
+    },
+    async listRecoverableHeldJobs(limit = 200) {
+      const bounded = positive(limit, 'limit', 2000);
+      const kindPlaceholders = RECOVERABLE_HELD_JOB_KINDS.map(() => '?').join(',');
+      const reasonPlaceholders = RECOVERABLE_HELD_JOB_REASONS.map(() => '?').join(',');
+      const result = await all(`SELECT payload_json FROM rusty_runtime_records
+        WHERE record_type='job' AND state='held'
+        AND json_extract(payload_json,'$.kind') IN (${kindPlaceholders})
+        AND json_extract(payload_json,'$.reason') IN (${reasonPlaceholders})
+        ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`,
+      ...RECOVERABLE_HELD_JOB_KINDS, ...RECOVERABLE_HELD_JOB_REASONS, bounded);
       return result.map(parse);
     },
     async getHeartbeatState() {
@@ -393,6 +425,29 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     async getNotification(notificationId) {
       return clone(await get('notification', text(notificationId, 'notificationId')));
     },
+    async getNotificationsByIds(ids) {
+      if (!Array.isArray(ids) || ids.length > 200) throw new TypeError('notification IDs must be an array of at most 200 items');
+      const unique = [...new Set(ids.map((id) => text(id, 'notificationId')))];
+      if (!unique.length) return [];
+      const placeholders = unique.map(() => '?').join(',');
+      return (await all(`SELECT payload_json FROM rusty_runtime_records
+        WHERE record_type='notification' AND record_id IN (${placeholders})`, ...unique)).map((row) => clone(parse(row)));
+    },
+    async getNotificationScanCursor() {
+      return clone(await get('notification_scan_cursor', 'singleton'));
+    },
+    async setNotificationScanCursor(postId) {
+      const id = text(postId, 'postId');
+      const timestamp = now();
+      const value = { postId: id, updatedAt: timestamp };
+      const existing = await get('notification_scan_cursor', 'singleton');
+      if (existing) {
+        await replace('notification_scan_cursor', 'singleton', value, { state: 'active', updatedAt: timestamp });
+      } else {
+        await insert('notification_scan_cursor', 'singleton', value, { state: 'active', createdAt: timestamp, updatedAt: timestamp });
+      }
+      return clone(value);
+    },
     async linkNotificationReplyJob(notificationId, replyJobId) {
       const id = text(notificationId, 'notificationId');
       const reply = text(replyJobId, 'replyJobId');
@@ -597,6 +652,38 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       return {id:row.id,bucket:row.bucket,chain:JSON.parse(row.chain_json),estimate:row.estimate,
         actual,jobId:row.job_id,dayUtc:row.day_utc,status:'settled',usageSource};
     },
+    async getBudgetSnapshots(at) {
+      const timestamp = iso(at ?? now(), 'now');
+      const day = timestamp.slice(0, 10);
+      const rowsForDay = await all(`SELECT json_each.value AS bucket,status,
+        SUM(CASE WHEN status='settled' THEN actual
+          WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END) AS amount
+        FROM rusty_usage_reservations,json_each(chain_json)
+        WHERE day_utc=? GROUP BY json_each.value,status`, day);
+      const snapshots = {};
+      for (const [bucket, limit] of Object.entries(limits)) {
+        const totals = { used: 0, pending: 0, uncertain: 0 };
+        for (const row of rowsForDay) {
+          if (row.bucket !== bucket) continue;
+          if (row.status === 'settled') totals.used += Number(row.amount ?? 0);
+          if (row.status === 'pending') totals.pending += Number(row.amount ?? 0);
+          if (row.status === 'unknown') totals.uncertain += Number(row.amount ?? 0);
+        }
+        const committed = totals.used + totals.pending + totals.uncertain;
+        const remaining = limit.workingLimit === null ? null : Math.max(0, limit.workingLimit - committed);
+        const base = { bucket, dayUtc: day, ...totals, committed, dailyLimit: limit.dailyLimit,
+          workingLimit: limit.workingLimit, remaining };
+        if (limit.workingLimit !== null && committed >= limit.workingLimit) {
+          snapshots[bucket] = { ...base, status: 'exhausted', reason: 'working-limit-reached' };
+        } else if (limit.workingLimit !== null && committed > 0 && remaining <= limit.warningThreshold) {
+          snapshots[bucket] = { ...base, status: 'warning', reason: 'low-remaining-balance' };
+        } else {
+          snapshots[bucket] = { ...base, status: 'available', reason: null };
+        }
+      }
+      return snapshots;
+    },
+
     async getBudgetSnapshot(bucketName,at) {
       const bucket=text(bucketName,'bucket');
       if(!Object.hasOwn(limits,bucket)) throw new TypeError(`unknown resource bucket: ${bucket}`);
@@ -669,6 +756,38 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         paceStatus:workingLimit===null?'unknown':projectedDailyUsage>workingLimit?'at-risk':'on-track',purposes};
     },
 
+    async recordHeartbeatEvents(events) {
+      if (!Array.isArray(events) || events.length > 100) throw new TypeError('heartbeat events must be an array of at most 100 items');
+      const values = events.map((event) => {
+        if (!event || typeof event !== 'object') throw new TypeError('heartbeat event is required');
+        const id = text(event.id, 'event.id');
+        const heartbeatId = text(event.heartbeatId, 'event.heartbeatId');
+        const at = iso(event.at, 'event.at');
+        if (typeof event.type !== 'string' || !event.type.trim()) throw new TypeError('event.type is required');
+        return { ...clone(event), id, heartbeatId, at };
+      });
+      if (!values.length) return [];
+      const uniqueIds = new Set(values.map((event) => event.id));
+      if (uniqueIds.size !== values.length) throw new Error('duplicate heartbeat event IDs in batch');
+      const tuple = "('heartbeat_event',?,?,?,?,?)";
+      const sql = `INSERT INTO rusty_runtime_records
+        (record_type,record_id,parent_id,created_at,updated_at,payload_json)
+        VALUES ${values.map(() => tuple).join(',')}
+        ON CONFLICT(record_type,record_id) DO NOTHING`;
+      await run(sql, ...values.flatMap((event) => [
+        event.id, event.heartbeatId, event.at, event.at, JSON.stringify(event)
+      ]));
+      const placeholders = values.map(() => '?').join(',');
+      const savedRows = await all(`SELECT record_id,payload_json FROM rusty_runtime_records
+        WHERE record_type='heartbeat_event' AND record_id IN (${placeholders})`,
+        ...values.map((event) => event.id));
+      const savedById = new Map(savedRows.map((row) => [row.record_id, parse(row)]));
+      return values.map((event) => {
+        const saved = savedById.get(event.id);
+        if (!saved || !same(saved, event)) throw new Error('heartbeat event batch save not confirmed');
+        return { saved: true, event: clone(saved) };
+      });
+    },
     async recordHeartbeatEvent(event) {
       if (!event || typeof event !== 'object') throw new TypeError('heartbeat event is required');
       const id = text(event.id, 'event.id');
@@ -676,17 +795,18 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const at = iso(event.at, 'event.at');
       if (typeof event.type !== 'string' || !event.type.trim()) throw new TypeError('event.type is required');
       const value = { ...clone(event), id, heartbeatId, at };
-      const existing = await get('heartbeat_event', id);
-      if (existing) {
-        if (!same(existing, value)) throw new Error('heartbeat event ID conflict');
-        return { saved: true, duplicate: true, event: clone(existing) };
+      const inserted = parse(await first(`INSERT INTO rusty_runtime_records
+        (record_type,record_id,parent_id,created_at,updated_at,payload_json)
+        VALUES ('heartbeat_event',?,?,?,?,?)
+        ON CONFLICT(record_type,record_id) DO NOTHING
+        RETURNING payload_json`, id, heartbeatId, at, at, JSON.stringify(value)));
+      if (inserted) {
+        if (!same(inserted, value)) throw new Error('heartbeat event save not confirmed');
+        return { saved: true, duplicate: false, event: clone(inserted) };
       }
-      const changes = await insert('heartbeat_event', id, value, {
-        parentId: heartbeatId, createdAt: at, updatedAt: at
-      });
-      const saved = await get('heartbeat_event', id);
-      if (!saved || !same(saved, value)) throw new Error('heartbeat event save not confirmed');
-      return { saved: true, duplicate: changes === 0, event: clone(saved) };
+      const existing = await get('heartbeat_event', id);
+      if (!existing || !same(existing, value)) throw new Error('heartbeat event ID conflict');
+      return { saved: true, duplicate: true, event: clone(existing) };
     },
     async listHeartbeatEvents(heartbeatId, limit = 500) {
       const parent = text(heartbeatId, 'heartbeatId');
@@ -707,18 +827,14 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const updatedAt = iso(report.updatedAt, 'report.updatedAt');
       const startedAt = iso(report.startedAt, 'report.startedAt');
       const value = clone(report);
-      const existing = await get('heartbeat_report', id);
-      if (existing) {
-        const changes = await replace('heartbeat_report', id, value, {
-          parentId: id, createdAt: startedAt, updatedAt
-        });
-        if (changes !== 1) throw new Error('heartbeat report update not confirmed');
-      } else {
-        await insert('heartbeat_report', id, value, {
-          parentId: id, createdAt: startedAt, updatedAt
-        });
-      }
-      const saved = await get('heartbeat_report', id);
+      const saved = parse(await first(`INSERT INTO rusty_runtime_records
+        (record_type,record_id,parent_id,created_at,updated_at,payload_json)
+        VALUES ('heartbeat_report',?,?,?,?,?)
+        ON CONFLICT(record_type,record_id) DO UPDATE SET
+          parent_id=excluded.parent_id,
+          updated_at=excluded.updated_at,
+          payload_json=excluded.payload_json
+        RETURNING payload_json`, id, id, startedAt, updatedAt, JSON.stringify(value)));
       if (!saved || !same(saved, value)) throw new Error('heartbeat report save not confirmed');
       return { saved: true, report: clone(saved) };
     },
