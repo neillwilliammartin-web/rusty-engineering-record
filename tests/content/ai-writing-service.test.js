@@ -25,7 +25,7 @@ test('AI writer reads GPT-OSS Responses API output text and settles measured neu
       output: [
         { type: 'reasoning', summary: 'private reasoning is not writing text' },
         { type: 'message', role: 'assistant', content: [
-          { type: 'output_text', text: 'A proper Cockney reply, mate.' }
+          { type: 'output_text', text: 'A proper Cockney reply, mate; the whole point is to keep the kettle in charge of its own destiny.' }
         ] }
       ],
       usage: { neurons: 18.25 }
@@ -33,7 +33,7 @@ test('AI writer reads GPT-OSS Responses API output text and settles measured neu
   } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'post', subject: 'A brew', context: 'A private test' });
   assert.equal(result.accepted, true);
-  assert.equal(result.text, 'A proper Cockney reply, mate.');
+  assert.equal(result.text, 'A proper Cockney reply, mate; the whole point is to keep the kettle in charge of its own destiny.');
   assert.equal(result.neurons, 18.25);
   assert.equal(result.usageVerified, true);
   assert.equal(repo.calls[1][2], 18.25);
