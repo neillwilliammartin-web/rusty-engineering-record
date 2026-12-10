@@ -1,4 +1,4 @@
-# Guarded push fallback deploys only the reviewed isolated source; production is never targeted. Diagnostics use a durable D1 rate limit.
+# Guarded push fallback deploys only the reviewed isolated source; production is never targeted. Scheduled tests use a deterministic empty inbox.
 name: Rusty isolated validation and deploy
 
 on:
