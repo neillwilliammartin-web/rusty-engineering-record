@@ -129,20 +129,24 @@ export function parseMoltbookPublicProfilePosts(html, expectedAgent) {
   if (typeof html !== 'string' || html.length > 1_000_000) {
     return { available: false, reason: 'rendered-profile-html-unavailable', posts: [] };
   }
-  const heading = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/iu);
-  const profileName = stripHtml(heading?.[1] ?? '');
-  if (profileName) {
-    if (profileName !== 'u/' + expectedAgent) {
-      return { available: false, reason: 'rendered-profile-identity-mismatch', posts: [] };
-    }
+  const heading = html.match(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/iu);
+  const headingName = stripHtml(heading?.[1] ?? '');
+  // Prefer the expected rendered name when present. Some live page variants
+  // instead render a generic/stale h1; in that case require matching canonical
+  // URL + title metadata before accepting the page as Rusty's profile.
+  const metadataIdentity = parseMoltbookPublicProfileIdentity(html, expectedAgent);
+  let profileName;
+  if (headingName === 'u/' + expectedAgent) {
+    profileName = headingName;
+  } else if (metadataIdentity.available) {
+    profileName = metadataIdentity.profileName;
   } else {
-    // Moltbook's server HTML can omit the client-rendered h1. In that case,
-    // require the same title + canonical URL identity proof used by the
-    // profile checker; never accept a missing heading on its own.
-    const metadataIdentity = parseMoltbookPublicProfileIdentity(html, expectedAgent);
-    if (!metadataIdentity.available) {
-      return { available: false, reason: metadataIdentity.reason ?? 'rendered-profile-identity-missing', posts: [] };
-    }
+    return {
+      available: false,
+      reason: headingName ? 'rendered-profile-identity-mismatch' :
+        (metadataIdentity.reason ?? 'rendered-profile-identity-missing'),
+      posts: []
+    };
   }
 
   const tabs = /<button\b[^>]*>[\s\S]*?\bPosts(?:\s*<span\b[^>]*>\s*\(\s*\d+\s*\)\s*<\/span>)?[\s\S]*?<\/button>/giu;
