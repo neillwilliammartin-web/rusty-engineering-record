@@ -69,3 +69,15 @@ The workflow now automatically applies and verifies D1 migrations on each releva
 **Still not release-ready:** version 105 needs a natural scheduled CPU measurement after the 21:15 UTC Cron boundary, plus no-send accounting confirmation and remaining AI usage/replay/department gates. The previous 104 ms active-path CPU sample remains the current measured active-path reference against the 10 ms Workers Free Cron limit. Do not promote to live.
 
 The earlier version-104 deployment record above is retained as historical evidence. This follow-up supersedes it as the latest isolated deployment state.
+
+
+## Version 105 runtime checks and next CPU sample
+
+- `/health`: passed; isolated candidate runtime responded healthy.
+- `/self-test`: passed. D1 repository read and isolated KV read succeeded; notification, research and writing ports were present; writing draft accepted with fixture usage verification; public submit was blocked; public writes false; injected network fetch calls zero.
+- `/network-self-test`: passed. Network guard enabled; 17 outbound attempts rejected before the injected fetch; zero injected fetch calls; community actions unavailable; no errors. Profile and inbox reads being unavailable is expected in this no-network test worker.
+- `/d1-replay`: reported the daily replay marker already exists; no duplicate replay was forced.
+- D1 query planner confirms the new post-slot lookup uses `idx_rusty_post_slots_day_schedule`. Budget and AI usage report queries use `idx_rusty_usage_day_status`; both currently show a temporary B-tree operation (grouping / ordering) and are retained as future profiling leads, not yet proven CPU hotspots.
+- The isolated operation mode had been intentionally paused after the earlier controlled 20:15 CPU run. The prior logical heartbeat report was already `completed-with-holds` and the heartbeat lock was clear. The stale logical-heartbeat pointer was closed with a version-checked update and the isolated operation mode returned to `normal` (version 18), ready for the next natural scheduled CPU sample.
+- A one-time read-only follow-up is scheduled for 21:20 Europe/London to inspect the 21:15 Cron event for exact version 105. It must not trigger a Worker or touch live resources, and it must not retry the declined protected trace-access path.
+- Live Worker, production D1/KV, secrets, schedule and Moltbook public actions remain untouched.
