@@ -639,3 +639,18 @@ A read-only isolated-D1 query returned heartbeat-report rows with inconsistent/f
 Current GitHub source branch head `159bba96660578d82230dc21dd955cd17083ffc1` has two successful CI runs, including [48573474156](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48573474156): **690 passed, 0 failed, 0 skipped**, production dry-run and isolated dry-run passed. A second run on the same head also completed successfully. PR #1 remains draft and unmerged.
 
 No Worker deployment, D1/KV write, secret change or Moltbook action was performed during this refresh.
+
+
+## Cron replay ID and isolated observability fixes — 2026-12-10 14:54 UTC
+
+Read-only inspection of isolated D1 showed its operation mode is `paused` after a recorded `heartbeat event ID conflict`. The scheduled handler previously derived worker-run IDs only from the Cron `scheduledTime`; a repeated delivery of the same scheduled event could reuse event IDs with changed event payloads. The candidate now adds a per-execution UUID to each worker-run ID while retaining scheduled time and step number. A regression test calls the same controller twice and verifies distinct IDs. This addresses the plausible collision mechanism; the exact historical conflicting payload is not proven.
+
+The isolated Wrangler config now explicitly keeps observability, invocation logs, traces and issues enabled, and redacts query strings. The isolated scheduled entrypoint and D1 off-mode preflight are also wired.
+
+Latest CI: [run 48573474156](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48573474156) passed:
+- **690 tests passed, 0 failed, 0 skipped**.
+- Production dry-run: 725.54 KiB / 176.05 KiB gzip.
+- Isolated dry-run: 733.68 KiB / 178.11 KiB gzip.
+- Isolated D1/TEST_KV and public-actions=false confirmed.
+
+Draft PR #1 remains unmerged and mergeable. The isolated D1 paused state was not changed. No Worker deployment or live D1/KV write occurred. Actual scheduled CPU performance still requires the isolated deployment and version-filtered telemetry.
