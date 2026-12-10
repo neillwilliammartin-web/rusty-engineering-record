@@ -896,3 +896,11 @@ The passing offline suite includes two different kinds of replay evidence, neith
 - This resume affects only the isolated candidate. The deployed Worker still has `RUSTY_PUBLIC_ACTIONS_ENABLED=false` and `RUSTY_ISOLATED_NO_NETWORK=true`; no Moltbook write or outbound network is possible through the candidate's guarded runtime.
 - The next natural isolated Cron boundary after version 105 deployment is 21:15 UTC. Capture exact version-105 CPU, outcome, phase timings and public-write count. Do not treat the diagnostic HTTP request timings as Cron CPU.
 - The 104 ms active-path CPU result from the older version remains the previous measured reference. The CPU gate is still open until version-105 active-path telemetry is collected and repeated samples demonstrate acceptable operation.
+
+
+## Automated CPU follow-up scheduled — 2026-12-10 20:56 UTC
+
+- A one-time read-only follow-up is scheduled for 21:20 Europe/London to inspect the natural 21:15 Cron event for isolated Worker version 105.
+- The task is restricted to the exact version ID `492a4b43-0314-4652-8579-7621085e6414`; it must report CPU ms, wall time, outcome, phase timings where available, and public-write count.
+- The task must not trigger a Worker, write to Cloudflare, alter D1/KV, inspect or alter live Rusty, perform Moltbook actions, or retry the previously declined protected trace-access path.
+- If no exact-version Cron record is available, the task must report that no measurement is available rather than infer a result.
