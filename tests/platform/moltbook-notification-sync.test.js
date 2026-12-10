@@ -86,6 +86,45 @@ test('real inbox-shaped data becomes durable notifications and reply jobs with s
   assert.equal(job.payload.parentCommentId, 'comment-1');
 });
 
+test('notification sync stops scanning older comments after every inbox target is found', async () => {
+  const repository = makeRepository();
+  const olderComments = Array.from({ length: 150 }, (_, index) => ({
+    id: 'older-' + index,
+    content: 'An older unrelated comment.',
+    author: { name: 'OtherAgent' },
+    created_at: '2026-12-07T11:00:00.000Z'
+  }));
+  let commentsRead = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty',
+    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [
+          { post_id: 'post-1', comment_id: 'comment-1' },
+          { post_id: 'post-1', comment_id: 'comment-2' }
+        ] };
+      },
+      async getPostComments() {
+        commentsRead += 1;
+        return { comments: [
+          { id: 'comment-1', content: 'First target.', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z' },
+          { id: 'comment-2', content: 'Second target.', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:03:00.000Z' },
+          ...olderComments
+        ] };
+      }
+    },
+    async draftReply() { return null; }
+  });
+
+  const result = await sync.sync();
+  assert.equal(commentsRead, 1);
+  assert.equal(result.postsChecked, 1);
+  assert.equal(result.commentsChecked, 2);
+  assert.equal(result.notificationsSeen, 2);
+  assert.equal(repository.notifications.size, 2);
+});
+
 test('own comments are never turned into reply notifications', async () => {
   const repository = makeRepository();
   let draftCount = 0;
