@@ -95,8 +95,9 @@ function normalizeEvidence(value) {
       .replace(/(?<=[a-z])0(?=[a-z])/gu, 'o')
       .replace(/(?<=[a-z])1(?=[a-z])/gu, 'i')
       .replace(/[^a-z0-9]/gu, '')
+      .replace(/([a-df-km-np-z])\\1+/gu, '$1')
+      .replace(/([elo])\\1{2,}/gu, '$1$1')
       .replace(/twenenty/gu, 'twenty')
-      .replace(/([a-z])\\1+/gu, '$1')
     : '';
 }
 
@@ -130,9 +131,11 @@ function normalizedTextWithOffsets(value) {
       : text[index] === '1' && /[a-z]/u.test(previous) && /[a-z]/u.test(next) ? 'i'
         : text[index];
     if (!/[a-z0-9]/u.test(character)) continue;
-    // Keep offsets aligned with normalizeEvidence, which collapses repeated
-    // letters to tolerate OCR noise in both evidence and source text.
-    if (/[a-z]/u.test(character) && normalized.endsWith(character)) continue;
+    // Match normalizeEvidence exactly: preserve legitimate double e/l/o
+    // (for example "three"), collapse other doubled letters, and reduce
+    // OCR runs of three or more e/l/o to two.
+    if (/[a-df-km-np-z]/u.test(character) && normalized.endsWith(character)) continue;
+    if (/[elo]/u.test(character) && normalized.endsWith(character.repeat(2))) continue;
     normalized += character;
     offsets.push(index);
   }
