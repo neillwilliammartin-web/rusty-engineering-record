@@ -177,5 +177,5 @@ test('actual D1 heartbeat runtime persists and reconciles all four public action
   assert.equal(notificationBudget.committed, 1);
   const communityBudget = await runtime.repository.getCommunityActionBudgetSnapshot('2026-12-09T01:45:00.000Z');
   assert.equal(communityBudget.buckets.follow.committed, 1);
-  assert.equal(communityBudget.buckets.thread_participation.committed, 1);
+  assert.equal(communityBudget.buckets.ordinary_comment.committed, 1);
 });
