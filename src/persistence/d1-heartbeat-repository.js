@@ -716,41 +716,44 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
 
     async getAiUsageReport(at) {
       const timestamp=iso(at??now(),'now'), day=timestamp.slice(0,10);
-      const rows=await all(`SELECT id,job_id,estimate,actual,status,usage_source
-        FROM rusty_usage_reservations WHERE day_utc=? AND EXISTS (SELECT 1 FROM json_each(chain_json) AS parent WHERE parent.value='aiNeurons') ORDER BY created_at ASC`,day);
+      // Aggregate reservations in D1 before returning them to the Worker. The
+      // previous implementation materialised every reservation and performed
+      // all per-row accounting in JavaScript on each heartbeat.
+      const purposeSql=`CASE
+        WHEN job_id LIKE 'ai-verification:%' OR job_id LIKE 'ai-verification-%' THEN 'verification-checks'
+        WHEN job_id LIKE 'ai-writing:%' THEN
+          CASE
+            WHEN substr(job_id,12)='scheduled-post' OR substr(job_id,12) LIKE 'scheduled-post:%' THEN 'scheduled-posts'
+            WHEN substr(job_id,12)='community-comment' OR substr(job_id,12) LIKE 'community-comment:%' THEN 'community-comments'
+            WHEN substr(job_id,12)='conversation-follow-up' OR substr(job_id,12) LIKE 'conversation-follow-up:%' THEN 'conversation-follow-ups'
+            WHEN substr(job_id,12)='initial-discussion-comment' OR substr(job_id,12) LIKE 'initial-discussion-comment:%' THEN 'initial-discussion-comments'
+            WHEN substr(job_id,12)='notification-reply' OR substr(job_id,12) LIKE 'notification-reply:%' THEN 'notification-replies'
+            WHEN substr(job_id,12)='research-recommendation' OR substr(job_id,12) LIKE 'research-recommendation:%' THEN 'research-recommendations'
+            WHEN substr(job_id,12)='verification' OR substr(job_id,12) LIKE 'verification:%' THEN 'verification-checks'
+            WHEN instr(substr(job_id,12),':')>0 THEN substr(substr(job_id,12),1,instr(substr(job_id,12),':')-1)
+            ELSE substr(job_id,12)
+          END
+        ELSE 'other'
+      END`;
+      const rows=await all(`SELECT ${purposeSql} AS purpose,status,usage_source,COUNT(*) AS calls,
+        SUM(CASE WHEN status='settled' THEN COALESCE(actual,0) ELSE 0 END) AS used,
+        SUM(CASE WHEN status='settled' AND usage_source='measured' THEN COALESCE(actual,0) ELSE 0 END) AS measured,
+        SUM(CASE WHEN status='settled' AND usage_source='estimated' THEN COALESCE(actual,0) ELSE 0 END) AS estimated,
+        SUM(CASE WHEN status='settled' AND COALESCE(usage_source,'') NOT IN ('measured','estimated') THEN COALESCE(actual,0) ELSE 0 END) AS unverified,
+        SUM(CASE WHEN status='pending' THEN COALESCE(estimate,0) ELSE 0 END) AS pending,
+        SUM(CASE WHEN status='unknown' THEN COALESCE(estimate,0) ELSE 0 END) AS uncertain
+        FROM rusty_usage_reservations
+        WHERE day_utc=? AND EXISTS (SELECT 1 FROM json_each(chain_json) AS parent WHERE parent.value='aiNeurons')
+        GROUP BY purpose,status,usage_source ORDER BY MIN(created_at) ASC`,day);
       const totals={calls:0,used:0,measured:0,estimated:0,unverified:0,pending:0,uncertain:0};
       const purposes={};
-      function purposeName(jobId) {
-        const value=String(jobId??'');
-        if(value.startsWith('ai-verification:')||value.startsWith('ai-verification-')) return 'verification-checks';
-        const raw=value.startsWith('ai-writing:')?value.split(':')[1]:'other';
-        const names={
-          'scheduled-post':'scheduled-posts',
-          'community-comment':'community-comments',
-          'conversation-follow-up':'conversation-follow-ups',
-          'initial-discussion-comment':'initial-discussion-comments',
-          'notification-reply':'notification-replies',
-          'research-recommendation':'research-recommendations',
-          'verification':'verification-checks'
-        };
-        return names[raw]??(raw==='other'?'other':raw);
-      }
       for(const row of rows) {
-        const purpose=purposeName(row.job_id);
+        const purpose=row.purpose;
         const group=purposes[purpose]??(purposes[purpose]={calls:0,used:0,measured:0,estimated:0,unverified:0,pending:0,uncertain:0});
-        totals.calls+=1; group.calls+=1;
-        if(row.status==='settled') {
-          const used=Number(row.actual??0);
-          totals.used+=used; group.used+=used;
-          if(row.usage_source==='measured') { totals.measured+=used; group.measured+=used; }
-          else if(row.usage_source==='estimated') { totals.estimated+=used; group.estimated+=used; }
-          else { totals.unverified+=used; group.unverified+=used; }
-        } else if(row.status==='pending') {
-          const pending=Number(row.estimate??0);
-          totals.pending+=pending; group.pending+=pending;
-        } else if(row.status==='unknown') {
-          const uncertain=Number(row.estimate??0);
-          totals.uncertain+=uncertain; group.uncertain+=uncertain;
+        for(const key of ['calls','used','measured','estimated','unverified','pending','uncertain']) {
+          const amount=Number(row[key]??0);
+          totals[key]+=amount;
+          group[key]+=amount;
         }
       }
       totals.committed=totals.used+totals.pending+totals.uncertain;
