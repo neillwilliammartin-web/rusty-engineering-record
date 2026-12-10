@@ -1028,3 +1028,14 @@ A read-only query of Cloudflare's Workers KV GraphQL Analytics API has now confi
 - PR #1 remains draft and unmerged. The latest GitHub read reports `mergeable=true`, but draft status is not release approval. No production upload, migration, traffic shift or live Moltbook test action was performed.
 
 **Current decision:** candidate validation is strong, but production D1 export retrieval/restore rehearsal and final release approval remain outstanding. Keep live Rusty unchanged until those gates are resolved and the owner explicitly approves the production release step.
+
+
+## Release work continued — 2026-12-10 21:44 UTC
+
+- A fresh production D1 export completed at Cloudflare bookmark `00000103-00000000-0000513d-fab6c4d4cfe4a8836960c4119229896f` (file `7d3e71bd-77c5-4840-9e72-f38686a900b6-00000103-00000000-0000513d-fab6c4d4cfe4a8836960c4119229896f.sql`). The signed URL is valid for one hour.
+- Retrieved the signed export through the connected fetch service. The service imposed a hard 1,000,000-character extraction limit on the 1,945,659-character SQL dump. This is a partial read only: no durable full backup file was created, no checksum was verified, and no restore rehearsal was performed. Cloudflare execute cannot fetch the R2 host directly; the Cloudflare R2 object API returned 403 because R2 is not enabled on this account. Do not mark backup/restore complete.
+- The exact current documentation branch head is `322329b022b8bbf8c630f60f46c3bdd84656c32a`. Comparing it to tested runtime/source head `8ac801306430de4e87a96056b3fbde58bfb546d0` shows documentation-only changes in `AUTOMATION-DEPLOYMENT-2026-12-10.md`, `CURRENT-STATUS.md`, `GO-LIVE-PREFLIGHT-2026-12-10.md`, and `PRODUCTION-ROLLOUT.md`; no runtime source changes.
+- Exact current branch CI run `48654424249` completed successfully. It validates the docs-bearing branch; the isolated deploy remains run `48651420000` on the tested runtime/source commit, with all steps successful.
+- PR #1 remains open, draft, unmerged and mergeable. The live Worker, D1, Cron, secrets, and traffic remain unchanged. No production migration, upload, traffic shift, or Moltbook public action was performed.
+
+**Current decision:** source and isolated validation are green; release is still blocked on a complete retained production backup, a separate-database restore/migration rehearsal, and explicit owner approval.
