@@ -227,3 +227,22 @@ The offline GitHub branch `rusty-source-clean-review` (commit `cd8fec14a7c9a59cf
 **Status**
 
 Open source-provenance blocker. No source code or Worker deployment was changed by this inspection.
+
+
+---
+
+## Decision 010 — Use trace-level operation counts to investigate CPU variance (2026-12-10)
+
+**Finding**
+
+All four current live Cron traces contain two D1 spans and record 10, 10, 10 and 11 ms CPU. Three of four current isolated traces contain two D1 spans and record 8, 7 and 6 ms CPU. The isolated 19 ms outlier contains seven D1 spans (one insert, one update and five reads), with approximately 3.08 ms total D1 SQL time.
+
+**Decision**
+
+- Use the extra D1/runtime operations in the outlier as the next investigation lead.
+- Do not label D1 SQL execution as the root cause; its measured duration is too small to explain the CPU figure.
+- Add scheduler-step or operation-level telemetry in the isolated test candidate only if needed to identify the CPU-heavy code path; keep all external/public actions blocked.
+
+**Status**
+
+Investigation lead recorded; root cause remains unknown. No code or deployment change made.
