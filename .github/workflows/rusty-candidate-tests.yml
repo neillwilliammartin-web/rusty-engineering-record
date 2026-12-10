@@ -6,6 +6,10 @@ on:
       - rusty-predeploy-fixes-20261210
   workflow_dispatch:
 
+concurrency:
+  group: rusty-candidate-tests-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -38,5 +42,7 @@ jobs:
             echo "Bundle is already current."
           else
             git commit -m "Build isolated Worker candidate [skip ci]"
+            git fetch origin "${GITHUB_REF_NAME}"
+            git rebase "origin/${GITHUB_REF_NAME}"
             git push
           fi
