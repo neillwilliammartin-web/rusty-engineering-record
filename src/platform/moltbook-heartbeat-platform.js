@@ -278,8 +278,9 @@ function flattenComments(rows) {
   const output = [];
   const stack = rows.map(item => ({ item, inheritedParentId: null }));
   const seen = new Set();
-  while (stack.length) {
-    const { item, inheritedParentId } = stack.shift();
+  let cursor = 0;
+  while (cursor < stack.length) {
+    const { item, inheritedParentId } = stack[cursor++];
     if (!object(item) || seen.has(item)) continue;
     seen.add(item);
     const explicitParentId = item.parent_id ?? item.parentId ?? item.parent?.id ?? null;
@@ -289,7 +290,7 @@ function flattenComments(rows) {
       : item);
     const ownId = idOf(item);
     if (Array.isArray(item.replies)) {
-      stack.push(...item.replies.map(reply => ({ item: reply, inheritedParentId: ownId })));
+      for (const reply of item.replies) stack.push({ item: reply, inheritedParentId: ownId });
     }
   }
   return output;
