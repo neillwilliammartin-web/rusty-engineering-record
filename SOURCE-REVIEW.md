@@ -426,3 +426,14 @@ A separate scheduler regression was also fixed: isTerminalStep now treats heartb
 GitHub Actions run [48627591939](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48627591939) passed **699 tests, 0 failures, 0 skips**, and both production and isolated Wrangler dry-runs passed.
 
 The latest guarded isolated-only deployment is Worker **v96**, version ID bc9dc621-fa63-4d78-9fe4-4ada446d8b11, deployment ID 944d4aa3-93b0-4691-8e98-7b27782820e3. Cloudflare readback confirms clean D1 UUID beef045c-1d5a-416d-b76b-0468a1065167, TEST_KV, zero-UUID identity, RUSTY_ISOLATED_NO_NETWORK=true, RUSTY_PUBLIC_ACTIONS_ENABLED=false and Cron 15,45 * * * *. The operation_mode singleton remains paused, activeLogicalHeartbeat=null, with the 19:15 completed-with-holds result preserved. No further active Cron was run on v96 yet. The next controlled CPU measurement must use v96 and should first verify the new offline adapters are in the deployed bundle. The 92 ms v95 sample remains a genuine failure; do not overwrite it with a future lower sample or claim the CPU gate is passed until repeated active-workload samples demonstrate it.
+
+
+### Actual Cloudflare Cron CPU measured from Workers Invocations Scheduled dataset — 2026-12-10 19:26 UTC
+
+Found and used the account GraphQL `workersInvocationsScheduled` dataset, which provides per-invocation `cpuTimeUs` (not the coarser adaptive request aggregate). This resolves the earlier gap where the Observability event query returned no row.
+
+For the isolated Worker:
+- 18:45:01 UTC, v89 paused preflight: **2,217 µs = 2.217 ms**, success.
+- 19:15:02 UTC, v94 normal-mode heartbeat with notification reader blocked: **92,781 µs = 92.781 ms**, success. D1 showed a completed-with-holds heartbeat with reason `notification-inbox-unavailable`; it did not process a writing job and made zero public writes.
+
+Cloudflare's current limits documentation says Workers Free Cron CPU is 10 ms per invocation and notes occasional over-limit invocations may be tolerated, but repeated over-limit execution is terminated. Source: https://developers.cloudflare.com/workers/platform/limits/ (last updated 2026-11-25). Thus the 92.781 ms event is a material CPU warning even though Cloudflare reported success. The 2.217 ms paused-preflight sample is not representative of runtime work. The next sample is v95 at 19:45 UTC, with the deterministic empty notification adapter and one due isolated post job; expect a higher but bounded test workload. Do not promote to live until several representative active-workload Cron samples are comfortably below the 10 ms Free limit or the account plan/CPU limit is explicitly confirmed as Paid.
