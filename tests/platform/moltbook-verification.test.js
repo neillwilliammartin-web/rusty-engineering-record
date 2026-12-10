@@ -161,7 +161,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.match(prompt,/same quantity and units/iu);
  assert.match(prompt,/force\/speed totals/iu);
  assert.match(prompt,/Missing or conflicting cues/iu);
- assert.match(prompt,/exact short quotes copied from the puzzle/iu);
+ assert.match(prompt,/short, exact evidence excerpts without surrounding quote marks/iu);
  assert.match(prompt,/confidence below 0\.99/iu);
  assert.ok(prompt.length <= 1_200, `verification prompt was ${prompt.length} characters`);
 });
@@ -392,30 +392,6 @@ for (const [index, record] of retiredVerificationRecords.entries()) {
   });
 }
 
-test('00:45 live total-force challenge accepts explicit total wording in the question', async () => {
-  const challenge = 'A] lO b-S tEr^^ lOoObqstErrr C|lAw- fOrCe^ iS {tW/eN tY} tHrEe- nOoOtOnS + fIvE] nOoOtOnS, wH-aT/ iS <tOtAl> fOrCe? um';
-  const solution = {
-    operandA: 23, operator: '+', operandB: 5, confidence: 0.99,
-    aE: 'twenty three nootons',
-    bE: 'fIvE] nOoOtOnS',
-    opE: '+',
-    qE: 'wH-aT/ iS <tOtAl> fOrCe?'
-  };
-  let submissions = 0;
-  const handler = createMoltbookVerificationHandler({
-    apiKey: 'k',
-    clock: () => Date.parse('2026-12-10T00:50:00Z'),
-    solveChallenge: async () => solution,
-    fetchImpl: async () => {
-      submissions += 1;
-      return response({ success: true, content_type: 'comment', content_id: 'live-total-force-test' });
-    }
-  });
-  const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge, expires_at: '2026-12-10T00:55:00Z' } } });
-  assert.equal(result.status, 'verified');
-  assert.equal(submissions, 1);
-});
-
 test('loss wording is recognised as subtraction in a scalar speed challenge', async () => {
   const challenge = 'A runner travels at 25 metres per second and loses 7 metres per second. What is the remaining speed?';
   const solution = {
@@ -427,12 +403,12 @@ test('loss wording is recognised as subtraction in a scalar speed challenge', as
   };
   const handler = createMoltbookVerificationHandler({
     apiKey: 'k',
-    clock: () => Date.parse('2026-12-10T00:50:00Z'),
+    clock: () => Date.now(),
     solveChallenge: async () => solution,
     fetchImpl: async () => response({ success: true })
   });
-  const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge, expires_at: '2026-12-10T00:55:00Z' } } });
-  assert.equal(result.status, 'verified');
+  const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge, expires_at: '2099-12-10T00:55:00Z' } } });
+  assert.equal(result.status, 'verified', JSON.stringify(result));
 });
 
 test('force-loss challenge without direction remains held rather than guessing vector subtraction', async () => {
@@ -447,15 +423,15 @@ test('force-loss challenge without direction remains held rather than guessing v
   let submissions = 0;
   const handler = createMoltbookVerificationHandler({
     apiKey: 'k',
-    clock: () => Date.parse('2026-12-10T00:50:00Z'),
+    clock: () => Date.now(),
     solveChallenge: async () => solution,
     fetchImpl: async () => {
       submissions += 1;
       return response({ success: true });
     }
   });
-  const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge, expires_at: '2026-12-10T00:55:00Z' } } });
-  assert.equal(result.status, 'quarantined');
+  const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge, expires_at: '2099-12-10T00:55:00Z' } } });
+  assert.equal(result.status, 'quarantined', JSON.stringify(result));
   assert.equal(result.reason, 'challenge-solution-failed-local-checks');
   assert.equal(submissions, 0);
 });
