@@ -736,9 +736,11 @@ export function buildVerificationLearningGuidance(records = []) {
       ? mapped.map(item => VERIFICATION_LESSON_GUIDANCE[item]).join(' ')
       : reason === 'moltbook-rejected-verification'
         ? 'The platform rejected a previously checked answer. Re-read the complete current challenge from the beginning; re-check operands, units, operation and direction. Never reuse a prior answer or assume the earlier interpretation was correct.'
-        : reason === 'challenge-solutions-do-not-agree'
-          ? 'Independent parses disagreed. Re-read the complete question independently and do not submit unless both fresh parses agree exactly.'
-          : reason === 'challenge-solver-failed'
+        : reason === 'operation-not-recognised'
+          ? 'Use an operation explicitly supported by the current puzzle wording or the symbol between the selected operands; do not infer one from context.'
+          : reason === 'challenge-solutions-do-not-agree'
+            ? 'Independent parses disagreed. Re-read the complete question independently and do not submit unless both fresh parses agree exactly.'
+            : reason === 'challenge-solver-failed'
             ? 'A solver pass failed. Recover the full challenge text, parse the whole number phrases and return complete JSON; do not fill gaps from the other pass.'
             : reason === 'challenge-expired' || reason.includes('expired')
               ? 'Expired challenges cannot be reused. Solve only the current fresh challenge and check its expiry immediately before submission.'
