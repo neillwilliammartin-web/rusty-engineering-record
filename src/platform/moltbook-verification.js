@@ -103,6 +103,7 @@ function normalizeEvidence(value) {
       .replace(/seecond/gu, 'second')
       .replace(/veloo?city/gu, 'velocity')
       .replace(/reduceespeedby/gu, 'reducespeedby')
+      .replace(/aceleratesby/gu, 'acceleratesby')
     : '';
 }
 
@@ -529,8 +530,9 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
   const tokens = raw.slice(rawEnd, rawEnd + 80).toLocaleLowerCase('en-US').match(/\d+(?:\.\d+)?|[a-z]+|\/|\\/gu) ?? [];
   const units = [];
   let denominator = false;
-  let previousNumber = true;
-  let previousUnit = false;
+  const evidenceHasUnits = Boolean(unitSignature(evidence));
+  let previousNumber = !evidenceHasUnits;
+  let previousUnit = evidenceHasUnits;
   for (let index = 0; index < tokens.length; index += 1) {
     let token = tokens[index];
     if (token === 'per' || token === '/' || token === '\\') {
@@ -769,7 +771,13 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     ((!unitsA && unitsB === sourceUnits) || (!unitsB && unitsA === sourceUnits));
   const validSpeedTimeProduct = speedTimeProduct && Boolean(unitsA) && Boolean(unitsB);
   if (!inheritedSpeedUnit && !inheritedForceUnit && !validSpeedTimeProduct &&
-      ((sourceUnits && (!unitsA || !unitsB)) || unitsA !== unitsB)) return fail('unit-evidence-mismatch');
+      ((sourceUnits && (!unitsA || !unitsB)) || unitsA !== unitsB)) {
+    if (Array.isArray(diagnostics)) diagnostics.push('unit-debug:' + JSON.stringify({
+      sourceUnits, unitsA, unitsB, speedMagnitudeChange, inheritedSpeedUnit,
+      inheritedForceUnit, physicalDimension: physicalDimension(challengeText)
+    }));
+    return fail('unit-evidence-mismatch');
+  }
   const n = value.operator === '+' ? operandA + operandB :
     value.operator === '-' ? operandA - operandB :
     value.operator === '*' ? operandA * operandB : operandA / operandB;
