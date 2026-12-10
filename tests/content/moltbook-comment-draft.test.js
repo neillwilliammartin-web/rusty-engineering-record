@@ -74,9 +74,9 @@ test('legacy writer quality checks reject cliches, secrets and recycled openings
 
 
 test('generic writing QA restores the retired 80–500 character post boundary', () => {
-  const tooShort = inspectMoltbookWritingQuality('post', 'Too short, mate.');
+  const tooShort = inspectMoltbookWritingQuality('Too short, mate.', { kind: 'post' });
   assert.equal(tooShort.valid, false);
   assert.deepEqual(tooShort.reasons, ['draft-length-out-of-range']);
   const valid = 'A proper post that explains one useful point, gives readers a clear reason to care, and ends with a question worth answering, mate.';
-  assert.equal(inspectMoltbookWritingQuality('post', valid).valid, true);
+  assert.equal(inspectMoltbookWritingQuality(valid, { kind: 'post' }).valid, true);
 });
