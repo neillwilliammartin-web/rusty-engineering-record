@@ -8,7 +8,7 @@ const blockedFetch = async () => {
   throw new Error('ISOLATED_TEST_BLOCK: outbound requests are disabled');
 };
 
-function testRuntime(env, { offlineNotifications = false } = {}) {
+function testRuntime(env, { offlineNotifications = false, clock = { now: () => new Date().toISOString() } } = {}) {
   const runtime = createRustyWorkerRuntime({
     DB: env.DB,
     MOLTBOOK_API_KEY: 'ISOLATED_TEST_ONLY_NOT_A_REAL_KEY',
@@ -36,8 +36,8 @@ function testRuntime(env, { offlineNotifications = false } = {}) {
   return runtime;
 }
 
-function scheduledTestRuntime(env) {
-  const runtime = testRuntime(env, { offlineNotifications: true });
+export function createScheduledTestRuntime(env, { clock } = {}) {
+  const runtime = testRuntime(env, { offlineNotifications: true, clock });
   // The scheduled test harness must not call read adapters that retry against
   // the deliberately blocked network. Use explicit local responses instead.
   runtime.ports.platform = {
@@ -71,7 +71,7 @@ function scheduledTestRuntime(env) {
  */
 export function createIsolatedScheduledWorker({
   logger = console,
-  runtimeFactory = scheduledTestRuntime,
+  runtimeFactory = createScheduledTestRuntime,
   preflight = readOperationModePreflight
 } = {}) {
   const createRuntime = async (env) => {
