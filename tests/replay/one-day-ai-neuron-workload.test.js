@@ -90,7 +90,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   // Two verification challenges, each parsed independently twice.
   const challengeAi = createAccountedAiRunner({
     ai, repository: runtime.repository, clock: { now: () => NOW },
-    purpose: 'verification', maxInputChars: 3_500, maxOutputTokens: 192
+    purpose: 'verification', maxInputChars: 4_000, maxOutputTokens: 192
   });
   const solver = createWorkersAiChallengeSolver(challengeAi);
   for (let index = 0; index < 2; index += 1) {
@@ -139,7 +139,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   assert.equal(communityBudget.dailyLimit, 1_500);
   assert.equal(notificationBudget.dailyLimit, 2_205);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 1_640);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 480);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 540);
   assert.equal(communityBudget.used, 800); // Community comments retain their existing shared research and Cockney context.
   assert.equal(notificationBudget.used, 540); // Notification replies now reserve against the strict 64-token ceiling.
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).used, 156);
