@@ -525,7 +525,7 @@ function finiteOperand(value) {
 }
 
 const OPERATION_CUES = Object.freeze({
-  '+': /(?:plus|add|adds|added|adding|sum|total|altogether|inall|combined|together|increaseby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|samedirection)/u,
+  '+': /(?:plus|add|adds|added|adding|sum|total|altogether|inall|combined|together|increaseby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|boostsvelawciteeby|booostsvelawciteeby|samedirection)/u,
   '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|reducespeedby|reducesspedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
   '*': /(?:times|multipliedby|product(?:of)?)/u,
   '/': /(?:dividedby|quotient|over)/u
