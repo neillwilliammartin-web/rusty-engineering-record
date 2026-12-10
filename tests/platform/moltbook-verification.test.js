@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, extractMoltbookVerificationChallenge, isMoltbookVerificationRequired } from '../../src/platform/moltbook-verification.js';
+import { buildVerificationLearningGuidance, createMoltbookVerificationHandler, createWorkersAiChallengeSolver, extractMoltbookVerificationChallenge, isMoltbookVerificationRequired } from '../../src/platform/moltbook-verification.js';
 const c={verification_code:'moltbook_verify_abc123',challenge_text:'A lobster swims at twenty metres per second then slows by five metres per second. What is the new speed?',expires_at:'2026-12-08T02:00:00Z'};
 const s={operandA:20,operator:'-',operandB:5,confidence:1,aE:'twenty metres per second',bE:'five metres per second',opE:'slows by',qE:'new speed',interpretation:'The swimmer slows by five metres per second.'};
 const response=(body,status=200)=>({ok:status>=200&&status<300,status,text:async()=>JSON.stringify(body)});
@@ -127,14 +127,14 @@ test('a rejected answer and feedback are saved for the next independent solve', 
   assert.equal(out.verificationAttemptCount, 2);
   assert.equal(out.learningRecordSaved, true);
   assert.equal(saved.actionId, 'challenge-action-22');
-  assert.equal(saved.answerSubmitted, '15.00');
+  assert.equal(Object.hasOwn(saved, 'answerSubmitted'), false);
   assert.equal(saved.reason, 'moltbook-rejected-verification');
   assert.equal(saved.platformFeedback.hint, 'Check the operation.');
   assert.equal(saved.solverAttempts.length, 2);
   assert.equal(Object.hasOwn(saved, 'verificationCode'), false);
   assert.equal(writes.length, 1, 'a rejected answer must not be blindly retried');
   assert.equal(solverContexts.length, 2);
-  assert.equal(solverContexts[0].previousFailures[0].answerSubmitted, '8.00');
+  assert.equal(solverContexts[0].previousFailures[0].reason, 'moltbook-rejected-verification');
   assert.equal(solverContexts[1].previousFailures[0].platformFeedback.hint, 'The answer should use subtraction.');
 });
 
@@ -156,9 +156,9 @@ test('the solver prompt warns against repeating an answer from a recorded failur
       platformFeedback: { hint: 'The candidate answer failed the local evidence check.' }
     }]
   });
-  assert.equal(prompt.includes('99.00'), true);
-  assert.match(prompt, /local evidence check/u);
-  assert.match(prompt, /Do not repeat a rejected answer/u);
+  assert.equal(prompt.includes('99.00'), false);
+  assert.match(prompt, /local evidence checks/u);
+  assert.match(prompt, /Do not guess an unclear operation/u);
 });
 
 test('an explicit verification-required flag without a challenge is held and recorded', async () => {
@@ -734,4 +734,42 @@ test('nested post challenge aliases and pending status are treated as verificati
     expiresAt: '2026-12-09T22:00:00Z'
   });
   assert.equal(isMoltbookVerificationRequired({ data: { post: { verification_status: 'pending' } } }), true);
+});
+
+
+test('verification learning guidance uses failures and server-verified precedents without exposing answers', () => {
+  const guidance = buildVerificationLearningGuidance([
+    { status: 'quarantined', reason: 'challenge-solution-failed-local-checks',
+      solverAttempts: [{ localCheckFailures: ['numeric-operand-evidence-mismatch', 'unit-evidence-mismatch'] }] },
+    { status: 'failed', reason: 'moltbook-rejected-verification', answerSubmitted: '999.00' },
+    { status: 'verified', challengeText: 'Twenty three metres then seven metres: what is the new speed?',
+      verifiedInterpretation: { operandA: 23, operandB: 7, operator: '-', evidence: { operandA: 'twenty three metres', operandB: 'seven metres', operation: 'then' } } }
+  ]);
+  assert.match(guidance, /whole phrase/u);
+  assert.match(guidance, /same explicit physical unit/u);
+  assert.match(guidance, /platform rejected a previously checked answer/u);
+  assert.match(guidance, /Verified precedent/u);
+  assert.match(guidance, /23,7/u);
+  assert.equal(guidance.includes('999.00'), false);
+});
+
+test('saved verification learning records omit one-time codes, submitted answers and raw model output', async () => {
+  let saved = null;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-test-key',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    saveAttempt: async record => { saved = record; return true; },
+    solveChallenge: async () => ({ ...s, _rawResponse: 'RAW_MODEL_RESPONSE_WITH_ANSWER_15.00' }),
+    fetchImpl: async () => response({ success: true })
+  });
+  const out = await handler({ success: true, data: { verification: c } }, { actionId: 'sanitised-learning', kind: 'post' });
+  assert.equal(out.status, 'verified');
+  assert.equal(Object.hasOwn(saved, 'verificationCode'), false);
+  assert.equal(Object.hasOwn(saved, 'answerSubmitted'), false);
+  assert.equal(Object.hasOwn(saved, 'expiresAt'), false);
+  assert.equal(JSON.stringify(saved).includes('RAW_MODEL_RESPONSE'), false);
+  assert.equal(saved.verifiedInterpretation.operator, '-');
+  assert.equal(saved.verifiedInterpretation.operandA, 20);
+  assert.equal(saved.verifiedInterpretation.operandB, 5);
+  assert.equal(saved.solverAttempts[0].candidateAnswer, undefined);
 });
