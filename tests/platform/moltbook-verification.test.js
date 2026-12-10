@@ -748,7 +748,10 @@ test('verification learning guidance uses failures and server-verified precedent
   ]);
   assert.match(guidance, /whole phrase/u);
   assert.match(guidance, /same explicit physical unit/u);
-  assert.match(guidance, /platform rejected a previously checked answer/u);
+  const rejectedGuidance = buildVerificationLearningGuidance([
+    { status: 'failed', reason: 'moltbook-rejected-verification', platformFeedback: { hint: 'Check the operation.' } }
+  ]);
+  assert.match(rejectedGuidance, /platform rejected a previously checked answer/u);
   assert.match(guidance, /Verified precedent/u);
   assert.match(guidance, /23,7/u);
   assert.equal(guidance.includes('999.00'), false);
