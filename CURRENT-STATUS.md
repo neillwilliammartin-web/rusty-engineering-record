@@ -854,3 +854,20 @@ The passing offline suite includes two different kinds of replay evidence, neith
 - These results validate the new SQL query, index migration, date-isolation assertions and migration fixtures offline. They do not measure Cloudflare CPU and do not deploy anything.
 - PR #1 remains draft, unmerged and currently reports mergeable=false; comparison to main is diverged (157 commits ahead / 49 behind). Reconciliation is required before merge review. No force merge/rebase performed.
 - No deployment was triggered. Active-path Cloudflare CPU and fresh isolated no-send verification remain release gates; live Rusty remains untouched.
+
+
+## Automated isolated deployment and migration verification — 2026-12-10 20:53 UTC
+
+- The owner was rightly frustrated by the previous manual-only deployment process. The isolated deployment workflow now automatically runs on relevant pushes to `rusty-source-integrated-20261210`; no user-operated GitHub Actions dispatch is needed for routine isolated candidate updates.
+- Workflow: [Rusty isolated validation and deploy](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48645006546), push event, commit `842c94d8ddf4b8db4c696473cbc1acdc46028ecd`.
+- Result: **success**. Full offline test suite passed (706/706); isolated Wrangler dry-run passed; isolated D1 migration apply passed; explicit index verification passed; isolated Worker deployment passed.
+- The first automated follow-up attempt exposed a workflow-only issue: the D1 verification step did not receive the Cloudflare API token, so deployment was skipped. The migration itself had applied successfully. The token was added to the verification step, and the subsequent workflow completed successfully. No manual action was required from the owner.
+- The isolated D1 migration ledger now confirms all five migrations are recorded: `0001_research_history.sql` through `0005_post_slot_day_index.sql`. A read-only `sqlite_master` query independently confirms `idx_rusty_post_slots_day_schedule` exists.
+- Latest isolated Worker: `rusty-isolated-test-worker-20261209`, version **105**, ID `492a4b43-0314-4652-8579-7621085e6414`, deployed 2026-12-10 20:53:31 UTC. Cloudflare deployment `f7b5b752-c450-407e-b9a8-6964b1931155` assigns 100% of traffic to this version.
+- The deployed settings were re-read after deployment: D1 points to isolated database `beef045c-1d5a-416d-b76b-0468a1065167`; test KV points to `f5d978ef948d4d09a92e8ef26c6a4c34`; zero-UUID test identity remains configured; `RUSTY_PUBLIC_ACTIONS_ENABLED=false`; `RUSTY_ISOLATED_NO_NETWORK=true`; observability/logs/traces remain enabled with query-string redaction.
+- The new D1 index is now deployed and active alongside the date-scoped query. This is a CPU optimisation hypothesis with the required database index present; **no CPU reduction is claimed yet**.
+- Next measurement: the next natural Cron after deployment is the 21:15 UTC scheduled boundary. Capture exact version-105 CPU, outcome, phase timings and public-write count. The previous active normal-mode sample was 104 ms CPU versus the documented Workers Free 10 ms Cron limit; the CPU gate remains open.
+- The public-write/no-send regression fix is included in the deployed candidate source. Reconfirm its safe diagnostic accounting and zero actual outbound/public writes.
+- This deployment and migration affected only the isolated candidate resources. Live Rusty, live D1/KV, production schedule, production secrets and Moltbook public activity remain unchanged.
+- PR #1 remains draft and unmerged. No promotion to live is authorised until the remaining CPU, AI-usage, replay, department and safety gates pass and the owner explicitly approves.
+
