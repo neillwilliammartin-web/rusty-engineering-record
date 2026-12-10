@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import isolatedWorker, { createIsolatedScheduledWorker } from '../../src/worker/isolated-test-entry.js';
+import isolatedWorker, { createIsolatedScheduledWorker, createScheduledTestRuntime } from '../../src/worker/isolated-test-entry.js';
 import { createD1 } from '../helpers/d1.js';
 
 const config = JSON.parse(readFileSync(new URL('../../wrangler.jsonc', import.meta.url), 'utf8'));
@@ -224,7 +224,10 @@ test('isolated self-test proves runtime network and public actions remain blocke
 test('isolated scheduled heartbeat uses local offline adapters without network retries', async () => {
   const DB = createD1();
   const logs = [];
-  const worker = createIsolatedScheduledWorker({ logger: { info(event) { logs.push(event); } } });
+  const worker = createIsolatedScheduledWorker({
+    logger: { info(event) { logs.push(event); } },
+    runtimeFactory: env => createScheduledTestRuntime(env, { clock: { now: () => '2026-12-10T19:15:02.000Z' } })
+  });
   const result = await worker.scheduled({
     cron: '15,45 * * * *',
     scheduledTime: Date.parse('2026-12-10T19:15:00.000Z')
