@@ -111,11 +111,12 @@ export function createScheduledHandler({
     }
 
     const steps = [];
+    const executionId = crypto.randomUUID();
     let waitBeforeNextStep = false;
     for (let stepIndex = 0; stepIndex < maxStepsPerCron; stepIndex += 1) {
       if (waitBeforeNextStep) await sleep(publicWriteGapMs);
       const result = await runtime.runScheduledStep({
-        runId: `rusty-worker-${scheduledTime}-step-${stepIndex + 1}`,
+        runId: `rusty-worker-${scheduledTime}-${executionId}-step-${stepIndex + 1}`,
         stepIndex
       });
       steps.push(result);
