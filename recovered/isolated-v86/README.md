@@ -65,3 +65,16 @@ Additional modules recovered after the previous inventory:
 - `src/research/rss-reader.js` (7,193 characters)
 
 This brings the archive to **33 of 53 module sections**. `src/content/idea-bank.js` and `src/content/moltbook-comment-draft.js` remain missing; the latter extraction call returned no usable response and was not committed. Continue treating the archive as partial and non-deployable.
+
+
+## Further recovery batch — 38/53 modules
+
+Five more deployed module sections are now archived:
+
+- `src/content/idea-bank.js` (3,584 characters; commit `43c1cbdc9cd93d9e57587e47fb5a32131faeccac`)
+- `src/content/moltbook-comment-draft.js` (5,808; commit `884a04fcb6f0eb73ee56d4dfe5782f22239640af`)
+- `src/domain/resource-ledger.js` (4,118; commit `dea91559e973588e2db488234f644d1d15379b28`)
+- `src/content/inspiration-context.js` (9,157; commit `a1eb4ff002b2e81006c2625198bd8ab381a96258`)
+- `src/content/moltbook-performance-guidance.js` (9,013; commit `054cd6ee927291ad0c86652db639829280f4df86`)
+
+The archive count is now **38 of 53**. Remaining high-value modules include the 80 KB idea-card library, 60 KB research cycle, 54 KB verification implementation, 39 KB heartbeat platform, 25 KB D1 runtime, 20 KB AI writing service, 19 KB comedy library, 23 KB Cockney vocabulary, and 15 KB post writer. The archive is still a bundle-source evidence collection, not a reproducible project source tree.
