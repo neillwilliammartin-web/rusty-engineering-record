@@ -157,7 +157,7 @@ async function hqKey(secret, usages) {
   return crypto.subtle.importKey("raw", HQ_ENCODER.encode(secret), {name:"HMAC",hash:"SHA-256"}, false, usages);
 }
 async function makeHqSession(secret) {
-  const payload = toB64Url(HQ_ENCODER.encode(JSON.stringify({exp:Date.now()+8*60*60*1000})));
+  const payload = toB64Url(HQ_ENCODER.encode(JSON.stringify({exp:Date.now()+30*24*60*60*1000})));
   const signature = await crypto.subtle.sign("HMAC", await hqKey(secret,["sign"]), HQ_ENCODER.encode(payload));
   return payload + "." + toB64Url(signature);
 }
@@ -245,7 +245,7 @@ async function handleRequest(request, env) {
       const token = await makeHqSession(env.HQ_SESSION_SECRET);
       const response = json({ok:true},200);
       const headers = new Headers(response.headers);
-      headers.set("set-cookie","rusty_hq_session="+token+"; Path=/; HttpOnly; Secure; SameSite=None; Secure; Partitioned; Max-Age=28800");
+      headers.set("set-cookie","rusty_hq_session="+token+"; Path=/; HttpOnly; Secure; SameSite=None; Secure; Partitioned; Max-Age=2592000");
       return new Response(response.body,{status:200,headers});
     }
     if (url.pathname === "/api/auth" && request.method === "GET") {
