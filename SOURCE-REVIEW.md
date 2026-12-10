@@ -30,3 +30,19 @@ A regression test calls the isolated scheduled entrypoint with an off-mode D1 ma
 - No deployment occurred.
 
 The candidate is now eligible for the next isolated-only deployment gate, subject to owner adding the `CLOUDFLARE_API_TOKEN` Actions secret and approving the manual workflow. It is not ready for live deployment. Actual scheduled CPU behaviour still requires deployment and Cloudflare telemetry.
+
+
+## Cron replay event-ID collision fix — 2026-12-10
+
+Read-only inspection of the deployed isolated D1 showed operation mode `paused` after a heartbeat recorded `heartbeat event ID conflict`. The source generated worker-run IDs deterministically from `scheduledTime`; a repeated delivery at the same scheduled time could therefore reuse event IDs even if the retry produced different event data.
+
+The scheduled handler now adds a per-execution UUID to each worker-run ID while retaining the scheduled time and step number for correlation. A regression test invokes the same scheduled controller twice and verifies distinct worker-run IDs. This prevents the specific same-scheduled-time ID reuse pattern; the exact historical conflicting event payload is not proven from stored data.
+
+Latest CI [48573474156](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48573474156) passed:
+- **690 tests passed, 0 failed, 0 skipped**.
+- Production dry-run passed (725.54 KiB / 176.05 KiB gzip).
+- Isolated dry-run passed (733.68 KiB / 178.11 KiB gzip).
+- Isolated config explicitly keeps observability/logs/traces/issues enabled and redacts query strings.
+- Isolated D1 and TEST_KV remain separate; public actions remain false.
+
+The isolated D1 pause state was only read, not modified. No Cloudflare deployment or production data write occurred.
