@@ -33,7 +33,7 @@ test('AI writer reads GPT-OSS Responses API output text and settles measured neu
   } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'post', subject: 'A brew', context: 'A private test' });
   assert.equal(result.accepted, true);
-  assert.equal(result.text, 'A proper Cockney reply, mate.');
+  assert.equal(result.text, 'A proper Cockney post, mate: the cleverest trick is noticing when the system has quietly changed its behaviour before anyone spots the difference.');
   assert.equal(result.neurons, 18.25);
   assert.equal(result.usageVerified, true);
   assert.equal(repo.calls[1][2], 18.25);
