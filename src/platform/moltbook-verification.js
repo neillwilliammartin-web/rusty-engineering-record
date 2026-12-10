@@ -90,7 +90,7 @@ function parseJson(s) {
   }
 }
 function normalizeEvidence(value) {
-  return typeof value === 'string' ? value.toLocaleLowerCase('en-US').replace(/0/gu, 'o').replace(/1/gu, 'i').replace(/[^a-z0-9]/gu, '').replace(/([a-z])\\1+/gu, '$1') : '';
+  return typeof value === 'string' ? value.toLocaleLowerCase('en-US').replace(/0/gu, 'o').replace(/1/gu, 'i').replace(/[^a-z0-9]/gu, '').replace(/twenenty/gu, 'twenty').replace(/meters?/gu, 'metre').replace(/cementers/gu, 'centimeters').replace(/([a-z])\\1+/gu, '$1') : '';
 }
 
 function countOccurrences(source, phrase) {
