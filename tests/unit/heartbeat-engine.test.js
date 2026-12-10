@@ -786,6 +786,6 @@ test('environment-disabled public action is a confirmed no-send and never become
   assert.equal(h.heartbeatState.lastPublicWriteAt, null);
   assert.deepEqual(h.heartbeatState.postCountByUtcDate, {});
   assert.equal(readbackCalls, 0, 'a disabled action must not attempt public readback');
-  assert.equal(h.storage.actionOutcomes[0].transportOutcome, 'disabled');
-  assert.equal(h.storage.actionOutcomes[0].resolution.state, 'not-visible');
+  assert.equal(h.storage.outcomes[0].transportOutcome, 'disabled');
+  assert.equal(h.storage.outcomes[0].resolution.state, 'not-visible');
 });
