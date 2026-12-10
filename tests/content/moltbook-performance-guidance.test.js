@@ -14,6 +14,7 @@ test('notification reply writing brief enforces one complete sentence of no more
   assert.equal(received.writingBrief.maxWords, 25);
   assert.equal(received.writingBrief.preferredWords, '8–20 words');
   assert.match(received.writingBrief.instruction, /one complete sentence of 4–25 words/u);
+  assert.doesNotMatch(received.writingBrief.rules.join(' '), /26–70 words/iu);
 });
 
 
@@ -40,5 +41,6 @@ test('notification reply adapter rejects multi-sentence output even when the gen
   const result = await adapter({ notification: { content: 'Any thoughts?' } });
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'reply-format-check-failed');
+  assert.ok(result.draftDiagnostics.reasons.includes('not-one-sentence'));
   assert.equal(result.aiWriting.reservationId, 'format-check');
 });
