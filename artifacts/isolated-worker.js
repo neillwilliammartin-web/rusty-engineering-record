@@ -3493,12 +3493,16 @@ async function ensureDailyPostJobs({ repository, at, liveStartedAt = at } = {}) 
   const localDate = getLondonDate(now);
   const existingSlots = await repository.listPostSlots(localDate);
   const byKey = new Map(existingSlots.map((slot) => [slot.key, slot]));
+  const plannedSlots = createDailyPostSlots(localDate);
+  const jobIds = plannedSlots.map((slot) => "scheduled-post:" + slot.key);
+  const existingJobs = typeof repository.listJobsByIds === "function" ? await repository.listJobsByIds(jobIds) : await Promise.all(jobIds.map((id) => repository.getJob(id)));
+  const jobsById = new Map(existingJobs.filter(Boolean).map((job) => [job.id, job]));
   let jobsCreated = 0;
-  for (const plannedSlot of createDailyPostSlots(localDate)) {
+  for (const plannedSlot of plannedSlots) {
     const slot = byKey.get(plannedSlot.key) ?? await repository.upsertPostSlot(plannedSlot);
     if (!["queued", "deferred"].includes(slot.state)) continue;
     const jobId = "scheduled-post:" + slot.key;
-    const existingJob = await repository.getJob(jobId);
+    const existingJob = jobsById.get(jobId) ?? null;
     if (Date.parse(slot.scheduledAtUtc) < launchInstant) {
       if (existingJob && ["queued", "deferred"].includes(existingJob.state)) {
         const skipped = transitionJob(existingJob, "failed", { reason: "slot-before-live-launch" });
@@ -5441,6 +5445,14 @@ function createD1HeartbeatRepository(db, { limits, clock = () => (/* @__PURE__ *
     async getJob(id) {
       return get("job", text3(id, "jobId"));
     },
+    async listJobsByIds(ids) {
+      if (!Array.isArray(ids) || ids.length > 100) throw new TypeError("job IDs must be an array of at most 100 items");
+      const unique = [...new Set(ids.map((id) => text3(id, "jobId")))];
+      if (!unique.length) return [];
+      const placeholders = unique.map(() => "?").join(",");
+      return (await all(`SELECT payload_json FROM rusty_runtime_records
+        WHERE record_type='job' AND record_id IN (${placeholders})`, ...unique)).map(parse);
+    },
     async listOpenJobs(limit = 500) {
       const bounded = positive(limit, "limit", 2e3);
       const result = await all(`SELECT payload_json FROM rusty_runtime_records
@@ -6050,6 +6062,44 @@ function createD1HeartbeatRepository(db, { limits, clock = () => (/* @__PURE__ *
         paceStatus: workingLimit === null ? "unknown" : projectedDailyUsage > workingLimit ? "at-risk" : "on-track",
         purposes
       };
+    },
+    async recordHeartbeatEvents(events) {
+      if (!Array.isArray(events) || events.length > 100) throw new TypeError("heartbeat events must be an array of at most 100 items");
+      const values = events.map((event) => {
+        if (!event || typeof event !== "object") throw new TypeError("heartbeat event is required");
+        const id = text3(event.id, "event.id");
+        const heartbeatId = text3(event.heartbeatId, "event.heartbeatId");
+        const at = iso4(event.at, "event.at");
+        if (typeof event.type !== "string" || !event.type.trim()) throw new TypeError("event.type is required");
+        return { ...clone(event), id, heartbeatId, at };
+      });
+      if (!values.length) return [];
+      const uniqueIds = new Set(values.map((event) => event.id));
+      if (uniqueIds.size !== values.length) throw new Error("duplicate heartbeat event IDs in batch");
+      const tuple = "('heartbeat_event',?,?,?,?,?)";
+      const sql = `INSERT INTO rusty_runtime_records
+        (record_type,record_id,parent_id,created_at,updated_at,payload_json)
+        VALUES ${values.map(() => tuple).join(",")}
+        ON CONFLICT(record_type,record_id) DO NOTHING`;
+      await run(sql, ...values.flatMap((event) => [
+        event.id,
+        event.heartbeatId,
+        event.at,
+        event.at,
+        JSON.stringify(event)
+      ]));
+      const placeholders = values.map(() => "?").join(",");
+      const savedRows = await all(
+        `SELECT record_id,payload_json FROM rusty_runtime_records
+        WHERE record_type='heartbeat_event' AND record_id IN (${placeholders})`,
+        ...values.map((event) => event.id)
+      );
+      const savedById = new Map(savedRows.map((row) => [row.record_id, parse(row)]));
+      return values.map((event) => {
+        const saved = savedById.get(event.id);
+        if (!saved || !same(saved, event)) throw new Error("heartbeat event batch save not confirmed");
+        return { saved: true, event: clone(saved) };
+      });
     },
     async recordHeartbeatEvent(event) {
       if (!event || typeof event !== "object") throw new TypeError("heartbeat event is required");
@@ -7503,7 +7553,7 @@ function createD1HeartbeatRuntime({
       const finishedAt = clock.now();
       const notificationSync = result.notificationSync;
       if (notificationSync && input.isContinuation !== true) {
-        await repository.recordHeartbeatEvent({
+        const notificationEvents = [{
           id: `${runId}:notification-inbox-check`,
           heartbeatId: logicalHeartbeatId,
           at: finishedAt,
@@ -7517,9 +7567,9 @@ function createD1HeartbeatRuntime({
             replyJobsCreated: notificationSync.replyJobsCreated ?? 0,
             alreadyHandled: notificationSync.alreadyHandled ?? 0
           }
-        });
+        }];
         for (const notificationId of notificationSync.notificationIds ?? []) {
-          await repository.recordHeartbeatEvent({
+          notificationEvents.push({
             id: `${runId}:notification-seen:${notificationId}`,
             heartbeatId: logicalHeartbeatId,
             at: finishedAt,
@@ -7528,15 +7578,20 @@ function createD1HeartbeatRuntime({
             details: { workerRunId: runId, notificationId }
           });
         }
-        for (const warning of notificationSync.warnings ?? []) {
-          await repository.recordHeartbeatEvent({
-            id: `${runId}:notification-warning:${notificationSync.warnings.indexOf(warning) + 1}`,
+        for (const [index, warning] of (notificationSync.warnings ?? []).entries()) {
+          notificationEvents.push({
+            id: `${runId}:notification-warning:${index + 1}`,
             heartbeatId: logicalHeartbeatId,
             at: finishedAt,
             type: "research-warning",
             description: `Notification check warning: ${warning}`,
             details: { workerRunId: runId, warning: true }
           });
+        }
+        if (typeof repository.recordHeartbeatEvents === "function") {
+          await repository.recordHeartbeatEvents(notificationEvents);
+        } else {
+          for (const event of notificationEvents) await repository.recordHeartbeatEvent(event);
         }
       }
       if (result.job?.kind === "notification-reply" && result.resolution?.state === "visible" && typeof result.job.payload?.notificationId === "string") {
