@@ -43,3 +43,16 @@ The archive now contains 9 of the deployed Worker's 53 module sections (approxim
 | `src/platform/moltbook-verification.js` | `src_platform_moltbook-verification.js.bundle.js` | 54,127 | `ca53a070` |
 
 The archive now contains 14 of the deployed Worker's 53 module sections (approximately 432,000 characters). All 14 files were re-fetched from GitHub and their character counts and FNV-1a checksums match the extraction manifest.
+
+
+## Additional recovered module archive inventory
+
+Subsequent read-only recovery added these deployed module sections to this directory (all filenames use the original path with slashes replaced by underscores and the suffix `.bundle.js`):
+
+- `src/domain/limits.js`, `src/domain/comment-policy.js`, `src/domain/jobs.js`, `src/domain/public-actions.js`, `src/domain/time.js`, `src/domain/post-slots.js`, `src/domain/heartbeat.js`, `src/domain/comment-heartbeat-limit.js`, `src/domain/community-action-budget.js`
+- `src/content/inspiration-library.js`, `src/content/idea-bank.js` is **not yet archived** (the attempted GitHub write failed), `src/content/idea-service.js`, `src/content/ai-writing-proof.js`
+- `src/application/priority.js`, `src/application/heartbeat-engine.js`, `src/application/heartbeat-scheduler.js`, `src/application/conversation-record.js`, `src/application/post-scheduling.js`, `src/application/recovery.js`, `src/application/community-action-planner.js`
+- `src/research/conversation-policy.js`, `src/research/default-feeds.js`, `src/research/recommendation-engine.js`, `src/research/autonomy.js`
+- `src/ports/repository.js`, `src/platform/moltbook-fetch.js`
+
+The original five modules listed above plus these additions bring the confirmed archive to **30 of 53 module sections**. The list deliberately calls out `idea-bank.js` as missing. Large remaining modules include `src/content/idea-cards.js` (80,543 characters), `src/content/cockney-vocabulary.js` (23,452), `src/content/british-comedy-library.js` (19,598), `src/content/moltbook-performance-guidance.js` (9,013), `src/content/inspiration-context.js` (9,157), `src/content/moltbook-comment-draft.js` (5,808), `src/content/post-writer.js` (14,806), `src/research/research-cycle.js` (60,646), `src/persistence/d1-heartbeat-runtime.js` (24,636), `src/platform/moltbook-verification.js` (54,127), `src/platform/moltbook-heartbeat-platform.js` (38,896), and `src/content/ai-writing-service.js` (19,916), among others.
