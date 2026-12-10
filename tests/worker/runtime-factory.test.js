@@ -154,7 +154,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
     publishedAt: '2026-12-08T01:55:00.000Z', createdAt: '2026-12-08T02:00:00.000Z', status: 'new'
   });
   const drafted = await runtime.writing.draftComment({ subject: 'A real thread', context: 'A discussion about agents.' });
-  assert.equal(drafted.accepted, true);
+  assert.equal(drafted.accepted, true, JSON.stringify(drafted));
   assert.equal(drafted.text, 'A proper Rusty comment.');
   assert.equal(drafted.neurons, 18.5);
   const postDraft = await runtime.writing.draftPost({ subject: 'After Hours: an original post', context: 'Write a short original post seed.' });
