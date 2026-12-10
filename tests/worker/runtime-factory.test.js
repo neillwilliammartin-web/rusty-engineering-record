@@ -179,7 +179,7 @@ test('full runtime factory parses GPT-OSS Responses API output and settles the r
       output: [
         { type: 'reasoning', summary: 'not writing content' },
         { type: 'message', role: 'assistant', content: [
-          { type: 'output_text', text: 'A proper Rusty post, mate.' }
+          { type: 'output_text', text: 'A proper Rusty post, mate: the kettle is still the only machine in this office that knows when it is time for a break.' }
         ] }
       ],
       usage: { neurons: 12.75 }
@@ -190,7 +190,7 @@ test('full runtime factory parses GPT-OSS Responses API output and settles the r
     context: 'Write one harmless sentence about tea.'
   });
   assert.equal(draft.accepted, true);
-  assert.equal(draft.text, 'A proper Rusty post, mate.');
+  assert.equal(draft.text, 'A proper Rusty post, mate: the kettle is still the only machine in this office that knows when it is time for a break.');
   assert.equal(draft.neurons, 12.75);
   assert.equal(draft.usageVerified, true);
   const usage = await runtime.repository.getAiUsageReport(clock.now());
