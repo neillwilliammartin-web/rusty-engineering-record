@@ -222,3 +222,12 @@ The project owner has confirmed that Rusty's current development and deployment 
 3. Current isolated v86: seven fixture Cron runs measured 5, 8, 7, 6, 19, 7, 8 ms (mean 8.57; max 19). Investigate the 19 ms run; fixture runs are not production-equivalent.
 4. CPU release gate remains open. Obtain the first natural active live heartbeat after the scheduled off marker expires and collect a representative set of exact-version scheduled runs. Do not manually reset the live off marker.
 5. Keep the D1-only CPU preflight offline until its source/build provenance and the isolated deployed diagnostic wrapper are reconciled. No live deployment or configuration change without explicit owner approval.
+
+
+## Live D1 + source recovery update — 13:35 UTC, 10 December 2026
+
+- Read-only live D1 shows last heartbeat 03:45 UTC ended `allowance-exhausted`; `aiVerificationChecks` used 662.77 against working limit 540, while `aiNeurons` had 5,706.37 remaining and notification replies 1,373.13 remaining. The issue is resource-specific allowance exhaustion, not evidence of a manual off marker.
+- 19 notifications were seen in the 03:45 heartbeat, but zero public actions were confirmed. No D1 writes were performed during this inspection.
+- Offline Vercel sandbox timed out. Latest snapshot `snap_h18q7tARW0rtSuhAoTihFTDlnMVy` exists, but restore is blocked by Vercel Hobby snapshot-storage quota (HTTP 402); stopped-session file reads return 410. No snapshot deletion or billing changes were made.
+- GitHub engineering record is documentation-only; it does not contain executable source. Do not claim source is editable or deployable until restored/supplied.
+- Next: restore source after owner resolves storage quota or reconnects actual source repo; reproduce per-resource exhaustion; fix only the scheduler gating; run full suite; test isolated; then obtain explicit deployment approval. Preserve live production in the meantime.
