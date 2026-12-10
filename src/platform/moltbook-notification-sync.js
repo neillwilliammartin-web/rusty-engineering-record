@@ -642,8 +642,6 @@ export function createMoltbookNotificationSynchronizer({
           summary.replyJobsCreated += 1;
           summary.replyJobIds.push(jobId);
         }
-        if (postNotifiedCommentIds.size > 0 &&
-            matchedPostCommentIds.size >= postNotifiedCommentIds.size) break;
       }
 
       if (postIds.length > maxPosts) {
