@@ -144,14 +144,37 @@ async function runD1Replay(env) {
   const now = new Date().toISOString();
   const day = now.slice(0, 10);
   const markerId = 'd1-replay-' + day + '-' + crypto.randomUUID();
+  const markerPayload = { day, startedAt: now, status: 'running' };
   const marker = await env.DB.prepare(`INSERT INTO rusty_runtime_records
     (record_type,record_id,created_at,updated_at,payload_json)
     VALUES ('isolated_d1_replay',?,?,?,?)
     ON CONFLICT(record_type,record_id) DO NOTHING`)
-    .bind(markerId, now, now, JSON.stringify({ day, startedAt: now })).run();
+    .bind(markerId, now, now, JSON.stringify(markerPayload)).run();
   const markerChanges = marker.meta?.changes ?? marker.changes ?? 0;
   if (markerChanges !== 1) {
-    return { ok: false, alreadyRunToday: true, message: 'The isolated D1 replay has already been run today.' };
+    const existing = await env.DB.prepare(`SELECT payload_json,updated_at FROM rusty_runtime_records
+      WHERE record_type='isolated_d1_replay' AND record_id=?`).bind(markerId).first();
+    let previous = {};
+    try { previous = JSON.parse(existing?.payload_json ?? '{}'); } catch { previous = {}; }
+    if (previous.status === 'completed' && previous.checks) {
+      return {
+        ok: Object.values(previous.checks).every(value => value === true),
+        alreadyRunToday: true,
+        mode: 'isolated-real-cloudflare-d1',
+        checks: previous.checks,
+        publicWritesEnabled: false,
+        externalFetchAttempts: 0,
+        note: 'Returning the verified result from today’s completed isolated D1 replay.'
+      };
+    }
+    const previousUpdate = Date.parse(existing?.updated_at ?? '');
+    if (previous.status === 'running' && Number.isFinite(previousUpdate) &&
+        Date.now() - previousUpdate < 5 * 60_000) {
+      return { ok: false, alreadyRunning: true, message: 'The isolated D1 replay is already running.' };
+    }
+    await env.DB.prepare(`UPDATE rusty_runtime_records SET updated_at=?,payload_json=?
+      WHERE record_type='isolated_d1_replay' AND record_id=?`)
+      .bind(now, JSON.stringify(markerPayload), markerId).run();
   }
 
   const prefix = 'isolated-d1-' + crypto.randomUUID();
@@ -215,9 +238,18 @@ async function runD1Replay(env) {
     cleanupConfirmed = Number(remaining?.total) === 0;
   }
   checks.testJobCleanedUp = cleanupConfirmed;
-  const allPassed = Object.values(checks).every(value => value === true);
+  const allPassed = Object.values(checks).every(value => value === true) && blockedFetchCalls === 0;
+  const finishedAt = new Date().toISOString();
+  await env.DB.prepare(`UPDATE rusty_runtime_records SET updated_at=?,payload_json=?
+    WHERE record_type='isolated_d1_replay' AND record_id=?`)
+    .bind(finishedAt, JSON.stringify({
+      ...markerPayload,
+      status: allPassed ? 'completed' : 'failed',
+      finishedAt,
+      checks
+    }), markerId).run();
   return {
-    ok: allPassed && blockedFetchCalls === 0,
+    ok: allPassed,
     mode: 'isolated-real-cloudflare-d1',
     checks,
     externalNetwork: 'blocked-by-test-adapter',
