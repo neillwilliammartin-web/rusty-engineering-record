@@ -1,6 +1,18 @@
 import { createD1CommunityActionBudgetRepository } from '../research/d1-community-action-budget.js';
 import { REPOSITORY_METHODS, assertRepositoryContract } from '../ports/repository.js';
 
+export const RECOVERABLE_HELD_JOB_KINDS = Object.freeze(['follow-agent', 'thread-participation']);
+export const RECOVERABLE_HELD_JOB_REASONS = Object.freeze([
+  'reused-reservation-readback-unavailable-or-not-authoritative',
+  'community-action-budget-transition-not-confirmed',
+  'community-action-outcome-save-not-confirmed',
+  'conversation-record-save-not-confirmed',
+  'community-action-recovery-could-not-be-confirmed',
+  'public-action-outcome-uncertain',
+  'public-readback-unavailable',
+  'public-readback-not-confirmed'
+]);
+
 function assertDatabase(db) {
   if (!db || typeof db.prepare !== 'function') throw new TypeError('Cloudflare D1 binding is required');
 }
@@ -189,6 +201,18 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const result = await all(`SELECT payload_json FROM rusty_runtime_records
         WHERE record_type='job' AND state='held'
         ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`, bounded);
+      return result.map(parse);
+    },
+    async listRecoverableHeldJobs(limit = 200) {
+      const bounded = positive(limit, 'limit', 2000);
+      const kindPlaceholders = RECOVERABLE_HELD_JOB_KINDS.map(() => '?').join(',');
+      const reasonPlaceholders = RECOVERABLE_HELD_JOB_REASONS.map(() => '?').join(',');
+      const result = await all(`SELECT payload_json FROM rusty_runtime_records
+        WHERE record_type='job' AND state='held'
+        AND json_extract(payload_json,'$.kind') IN (${kindPlaceholders})
+        AND json_extract(payload_json,'$.reason') IN (${reasonPlaceholders})
+        ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`,
+      ...RECOVERABLE_HELD_JOB_KINDS, ...RECOVERABLE_HELD_JOB_REASONS, bounded);
       return result.map(parse);
     },
     async getHeartbeatState() {
