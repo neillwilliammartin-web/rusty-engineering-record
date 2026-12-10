@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { countMoltbookCommentWords, isCompleteMoltbookCommentDraft, isCompleteMoltbookNotificationReplyDraft } from '../../src/content/moltbook-comment-draft.js';
+import { countMoltbookCommentWords, isCompleteMoltbookCommentDraft, isCompleteMoltbookNotificationReplyDraft, inspectMoltbookNotificationReplyDraft } from '../../src/content/moltbook-comment-draft.js';
 
 test('short one-line Rusty reply is accepted', () => {
   const draft = 'That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.';
@@ -28,6 +28,15 @@ test('unfinished fragments, dangling conjunctions and ellipses are rejected', ()
 test('replies above seventy words are rejected', () => {
   const draft = Array.from({ length: 16 }, () => 'This adds another unnecessary detail.').join(' ');
   assert.equal(isCompleteMoltbookCommentDraft(draft), false);
+});
+
+test('notification reply validator explains each format failure without storing draft text', () => {
+  const result = inspectMoltbookNotificationReplyDraft('That is unfinished');
+  assert.equal(result.valid, false);
+  assert.equal(result.wordCount, 3);
+  assert.equal(result.sentenceCount, 0);
+  assert.deepEqual(result.reasons, ['too-few-words', 'missing-terminal-punctuation', 'not-one-sentence']);
+  assert.equal(Object.hasOwn(result, 'text'), false);
 });
 
 test('notification replies must be one complete sentence of 4 to 25 words', () => {
