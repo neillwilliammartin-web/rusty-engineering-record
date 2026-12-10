@@ -676,8 +676,8 @@ test('initial discussion draft uses structured QA feedback for one bounded repai
   const writing = { async draftComment(input) {
     prompts.push(input);
     if (prompts.length === 1) return {
-      accepted: false, reason: 'comment-incomplete-or-unpunctuated',
-      draftDiagnostics: { reasons: ['too-few-words', 'missing-terminal-punctuation'] }
+      accepted: false, reason: 'writing-quality-rejected',
+      draftDiagnostics: { reasons: ['generic-ai-or-cliche-language', 'repeated-opening'] }
     };
     return {
       accepted: true, text: 'That is the real trick, mate: remember what changed, not just what was said.',
@@ -695,15 +695,15 @@ test('initial discussion draft uses structured QA feedback for one bounded repai
   let candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
   assert.equal(candidate.status, 'ai-deferred');
   assert.equal(candidate.draftQaAttemptCount, 1);
-  assert.deepEqual(candidate.draftQaFeedback.reasons, ['too-few-words', 'missing-terminal-punctuation']);
+  assert.deepEqual(candidate.draftQaFeedback.reasons, ['generic-ai-or-cliche-language', 'repeated-opening']);
   assert.equal(candidate.nextAttemptAt, '2026-12-08T04:30:00.000Z');
   assert.equal(queued.length, 0);
 
   const second = await run('2026-12-08T04:31:00Z', 'qa-repair-second');
   assert.equal(second.initialCommentsQueued, 1);
   assert.equal(prompts.length, 2);
-  assert.match(prompts[1].writingBrief.instruction, /at least four complete words/u);
-  assert.match(prompts[1].writingBrief.instruction, /finish the sentence properly/u);
+  assert.match(prompts[1].writingBrief.instruction, /specific, original observation/u);
+  assert.match(prompts[1].writingBrief.instruction, /different opening/u);
   candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
   assert.equal(candidate.status, 'join-queued');
   assert.equal(candidate.draftQaFeedback, null);
@@ -753,14 +753,14 @@ test('conversation follow-up draft receives one bounded repair using prior QA di
   await run('2026-12-07T10:00:00Z');
   let saved = (await repository.listResearchRecords({ kind: 'joined-conversation' }))[0];
   assert.equal(saved.draftQaAttemptCount, 1);
-  assert.deepEqual(saved.draftQaFeedback.reasons, ['too-few-words', 'missing-terminal-punctuation']);
+  assert.deepEqual(saved.draftQaFeedback.reasons, ['generic-ai-or-cliche-language', 'repeated-opening']);
   assert.equal(saved.nextCheckAt, '2026-12-07T10:30:00.000Z');
   assert.equal(queued.length, 0);
 
   await run('2026-12-07T10:31:00Z');
   assert.equal(calls, 2);
-  assert.match(prompts[1].writingBrief.instruction, /at least four complete words/u);
-  assert.match(prompts[1].writingBrief.instruction, /finish the sentence properly/u);
+  assert.match(prompts[1].writingBrief.instruction, /specific, original observation/u);
+  assert.match(prompts[1].writingBrief.instruction, /different opening/u);
   saved = (await repository.listResearchRecords({ kind: 'joined-conversation' }))[0];
   assert.equal(saved.status, 'reply-queued');
   assert.equal(saved.draftQaFeedback, null);
