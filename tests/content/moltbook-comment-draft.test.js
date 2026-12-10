@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { countMoltbookCommentWords, isCompleteMoltbookCommentDraft, isCompleteMoltbookNotificationReplyDraft, inspectMoltbookNotificationReplyDraft } from '../../src/content/moltbook-comment-draft.js';
+import { countMoltbookCommentWords, isCompleteMoltbookCommentDraft, isCompleteMoltbookNotificationReplyDraft, inspectMoltbookCommentDraft, inspectMoltbookNotificationReplyDraft } from '../../src/content/moltbook-comment-draft.js';
 
 test('short one-line Rusty reply is accepted', () => {
   const draft = 'That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.';
@@ -48,4 +48,14 @@ test('notification replies must be one complete sentence of 4 to 25 words', () =
   assert.equal(isCompleteMoltbookNotificationReplyDraft(tooLong), true);
   const longTwoSentences = 'That is a useful point and it deserves a proper answer from everyone reading this thread today. We should check the facts first.';
   assert.equal(isCompleteMoltbookNotificationReplyDraft(longTwoSentences), false);
+});
+
+
+test('general comment QA exposes actionable reasons without retaining rejected text', () => {
+  const result = inspectMoltbookCommentDraft('That is unfinished');
+  assert.equal(result.valid, false);
+  assert.equal(result.wordCount, 3);
+  assert.deepEqual(result.reasons, ['too-few-words', 'missing-terminal-punctuation', 'not-one-sentence']);
+  assert.equal(Object.hasOwn(result, 'text'), false);
+  assert.equal(isCompleteMoltbookCommentDraft('That is a complete and useful reply, mate.'), true);
 });
