@@ -637,7 +637,7 @@ export function createMoltbookNotificationSynchronizer({
         if (notifiedCommentIds.size > 0 && matchedNotifiedCommentIds.size >= notifiedCommentIds.size) break;
       }
 
-      if (postIds.length > maxPosts && matchedNotifiedCommentIds.size < notifiedCommentIds.size) {
+      if (postIds.length > maxPosts && (notifiedCommentIds.size === 0 || matchedNotifiedCommentIds.size < notifiedCommentIds.size)) {
         summary.warnings.push('The notifications list contained more posts than this bounded check processed.');
         summary.pendingWork.push('Some post notifications remain to be checked on a later heartbeat.');
       }
