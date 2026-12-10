@@ -307,9 +307,9 @@ export function createRustyWorkerRuntime(env, {
           input.writingBrief?.instruction
         ].filter(Boolean).join(' '),
         rules: [
-          ...(input.writingBrief?.rules ?? []),
           'Use fresh research only when it fits the exact comment, otherwise ignore it.',
-          'Use one suitable comedy technique and natural Cockney phrasing only when it fits.'
+          'Use one suitable comedy technique and natural Cockney phrasing only when it fits.',
+          ...(input.writingBrief?.rules ?? []).slice(0, 3)
         ]
       }
     });
