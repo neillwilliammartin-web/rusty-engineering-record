@@ -84,10 +84,9 @@ test('actual D1 heartbeat runtime completes all five daily post slots over 96 na
     usageSource: 'measured'
   });
 
-  const wakeTimes = Array.from({ length: 94 }, (_, index) =>
-    Date.parse(`${DAY}T00:30:00.000Z`) + index * 15 * 60_000
+  const wakeTimes = Array.from({ length: 96 }, (_, index) =>
+    Date.parse(`${DAY}T00:00:00.000Z`) + index * 15 * 60_000
   );
-  wakeTimes.push(Date.parse(`${DAY}T00:15:00.000Z`) + 24 * 60 * 60_000);
   const wakeResults = [];
 
   for (let index = 0; index < wakeTimes.length; index += 1) {
@@ -375,9 +374,10 @@ test('actual production scheduled handler replays posts, community comments and 
     }
   });
 
-  const wakeTimes = Array.from({ length: 96 }, (_, index) =>
-    Date.parse(`${DAY}T00:00:00.000Z`) + index * 15 * 60_000
+  const wakeTimes = Array.from({ length: 94 }, (_, index) =>
+    Date.parse(`${DAY}T00:30:00.000Z`) + index * 15 * 60_000
   );
+  wakeTimes.push(Date.parse(`${DAY}T00:15:00.000Z`) + 24 * 60 * 60_000);
   const batches = [];
   for (let index = 0; index < wakeTimes.length; index += 1) {
     clock.set(new Date(wakeTimes[index]).toISOString());
