@@ -321,3 +321,8 @@ The isolated D1 read showed a paused state after `heartbeat event ID conflict`. 
 The isolated config explicitly retains full Cloudflare observability and query-string redaction. Latest CI run 48573474156 passed **690/690 tests**, plus production and isolated Wrangler dry-runs. Draft PR #1 is mergeable but intentionally unmerged.
 
 Next: add scoped `CLOUDFLARE_API_TOKEN` to GitHub Actions, then manually deploy only the isolated config and verify scheduled CPU telemetry and safe isolation. Do not change the isolated D1 paused marker as part of this deployment; do not deploy live Rusty.
+
+
+## Isolated CPU phase instrumentation — 2026-12-10
+
+The candidate now emits one structured timing record per scheduled invocation, with preflight, runtime-construction and per-step durations. A deterministic test covers ordering and valid duration values. Latest source head `328070e` passed CI run 48573953477: **691/691 tests**, both Worker dry-runs passed. This is not deployed yet. After owner-managed Cloudflare token setup, deploy only isolated candidate and correlate its new phase timings with exact-version CPU telemetry. The deployed old isolated v86 still has one 19 ms outlier in ten samples; live v58 has two >10 ms samples but is stay-off only.
