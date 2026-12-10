@@ -499,11 +499,18 @@ test('compound number evidence cannot omit a trailing unit word', async () => {
         aE: 'thirty five metres per second', bE: 'twelve metres per second', opE: 'slows by', qE: 'new speed' }
     },
     {
-      challenge: 'A runner travels at thirty two metres per second and slows by four metres per second. What is the new speed?',
+      challenge: 'A runner travels at thirty StWoOoo metres per second and slows by four metres per second. What is the new speed?',
       wrong: { operandA: 30, operandB: 4, operator: '-', confidence: 1,
         aE: 'thirty', bE: 'four metres per second', opE: 'slows by', qE: 'new speed' },
       correct: { operandA: 32, operandB: 4, operator: '-', confidence: 1,
-        aE: 'thirty two metres per second', bE: 'four metres per second', opE: 'slows by', qE: 'new speed' }
+        aE: 'thirty', bE: 'four metres per second', opE: 'slows by', qE: 'new speed' }
+    },
+    {
+      challenge: 'A runner travels at twenty five metres per second and slows by seven metres per second. What is the new speed?',
+      wrong: { operandA: 5, operandB: 7, operator: '-', confidence: 1,
+        aE: 'five metres per second', bE: 'seven metres per second', opE: 'slows by', qE: 'new speed' },
+      correct: { operandA: 25, operandB: 7, operator: '-', confidence: 1,
+        aE: 'twenty five metres per second', bE: 'seven metres per second', opE: 'slows by', qE: 'new speed' }
     }
   ];
   for (const item of cases) {
