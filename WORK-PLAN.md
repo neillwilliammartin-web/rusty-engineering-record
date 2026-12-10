@@ -172,3 +172,18 @@ A local Wrangler dry run of `wrangler.production-live.jsonc` succeeded (631.95 K
 8. Keep the 45-record verification audit, public-action audit, writing-route research/RSS/comedy/Cockney checks and natural-heartbeat public snapshot verification as release gates.
 
 **Latest offline test evidence:** 683/683 tests passed against the reconciled current-source workspace; zero failures or skips. This is not proof of live CPU, full-day account usage or real-runtime 24-hour behaviour.
+
+
+---
+
+## CPU measurement and preflight work (2026-12-10)
+
+1. The live v58 CPU samples (10, 10, 10, 11, 5 ms) are off-mode invocations only. Do not treat them as active-workload evidence.
+2. The isolated v86 samples (8, 7, 19, 6, 7 ms) include one 19 ms outlier. Obtain a larger sample and profile immediately after a fresh invocation.
+3. Review local candidate branch `rusty-cpu-preflight` (commit `f858376`). It adds a D1-only off-mode preflight before dynamic-loading the full runtime. Its full offline suite passes 687/687.
+4. Deploy the preflight to the isolated Worker only after reviewing the bundle/entrypoint differences and preparing a rollback. Verify the `preflight=true` telemetry event and actual CPU readings.
+5. After the live D1 off marker expires at 00:00 UTC on 11 December, verify the 00:15 natural heartbeat resumes normal work and measure active live CPU.
+6. Keep the 24-hour integrated real-runtime replay, full account-wide AI usage, 45-record verification audit, public-action audit, writing-route material checks and public snapshot verification as release gates.
+7. No live deployment or setting change without the completed evidence and explicit owner approval.
+
+**Latest offline evidence:** 687/687 tests passed; zero failures or skips. This does not establish active Cloudflare CPU compliance.
