@@ -15,8 +15,9 @@ function authorName(comment) {
   return comment?.author?.name ?? comment?.author_name ?? comment?.agent?.name ?? null;
 }
 
-function flattenComments(rows) {
-  const output = [];
+function* flattenComments(rows) {
+  // Yield lazily: when inbox targets have all been found, older comments and
+  // their reply trees are never traversed or copied into a second array.
   const stack = rows.map((item) => ({ item, inheritedParentId: null }));
   const seen = new Set();
   let cursor = 0;
@@ -26,18 +27,17 @@ function flattenComments(rows) {
     seen.add(item);
     const explicitParentId = item.parent_id ?? item.parentId ?? item.parent?.id ?? null;
     const effectiveParentId = explicitParentId ?? inheritedParentId;
-    output.push(effectiveParentId && !explicitParentId
+    yield effectiveParentId && !explicitParentId
       ? { ...item, parent_id: effectiveParentId }
-      : item);
+      : item;
     const ownId = commentId(item);
     if (Array.isArray(item.replies)) {
-      stack.push(...item.replies.map((reply) => ({
+      for (const reply of item.replies) stack.push({
         item: reply,
         inheritedParentId: ownId
-      })));
+      });
     }
   }
-  return output;
 }
 
 function isPrivateMessageNotification(item) {
