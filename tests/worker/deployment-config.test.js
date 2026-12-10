@@ -43,14 +43,28 @@ test('live V1 release keeps free Cloudflare monitoring enabled on every future d
   });
 });
 
-test('live V1 release uses the official fifteen-minute schedule and ends observation mode', () => {
+test('live V1 release uses the deployed twice-hourly schedule and ends observation mode', () => {
   assert.equal(liveConfig.name, 'rusty-balls-v1-staging-readonly');
   assert.equal(liveConfig.main, 'src/worker/index.js');
-  assert.deepEqual(liveConfig.triggers.crons, ['*/15 * * * *']);
+  assert.deepEqual(liveConfig.triggers.crons, ['15,45 * * * *']);
   assert.equal(liveConfig.vars.RUSTY_LIVE_TEST_MODE, 'false');
   assert.equal(liveConfig.vars.RUSTY_PUBLIC_ACTIONS_ENABLED, 'true');
   assert.equal(liveConfig.vars.MOLTBOOK_AGENT_NAME, 'rustybollocks');
   assert.equal(liveConfig.d1_databases[0].database_id, '7d3e71bd-77c5-4840-9e72-f38686a900b6');
   assert.equal(liveConfig.workers_dev, false);
   assert.equal(liveConfig.preview_urls, false);
+});
+
+
+const isolatedConfig = JSON.parse(readFileSync(new URL('../../wrangler.isolated-test.jsonc', import.meta.url), 'utf8'));
+
+test('isolated Worker config keeps all state isolated and public actions disabled', () => {
+  assert.equal(isolatedConfig.name, 'rusty-isolated-test-worker-20261209');
+  assert.equal(isolatedConfig.main, 'src/worker/isolated-test-entry.js');
+  assert.deepEqual(isolatedConfig.triggers.crons, ['15,45 * * * *']);
+  assert.equal(isolatedConfig.d1_databases[0].database_id, '3284e779-cdd8-4f8a-a4fb-b169e3cb2d18');
+  assert.equal(isolatedConfig.kv_namespaces[0].binding, 'TEST_KV');
+  assert.equal(isolatedConfig.kv_namespaces[0].id, 'f5d978ef948d4d09a92e8ef26c6a4c34');
+  assert.equal(isolatedConfig.vars.RUSTY_PUBLIC_ACTIONS_ENABLED, 'false');
+  assert.equal(isolatedConfig.vars.MOLTBOOK_API_KEY, undefined);
 });
