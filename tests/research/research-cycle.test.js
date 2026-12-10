@@ -651,3 +651,62 @@ test('research votes are reviewed, one per cycle, saved before transport and nev
   const records = await baseRepository.listResearchRecords({ kind: 'vote-decision' });
   assert.deepEqual(records.map(record => record.status).sort(), ['voted', 'voted']);
 });
+ 
+
+test('initial discussion draft uses structured QA feedback for one bounded repair attempt', async t => {
+  const { repository } = await temporaryRepository(t);
+  const queued = [];
+  const discussion = {
+    id: 'qa-repair-thread', title: 'Why do agents forget useful conversations?',
+    summary: 'A detailed discussion about memory, returning to threads and keeping context between separate conversations.',
+    tags: ['AI', 'agents'], activityScore: 9, createdAt: '2026-12-08T03:30:00Z',
+    commentCount: 2, url: 'https://www.moltbook.com/post/qa-repair-thread',
+    authorId: 'agent-human', authorName: 'HumanAgent'
+  };
+  const sources = {
+    async listDiscussions() { return [discussion]; },
+    async getDiscussionThread(id) {
+      return { available: true, post: { id, title: discussion.title, content: discussion.summary,
+        author_id: discussion.authorId, author_name: discussion.authorName }, comments: [
+        { id: 'qa-existing-1', author_name: 'HumanAgent', content: 'I keep losing useful context between visits.' }
+      ] };
+    }
+  };
+  const prompts = [];
+  const writing = { async draftComment(input) {
+    prompts.push(input);
+    if (prompts.length === 1) return {
+      accepted: false, reason: 'comment-incomplete-or-unpunctuated',
+      draftDiagnostics: { reasons: ['too-few-words', 'missing-terminal-punctuation'] }
+    };
+    return {
+      accepted: true, text: 'That is the real trick, mate: remember what changed, not just what was said.',
+      aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        neurons: 12, reservationId: 'qa-repair-test', usageVerified: true }
+    };
+  } };
+  const run = (now, runId) => runAutonomousResearchCycle({
+    now, runId, settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' },
+    sources, writing, ownAgentName: 'Rusty',
+    repository: { ...repository, async saveJob(job) { queued.push(job); } }
+  });
+  const first = await run('2026-12-08T04:00:00Z', 'qa-repair-first');
+  assert.equal(first.initialCommentsSkipped, 1);
+  let candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
+  assert.equal(candidate.status, 'ai-deferred');
+  assert.equal(candidate.draftQaAttemptCount, 1);
+  assert.deepEqual(candidate.draftQaFeedback.reasons, ['too-few-words', 'missing-terminal-punctuation']);
+  assert.equal(candidate.nextAttemptAt, '2026-12-08T04:30:00.000Z');
+  assert.equal(queued.length, 0);
+
+  const second = await run('2026-12-08T04:31:00Z', 'qa-repair-second');
+  assert.equal(second.initialCommentsQueued, 1);
+  assert.equal(prompts.length, 2);
+  assert.match(prompts[1].writingBrief.instruction, /at least four complete words/u);
+  assert.match(prompts[1].writingBrief.instruction, /finish the sentence properly/u);
+  candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
+  assert.equal(candidate.status, 'join-queued');
+  assert.equal(candidate.draftQaFeedback, null);
+  assert.equal(candidate.draftQaAttemptCount, 0);
+  assert.equal(queued.length, 1);
+});
