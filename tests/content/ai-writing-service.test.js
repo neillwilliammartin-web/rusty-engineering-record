@@ -416,3 +416,19 @@ test('all writing kinds reject generic AI cliches and possible credentials befor
     assert.ok(result.draftDiagnostics.reasons.length > 0);
   }
 });
+
+
+test('writing service rejects recycled drafts using saved recent-history examples', async () => {
+  const repeated = 'That is a useful point, mate, and the cleverest trick is knowing when the system has quietly changed its behaviour.';
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { return { response: repeated, usage: { neurons: 8 } }; } },
+    repository: repository(), clock
+  });
+  const result = await writer.draft({
+    kind: 'comment', subject: 'A real thread',
+    writingBrief: { recentHistory: [{ text: repeated }] }
+  });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'writing-quality-rejected');
+  assert.ok(result.draftDiagnostics.reasons.includes('repeated-opening'));
+});
