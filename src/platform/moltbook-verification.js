@@ -237,7 +237,11 @@ function evidenceOccursInSource(source, evidence) {
   const phrase = normalizeEvidence(evidence);
   if (!phrase) return false;
   if (source.includes(phrase)) return true;
-  return collapseRepeatedLetters(source).includes(collapseRepeatedLetters(phrase));
+  const normaliseNoisyUnits = value => collapseRepeatedLetters(value)
+    .replace(/mee+ters?/gu, 'meters')
+    .replace(/cenn+m+s?/gu, 'centimetres')
+    .replace(/cementers?/gu, 'centimetres');
+  return normaliseNoisyUnits(source).includes(normaliseNoisyUnits(phrase));
 }
 
 function containsNoisyTerm(value, terms) {
@@ -508,8 +512,8 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
     const noisyUnits = [
       [/^(?:kilometres?|kilometers?)per(?:hour|hr)/u, '*kilometre|/hour'],
       [/^(?:miles?)per(?:hour|hr)/u, '*mile|/hour'],
-      [/^(?:metres?|meters?)per(?:second|sec)/u, '*metre|/second'],
-      [/^(?:centimetres?|centimeters?)per(?:second|sec)/u, '*centimetre|/second'],
+      [/^(?:metres?|meters?|mee+ters?)per(?:second|sec)/u, '*metre|/second'],
+      [/^(?:centimetres?|centimeters?|cementers?)per(?:second|sec)/u, '*centimetre|/second'],
       [/^(?:kilometres?|kilometers?)per(?:second|sec)/u, '*kilometre|/second'],
       [/^(?:newtons?)/u, '*newton'],
       [/^(?:centimetres?|centimeters?)/u, '*centimetre'],
