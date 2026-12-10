@@ -330,15 +330,10 @@ export function createRustyWorkerRuntime(env, {
         ...input.writingBrief,
         recentHistory: creativeContext.recentHistory,
         instruction: [
-          'Use fresh research only when it fits the exact comment, otherwise ignore it.',
           ...buildNotificationQualityFeedbackRules(input.previousDraftFeedback?.diagnostics?.reasons),
-          typeof input.writingBrief?.instruction === 'string' ? input.writingBrief.instruction.slice(0, 110) : null
+          typeof input.writingBrief?.instruction === 'string' ? input.writingBrief.instruction.slice(0, 180) : null
         ].filter(Boolean).join(' '),
-        rules: [
-          'Use fresh research only when it fits the exact comment, otherwise ignore it.',
-          'Use one suitable comedy technique and natural Cockney phrasing only when it fits.',
-          ...(input.writingBrief?.rules ?? []).slice(0, 3)
-        ]
+        rules: (input.writingBrief?.rules ?? []).slice(0, 5)
       }
     });
     // Preserve structured rejection reasons for the notification synchronizer.
