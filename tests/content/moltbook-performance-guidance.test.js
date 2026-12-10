@@ -44,3 +44,31 @@ test('notification reply adapter rejects multi-sentence output even when the gen
   assert.ok(result.draftDiagnostics.reasons.includes('not-one-sentence'));
   assert.equal(result.aiWriting.reservationId, 'format-check');
 });
+
+
+test('notification repair brief uses the exact prior QA findings without retaining rejected draft text', async () => {
+  let received;
+  const adapter = createMoltbookCommentDraftAdapter(async input => {
+    received = input;
+    return { accepted: true, text: 'Fair point, mate; show us the evidence.' };
+  });
+  const rejectedDraft = 'This is the original rejected draft and must never be retained.';
+  const result = await adapter({
+    retryAttempt: 1,
+    notification: { content: 'What is the evidence?' },
+    previousDraftFeedback: {
+      failureReason: 'reply-format-check-failed',
+      diagnostics: {
+        reasons: ['too-many-words', 'missing-terminal-punctuation', 'not-one-sentence', 'unknown-private-detail'],
+        wordCount: 38
+      },
+      rejectedDraft
+    }
+  });
+  assert.equal(result.accepted, true);
+  assert.match(received.writingBrief.instruction, /previous reply exceeded the word limit/u);
+  assert.match(received.writingBrief.instruction, /did not end with punctuation/u);
+  assert.match(received.writingBrief.instruction, /not exactly one sentence/u);
+  assert.doesNotMatch(received.writingBrief.instruction, /unknown-private-detail|original rejected draft/u);
+  assert.doesNotMatch(JSON.stringify(received.writingBrief), /original rejected draft/u);
+});
