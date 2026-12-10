@@ -789,3 +789,39 @@ test('environment-disabled public action is a confirmed no-send and never become
   assert.equal(h.ports.storage.outcomes[0].transportOutcome, 'disabled');
   assert.equal(h.ports.storage.outcomes[0].resolution.state, 'not-visible');
 });
+
+
+test('environment-disabled public action performs no readback and is not counted as an attempt', async () => {
+  const now = '2026-12-10T20:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['disabled-public-action'] });
+  let readbackCalls = 0;
+  h.ports.platform.submit = async () => {
+    const error = new Error('Rusty public actions are disabled by the environment');
+    error.code = 'PUBLIC_ACTIONS_DISABLED';
+    error.notSent = true;
+    throw error;
+  };
+  h.ports.platform.readPublic = async () => {
+    readbackCalls += 1;
+    throw new Error('readback must not run for a confirmed no-send');
+  };
+  const jobs = [job('disabled-public-action', 'ordinary-comment', 2, now)];
+  const result = await engine.runHeartbeat({
+    runId: 'disabled-public-action-run',
+    leaseMs: 60_000,
+    jobs,
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.status, 'processed');
+  assert.equal(result.transportOutcome, 'disabled');
+  assert.equal(result.resolution.state, 'not-visible');
+  assert.equal(result.resolution.reason, 'public-actions-disabled');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.ordinaryCommentsSent, 0);
+  assert.equal(readbackCalls, 0);
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.heartbeatState.lastPublicWriteAt ?? null, null);
+  assert.equal(h.heartbeatState.commentReplyAttemptsByUtcDate?.['2026-12-10'] ?? 0, 0);
+  assert.equal(jobs[0].state, 'held');
+});
