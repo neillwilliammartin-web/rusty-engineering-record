@@ -161,7 +161,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.match(prompt,/same quantity and units/iu);
  assert.match(prompt,/force\/speed totals/iu);
  assert.match(prompt,/Missing or conflicting cues/iu);
- assert.match(prompt,/include full numbers, no quote wrappers/iu);
+ assert.match(prompt,/include both words in compound numbers/iu);
  assert.match(prompt,/confidence below 0\.99/iu);
  assert.ok(prompt.length <= 1_200, `verification prompt was ${prompt.length} characters`);
 });
@@ -397,9 +397,9 @@ test('00:45 live total-force challenge accepts explicit total wording in the que
   const solution = {
     operandA: 23, operator: '+', operandB: 5, confidence: 0.99,
     aE: 'tHrEe- nOoOtOnS',
-    bE: 'fIvE] nOoToNs',
+    bE: 'fIvE] nOoOtOnS',
     opE: '+',
-    qE: 'wH-aT'
+    qE: 'wH-aT/ iS <tOtAl> fOrCe?'
   };
   let submissions = 0;
   const handler = createMoltbookVerificationHandler({
