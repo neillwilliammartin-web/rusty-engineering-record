@@ -795,17 +795,18 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const at = iso(event.at, 'event.at');
       if (typeof event.type !== 'string' || !event.type.trim()) throw new TypeError('event.type is required');
       const value = { ...clone(event), id, heartbeatId, at };
-      const existing = await get('heartbeat_event', id);
-      if (existing) {
-        if (!same(existing, value)) throw new Error('heartbeat event ID conflict');
-        return { saved: true, duplicate: true, event: clone(existing) };
+      const inserted = parse(await first(`INSERT INTO rusty_runtime_records
+        (record_type,record_id,parent_id,created_at,updated_at,payload_json)
+        VALUES ('heartbeat_event',?,?,?,?,?)
+        ON CONFLICT(record_type,record_id) DO NOTHING
+        RETURNING payload_json`, id, heartbeatId, at, at, JSON.stringify(value)));
+      if (inserted) {
+        if (!same(inserted, value)) throw new Error('heartbeat event save not confirmed');
+        return { saved: true, duplicate: false, event: clone(inserted) };
       }
-      const changes = await insert('heartbeat_event', id, value, {
-        parentId: heartbeatId, createdAt: at, updatedAt: at
-      });
-      const saved = await get('heartbeat_event', id);
-      if (!saved || !same(saved, value)) throw new Error('heartbeat event save not confirmed');
-      return { saved: true, duplicate: changes === 0, event: clone(saved) };
+      const existing = await get('heartbeat_event', id);
+      if (!existing || !same(existing, value)) throw new Error('heartbeat event ID conflict');
+      return { saved: true, duplicate: true, event: clone(existing) };
     },
     async listHeartbeatEvents(heartbeatId, limit = 500) {
       const parent = text(heartbeatId, 'heartbeatId');
@@ -826,18 +827,14 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const updatedAt = iso(report.updatedAt, 'report.updatedAt');
       const startedAt = iso(report.startedAt, 'report.startedAt');
       const value = clone(report);
-      const existing = await get('heartbeat_report', id);
-      if (existing) {
-        const changes = await replace('heartbeat_report', id, value, {
-          parentId: id, createdAt: startedAt, updatedAt
-        });
-        if (changes !== 1) throw new Error('heartbeat report update not confirmed');
-      } else {
-        await insert('heartbeat_report', id, value, {
-          parentId: id, createdAt: startedAt, updatedAt
-        });
-      }
-      const saved = await get('heartbeat_report', id);
+      const saved = parse(await first(`INSERT INTO rusty_runtime_records
+        (record_type,record_id,parent_id,created_at,updated_at,payload_json)
+        VALUES ('heartbeat_report',?,?,?,?,?)
+        ON CONFLICT(record_type,record_id) DO UPDATE SET
+          parent_id=excluded.parent_id,
+          updated_at=excluded.updated_at,
+          payload_json=excluded.payload_json
+        RETURNING payload_json`, id, id, startedAt, updatedAt, JSON.stringify(value)));
       if (!saved || !same(saved, value)) throw new Error('heartbeat report save not confirmed');
       return { saved: true, report: clone(saved) };
     },
@@ -861,28 +858,25 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (!Number.isInteger(expectedVersion) || expectedVersion < 0) {
         throw new TypeError('expectedVersion must be a non-negative integer');
       }
-      const current = await get('operation_mode', 'singleton');
-      const currentVersion = current?.version ?? 0;
-      if (currentVersion !== expectedVersion) throw new Error('operation mode version conflict');
       const updated = { ...clone(state), version: expectedVersion + 1 };
       const at = now();
-      if (!current) {
-        const changes = await insert('operation_mode', 'singleton', updated, {
-          createdAt: at, updatedAt: at
-        });
-        if (changes !== 1) throw new Error('operation mode create not confirmed');
-      } else {
-        const result = await run(`UPDATE rusty_runtime_records
-          SET payload_json=?,updated_at=?
-          WHERE record_type='operation_mode' AND record_id='singleton'
-          AND json_extract(payload_json,'$.version')=?`,
-        JSON.stringify(updated), at, expectedVersion);
-        const changes = result.meta?.changes ?? result.changes ?? 0;
-        if (changes !== 1) throw new Error('operation mode update not confirmed');
+      const savedUpdate = parse(await first(`UPDATE rusty_runtime_records
+        SET payload_json=?,updated_at=?
+        WHERE record_type='operation_mode' AND record_id='singleton'
+        AND json_extract(payload_json,'$.version')=?
+        RETURNING payload_json`, JSON.stringify(updated), at, expectedVersion));
+      if (savedUpdate) {
+        if (!same(savedUpdate, updated)) throw new Error('operation mode save not confirmed');
+        return { saved: true, state: clone(savedUpdate) };
       }
-      const saved = await get('operation_mode', 'singleton');
-      if (!saved || !same(saved, updated)) throw new Error('operation mode save not confirmed');
-      return { saved: true, state: clone(saved) };
+      if (expectedVersion !== 0) throw new Error('operation mode version conflict');
+      const savedInsert = parse(await first(`INSERT INTO rusty_runtime_records
+        (record_type,record_id,parent_id,created_at,updated_at,payload_json)
+        VALUES ('operation_mode','singleton',NULL,?,?,?)
+        ON CONFLICT(record_type,record_id) DO NOTHING
+        RETURNING payload_json`, at, at, JSON.stringify(updated)));
+      if (!savedInsert || !same(savedInsert, updated)) throw new Error('operation mode version conflict');
+      return { saved: true, state: clone(savedInsert) };
     },
 
     getCommunityActionReservation: community.getCommunityActionReservation,
