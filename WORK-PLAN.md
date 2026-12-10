@@ -187,3 +187,6 @@ A local Wrangler dry run of `wrangler.production-live.jsonc` succeeded (631.95 K
 7. No live deployment or setting change without the completed evidence and explicit owner approval.
 
 **Latest offline evidence:** 687/687 tests passed; zero failures or skips. This does not establish active Cloudflare CPU compliance.
+
+
+**12:45 UTC CPU follow-up:** live v58's sixth Cron measured 14 ms while `stay-off`, with no work or public writes. The six-sample live average is 10.0 ms, max 14 ms. Isolated v86's sixth sample was 8 ms; six-sample average 9.17 ms, max 19 ms. Prioritise validating the D1-only off-mode preflight in isolation; do not deploy to live yet.
