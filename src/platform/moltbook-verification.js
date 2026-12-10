@@ -860,7 +860,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
       'Quote full number phrases and units exactly; preserve both words in compound numbers.',
       'Missing or conflicting cues mean confidence below 0.99. Never guess an operation or mix dimensions.',
       'Force/speed totals need stated same/opposite direction; clear scalar gains add and losses subtract.',
-      'operandA and operandB must be JSON numbers, never quoted strings. Return JSON only with numeric confidence and non-empty verbatim aE,bE,opE,qE evidence.',
+      'operandA and operandB are JSON numbers, never quoted strings. Return JSON only with numeric confidence and non-empty verbatim aE,bE,opE,qE evidence.',
       lessons,
       'Puzzle:', JSON.stringify(puzzle)
     ].filter(Boolean).join('\n');
