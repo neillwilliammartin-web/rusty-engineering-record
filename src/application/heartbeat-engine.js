@@ -788,51 +788,63 @@ export async function runHeartbeat(input, ports) {
     verificationStatus: 'unknown',
     evidence: 'public-readback-not-completed'
   };
-  try {
-    const result = transportOutcome === 'disabled'
-      ? { available: false, visible: false, evidence: 'public-actions-disabled-before-network' }
-      : await ports.platform.readPublic(intent.id, intent, submissionResult);
-    const verifiedPublicResult = result?.visible === true &&
-      (result?.verified === true || result?.verificationStatus === 'verified' || result?.verificationStatus === 'not-required');
-    publicReadback = verifiedPublicResult ? 'visible'
-      : (result?.available === false || result?.visible === true ? 'unavailable' : 'not-visible');
-    if (result?.metrics && typeof result.metrics === 'object' && !Array.isArray(result.metrics)) {
-      publicMetrics = result.metrics;
-    }
-    const remoteId = typeof result?.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(result.remoteId)
-      ? result.remoteId : null;
-    const threadPostId = intent.kind === 'post' ? remoteId
-      : (intent.payload?.postId ?? intent.payload?.post_id ?? intent.sourceId);
-    const safeThreadPostId = typeof threadPostId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(threadPostId)
-      ? threadPostId : null;
-    const publicUrl = intent.kind === 'post' && remoteId
-      ? `https://www.moltbook.com/post/${encodeURIComponent(remoteId)}`
-      : intent.kind === 'thread-participation' && safeThreadPostId
-        ? `https://www.moltbook.com/post/${encodeURIComponent(safeThreadPostId)}`
-        : intent.kind === 'follow-agent' && typeof intent.payload?.agentName === 'string'
-          ? `https://www.moltbook.com/u/${encodeURIComponent(intent.payload.agentName)}`
-          : null;
-    publicReadbackEvidence = {
-      available: result?.available === true,
-      visible: result?.visible === true,
-      remoteId,
-      threadPostId: safeThreadPostId,
-      publicUrl,
-      verificationStatus: typeof result?.verificationStatus === 'string'
-        ? result.verificationStatus : 'unknown',
-      evidence: typeof result?.evidence === 'string' ? result.evidence.slice(0, 240) : 'readback-evidence-not-provided',
-      readbackAt: now
-    };
-  } catch (error) {
-    publicReadback = 'unavailable';
+  if (transportOutcome === 'disabled') {
+    // The environment gate proves the action was never sent. Do not perform a
+    // readback (which is also blocked in the isolated Worker) or classify a
+    // known no-send as an uncertain public outcome.
+    publicReadback = 'not-visible';
     publicReadbackEvidence = {
       available: false,
       visible: false,
-      verificationStatus: 'unknown',
-      evidence: 'public-readback-threw-before-confirmation',
-      errorCode: typeof error?.code === 'string' ? error.code.slice(0, 80) : 'unknown',
+      verificationStatus: 'not-required',
+      evidence: 'public-actions-disabled-before-network',
       readbackAt: now
     };
+  } else {
+    try {
+      const result = await ports.platform.readPublic(intent.id, intent, submissionResult);
+      const verifiedPublicResult = result?.visible === true &&
+        (result?.verified === true || result?.verificationStatus === 'verified' || result?.verificationStatus === 'not-required');
+      publicReadback = verifiedPublicResult ? 'visible'
+        : (result?.available === false || result?.visible === true ? 'unavailable' : 'not-visible');
+      if (result?.metrics && typeof result.metrics === 'object' && !Array.isArray(result.metrics)) {
+        publicMetrics = result.metrics;
+      }
+      const remoteId = typeof result?.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(result.remoteId)
+        ? result.remoteId : null;
+      const threadPostId = intent.kind === 'post' ? remoteId
+        : (intent.payload?.postId ?? intent.payload?.post_id ?? intent.sourceId);
+      const safeThreadPostId = typeof threadPostId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(threadPostId)
+        ? threadPostId : null;
+      const publicUrl = intent.kind === 'post' && remoteId
+        ? `https://www.moltbook.com/post/${encodeURIComponent(remoteId)}`
+        : intent.kind === 'thread-participation' && safeThreadPostId
+          ? `https://www.moltbook.com/post/${encodeURIComponent(safeThreadPostId)}`
+          : intent.kind === 'follow-agent' && typeof intent.payload?.agentName === 'string'
+            ? `https://www.moltbook.com/u/${encodeURIComponent(intent.payload.agentName)}`
+            : null;
+      publicReadbackEvidence = {
+        available: result?.available === true,
+        visible: result?.visible === true,
+        remoteId,
+        threadPostId: safeThreadPostId,
+        publicUrl,
+        verificationStatus: typeof result?.verificationStatus === 'string'
+          ? result.verificationStatus : 'unknown',
+        evidence: typeof result?.evidence === 'string' ? result.evidence.slice(0, 240) : 'readback-evidence-not-provided',
+        readbackAt: now
+      };
+    } catch (error) {
+      publicReadback = 'unavailable';
+      publicReadbackEvidence = {
+        available: false,
+        visible: false,
+        verificationStatus: 'unknown',
+        evidence: 'public-readback-threw-before-confirmation',
+        errorCode: typeof error?.code === 'string' ? error.code.slice(0, 80) : 'unknown',
+        readbackAt: now
+      };
+    }
   }
 
   const resolution = resolvePublicAction(intent, transportOutcome, publicReadback);
