@@ -143,7 +143,7 @@ async function runD1Replay(env) {
   const repository = runtime.repository;
   const now = new Date().toISOString();
   const day = now.slice(0, 10);
-  const markerId = 'd1-replay-' + day + '-' + crypto.randomUUID();
+  const markerId = 'd1-replay-' + day;
   const markerPayload = { day, startedAt: now, status: 'running' };
   const marker = await env.DB.prepare(`INSERT INTO rusty_runtime_records
     (record_type,record_id,created_at,updated_at,payload_json)
