@@ -149,3 +149,10 @@ See CURRENT-STATUS.md for the underlying D1 values and exact root cause.
 3. Collect version-filtered Cloudflare CPU telemetry for the isolated candidate across representative notification loads, including empty inbox, one post/two comments, and a large inbox. Compare exact deployed versions and label fixture workloads.
 4. Confirm the D1 trace shows the expected reduction in lookups and that notification identity, acknowledgement and reply-job links remain unchanged.
 5. Do not promote to live until CPU has sustained headroom below the Free-plan limit, public-action tests pass, and the production Wrangler configuration is reconciled. No live deployment is authorised by this offline change.
+
+
+## Isolated Worker source recovery gate (2026-12-10)
+
+The deployed isolated Worker v86 includes diagnostic HTTP routes and fixture-only runtime wrappers that are absent from the current offline workspace. Before deploying any update to that Worker, recover/export its exact source or reconstruct and test an equivalent wrapper against the deployed bundle. Record a source hash/provenance manifest tying together source commit, Wrangler config, Worker name, D1/KV bindings and deployment version. Do not overwrite the isolated Worker using the generic production entrypoint until this mismatch is resolved.
+
+A local Wrangler dry run of `wrangler.production-live.jsonc` succeeded (631.95 KiB / 154.81 KiB gzip), but the config has the wrong Cron cadence for the live Worker (four/hour vs deployed two/hour). This is not an isolated config and must not be used to deploy. A dedicated isolated config is still needed, using only isolated D1/KV bindings, fixture-only network, no Moltbook credentials, public actions disabled, and the intended two/hour schedule.
