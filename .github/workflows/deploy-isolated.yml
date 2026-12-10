@@ -100,3 +100,20 @@ jobs:
             (.result.bindings | any(.type == "plain_text" and .name == "MOLTBOOK_AGENT_ID" and .text == "00000000-0000-4000-8000-000000000000"))
           ' <<< "$settings" >/dev/null
           echo "Verified isolated D1, isolated KV, zero-UUID identity, public actions disabled, and network isolation enabled."
+
+      - name: Invoke the scheduled workload immediately on the isolated Worker
+        shell: bash
+        run: |
+          response="$(curl --fail --silent --show-error -X POST \
+            "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/run-scheduled-now")"
+          printf '%s\n' "$response" | jq .
+          jq -e '
+            .ok == true and
+            .scheduledHandlerExecuted == true and
+            .eventType == "fetch-triggered-scheduled-handler" and
+            .publicWritesEnabled == false and
+            .outboundNetwork == "blocked" and
+            (.logs | length) == 1 and
+            (.logs[0].phaseTimings | any(.phase == "scheduled-step-0"))
+          ' <<< "$response" >/dev/null
+          echo "On-demand scheduled handler completed in Cloudflare. Invocation CPU is recorded separately by Workers telemetry; this HTTP-triggered run is not labelled a Cron event."
