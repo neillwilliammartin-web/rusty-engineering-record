@@ -161,7 +161,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.match(prompt,/same quantity and units/iu);
  assert.match(prompt,/force\/speed totals/iu);
  assert.match(prompt,/Missing or conflicting cues/iu);
- assert.match(prompt,/short, exact evidence excerpts without surrounding quote marks/iu);
+ assert.match(prompt,/exact short quotes copied from the puzzle; include full numbers, no quote wrappers/iu);
  assert.match(prompt,/confidence below 0\.99/iu);
  assert.ok(prompt.length <= 1_200, `verification prompt was ${prompt.length} characters`);
 });
