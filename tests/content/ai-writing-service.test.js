@@ -126,7 +126,7 @@ test('large writing briefs are compacted without losing Rusty voice and useful c
     kind: 'comment', purpose: 'community-comment', subject: 'A real discussion',
     context: 'A short relevant discussion context.', writingBrief
   });
-  assert.equal(result.accepted, true);
+  assert.equal(result.accepted, true, JSON.stringify(result));
   const systemPrompt = captured.messages[0].content;
   assert.ok(systemPrompt.length < 3_000, `system prompt was ${systemPrompt.length} characters`);
   assert.match(systemPrompt, /Natural Cockney voice/);
