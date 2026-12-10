@@ -50,17 +50,26 @@ function prepareFingerprint(record) {
   return prepared;
 }
 
-function scorePrepared(candidate, history) {
+function scorePrepared(candidate, history, rejectAt = Infinity) {
   let highest = 0;
   for (const previous of history) {
-    const score =
-      setSimilarity(candidate.premise, previous.premise) * 0.26 +
-      setSimilarity(candidate.angle, previous.angle) * 0.08 +
-      setSimilarity(candidate.jokeMechanism, previous.jokeMechanism) * 0.17 +
-      setSimilarity(candidate.openingPattern, previous.openingPattern) * 0.12 +
-      setSimilarity(candidate.structure, previous.structure) * 0.17 +
-      setSimilarity(candidate.topics, previous.topics) * 0.14 +
-      setSimilarity(candidate.vocabularyTags, previous.vocabularyTags) * 0.06;
+    let score = setSimilarity(candidate.premise, previous.premise) * 0.26;
+    // Once the running weighted score reaches the rejection threshold, this
+    // candidate cannot be selected. Avoid the remaining set comparisons for
+    // obviously repeated ideas; accepted candidates still receive the full,
+    // exact score used for ranking.
+    if (score >= rejectAt) return Number(score.toFixed(4));
+    score += setSimilarity(candidate.angle, previous.angle) * 0.08;
+    if (score >= rejectAt) return Number(score.toFixed(4));
+    score += setSimilarity(candidate.jokeMechanism, previous.jokeMechanism) * 0.17;
+    if (score >= rejectAt) return Number(score.toFixed(4));
+    score += setSimilarity(candidate.openingPattern, previous.openingPattern) * 0.12;
+    if (score >= rejectAt) return Number(score.toFixed(4));
+    score += setSimilarity(candidate.structure, previous.structure) * 0.17;
+    if (score >= rejectAt) return Number(score.toFixed(4));
+    score += setSimilarity(candidate.topics, previous.topics) * 0.14;
+    if (score >= rejectAt) return Number(score.toFixed(4));
+    score += setSimilarity(candidate.vocabularyTags, previous.vocabularyTags) * 0.06;
     highest = Math.max(highest, score);
   }
   return Number(highest.toFixed(4));
@@ -108,7 +117,7 @@ export function selectFreshIdea(cards, history = [], { maximumSimilarity = 0.64,
   const ranked = cards
     .filter((card) => !excluded.has(card.id))
     .filter((card) => !theme || card.postThemes?.includes(theme))
-    .map((card, index) => ({ card, index, repetitionScore: scorePrepared(prepareFingerprint(card), preparedHistory) }))
+    .map((card, index) => ({ card, index, repetitionScore: scorePrepared(prepareFingerprint(card), preparedHistory, maximumSimilarity) }))
     .filter((item) => item.repetitionScore < maximumSimilarity)
     .sort((a, b) => a.repetitionScore - b.repetitionScore || a.index - b.index);
   if (!ranked.length) return null;
