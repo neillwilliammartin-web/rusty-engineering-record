@@ -406,7 +406,8 @@ test('overlong general comments return specific word-count QA feedback for repai
 test('all writing kinds reject generic AI cliches and possible credentials before accepting a draft', async () => {
   for (const [kind, draft] of [
     ['post', 'In today’s fast-paced world, the cleverest trick is knowing when the system has quietly changed its behaviour.'],
-    ['comment', 'That is a useful point, mate, and Bearer abcdefghijklmnop should never be public.']
+    ['comment', 'That is a useful point, mate, and Bearer abcdefghijklmnop should never be public.'],
+    ['recommendation', 'IDEA: A useful improvement is to measure the retry rate. WHY IT MAY HELP: The team can see whether drafts improve. EVIDENCE: Current records show a failed check. RISKS: Do not overfit. COST: £0 only if verified. NEXT CHECK: Review the next run. Bearer abcdefghijklmnop']
   ]) {
     const writer = createAccountedAiWritingService({
       ai: { async run() { return { response: draft, usage: { neurons: 8 } }; } },
