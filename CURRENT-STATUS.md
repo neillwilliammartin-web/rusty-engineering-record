@@ -420,3 +420,16 @@ Together with the earlier finding that the current live Worker has no KV binding
 The deployed isolated v86 archive now contains **14 of 53 module sections**, approximately 432,000 characters. In addition to the previously listed core runtime files, the archive now includes the AI writing service, D1 research repository, Moltbook research sources, research cycle and Moltbook verification handler. All 14 archived files were fetched back from GitHub and verified against their recorded character lengths and FNV-1a checksums. Updated manifest commit on `rusty-source-clean-review`: `bcd2198ed0626fc43a3e6d236487032d155e7c72`.
 
 This is enough to preserve most high-value runtime/department modules for comparison, but 39 module sections remain unarchived. Keep the source-recovery gate open; no candidate build is reproducible yet. Continue to use only Cloudflare for deployed runtime inspection and GitHub for source/evidence work. No Vercel workspace is being used.
+
+
+## Isolated v86 archive progress — 33/53 modules (2026-12-10)
+
+Continued recovery from the deployed Cloudflare v86 bundle added three research modules to the GitHub archive branch `rusty-source-clean-review`:
+
+- `src/research/d1-community-action-budget.js` (7,409 characters; commit `ba67fe168ae69f6217408d3ea33ce802f0ec854d`)
+- `src/research/d1-research-repository.js` (6,881 characters; committed and confirmed present after the GitHub API returned an ambiguous 422 response)
+- `src/research/rss-reader.js` (7,193 characters; commit `08d680857f026ab05a28b156be47367eaccd555e`)
+
+The archive manifest now records 33 of 53 module sections. The attempted extraction of `src/content/moltbook-comment-draft.js` did not return a usable response and was not committed. The complete archive remains incomplete and cannot yet be used to reproduce or deploy v86.
+
+The KV investigation now points to the retired `rustybollocks-moltbook-agent-rebuilt-staging` legacy importer as one plausible source because it alone among the sampled retired Rusty Workers has the `V3_LEGACY_IMPORT` KV namespace binding. This is still unproven without namespace-level usage attribution. Current live Rusty has no KV binding. Do not change or delete the legacy namespace until usage evidence is confirmed.
