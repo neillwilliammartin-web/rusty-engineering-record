@@ -372,3 +372,12 @@ A fresh 24-hour Cloudflare Workers Observability query was checked against raw e
 - An earlier aggregate query mixed historical deployment versions and an earlier Cron expression, producing 100–500 ms values. Those aggregates are not valid summaries of the current deployed versions and are superseded by exact-version raw event data.
 
 **Decision:** Keep the CPU gate open. Do not claim current live active-workload compliance; no active live run has occurred while the off marker is in force. Investigate the isolated 19 ms run, collect additional exact-version samples, and measure the first natural live heartbeat after the scheduled stop expires. No live settings, D1 data, deployments or public actions changed.
+
+
+---
+
+## Decision 017 — D1 timing does not explain isolated 19 ms CPU outlier (2026-12-10)
+
+Re-read the exact v86 scheduled trace at 11:15:07 UTC (trace ID c3eeffeafeb81b27c1516c91b5093de8). Cloudflare records 19 ms CPU, 1,527 ms wall time and eight spans: the scheduled root plus seven D1 spans (five SELECTs, one operation_mode UPDATE, one heartbeat_event INSERT). Individual D1 SQL durations were approximately 0.12–1.64 ms. These D1 spans do not account for the CPU total; the remaining cost is likely in JavaScript/runtime orchestration or uninstrumented work, but the exact source has not been identified.
+
+**Decision:** Do not label D1 as the root cause. Reproduce and compare a state-transition versus no-transition isolated run, with step-level instrumentation in an isolated-only source build after provenance recovery. No live or isolated configuration, D1 data, deployment or public action was changed by this inspection.
