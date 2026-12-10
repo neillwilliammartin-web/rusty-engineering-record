@@ -303,8 +303,8 @@ export function createRustyWorkerRuntime(env, {
         ...input.writingBrief,
         recentHistory: creativeContext.recentHistory,
         instruction: [
-          input.writingBrief?.instruction,
-          ...buildNotificationQualityFeedbackRules(input.previousDraftFeedback?.diagnostics?.reasons)
+          ...buildNotificationQualityFeedbackRules(input.previousDraftFeedback?.diagnostics?.reasons),
+          input.writingBrief?.instruction
         ].filter(Boolean).join(' '),
         rules: [
           ...(input.writingBrief?.rules ?? []),
