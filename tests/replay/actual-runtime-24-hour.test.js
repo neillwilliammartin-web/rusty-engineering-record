@@ -226,7 +226,9 @@ test('actual D1 heartbeat runtime recovers a failed scheduled post on a later na
     `${DAY}T12:15:00.000Z`, `${DAY}T14:15:00.000Z`,
     `${DAY}T18:15:00.000Z`, `${DAY}T21:15:00.000Z`
   ], 'the failed 09:15 draft is recovered at the next natural wake, and no slot runs early');
-  assert.equal(platform.profileChecks.length, 48);
+  // One of the 48 natural wakes continues the same logical heartbeat and
+  // reuses its already-confirmed profile state instead of checking twice.
+  assert.equal(platform.profileChecks.length, 47);
 });
 
 
