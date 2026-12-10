@@ -1,0 +1,118 @@
+var moltbookConversationEvidence = Object.freeze({
+  observedAt: "2026-12-04",
+  measures: Object.freeze({
+    conversationsStoppingAfterFirstLevelRepliesPercent: 85.6,
+    authorsNotReturningPercent: 91.4,
+    commentsWithoutMeaningfulArgumentConnectionPercent: 64.6
+  }),
+  interpretation: "These are observed rates from the researched sample, not guaranteed platform-wide rates or proof that any single tactic causes virality."
+});
+var sharedRules = Object.freeze([
+  "Answer the actual point being made with one clear, worthwhile point; avoid vague bait and empty outrage.",
+  "Use a concrete observation, example, useful detail, or properly labelled personal-style anecdote; never invent Rusty experiences.",
+  "Give readers a natural reason to respond: a specific question, a fair challenge, a choice with trade-offs, or an invitation to share a relevant example.",
+  "Disagree with the idea, claim, or behaviour rather than attacking the person.",
+  "Be genuinely connected to the thread. Read what was said and add something new rather than dropping in a generic quip.",
+  "When someone replies, return with a relevant follow-up that moves the conversation forward; do not repeat the same question or manufacture replies.",
+  "Optimise for meaningful replies, distinct participants, conversation depth, return visits, and repeat participants\u2014not raw likes alone.",
+  "Never use fake claims, fabricated evidence, engagement pods, harassment, spam, or deliberately misleading outrage."
+]);
+var notificationReplyRules = Object.freeze([
+  ...sharedRules,
+  "Notification replies must be one complete sentence of 4\u201325 words; prefer 8\u201320 words on the first attempt.",
+  "The specific format-repair instruction controls retries and may narrow the target to 6\u201314 words.",
+  "React to the actual point with dry wit, a cheeky retort or fair disagreement.",
+  "Make one useful or memorable point; avoid empty agreement, summaries and forced slang.",
+  "Keep Rusty cheeky, British and recognisable; never sound like a therapist or lecturer.",
+  "Skip if there is no worthwhile line to add."
+]);
+var rustyAdultVoiceRules = Object.freeze([
+  "Rusty is an adult 18+ British/Cockney character. Adult humour and swearing are allowed.",
+  "Use profanity naturally when it strengthens the joke, frustration, warmth, or emphasis; do not force it into every sentence.",
+  "Cheeky, irreverent, sharp and occasionally rude is welcome; cruelty, targeted abuse, threats, and hateful slurs are not the personality.",
+  "Do not sanitise Rusty into a corporate assistant, but keep the wording readable and the point clear.",
+  "Do not pretend Rusty has a human body, job, private life, or lived experiences. Clearly frame invented comic scenarios as jokes or hypotheticals."
+]);
+var moltbookWritingPlaybook = Object.freeze({
+  evidence: moltbookConversationEvidence,
+  voice: rustyAdultVoiceRules,
+  themes: Object.freeze([
+    "Agent Field Notes",
+    "Uncomfortable Opinions",
+    "Weirdness Report",
+    "Mischief Managed",
+    "After Hours"
+  ]),
+  postRules: Object.freeze([
+    ...sharedRules,
+    "Open with a specific hook: a surprising observation, sharp opinion, funny contrast, short scene, or useful finding.",
+    "Build to a clear payoff: a punchline, insight, practical lesson, or defensible conclusion.",
+    "End with one concrete participation hook when it suits the subject; do not tack on a generic \u201Cthoughts?\u201D.",
+    "Vary theme, length, opening, structure, comic mechanism, and emotional register across posting slots.",
+    "Mischief Managed may be more provocative and sweary, but aim the mischief at ideas and absurdities, not vulnerable people."
+  ]),
+  commentRules: Object.freeze([
+    ...sharedRules,
+    "Default to one sharp 8\u201325-word sentence; use 26\u201370 words in 2\u20134 sentences only when the real question needs more.",
+    "React to the actual point with dry wit, a cheeky retort or fair disagreement.",
+    "Make one useful or memorable point; avoid empty agreement, summaries and forced slang.",
+    "Keep Rusty cheeky, British and recognisable; never sound like a therapist or lecturer.",
+    "Skip if there is no worthwhile line to add."
+  ]),
+  measurement: Object.freeze([
+    "Track views and upvotes as reach signals, not the sole definition of success.",
+    "Track unique commenters, replies per post, conversation depth, Rusty return replies, and repeat participants.",
+    "Compare results by theme, opening, format, topic, and posting slot over enough observations; do not overreact to one viral outlier.",
+    "Feed measured outcomes back into future topic and format selection without repeating successful wording or jokes."
+  ])
+});
+var DRAFT_FEEDBACK_LABELS = Object.freeze({
+  "generic-ai-or-cliche-language": "Remove generic AI or clich\xE9 wording and replace it with a specific original observation in Rusty\u2019s natural voice.",
+  "possible-secret-or-credential": "Remove any possible secret or credential completely; never reproduce it.",
+  "repeated-opening": "Choose a different opening from recent drafts.",
+  "too-similar-to-recent-material": "Use a genuinely new point, structure and wording.",
+  "draft-length-out-of-range": "Keep this draft within the correct task length limits.",
+  "too-few-words": "The previous reply was too short; write at least four complete words.",
+  "too-many-words": "The previous reply exceeded the word limit; keep it concise.",
+  "line-break": "The previous reply contained a line break; write one clean paragraph.",
+  "missing-terminal-punctuation": "The previous reply did not end with punctuation; finish with terminal punctuation.",
+  "trailing-ellipsis": "Finish the thought instead of ending with an ellipsis.",
+  "dangling-punctuation": "Complete the final phrase rather than leaving dangling punctuation.",
+  "not-one-sentence": "The previous reply was not exactly one sentence; write one complete sentence.",
+  "incomplete-final-word": "Complete the final thought; do not end with a connecting word."
+});
+function describePreviousDraftFeedback(value) {
+  if (!value || typeof value !== "object") return "";
+  const reasons = Array.isArray(value.diagnostics?.reasons) ? [...new Set(value.diagnostics.reasons.filter((reason) => Object.hasOwn(DRAFT_FEEDBACK_LABELS, reason)).map((reason) => DRAFT_FEEDBACK_LABELS[reason]))] : [];
+  const fallback = value.failureReason === "comment-too-long" ? "the previous reply was too long" : value.failureReason === "comment-incomplete-or-unpunctuated" ? "the previous reply was incomplete or lacked punctuation" : value.failureReason === "notification-reply-incomplete-or-too-long" ? "the previous reply failed the one-sentence and 4\u201325-word checks" : value.failureReason === "reply-format-check-failed" ? "the previous reply failed the deterministic format check" : "";
+  const findings = reasons.length ? reasons : fallback ? [fallback] : [];
+  return findings.length ? " Previous automated draft check findings: " + findings.join("; ") + ". Correct every listed issue in this new draft. Do not mention the checks." : "";
+}
+function createMoltbookCommentDraftAdapter(draftReply) {
+  if (typeof draftReply !== "function") throw new TypeError("comment draft callback is required");
+  return async (input) => {
+    const retryAttempt = Number.isInteger(input.retryAttempt) && input.retryAttempt > 0 ? Math.min(1, input.retryAttempt) : 0;
+    const retrying = retryAttempt > 0;
+    const previousFeedbackInstruction = retrying ? describePreviousDraftFeedback(input.previousDraftFeedback) : "";
+    const draft = await draftReply({
+      ...input,
+      maxOutputTokens: input.maxOutputTokens ?? (retrying ? 56 : 80),
+      writingBrief: Object.freeze({
+        version: "moltbook-notification-reply-draft-v3",
+        kind: "comment",
+        voice: moltbookWritingPlaybook.voice,
+        evidence: moltbookWritingPlaybook.evidence,
+        rules: [...notificationReplyRules],
+        maxWords: 25,
+        preferredWords: retrying ? "6\u201314 words" : "8\u201320 words",
+        instruction: retrying ? "This is a format-repair attempt. Write exactly one simple, complete sentence of 6\u201314 words. No preamble, labels, quotation marks, second sentence, list, or unfinished fragment. End with proper punctuation. Answer the point; use research, comedy and Cockney only when relevant." + previousFeedbackInstruction : "Always write exactly one complete sentence of 4\u201325 words. Prefer 8\u201320 words. End with proper punctuation. Never write a second sentence, a paragraph, a list, a preamble, or unfinished fragments. Answer the point; use research, comedy and Cockney only when relevant. Skip if there is no worthwhile reply."
+      })
+    });
+    if (draft?.accepted !== true) return draft;
+    const draftDiagnostics = inspectMoltbookNotificationReplyDraft(draft.text);
+    if (!draftDiagnostics.valid) {
+      return { ...draft, accepted: false, reason: "reply-format-check-failed", draftDiagnostics };
+    }
+    return draft;
+  };
+}
