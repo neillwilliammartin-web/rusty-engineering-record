@@ -865,3 +865,14 @@ The passing offline suite includes two different kinds of replay evidence, neith
 - The prior successful 706-test CI run was on pre-merge head `811e19839f6b725b3d5af89ca44892ee1bdee759`; it does not validate the merge commit or this status-note commit. Fresh CI on the reconciled head is required.
 - No deploy workflow was dispatched. The main-only push fallback condition was not met; the candidate branch was updated, not main. The isolated manual confirmation remains separate.
 - Active-path CPU compliance, isolated deployment/no-send verification, live/account-wide AI usage and deployed-runtime 24-hour replay remain open release gates. Live Worker and production data remain untouched.
+
+
+## Candidate CI and PR review refresh — 2026-12-10 20:50 UTC
+
+- Latest candidate head `3ab70b8e2030ee0264825643583402e675b03bd4` passed GitHub Actions run [48642085741](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48642085741): 706 tests passed, zero failed; production and isolated Wrangler dry-runs passed.
+- The successful run is on the exact current candidate head. No deploy step exists in this CI workflow.
+- Draft PR #1 description has been refreshed to remove stale 691-test figures and document current candidate SHA, isolation configuration, CPU evidence, and open release gates.
+- PR remains draft, open, unmerged and mergeable. Candidate is 160 commits ahead of main and zero behind.
+- Isolated deployment remains gated by explicit `DEPLOY-ISOLATED` confirmation and owner-controlled Cloudflare credential setup. No isolated or live deployment was initiated.
+- Active normal-mode isolated CPU sample remains 104 ms against Cloudflare Free's 10 ms Cron allowance. The date-scoped D1 query is a source-level optimization only; no measured CPU reduction is claimed.
+- Next safe work: complete code-level review of CPU/allowance and department paths, preserve test coverage, and only request isolated deployment authorization when ready to verify the exact candidate build. Keep live Worker untouched.
