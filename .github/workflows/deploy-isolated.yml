@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   validate-and-deploy:
-    if: ${{ github.ref == 'refs/heads/rusty-cpu-preflight-20261210' && inputs.confirmation == 'DEPLOY-ISOLATED' }}
+    if: ${{ github.ref == 'refs/heads/rusty-source-integrated-20261210' && inputs.confirmation == 'DEPLOY-ISOLATED' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out the reviewed source branch
