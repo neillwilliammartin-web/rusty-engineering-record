@@ -256,7 +256,7 @@ test('stale-run recovery joins community reservations to their owning job withou
   const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
   assert.equal(inspection.status, 'stale');
   assert.deepEqual(
-    inspection.orphanedCommunityReservations.map((reservation) => reservation.idempotencyKey),
+    inspection.orphanedCommunityReservations.map((reservation) => reservation.idempotency_key),
     ['missing-owner:community:follow:agent-2']
   );
 });
