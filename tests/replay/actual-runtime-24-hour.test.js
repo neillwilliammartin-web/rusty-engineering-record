@@ -4,6 +4,7 @@ import { createRustyWorkerRuntime } from '../../src/worker/runtime-factory.js';
 import { createDailyPostSlots } from '../../src/domain/post-slots.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createScheduledHandler } from '../../src/worker/scheduled-handler.js';
+import { runAutonomousResearchCycle } from '../../src/research/research-cycle.js';
 import { createD1 } from '../helpers/d1.js';
 import { createFakeClock, createFakePlatform } from '../helpers/fakes.js';
 
@@ -419,4 +420,83 @@ test('actual production scheduled handler replays posts, community comments and 
   assert.equal(usage.measured, 2_740);
   assert.ok(aiBudget.used <= aiBudget.dailyLimit);
   assert.ok(researchRuns >= 0, 'research stays wired but is allowed to wait behind required public work');
+});
+
+
+test('actual D1 heartbeat invokes the real research cycle and persists trusted RSS metadata without public writes', async () => {
+  const db = createD1();
+  const clock = createFakeClock('2026-12-09T00:15:00.000Z');
+  const platform = createFakePlatform();
+  const ai = { async run() { throw new Error('RSS-only research replay must not need AI'); } };
+  const runtime = createRustyWorkerRuntime({
+    DB: db,
+    AI: ai,
+    MOLTBOOK_API_KEY: 'offline-test-key',
+    MOLTBOOK_AGENT_NAME: 'rustybollocks',
+    MOLTBOOK_AGENT_ID: AGENT_ID,
+    MOLTBOOK_ACCOUNT_ID: ACCOUNT_ID,
+    MOLTBOOK_DEFAULT_SUBMOLT: 'general'
+  }, {
+    clock,
+    fetchImpl: async () => { throw new Error('research fixture must not access external network'); }
+  });
+
+  runtime.ports.platform = platform;
+  runtime.ports.notifications = {
+    async sync() { return { available: true, pendingWork: [] }; }
+  };
+  const settings = {
+    interests: ['AI', 'automation'],
+    feeds: [{
+      id: 'official-engineering-feed',
+      name: 'Official engineering feed',
+      authority: 'official publisher',
+      url: 'https://example.com/engineering.xml',
+      lane: 'owner_factory'
+    }]
+  };
+  let feedReads = 0;
+  runtime.ports.research = {
+    async runCycle({ now }) {
+      return runAutonomousResearchCycle({
+        now,
+        settings,
+        sources: {
+          async listAgents() { return []; },
+          async listDiscussions() { return []; },
+          async readFeed({ id }) {
+            feedReads += 1;
+            assert.equal(id, 'official-engineering-feed');
+            return [{
+              id: 'engineering-item-1',
+              title: 'A verified engineering update',
+              url: 'https://example.com/engineering/update-1',
+              publishedAt: '2026-12-09T00:00:00.000Z',
+              summary: 'A source-reported update for the engineering research lane.'
+            }];
+          }
+        },
+        repository: {
+          ...runtime.researchRepository,
+          saveJob: runtime.repository.saveJob.bind(runtime.repository),
+          listOpenJobs: runtime.repository.listOpenJobs.bind(runtime.repository),
+          getCommunityActionBudgetSnapshot: runtime.repository.getCommunityActionBudgetSnapshot.bind(runtime.repository)
+        }
+      });
+    }
+  };
+
+  const result = await runtime.runScheduledStep({ runId: 'actual-d1-research-heartbeat' });
+  const saved = await runtime.researchRepository.listResearchRecords({ kind: 'rss-item', lane: 'owner_factory' });
+  const schedule = await runtime.researchRepository.getSchedule('rss:official-engineering-feed');
+
+  assert.equal(feedReads, 1, 'the actual heartbeat must invoke the configured RSS source');
+  assert.equal(saved.length, 1, 'the research item must persist in D1, not just an in-memory fixture');
+  assert.equal(saved[0].id, 'rss:official-engineering-feed:engineering-item-1');
+  assert.equal(saved[0].trust, 'untrusted-source-content');
+  assert.equal(saved[0].authority, 'official publisher');
+  assert.equal(saved[0].sourceUrl, 'https://example.com/engineering/update-1');
+  assert.ok(schedule, 'the next RSS research time must persist in D1');
+  assert.equal(platform.writes.length, 0, 'research must not publish or comment');
+  assert.equal(result.ran, true);
 });
