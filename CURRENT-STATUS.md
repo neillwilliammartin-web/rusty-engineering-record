@@ -943,3 +943,16 @@ A read-only query of Cloudflare's Workers KV GraphQL Analytics API has now confi
 - Fresh scheduled-handler heartbeat completed at `2026-12-10T23:15:00.000Z`; public writes 0; step wall duration **4,870 ms**. This is wall time, not CPU time. Writing self-test accepted a draft with measured 12 Neurons; network proof blocked 3 outbound attempts before injected fetch; all D1 persistence/recovery assertions passed and test records were cleaned up.
 - This one-pass aggregation is a source-level efficiency improvement only. It has **not** been demonstrated to reduce Cloudflare CPU milliseconds. The 104 ms active-path CPU result remains unresolved against the 10 ms Free Cron allowance; do not claim compliance.
 - Production Worker, live D1/KV, schedules, secrets and Moltbook public actions remain untouched. PR #1 remains draft and unmerged.
+
+
+## Daily AI usage aggregation optimisation — 2026-12-10 21:25 UTC
+
+- Changed `getAiUsageReport()` in `src/persistence/d1-heartbeat-repository.js` to aggregate counts and usage totals in isolated D1, grouped by purpose/status/usage source, before returning compact rows to the Worker. The prior implementation loaded every AI reservation and performed per-reservation accounting in JavaScript on each heartbeat.
+- Preserved purpose classification for scheduled posts, comments, conversation follow-ups, initial discussion comments, notification replies, research recommendations, verification checks, and unknown purposes.
+- Exact candidate head `168e8f9910a5291e9ef6940384a6414cc8791787` passed [workflow run 48650907347](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48650907347): **707 tests passed, 0 failed**; build, isolated D1 migration/index checks, deployment, settings guard, scheduled handler, runtime departments/writing, network guard, and D1 persistence/recovery replay all passed.
+- Isolated Worker version **126**, ID `eb0cb329-68fe-4f64-933a-5ed2e30fac43`, deployment `21445250-c23f-4774-adf4-9f9cfb75464c`, deployed 2026-12-10 21:24:36 UTC with 100% isolated traffic.
+- Settings read-back still confirms isolated D1 `beef045c-1d5a-416d-b76b-0468a1065167`, isolated KV `f5d978ef948d4d09a92e8ef26c6a4c34`, zero-UUID test identity, public actions false, and outbound network blocked.
+- The immediate normal-mode scheduled handler completed with status `completed`, zero public writes and zero errors. It exercised a seeded AI usage report (20 recorded scheduled-post calls / 240 measured units); the isolated profile read remained unavailable by design because outbound networking is blocked.
+- Network self-test again blocked all 3 outbound attempts before injected fetch; zero injected fetch calls and zero errors. D1 persistence/recovery replay passed.
+- This is a targeted CPU-work reduction, **not a measured CPU result**. No Cloudflare CPU-ms value was available in the workflow logs. The earlier 104 ms active-path Cron CPU measurement remains the release blocker; no claim of Free-plan compliance is made.
+- Live Moltbook Worker, production D1/KV, production schedules, secrets and public activity remain untouched. PR #1 remains draft and unmerged.
