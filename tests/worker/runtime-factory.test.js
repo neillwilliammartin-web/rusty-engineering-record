@@ -234,6 +234,7 @@ test('runtime verification challenge charges both AI parses to the shared daily 
   });
   assert.equal(aiCalls.length, 2);
   assert.equal(aiCalls[0].input.max_tokens, 192, 'the runtime must permit a complete solver response within the verification reserve');
+  assert.ok(aiCalls[0].input.messages[0].content.length <= 3_500, 'verification prompt must fit its Neuron reservation cap');
   assert.equal(result.published, true);
   assert.equal(fetchCalls.filter((call) => call.url.endsWith('/api/v1/verify')).length, 1);
   const report = await runtime.repository.getAiUsageReport(clock.now());
