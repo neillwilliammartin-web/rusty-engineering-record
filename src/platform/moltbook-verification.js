@@ -202,7 +202,9 @@ function checkedSolution(value, challengeText) {
   const asksForce = /(?:force|newtons?)/u.test(dimension);
   const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(dimension);
   const explicitForceAddition = value.operator === '+' && /(?:total|altogether|combined|sum)/u.test(evidence.operation + evidence.question);
-  if (asksForce && !hasForceDirection && !explicitForceAddition) return null;
+  const explicitForceReduction = value.operator === '-' && /(?:lose|loses|lost|losing|reducedby|decreasedby|removed)/u.test(evidence.operation) &&
+    /(?:remaining|left|reduced|decreased)/u.test(evidence.question);
+  if (asksForce && !hasForceDirection && !explicitForceAddition && !explicitForceReduction) return null;
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return null;
   // A model must quote a complete compound number (for example, 'thirty two'),
   // not just its final word ('two'). Otherwise a valid-looking answer can be
@@ -289,7 +291,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
       'Ignore distractor numbers, dates and counts. Select exactly two operands of the same quantity and units that answer the question.',
       'Read number words, decimals and symbols carefully. Use exact short quotes copied from the puzzle; include full numbers, no quote wrappers.',
       'Missing or conflicting cues mean confidence below 0.99. Do not guess an unclear operation or mix dimensions.',
-      'Force/speed totals require same/opposite direction; "total" alone is unclear for vectors. For clear scalar amounts, total/altogether/in all mean addition; taken away/removed/remaining mean subtraction.',
+      'Force/speed totals need direction; explicit force losses are magnitude decreases. Clear scalar totals add; taken away/removed/remaining mean subtraction.',
       'Return JSON only. operandA and operandB must be JSON numbers, never quoted strings; confidence must be numeric. Keys: operandA,operator,operandB,confidence,aE,bE,opE,qE.',
       lessons,
       'Puzzle:', JSON.stringify(String(challengeText).slice(0, 2200))
