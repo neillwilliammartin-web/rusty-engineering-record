@@ -401,11 +401,26 @@ test('00:45 live total-force challenge accepts explicit total wording in the que
     opE: '+',
     qE: 'wH-aT/ iS <tOtAl> fOrCe?'
   };
+  const malformedFirstPass = `{
+  "operandA": 23,
+  "operator": "+",
+  "operandB": 5,
+  "confidence": 0.99,
+  "aE": "\\\"tW/eN tY} tHrEe- nOoOtOnS\\\"",
+  "bE": "\\\"fIvE] nOoOtOnS\\\"",
+  "opE": "\\\"+\\\"",
+  "qE": "\\\"wH-aT`;
+  let solverPass = 0;
+  const solver = createWorkersAiChallengeSolver({
+    async run() {
+      return { response: solverPass++ === 0 ? malformedFirstPass : JSON.stringify(solution) };
+    }
+  });
   let submissions = 0;
   const handler = createMoltbookVerificationHandler({
     apiKey: 'k',
     clock: () => Date.parse('2026-12-10T00:50:00Z'),
-    solveChallenge: async () => solution,
+    solveChallenge: solver,
     fetchImpl: async () => {
       submissions += 1;
       return response({ success: true, content_type: 'comment', content_id: 'live-total-force-test' });
@@ -437,19 +452,19 @@ test('loss wording is recognised as subtraction in a scalar speed challenge', as
 });
 
 test('explicit force-loss wording is treated as a magnitude decrease, not vector addition', async () => {
-  const challenge = 'A lobster claw exerts twenty five newtons and loses seven newtons after a fight. What is the remaining force?';
+  const challenge = "A] LoO bS tErR ExErT s^ TwEnTy FiVe] NoOtOnS| WiTh/ OnE ClAw~ AnD LoSeS{ SeVeN< NoO toNs> AfTeR- A FiGhT, Um WhAt'S\\\\ ThE ReMaI nInG FoRcE?";
   const solution = {
     operandA: 25, operator: '-', operandB: 7, confidence: 1,
-    aE: 'twenty five newtons',
-    bE: 'seven newtons',
-    opE: 'loses',
-    qE: 'remaining force'
+    aE: 'TwEnTy FiVe',
+    bE: 'SeVeN',
+    opE: 'LoSeS',
+    qE: "WhAt'S\\\\ ThE ReMaI nInG FoRcE?"
   };
   let submissions = 0;
   const handler = createMoltbookVerificationHandler({
     apiKey: 'k',
     clock: () => Date.parse('2026-12-10T00:50:00Z'),
-    solveChallenge: async () => solution,
+    solveChallenge: async (_text, { pass }) => ({ ...solution, opE: pass === 1 ? 'LoSeS' : '-' }),
     fetchImpl: async () => {
       submissions += 1;
       return response({ success: true });
