@@ -75,7 +75,7 @@ test('RVF-005: a real multiplication symbol separates adjacent operands and is s
   let saved = null;
   const solution = {
     operandA: 19, operator: '*', operandB: 7, confidence: 1,
-    aE: 'nineteen facts look, so the scientist asks: nineteen', bE: 'seven', opE: '*', qE: 'what is the product'
+    aE: 'nineteen facts lOo0k, so the scientist asks: nineteen', bE: 'seven', opE: '*', qE: 'what is the product'
   };
   const handler = createMoltbookVerificationHandler({
     apiKey: 'offline-test-only',
@@ -177,7 +177,7 @@ test('RVF-012: an explicit speed increase inherits the one unambiguous speed uni
     success: true,
     data: { verification: { ...baseVerification, challenge_text: record.challengeText } }
   });
-  assert.equal(result.status, 'verified');
+  assert.equal(result.status, 'verified', JSON.stringify(result));
   assert.equal(submitted.answer, '5.70');
 });
 
