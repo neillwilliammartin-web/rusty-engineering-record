@@ -419,7 +419,7 @@ test('actual production scheduled handler replays posts, community comments and 
   assert.equal(usage.calls, 22, 'two other-Worker reservations plus 20 Rusty AI calls');
   assert.equal(usage.measured, 2_740);
   assert.ok(aiBudget.used <= aiBudget.dailyLimit);
-  assert.ok(researchRuns >= 0, 'research stays wired but is allowed to wait behind required public work');
+  assert.ok(researchRuns > 0, 'the real research lane must run once required public work clears during the 24-hour replay');
 });
 
 
