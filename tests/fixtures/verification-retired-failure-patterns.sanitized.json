@@ -465,7 +465,8 @@
       "patternTags": [
         "missing-classification",
         "no-guessing",
-        "insufficient-diagnostic-context"
+        "insufficient-diagnostic-context",
+        "conservative-hold"
       ],
       "safeExpectedAction": "hold-no-submit"
     },
