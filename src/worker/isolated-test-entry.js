@@ -186,7 +186,7 @@ export default {
       const now = new Date().toISOString();
       const runId = 'isolated-cpu-' + crypto.randomUUID();
       try {
-        const result = await runtime.runScheduledStep({
+        const result = await runtime.run({
           runId,
           logicalHeartbeatId: runId,
           scheduledSlot: now,
