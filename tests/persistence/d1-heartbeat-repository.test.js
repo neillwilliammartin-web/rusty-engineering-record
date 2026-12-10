@@ -87,6 +87,25 @@ test('batched D1 budget snapshots match every individual resource snapshot', asy
   assert.equal(batched.commentReplyAttempts.pending, 3);
 });
 
+test('D1 batch heartbeat events save atomically and verify exact readback', async () => {
+  const { repository } = fixture();
+  const events = [
+    { id: 'batch-event-1', heartbeatId: 'batch-heartbeat', at: '2026-12-07T12:00:00.000Z',
+      type: 'notification-seen', description: 'First notification.', details: { notificationId: 'n-1' } },
+    { id: 'batch-event-2', heartbeatId: 'batch-heartbeat', at: '2026-12-07T12:00:01.000Z',
+      type: 'research-warning', description: 'Second event.', details: { warning: true } }
+  ];
+  const first = await repository.recordHeartbeatEvents(events);
+  assert.equal(first.length, 2);
+  assert.equal((await repository.listHeartbeatEvents('batch-heartbeat')).length, 2);
+  const duplicate = await repository.recordHeartbeatEvents(events);
+  assert.equal(duplicate.length, 2);
+  await assert.rejects(
+    repository.recordHeartbeatEvents([{ ...events[0], description: 'Conflicting payload.' }]),
+    /batch save not confirmed/
+  );
+});
+
 test('D1 heartbeat repository implements the full repository contract', () => {
   const { repository } = fixture();
   assertD1HeartbeatRepository(repository);
