@@ -116,13 +116,29 @@ function parseGroundedOperandEvidence(value, expected, source) {
   const parsed = parseLeadingNumberEvidence(value);
   if (parsed === null) return null;
   if (parsed === expected) {
-    const isTruncatedCompound = Object.entries(TENS_NUMBER_WORDS).some(([word, tens]) =>
+    const missingTens = Object.entries(TENS_NUMBER_WORDS).some(([word, tens]) =>
       source.includes(normalizeEvidence(word + value)) && expected !== tens + parsed);
-    return isTruncatedCompound ? null : parsed;
+    const missingUnits = Object.entries(TENS_NUMBER_WORDS).some(([tensWord, tens]) =>
+      tens === parsed && Object.entries(SMALL_NUMBER_WORDS).some(([unitWord, unit]) =>
+        unit > 0 && unit < 10 &&
+        source.includes(normalizeEvidence(value + unitWord)) &&
+        expected !== tens + unit
+      )
+    );
+    return missingTens || missingUnits ? null : parsed;
   }
   if (parsed >= 0 && parsed < 10) {
     const groundedCompounds = Object.entries(TENS_NUMBER_WORDS).filter(([word, tens]) =>
       tens + parsed === expected && source.includes(normalizeEvidence(word + value)));
+    if (groundedCompounds.length === 1) return expected;
+  }
+  if (parsed >= 20 && parsed % 10 === 0) {
+    const groundedCompounds = Object.entries(TENS_NUMBER_WORDS).filter(([word, tens]) =>
+      tens === parsed && Object.entries(SMALL_NUMBER_WORDS).some(([unitWord, unit]) =>
+        unit > 0 && unit < 10 && tens + unit === expected &&
+        source.includes(normalizeEvidence(value + unitWord))
+      )
+    );
     if (groundedCompounds.length === 1) return expected;
   }
   return null;
@@ -414,12 +430,10 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const dimension = source;
   const asksForce = /(?:force|newtons?)/u.test(dimension);
   const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(dimension);
-  const explicitForceAddition = value.operator === '+' &&
-    (/(?:totalforce|combinedforce|sumofforces)/u.test(source) || /(?:total|altogether|combined|sum)/u.test(evidence.operation + evidence.question));
   const explicitForceReduction = value.operator === '-' &&
     /(?:lose|loses|lost|losing|reducedby|decreasedby|removed)/u.test(evidence.operation + source) &&
     /(?:remaining|left|reduced|decreased)/u.test(evidence.question + source);
-  if (asksForce && !hasForceDirection && !explicitForceAddition && !explicitForceReduction) return fail('force-direction-ambiguous');
+  if (asksForce && !hasForceDirection && !explicitForceReduction) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
   // If the model quotes only the final word of a compound number, recover the
   // missing tens word only when it is immediately adjacent in the actual puzzle
