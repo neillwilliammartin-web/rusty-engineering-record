@@ -250,7 +250,7 @@ export function createRustyWorkerRuntime(env, {
       maxInspiration: 3,
       maxResearch: 2,
       maxVocabulary: 4,
-      maxIdeaPromptPool: 6
+      maxIdeaPromptPool: 1
     });
     const creativeContextForWriting = {
       ...creativeContext,
