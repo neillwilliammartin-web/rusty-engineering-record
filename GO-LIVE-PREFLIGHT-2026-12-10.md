@@ -41,3 +41,10 @@
 - No live Moltbook post, comment, follow, vote, subscription or notification reply was performed.
 - No new D1 database was created; no existing D1 database was deleted or overwritten.
 - HQ remains untouched.
+
+
+## Recheck — 2026-12-10 21:44 UTC
+- Current docs branch head: `322329b022b8bbf8c630f60f46c3bdd84656c32a`. Its diff from tested runtime/source head `8ac801306430de4e87a96056b3fbde58bfb546d0` contains documentation only; no runtime files changed.
+- Exact branch CI run `48654424249` completed successfully. The isolated deployment workflow `48651420000` also completed successfully on the tested source commit.
+- Fresh production D1 export completed at bookmark `00000103-00000000-0000513d-fab6c4d4cfe4a8836960c4119229896f`, SQL size reported by the fetch service as 1,945,659 characters. The signed download was readable only partially: the fetch service truncated extracted text at 1,000,000 characters. Cloudflare's R2 API returned 403 because R2 is not enabled on this account, and Cloudflare execute cannot fetch the external R2 host. No complete local backup, checksum, or restore was produced. The backup/restore gate remains **NOT PASSED**.
+- Do not try to restore the truncated SQL. No live database, Worker, schedule, binding, secret or traffic changes were made. PR #1 remains draft and unmerged.
