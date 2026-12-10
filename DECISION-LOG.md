@@ -207,3 +207,23 @@ The isolated version 86 Cron invocation at 11:15:08 UTC recorded 19 ms CPU and a
 **Status**
 
 Open. The 19 ms invocation is explained at the trace level but its CPU cause is not yet isolated.
+
+
+---
+
+## Decision 009 — Reconcile GitHub source with deployed Worker bundles (2026-12-10)
+
+**Finding**
+
+The offline GitHub branch `rusty-source-clean-review` (commit `cd8fec14a7c9a59cfc27df2cad9ca9a98fcb2a7e`) has `OFFICIAL_CRON = '*/15 * * * *'`, while both deployed live and isolated bundles contain `OFFICIAL_CRON = '15,45 * * * *'`. The source branch and deployed bundles do share `maxStepsPerCron = 2` and the runtime factory's `maxPosts: 1` notification override.
+
+**Decision**
+
+1. Treat the offline source branch as a candidate source snapshot, not yet as an exact reproducible source for the deployed Workers.
+2. Reconcile the Cron expression and all other source/bundle differences before a future build or deployment.
+3. Do not infer that isolated has a different scheduler CPU profile solely because it has diagnostic endpoints; the inspected scheduler/runtime core bounds match.
+4. Keep live Rusty unchanged until the source/build provenance and CPU gate are resolved.
+
+**Status**
+
+Open source-provenance blocker. No source code or Worker deployment was changed by this inspection.
