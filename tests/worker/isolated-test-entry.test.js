@@ -29,3 +29,31 @@ test('isolated network proof endpoint exercises profile, notification and resear
   const rateLimited = await isolatedWorker.fetch(new Request(url), env);
   assert.equal(rateLimited.status, 429);
 });
+
+
+test('isolated scheduled runtime uses an empty offline inbox and never reaches external fetch', async () => {
+  const env = {
+    DB: createD1(),
+    TEST_KV: { async get() { return null; } },
+    RUSTY_ISOLATED_NO_NETWORK: 'true'
+  };
+  await isolatedWorker.scheduled({
+    cron: '15,45 * * * *',
+    scheduledTime: Date.now()
+  }, env);
+
+  const state = await env.DB.prepare(
+    "SELECT payload_json FROM rusty_runtime_records WHERE record_type='operation_mode' AND record_id='singleton'"
+  ).first();
+  const heartbeat = await env.DB.prepare(
+    "SELECT payload_json FROM rusty_runtime_records WHERE record_type='heartbeat_state' AND record_id='singleton'"
+  ).first();
+  const operation = JSON.parse(state.payload_json);
+  const heartbeatState = JSON.parse(heartbeat.payload_json);
+
+  assert.equal(operation.mode, 'normal');
+  assert.equal(operation.lastLogicalHeartbeat.status, 'completed');
+  assert.equal(operation.lastLogicalHeartbeat.reason, null);
+  assert.equal(heartbeatState.lastRun.status, 'completed');
+  assert.doesNotMatch(JSON.stringify(heartbeatState), /notification-inbox-unavailable/u);
+});
