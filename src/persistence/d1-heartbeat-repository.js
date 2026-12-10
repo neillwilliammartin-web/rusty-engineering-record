@@ -612,6 +612,38 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       return {id:row.id,bucket:row.bucket,chain:JSON.parse(row.chain_json),estimate:row.estimate,
         actual,jobId:row.job_id,dayUtc:row.day_utc,status:'settled',usageSource};
     },
+    async getBudgetSnapshots(at) {
+      const timestamp = iso(at ?? now(), 'now');
+      const day = timestamp.slice(0, 10);
+      const rowsForDay = await all(`SELECT json_each.value AS bucket,status,
+        SUM(CASE WHEN status='settled' THEN actual
+          WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END) AS amount
+        FROM rusty_usage_reservations,json_each(chain_json)
+        WHERE day_utc=? GROUP BY json_each.value,status`, day);
+      const snapshots = {};
+      for (const [bucket, limit] of Object.entries(limits)) {
+        const totals = { used: 0, pending: 0, uncertain: 0 };
+        for (const row of rowsForDay) {
+          if (row.bucket !== bucket) continue;
+          if (row.status === 'settled') totals.used += Number(row.amount ?? 0);
+          if (row.status === 'pending') totals.pending += Number(row.amount ?? 0);
+          if (row.status === 'unknown') totals.uncertain += Number(row.amount ?? 0);
+        }
+        const committed = totals.used + totals.pending + totals.uncertain;
+        const remaining = limit.workingLimit === null ? null : Math.max(0, limit.workingLimit - committed);
+        const base = { bucket, dayUtc: day, ...totals, committed, dailyLimit: limit.dailyLimit,
+          workingLimit: limit.workingLimit, remaining };
+        if (limit.workingLimit !== null && committed >= limit.workingLimit) {
+          snapshots[bucket] = { ...base, status: 'exhausted', reason: 'working-limit-reached' };
+        } else if (limit.workingLimit !== null && committed > 0 && remaining <= limit.warningThreshold) {
+          snapshots[bucket] = { ...base, status: 'warning', reason: 'low-remaining-balance' };
+        } else {
+          snapshots[bucket] = { ...base, status: 'available', reason: null };
+        }
+      }
+      return snapshots;
+    },
+
     async getBudgetSnapshot(bucketName,at) {
       const bucket=text(bucketName,'bucket');
       if(!Object.hasOwn(limits,bucket)) throw new TypeError(`unknown resource bucket: ${bucket}`);
