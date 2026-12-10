@@ -368,3 +368,19 @@ test('private recommendations reject fragments and incomplete labels', async () 
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'recommendation-incomplete');
 });
+
+
+test('general comment rejection returns structured QA diagnostics for the repair loop', async () => {
+  const repo = repository();
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { return { response: 'That is unfinished', usage: { neurons: 8 } }; } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'comment', purpose: 'initial-discussion-comment', subject: 'A real thread' });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'comment-incomplete-or-unpunctuated');
+  assert.deepEqual(result.draftDiagnostics.reasons, [
+    'too-few-words', 'missing-terminal-punctuation', 'not-one-sentence'
+  ]);
+  assert.equal(Object.hasOwn(result.draftDiagnostics, 'text'), false);
+});
