@@ -473,3 +473,14 @@ The live-v58 archive is the current production baseline evidence. The isolated-v
 ### Archive inventory correction (2026-12-10)
 
 The two previously pending deployed modules `src/content/idea-bank.js` and `src/content/moltbook-comment-draft.js` were recovered successfully after retrying with smaller extraction chunks. The isolated v86 GitHub evidence archive is now **40 of 53 modules**, not 38. The README on `rusty-source-clean-review` has been corrected. The 13 remaining module sections still include several large runtime and content files, so this remains a partial archive, not a deployable build.
+
+
+## Live v58 deployed-module recovery complete (2026-12-10, 13:30 UTC)
+
+**The complete 53-module section set from live production Worker v58 is now archived in GitHub.** The production Worker is `rusty-balls-v1-staging-readonly`, version `baf7a935-f8ac-4ea4-a3ee-2a02e8459b1d`. All 53 module sections were extracted from Cloudflare's read-only content endpoint and saved under `recovered/live-v58/` on branch `rusty-source-clean-review`. Total extracted module text: 719,931 characters.
+
+Manifest: `recovered/live-v58/MODULE-MANIFEST.json`; overview: `recovered/live-v58/README.md`. The archive was then re-fetched file-by-file from GitHub in three batches: **53/53 files passed length and FNV-1a checksum checks; zero mismatches**. This preserves every module section from the deployed bundle. The archive remains bundler-transformed output, not original source files, complete deployment payload, or a reproducible build. Do not deploy archive files directly.
+
+This is the production baseline recovery milestone. The remaining engineering work is semantic reconciliation of these 53 deployed modules against the GitHub candidate source, restoring missing changes and preserving intentional improvements, then validating with GitHub Actions. The isolated v86 archive remains separate and currently contains 14/53 modules; no need to confuse its fixture-only wrapper with live production entrypoint.
+
+No Cloudflare Worker, Cron schedule, live D1, KV, secret, or public-action setting was modified. Live operation mode remains `off` until its existing expiry at 00:00 UTC on 11 December; next official slot remains 00:15 UTC.
