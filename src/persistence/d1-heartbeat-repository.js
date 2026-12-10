@@ -257,20 +257,28 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
          ORDER BY created_at ASC,id ASC`
       );
       const communityReservations=await all(
-        `SELECT idempotency_key,day_utc,bucket,action_type,status,created_at,updated_at
-         FROM rusty_community_action_reservations WHERE status IN ('pending','uncertain')
-         ORDER BY created_at ASC,idempotency_key ASC`
+        `SELECT r.idempotency_key,r.day_utc,r.bucket,r.action_type,r.status,r.created_at,r.updated_at,
+                j.payload_json AS owner_payload_json
+         FROM rusty_community_action_reservations r
+         LEFT JOIN rusty_runtime_records j
+           ON j.record_type='job'
+          AND substr(r.idempotency_key,1,
+                length(json_extract(j.payload_json,'$.idempotencyKey'))+11)
+              = json_extract(j.payload_json,'$.idempotencyKey') || ':community:'
+         WHERE r.status IN ('pending','uncertain')
+         ORDER BY r.created_at ASC,r.idempotency_key ASC`
       );
       const unresolvedActions=actions.filter((item)=>
         !item.resolution || !['visible','not-visible'].includes(item.resolution.state)
       );
-      const allJobs=(await all(
-        `SELECT payload_json FROM rusty_runtime_records WHERE record_type='job'`
-      )).map(parse);
-      const orphanedCommunityReservations=communityReservations.filter((reservation)=>{
-        const owner=allJobs.find((job)=>reservation.idempotency_key.startsWith(job.idempotencyKey + ':community:'));
-        return !owner || !['held','completed','failed'].includes(owner.state);
-      });
+      const orphanedCommunityReservations=communityReservations
+        .filter((reservation)=>{
+          const owner=reservation.owner_payload_json
+            ? parse({payload_json:reservation.owner_payload_json})
+            : null;
+          return !owner || !['held','completed','failed'].includes(owner.state);
+        })
+        .map(({owner_payload_json,...reservation})=>reservation);
       return {
         status:'stale',runId:state.activeRun.runId,startedAt:state.activeRun.startedAt,
         leaseExpiresAt:expiresAt,inspectedAt:timestamp,runningJobs,actions,
