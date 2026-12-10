@@ -54,14 +54,17 @@ function job(id, kind = 'ordinary-comment', priority = 2) {
 }
 
 test('notification scan cursor survives repository recreation and advances atomically', async () => {
-  const { db, repository, limits, setNow } = fixture();
-  await repository.setNotificationScanCursor('post-1');
-  const recreated = createD1HeartbeatRepository(db, { limits, clock: () => '2026-12-07T12:05:00.000Z' });
+  const state = fixture();
+  await state.repository.setNotificationScanCursor('post-1');
+  const recreated = createD1HeartbeatRepository(state, {
+    limits: state.limits,
+    clock: () => '2026-12-07T12:05:00.000Z'
+  });
   assert.deepEqual(await recreated.getNotificationScanCursor(), {
     postId: 'post-1', updatedAt: '2026-12-07T12:00:00.000Z'
   });
   await recreated.setNotificationScanCursor('post-2');
-  assert.deepEqual(await repository.getNotificationScanCursor(), {
+  assert.deepEqual(await state.repository.getNotificationScanCursor(), {
     postId: 'post-2', updatedAt: '2026-12-07T12:05:00.000Z'
   });
 });
