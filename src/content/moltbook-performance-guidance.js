@@ -94,6 +94,11 @@ const DRAFT_FEEDBACK_LABELS = Object.freeze({
   'dangling-punctuation': 'the previous reply ended with unfinished punctuation',
   'not-one-sentence': 'the previous reply was not exactly one sentence',
   'incomplete-final-word': 'the previous reply ended with an unfinished connecting word',
+  'generic-ai-or-cliche-language': 'Remove generic AI or cliché wording and use a specific original observation.',
+  'possible-secret-or-credential': 'Remove any possible secret or credential completely; never reproduce it.',
+  'repeated-opening': 'Choose a different opening from the recent drafts.',
+  'too-similar-to-recent-material': 'Use a genuinely new point and different wording.',
+  'draft-length-out-of-range': 'Keep the reply within the correct length limits.',
 });
 
 function describePreviousDraftFeedback(value) {
