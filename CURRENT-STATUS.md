@@ -1071,3 +1071,12 @@ A read-only query of Cloudflare's Workers KV GraphQL Analytics API has now confi
 - Owner's production-switch approval is on record. Live Rusty remains version 58 at 100% traffic; isolated candidate remains isolated. No production Worker upload, migration, setting change, traffic shift or public Moltbook action has occurred.
 
 **Decision:** release remains blocked solely by the missing byte-complete retained backup and safe restore/migration rehearsal. Continue investigating a secure export retrieval path or an explicitly authorised scratch resource; do not bypass the data-safety gate.
+
+
+## Export workaround investigation — 2026-12-10 22:15 UTC
+
+- Found that Cloudflare D1 export supports filtering by table. A table-scoped export of `temp_stage89_worker_bundle` completed and its signed object was readable through the TinyFish fetch route. This confirms table-scoped exports are a viable way around the single-response 1 MB extraction cap, but it does not yet produce a retained backup artifact.
+- The full export remains 1,927,766 characters. TinyFish truncates it at 1,000,000 characters. Table-scoped exports can be retrieved individually, but the current connected fetch tool returns extracted text rather than a byte-preserving downloadable file.
+- Tried to create a dedicated EU scratch D1 named `rusty-release-restore-scratch-20261210`; Cloudflare rejected creation because the account is at its 10-database limit. No database was created or changed.
+- Tried direct download of the signed export object through the container and browser/web fetch routes; the connected runtime cannot resolve/access the R2 host. No complete backup file or checksum was produced.
+- This narrows the practical path to either (a) free one D1 slot only after the owner approves retiring a specifically identified test DB, while preserving its export first, or (b) use a connected authenticated browser/download path capable of saving the signed D1 export object byte-for-byte. Do not delete any existing database or route traffic until a retained production backup and restore target are in place.
