@@ -5241,6 +5241,17 @@ function assertRepositoryContract(repository) {
 }
 
 // src/persistence/d1-heartbeat-repository.js
+var RECOVERABLE_HELD_JOB_KINDS = Object.freeze(["follow-agent", "thread-participation"]);
+var RECOVERABLE_HELD_JOB_REASONS = Object.freeze([
+  "reused-reservation-readback-unavailable-or-not-authoritative",
+  "community-action-budget-transition-not-confirmed",
+  "community-action-outcome-save-not-confirmed",
+  "conversation-record-save-not-confirmed",
+  "community-action-recovery-could-not-be-confirmed",
+  "public-action-outcome-uncertain",
+  "public-readback-unavailable",
+  "public-readback-not-confirmed"
+]);
 function assertDatabase2(db) {
   if (!db || typeof db.prepare !== "function") throw new TypeError("Cloudflare D1 binding is required");
 }
@@ -5465,6 +5476,22 @@ function createD1HeartbeatRepository(db, { limits, clock = () => (/* @__PURE__ *
       const result = await all(`SELECT payload_json FROM rusty_runtime_records
         WHERE record_type='job' AND state='held'
         ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`, bounded);
+      return result.map(parse);
+    },
+    async listRecoverableHeldJobs(limit = 200) {
+      const bounded = positive(limit, "limit", 2e3);
+      const kindPlaceholders = RECOVERABLE_HELD_JOB_KINDS.map(() => "?").join(",");
+      const reasonPlaceholders = RECOVERABLE_HELD_JOB_REASONS.map(() => "?").join(",");
+      const result = await all(
+        `SELECT payload_json FROM rusty_runtime_records
+        WHERE record_type='job' AND state='held'
+        AND json_extract(payload_json,'$.kind') IN (${kindPlaceholders})
+        AND json_extract(payload_json,'$.reason') IN (${reasonPlaceholders})
+        ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`,
+        ...RECOVERABLE_HELD_JOB_KINDS,
+        ...RECOVERABLE_HELD_JOB_REASONS,
+        bounded
+      );
       return result.map(parse);
     },
     async getHeartbeatState() {
@@ -7449,19 +7476,11 @@ function createD1HeartbeatRuntime({
       }
       const initialJobs = await repository.listOpenJobs(maxJobs);
       if (typeof repository.listHeldJobs === "function") {
-        const recoverableReasons = /* @__PURE__ */ new Set([
-          "reused-reservation-readback-unavailable-or-not-authoritative",
-          "community-action-budget-transition-not-confirmed",
-          "community-action-outcome-save-not-confirmed",
-          "conversation-record-save-not-confirmed",
-          "community-action-recovery-could-not-be-confirmed",
-          "public-action-outcome-uncertain",
-          "public-readback-unavailable",
-          "public-readback-not-confirmed"
-        ]);
-        const held = await repository.listHeldJobs(maxJobs);
+        const recoverableKinds = new Set(RECOVERABLE_HELD_JOB_KINDS);
+        const recoverableReasons = new Set(RECOVERABLE_HELD_JOB_REASONS);
+        const held = typeof repository.listRecoverableHeldJobs === "function" ? await repository.listRecoverableHeldJobs(maxJobs) : await repository.listHeldJobs(maxJobs);
         for (const heldJob of held) {
-          if (!["follow-agent", "thread-participation"].includes(heldJob.kind) || !recoverableReasons.has(heldJob.reason)) continue;
+          if (!recoverableKinds.has(heldJob.kind) || !recoverableReasons.has(heldJob.reason)) continue;
           if (heldJob.nextAttemptAt && Date.parse(heldJob.nextAttemptAt) > Date.parse(now)) continue;
           const queued = transitionJob(heldJob, "queued", { reason: "retrying-readback-only-recovery" });
           if (await repository.updateJob(queued) !== true) throw new Error("held-community-recovery-requeue-not-confirmed");
