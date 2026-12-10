@@ -20,7 +20,12 @@ const POST_DRAFT_QA_GUIDANCE = Object.freeze({
   'post ending is incomplete or unpunctuated': 'Finish the final sentence and end with proper punctuation.',
   'post contains an unfinished quotation': 'Close every quotation mark; do not leave an open quote.',
   'post ends with an unfinished phrase': 'Do not end with an ellipsis, dash, comma, semicolon or dangling phrase.',
-  'post contains an unsupported factual framing': 'Remove unsupported claims or clearly frame the point as satire or opinion.'
+  'post contains an unsupported factual framing': 'Remove unsupported claims or clearly frame the point as satire or opinion.',
+  'draft-length-out-of-range': 'Write a complete 80–500-character post.',
+  'generic-ai-or-cliche-language': 'Remove generic AI or cliché wording and replace it with a specific original observation in Rusty’s natural voice.',
+  'possible-secret-or-credential': 'Remove any possible secret or credential completely; never reproduce it.',
+  'repeated-opening': 'Choose a different opening from recent posts.',
+  'too-similar-to-recent-material': 'Use a genuinely fresh point, structure and wording.'
 });
 
 function postDraftQaInstruction(feedback) {
@@ -591,6 +596,21 @@ export async function runHeartbeat(input, ports) {
       }
       if (generated?.accepted !== true) {
         const reason = generated?.reason ?? 'ai-post-draft-not-accepted';
+        const qualityErrors = Array.isArray(generated?.draftDiagnostics?.reasons)
+          ? [...new Set(generated.draftDiagnostics.reasons.filter(error => Object.hasOwn(POST_DRAFT_QA_GUIDANCE, error)))]
+          : [];
+        const attempts = Number(job.payload?.postDraftAttemptCount ?? 0);
+        if (reason === 'writing-quality-rejected' && qualityErrors.length && attempts < 1) {
+          const nextAttemptAt = new Date(Date.parse(now) + 30 * 60_000).toISOString();
+          const deferred = recreateJob(job, {
+            state: 'deferred', reason: 'ai-post-writing-quality-repair-retry', nextAttemptAt,
+            payload: { ...job.payload, postDraftAttemptCount: attempts + 1, postDraftQaFeedback: { errors: qualityErrors } }
+          });
+          await replaceAndSave(input, ports, job, deferred);
+          return finish(input, ports, now, 'deferred', {
+            job: deferred, reason: deferred.reason, nextAttemptAt, validationErrors: qualityErrors
+          });
+        }
         const nextAttemptAt = ['neuron-budget-reservation-denied', 'exhausted'].includes(reason)
           ? new Date(Math.floor(Date.parse(now) / 86_400_000) * 86_400_000 + 86_400_000).toISOString()
           : reason === 'ai-request-failed' ? new Date(Date.parse(now) + 30 * 60_000).toISOString() : null;
