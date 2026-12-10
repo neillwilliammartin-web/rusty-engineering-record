@@ -381,3 +381,14 @@ A fresh 24-hour Cloudflare Workers Observability query was checked against raw e
 Re-read the exact v86 scheduled trace at 11:15:07 UTC (trace ID c3eeffeafeb81b27c1516c91b5093de8). Cloudflare records 19 ms CPU, 1,527 ms wall time and eight spans: the scheduled root plus seven D1 spans (five SELECTs, one operation_mode UPDATE, one heartbeat_event INSERT). Individual D1 SQL durations were approximately 0.12–1.64 ms. These D1 spans do not account for the CPU total; the remaining cost is likely in JavaScript/runtime orchestration or uninstrumented work, but the exact source has not been identified.
 
 **Decision:** Do not label D1 as the root cause. Reproduce and compare a state-transition versus no-transition isolated run, with step-level instrumentation in an isolated-only source build after provenance recovery. No live or isolated configuration, D1 data, deployment or public action was changed by this inspection.
+
+
+---
+
+## Decision 018 — Live heartbeat confirms resource-specific verification exhaustion; offline workspace blocked (2026-12-10)
+
+Read-only live D1 inspection confirms the 03:45 UTC heartbeat stopped with `allowance-exhausted`. The `aiVerificationChecks` bucket used 662.77 against its 540 working limit while `aiNeurons` still had 5,706.37 remaining and notification replies had 1,373.13 remaining. This substantiates that a narrow verification bucket exhausted while other resources remained. The heartbeat did check 19 notifications, but confirmed zero public actions. No D1 writes occurred.
+
+Do not mislabel the current state as a manually configured off marker: the latest saved report says `allowance-exhausted`. The previously discussed scheduler fix remains offline and cannot currently be accessed. The original Vercel sandbox timed out; snapshot restore was blocked by a 402 Hobby snapshot-storage quota, and stopped-session file access returns 410. No snapshots or billing settings were changed. GitHub engineering-record is docs-only, not source code.
+
+**Decision:** Keep production unchanged. Do not edit/deploy until offline executable source is restored from snapshot or supplied via its actual repository. Once available, reproduce resource-specific verification exhaustion and prove unrelated scheduler work remains eligible, then run full suite and isolated runtime tests.
