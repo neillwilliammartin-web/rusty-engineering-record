@@ -368,8 +368,11 @@ export async function runHeartbeat(input, ports) {
       }
     }
     // Research can create new discussion/follow/recommendation jobs. Reload
-    // them now so observation mode can act on fresh discoveries immediately.
-    if (typeof ports.storage.listOpenJobs === 'function') {
+    // only when its summary confirms that it actually queued work.
+    const researchJobsCreated = (input.researchSummary?.initialCommentsQueued ?? 0) +
+      (input.researchSummary?.conversationRepliesQueued ?? 0) +
+      (input.researchSummary?.ownerResearchQueued ?? 0);
+    if (researchJobsCreated > 0 && typeof ports.storage.listOpenJobs === 'function') {
       const refreshed = await ports.storage.listOpenJobs(500);
       input.jobs.splice(0, input.jobs.length, ...refreshed);
       job = selectRunnableJob();
