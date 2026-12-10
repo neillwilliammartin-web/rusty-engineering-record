@@ -442,8 +442,12 @@ test('actual D1 heartbeat invokes the real research cycle and persists RSS prove
   });
 
   runtime.ports.platform = platform;
+  let notificationSyncCalls = 0;
   runtime.ports.notifications = {
-    async sync() { return { available: true, pendingWork: [] }; }
+    async sync() {
+      notificationSyncCalls += 1;
+      return { available: true, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: [] };
+    }
   };
   const settings = {
     interests: ['AI', 'automation'],
@@ -489,7 +493,10 @@ test('actual D1 heartbeat invokes the real research cycle and persists RSS prove
   const result = await runtime.runScheduledStep({ runId: 'actual-d1-research-heartbeat' });
   const saved = await runtime.researchRepository.listResearchRecords({ kind: 'rss-item', lane: 'owner_factory' });
   const schedule = await runtime.researchRepository.getSchedule('feeds');
+  const report = await runtime.getHeartbeatReport(result.logicalHeartbeatId);
 
+  assert.equal(notificationSyncCalls, 1, 'the actual D1 heartbeat must invoke the notification inbox adapter');
+  assert.ok(report.events.some(event => event.type === 'notification-inbox-checked'), 'notification sync result must persist in D1 heartbeat events');
   assert.equal(feedReads, 1, 'the actual heartbeat must invoke the configured RSS source');
   assert.equal(saved.length, 1, 'the research item must persist in D1, not just an in-memory fixture');
   assert.equal(saved[0].id, 'rss:official-engineering-feed:engineering-item-1');
