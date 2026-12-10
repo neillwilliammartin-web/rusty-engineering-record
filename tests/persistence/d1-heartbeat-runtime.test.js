@@ -1170,6 +1170,52 @@ test('runtime scheduled step connects the persisted :15/:45 controller to real h
 });
 
 
+test('scheduled continuation reuses profile and inbox checks without recording a false second inbox read', async () => {
+  const db = createD1();
+  const clock = createFakeClock('2026-12-10T02:00:00.000Z');
+  const platform = createFakePlatform();
+  platform.readbacks.push('continuation-comment-one', 'continuation-comment-two');
+  const originalProfileCheck = platform.checkPublicProfile.bind(platform);
+  let profileReads = 0;
+  platform.checkPublicProfile = async () => {
+    profileReads += 1;
+    return originalProfileCheck();
+  };
+  let inboxReads = 0;
+  const notifications = {
+    async sync() {
+      inboxReads += 1;
+      return {
+        available: true, notificationsSeen: 0, notificationIds: [], pendingWork: [],
+        unreadNotificationCount: 0, postsChecked: 0, commentsChecked: 0,
+        replyJobsCreated: 0, alreadyHandled: 0, warnings: []
+      };
+    }
+  };
+  const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform, notifications });
+  for (const id of ['continuation-comment-one', 'continuation-comment-two']) {
+    await runtime.repository.saveJob(createJob({
+      id, idempotencyKey: id, priority: 1, reason: 'continuation profile reuse test',
+      kind: 'ordinary-comment', sourceId: id, payload: { text: `A safe continuation reply for ${id}.` },
+      createdAt: clock.now(), scheduledAt: clock.now()
+    }));
+  }
+
+  const first = await runtime.runScheduledStep({ runId: 'continuation-worker-one' });
+  assert.equal(first.heartbeatStatus, 'processed');
+  assert.equal(first.heartbeatReport.status, 'in-progress');
+  clock.advanceBy(60_000);
+  const second = await runtime.runScheduledStep({ runId: 'continuation-worker-two' });
+  assert.equal(second.heartbeatStatus, 'processed');
+  assert.equal(second.heartbeatReport.status, 'completed');
+  assert.equal(profileReads, 1);
+  assert.equal(inboxReads, 1);
+
+  const report = await runtime.getHeartbeatReport(first.logicalHeartbeatId);
+  assert.equal(report.events.filter(event => event.type === 'profile-check-completed').length, 1);
+  assert.equal(report.events.filter(event => event.type === 'notification-inbox-checked').length, 1);
+});
+
 test('a deferred post with a future retry time is not reported as due work', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-08T23:55:00.000Z');
