@@ -168,7 +168,6 @@ async function validHqSession(request, env) {
     const pair = cookie.split(";").map(v=>v.trim()).find(v=>v.startsWith("rusty_hq_session="));
     if (!pair) return false;
     const token = pair.slice("rusty_hq_session=".length);
-    if (!match) return false;
     const parts = token.split(".");
     if (parts.length !== 2) return false;
     const valid = await crypto.subtle.verify("HMAC", await hqKey(env.HQ_SESSION_SECRET,["verify"]), fromB64Url(parts[1]), HQ_ENCODER.encode(parts[0]));
