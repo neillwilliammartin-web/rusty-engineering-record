@@ -13,7 +13,8 @@ function sqliteD1() {
     'migrations/0001_research_history.sql',
     'migrations/0002_community_action_budgets.sql',
     'migrations/0003_persistent_heartbeat_runtime.sql',
-    'migrations/0004_ai_usage_source.sql'
+    'migrations/0004_ai_usage_source.sql',
+    'migrations/0005_post_slot_day_index.sql'
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
   return {
     database,
@@ -263,6 +264,8 @@ test('post slots, notifications and acknowledgement survive restart', async () =
   const f = fixture();
   const slot = { key: 'slot-1', localDate: '2026-12-07', scheduledAtUtc: '2026-12-07T13:00:00.000Z', theme: 'technology' };
   await f.repository.upsertPostSlot(slot);
+  const nextDaySlot = { key: 'slot-2', localDate: '2026-12-08', scheduledAtUtc: '2026-12-08T13:00:00.000Z', theme: 'science' };
+  await f.repository.upsertPostSlot(nextDaySlot);
   await f.repository.saveNotification({ id: 'notification-1', receivedAt: '2026-12-07T11:30:00.000Z', content: 'reply to me' });
   assert.equal((await f.repository.listPendingNotifications(10)).length, 1);
   const reply = job('reply-job', 'notification-reply', 1);
@@ -274,6 +277,8 @@ test('post slots, notifications and acknowledgement survive restart', async () =
   assert.equal((await f.repository.listPendingNotifications(10)).length, 0);
   const reopened = createD1HeartbeatRepository(f, { limits: f.limits, clock: () => '2026-12-07T12:02:00.000Z' });
   assert.deepEqual(await reopened.listPostSlots('2026-12-07'), [slot]);
+  assert.deepEqual(await reopened.listPostSlots('2026-12-08'), [nextDaySlot]);
+  assert.deepEqual(await reopened.listPostSlots('2026-12-09'), []);
 });
 
 test('idea use and verified performance are persisted without accepting unverified results', async () => {
