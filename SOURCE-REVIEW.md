@@ -62,3 +62,21 @@ GitHub Actions run [48580185813](https://github.com/neillwilliammartin-web/rusty
 - The live Moltbook-connected Worker `rusty-balls-v1-staging-readonly` remains on version 58, ID `baf7a935-f8ac-4ea4-a3ee-2a02e8459b1d`, deployment `c884046d-9fa2-416b-84e5-aacf1f272f03` created at 09:47:58 UTC. It was not deployed or modified by this workflow.
 
 CPU telemetry query scoped to isolated version 87 returned zero events at 15:27 UTC. This is expected immediately after deployment; the Worker Cron is `15,45 * * * *`, so the next scheduled opportunity is 15:45 UTC. No CPU result or 10 ms pass is claimed yet. The 10 ms CPU gate, active workload/replay, real full-day AI usage, verification audit, writing-route coverage, and KV write-quota remediation remain open. This deployment is isolated validation only and is not approval to promote to live.
+
+
+## Post-deployment isolated endpoint checks — 2026-12-10
+
+After version 87 deployed, the isolated `/self-test` endpoint returned `ok=true`:
+- Runtime created and isolated D1 repository read succeeded.
+- Operation mode read as `paused` (pre-existing isolated D1 state).
+- TEST_KV read succeeded; probe key was absent.
+- Notifications and research ports were ready.
+- Writing department accepted a test draft and verified its fake-AI usage.
+- Public writes were disabled; community actions were unavailable; public submit was blocked.
+- Outbound fetch attempts: zero. No Moltbook or other external action occurred.
+
+The isolated `/d1-replay` endpoint returned `alreadyRunToday=true`; its once-per-day D1 replay marker already exists. It did not repeat the replay. This is not counted as a fresh D1 replay pass.
+
+Read-only inspection of the isolated D1 shows the operation-mode singleton remains `paused`, with reason `Heartbeat step failed: heartbeat event ID conflict`; the job inventory contains 30 held jobs and one queued job. This is historical isolated test state, not evidence that version 87 caused the pause. No D1 state was reset or changed during these checks.
+
+The first real scheduled invocation and its phase CPU telemetry are still pending. Do not treat the successful endpoint self-test as proof of active scheduled-workload CPU, full-day replay, or 10 ms compliance. Do not change the paused state without a separate isolated-state recovery plan and validation.
