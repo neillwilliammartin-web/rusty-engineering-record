@@ -931,3 +931,15 @@ A read-only query of Cloudflare's Workers KV GraphQL Analytics API has now confi
 - Account audit-log review did not identify the data-plane KV caller. GraphQL KV analytics reports namespace/date/action counts, not the Worker or API client that issued each write.
 
 **Conclusion:** the KV quota incident is real and account-wide, but the exact caller remains unattributed. Do not disable, delete or rewrite any namespace based only on correlation. Preserve the live Worker and data. The next safe attribution step is to match the missing historical namespace IDs to the transfer/test scripts or Cloudflare API activity around the affected dates, then retire only a confirmed writer.
+
+
+## Budget snapshot CPU-path simplification — 2026-12-10 21:23 UTC
+
+- Replaced the repeated bucket-by-row scan in `getBudgetSnapshots()` with a single pass that accumulates usage totals by bucket, followed by the existing per-bucket status calculation. This preserves the returned fields and limit semantics while reducing the aggregation from repeated scans to one pass over D1's grouped rows.
+- Extended the D1 repository test to verify parent-bucket and child-bucket totals remain correct after a reservation is settled.
+- Exact-head source CI [48650452254](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48650452254) passed on `be18a00fe74a98b55298c8b044e54199d5270647`: **707 tests passed, 0 failed**; production and isolated dry-runs passed.
+- Exact-head isolated validation/deployment [48650452359](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48650452359) passed every stage, including scheduled handler, department and writing self-test, outbound network proof, and isolated D1 persistence/recovery.
+- Isolated Worker version **125**, ID `04d37b90-a9f1-4b15-93a8-daea6dde792b`, deployment `f93d6463-662e-4752-bb26-b10eb159496c`, 100% traffic, deployed 2026-12-10 21:22:43 UTC. Isolation settings were verified again.
+- Fresh scheduled-handler heartbeat completed at `2026-12-10T23:15:00.000Z`; public writes 0; step wall duration **4,870 ms**. This is wall time, not CPU time. Writing self-test accepted a draft with measured 12 Neurons; network proof blocked 3 outbound attempts before injected fetch; all D1 persistence/recovery assertions passed and test records were cleaned up.
+- This one-pass aggregation is a source-level efficiency improvement only. It has **not** been demonstrated to reduce Cloudflare CPU milliseconds. The 104 ms active-path CPU result remains unresolved against the 10 ms Free Cron allowance; do not claim compliance.
+- Production Worker, live D1/KV, schedules, secrets and Moltbook public actions remain untouched. PR #1 remains draft and unmerged.
