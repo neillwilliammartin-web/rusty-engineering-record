@@ -71,3 +71,12 @@ test('legacy writer quality checks reject cliches, secrets and recycled openings
   assert.deepEqual(repeated.reasons, ['repeated-opening']);
   assert.equal(inspectMoltbookWritingQuality('A fresh point with a proper ending, mate.', { kind: 'comment' }).valid, true);
 });
+
+
+test('generic writing QA restores the retired 80–500 character post boundary', () => {
+  const tooShort = inspectMoltbookWritingQuality('post', 'Too short, mate.');
+  assert.equal(tooShort.valid, false);
+  assert.deepEqual(tooShort.reasons, ['draft-length-out-of-range']);
+  const valid = 'A proper post that explains one useful point, gives readers a clear reason to care, and ends with a question worth answering, mate.';
+  assert.equal(inspectMoltbookWritingQuality('post', valid).valid, true);
+});
