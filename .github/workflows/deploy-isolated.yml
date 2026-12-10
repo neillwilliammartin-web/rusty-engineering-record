@@ -113,6 +113,8 @@ jobs:
             .eventType == "fetch-triggered-scheduled-handler" and
             .publicWritesEnabled == false and
             .outboundNetwork == "blocked" and
+            .result.ran == true and
+            .result.heartbeatStatus == "completed" and
             (.logs | length) == 1 and
             (.logs[0].phaseTimings | any(.phase == "scheduled-step-0"))
           ' <<< "$response" >/dev/null
