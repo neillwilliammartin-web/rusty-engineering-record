@@ -43,10 +43,10 @@ test('live V1 release keeps free Cloudflare monitoring enabled on every future d
   });
 });
 
-test('live V1 release uses the official fifteen-minute schedule and ends observation mode', () => {
+test('live V1 release uses the approved 15-and-45-minute schedule and ends observation mode', () => {
   assert.equal(liveConfig.name, 'rusty-balls-v1-staging-readonly');
   assert.equal(liveConfig.main, 'src/worker/index.js');
-  assert.deepEqual(liveConfig.triggers.crons, ['*/15 * * * *']);
+  assert.deepEqual(liveConfig.triggers.crons, ['15,45 * * * *']);
   assert.equal(liveConfig.vars.RUSTY_LIVE_TEST_MODE, 'false');
   assert.equal(liveConfig.vars.RUSTY_PUBLIC_ACTIONS_ENABLED, 'true');
   assert.equal(liveConfig.vars.MOLTBOOK_AGENT_NAME, 'rustybollocks');
