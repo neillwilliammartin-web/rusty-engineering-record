@@ -40,6 +40,7 @@ test('disabled community action is a no-send and does not count as a public writ
       submitCalls += 1;
       const error = new Error('public actions are disabled');
       error.code = 'PUBLIC_ACTIONS_DISABLED';
+      error.notSent = true;
       throw error;
     },
     async readback() {
