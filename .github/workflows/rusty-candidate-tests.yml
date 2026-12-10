@@ -28,7 +28,7 @@ jobs:
       - name: Bundle isolated Worker candidate
         run: |
           mkdir -p artifacts
-          npx --yes esbuild@0.25.0 src/worker/isolated-test-entry.js --bundle --format=esm --platform=browser --target=es2022 --outfile=artifacts/isolated-worker.js
+          npx --yes esbuild@0.25.0 src/worker/isolated-test-entry.js --bundle --format=esm --platform=browser --external:node:crypto --target=es2022 --outfile=artifacts/isolated-worker.js
       - name: Preserve exact tested isolated bundle
         run: |
           git config user.name "github-actions[bot]"
