@@ -5686,6 +5686,21 @@ function createD1HeartbeatRepository(db, { limits, clock = () => (/* @__PURE__ *
     async getNotification(notificationId) {
       return clone(await get("notification", text3(notificationId, "notificationId")));
     },
+    async getNotificationScanCursor() {
+      return clone(await get("notification_scan_cursor", "singleton"));
+    },
+    async setNotificationScanCursor(postId2) {
+      const id = text3(postId2, "postId");
+      const timestamp2 = now();
+      const value = { postId: id, updatedAt: timestamp2 };
+      const existing = await get("notification_scan_cursor", "singleton");
+      if (existing) {
+        await replace("notification_scan_cursor", "singleton", value, { state: "active", updatedAt: timestamp2 });
+      } else {
+        await insert("notification_scan_cursor", "singleton", value, { state: "active", createdAt: timestamp2, updatedAt: timestamp2 });
+      }
+      return clone(value);
+    },
     async linkNotificationReplyJob(notificationId, replyJobId) {
       const id = text3(notificationId, "notificationId");
       const reply = text3(replyJobId, "replyJobId");
@@ -10739,7 +10754,20 @@ function createMoltbookNotificationSynchronizer({
       if (summary.homeActivityUnmatchedPostIds.length > 0) {
         summary.pendingWork.push("Moltbook /home reports activity on Rusty posts that is not present in the public notifications list; it was recorded but not turned into a reply without an individual notification.");
       }
-      const postsToCheck = orderedPostIds.slice(0, maxPosts).map((id) => ({ post_id: id }));
+      let scanOrder = orderedPostIds;
+      if (typeof repository.getNotificationScanCursor === "function") {
+        try {
+          const savedCursor = await repository.getNotificationScanCursor();
+          const lastPostId = typeof savedCursor === "string" ? savedCursor : savedCursor?.postId;
+          const cursorIndex = orderedPostIds.indexOf(lastPostId);
+          if (cursorIndex >= 0 && orderedPostIds.length > 1) {
+            scanOrder = [...orderedPostIds.slice(cursorIndex + 1), ...orderedPostIds.slice(0, cursorIndex + 1)];
+          }
+        } catch {
+          summary.warnings.push("The notification scan cursor could not be read; the normal post order was used.");
+        }
+      }
+      const postsToCheck = scanOrder.slice(0, maxPosts).map((id) => ({ post_id: id }));
       if (notifications.length > 0 && postsToCheck.length === 0) {
         summary.warnings.push("The notification list contained items without a usable post ID.");
         summary.pendingWork.push("Some Moltbook notifications need their post details checked.");
@@ -11016,6 +11044,13 @@ function createMoltbookNotificationSynchronizer({
           }
           summary.replyJobsCreated += 1;
           summary.replyJobIds.push(jobId);
+        }
+        if (typeof repository.setNotificationScanCursor === "function") {
+          try {
+            await repository.setNotificationScanCursor(currentPostId);
+          } catch {
+            summary.warnings.push("The notification scan cursor could not be saved; a later heartbeat may recheck this post.");
+          }
         }
       }
       if (postIds.length > maxPosts) {
@@ -11767,7 +11802,10 @@ function createRustyWorkerRuntime(env, {
     agentName,
     agentId,
     draftReply: createMoltbookCommentDraftAdapter(notificationWriter),
-    clock
+    clock,
+    // Keep one post's inbox slice per heartbeat so a large inbox cannot
+    // consume the entire Free-plan Cron CPU allowance in one invocation.
+    maxPosts: 1
   });
   const writing = aiWriting ? Object.freeze({
     model: aiWriting.model,
@@ -11811,7 +11849,7 @@ function fixtureResponse(value, contentType = "application/json") {
     headers: { "content-type": contentType }
   });
 }
-async function isolatedCpuFixtureFetch(input, init = {}) {
+async function isolatedCpuFixtureFetch(input, init = {}, fixtureRunId = "default") {
   const url = new URL(input);
   if ((init.method ?? "GET").toUpperCase() !== "GET") {
     blockedFetchCalls += 1;
@@ -11826,29 +11864,32 @@ async function isolatedCpuFixtureFetch(input, init = {}) {
       name: "isolated-test-agent"
     } } });
   }
+  const fixturePrefix = "cpu-" + fixtureRunId;
   if (url.pathname === "/api/v1/home") {
     return fixtureResponse({ success: true, data: { activity_on_your_posts: Array.from({ length: 10 }, (_, index) => ({
-      post_id: "cpu-post-" + index,
+      post_id: fixturePrefix + "-post-" + index,
       new_notification_count: 2
     })) } });
   }
   if (url.pathname === "/api/v1/notifications") {
     return fixtureResponse({ success: true, data: { notifications: Array.from({ length: 10 }, (_, index) => [
-      { post_id: "cpu-post-" + index, comment_id: "cpu-comment-" + index + "-a" },
-      { post_id: "cpu-post-" + index, comment_id: "cpu-comment-" + index + "-b" }
+      { post_id: fixturePrefix + "-post-" + index, comment_id: fixturePrefix + "-comment-" + index + "-a" },
+      { post_id: fixturePrefix + "-post-" + index, comment_id: fixturePrefix + "-comment-" + index + "-b" }
     ]).flat() } });
   }
   if (url.pathname === "/api/v1/posts" || url.pathname === "/api/v1/agents/isolated-test-agent/comments") {
     return fixtureResponse({ success: true, data: { posts: [], comments: [] } });
   }
-  const commentsMatch = url.pathname.match(/^\/api\/v1\/posts\/(cpu-post-\d+)\/comments$/);
+  const commentsMatch = url.pathname.match(/^\/api\/v1\/posts\/(cpu-[A-Za-z0-9-]+-post-\d+)\/comments$/);
   if (commentsMatch) {
     const post = commentsMatch[1];
+    const index = post.match(/-post-(\d+)$/)?.[1] ?? "0";
+    const prefix = post.replace(/-post-\d+$/u, "");
     return fixtureResponse({ success: true, data: { comments: [
-      { id: post.replace("cpu-post-", "cpu-comment-") + "-a", content: "First isolated inbox target.", author: { name: "OtherAgent" }, created_at: (/* @__PURE__ */ new Date()).toISOString() },
-      { id: post.replace("cpu-post-", "cpu-comment-") + "-b", content: "Second isolated inbox target.", author: { name: "OtherAgent" }, created_at: (/* @__PURE__ */ new Date()).toISOString() },
-      ...Array.from({ length: 9 }, (_, index) => ({
-        id: post + "-older-" + index,
+      { id: prefix + "-comment-" + index + "-a", content: "First isolated inbox target.", author: { name: "OtherAgent" }, created_at: (/* @__PURE__ */ new Date()).toISOString() },
+      { id: prefix + "-comment-" + index + "-b", content: "Second isolated inbox target.", author: { name: "OtherAgent" }, created_at: (/* @__PURE__ */ new Date()).toISOString() },
+      ...Array.from({ length: 9 }, (_, index2) => ({
+        id: post + "-older-" + index2,
         content: "An older unrelated comment.",
         author: { name: "OtherAgent" },
         created_at: "2026-12-09T11:00:00.000Z"
@@ -11949,14 +11990,15 @@ var isolated_test_entry_default = {
       if (!env.DB || typeof env.DB.prepare !== "function") {
         return Response.json({ ok: false, error: "Isolated D1 binding missing" }, { status: 500 });
       }
+      const fixtureRunId = crypto.randomUUID();
       const runtime = testRuntime(env, {
-        fetchImpl: isolatedCpuFixtureFetch,
+        fetchImpl: (input, init) => isolatedCpuFixtureFetch(input, init, fixtureRunId),
         draftNotificationReply: async () => ({ accepted: false, reason: "isolated-cpu-fixture-draft-disabled" })
       });
       const now = (/* @__PURE__ */ new Date()).toISOString();
       const runId = "isolated-cpu-" + crypto.randomUUID();
       try {
-        const result = await runtime.run({
+        const result = await runtime.runScheduledStep({
           runId,
           logicalHeartbeatId: runId,
           scheduledSlot: now,
@@ -11966,7 +12008,7 @@ var isolated_test_entry_default = {
           ok: blockedFetchCalls === 0 && runtime.publicWritesEnabled === false,
           mode: "isolated-active-heartbeat-cpu-fixture",
           result,
-          fixture: { notificationPosts: 10, notificationTargets: 20, commentsPerPost: 11 },
+          fixture: { notificationPosts: 10, notificationTargets: 20, commentsPerPost: 11, postsProcessedPerHeartbeat: 1 },
           publicWritesEnabled: runtime.publicWritesEnabled,
           externalNetwork: "fixture-GET-only; non-GET blocked",
           blockedOutboundAttempts: blockedFetchCalls
