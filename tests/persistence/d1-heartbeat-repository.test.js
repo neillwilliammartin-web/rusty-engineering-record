@@ -87,6 +87,23 @@ test('batched D1 budget snapshots match every individual resource snapshot', asy
   assert.equal(batched.commentReplyAttempts.pending, 3);
 });
 
+test('D1 batch notification lookup returns matching persisted inbox records', async () => {
+  const { repository } = fixture();
+  await repository.saveNotification({
+    id: 'notification-a', receivedAt: '2026-12-07T12:00:00.000Z',
+    source: 'moltbook-post-comment', postId: 'post-1', commentId: 'comment-a',
+    authorName: 'OtherAgent', content: 'A comment.'
+  });
+  await repository.saveNotification({
+    id: 'notification-b', receivedAt: '2026-12-07T12:01:00.000Z',
+    source: 'moltbook-post-comment', postId: 'post-1', commentId: 'comment-b',
+    authorName: 'OtherAgent', content: 'Another comment.'
+  });
+  const found = await repository.getNotificationsByIds(['notification-b', 'missing', 'notification-a']);
+  assert.deepEqual(found.map(item => item.id).sort(), ['notification-a', 'notification-b']);
+  assert.deepEqual(await repository.getNotificationsByIds([]), []);
+});
+
 test('D1 batch heartbeat events save atomically and verify exact readback', async () => {
   const { repository } = fixture();
   const events = [
