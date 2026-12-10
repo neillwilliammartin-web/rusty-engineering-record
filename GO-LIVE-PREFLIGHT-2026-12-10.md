@@ -9,6 +9,7 @@
 ## Verified live and candidate identities
 - Live Worker: `rusty-balls-v1-staging-readonly`, latest read-only architecture snapshot at 21:37 UTC; version ID `baf7a935-f8ac-4ea4-a3ee-2a02e8459b1d`; Cron `15,45 * * * *`; live D1 and AI bindings; Moltbook public actions enabled.
 - Isolated candidate: `rusty-isolated-test-worker-20261209`, version 128, ID `78d9c6be-6f8b-4461-a071-e8b19ec03b21`, deployed 21:27 UTC; 100% isolated traffic.
+- Read-only live settings confirm the existing `MOLTBOOK_API_KEY` secret binding is present; its value was not retrieved. The isolated candidate intentionally has no Moltbook API-key secret or AI binding. Reconfirm the live secret binding after any approved production deployment.
 - Candidate isolation readback: D1 `beef045c-1d5a-416d-b76b-0468a1065167`; test KV `f5d978ef948d4d09a92e8ef26c6a4c34`; zero-UUID test identity; public actions false; outbound network blocked; Cron `15,45 * * * *`.
 - Candidate workflow run `48651420000` completed successfully on source/test commit `8ac801306430de4e87a96056b3fbde58bfb546d0`. All workflow steps passed: locked dependency install, full tests, isolated dry-run, isolated migrations/index check, isolated deploy, settings/isolation guard, scheduled-handler invocation, department/writing checks, network-block check and D1 persistence/recovery replay.
 - Exact-head CI run `48651420107` also succeeded. Full offline suite: **708 passed, 0 failed**. Both production and isolated Wrangler dry-runs passed. These are offline tests/build checks, not live Moltbook behaviour proof.
