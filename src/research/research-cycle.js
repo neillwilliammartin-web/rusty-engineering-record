@@ -671,6 +671,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           id: `discussion-candidate:${item.id}`, kind: 'discussion-candidate', lane: 'moltbook',
           subjectId: item.id, title: String(item.title ?? 'Untitled discussion').slice(0, 200),
           url: item.url ?? null, score: item.relevanceScore, status: 'discovered', createdAt: observedAt,
+          draftQaAttemptCount: priorQaAttemptCount,
+          draftQaFeedback: priorQaFeedback,
           summary: String(item.summary ?? '').slice(0, 1600), sourceUrl: item.url ?? null,
           sourceAuthorId: item.authorId ?? null, sourceAuthorName: item.authorName ?? null,
           sourceCreatedAt: item.createdAt ?? null,
