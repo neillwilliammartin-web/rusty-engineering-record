@@ -211,7 +211,7 @@ test('RVF-044: noisy centimetre-per-second units still ground the same-unit subt
   const solution = {
     operandA: 23, operator: '-', operandB: 5, confidence: 1,
     aE: 'twenty three cennmms / sec', bE: 'five cennmms / sec',
-    opE: '-', qE: 'new velocity'
+    opE: '-', qE: 'new veloocity'
   };
   let submitted;
   const handler = createMoltbookVerificationHandler({
