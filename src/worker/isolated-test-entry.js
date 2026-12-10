@@ -1,4 +1,5 @@
 import { createRustyWorkerRuntime } from './runtime-factory.js';
+import { createScheduledHandler } from './scheduled-handler.js';
 
 let blockedFetchCalls = 0;
 let lastD1ReplayAt = 0;
@@ -174,18 +175,18 @@ export default {
   async scheduled(controller, env) {
     const scheduledSlot = new Date(controller.scheduledTime).toISOString();
     const fixtureRunId = 'cron-' + String(controller.scheduledTime);
-    const runtime = testRuntime(env, {
-      fetchImpl: (input, init) => isolatedCpuFixtureFetch(input, init, fixtureRunId),
-      draftNotificationReply: async () => ({ accepted: false, reason: 'isolated-cron-fixture-draft-disabled' }),
-      clock: { now: () => scheduledSlot }
+    const handler = createScheduledHandler({
+      createRuntime: async () => testRuntime(env, {
+        fetchImpl: (input, init) => isolatedCpuFixtureFetch(input, init, fixtureRunId),
+        draftNotificationReply: async () => ({ accepted: false, reason: 'isolated-cron-fixture-draft-disabled' }),
+        clock: { now: () => scheduledSlot }
+      }),
+      logger: null,
+      maxStepsPerCron: 2,
+      publicWriteGapMs: 21_000,
+      sleep: async () => {}
     });
-    const runId = 'isolated-cron-' + String(controller.scheduledTime);
-    await runtime.run({
-      runId,
-      logicalHeartbeatId: runId,
-      scheduledSlot,
-      operationMode: 'on'
-    });
+    await handler(controller, env);
   },
   async fetch(request, env) {
     const url = new URL(request.url);
