@@ -219,3 +219,29 @@ test('isolated self-test proves runtime network and public actions remain blocke
   assert.equal(result.heartbeatExecuted, false);
   assert.equal(result.scheduledHandler, false);
 });
+
+
+test('isolated scheduled heartbeat uses local offline adapters without network retries', async () => {
+  const DB = createD1();
+  const logs = [];
+  const worker = createIsolatedScheduledWorker({ logger: { info(event) { logs.push(event); } } });
+  const result = await worker.scheduled({
+    cron: '15,45 * * * *',
+    scheduledTime: Date.parse('2026-12-10T19:15:00.000Z')
+  }, { DB });
+
+  assert.equal(result.ran, true);
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.heartbeatStatus, 'completed');
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0].publicWrites, 0);
+  assert.equal(logs[0].stepCount, 1);
+
+  const selfTest = await isolatedWorker.fetch(
+    new Request('https://isolated-test.invalid/self-test'),
+    { DB, TEST_KV: { async get() { return null; } } }
+  );
+  const proof = await selfTest.json();
+  assert.equal(proof.externalFetchAttempts, 0, 'scheduled adapters must not reach the blocked network fetch');
+  assert.equal(proof.publicSubmitBlocked, true);
+});
