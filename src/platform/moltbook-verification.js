@@ -191,9 +191,9 @@ function findFollowingSmallNumber(value, source, rawSource = source) {
     for (const [word, number] of Object.entries(SMALL_NUMBER_WORDS)) {
       if (number <= 0 || number >= 10) continue;
       const normalizedWord = normalizeEvidence(word);
-      // A nearby number word completes a compound only when the raw text
-      // contains no arithmetic operator between the two phrases. This keeps
-      // "twenty three" together without turning "nineteen * seven" into 26.
+      // A nearby number word completes a compound only when the raw gap
+      // contains punctuation/spacing alone, not intervening units or words.
+      // This keeps "twenty three" together without treating later operands as a suffix.
       const followingOffset = tail.startsWith(normalizedWord) ? 0
         : tail.slice(1, normalizedWord.length + 1) === normalizedWord ? 1 : -1;
       if (followingOffset < 0) continue;
