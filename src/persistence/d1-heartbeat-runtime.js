@@ -309,7 +309,7 @@ export function createD1HeartbeatRuntime({
 
       const finishedAt = clock.now();
       const notificationSync = result.notificationSync;
-      if (notificationSync) {
+      if (notificationSync && input.isContinuation !== true) {
         await repository.recordHeartbeatEvent({
           id: `${runId}:notification-inbox-check`,
           heartbeatId: logicalHeartbeatId,
