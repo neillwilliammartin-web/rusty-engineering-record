@@ -229,10 +229,28 @@ export default {
           scheduledSlot: now,
           operationMode: 'on'
         });
+        const summary = {
+          status: result?.status ?? null,
+          reason: result?.reason ?? null,
+          publicWrites: result?.publicWrites ?? 0,
+          profileCheck: result?.profileCheck ? {
+            available: result.profileCheck.available === true,
+            checkedAt: result.profileCheck.checkedAt ?? null
+          } : null,
+          notificationSync: result?.notificationSync ? {
+            postsChecked: result.notificationSync.postsChecked ?? 0,
+            commentsChecked: result.notificationSync.commentsChecked ?? 0,
+            notificationsSeen: result.notificationSync.notificationsSeen ?? 0,
+            alreadyHandled: result.notificationSync.alreadyHandled ?? 0,
+            replyJobsCreated: result.notificationSync.replyJobsCreated ?? 0,
+            warnings: (result.notificationSync.warnings ?? []).length,
+            pendingWork: (result.notificationSync.pendingWork ?? []).length
+          } : null
+        };
         return Response.json({
           ok: blockedFetchCalls === 0 && runtime.publicWritesEnabled === false,
           mode: 'isolated-active-heartbeat-cpu-fixture',
-          result,
+          summary,
           fixture: { notificationPosts: 10, notificationTargets: 20, commentsPerPost: 11, postsProcessedPerHeartbeat: 1 },
           publicWritesEnabled: runtime.publicWritesEnabled,
           externalNetwork: 'fixture-GET-only; non-GET blocked',
