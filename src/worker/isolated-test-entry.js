@@ -8,8 +8,8 @@ const blockedFetch = async () => {
   throw new Error('ISOLATED_TEST_BLOCK: outbound requests are disabled');
 };
 
-function testRuntime(env) {
-  return createRustyWorkerRuntime({
+function testRuntime(env, { offlineNotifications = false } = {}) {
+  const runtime = createRustyWorkerRuntime({
     DB: env.DB,
     MOLTBOOK_API_KEY: 'ISOLATED_TEST_ONLY_NOT_A_REAL_KEY',
     MOLTBOOK_AGENT_NAME: 'isolated-test-agent',
@@ -26,6 +26,18 @@ function testRuntime(env) {
       }
     }
   }, { fetchImpl: blockedFetch, clock: { now: () => new Date().toISOString() } });
+  if (offlineNotifications) {
+    runtime.ports.notifications = {
+      async sync() {
+        return { available: true, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: [], warnings: [] };
+      }
+    };
+  }
+  return runtime;
+}
+
+function scheduledTestRuntime(env) {
+  return testRuntime(env, { offlineNotifications: true });
 }
 
 /**
@@ -35,7 +47,7 @@ function testRuntime(env) {
  */
 export function createIsolatedScheduledWorker({
   logger = console,
-  runtimeFactory = testRuntime,
+  runtimeFactory = scheduledTestRuntime,
   preflight = readOperationModePreflight
 } = {}) {
   const createRuntime = async (env) => {
