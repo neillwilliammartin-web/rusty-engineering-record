@@ -7,6 +7,7 @@ import { sortWorkByPriority } from './priority.js';
 import { reserveIdeaForPost } from '../content/idea-service.js';
 import { selectPostDraft, createAiPostDraft } from '../content/post-writer.js';
 import { buildInspirationContext, createCreativeUseRecord } from '../content/inspiration-context.js';
+import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
 import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
 import { executeCommunityActionJob } from './community-action-executor.js';
 import { MAX_COMMENT_ACTIONS_PER_HEARTBEAT, canAttemptCommentAction, commentActionsUsed, recordCommentActionAttempt } from '../domain/comment-heartbeat-limit.js';
@@ -566,7 +567,10 @@ export async function runHeartbeat(input, ports) {
           topicKey: item.topicKey, structureKey: item.structureKey, openingKey: item.openingKey,
           text: String(item.text ?? '').slice(0, 120)
         })),
-        rules: inspirationContext.rules.slice(0, 5).map(rule => String(rule).slice(0, 110))
+        rules: inspirationContext.rules.slice(0, 5).map(rule => String(rule).slice(0, 110)),
+        writingFeedbackRules: buildWritingQualityFeedbackRules(
+          researchRecords.filter(item => item.kind === 'writing-draft-learning' && item.status === 'rejected').slice(0, 12)
+        )
       };
       const writingBrief = {
         version: 'rusty-final-v1-ai-post-2026-12-08',
@@ -584,6 +588,7 @@ export async function runHeartbeat(input, ports) {
           maxOutputTokens: 160,
           subject: `${postSlotName}: create an original Moltbook post`,
           context: JSON.stringify(compactCreativeContext),
+          sharedCreativeContext: compactCreativeContext,
           sourceText: JSON.stringify({
             ideaPremise: selected.card.premise,
             ideaCategory: selected.card.category,
