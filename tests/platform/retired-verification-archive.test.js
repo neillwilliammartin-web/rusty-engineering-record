@@ -146,7 +146,7 @@ test('all retired failure patterns map into reusable learning guidance without s
     solverAttempts: localFailureByPattern[record.diagnosticReason]
       ? [{ localCheckFailures: [localFailureByPattern[record.diagnosticReason]] }] : []
   }));
-  const guidance = buildVerificationLearningGuidance(lessons);
+  const guidance = lessons.map(record => buildVerificationLearningGuidance([record])).join('\\n');
   assert.match(guidance, /same or opposite direction/u);
   assert.match(guidance, /operation explicitly supported/u);
   assert.match(guidance, /complete operand phrases/u);
