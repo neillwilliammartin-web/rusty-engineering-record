@@ -46,9 +46,9 @@ function readPartialJsonString(source, key) {
   for (let index = match.index + match[0].length; index < source.length; index += 1) {
     const character = source[index];
     if (escaped) {
-      value += character === 'n' ? '\\n' : character === 'r' ? '\\r' : character === 't' ? '\\t' : character;
+      value += character;
       escaped = false;
-    } else if (character === '\\\\') {
+    } else if (character === '\\') {
       escaped = true;
     } else if (character === '"') {
       return value;
@@ -366,7 +366,7 @@ function safeText(value, maxLength = 500) {
 
 function cleanEvidenceText(value, maxLength = 140) {
   if (typeof value !== 'string') return null;
-  return value.trim().replace(/\\\\(["'])/gu, '$1').replace(/^["']+/u, '').replace(/["']+$/u, '').trim().slice(0, maxLength);
+  return value.trim().replace(/^["']+/u, '').replace(/["']+$/u, '').trim().slice(0, maxLength);
 }
 
 function operatorSymbolBetweenEvidence(challengeText, operandAEvidence, operandBEvidence, symbol) {
