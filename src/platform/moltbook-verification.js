@@ -550,19 +550,6 @@ function checkedSolution(value, challengeText, diagnostics = null) {
       evidence.question.length < 3 || !source.includes(evidence.operandA) ||
       !source.includes(evidence.operandB) || !source.includes(evidence.question)) return fail('operand-or-question-evidence-not-grounded');
   const rawOperationEvidence = rawEvidence.operation;
-
-
-
-  const detectedOperations = Object.entries(OPERATION_CUES)
-    .filter(([, pattern]) => pattern.test(source)).map(([operator]) => operator);
-  if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return fail('multiple-or-conflicting-operation-cues');
-  const sourceCueSupportsOperator = detectedOperations.length === 1 && detectedOperations[0] === value.operator;
-  const symbolSupportsOperator = operatorSymbolBetweenEvidence(
-    challengeText, rawEvidence.operandA, rawEvidence.operandB, rawOperationEvidence
-  );
-  if (evidence.operation.length >= 2 && !source.includes(evidence.operation)) return fail('operation-evidence-not-grounded');
-  if (!OPERATION_CUES[value.operator].test(evidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-evidence-not-recognised');
-  if (evidence.operation.length < 2 && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-symbol-or-cue-not-grounded');
   const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence);
   const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence);
   const speedMagnitudeChange = physicalDimension(challengeText) === 'speed' &&
@@ -572,6 +559,17 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     ((dimensionA === 'speed' && dimensionB === 'time') || (dimensionA === 'time' && dimensionB === 'speed')) &&
     /for/u.test(evidence.operation) &&
     /(?:howfar|distance|travel)/u.test(evidence.question + source);
+
+  const detectedOperations = Object.entries(OPERATION_CUES)
+    .filter(([, pattern]) => pattern.test(source)).map(([operator]) => operator);
+  if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return fail('multiple-or-conflicting-operation-cues');
+  const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === value.operator) || speedTimeProduct;
+  const symbolSupportsOperator = operatorSymbolBetweenEvidence(
+    challengeText, rawEvidence.operandA, rawEvidence.operandB, rawOperationEvidence
+  );
+  if (evidence.operation.length >= 2 && !source.includes(evidence.operation)) return fail('operation-evidence-not-grounded');
+  if (!OPERATION_CUES[value.operator].test(evidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-evidence-not-recognised');
+  if (evidence.operation.length < 2 && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-symbol-or-cue-not-grounded');
   if (dimensionA && dimensionB && dimensionA !== dimensionB && !speedTimeProduct) return fail('operand-dimensions-conflict');
   const dimension = source;
   const asksForce = /(?:force|newtons?)/u.test(dimension);
