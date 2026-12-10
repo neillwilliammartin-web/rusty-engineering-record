@@ -104,3 +104,23 @@ This addendum supersedes stale status statements above where they conflict.
 - CPU is explicitly deferred to the connected live trial by the owner. The previously observed 104 ms active-path CPU result is not fixed or compliant evidence; it remains a strict monitoring/stop condition during the trial.
 
 **Current decision:** source CI and production-config dry-run are green, and owner approval is on record. The sole immediate hard release blocker is a complete retained production D1 backup plus a safe restore/migration rehearsal. Do not deploy around this blocker. Continue investigating a byte-complete export path and a genuinely safe scratch target; preserve the live Worker unchanged meanwhile.
+
+
+## Production D1 backup and migration ledger completed — 2026-12-10 22:25 UTC
+
+This addendum supersedes earlier rollout statements that the production D1 backup, restore rehearsal and migration ledger were missing.
+
+- A private EU Cloudflare KV archive now holds the production D1 application data and schema under prefix production-live-20261210/. All 14 Rusty application/staging tables were captured in pages, read back and verified: 4,119 rows total. The manifest includes per-table SHA-256 hashes and page counts. Cloudflare's internal _cf_KV system table is platform-managed and not part of the Rusty application archive.
+- Dedicated EU scratch D1 rusty-release-restore-scratch-20261210 was restored from the archive. Every one of the 14 table row counts matches live production, all archived row pages compare exactly against the restored rows, and the 27 application schema objects (14 tables plus 13 explicit indexes) match the live source.
+- Migrations 0001–0005 were replayed in order on scratch successfully. The scratch Wrangler migration ledger contains all five migration filenames.
+- The live D1 schema already contained the migration 0005 index idx_rusty_post_slots_day_schedule. Earlier notes claiming this index was absent were stale and are superseded.
+- Live D1 had no d1_migrations ledger. After the verified archive/restore and scratch migration replay, the live ledger was created and seeded with 0001_research_history.sql through 0005_post_slot_day_index.sql. This reconciles Wrangler's migration tracking with the schema already present; no application rows or application table definitions were changed.
+
+## Current production release position
+
+- Owner approval for the production switch remains on record.
+- The database backup and restore/migration-rehearsal gates are now satisfied for all Rusty application and staging data. Do not run the full migration set again; verify the live d1_migrations ledger before deployment.
+- The live Worker is still rusty-balls-v1-staging-readonly version 58 at 100% traffic. The isolated candidate remains rusty-isolated-test-worker-20261209 version 128 and isolated. No production Worker upload, deployment, binding/secret/schedule change or traffic shift has occurred.
+- The production D1 ledger now records migrations 0001–0005; the 0005 index is present. Re-read the ledger and live schema before any release step.
+- CPU compliance is not claimed. The owner has asked for CPU to be monitored during the connected real-world trial; the prior 104 ms active-path observation remains a stop/rollback condition until remeasured. Do not use the isolated fixture-only CPU sample as a production workload comparison.
+- Remaining release work: recheck PR #1 head/mergeability and exact-head CI, complete final source-to-deployed-bundle and production-config review, build/upload a new production Worker version with the existing live identity/secret/AI/D1 bindings and unchanged Cron, read back that version's settings, then shift traffic to it at 100% under the approved switch and monitor all feature lanes together. Keep version 58 available for immediate rollback.
