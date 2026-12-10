@@ -472,3 +472,12 @@ GitHub CI run 48572357202 passed 689 tests and both Wrangler dry-run builds. Thi
 ## Decision 024 — Require full observability on the isolated CPU candidate (2026-12-10)
 
 The isolated Worker config must enable persisted logs, traces and issues with 100% head sampling and query-string redaction. This allows exact-version CPU and invocation trace evidence after isolated deployment. A regression test protects this configuration. Current source branch head `7d0cc6c` passes GitHub CI: 689 tests and both Wrangler dry-runs. No deployment occurred; the owner-controlled Cloudflare token and manual isolated workflow remain required.
+
+
+---
+
+## Decision 025 — Treat exact-version CPU telemetry as a release gate (2026-12-10)
+
+The latest exact-version 24-hour Cloudflare scheduled-event samples show isolated v86 at mean 8.2 ms / max 19 ms (one over 10 ms) and live v58 at mean 9.2 ms / max 14 ms (two over 10 ms, four at 10 ms). Neither meets a strict 10 ms CPU gate. Live samples are stay-off only; the existing isolated v86 is not the latest GitHub candidate. The new candidate must be deployed to the isolated Worker and measured before any production change. The 19 ms trace's D1 spans were individually short; exact JS/runtime cause remains open.
+
+A read-only D1 inspection showed inconsistent timestamps in old isolated heartbeat-report rows; those rows are not accepted as evidence of recent execution. Cloudflare scheduled event telemetry is the authoritative source for execution time and CPU. No deployment or data mutation is authorised by this decision.
