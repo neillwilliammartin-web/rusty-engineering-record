@@ -121,6 +121,54 @@ test('isolated Worker scheduled entrypoint uses the D1-only off-mode preflight',
 });
 
 
+test('paused operation mode is fail-closed and never starts the isolated runtime', async () => {
+  const calls = [];
+  let runtimeCalls = 0;
+  const worker = createIsolatedScheduledWorker({
+    logger: { info() {} },
+    runtimeFactory: async () => {
+      runtimeCalls += 1;
+      throw new Error('paused mode must not create runtime');
+    }
+  });
+  const result = await worker.scheduled(
+    { cron: '15,45 * * * *', scheduledTime: Date.now() },
+    {
+      DB: {
+        prepare(sql) {
+          calls.push(sql);
+          return {
+            bind(...values) {
+              calls.push(values);
+              return {
+                async first() {
+                  return {
+                    payload_json: JSON.stringify({
+                      mode: 'paused',
+                      pauseReason: 'heartbeat event ID conflict'
+                    })
+                  };
+                }
+              };
+            }
+          };
+        }
+      }
+    }
+  );
+  assert.equal(result.preflight, true);
+  assert.equal(result.action, 'stay-off');
+  assert.equal(result.operationMode, 'paused');
+  assert.equal(result.reason, 'heartbeat event ID conflict');
+  assert.equal(result.stepBatch.stepCount, 0);
+  assert.equal(result.stepBatch.publicWrites, 0);
+  assert.equal(runtimeCalls, 0);
+  assert.deepEqual(calls, [
+    'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?',
+    ['operation_mode', 'singleton']
+  ]);
+});
+
 test('isolated scheduled handler records preflight, runtime and step phase timings in one log', async () => {
   const logs = [];
   const worker = createIsolatedScheduledWorker({
