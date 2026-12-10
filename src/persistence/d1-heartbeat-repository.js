@@ -724,6 +724,38 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         paceStatus:workingLimit===null?'unknown':projectedDailyUsage>workingLimit?'at-risk':'on-track',purposes};
     },
 
+    async recordHeartbeatEvents(events) {
+      if (!Array.isArray(events) || events.length > 100) throw new TypeError('heartbeat events must be an array of at most 100 items');
+      const values = events.map((event) => {
+        if (!event || typeof event !== 'object') throw new TypeError('heartbeat event is required');
+        const id = text(event.id, 'event.id');
+        const heartbeatId = text(event.heartbeatId, 'event.heartbeatId');
+        const at = iso(event.at, 'event.at');
+        if (typeof event.type !== 'string' || !event.type.trim()) throw new TypeError('event.type is required');
+        return { ...clone(event), id, heartbeatId, at };
+      });
+      if (!values.length) return [];
+      const uniqueIds = new Set(values.map((event) => event.id));
+      if (uniqueIds.size !== values.length) throw new Error('duplicate heartbeat event IDs in batch');
+      const tuple = "('heartbeat_event',?,?,?,?,?)";
+      const sql = `INSERT INTO rusty_runtime_records
+        (record_type,record_id,parent_id,created_at,updated_at,payload_json)
+        VALUES ${values.map(() => tuple).join(',')}
+        ON CONFLICT(record_type,record_id) DO NOTHING`;
+      await run(sql, ...values.flatMap((event) => [
+        event.id, event.heartbeatId, event.at, event.at, JSON.stringify(event)
+      ]));
+      const placeholders = values.map(() => '?').join(',');
+      const savedRows = await all(`SELECT record_id,payload_json FROM rusty_runtime_records
+        WHERE record_type='heartbeat_event' AND record_id IN (${placeholders})`,
+        ...values.map((event) => event.id));
+      const savedById = new Map(savedRows.map((row) => [row.record_id, parse(row)]));
+      return values.map((event) => {
+        const saved = savedById.get(event.id);
+        if (!saved || !same(saved, event)) throw new Error('heartbeat event batch save not confirmed');
+        return { saved: true, event: clone(saved) };
+      });
+    },
     async recordHeartbeatEvent(event) {
       if (!event || typeof event !== 'object') throw new TypeError('heartbeat event is required');
       const id = text(event.id, 'event.id');
