@@ -142,3 +142,19 @@ Isolated v88 returned six scheduled Cron invocations in the last 24 hours, all o
 Live Rusty v58 returned 17 scheduled invocations in the last 24 hours, all outcome `ok`, CPU values **7, 14, 6, 11, 9, 12, 5, 8, 6, 8, 14, 5, 11, 10, 10, 10, 10 ms** (mean 9.18 ms, median 10 ms, max 14 ms; five samples above 10 ms). This is additional evidence that live scheduled CPU is not consistently below the Free-plan 10 ms threshold. No live Worker changes were made.
 
 Release decision remains **NO-GO for promotion**. Open blockers: active-workload CPU measurements on isolated candidate; clean isolated state/replay to replace the stale paused D1 fixture; integrated 24-hour mixed-workload replay; full-day real AI usage and budget behaviour; remediation and verification of the Workers KV 1,000-put/day exhaustion; individual verification-failure audit; department/writing-route coverage; public-action and recovery audit. Keep public actions disabled and outbound networking blocked in isolated tests. Do not modify or deploy the live Worker until these gates have evidence and a separate release approval.
+
+
+### Paused-mode fail-closed defect and regression fix — 2026-12-10 18:28 UTC
+
+A read-only audit of isolated D1 exposed an operation-mode mismatch. The stored singleton is `mode=paused` (pause reason: heartbeat event ID conflict), but `readOperationModePreflight` previously skipped runtime creation only for `mode=off`. Therefore `paused` fell through to the normal scheduled runtime. Public writes were disabled and outbound fetch was blocked in the isolated runtime, but the stop-state contract was still wrong and the old isolated fixture continued writing test D1 heartbeat/report/event records.
+
+Corrected `src/worker/index.js` so both `off` and `paused` are fail-closed. A paused state returns `stay-off`, preserves the pause reason, and does not create the runtime. Added a regression test that asserts zero runtime factory calls, zero steps and zero public writes for a paused D1 marker. Existing expiring-off-marker behavior remains unchanged.
+
+GitHub Actions run [48616438503](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48616438503) completed successfully on commit `6c143788859173b8d1c0d82672945d0696c19394`:
+- **692 tests passed, 0 failed, 0 skipped**.
+- Production Wrangler dry-run passed (725.66 KiB / 176.08 KiB gzip).
+- Isolated Wrangler dry-run passed (735.51 KiB / 178.46 KiB gzip).
+- Production dry-run confirms the live D1 and public-actions=true config; dry-run only, no deployment.
+- Isolated dry-run confirms the isolated D1, TEST_KV, zero-UUID identity and public-actions=false config; dry-run only, no deployment.
+
+The deployed isolated Worker v88 has not yet received this fix, so it must not be treated as the current source candidate's stop-state behavior. Deploy the patched source to the isolated Worker only, verify paused mode now produces zero runtime steps and no new D1 heartbeat writes, then proceed with clean isolated active-workload tests. The live Worker remains untouched. Do not reset or rewrite the historical isolated D1 records.
