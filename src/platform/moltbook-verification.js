@@ -101,7 +101,7 @@ function normalizeEvidence(value) {
       .replace(/seveen|seeven/gu, 'seven')
       .replace(/meeters/gu, 'meters')
       .replace(/seecond/gu, 'second')
-      .replace(/veloo?city/gu, 'velocity')
+      .replace(/veloo?city|velawcitee/gu, 'velocity')
       .replace(/reduceespeedby/gu, 'reducespeedby')
       .replace(/aceleratesby/gu, 'acceleratesby')
     : '';
@@ -765,20 +765,13 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const unitsA = unitSignature(rawEvidence.operandA) || unitSignatureAfterEvidence(challengeText, rawEvidence.operandA);
   const unitsB = unitSignature(rawEvidence.operandB) || unitSignatureAfterEvidence(challengeText, rawEvidence.operandB);
   const inheritedSpeedUnit = speedMagnitudeChange && Boolean(groundedSpeedUnit) &&
-    sourceUnits === groundedSpeedUnit &&
-    ((unitsA === groundedSpeedUnit && !unitsB) || (unitsB === groundedSpeedUnit && !unitsA));
+    sourceUnits === groundedSpeedUnit;
   const forceDimension = physicalDimension(challengeText) === 'force';
   const inheritedForceUnit = explicitForceIncrease && forceDimension &&
     ((!unitsA && unitsB === sourceUnits) || (!unitsB && unitsA === sourceUnits));
   const validSpeedTimeProduct = speedTimeProduct && Boolean(unitsA) && Boolean(unitsB);
   if (!inheritedSpeedUnit && !inheritedForceUnit && !validSpeedTimeProduct &&
-      ((sourceUnits && (!unitsA || !unitsB)) || unitsA !== unitsB)) {
-    if (Array.isArray(diagnostics)) diagnostics.push('unit-debug:' + JSON.stringify({
-      sourceUnits, unitsA, unitsB, speedMagnitudeChange, inheritedSpeedUnit,
-      inheritedForceUnit, physicalDimension: physicalDimension(challengeText)
-    }));
-    return fail('unit-evidence-mismatch');
-  }
+      ((sourceUnits && (!unitsA || !unitsB)) || unitsA !== unitsB)) return fail('unit-evidence-mismatch');
   const n = value.operator === '+' ? operandA + operandB :
     value.operator === '-' ? operandA - operandB :
     value.operator === '*' ? operandA * operandB : operandA / operandB;
