@@ -318,7 +318,7 @@ export function createD1HeartbeatRuntime({
       const finishedAt = clock.now();
       const notificationSync = result.notificationSync;
       if (notificationSync && input.isContinuation !== true) {
-        await repository.recordHeartbeatEvent({
+        const notificationEvents = [{
           id: `${runId}:notification-inbox-check`,
           heartbeatId: logicalHeartbeatId,
           at: finishedAt,
@@ -332,9 +332,9 @@ export function createD1HeartbeatRuntime({
             replyJobsCreated: notificationSync.replyJobsCreated ?? 0,
             alreadyHandled: notificationSync.alreadyHandled ?? 0
           }
-        });
+        }];
         for (const notificationId of notificationSync.notificationIds ?? []) {
-          await repository.recordHeartbeatEvent({
+          notificationEvents.push({
             id: `${runId}:notification-seen:${notificationId}`,
             heartbeatId: logicalHeartbeatId,
             at: finishedAt,
@@ -343,15 +343,20 @@ export function createD1HeartbeatRuntime({
             details: { workerRunId: runId, notificationId }
           });
         }
-        for (const warning of notificationSync.warnings ?? []) {
-          await repository.recordHeartbeatEvent({
-            id: `${runId}:notification-warning:${(notificationSync.warnings.indexOf(warning) + 1)}`,
+        for (const [index, warning] of (notificationSync.warnings ?? []).entries()) {
+          notificationEvents.push({
+            id: `${runId}:notification-warning:${index + 1}`,
             heartbeatId: logicalHeartbeatId,
             at: finishedAt,
             type: 'research-warning',
             description: `Notification check warning: ${warning}`,
             details: { workerRunId: runId, warning: true }
           });
+        }
+        if (typeof repository.recordHeartbeatEvents === 'function') {
+          await repository.recordHeartbeatEvents(notificationEvents);
+        } else {
+          for (const event of notificationEvents) await repository.recordHeartbeatEvent(event);
         }
       }
 
