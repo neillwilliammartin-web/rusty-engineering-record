@@ -109,3 +109,8 @@ No isolated D1 records were changed. Next diagnostic: after the next :45 Cron, q
 
 
 The current candidate's scheduled-handler regression test explicitly replays the same Cron scheduled time twice and asserts distinct UUID-bearing worker run IDs. The persisted isolated event records from the earlier paused state use legacy run IDs without that UUID component. This is consistent with a possible historical collision path, but it does not identify the exact conflicting event or prove the current candidate resolves the persisted database state. Keep the old D1 paused and unchanged; validate the new ID behaviour in a fresh isolated replay rather than deleting or rewriting old evidence.
+
+
+### Version 88 CPU telemetry follow-up — 2026-12-10 15:36 UTC
+
+Exact-version telemetry query (script version `2cdee4e1-b7a1-45a7-8fb9-212bc4694f51`) returned three fetch events only: two successful `/self-test` requests at 13 ms and 17 ms CPU, plus one favicon request at 0 ms. These diagnostics are above the 10 ms target but are not scheduled-heartbeat samples. No scheduled event for version 88 appeared in the query as of 15:36 UTC. The Worker schedule readback remains `15,45 * * * *`; the next scheduled slot is 15:45 UTC. Per-invocation phase timing code is present in the isolated entrypoint and wraps operation-mode preflight, runtime creation, and each scheduled step. Await the scheduled event and its structured log before judging the CPU fix.
