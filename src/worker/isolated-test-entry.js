@@ -299,8 +299,25 @@ export default {
           scheduledSlot.setUTCHours(scheduledSlot.getUTCHours() + 1);
           scheduledSlot.setUTCMinutes(15, 0, 0);
         }
+        // A prior on-demand run (or natural Cron) may already have claimed this
+        // slot. Read the durable operation-mode checkpoint and advance to the next
+        // official :15/:45 slot so repeated CI runs exercise fresh work.
+        const modeRow = await env.DB.prepare(
+          'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?'
+        ).bind('operation_mode', 'singleton').first();
+        if (modeRow?.payload_json) {
+          const modeState = JSON.parse(modeRow.payload_json);
+          const lastStartedAt = Date.parse(modeState?.lastStartedSlot ?? '');
+          while (Number.isFinite(lastStartedAt) && scheduledSlot.getTime() <= lastStartedAt) {
+            if (scheduledSlot.getUTCMinutes() === 15) {
+              scheduledSlot.setUTCMinutes(45, 0, 0);
+            } else {
+              scheduledSlot.setUTCHours(scheduledSlot.getUTCHours() + 1);
+              scheduledSlot.setUTCMinutes(15, 0, 0);
+            }
+          }
+        }
         const scheduledTime = scheduledSlot.getTime();
-        // Replay the latest due :15/:45 slot using the same deterministic slot clock.
         // The isolated adapters still block outbound network and all public writes.
         const scheduledEnv = { ...env, RUSTY_TEST_NOW: scheduledSlot.toISOString() };
         const result = await worker.scheduled({
