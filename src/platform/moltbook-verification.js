@@ -601,7 +601,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence);
   const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence);
   const speedMagnitudeChange = physicalDimension(challengeText) === 'speed' &&
-    operationCueMatches(/(?:slowsby|reducedby|reducespeedby|reducingspeedby|decreasedby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteeby)/u, evidence.operation + source) &&
+    operationCueMatches(/(?:slowsby|reducedby|reducespeedby|reducesspedby|reducingspeedby|decreasedby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteeby)/u, evidence.operation + source) &&
     containsNoisyTerm(evidence.question + source, ['speed', 'velocity']);
   const speedTimeProduct = value.operator === '*' &&
     ((dimensionA === 'speed' && dimensionB === 'time') || (dimensionA === 'time' && dimensionB === 'speed')) &&
