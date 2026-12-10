@@ -20,3 +20,5 @@ Hosting direction: GitHub for source and review; Cloudflare Workers + D1 for run
 A manual GitHub Actions workflow now exists at `.github/workflows/deploy-isolated.yml` on this review branch. It only runs from `rusty-cpu-preflight-20261210`, requires the exact input `DEPLOY-ISOLATED`, runs `npm ci`, the full test suite, and a Wrangler dry-run, then deploys only `wrangler.isolated-test.jsonc`. It cannot deploy the live Worker.
 
 The workflow requires a GitHub Actions secret named `CLOUDFLARE_API_TOKEN`. That secret has not been created or supplied by ChatGPT; no token was generated or exposed. Until the owner adds a suitably scoped Cloudflare token, the workflow is prepared but not runnable. No GitHub Actions deployment was triggered.
+
+The same workflow file is also present on `main`, so GitHub exposes the `workflow_dispatch` trigger from the default branch. Its job-level guard still requires the source branch `rusty-cpu-preflight-20261210` and the exact `DEPLOY-ISOLATED` input. There are no push/PR deploy triggers.
