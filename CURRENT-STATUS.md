@@ -661,3 +661,22 @@ Draft PR #1 remains unmerged and mergeable. The isolated D1 paused state was not
 The source review branch is `rusty-source-integrated-20261210`, current head `72bd7d80edf4ddfadde8001a6523d3b5162cb84d`. Draft PR #1 is open, mergeable and unmerged. The latest code/test CI commit `159bba96660578d82230dc21dd955cd17083ffc1` passed run 48573474156 (690/690 tests plus both dry-runs); commits after that CI run only update review/status documentation.
 
 The manual isolated deployment workflow is available from the default branch and guarded to this source branch plus the exact `DEPLOY-ISOLATED` confirmation. The remaining owner action is to add the scoped `CLOUDFLARE_API_TOKEN` GitHub Actions secret. No deployment has been triggered.
+
+
+## CPU phase instrumentation added; latest CI — 2026-12-10 14:57 UTC
+
+Added isolated-only scheduled phase timing to the candidate entrypoint. Each invocation now emits one structured log with durations for:
+- D1 operation-mode preflight;
+- isolated runtime construction;
+- each scheduled heartbeat step.
+
+The timings are collected per scheduled invocation and emitted together through the existing scheduler completion log, avoiding a separate log write for every phase. A deterministic test injects a small fake runtime and proves all three timing phases are emitted in order with finite non-negative durations.
+
+Current source branch head: `328070e8060555ec84acbdf9a8d2e4e71c73140b`. GitHub Actions run [48573953477](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48573953477) passed: **691 tests passed, 0 failed, 0 skipped**; production and isolated Wrangler dry-runs passed. The isolated build size is 735.39 KiB (178.43 KiB gzip). The dry-run output confirms isolated D1 + TEST_KV and public actions false. Production dry-run still shows live D1/public-actions=true, but exits in dry-run mode; it did not deploy.
+
+Latest real Cloudflare scheduled CPU evidence remains:
+- Existing deployed isolated v86: mean 8.2 ms, median 7 ms, max 19 ms, one of ten over 10 ms.
+- Live v58: mean 9.2 ms, median 10 ms, max 14 ms, two of ten over 10 ms. Its scheduled logs are stay-off with zero public writes.
+The instrumented source is not deployed yet, so it has no CPU measurements. The 19 ms cause remains unknown; next isolated deployment should make phase timings available.
+
+No Cloudflare deployment, D1/KV write, secret change or Moltbook action was performed. PR #1 remains draft and unmerged.
