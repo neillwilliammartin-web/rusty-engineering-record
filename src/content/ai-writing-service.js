@@ -276,15 +276,24 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       ? brief.recentHistory.map(item => item?.text).filter(value => typeof value === 'string' && value.trim())
       : [];
     const qualityDiagnostics = inspectMoltbookWritingQuality(text, { kind, recentTexts });
-    if (!qualityDiagnostics.valid) return {
+    const criticalQualityReasons = qualityDiagnostics.reasons.filter(reason =>
+      ['generic-ai-or-cliche-language', 'possible-secret-or-credential', 'repeated-opening', 'too-similar-to-recent-material'].includes(reason));
+    if (criticalQualityReasons.length) return {
       accepted: false, reason: 'writing-quality-rejected', neurons: settled,
-      wordCount, draftDiagnostics: qualityDiagnostics
+      wordCount, draftDiagnostics: { ...qualityDiagnostics, reasons: criticalQualityReasons }
     };
     if (kind === 'recommendation') {
       const requiredLabels = ['IDEA', 'WHY IT MAY HELP', 'EVIDENCE', 'RISKS', 'COST', 'NEXT CHECK'];
       const missingLabels = requiredLabels.filter(label => !text.toUpperCase().includes(label));
-      if (wordCount < 45 || missingLabels.length) return { accepted: false, reason: 'recommendation-incomplete', neurons: settled, wordCount, missingLabels };
+      if (wordCount < 45 || missingLabels.length) return {
+        accepted: false, reason: 'recommendation-incomplete', neurons: settled, wordCount, missingLabels,
+        draftDiagnostics: { ...qualityDiagnostics, reasons: [...qualityDiagnostics.reasons, 'recommendation-incomplete'] }
+      };
     }
+    if (!qualityDiagnostics.valid) return {
+      accepted: false, reason: 'writing-quality-rejected', neurons: settled,
+      wordCount, draftDiagnostics: qualityDiagnostics
+    };
     return { accepted: true, text, neurons: settled, usageVerified: measured !== null, model, aiWriting: createAiWritingProof({ model, neurons: settled, reservationId: reserved.id, usageVerified: measured !== null, purpose }) };
   }
 
