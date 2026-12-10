@@ -112,7 +112,28 @@ const SMALL_NUMBER_WORDS = Object.freeze({
 const TENS_NUMBER_WORDS = Object.freeze({ twenty: 20, thirty: 30, forty: 40, fifty: 50,
   sixty: 60, seventy: 70, eighty: 80, ninety: 90 });
 
-function findFollowingSmallNumber(value, source) {
+function normalizedTextWithOffsets(value) {
+  const text = String(value ?? '').toLocaleLowerCase('en-US');
+  let normalized = '';
+  const offsets = [];
+  for (let index = 0; index < text.length; index += 1) {
+    if (!/[a-z0-9]/u.test(text[index])) continue;
+    normalized += text[index];
+    offsets.push(index);
+  }
+  return { normalized, offsets };
+}
+
+function hasArithmeticSeparator(rawSource, phraseEnd, followingOffset) {
+  const { offsets } = normalizedTextWithOffsets(rawSource);
+  const rawEnd = offsets[phraseEnd - 1];
+  const rawNext = offsets[phraseEnd + followingOffset];
+  if (!Number.isInteger(rawEnd) || !Number.isInteger(rawNext)) return false;
+  const separator = String(rawSource).slice(rawEnd + 1, rawNext);
+  return /[+*/=×÷]/u.test(separator) || (/-/u.test(separator) && /\s/u.test(separator));
+}
+
+function findFollowingSmallNumber(value, source, rawSource = source) {
   const phrase = normalizeEvidence(value);
   if (!phrase) return { number: null, ambiguous: false };
   const found = new Set();
@@ -121,12 +142,14 @@ function findFollowingSmallNumber(value, source) {
     const tail = source.slice(start + phrase.length);
     for (const [word, number] of Object.entries(SMALL_NUMBER_WORDS)) {
       if (number <= 0 || number >= 10) continue;
-      // Only an exact adjacent number word, or one leading noise character,
-      // may complete a compound number. This avoids treating "then" or
-      // "and" as a fuzzy match for "ten" or "one".
-      if (tail.startsWith(word) || tail.slice(1, word.length + 1) === word) {
-        found.add(number);
-      }
+      // A nearby number word completes a compound only when the raw text
+      // contains no arithmetic operator between the two phrases. This keeps
+      // "twenty three" together without turning "nineteen * seven" into 26.
+      const followingOffset = tail.startsWith(word) ? 0
+        : tail.slice(1, word.length + 1) === word ? 1 : -1;
+      if (followingOffset < 0) continue;
+      if (hasArithmeticSeparator(rawSource, start + phrase.length, followingOffset)) continue;
+      found.add(number);
     }
     start += phrase.length;
   }
@@ -134,10 +157,10 @@ function findFollowingSmallNumber(value, source) {
   return { number: found.size === 1 ? [...found][0] : null, ambiguous: false };
 }
 
-function parseGroundedOperandEvidence(value, expected, source) {
+function parseGroundedOperandEvidence(value, expected, source, rawSource = source) {
   const parsed = parseLeadingNumberEvidence(value);
   if (parsed === null) return null;
-  const following = findFollowingSmallNumber(value, source);
+  const following = findFollowingSmallNumber(value, source, rawSource);
   if (following.ambiguous) return null;
   if (parsed === expected) {
     const missingTens = Object.entries(TENS_NUMBER_WORDS).some(([word, tens]) =>
@@ -546,8 +569,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   // If the model quotes only the final word of a compound number, recover the
   // missing tens word only when it is immediately adjacent in the actual puzzle
   // and the reconstructed value exactly matches the model's numeric operand.
-  const parsedA = parseGroundedOperandEvidence(rawEvidence.operandA, operandA, source);
-  const parsedB = parseGroundedOperandEvidence(rawEvidence.operandB, operandB, source);
+  const parsedA = parseGroundedOperandEvidence(rawEvidence.operandA, operandA, source, challengeText);
+  const parsedB = parseGroundedOperandEvidence(rawEvidence.operandB, operandB, source, challengeText);
   if (parsedA === null || parsedB === null) return fail('numeric-operand-evidence-mismatch');
   const sourceUnits = unitSignature(challengeText);
   const unitsA = unitSignature(rawEvidence.operandA) || unitSignatureAfterEvidence(challengeText, rawEvidence.operandA);
