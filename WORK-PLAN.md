@@ -312,3 +312,12 @@ Exact-version Cloudflare event filters now use `$workers.scriptVersion.id`. Late
 Neither passes a strict 10 ms CPU gate. Live events are stay-off and do not represent active-workload CPU. Isolated v86 is not the latest GitHub candidate source; new candidate CPU is still unmeasured until isolated deployment.
 The 19 ms trace D1 spans were individually sub-2 ms; root CPU cause remains unresolved. Ignore inconsistent/future timestamps in old isolated D1 heartbeat-report rows as runtime proof; use Cloudflare event telemetry.
 Current source head `159bba9` has successful CI: 690/690 tests and both dry-run builds. Next: isolate the 19 ms CPU cause with step instrumentation in the new candidate, obtain owner-managed Actions token, deploy only isolated candidate, then measure its exact version. Live stays untouched.
+
+
+## Cron replay ID collision and observability — 2026-12-10
+
+The isolated D1 read showed a paused state after `heartbeat event ID conflict`. The candidate now uses per-execution UUIDs in worker-run IDs, preventing a repeated Cron delivery at the same scheduledTime from reusing event IDs. A regression test proves two deliveries with the same scheduledTime receive distinct IDs. This is a mitigation for the likely collision mechanism; the exact historical conflicting payload remains unproven.
+
+The isolated config explicitly retains full Cloudflare observability and query-string redaction. Latest CI run 48573474156 passed **690/690 tests**, plus production and isolated Wrangler dry-runs. Draft PR #1 is mergeable but intentionally unmerged.
+
+Next: add scoped `CLOUDFLARE_API_TOKEN` to GitHub Actions, then manually deploy only the isolated config and verify scheduled CPU telemetry and safe isolation. Do not change the isolated D1 paused marker as part of this deployment; do not deploy live Rusty.
