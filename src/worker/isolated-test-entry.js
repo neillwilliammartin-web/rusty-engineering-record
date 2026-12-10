@@ -27,10 +27,73 @@ function testRuntime(env) {
   }, { fetchImpl: blockedFetch, clock: { now: () => new Date().toISOString() } });
 }
 
-const isolatedScheduledWorker = createWorker({
-  createRuntime: testRuntime,
-  preflight: readOperationModePreflight
-});
+/**
+ * Create the isolated scheduled handler with per-invocation phase timings.
+ * One structured log is emitted at the end, avoiding a log write for every
+ * internal phase while preserving enough detail to diagnose CPU outliers.
+ */
+export function createIsolatedScheduledWorker({
+  logger = console,
+  runtimeFactory = testRuntime,
+  preflight = readOperationModePreflight
+} = {}) {
+  const createRuntime = async (env) => {
+    const phaseTimings = createRuntime.phaseTimings;
+    const started = performance.now();
+    try {
+      const runtime = await runtimeFactory(env);
+      const originalStep = runtime.runScheduledStep.bind(runtime);
+      return {
+        ...runtime,
+        async runScheduledStep(input) {
+          const stepStarted = performance.now();
+          try {
+            return await originalStep(input);
+          } finally {
+            phaseTimings.push({
+              phase: 'scheduled-step-' + Number(input?.stepIndex ?? 0),
+              durationMs: Number((performance.now() - stepStarted).toFixed(3))
+            });
+          }
+        }
+      };
+    } finally {
+      phaseTimings.push({
+        phase: 'runtime-create',
+        durationMs: Number((performance.now() - started).toFixed(3))
+      });
+    }
+  };
+  createRuntime.phaseTimings = [];
+
+  const timedPreflight = async (context) => {
+    const started = performance.now();
+    try {
+      return await preflight(context);
+    } finally {
+      createRuntime.phaseTimings.push({
+        phase: 'operation-mode-preflight',
+        durationMs: Number((performance.now() - started).toFixed(3))
+      });
+    }
+  };
+
+  const workerLogger = {
+    info(event) {
+      logger.info({
+        ...event,
+        phaseTimings: [...createRuntime.phaseTimings]
+      });
+      createRuntime.phaseTimings.length = 0;
+    }
+  };
+
+  return createWorker({
+    createRuntime,
+    preflight: timedPreflight,
+    logger: workerLogger
+  });
+}
 
 async function runD1Replay(env) {
   const runtime = testRuntime(env);
@@ -124,7 +187,7 @@ async function runD1Replay(env) {
 
 export default {
   async scheduled(controller, env) {
-    return isolatedScheduledWorker.scheduled(controller, env);
+    return createIsolatedScheduledWorker().scheduled(controller, env);
   },
   async fetch(request, env) {
     const url = new URL(request.url);
