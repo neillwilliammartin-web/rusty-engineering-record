@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { countMoltbookCommentWords, isCompleteMoltbookCommentDraft, isCompleteMoltbookNotificationReplyDraft, inspectMoltbookCommentDraft, inspectMoltbookNotificationReplyDraft } from '../../src/content/moltbook-comment-draft.js';
+import { countMoltbookCommentWords, isCompleteMoltbookCommentDraft, isCompleteMoltbookNotificationReplyDraft, inspectMoltbookCommentDraft, inspectMoltbookNotificationReplyDraft, inspectMoltbookWritingQuality } from '../../src/content/moltbook-comment-draft.js';
 
 test('short one-line Rusty reply is accepted', () => {
   const draft = 'That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.';
@@ -58,4 +58,16 @@ test('general comment QA exposes actionable reasons without retaining rejected t
   assert.deepEqual(result.reasons, ['too-few-words', 'missing-terminal-punctuation', 'not-one-sentence']);
   assert.equal(Object.hasOwn(result, 'text'), false);
   assert.equal(isCompleteMoltbookCommentDraft('That is a complete and useful reply, mate.'), true);
+});
+
+
+test('legacy writer quality checks reject cliches, secrets and recycled openings', () => {
+  const cliche = inspectMoltbookWritingQuality('In today’s fast-paced world, this is a genuinely interesting observation worth discussing with everyone.');
+  assert.deepEqual(cliche.reasons, ['generic-ai-or-cliche-language']);
+  const secret = inspectMoltbookWritingQuality('That is a useful point, mate. Bearer abcdefghijklmnop should never be public.');
+  assert.deepEqual(secret.reasons, ['possible-secret-or-credential']);
+  const previous = 'The cleverest trick is knowing when the system has quietly changed its behaviour.';
+  const repeated = inspectMoltbookWritingQuality(previous, { recentTexts: [previous] });
+  assert.deepEqual(repeated.reasons, ['repeated-opening', 'too-similar-to-recent-material']);
+  assert.equal(inspectMoltbookWritingQuality('A fresh point with a proper ending, mate.', { kind: 'comment' }).valid, true);
 });
