@@ -56,8 +56,8 @@ test('replayed Cron deliveries at the same scheduled time get distinct worker ru
   await handler(controller, {});
   assert.equal(runIds.length, 2);
   assert.notEqual(runIds[0], runIds[1]);
-  assert.match(runIds[0], /^rusty-worker-\\d+-[0-9a-f-]{36}-step-1$/);
-  assert.match(runIds[1], /^rusty-worker-\\d+-[0-9a-f-]{36}-step-1$/);
+  assert.match(runIds[0], /^rusty-worker-\d+-[0-9a-f-]{36}-step-1$/);
+  assert.match(runIds[1], /^rusty-worker-\d+-[0-9a-f-]{36}-step-1$/);
 });
 
 test('the scheduled handler does not run a second step after the saved heartbeat is complete', async () => {
