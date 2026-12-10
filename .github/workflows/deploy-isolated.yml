@@ -1,4 +1,4 @@
-# Guarded push fallback is the sign-in-free recovery path: it still validates the reviewed source branch and deploys only the isolated Worker. Production is never targeted.
+# Guarded push fallback deploys the reviewed verification-budget isolation candidate to the isolated Worker only; production is never targeted.
 name: Rusty isolated validation and deploy
 
 on:
