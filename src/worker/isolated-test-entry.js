@@ -16,6 +16,7 @@ function testRuntime(env) {
     MOLTBOOK_AGENT_ID: '00000000-0000-4000-8000-000000000000',
     MOLTBOOK_DEFAULT_SUBMOLT: 'isolated-test',
     RUSTY_PUBLIC_ACTIONS_ENABLED: 'false',
+    RUSTY_ISOLATED_NO_NETWORK: env.RUSTY_ISOLATED_NO_NETWORK ?? 'true',
     AI: {
       async run() {
         return {
