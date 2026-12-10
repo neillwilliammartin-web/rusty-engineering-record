@@ -324,6 +324,7 @@ const UNIT_WORDS = Object.freeze({
 function canonicalUnitWord(token) {
   if (Object.hasOwn(UNIT_WORDS, token)) return UNIT_WORDS[token];
   const compact = token.replace(/([a-z])\1+/gu, '$1');
+  if (Object.hasOwn(UNIT_WORDS, compact)) return UNIT_WORDS[compact];
   if (compact.length >= 5 &&
       Math.min(editDistance(compact, 'newton'), editDistance(compact, 'newtons')) <= 2) {
     return 'newton';
@@ -443,6 +444,12 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
 
 function physicalDimension(value) {
   const phrase = normalizeEvidence(value);
+  const units = unitSignature(String(value ?? ''));
+  if (units.includes('newton')) return 'force';
+  if (/(?:\*metre|\*kilometre|\*centimetre|\*mile)\|\/second/u.test(units)) return 'speed';
+  if (/(?:\*second|\*minute|\*hour)/u.test(units)) return 'time';
+  if (/(?:\*kilometre|\*centimetre|\*metre|\*mile|\*foot)/u.test(units)) return 'distance';
+  if (/(?:\*kilogram|\*gram)/u.test(units)) return 'mass';
   if (/(?:newtons?|no{2,}tons?)/u.test(phrase)) return 'force';
   if (/(?:meters?persecond|metres?persecond|mps|kilometers?perhour|kilometres?perhour|kmh|miles?perhour|mph)/u.test(phrase)) return 'speed';
   if (/(?:seconds?|minutes?|hours?)/u.test(phrase)) return 'time';
