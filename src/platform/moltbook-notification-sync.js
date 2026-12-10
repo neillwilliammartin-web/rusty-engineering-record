@@ -506,6 +506,20 @@ export function createMoltbookNotificationSynchronizer({
           // D1 cannot confirm this marker, no paid-for draft call is allowed.
           const draftRetryAttempt = rejectedDraftRetry
             ? Number(rejectedDraftRetry.payload?.draftAttemptCount ?? 0) : 0;
+          // Preserve the previous QA result before the in-progress marker is
+          // written. The next draft receives only structured diagnostics,
+          // never the rejected draft text.
+          const previousDraftFeedback = rejectedDraftRetry && [
+            'comment-incomplete-or-unpunctuated',
+            'comment-too-long',
+            'reply-format-check-failed',
+            'notification-reply-incomplete-or-too-long'
+          ].includes(rejectedDraftRetry.payload?.draftFailureReason)
+            ? {
+                failureReason: rejectedDraftRetry.payload.draftFailureReason,
+                diagnostics: rejectedDraftRetry.payload.draftFailureDiagnostics ?? null
+              }
+            : null;
           const attemptMarker = await saveRejectedDraftMarker({
             repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
             notification, author, commentText: content.trim(), receivedAt, checkedAt,
@@ -519,7 +533,8 @@ export function createMoltbookNotificationSynchronizer({
               currentPostId,
               untrustedCommentText: notification.content ?? content.trim(),
               checkedAt,
-              retryAttempt: draftRetryAttempt
+              retryAttempt: draftRetryAttempt,
+              previousDraftFeedback
             });
           } catch (error) {
             const held = await saveRejectedDraftMarker({
