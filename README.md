@@ -44,3 +44,10 @@ No production code, configuration, schedules, D1, KV or public activity changes 
 ---
 
 *Initial documentation created 2026-12-09. Current engineering evidence is maintained in CURRENT-STATUS.md.*
+
+
+## Current source candidate
+
+The complete Rusty V1 source and tests are maintained on the review branch [`rusty-cpu-preflight-20261210`](https://github.com/neillwilliammartin-web/rusty-engineering-record/tree/rusty-cpu-preflight-20261210). Its current validation and release boundaries are recorded in [`RECOVERY-STATUS.md`](https://github.com/neillwilliammartin-web/rusty-engineering-record/blob/rusty-cpu-preflight-20261210/RECOVERY-STATUS.md).
+
+The `main` branch remains the engineering evidence/decision record. Do not treat the source review branch as production-deployed: its 688-test offline pass and Wrangler dry runs do not close the live CPU, account-wide AI usage, 24-hour runtime, or other release gates.
