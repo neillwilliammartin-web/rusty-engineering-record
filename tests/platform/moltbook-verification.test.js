@@ -45,7 +45,7 @@ test('derives missing evidence only from a uniquely grounded speed puzzle', asyn
     actionId: 'derived-speed-evidence', kind: 'notification-reply'
   });
   assert.equal(out.status, 'verified');
-  assert.equal(out.verificationAnswerSubmitted, '30.00');
+  assert.equal(Object.hasOwn(out, 'verificationAnswerSubmitted'), false);
   assert.equal(writes, 1);
   assert.equal(saved.solverAttempts.length, 2);
   assert.equal(saved.solverAttempts[0].acceptedByLocalChecks, true);
@@ -80,7 +80,7 @@ test('source-derived evidence never bypasses ambiguous force direction', async (
   assert.equal(writes, 0);
   assert.equal(saved.solverAttempts[0].evidenceDerivedFromSource, true);
   assert.ok(saved.solverAttempts[0].localCheckFailures.includes('force-direction-ambiguous'));
-  assert.equal(saved.answerSubmitted, null);
+  assert.equal(Object.hasOwn(saved, 'answerSubmitted'), false);
 });
 
 test('quarantines disagreement, low confidence, expired or missing solver without HTTP',async()=>{
@@ -123,7 +123,7 @@ test('a rejected answer and feedback are saved for the next independent solve', 
   });
   assert.equal(out.status, 'failed');
   assert.equal(out.verificationRequired, true);
-  assert.equal(out.verificationAnswerSubmitted, '15.00');
+  assert.equal(Object.hasOwn(out, 'verificationAnswerSubmitted'), false);
   assert.equal(out.verificationAttemptCount, 2);
   assert.equal(out.learningRecordSaved, true);
   assert.equal(saved.actionId, 'challenge-action-22');
@@ -639,7 +639,7 @@ test('explicit force-loss wording is treated as a magnitude decrease, not vector
   });
   const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge, expires_at: '2026-12-10T00:55:00Z' } } });
   assert.equal(result.status, 'verified', JSON.stringify(result));
-  assert.equal(result.verificationAnswerSubmitted, '18.00');
+  assert.equal(Object.hasOwn(result, 'verificationAnswerSubmitted'), false);
   assert.equal(submissions, 1);
 });
 
