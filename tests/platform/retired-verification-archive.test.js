@@ -91,7 +91,7 @@ test('RVF-005: a real multiplication symbol separates adjacent operands and is s
     success: true,
     data: { verification: { ...baseVerification, challenge_text: record.challengeText } }
   }, { actionId: 'retired-RVF-005', kind: record.contentType });
-  assert.equal(result.status, 'verified');
+  assert.equal(result.status, 'verified', JSON.stringify(result));
   assert.equal(submissions.length, 1);
   assert.equal(submissions[0].answer, 133);
   assert.equal(Object.hasOwn(result, 'verificationAnswerSubmitted'), false);
@@ -203,7 +203,7 @@ test('RVF-029: speed multiplied by a stated duration answers a distance question
     data: { verification: { ...baseVerification, challenge_text: record.challengeText } }
   });
   assert.equal(result.status, 'verified');
-  assert.equal(submitted.answer, 92);
+  assert.equal(submitted.answer, '92.00');
 });
 
 test('RVF-044: noisy centimetre-per-second units still ground the same-unit subtraction', async () => {
