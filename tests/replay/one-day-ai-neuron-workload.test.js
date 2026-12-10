@@ -139,7 +139,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   assert.equal(communityBudget.dailyLimit, 1_500);
   assert.equal(notificationBudget.dailyLimit, 2_205);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 1_640);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 540);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 1_620); // Nine challenges × two independent solver passes.
   const communityUsed = calls.slice(5, 30).reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0);
   assert.equal(communityBudget.used, communityUsed); // Reserve accounting matches the actual measured comment calls.
   const notificationUsed = calls.slice(35, 50)
