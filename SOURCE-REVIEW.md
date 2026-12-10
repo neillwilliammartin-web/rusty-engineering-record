@@ -616,3 +616,18 @@ The isolated singleton was paused at 19:46:36 UTC; current readback at 19:53:30 
 Added a focused heartbeat-engine regression test: when platform.submit throws code PUBLIC_ACTIONS_DISABLED, the engine must classify transportOutcome='disabled', skip public readback, return publicWrites=0 and ordinaryCommentsSent=0, leave lastPublicWriteAt and daily attempt counters untouched, and hold the job without retry. The domain resolver separately maps disabled to non-retryable public-actions-disabled. GitHub Actions run [48633622878](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48633622878) passed **703 tests, 0 failures, 0 skipped**; production and isolated Wrangler dry-runs passed. Isolated dry-run size: 741.82 KiB / 179.59 KiB gzip; it binds only the clean isolated D1 and TEST_KV, with zero UUID identity, no-network true and public-actions false. This is source CI evidence, not a deployment of the latest test commit.
 
 The active CPU gate remains NO-GO: observed v95=92 ms and v97=137 ms. The v97 run also exposed that a completed first step was followed by an unnecessary second step; the terminal status handling fix is present in the candidate source, but v97's log still showed stepCount=2. Re-measure only after verifying the latest isolated bundle includes all current fixes. Keep operation_mode paused between tests. Do not promote to live.
+
+
+### Isolated Worker v100 live self-test — 2026-12-10 20:00 UTC
+
+The offline writing self-test initially failed because its fixed mock sentence triggered the real repeated-opening quality guard against existing isolated draft history. This was a valid rejection, not an AI/accounting outage: D1 showed a measured 12-Neuron reservation and a writing-draft-learning record with diagnostic reason repeated-opening. Changed the isolated-only mock output to a distinct sentence and exposed its safe rejection reason/diagnostics in the self-test response.
+
+GitHub Actions run [48634287354](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48634287354) passed **703 tests, 0 failures, 0 skipped**; production and isolated Wrangler dry-runs passed. The guarded push workflow run [48634434840](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48634434840) then deployed only the isolated Worker. Current isolated Worker **v100**, version ID d151c573-3b99-470a-9ca5-1783bd0c0389, deployment ID 315889f6-e4f7-4a53-93ac-b9ba446ed8c5. Binding readback confirms clean D1 UUID beef045c-1d5a-416d-b76b-0468a1065167, TEST_KV, zero UUID identity, RUSTY_ISOLATED_NO_NETWORK=true, RUSTY_PUBLIC_ACTIONS_ENABLED=false, and Cron 15,45 * * * *.
+
+Live endpoint validation on v100:
+- /health: ok=true, mode=isolated-candidate-runtime.
+- /self-test: **ok=true**; D1 repository read, isolated KV read, candidate runtime creation, writing department all passed. Writing draft accepted=true, usageVerified=true, measured 12 Neurons. publicWritesEnabled=false; direct submit was blocked; externalFetchAttempts=0; heartbeatExecuted=false.
+- /network-self-test: **ok=true**; publicWritesEnabled=false, communityActionsDisabled=true, networkGuardEnabled=true, blockedOutboundAttempts=3, injectedFetchCalls=0, errors=[].
+- D1 operation_mode remained paused throughout; no scheduled heartbeat was started by these fetch tests.
+
+The v100 active Cron CPU has not yet been measured. The prior v95=92 ms and v97=137 ms samples remain failures. The latest active CPU gate remains NO-GO; no production deployment.
