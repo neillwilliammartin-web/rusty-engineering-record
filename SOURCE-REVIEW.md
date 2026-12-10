@@ -114,3 +114,20 @@ The current candidate's scheduled-handler regression test explicitly replays the
 ### Version 88 CPU telemetry follow-up — 2026-12-10 15:36 UTC
 
 Exact-version telemetry query (script version `2cdee4e1-b7a1-45a7-8fb9-212bc4694f51`) returned three fetch events only: two successful `/self-test` requests at 13 ms and 17 ms CPU, plus one favicon request at 0 ms. These diagnostics are above the 10 ms target but are not scheduled-heartbeat samples. No scheduled event for version 88 appeared in the query as of 15:36 UTC. The Worker schedule readback remains `15,45 * * * *`; the next scheduled slot is 15:45 UTC. Per-invocation phase timing code is present in the isolated entrypoint and wraps operation-mode preflight, runtime creation, and each scheduled step. Await the scheduled event and its structured log before judging the CPU fix.
+
+
+### Version 88 first scheduled CPU sample set — 2026-12-10 18:12 UTC
+
+Exact-version Cloudflare Observability query for isolated Worker version `2cdee4e1-b7a1-45a7-8fb9-212bc4694f51`, covering the period after deployment through 18:12 UTC, returned five real scheduled Cron invocations. All five had outcome `ok`:
+
+| Scheduled UTC | CPU | Wall time | Preflight | Runtime create | Scheduled step |
+|---|---:|---:|---:|---:|---:|
+| 15:45 | 9 ms | 455 ms | 173 ms | 0 ms | 271 ms |
+| 16:15 | 7 ms | 827 ms | 219 ms | 0 ms | 601 ms |
+| 16:45 | 5 ms | 190 ms | 109 ms | 0 ms | 73 ms |
+| 17:15 | 7 ms | 1,922 ms | 589 ms | 0 ms | 1,328 ms |
+| 17:45 | 6 ms | 535 ms | 203 ms | 0 ms | 326 ms |
+
+CPU mean **6.8 ms**, median **7 ms**, maximum **9 ms**. All five observed scheduled invocations are below the 10 ms target. This is an encouraging initial sample, not yet a statistically robust or workload-complete pass: the isolated D1 operation mode remains paused, and each structured completion log reports `action=stay-off`, `publicWrites=0`, and `ran=false`. The scheduled step durations therefore measure the guarded off-mode path, not active Rusty workload. The 1,922 ms wall-time invocation used only 7 ms CPU, indicating elapsed wait/I/O time rather than CPU saturation.
+
+The structured `phaseTimings` instrumentation is confirmed working on real Cron invocations. No active workload was run, no public actions were enabled, no D1 state was changed, and the live Moltbook-connected Worker was not touched. Keep the isolated D1 paused. Next gate is to diagnose and safely recover the isolated test state or create a clean isolated database, then exercise representative active workloads with public actions and outbound networking still blocked. Do not promote this off-mode-only CPU evidence as proof that active workload meets the 10 ms target.
