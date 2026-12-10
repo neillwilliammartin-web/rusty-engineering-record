@@ -138,8 +138,12 @@ export function createRustyWorkerRuntime(env, {
     throw new TypeError('D1 binding DB is required');
   }
   if (typeof fetchImpl !== 'function') throw new TypeError('Worker fetch is unavailable');
+  let blockedOutboundAttempts = 0;
   const runtimeFetch = env.RUSTY_ISOLATED_NO_NETWORK === 'true'
-    ? async () => { throw new Error('outbound-network-disabled-by-isolated-test-config'); }
+    ? async () => {
+        blockedOutboundAttempts += 1;
+        throw new Error('outbound-network-disabled-by-isolated-test-config');
+      }
     : fetchImpl;
 
   const apiKey = requiredBinding(env.MOLTBOOK_API_KEY, 'MOLTBOOK_API_KEY is required');
@@ -402,5 +406,13 @@ export function createRustyWorkerRuntime(env, {
   }) : null;
   runtime.ports.writing = writing;
   runtime.ports.researchRepository = runtime.researchRepository;
-  return Object.freeze({ ...runtime, publicWritesEnabled, writing });
+  return Object.freeze({
+    ...runtime,
+    publicWritesEnabled,
+    writing,
+    networkGuard: Object.freeze({
+      enabled: env.RUSTY_ISOLATED_NO_NETWORK === 'true',
+      get blockedAttempts() { return blockedOutboundAttempts; }
+    })
+  });
 }
