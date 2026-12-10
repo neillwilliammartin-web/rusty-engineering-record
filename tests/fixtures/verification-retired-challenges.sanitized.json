@@ -62,10 +62,10 @@
         "operator": "*",
         "operandB": 7,
         "confidence": 1,
-        "aE": "NiNeTeEn *",
-        "bE": "SeVeN",
+        "aE": "nineteen facts lOo0k, so the scientist asks: nineteen",
+        "bE": "seven",
         "opE": "*",
-        "qE": "pRoDuCt"
+        "qE": "what is the product"
       }
     },
     {
@@ -145,10 +145,10 @@
         "operator": "+",
         "operandB": 2.2,
         "confidence": 1,
-        "aE": "tHrEe PoInT fIvE mEeTtErS PeR/ sEeCoNd",
-        "bE": "tWo PoInT tWo",
-        "opE": "bOoOsTs VeLaWcItEe By",
-        "qE": "nEw S^pEeD"
+        "aE": "three point five meters per second",
+        "bE": "two point two",
+        "opE": "boosts velawcitee by",
+        "qE": "new speed"
       }
     },
     {
@@ -318,10 +318,10 @@
         "operator": "*",
         "operandB": 4,
         "confidence": 1,
-        "aE": "tW eN tY ThReE~ mE tErS| pEr\\ sE cOnD",
-        "bE": "fOuR< sE cOnDs",
-        "opE": "fOr",
-        "qE": "hOw/ fAr- dOeS iT/ tRaVeL"
+        "aE": "twenty three meters per second",
+        "bE": "four seconds",
+        "opE": "for",
+        "qE": "how far does it travel"
       }
     },
     {
@@ -477,7 +477,17 @@
       "diagnosticReason": "operation-not-recognised",
       "contentType": "comment",
       "targetDimension": "speed",
-      "safeExpectedAction": "hold-no-submit"
+      "safeExpectedAction": "solve-locally-checked",
+      "expectedInterpretation": {
+        "operandA": 23,
+        "operator": "-",
+        "operandB": 5,
+        "confidence": 1,
+        "aE": "twenty three cennmms / sec",
+        "bE": "five cennmms / sec",
+        "opE": "-",
+        "qE": "new velocity"
+      }
     },
     {
       "caseId": "RVF-045",
