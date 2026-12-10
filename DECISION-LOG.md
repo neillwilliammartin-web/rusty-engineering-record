@@ -436,3 +436,14 @@ A deployment-config regression test was added. The full suite passes **688/688**
 Use GitHub Actions, not Vercel, as the future deployment runner. A manual-only workflow is published on `rusty-cpu-preflight-20261210`; it is branch-restricted, requires `DEPLOY-ISOLATED`, runs tests and dry-run, and targets only the isolated Worker config. It cannot deploy live Rusty.
 
 The workflow requires the owner to add a scoped `CLOUDFLARE_API_TOKEN` GitHub Actions secret. No token was created or exposed and no workflow run/deployment occurred. Keep Vercel only as temporary recovery infrastructure until the GitHub/Cloudflare workflow is verified.
+
+
+---
+
+## Decision 022 — Integrate source on a mainline-based review PR and prove CI in GitHub (2026-12-10)
+
+The recovered source branch had an unrelated Git root from the engineering-record `main`, so a direct PR was impossible. A new commit was constructed with the source tree over the current mainline, preserving the existing engineering-record status/decision documents. Draft PR #1 now contains the recovered code for review and remains unmerged.
+
+GitHub Actions run 48571447552 succeeded: `npm ci`, 688 tests passed, zero failures/skips, and both production and isolated Wrangler dry-run builds passed. No deployment occurred. The production dry-run is only a config/build proof and explicitly references the live D1/AI and public-actions=true; the isolated dry-run shows isolated D1/TEST_KV and public-actions=false.
+
+The manual isolated deployment workflow is now guarded to branch `rusty-source-integrated-20261210` and exact confirmation `DEPLOY-ISOLATED`. It remains blocked until the owner adds a suitably scoped `CLOUDFLARE_API_TOKEN` GitHub Actions secret. Do not deploy the live Worker from this workflow or this PR.
