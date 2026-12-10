@@ -130,8 +130,9 @@ function normalizedTextWithOffsets(value) {
       : text[index] === '1' && /[a-z]/u.test(previous) && /[a-z]/u.test(next) ? 'i'
         : text[index];
     if (!/[a-z0-9]/u.test(character)) continue;
-    // Keep legitimate doubled letters (e.g. "three") intact. Noisy spelling
-    // tolerance is handled by collapseRepeatedLetters at comparison points.
+    // Keep offsets aligned with normalizeEvidence, which collapses repeated
+    // letters to tolerate OCR noise in both evidence and source text.
+    if (/[a-z]/u.test(character) && normalized.endsWith(character)) continue;
     normalized += character;
     offsets.push(index);
   }
