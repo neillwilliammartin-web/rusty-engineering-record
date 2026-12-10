@@ -252,14 +252,14 @@ Cloudflare Workers Observability telemetry was queried for scheduled invocations
 
 | Worker/version | Per-invocation CPU (ms) | Average | Maximum | P95 |
 |---|---:|---:|---:|---:|
-| Live Rusty v58 | 10, 10, 10, 11, 5 | 9.2 ms | 11 ms | 11 ms |
-| Isolated v86 | 8, 7, 19, 6, 7 | 9.4 ms | 19 ms | 19 ms |
+| Live Rusty v58 | 10, 10, 10, 11, 5, 14 | 10.0 ms | 14 ms | 14 ms |
+| Isolated v86 | 8, 7, 19, 6, 7, 8 | 9.17 ms | 19 ms | 19 ms |
 
-All five live v58 invocations were confirmed as `ran=false`, `action=stay-off`, `stepCount=1`, `maxStepsPerCron=2`, and `publicWrites=0`. They measured the **idle/off path**, not active Rusty work. The isolated v86 samples include one 19 ms outlier at 11:15 UTC; the other four were 6–8 ms. The sampled invocations had successful outcomes; no CPU-limit termination was observed.
+All six live v58 invocations were confirmed as `ran=false`, `action=stay-off`, `stepCount=1`, `maxStepsPerCron=2`, and `publicWrites=0`. They measured the **idle/off path**, not active Rusty work. The isolated v86 samples include one 19 ms outlier at 11:15 UTC; the other four were 6–8 ms. The sampled invocations had successful outcomes; no CPU-limit termination was observed.
 
 Cloudflare documents a 10 ms Free-plan CPU limit per Cron invocation, with tolerance for infrequent overruns. Five samples are too few to establish a reliable percentile, and the active live workload has not yet been measured. Treat the CPU gate as **not yet proven**.
 
-An attempt to use the Worker profiling endpoint returned “no recent executions for this Worker” because no isolate was active when the profile request was made. A profile must be requested immediately after a fresh invocation if the isolate remains available.
+The Worker profiling endpoint returned “no recent executions for this Worker” even when queried shortly after the 12:45 Cron. This profiling endpoint has not provided a CPU profile for these short scheduled invocations; use Observability telemetry for per-invocation CPU until a supported profiling path is established.
 
 ### Offline CPU improvement
 
@@ -278,3 +278,16 @@ A further offline branch, `rusty-cpu-preflight`, was committed in the persistent
 The live D1 operation-mode row still says `mode=off`, `offUntil=2026-12-11T00:00:00.000Z`, with first official heartbeat `2026-12-11T00:15:00.000Z`. The last logical heartbeat marker remains 03:45 UTC from the earlier build. No manual reset was made.
 
 No Cloudflare Worker settings, schedules, deployments, live D1 records or public actions were changed during this work. The local code branches are committed in the persistent Vercel workspace but have not yet been pushed to GitHub; the GitHub engineering documentation is up to date. The isolated Worker remains the safe test target, and live Rusty remains untouched.
+
+
+### Sixth Cron sample update (12:47 UTC)
+
+The 12:45 UTC Cron added a sixth sample for each version:
+- Live v58: **14 ms** at 12:45:47 UTC. The corresponding structured log confirms `ran=false`, `action=stay-off`, `stepCount=1`, `maxStepsPerCron=2`, `publicWrites=0`.
+- Isolated v86: **8 ms** at 12:45:08 UTC (wall time 593 ms).
+
+Updated six-sample aggregates:
+- Live v58: average **10.0 ms**, maximum/P95 **14 ms**. All six were off-mode/no-work invocations, so active workload CPU remains unmeasured.
+- Isolated v86: average **9.17 ms**, maximum/P95 **19 ms**. Five of six were 6–8 ms; one earlier run reached 19 ms.
+
+The CPU preflight candidate is not deployed. The live idle-path 14 ms result strengthens the case for validating the D1-only preflight in an isolated deployment before any live change.
