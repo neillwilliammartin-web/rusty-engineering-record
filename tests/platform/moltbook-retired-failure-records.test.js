@@ -8,6 +8,22 @@ const archive = JSON.parse(readFileSync(
   'utf8'
 ));
 
+const sourceArchive = JSON.parse(readFileSync(
+  new URL('../fixtures/verification-retired-challenges.sanitized.json', import.meta.url),
+  'utf8'
+));
+
+const diagnosticPatternByReason = Object.freeze({
+  'force-total-direction-unknown': 'force-total-direction-unknown',
+  'ambiguous-total-only': 'ambiguous-total-only',
+  'too-few-unambiguous-operands': 'too-few-unambiguous-operands',
+  'preflight-conflicting-operation-wording': 'preflight-conflicting-operation-wording',
+  'verification-regression-failed': 'verification-regression-failed',
+  'operation-not-recognised': 'operation-not-recognised',
+  'Incorrect answer': 'server-rejected-answer',
+  'diagnostic-not-recorded': 'diagnostic-not-recorded'
+});
+
 const forbiddenFields = new Set([
   'challengeText', 'verificationCode', 'submittedAnswer', 'answerKey',
   'operands', 'contentId', 'expiresAt', 'rawPuzzle'
@@ -57,7 +73,13 @@ test('the retired archive is complete and contains no sensitive challenge materi
   assert.equal(archive.sourceRecordCount, 45);
   assert.equal(archive.records.length, 45);
   assert.equal(new Set(archive.records.map((record) => record.caseId)).size, 45);
+  assert.equal(sourceArchive.records.length, 45);
+  const sourceById = new Map(sourceArchive.records.map((record) => [record.caseId, record]));
   for (const record of archive.records) {
+    const source = sourceById.get(record.caseId);
+    assert.ok(source, `${record.caseId}: source diagnostic must exist`);
+    assert.equal(record.failureCategory, source.failureCategory, `${record.caseId}: source category mapping`);
+    assert.equal(record.diagnosticPattern, diagnosticPatternByReason[source.diagnosticReason], `${record.caseId}: diagnostic pattern mapping`);
     assert.match(record.caseId, /^RVF-\d{3}$/u);
     assert.equal(record.safeExpectedAction, 'hold-no-submit');
     assert.equal(Object.keys(record).some((key) => forbiddenFields.has(key)), false);
