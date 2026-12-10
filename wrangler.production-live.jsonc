@@ -10,7 +10,7 @@
   "preview_urls": false,
   "triggers": {
     "crons": [
-      "*/15 * * * *"
+      "15,45 * * * *"
     ]
   },
   "d1_databases": [
