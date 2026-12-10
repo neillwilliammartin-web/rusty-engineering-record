@@ -368,6 +368,67 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.equal(Object.hasOwn(savedDraft, 'reviewStatus'), false);
 });
 
+test('scheduled post receives specific QA feedback and one bounded repair attempt', async () => {
+  const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
+  const { createLimitTable } = await import('../../src/domain/limits.js');
+  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const { ideaCards } = await import('../../src/content/idea-cards.js');
+  const now = '2026-12-07T09:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['post-feedback-repair'] });
+  const slot = createDailyPostSlots('2026-12-07')[0];
+  const post = createJob({
+    id: 'post-feedback-repair', idempotencyKey: 'moltbook:post-feedback-repair',
+    priority: 1, reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now
+  });
+  const limits = createLimitTable({
+    aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
+    aiCalls: { dailyLimit: null },
+    ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 45 }
+  });
+  const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
+  const prompts = [];
+  const responses = [
+    'A robot has a clever idea but never finishes the thought',
+    'A robot can organise the office, but apparently nobody has told it where the kettle lives. We have automated everything except the one machine that actually matters. What would you delegate first?'
+  ];
+  const writing = { async draftPost(input) {
+    prompts.push(input);
+    return { accepted: true, text: responses.shift() };
+  } };
+  const input = {
+    runId: 'post-feedback-repair-first', leaseMs: 60_000,
+    jobs: [post], heartbeatState: h.heartbeatState, utcDateCount: 0
+  };
+  const ports = {
+    ...h.ports, ideaRepository, ideaCards, writing,
+    researchRepository: { async listResearchRecords() { return []; } }
+  };
+
+  const first = await engine.runHeartbeat(input, ports);
+  assert.equal(first.status, 'deferred');
+  assert.equal(first.job.state, 'deferred');
+  assert.equal(first.job.reason, 'ai-post-draft-repair-retry');
+  assert.equal(first.job.payload.postDraftAttemptCount, 1);
+  assert.deepEqual(first.job.payload.postDraftQaFeedback.errors, [
+    'post is too short', 'post ending is incomplete or unpunctuated'
+  ]);
+  assert.equal(h.platform.writes.length, 0);
+
+  h.clock.advanceBy(31 * 60_000);
+  const second = await engine.runHeartbeat({ ...input, runId: 'post-feedback-repair-second' }, ports);
+  assert.equal(second.status, 'processed');
+  assert.equal(second.job.state, 'completed');
+  assert.equal(prompts.length, 2);
+  assert.match(prompts[1].writingBrief.instruction, /below the 80-character minimum/u);
+  assert.match(prompts[1].writingBrief.instruction, /Finish the final sentence/u);
+  assert.equal(second.job.payload.postDraftQaFeedback, undefined);
+  assert.equal(second.job.payload.postDraftAttemptCount, undefined);
+  assert.equal(h.platform.writes.length, 1);
+});
+
 test('post heartbeat holds safely when no fresh theme-matched idea exists', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
