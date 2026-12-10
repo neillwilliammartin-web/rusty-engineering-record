@@ -320,7 +320,8 @@ test('notification reply repair instruction overrides generic comment length gui
   });
   assert.equal(result.accepted, true);
   assert.equal(request.max_tokens, 56);
-  assert.match(request.messages[0].content, /follow the writing brief instruction exactly/iu);
+  assert.match(request.messages[0].content, /no more than 25 words/iu);
+  assert.doesNotMatch(request.messages[0].content, /26–70 words in 2–4 short sentences/iu);
   assert.match(request.messages[0].content, /6–14 words/iu);
   assert.doesNotMatch(request.messages[0].content, /For notification replies, write exactly one sentence of 8–20 words/iu);
 });
