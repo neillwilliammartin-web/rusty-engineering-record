@@ -181,10 +181,10 @@ test('sanitised archive regressions accept a clear distractor-and-decimal case b
      expected:'verified'
    },
    {
-     name:'explicit total force wording allows addition without a direction cue',
+     name:'force total without a direction cue remains ambiguous',
      challenge:'Two forces act on an object: one is 23 newtons and the other is 15 newtons. What is the total force?',
      solution:{operandA:23,operator:'+',operandB:15,confidence:1,aE:'23 newtons',bE:'15 newtons',opE:'total force',qE:'total force'},
-     expected:'verified'
+     expected:'quarantined'
    },
    {
      name:'conflicting operation cues stay ambiguous',
@@ -272,12 +272,12 @@ test('imports sanitized coverage for every retired verification failure record',
   const coverage = {
     'require-clear-evidence': 'rejects evidence phrases that are not present in the actual puzzle',
     'operand-or-unit-selection-ambiguous': 'rejects mixed physical units when both quoted values are present',
-    'total-request': 'explicit force totals pass without direction when the puzzle clearly asks for a total',
-    'operation-not-established': 'explicit force totals pass without direction when the puzzle clearly asks for a total',
+    'total-request': 'force totals require direction while clear scalar totals remain verifiable',
+    'operation-not-established': 'force totals require direction while clear scalar totals remain verifiable',
     'distractor-risk': 'sanitised archive regressions accept a clear distractor-and-decimal case but fail closed on direction and operation ambiguity',
-    'force-dimension': 'explicit force totals pass without direction when the puzzle clearly asks for a total',
+    'force-dimension': 'force totals require direction while clear scalar totals remain verifiable',
     'direction-not-established': 'sanitised archive regressions accept a clear distractor-and-decimal case but fail closed on direction and operation ambiguity',
-    'operation-cue-not-recognised': 'explicit force totals pass without direction when the puzzle clearly asks for a total',
+    'operation-cue-not-recognised': 'force totals require direction while clear scalar totals remain verifiable',
     'no-guessing': 'quarantines disagreement, low confidence, expired or missing solver without HTTP',
     'previous-answer-rejected': 'failed answer is not retried',
     'no-blind-repeat': 'failed answer is not retried',
