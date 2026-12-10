@@ -544,3 +544,20 @@ The 19:45 scheduled event ran two steps:
 This confirms the local post-drafting route executes, but **fails** the 10 ms CPU target by a wide margin. The 137 ms is a real measured CPU value, not wall time. The 34-second wall duration includes the deliberate 21-second public-write spacing delay before the second step; this delay is not itself CPU consumption. Do not infer that the post was published or that all departments passed.
 
 Immediately after the sample, operation_mode was read back as paused with no active logical heartbeat; paused reason records the CPU failure. The Cron schedule remains configured, but the fail-closed paused-mode preflight prevents further scheduled work. Live Rusty remains untouched. Next investigation should profile per-phase CPU inside the post-writer path and D1 persistence, then exercise comments, notification replies, conversation returns, research/RSS and recovery with local fixtures and public writes blocked. CPU gate is NO-GO.
+
+
+### Isolated v96 active scheduled-writing CPU result — 2026-12-10 19:45 UTC
+
+Cloudflare Workers Observability captured the exact v96 Cron event (version ID `5ec3384a-0642-4d02-8e2c-d398399953bc`):
+- outcome: `ok`
+- CPU: **137 ms**
+- wall time: 34,037 ms
+- 2 heartbeat steps, with phase wall timings: preflight 168 ms, runtime-create 0 ms, step 0 8,744 ms, step 1 4,097 ms.
+- 4 deterministic AI calls, 48 measured Neurons, one post draft persisted.
+- 1 public-action attempt recorded, 0 public actions confirmed, 1 job held for public readback unavailable, 0 errors.
+
+The isolated runtime was configured with public actions disabled and outbound network disabled. Runtime-factory source confirms the platform `submit` method throws `PUBLIC_ACTIONS_DISABLED` with `notSent=true` before calling the Moltbook adapter; the outbound network guard also blocks all fetch calls. Therefore the one recorded public-action attempt was not an external Moltbook write. The D1 action outcome is uncertain because the readback is deliberately unavailable, so the post remains held and must not be retried against the public account.
+
+**137 ms is 13.7x the Workers Free 10 ms Cron CPU target.** This is a real active-writing-path measurement, unlike the earlier paused preflight samples. The isolated operation mode was then paused at 19:46:36 with reason `controlled v97 CPU measurement exceeded 10ms; isolated worker stopped for investigation` (the sampled deployment was v96). No further isolated Cron processing should occur until the CPU investigation is complete. Live Worker remains off until its existing midnight reset; no live settings or data were changed.
+
+Attempted Cloudflare Worker CPU profiling through the documented version-profile endpoint, but it returned 404 `No recent executions were found for this Worker` because no recently active isolate was available at capture time. Retry only during a controlled active run if the profiling feature supports scheduled isolates. Main CPU investigation priorities: reduce per-Cron steps, eliminate repeated AI drafting on an unconfirmed/blocked action, avoid multi-second retry waits inside Cron, and measure cold-start/module initialization separately from heartbeat-step work.
