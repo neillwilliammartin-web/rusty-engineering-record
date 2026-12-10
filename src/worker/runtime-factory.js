@@ -236,7 +236,7 @@ export function createRustyWorkerRuntime(env, {
     sharedResearchRecordsPromise ??= (async () => {
       try {
         return typeof runtime.researchRepository?.listResearchRecords === 'function'
-          ? await runtime.researchRepository.listResearchRecords({ limit: 100 }) : [];
+          ? await runtime.researchRepository.listResearchRecords({ limit: 40 }) : [];
       } catch { return []; }
     })();
     const [history, researchRecords] = await Promise.all([
