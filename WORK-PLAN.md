@@ -203,3 +203,13 @@ The project owner has confirmed that Rusty's current development and deployment 
 5. Do not change the live Worker, live D1, KV namespaces, public-action setting, or Cron schedule during source recovery. Any deployment must first target the isolated Worker with isolated D1/KV, public actions disabled, fixture-only network, and the deployed two/hour Cron cadence.
 
 **Current gate:** Cloudflare bundle recovery and GitHub source reconciliation; no Vercel dependency; no deployment.
+
+
+## Current next actions after Cloudflare audit (2026-12-10)
+
+1. **Do not change live Rusty for the KV alert.** Its current settings have no KV binding. Keep its D1 operation-mode stop marker intact until scheduled expiry; do not manually reset.
+2. **Attribute the KV put alert to a namespace.** The account-wide Rusty Worker settings inventory found 13 retired-not-live KV-bound test Workers with no Cron triggers, plus the isolated test Worker. The strongest code-level put candidates are `rusty-readback-real-do-test` (`READBACK_KV`, 15 explicit put sites) and AI regression/recovery/rollback test Workers (shared `RESULTS` and `MEMORY` namespaces). The V3 legacy importer has no put sites. Confirm namespace-level usage from the Cloudflare quota email or billing/analytics before disabling anything.
+3. **Continue deployed v86 recovery.** The GitHub archive branch now contains 38 of 53 bundle module sections. Recover the remaining 15, especially large content libraries, research cycle, verification, heartbeat platform, AI writing service, and D1 runtime. Reconstruct a reproducible source/build mapping; do not deploy the archive files as source.
+4. **Reconcile candidate source with v86.** Compare all 53 recovered modules against `rusty-source-clean-review`; distinguish bundler-only differences from real source drift. Recover the two local commits from documentation only if their changes can be reimplemented and tested; do not claim the old Vercel workspace is available.
+5. **CPU gate.** Current live v58 CPU samples were from idle `mode=off`; isolated v86 samples include a 19 ms fixture outlier. Await the scheduled operation-mode expiry and capture actual active-workload CPU before claiming the 10 ms target is met.
+6. **Release gate.** No deployment until the full isolated build is reproducible, test suite passes on the exact branch commit, GitHub Actions is green for that commit, Cron cadence matches `15,45 * * * *`, D1/KV are isolated, public actions are false, and outbound non-GET requests remain blocked. Live production remains untouched.
