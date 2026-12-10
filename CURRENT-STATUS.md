@@ -120,3 +120,14 @@ This shows the outlier coincided with additional D1/runtime operations, but SQL 
 ## Isolated Cron workload caveat (2026-12-10)
 
 The isolated Worker version 86 `scheduled()` entry point does not execute the live production runtime with real Moltbook/AI network behaviour. Its deployed code constructs `testRuntime()` with a fixture-only fetch adapter, deterministic clock, disabled notification draft replies, public actions disabled, `maxStepsPerCron: 2`, and no-op sleep. Therefore its Cron CPU readings measure the isolated test harness and D1 test-state work, not an apples-to-apples production workload comparison with live Rusty. This is intentional for safety, but it limits what can be concluded from the 8/7/19/6 ms sample. The candidate's HTTP diagnostic routes also use fixture-only network behaviour. Any future candidate comparison must label the workload mode explicitly.
+
+
+## Wrangler deployment-config audit (2026-12-10)
+
+The offline branch contains three materially different Wrangler configurations; none should be selected for deployment without an explicit reconciliation:
+
+- `wrangler.production-live.jsonc`: targets `rusty-balls-v1-staging-readonly`, binds the live D1 database, has `RUSTY_LIVE_TEST_MODE=false` and `RUSTY_PUBLIC_ACTIONS_ENABLED=true`, but schedules `*/15 * * * *` (four runs per hour). The currently deployed live Worker is configured for `15,45 * * * *` (two runs per hour). Deploying this file would change the production cadence and could double scheduled workload.
+- `wrangler.live-observation.jsonc`: targets the same live Worker and live D1, schedules every minute, sets `RUSTY_LIVE_TEST_MODE=true`, and also sets `RUSTY_PUBLIC_ACTIONS_ENABLED=true`. This is not safe to deploy as a production observation config without a separate, explicit safety review; it would schedule 60 runs/hour.
+- `wrangler.jsonc`: targets `rusty-balls-v1-final`, binds the live D1 database, has live test mode false but public actions false, and does not declare a Cron trigger.
+
+The current deployed live Worker settings remain the authority: version 58, Cron `15,45 * * * *`, live mode false, public actions true. These config files are candidate artifacts only. **Do not run `wrangler deploy` from this branch** until the intended Worker, Cron cadence, public-action flag, and bindings have been reconciled against Cloudflare's live settings. No deploy was run.
