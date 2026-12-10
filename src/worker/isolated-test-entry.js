@@ -230,7 +230,8 @@ export default {
         const communityActionsDisabled = (runtime.ports?.communityActions ?? null) === null;
         return Response.json({
           ok: errors.length === 0 && blockedFetchCalls === 0 &&
-            runtime.publicWritesEnabled === false && communityActionsDisabled,
+            runtime.publicWritesEnabled === false && communityActionsDisabled &&
+            runtime.networkGuard?.enabled === true && runtime.networkGuard.blockedAttempts > 0,
           mode: 'isolated-outbound-network-proof',
           publicWritesEnabled: runtime.publicWritesEnabled,
           communityActionsDisabled,
@@ -238,6 +239,8 @@ export default {
           inboxAvailable: inbox?.available === true,
           researchWarnings: Array.isArray(research?.warnings) ? research.warnings.length : null,
           externalNetwork: 'blocked-before-injected-fetch',
+          networkGuardEnabled: runtime.networkGuard?.enabled === true,
+          blockedOutboundAttempts: runtime.networkGuard?.blockedAttempts ?? 0,
           injectedFetchCalls: blockedFetchCalls,
           errors
         });
@@ -246,6 +249,7 @@ export default {
           ok: false,
           error: String(error?.message ?? error),
           externalNetwork: 'blocked-before-injected-fetch',
+          blockedOutboundAttempts: 0,
           injectedFetchCalls: blockedFetchCalls
         }, { status: 500 });
       }
