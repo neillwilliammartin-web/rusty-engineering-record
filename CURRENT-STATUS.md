@@ -1080,3 +1080,13 @@ A read-only query of Cloudflare's Workers KV GraphQL Analytics API has now confi
 - Tried to create a dedicated EU scratch D1 named `rusty-release-restore-scratch-20261210`; Cloudflare rejected creation because the account is at its 10-database limit. No database was created or changed.
 - Tried direct download of the signed export object through the container and browser/web fetch routes; the connected runtime cannot resolve/access the R2 host. No complete backup file or checksum was produced.
 - This narrows the practical path to either (a) free one D1 slot only after the owner approves retiring a specifically identified test DB, while preserving its export first, or (b) use a connected authenticated browser/download path capable of saving the signed D1 export object byte-for-byte. Do not delete any existing database or route traffic until a retained production backup and restore target are in place.
+
+
+## Approved retirement preservation step — 2026-12-10 22:20 UTC
+
+- Owner approved retiring `rusty-isolated-worker-test-20261209` only after preserving its contents.
+- Cloudflare D1 export for that database completed at bookmark `00000035-00000000-0000513d-59dd5d179c88208cad380588f76ecb8d`. The export was retrieved through the structured fetch path as a complete parsed document (779,192 serialized characters), without the 1,000,000-character truncation warning. This is a successful extraction check, not yet a durable independent backup artifact.
+- Cloudflare D1 query API returned SQLITE_AUTH for this database, so direct table-by-table SQL reads are not available. Export endpoint is available and succeeded.
+- Account remains at the 10-D1 limit. No deletion has occurred. The old test database is still present. Do not delete it until a durable copy exists and restore into a newly created scratch DB has been verified.
+- The supported D1 import workflow requires an MD5 plus an upload to Cloudflare's presigned R2 upload URL, then an ingest/poll. The current connected API wrapper does not provide a byte-preserving PUT to that presigned URL. A signed-in Cloudflare Dashboard browser session may allow the download and import flow to be completed through the UI.
+- The saved browser context named `Rusty Cloudflare Dashboard` currently has no recorded Cloudflare sign-in. Next safe action: have the owner sign in to Cloudflare in that browser session; then download/export the old test DB and restore it to a newly freed D1 slot before deleting/retiring the original. No production resources touched.
