@@ -730,3 +730,12 @@ That expression incorrectly treats `disabled` as an attempt, so a guarded submit
 - The fix has **not** been deployed to Cloudflare. The currently deployed isolated bundle still contains the old counter expression. Live Rusty remains untouched.
 
 **Next gate:** obtain a successful full `npm test` run on PR #1's current head, rebuild and deploy only the isolated Worker, then verify the next natural Cron and the same safe diagnostic show `publicWrites=0`. Do not promote to live until this is proven and the other release gates are closed.
+
+
+## Post-deployment Cron delivery check — 2026-12-10 20:15:36 UTC
+
+A second exact-version Cloudflare telemetry query was run after the 20:15 UTC scheduled boundary. It still returns only the two earlier HTTP fetch events (`/health` 1 ms and `/self-test` 16 ms); **no scheduled event is yet recorded** for isolated version `de069389-a874-4cf7-bbe3-35d80a35e4e0`.
+
+The Worker schedule API still reports Cron `15,45 * * * *`, so the configured schedule exists, but the expected 20:15 invocation is not evidenced in telemetry. This is a separate blocker: investigate Cron delivery/observability before interpreting any absence of CPU records as a pass. No manual heartbeat or synthetic scheduled event was triggered. The next natural boundary is 20:45 UTC.
+
+The disabled-action counter fix remains staged on draft PR #1 only; it has not been validated by CI or deployed. Do not deploy it until the full test suite passes. Live Rusty remains unchanged.
