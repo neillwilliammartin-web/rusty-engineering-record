@@ -499,3 +499,13 @@ These totals reconcile exactly to 1,135. The `RustyBollocks Moltbook Memory` nam
 Read-only inventory of all 52 currently named Rusty/RustyBollocks Workers found 15 with KV bindings. Every one has no Cron schedule except the isolated test Worker. The current live `rusty-balls-v1-staging-readonly` has **no KV binding**. The isolated Worker binds only `TEST_KV` (`f5d978...`), which recorded three reads and zero writes. The legacy archive importer `rustybollocks-moltbook-agent-rebuilt-staging` binds `V3_LEGACY_IMPORT` (`433118...`), has no Cron schedule, and its namespace did not appear in the 2026-12-09 analytics results. All other current Rusty KV-bound Workers in the inventory are retired/test runners with no Cron schedule.
 
 Conclusion: the historical quota breach is confirmed and its write volume is distributed across old transfer/diagnostic namespaces, several of which are no longer present. No currently scheduled production Rusty Worker has a KV binding, and the current isolated test uses KV read-only. This strongly supports containment of recurring Rusty KV writes, but the exact historical caller for each now-unlisted namespace cannot be proven from current bindings alone. Keep the historical incident source attribution qualified; continue account-wide daily KV analytics checks until the old namespaces remain at zero writes.
+
+
+### Historical Worker-version KV binding cross-check — 2026-12-10 19:36 UTC
+
+The most recent ten deployment records were inspected for the three legacy Rusty Workers (version binding snapshots, not just current settings):
+- `rustybollocks-moltbook-agent`: its five recent versions with KV bindings (Dec 6–7) used only namespace `0462df716f3047e3b2b25aab7b2aae52` under `LIVE_READONLY_MEMORY` and `MEMORY`. That namespace had 0 writes and 1 list on Dec 9. No version in the ten-deployment window used any of the high-write namespace IDs.
+- `rustybollocks-moltbook-agent-rebuilt-staging`: two versions used `V3_LEGACY_IMPORT` namespace `433118cd75804ba290d6411138a418fd`; that namespace had no KV operations in the Dec 9 analytics window. The Worker has no Cron schedule.
+- `rustybollocks-moltbook-agent-rebuilt-recovery-staging`: no KV binding in the ten recent deployment versions and no Cron schedule.
+
+This further excludes the currently known live and legacy Rusty Worker versions as the source of the 1,135 Dec 9 writes. The remaining high-write namespace IDs are old/deleted or transfer/diagnostic namespaces with no current Rusty Worker binding. Historical caller attribution remains unresolved, but no current scheduled Rusty code path is bound to those write-heavy namespaces.
