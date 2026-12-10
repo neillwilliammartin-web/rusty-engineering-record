@@ -1,4 +1,4 @@
-# Guarded push fallback deploys only the reviewed isolated source; production is never targeted. Scheduled tests use a deterministic empty inbox.
+# Guarded push fallback is the sign-in-free recovery path: it still validates the reviewed source branch and deploys only the isolated Worker. Production is never targeted.
 name: Rusty isolated validation and deploy
 
 on:
