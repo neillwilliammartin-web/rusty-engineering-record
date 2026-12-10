@@ -413,7 +413,12 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       await insert('post_slot',key,slot,{dayUtc:slot.localDate,scheduledAt:slot.scheduledAtUtc,createdAt:slot.scheduledAtUtc});
       return clone(await get('post_slot',key));
     },
-    async listPostSlots(localDate) { return (await rows('post_slot','scheduled_at ASC,record_id ASC',2000)).filter((item)=>item.localDate===localDate); },
+    async listPostSlots(localDate) {
+      const result = await all(`SELECT payload_json FROM rusty_runtime_records
+        WHERE record_type='post_slot' AND day_utc=?
+        ORDER BY scheduled_at ASC,record_id ASC LIMIT 2000`, localDate);
+      return result.map(parse);
+    },
     async saveNotification(notification) {
       const id=text(notification?.id,'notification.id'), receivedAt=iso(notification.receivedAt,'notification.receivedAt');
       const value={...clone(notification),id,receivedAt,acknowledgedAt:null,replyJobId:null};
