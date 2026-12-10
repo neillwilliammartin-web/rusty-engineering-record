@@ -355,7 +355,20 @@ export function createMoltbookNotificationSynchronizer({
         summary.pendingWork.push('Moltbook /home reports activity on Rusty posts that is not present in the public notifications list; it was recorded but not turned into a reply without an individual notification.');
       }
 
-      const postsToCheck = orderedPostIds
+      let scanOrder = orderedPostIds;
+      if (typeof repository.getNotificationScanCursor === 'function') {
+        try {
+          const savedCursor = await repository.getNotificationScanCursor();
+          const lastPostId = typeof savedCursor === 'string' ? savedCursor : savedCursor?.postId;
+          const cursorIndex = orderedPostIds.indexOf(lastPostId);
+          if (cursorIndex >= 0 && orderedPostIds.length > 1) {
+            scanOrder = [...orderedPostIds.slice(cursorIndex + 1), ...orderedPostIds.slice(0, cursorIndex + 1)];
+          }
+        } catch {
+          summary.warnings.push('The notification scan cursor could not be read; the normal post order was used.');
+        }
+      }
+      const postsToCheck = scanOrder
         .slice(0, maxPosts)
         .map((id) => ({ post_id: id }));
 
@@ -641,6 +654,12 @@ export function createMoltbookNotificationSynchronizer({
           }
           summary.replyJobsCreated += 1;
           summary.replyJobIds.push(jobId);
+        }
+        if (typeof repository.setNotificationScanCursor === 'function') {
+          try { await repository.setNotificationScanCursor(currentPostId); }
+          catch {
+            summary.warnings.push('The notification scan cursor could not be saved; a later heartbeat may recheck this post.');
+          }
         }
       }
 
