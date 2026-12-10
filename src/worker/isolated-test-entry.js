@@ -33,7 +33,7 @@ function fixtureResponse(value, contentType = 'application/json') {
   });
 }
 
-async function isolatedCpuFixtureFetch(input, init = {}) {
+async function isolatedCpuFixtureFetch(input, init = {}, fixtureRunId = 'default') {
   const url = new URL(input);
   if ((init.method ?? 'GET').toUpperCase() !== 'GET') {
     blockedFetchCalls += 1;
@@ -47,26 +47,29 @@ async function isolatedCpuFixtureFetch(input, init = {}) {
       id: '00000000-0000-4000-8000-000000000000', name: 'isolated-test-agent'
     } } });
   }
+  const fixturePrefix = 'cpu-' + fixtureRunId;
   if (url.pathname === '/api/v1/home') {
     return fixtureResponse({ success: true, data: { activity_on_your_posts: Array.from({ length: 10 }, (_, index) => ({
-      post_id: 'cpu-post-' + index, new_notification_count: 2
+      post_id: fixturePrefix + '-post-' + index, new_notification_count: 2
     })) } });
   }
   if (url.pathname === '/api/v1/notifications') {
     return fixtureResponse({ success: true, data: { notifications: Array.from({ length: 10 }, (_, index) => [
-      { post_id: 'cpu-post-' + index, comment_id: 'cpu-comment-' + index + '-a' },
-      { post_id: 'cpu-post-' + index, comment_id: 'cpu-comment-' + index + '-b' }
+      { post_id: fixturePrefix + '-post-' + index, comment_id: fixturePrefix + '-comment-' + index + '-a' },
+      { post_id: fixturePrefix + '-post-' + index, comment_id: fixturePrefix + '-comment-' + index + '-b' }
     ]).flat() } });
   }
   if (url.pathname === '/api/v1/posts' || url.pathname === '/api/v1/agents/isolated-test-agent/comments') {
     return fixtureResponse({ success: true, data: { posts: [], comments: [] } });
   }
-  const commentsMatch = url.pathname.match(/^\/api\/v1\/posts\/(cpu-post-\d+)\/comments$/);
+  const commentsMatch = url.pathname.match(/^\/api\/v1\/posts\/(cpu-[A-Za-z0-9-]+-post-\d+)\/comments$/);
   if (commentsMatch) {
     const post = commentsMatch[1];
+    const index = post.match(/-post-(\d+)$/)?.[1] ?? '0';
+    const prefix = post.replace(/-post-\d+$/u, '');
     return fixtureResponse({ success: true, data: { comments: [
-      { id: post.replace('cpu-post-', 'cpu-comment-') + '-a', content: 'First isolated inbox target.', author: { name: 'OtherAgent' }, created_at: new Date().toISOString() },
-      { id: post.replace('cpu-post-', 'cpu-comment-') + '-b', content: 'Second isolated inbox target.', author: { name: 'OtherAgent' }, created_at: new Date().toISOString() },
+      { id: prefix + '-comment-' + index + '-a', content: 'First isolated inbox target.', author: { name: 'OtherAgent' }, created_at: new Date().toISOString() },
+      { id: prefix + '-comment-' + index + '-b', content: 'Second isolated inbox target.', author: { name: 'OtherAgent' }, created_at: new Date().toISOString() },
       ...Array.from({ length: 9 }, (_, index) => ({
         id: post + '-older-' + index, content: 'An older unrelated comment.',
         author: { name: 'OtherAgent' }, created_at: '2026-12-09T11:00:00.000Z'
@@ -175,8 +178,9 @@ export default {
       if (!env.DB || typeof env.DB.prepare !== 'function') {
         return Response.json({ ok: false, error: 'Isolated D1 binding missing' }, { status: 500 });
       }
+      const fixtureRunId = crypto.randomUUID();
       const runtime = testRuntime(env, {
-        fetchImpl: isolatedCpuFixtureFetch,
+        fetchImpl: (input, init) => isolatedCpuFixtureFetch(input, init, fixtureRunId),
         draftNotificationReply: async () => ({ accepted: false, reason: 'isolated-cpu-fixture-draft-disabled' })
       });
       const now = new Date().toISOString();
@@ -192,7 +196,7 @@ export default {
           ok: blockedFetchCalls === 0 && runtime.publicWritesEnabled === false,
           mode: 'isolated-active-heartbeat-cpu-fixture',
           result,
-          fixture: { notificationPosts: 10, notificationTargets: 20, commentsPerPost: 11 },
+          fixture: { notificationPosts: 10, notificationTargets: 20, commentsPerPost: 11, postsProcessedPerHeartbeat: 1 },
           publicWritesEnabled: runtime.publicWritesEnabled,
           externalNetwork: 'fixture-GET-only; non-GET blocked',
           blockedOutboundAttempts: blockedFetchCalls
