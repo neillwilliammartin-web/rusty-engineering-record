@@ -263,6 +263,8 @@ function evidenceOccursInSource(source, evidence) {
   if (source.includes(phrase)) return true;
   const normaliseNoisyUnits = value => collapseRepeatedLetters(value)
     .replace(/mee+ters?/gu, 'meters')
+    .replace(/see+conds?/gu, 'seconds')
+    .replace(/veloocity/gu, 'velocity')
     .replace(/cenn+m+s?/gu, 'centimetres')
     .replace(/cementers?/gu, 'centimetres');
   return normaliseNoisyUnits(source).includes(normaliseNoisyUnits(phrase));
@@ -402,6 +404,8 @@ const UNIT_WORDS = Object.freeze({
 
 function canonicalUnitWord(token) {
   if (Object.hasOwn(UNIT_WORDS, token)) return UNIT_WORDS[token];
+  if (/^mee+ters?$/u.test(token)) return 'metre';
+  if (/^see+conds?$/u.test(token)) return 'second';
   // Preserve known noisy spellings before collapsing repeated letters.
   if (token === 'cennmms' || token === 'cennms') return 'centimetre';
   const compact = token.replace(/([a-z])\1+/gu, '$1');
@@ -584,7 +588,7 @@ function finiteOperand(value) {
 }
 
 const OPERATION_CUES = Object.freeze({
-  '+': /(?:plus|add|adds|added|adding|sum|total|altogether|inall|combined|together|increaseby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby|samedirection)/u,
+  '+': /(?:plus|add|adds|ads|added|adding|sum|total|altogether|inall|combined|together|increaseby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby|samedirection)/u,
   '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|reducespeedby|reducesspedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
   '*': /(?:times|multipliedby|product(?:of)?)/u,
   '/': /(?:dividedby|quotient|over)/u
@@ -710,7 +714,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     operationCueMatches(/(?:lose|loses|lost|losing|reducedby|decreasedby|removed)/u, evidence.operation + source) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal)/u.test(questionAndSource);
   const explicitForceIncrease = value.operator === '+' &&
-    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|adds?|adds?\d+more|adds?\w+more|ads?\w+more)/u, evidence.operation + source) &&
+    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|adds?|ads?|adds?\d+more|adds?\w+more|ads?\w+more)/u, evidence.operation + source) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
   if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
