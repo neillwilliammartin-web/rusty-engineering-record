@@ -25,7 +25,7 @@ function testRuntime(env, { offlineNotifications = false, clock = { now: () => n
         };
       }
     }
-  }, { fetchImpl: blockedFetch, clock: { now: () => env.RUSTY_TEST_NOW ?? new Date().toISOString() } });
+  }, { fetchImpl: blockedFetch, clock: clock ?? { now: () => env.RUSTY_TEST_NOW ?? new Date().toISOString() } });
   if (offlineNotifications) {
     runtime.ports.notifications = {
       async sync() {
