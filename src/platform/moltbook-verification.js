@@ -287,7 +287,7 @@ const UNIT_WORDS = Object.freeze({
 
 function canonicalUnitWord(token) {
   if (Object.hasOwn(UNIT_WORDS, token)) return UNIT_WORDS[token];
-  const compact = token.replace(/([a-z])\\1+/gu, '$1');
+  const compact = token.replace(/([a-z])\1+/gu, '$1');
   if (compact.length >= 5 &&
       Math.min(editDistance(compact, 'newton'), editDistance(compact, 'newtons')) <= 2) {
     return 'newton';
