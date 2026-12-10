@@ -101,7 +101,7 @@ function normalizeEvidence(value) {
       .replace(/seveen|seeven/gu, 'seven')
       .replace(/meeters/gu, 'meters')
       .replace(/seecond/gu, 'second')
-      .replace(/veloo?city|velawcitee/gu, 'velocity')
+      .replace(/veloo?city|velawcitee|vel+o+c+i+t+y/gu, 'velocity')
       .replace(/reduceespeedby/gu, 'reducespeedby')
       .replace(/aceleratesby/gu, 'acceleratesby')
     : '';
@@ -508,10 +508,10 @@ function unitSignature(value) {
 function singleGroundedSpeedUnitSignature(value) {
   const source = normalizeEvidence(value);
   const candidates = [
-    [/centimetres?perseconds?|centimeters?perseconds?/u, '*centimetre|/second'],
-    [/kilometres?perseconds?|kilometers?perseconds?/u, '*kilometre|/second'],
-    [/metres?perseconds?|meters?perseconds?/u, '*metre|/second'],
-    [/kilometres?perhours?|kilometers?perhours?/u, '*kilometre|/hour'],
+    [/centimet(?:re|er)s?perseconds?/u, '*centimetre|/second'],
+    [/kilomet(?:re|er)s?perseconds?/u, '*kilometre|/second'],
+    [/met(?:re|er)s?perseconds?/u, '*metre|/second'],
+    [/kilomet(?:re|er)s?perhours?/u, '*kilometre|/hour'],
     [/miles?perhours?/u, '*mile|/hour']
   ];
   const matches = candidates.filter(([pattern]) => pattern.test(source)).map(([, signature]) => signature);
