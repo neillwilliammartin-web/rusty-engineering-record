@@ -1838,3 +1838,51 @@ test('an exhausted verification budget holds verification-dependent work without
   assert.ok(stored.problems.some((problem) => problem.includes('aiVerificationChecks')));
   assert.ok(stored.problems.some((problem) => problem.includes('Other work remains eligible')));
 });
+
+
+test('a disabled public action is saved as a hold, not a public attempt, in the D1 heartbeat report', async () => {
+  const clock = createFakeClock('2026-12-10T20:05:00.000Z');
+  const platform = createFakePlatform();
+  let readbackCalls = 0;
+  platform.submit = async () => {
+    const error = new Error('Rusty public actions are disabled by the environment');
+    error.code = 'PUBLIC_ACTIONS_DISABLED';
+    error.notSent = true;
+    throw error;
+  };
+  platform.readPublic = async () => {
+    readbackCalls += 1;
+    return { available: false, visible: false };
+  };
+  const runtime = createD1HeartbeatRuntime({
+    db: createD1(), limits: limits(), clock, platform
+  });
+  await runtime.repository.saveJob(createJob({
+    id: 'disabled-post-report',
+    idempotencyKey: 'disabled-post-report-key',
+    priority: 1,
+    reason: 'isolated no-send reporting test',
+    kind: 'post',
+    sourceId: 'disabled-post-report',
+    payload: { text: 'A deliberately isolated draft that must never be published.' },
+    createdAt: clock.now(),
+    scheduledAt: clock.now()
+  }));
+
+  const result = await runtime.run({ runId: 'disabled-post-report-run', leaseMs: 60_000 });
+  const report = await runtime.repository.getHeartbeatReport('disabled-post-report-run');
+  const events = await runtime.repository.listHeartbeatEvents('disabled-post-report-run');
+
+  assert.equal(result.transportOutcome, 'disabled');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(readbackCalls, 0);
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.heartbeatReport.status, 'completed-with-holds');
+  assert.equal(report.counts.publicActionsAttempted, 0);
+  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.heldItems, 1);
+  const actionEvent = events.find(event => event.type === 'public-action-held');
+  assert.ok(actionEvent);
+  assert.equal(actionEvent.details.attempted, false);
+  assert.match(actionEvent.description, /public actions are disabled/i);
+});
