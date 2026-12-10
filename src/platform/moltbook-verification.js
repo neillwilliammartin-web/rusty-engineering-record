@@ -134,7 +134,7 @@ function hasArithmeticSeparator(rawSource, phraseEnd, followingOffset) {
 }
 
 function findFollowingSmallNumber(value, source, rawSource = source) {
-  const phrase = normalizeEvidence(value);
+  const phrase = collapseRepeatedLetters(normalizeEvidence(value));
   if (!phrase) return { number: null, ambiguous: false };
   const found = new Set();
   let start = 0;
@@ -485,8 +485,8 @@ function physicalDimension(value) {
   if (/(?:\*second|\*minute|\*hour)/u.test(units)) return 'time';
   if (/(?:\*kilometre|\*centimetre|\*metre|\*mile|\*foot)/u.test(units)) return 'distance';
   if (/(?:\*kilogram|\*gram)/u.test(units)) return 'mass';
-  if (/(?:newtons?|no{2,}tons?)/u.test(phrase)) return 'force';
-  if (/(?:meters?persecond|metres?persecond|mps|kilometers?perhour|kilometres?perhour|kmh|miles?perhour|mph)/u.test(phrase)) return 'speed';
+  if (/(?:newtons?|no{2,}tons?)/u.test(phrase) || containsNoisyTerm(value, ['force', 'newton'])) return 'force';
+  if (/(?:meters?persecond|metres?persecond|mps|kilometers?perhour|kilometres?perhour|kmh|miles?perhour|mph)/u.test(phrase) || containsNoisyTerm(value, ['speed', 'velocity'])) return 'speed';
   if (/(?:seconds?|minutes?|hours?)/u.test(phrase)) return 'time';
   if (/(?:kilometers?|kilometres?|meters?|metres?|miles?|centimeters?|centimetres?|feet|inches)/u.test(phrase)) return 'distance';
   if (/(?:kilograms?|grams?|pounds?)/u.test(phrase)) return 'mass';
@@ -501,7 +501,7 @@ function finiteOperand(value) {
 }
 
 const OPERATION_CUES = Object.freeze({
-  '+': /(?:plus|add|adds|added|adding|sum|total|altogether|inall|combined|together|increaseby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteeby|samedirection)/u,
+  '+': /(?:plus|add|adds|added|adding|sum|total|altogether|inall|combined|together|increaseby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|samedirection)/u,
   '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|reducespeedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
   '*': /(?:times|multipliedby|productof)/u,
   '/': /(?:dividedby|quotient|over)/u
@@ -601,7 +601,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence);
   const speedMagnitudeChange = physicalDimension(challengeText) === 'speed' &&
     operationCueMatches(/(?:slowsby|reducedby|reducespeedby|reducingspeedby|decreasedby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteeby)/u, evidence.operation + source) &&
-    /(?:speed|velocity)/u.test(evidence.question + source);
+    containsNoisyTerm(evidence.question + source, ['speed', 'velocity']);
   const speedTimeProduct = value.operator === '*' &&
     ((dimensionA === 'speed' && dimensionB === 'time') || (dimensionA === 'time' && dimensionB === 'speed')) &&
     /for/u.test(evidence.operation) &&
@@ -619,14 +619,14 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   if (evidence.operation.length < 2 && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-symbol-or-cue-not-grounded');
   if (dimensionA && dimensionB && dimensionA !== dimensionB && !speedTimeProduct) return fail('operand-dimensions-conflict');
   const dimension = source;
-  const asksForce = /(?:force|newtons?)/u.test(dimension);
+  const asksForce = containsNoisyTerm(challengeText, ['force', 'newton']);
   const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(dimension);
   const explicitForceReduction = value.operator === '-' &&
     operationCueMatches(/(?:lose|loses|lost|losing|reducedby|decreasedby|removed)/u, evidence.operation + source) &&
-    /(?:remaining|left|reduced|decreased|newforce|newtotal)/u.test(evidence.question + source);
+    /(?:remaining|left|reduced|decreased|newforce|newtotal)/u.test(questionAndSource);
   const explicitForceIncrease = value.operator === '+' &&
     operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|adds?\d+more|adds?\w+more)/u, evidence.operation + source) &&
-    /(?:newforce|newtotal|totalforce|now|after)/u.test(evidence.question + source);
+    /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
   if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
   // If the model quotes only the final word of a compound number, recover the
