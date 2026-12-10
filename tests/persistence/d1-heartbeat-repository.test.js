@@ -43,7 +43,7 @@ function fixture() {
     commentReplyAttempts: { dailyLimit: 45 }
   });
   const repository = createD1HeartbeatRepository(db, { limits, clock: () => current });
-  return { ...db, repository: assertD1HeartbeatRepository(repository), limits, setNow(value) { current = value; } };
+  return { db, ...db, repository: assertD1HeartbeatRepository(repository), limits, setNow(value) { current = value; } };
 }
 function job(id, kind = 'ordinary-comment', priority = 2) {
   return createJob({

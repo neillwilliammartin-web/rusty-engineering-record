@@ -127,3 +127,75 @@ test('the scheduled handler stops after a safe-work-pending heartbeat is closed 
   await handler(tick(), {});
   assert.equal(calls, 1);
 });
+
+test('a safe preflight can skip runtime creation while the operation mode is off', async () => {
+  let runtimeCreations = 0;
+  const logs = [];
+  const handler = createScheduledHandler({
+    createRuntime: async () => {
+      runtimeCreations += 1;
+      throw new Error('the heavy runtime must not be created while off');
+    },
+    preflight: async ({ env, controller, maxStepsPerCron }) => {
+      assert.equal(env.off, true);
+      assert.equal(controller.cron, '15,45 * * * *');
+      assert.equal(maxStepsPerCron, 2);
+      return {
+        skip: true,
+        result: {
+          ran: false,
+          action: 'stay-off',
+          operationMode: 'off',
+          heartbeatStatus: 'stay-off',
+          publicWrites: 0
+        }
+      };
+    },
+    logger: { info(entry) { logs.push(entry); } }
+  });
+
+  const result = await handler(
+    { cron: '15,45 * * * *', scheduledTime: 1_797_000_000_000 },
+    { off: true }
+  );
+
+  assert.equal(runtimeCreations, 0);
+  assert.equal(result.preflight, true);
+  assert.equal(result.action, 'stay-off');
+  assert.equal(result.operationMode, 'off');
+  assert.equal(result.stepBatch.stepCount, 0);
+  assert.equal(result.stepBatch.publicWrites, 0);
+  assert.equal(result.stepBatch.maxStepsPerCron, 2);
+  assert.deepEqual(result.steps, []);
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0].preflight, true);
+  assert.equal(logs[0].action, 'stay-off');
+});
+
+test('a failed preflight fails open and still runs the normal runtime', async () => {
+  let runtimeCreations = 0;
+  const handler = createScheduledHandler({
+    createRuntime: async () => {
+      runtimeCreations += 1;
+      return {
+        async runScheduledStep() {
+          return { ran: true, action: 'normal-work', heartbeatStatus: 'completed', heartbeatReport: { status: 'completed' }, publicWrites: 0 };
+        }
+      };
+    },
+    preflight: async () => {
+      throw new Error('temporary D1 read failure');
+    },
+    logger: null
+  });
+
+  const result = await handler(
+    { cron: '15,45 * * * *', scheduledTime: 1_797_000_000_000 },
+    { DB: {} }
+  );
+
+  assert.equal(runtimeCreations, 1);
+  assert.equal(result.action, 'normal-work');
+  assert.equal(result.heartbeatStatus, 'completed');
+  assert.equal(result.stepBatch.stepCount, 1);
+});

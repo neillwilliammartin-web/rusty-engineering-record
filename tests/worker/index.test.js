@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { createWorker } from '../../src/worker/index.js';
+import worker, { createWorker, readOperationModePreflight } from '../../src/worker/index.js';
 
 test('Cloudflare module exports a scheduled handler and no public HTTP trigger', () => {
   assert.equal(typeof worker.scheduled, 'function');
@@ -65,4 +65,74 @@ test('the archived shared Durable Object remains exported but its old work stays
   assert.equal(response.status, 410);
   assert.match(await response.text(), /OLD LIVE RUSTY RETIRED/);
   assert.equal(await object.alarm(), undefined);
+});
+
+
+test('default Worker checks the D1 off marker before loading the full runtime', async () => {
+  const calls = [];
+  const environment = {
+    DB: {
+      prepare(sql) {
+        calls.push(sql);
+        return {
+          bind(...values) {
+            calls.push(values);
+            return {
+              async first() {
+                return {
+                  payload_json: JSON.stringify({
+                    mode: 'off',
+                    offUntil: '2099-01-01T00:00:00.000Z',
+                    stopReason: 'allowance-exhausted'
+                  })
+                };
+              }
+            };
+          }
+        };
+      }
+    }
+  };
+
+  const defaultApp = createWorker({ logger: { info() {} } });
+  const result = await defaultApp.scheduled(
+    { cron: '15,45 * * * *', scheduledTime: Date.now() },
+    environment
+  );
+
+  assert.equal(result.preflight, true);
+  assert.equal(result.action, 'stay-off');
+  assert.equal(result.operationMode, 'off');
+  assert.equal(result.stepBatch.stepCount, 0);
+  assert.equal(result.stepBatch.publicWrites, 0);
+  assert.deepEqual(calls, [
+    'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?',
+    ['operation_mode', 'singleton']
+  ]);
+});
+
+test('operation-mode preflight fails open when the off marker has expired', async () => {
+  const result = await readOperationModePreflight({
+    env: {
+      DB: {
+        prepare() {
+          return {
+            bind() {
+              return {
+                async first() {
+                  return {
+                    payload_json: JSON.stringify({
+                      mode: 'off',
+                      offUntil: '2000-01-01T00:00:00.000Z'
+                    })
+                  };
+                }
+              };
+            }
+          };
+        }
+      }
+    }
+  });
+  assert.equal(result, null);
 });

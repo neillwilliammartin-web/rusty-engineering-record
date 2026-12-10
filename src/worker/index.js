@@ -1,8 +1,9 @@
-import { createRustyWorkerRuntime } from './runtime-factory.js';
 import { createScheduledHandler } from './scheduled-handler.js';
 
-export async function createReleaseRuntime(env, { runtimeFactory = createRustyWorkerRuntime } = {}) {
-  const runtime = runtimeFactory(env);
+export async function createReleaseRuntime(env, { runtimeFactory } = {}) {
+  const factory = runtimeFactory ??
+    (await import('./runtime-factory.js')).createRustyWorkerRuntime;
+  const runtime = factory(env);
   if (env.RUSTY_LIVE_TEST_MODE === 'true') {
     const state = await runtime.repository.getOperationModeState();
     // Start the five-minute test only once. The saved observationEndedAt marker
@@ -14,9 +15,49 @@ export async function createReleaseRuntime(env, { runtimeFactory = createRustyWo
   return runtime;
 }
 
-export function createWorker({ createRuntime = createReleaseRuntime, logger = console } = {}) {
+/**
+ * A small D1-only gate that avoids loading the full runtime bundle while the
+ * agent is deliberately off. If the read is unavailable or malformed, fail
+ * open to the normal runtime so this optimisation cannot suppress work.
+ */
+export async function readOperationModePreflight({ env } = {}) {
+  const db = env?.DB;
+  if (!db || typeof db.prepare !== 'function') return null;
+  try {
+    const row = await db.prepare(
+      'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?'
+    ).bind('operation_mode', 'singleton').first();
+    if (!row?.payload_json) return null;
+    const state = JSON.parse(row.payload_json);
+    if (state?.mode !== 'off') return null;
+    if (state.offUntil) {
+      const offUntil = Date.parse(state.offUntil);
+      if (!Number.isFinite(offUntil) || offUntil <= Date.now()) return null;
+    }
+    return {
+      skip: true,
+      result: {
+        ran: false,
+        action: 'stay-off',
+        operationMode: 'off',
+        heartbeatStatus: 'stay-off',
+        publicWrites: 0,
+        reason: state.stopReason ?? 'operation-mode-off',
+        offUntil: state.offUntil ?? null
+      }
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function createWorker({
+  createRuntime = createReleaseRuntime,
+  logger = console,
+  preflight = createRuntime === createReleaseRuntime ? readOperationModePreflight : null
+} = {}) {
   return Object.freeze({
-    scheduled: createScheduledHandler({ createRuntime, logger })
+    scheduled: createScheduledHandler({ createRuntime, logger, preflight })
   });
 }
 

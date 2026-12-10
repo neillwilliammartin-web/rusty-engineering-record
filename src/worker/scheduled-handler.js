@@ -38,6 +38,7 @@ function isTerminalStep(result) {
 export function createScheduledHandler({
   createRuntime,
   logger = console,
+  preflight = null,
   maxStepsPerCron = DEFAULT_MAX_STEPS_PER_CRON,
   publicWriteGapMs = DEFAULT_PUBLIC_WRITE_GAP_MS,
   sleep = defaultSleep
@@ -47,6 +48,9 @@ export function createScheduledHandler({
   }
   if (logger !== null && typeof logger.info !== 'function') {
     throw new TypeError('logger must expose an info function');
+  }
+  if (preflight !== null && typeof preflight !== 'function') {
+    throw new TypeError('preflight must be a function or null');
   }
   if (!Number.isSafeInteger(maxStepsPerCron) || maxStepsPerCron < 1 || maxStepsPerCron > 8) {
     throw new RangeError('maxStepsPerCron must be an integer from 1 to 8');
@@ -60,6 +64,45 @@ export function createScheduledHandler({
     const scheduledTime = validateController(controller);
     if (!env || typeof env !== 'object' || Array.isArray(env)) {
       throw new TypeError('Worker environment bindings are required');
+    }
+
+    if (preflight) {
+      let early = null;
+      try {
+        early = await preflight({ env, controller, scheduledTime, maxStepsPerCron, publicWriteGapMs });
+      } catch {
+        // A failed optimisation must never prevent the normal runtime from running.
+        early = null;
+      }
+      if (early?.skip === true) {
+        const last = early.result && typeof early.result === 'object'
+          ? early.result
+          : { ran: false, action: 'stay-off', operationMode: 'off', heartbeatStatus: 'stay-off', publicWrites: 0 };
+        const batch = {
+          stepCount: 0,
+          publicWrites: 0,
+          maxStepsPerCron,
+          publicWriteGapMs,
+          finished: false
+        };
+        if (typeof logger?.info === 'function') {
+          logger.info({
+            event: 'rusty-worker-step-batch-finished',
+            cron: controller.cron,
+            scheduledTime,
+            stepCount: 0,
+            publicWrites: 0,
+            maxStepsPerCron,
+            action: last.action ?? 'stay-off',
+            ran: false,
+            operationMode: last.operationMode ?? 'off',
+            status: last.heartbeatStatus ?? last.status ?? 'stay-off',
+            heartbeatId: null,
+            preflight: true
+          });
+        }
+        return { ...last, preflight: true, stepBatch: batch, steps: [] };
+      }
     }
 
     const runtime = await createRuntime(env);
