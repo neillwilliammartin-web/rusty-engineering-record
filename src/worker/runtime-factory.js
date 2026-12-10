@@ -294,7 +294,7 @@ export function createRustyWorkerRuntime(env, {
                 'dangling-punctuation': 'Complete the final phrase rather than leaving dangling punctuation.',
                 'not-one-sentence': 'Write exactly one complete sentence.',
                 'incomplete-final-word': 'Complete the final thought; do not end with a connecting word.'
-              }[reason] ?? null).filter(Boolean)
+              }[reason])).filter(value => typeof value === 'string')
             : [])
         ]
       }
