@@ -304,3 +304,10 @@ The KV quota incident is now materially narrowed: a confirmed account-level spik
 
 
 Follow-up KV status-code check for 2026-12-09: filtering the same account-wide KV write dataset to `actionType=write` and grouping by `responseStatusCode` returned the same six namespace groups, all with response status **200** (406 + 208 + 207 + 156 + 150 + 8 = 1,135). This confirms the analytics-recorded operations were successful writes, not merely failed 429 attempts. The quota email's rejected requests may not be represented in this successful-write grouping. The account-level write spike therefore definitely crossed 1,000 successful write operations in the analytics result; exact billing counter remains subject to Cloudflare's adaptive analytics semantics.
+
+
+### Live isolated outbound-network proof endpoint added and CI-tested — 2026-12-10 18:56 UTC
+
+Added a read-only `/network-self-test` endpoint to the isolated Worker. It explicitly exercises the real runtime's profile reader, notification synchronizer, and autonomous research cycle, while the `RUSTY_ISOLATED_NO_NETWORK=true` guard must reject every attempted outbound fetch before the injected fetch implementation is reached. It also asserts public actions remain disabled and the community action client is absent. The endpoint returns only summary booleans/counts and error labels; no credentials or source content are exposed.
+
+Added `tests/worker/isolated-test-entry.test.js` to exercise the endpoint against test D1. CI run [48621976734](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48621976734) passed: **696 tests, 0 failures**, production Wrangler dry-run passed, isolated Wrangler dry-run passed. This is source/test-only; deployed Worker remains v90 until the guarded isolated deployment completes. After deployment, call this endpoint against the actual v91 Worker and require `ok=true`, `injectedFetchCalls=0`, public actions false, community actions disabled, and profile/inbox unavailable (as expected under deliberate network isolation). Keep operation mode paused until that proof endpoint passes.
