@@ -853,7 +853,7 @@ export function buildVerificationLearningGuidance(records = []) {
   });
   const negative = failed.slice(0, positive.length ? 1 : 2)
     .map((lesson, index) => 'Learning from failed attempt ' + (index + 1) + ': ' + lesson.slice(0, 150));
-  return [...negative, ...positive].join('\n').slice(0, 280);
+  return [...negative, ...positive].join('\n').slice(0, 420);
 }
 
 function sanitiseLearningAttempt(item) {
