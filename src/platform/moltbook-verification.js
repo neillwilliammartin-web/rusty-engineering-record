@@ -285,6 +285,16 @@ const UNIT_WORDS = Object.freeze({
   newton: 'newton', newtons: 'newton', nooton: 'newton', nootons: 'newton', noooton: 'newton', noootons: 'newton', n: 'newton'
 });
 
+function canonicalUnitWord(token) {
+  if (Object.hasOwn(UNIT_WORDS, token)) return UNIT_WORDS[token];
+  const compact = token.replace(/([a-z])\\1+/gu, '$1');
+  if (compact.length >= 5 &&
+      Math.min(editDistance(compact, 'newton'), editDistance(compact, 'newtons')) <= 2) {
+    return 'newton';
+  }
+  return null;
+}
+
 function unitSignature(value) {
   if (typeof value !== 'string') return '';
   const tokens = value.toLocaleLowerCase('en-US').match(/\d+(?:\.\d+)?|[a-z]+|\/|\\/gu) ?? [];
@@ -305,16 +315,22 @@ function unitSignature(value) {
       previousUnit = false;
       continue;
     }
-    if (index + 1 < tokens.length && Object.hasOwn(UNIT_WORDS, token + tokens[index + 1])) {
-      token += tokens[index + 1];
-      index += 1;
+    let canonical = canonicalUnitWord(token);
+    if (!canonical && index + 1 < tokens.length) {
+      const combined = token + tokens[index + 1];
+      const combinedCanonical = canonicalUnitWord(combined);
+      if (combinedCanonical) {
+        token = combined;
+        index += 1;
+        canonical = combinedCanonical;
+      }
     }
-    if (Object.hasOwn(UNIT_WORDS, token)) {
+    if (canonical) {
       if (token.length === 1 && !previousNumber && !previousUnit && !denominator) {
         previousNumber = false;
         continue;
       }
-      units.push((denominator ? '/' : '*') + UNIT_WORDS[token]);
+      units.push((denominator ? '/' : '*') + canonical);
       denominator = false;
       previousNumber = false;
       previousUnit = true;
@@ -355,13 +371,19 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
       previousUnit = false;
       continue;
     }
-    if (index + 1 < tokens.length && Object.hasOwn(UNIT_WORDS, token + tokens[index + 1])) {
-      token += tokens[index + 1];
-      index += 1;
+    let canonical = canonicalUnitWord(token);
+    if (!canonical && index + 1 < tokens.length) {
+      const combined = token + tokens[index + 1];
+      const combinedCanonical = canonicalUnitWord(combined);
+      if (combinedCanonical) {
+        token = combined;
+        index += 1;
+        canonical = combinedCanonical;
+      }
     }
-    if (Object.hasOwn(UNIT_WORDS, token)) {
+    if (canonical) {
       if (token.length === 1 && !previousNumber && !previousUnit && !denominator) continue;
-      units.push((denominator ? '/' : '*') + UNIT_WORDS[token]);
+      units.push((denominator ? '/' : '*') + canonical);
       denominator = false;
       previousNumber = false;
       previousUnit = true;
