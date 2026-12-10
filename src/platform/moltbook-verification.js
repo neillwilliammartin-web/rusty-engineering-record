@@ -800,8 +800,8 @@ function summarizePlatformFeedback(body, statusCode) {
 
 const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'operand-or-question-evidence-not-grounded': 'Quote the complete operand phrases and the exact final question from the current challenge; never infer missing words.',
-  'numeric-operand-evidence-mismatch': 'Re-parse every number word as a whole phrase, including split, repeated and compound number words; prove each numeric value against the source.',
-  'unit-evidence-mismatch': 'Match both operands to the same explicit physical unit and dimension; do not mix force, speed, distance or unrelated quantities.',
+  'numeric-operand-evidence-mismatch': 'Parse each number as a whole phrase and prove its value against the source.',
+  'unit-evidence-mismatch': 'Match both operands to the same explicit physical unit; never mix dimensions.',
   'operand-dimensions-conflict': 'Reject operands whose physical dimensions differ, even when their arithmetic looks plausible.',
   'multiple-or-conflicting-operation-cues': 'Check the entire question for conflicting operation words and symbols; if more than one meaning remains, do not guess.',
   'operation-evidence-not-recognised': 'Use only an operation explicitly supported by the question wording or the symbol between the selected operands.',
