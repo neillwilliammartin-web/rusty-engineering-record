@@ -201,9 +201,16 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     transportOutcome = error?.notSent === true ? 'not-sent' : 'timeout';
   }
 
-  let readback;
-  try { readback = await communityActions.readback(intent); } catch { readback = null; }
-  const publicReadback = publicReadbackState(readback);
+  let readback = null;
+  let publicReadback;
+  if (transportOutcome === 'disabled') {
+    // The action gate rejected this before network access. A readback is both
+    // unnecessary and unavailable in the isolated environment.
+    publicReadback = 'not-visible';
+  } else {
+    try { readback = await communityActions.readback(intent); } catch { readback = null; }
+    publicReadback = publicReadbackState(readback);
+  }
   const resolution = resolvePublicAction(intent, transportOutcome, publicReadback);
 
   let followStateSaved = false;
@@ -274,7 +281,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     }
   } catch { budgetSaved = false; }
 
-  const attempted = transportOutcome !== 'not-sent' || resolution.state === 'visible';
+  const attempted = !['not-sent', 'disabled'].includes(transportOutcome) || resolution.state === 'visible';
   let conversationSaved = true;
   if (resolution.state === 'visible' && job.kind === 'thread-participation') {
     try { await saveConfirmedConversationRecord({ job, now: observedAt, readback, storage }); }
