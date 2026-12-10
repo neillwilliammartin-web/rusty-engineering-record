@@ -421,26 +421,22 @@ test('force totals require direction while clear scalar totals remain verifiable
   }
 });
 
-// The retired records deliberately contain no original challenge wording or answers.
-// Each record gets its own handler-level no-submit replay, using only its sanitised
-// diagnostic label and tags. This proves the archive entry cannot be blindly submitted;
-// it does not pretend to reconstruct the removed original puzzle.
+// Replays the actual 45 retired challenge texts. No retired verification codes,
+// content IDs, timestamps, submitted answers or response secrets are carried forward.
+// Eight cases have a manually reviewed interpretation suitable for local validation;
+// the remaining cases must hold rather than guess from ambiguous or conflicting wording.
 const retiredVerificationRecords = JSON.parse(readFileSync(
-  new URL('../fixtures/verification-retired-failure-patterns.sanitized.json', import.meta.url),
+  new URL('../fixtures/verification-retired-challenges.sanitized.json', import.meta.url),
   'utf8'
 )).records;
 
-for (const [index, record] of retiredVerificationRecords.entries()) {
-  test('retired archive ' + record.caseId + ' (' + record.diagnosticPattern + ') blocks ungrounded submission', async () => {
-    assert.equal(record.safeExpectedAction, 'hold-no-submit');
-    const challengeText = [
-      'Sanitised retired verification record ' + record.caseId + '.',
-      'Diagnostic pattern: ' + record.diagnosticPattern + '.',
-      'Pattern tags: ' + record.patternTags.join(', ') + '.',
-      'Original challenge wording has been removed from this archive.'
-    ].join(' ');
-    const unsupportedParse = {
+for (const record of retiredVerificationRecords) {
+  test('retired challenge ' + record.caseId + ' (' + record.diagnosticReason + ') ' + record.safeExpectedAction, async () => {
+    assert.ok(typeof record.challengeText === 'string');
+    const expected = record.expectedInterpretation ?? null;
+    const solve = expected ?? {
       ...s,
+      confidence: 0.2,
       aE: 'twenty metres per second',
       bE: 'five metres per second',
       opE: 'slows by',
@@ -448,33 +444,46 @@ for (const [index, record] of retiredVerificationRecords.entries()) {
     };
     let parseCalls = 0;
     let httpCalls = 0;
+    let submittedBody = null;
     const h = createMoltbookVerificationHandler({
       apiKey: 'archive-test-key',
       clock: () => Date.parse('2026-12-08T01:59:00.000Z'),
       solveChallenge: async () => {
         parseCalls += 1;
-        return unsupportedParse;
+        return solve;
       },
-      fetchImpl: async () => {
+      fetchImpl: async (_url, options) => {
         httpCalls += 1;
+        submittedBody = JSON.parse(options.body);
         return response({ success: true });
       }
     });
-    const verificationCode = 'moltbook_verify_' + (index + 1).toString(16).padStart(8, '0');
     const result = await h({
       success: true,
       data: {
         verification: {
-          verification_code: verificationCode,
-          challenge_text: challengeText,
-          expires_at: '2026-12-08T02:00:00.000Z'
+          verification_code: 'moltbook_verify_archive_' + record.caseId.toLowerCase(),
+          challenge_text: record.challengeText,
+          expires_at: '2099-12-08T02:00:00.000Z'
         }
       }
     });
-    assert.equal(parseCalls, 2, 'both independent parses must be considered');
-    assert.equal(httpCalls, 0, 'a solution without evidence from this record must never be submitted');
-    assert.equal(result.status, 'quarantined');
-    assert.equal(result.verified, false);
+    if (record.safeExpectedAction === 'solve-locally-checked') {
+      assert.equal(parseCalls, 2);
+      assert.equal(httpCalls, 1);
+      assert.equal(result.status, 'verified', JSON.stringify(result));
+      const arithmetic = expected.operator === '+' ? expected.operandA + expected.operandB
+        : expected.operator === '-' ? expected.operandA - expected.operandB
+          : expected.operator === '*' ? expected.operandA * expected.operandB
+            : expected.operandA / expected.operandB;
+      assert.equal(submittedBody.answer, arithmetic.toFixed(2));
+    } else {
+      assert.equal(record.safeExpectedAction, 'hold-no-submit');
+      assert.equal(httpCalls, 0);
+      assert.equal(result.status, 'quarantined');
+      assert.equal(result.verified, false);
+      assert.equal(parseCalls, record.challengeText.length >= 8 ? 2 : 0);
+    }
   });
 }
 
