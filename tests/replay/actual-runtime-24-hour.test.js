@@ -84,9 +84,10 @@ test('actual D1 heartbeat runtime completes all five daily post slots over 96 na
     usageSource: 'measured'
   });
 
-  const wakeTimes = Array.from({ length: 96 }, (_, index) =>
-    Date.parse(`${DAY}T00:00:00.000Z`) + index * 15 * 60_000
+  const wakeTimes = Array.from({ length: 94 }, (_, index) =>
+    Date.parse(`${DAY}T00:30:00.000Z`) + index * 15 * 60_000
   );
+  wakeTimes.push(Date.parse(`${DAY}T00:15:00.000Z`) + 24 * 60 * 60_000);
   const wakeResults = [];
 
   for (let index = 0; index < wakeTimes.length; index += 1) {
@@ -322,6 +323,16 @@ test('actual production scheduled handler replays posts, community comments and 
     return runtime;
   };
 
+  // Start the 24-hour window with a real D1 heartbeat that has no public work.
+  // This proves the research lane gets a slot before the mixed public queue fills.
+  const researchWarmup = createRuntime();
+  researchWarmup.ports.notifications = {
+    async sync() { return { available: true, pendingWork: [] }; }
+  };
+  const warmupResult = await researchWarmup.runScheduledStep({ runId: 'integrated-day-research-warmup' });
+  assert.equal(warmupResult.ran, true);
+  assert.equal(researchRuns, 1, 'research must run in the actual D1 heartbeat before public work queues');
+
   // Seed 30 ordinary community replies in the same durable D1 job queue.
   const seedRuntime = createRuntime();
   for (let index = 1; index <= 30; index += 1) {
@@ -389,7 +400,7 @@ test('actual production scheduled handler replays posts, community comments and 
     finalRuntime.repository.getNotification(`moltbook-notification:notice-comment-${index + 1}`)
   ));
 
-  assert.equal(batches.length, 96, 'the replay must use all 96 natural fifteen-minute wakes');
+  assert.equal(batches.length + 1, 96, 'the research warmup plus natural Cron wakes must cover 96 wake-ups over 24 hours');
   assert.equal(platform.profileChecks.length >= 48, true, 'the public profile must be checked on every natural wake');
   assert.equal(fetchPaths.includes('/api/v1/notifications'), true, 'the real notification synchronizer must check the inbox');
   assert.equal(fetchPaths.some((path) => /\/agents\/dm/iu.test(path)), false, 'no DM route may be read');
@@ -409,10 +420,11 @@ test('actual production scheduled handler replays posts, community comments and 
   assert.equal(notificationDraft, 15, 'one AI draft per distinct public notification');
   assert.equal(aiCalls.length, 20, 'all 20 AI writing calls must be accounted');
 
-  const ordinaryBudget = await finalRuntime.repository.getBudgetSnapshot('ordinaryComments', clock.now());
-  const notificationBudget = await finalRuntime.repository.getBudgetSnapshot('notificationReplies', clock.now());
-  const aiBudget = await finalRuntime.repository.getBudgetSnapshot('aiNeurons', clock.now());
-  const usage = await finalRuntime.repository.getAiUsageReport(clock.now());
+  const reportAt = `${DAY}T23:45:00.000Z`;
+  const ordinaryBudget = await finalRuntime.repository.getBudgetSnapshot('ordinaryComments', reportAt);
+  const notificationBudget = await finalRuntime.repository.getBudgetSnapshot('notificationReplies', reportAt);
+  const aiBudget = await finalRuntime.repository.getBudgetSnapshot('aiNeurons', reportAt);
+  const usage = await finalRuntime.repository.getAiUsageReport(reportAt);
   assert.equal(ordinaryBudget.used, 30, 'community comments use their own daily bucket');
   assert.equal(notificationBudget.used, 15, 'notifications use their protected daily bucket');
   assert.equal(aiBudget.used, 2_740, 'measured shared use plus 20 Rusty calls is counted in one ledger');
