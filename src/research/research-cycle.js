@@ -16,7 +16,12 @@ const COMMENT_DRAFT_QA_GUIDANCE = Object.freeze({
   'dangling-punctuation': 'The previous draft ended with dangling punctuation; complete the phrase.',
   'not-one-sentence': 'The previous short draft had multiple or incomplete sentences; make it one complete sentence.',
   'sentence-count-out-of-range': 'The previous long draft did not use 2–4 complete sentences; correct the sentence structure.',
-  'incomplete-final-word': 'The previous draft ended with an unfinished connecting word; complete the final thought.'
+  'incomplete-final-word': 'The previous draft ended with an unfinished connecting word; complete the final thought.',
+  'draft-length-out-of-range': 'The previous draft was outside the task length limits; keep it within the required length.',
+  'generic-ai-or-cliche-language': 'The previous draft used generic AI or cliché wording; replace it with a specific, original observation in Rusty’s natural voice.',
+  'possible-secret-or-credential': 'The previous draft appeared to contain a credential or secret; remove it completely and never reproduce it.',
+  'repeated-opening': 'The previous draft repeated a recent opening; choose a genuinely different opening and structure.',
+  'too-similar-to-recent-material': 'The previous draft was too similar to recent material; contribute a fresh point and different wording.'
 });
 
 function commentDraftQaInstruction(feedback) {
