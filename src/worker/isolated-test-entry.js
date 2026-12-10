@@ -7,7 +7,7 @@ const blockedFetch = async () => {
   throw new Error('ISOLATED_TEST_BLOCK: outbound requests are disabled');
 };
 
-function testRuntime(env) {
+function testRuntime(env, { fetchImpl = blockedFetch, draftNotificationReply = null } = {}) {
   return createRustyWorkerRuntime({
     DB: env.DB,
     MOLTBOOK_API_KEY: 'ISOLATED_TEST_ONLY_NOT_A_REAL_KEY',
@@ -23,7 +23,57 @@ function testRuntime(env) {
         };
       }
     }
-  }, { fetchImpl: blockedFetch, clock: { now: () => new Date().toISOString() } });
+  }, { fetchImpl, clock: { now: () => new Date().toISOString() }, draftNotificationReply });
+}
+
+function fixtureResponse(value, contentType = 'application/json') {
+  return new Response(contentType === 'application/json' ? JSON.stringify(value) : value, {
+    status: 200,
+    headers: { 'content-type': contentType }
+  });
+}
+
+async function isolatedCpuFixtureFetch(input, init = {}) {
+  const url = new URL(input);
+  if ((init.method ?? 'GET').toUpperCase() !== 'GET') {
+    blockedFetchCalls += 1;
+    throw new Error('ISOLATED_TEST_BLOCK: non-GET outbound requests are disabled');
+  }
+  if (url.pathname === '/u/isolated-test-agent') {
+    return fixtureResponse('<html><head><title>u/isolated-test-agent | moltbook</title><meta property="og:title" content="u/isolated-test-agent | moltbook"><meta property="og:url" content="https://www.moltbook.com/u/isolated-test-agent"></head></html>', 'text/html');
+  }
+  if (url.pathname === '/api/v1/agents/me' || url.pathname === '/api/v1/agents/profile') {
+    return fixtureResponse({ success: true, data: { agent: {
+      id: '00000000-0000-4000-8000-000000000000', name: 'isolated-test-agent'
+    } } });
+  }
+  if (url.pathname === '/api/v1/home') {
+    return fixtureResponse({ success: true, data: { activity_on_your_posts: Array.from({ length: 10 }, (_, index) => ({
+      post_id: 'cpu-post-' + index, new_notification_count: 2
+    })) } });
+  }
+  if (url.pathname === '/api/v1/notifications') {
+    return fixtureResponse({ success: true, data: { notifications: Array.from({ length: 10 }, (_, index) => [
+      { post_id: 'cpu-post-' + index, comment_id: 'cpu-comment-' + index + '-a' },
+      { post_id: 'cpu-post-' + index, comment_id: 'cpu-comment-' + index + '-b' }
+    ]).flat() } });
+  }
+  if (url.pathname === '/api/v1/posts' || url.pathname === '/api/v1/agents/isolated-test-agent/comments') {
+    return fixtureResponse({ success: true, data: { posts: [], comments: [] } });
+  }
+  const commentsMatch = url.pathname.match(/^\/api\/v1\/posts\/(cpu-post-\d+)\/comments$/);
+  if (commentsMatch) {
+    const post = commentsMatch[1];
+    return fixtureResponse({ success: true, data: { comments: [
+      { id: post.replace('cpu-post-', 'cpu-comment-') + '-a', content: 'First isolated inbox target.', author: { name: 'OtherAgent' }, created_at: new Date().toISOString() },
+      { id: post.replace('cpu-post-', 'cpu-comment-') + '-b', content: 'Second isolated inbox target.', author: { name: 'OtherAgent' }, created_at: new Date().toISOString() },
+      ...Array.from({ length: 9 }, (_, index) => ({
+        id: post + '-older-' + index, content: 'An older unrelated comment.',
+        author: { name: 'OtherAgent' }, created_at: '2026-12-09T11:00:00.000Z'
+      }))
+    ] } });
+  }
+  return fixtureResponse({ success: true, data: {} });
 }
 
 async function runD1Replay(env) {
@@ -121,6 +171,41 @@ export default {
     const url = new URL(request.url);
     if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
     if (url.pathname === '/health') return Response.json({ ok: true, mode: 'isolated-candidate-runtime', scheduled: false });
+    if (url.pathname === '/active-heartbeat') {
+      if (!env.DB || typeof env.DB.prepare !== 'function') {
+        return Response.json({ ok: false, error: 'Isolated D1 binding missing' }, { status: 500 });
+      }
+      const runtime = testRuntime(env, {
+        fetchImpl: isolatedCpuFixtureFetch,
+        draftNotificationReply: async () => ({ accepted: false, reason: 'isolated-cpu-fixture-draft-disabled' })
+      });
+      const now = new Date().toISOString();
+      const runId = 'isolated-cpu-' + crypto.randomUUID();
+      try {
+        const result = await runtime.run({
+          runId,
+          logicalHeartbeatId: runId,
+          scheduledSlot: now,
+          operationMode: 'on'
+        });
+        return Response.json({
+          ok: blockedFetchCalls === 0 && runtime.publicWritesEnabled === false,
+          mode: 'isolated-active-heartbeat-cpu-fixture',
+          result,
+          fixture: { notificationPosts: 10, notificationTargets: 20, commentsPerPost: 11 },
+          publicWritesEnabled: runtime.publicWritesEnabled,
+          externalNetwork: 'fixture-GET-only; non-GET blocked',
+          blockedOutboundAttempts: blockedFetchCalls
+        });
+      } catch (error) {
+        return Response.json({
+          ok: false,
+          error: String(error?.message ?? error),
+          externalNetwork: 'fixture-GET-only; non-GET blocked',
+          blockedOutboundAttempts: blockedFetchCalls
+        }, { status: 500 });
+      }
+    }
     if (url.pathname === '/d1-replay') {
       if (!env.DB || typeof env.DB.prepare !== 'function') {
         return Response.json({ ok: false, error: 'Isolated D1 binding missing' }, { status: 500 });
