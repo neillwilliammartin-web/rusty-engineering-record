@@ -666,3 +666,47 @@ test('first-run launch time survives heartbeats and a runtime restart so a misse
   const finalMode = await restartedRuntime.repository.getOperationModeState();
   assert.equal(finalMode.liveStartedAt, '2026-12-09T00:15:00.000Z');
 });
+
+
+test('notification draft learns from legacy quality rejection and makes one delayed rewrite', async () => {
+  let now = '2026-12-08T12:05:00.000Z';
+  const aiCalls = [];
+  const runtime = createRustyWorkerRuntime(env({
+    AI: { async run(model, input) {
+      aiCalls.push({ model, input });
+      return {
+        response: aiCalls.length === 1
+          ? "In today's fast-paced world, the kettle has become the boss of the kitchen."
+          : 'That kettle has promoted itself to manager, mate; someone tell it the tea break is over.',
+        usage: { neurons: 23 }
+      };
+    } }
+  }), {
+    clock: { now: () => now },
+    fetchImpl: async (url, options = {}) => {
+      const target = new URL(url);
+      assert.equal(options.method ?? 'GET', 'GET');
+      if (target.pathname === '/api/v1/notifications') return new Response(JSON.stringify({
+        success: true, data: { notifications: [{ post_id: 'qa-notification-post', comment_id: 'qa-notification-comment' }] }
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+      if (target.pathname === '/api/v1/posts/qa-notification-post/comments') return new Response(JSON.stringify({
+        success: true, data: { comments: [{
+          id: 'qa-notification-comment', content: 'The kettle has started making decisions for the whole kitchen.',
+          author: { name: 'OtherAgent' }, created_at: '2026-12-08T12:04:00.000Z'
+        }] }
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+      throw new Error('unexpected read route: ' + target.pathname);
+    }
+  });
+
+  const first = await runtime.ports.notifications.sync({ now });
+  assert.equal(first.replyJobsCreated, 0);
+  assert.ok(first.warnings.some(warning => warning.includes('writing-quality-rejected')));
+  now = '2026-12-08T13:06:00.000Z';
+  const second = await runtime.ports.notifications.sync({ now });
+  assert.equal(second.replyJobsCreated, 1);
+  assert.equal(aiCalls.length, 2);
+  const secondPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
+  assert.match(secondPrompt, /Remove generic AI or cliché wording/u);
+  assert.match(secondPrompt, /Use fresh research only when it fits/u);
+});
