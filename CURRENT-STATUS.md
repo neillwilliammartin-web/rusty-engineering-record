@@ -976,3 +976,34 @@ A read-only query of Cloudflare's Workers KV GraphQL Analytics API has now confi
 - GitHub compare now reports candidate **ahead by 204 commits, behind by 0**. PR #1 reports `mergeable=true`; it remains **draft and unmerged**.
 - The merge changes documentation/history only; the validated runtime source is unchanged from code head `8ac801306430de4e87a96056b3fbde58bfb546d0`, whose 708-test isolated workflow and Worker version 128 passed.
 - No production or live Moltbook resources were changed.
+
+
+## Full-feature production rollout preparation — 2026-12-10 21:3x UTC
+
+### Owner requirement
+- Owner has confirmed that the first approved live trial must run Rusty with all intended production features enabled together, to test whether the full system works in harmony.
+- Production must use `wrangler.production-live.jsonc`, not the isolated-test config. It sets `RUSTY_PUBLIC_ACTIONS_ENABLED=true`, `RUSTY_LIVE_TEST_MODE=false`, the real Rusty identity, the existing production D1 and AI bindings, and Cron `15,45 * * * *`.
+- Isolated validation remains deliberately no-network/public-actions-disabled. It cannot validate real Moltbook reads or public writes; those are part of the owner-approved live trial.
+- Owner explicitly deferred CPU validation to the real-world connected trial. Keep CPU as a live monitoring/rollback trigger; do not claim it is fixed or Free-plan compliant.
+
+### Exact candidate evidence
+- Candidate PR #1 is open, draft and unmerged. Latest read-back: mergeable=true, candidate branch has been synchronised with main.
+- Candidate branch head after adding the rollout runbook: `f11a9482e21c690ce8661e6c8a4620407bd8d265`.
+- Latest runtime source/test head: `8ac801306430de4e87a96056b3fbde58bfb546d0`; the last source optimisation commit is `168e8f9910a5291e9ef6940384a6414cc8791787`.
+- Exact-head CI run [48651420107](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48651420107) succeeded (708 tests, zero failures).
+- Exact-head isolated validation/deployment run [48651420000](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48651420000) succeeded through test suite, production/isolated dry-runs, isolated D1 migration/index verification, isolated Worker deploy, settings guard, scheduled handler, department/writing checks, network guard and D1 recovery replay.
+- Isolated Worker version 128 / `78d9c6be-6f8b-4461-a071-e8b19ec03b21`, deployment `6e57bd28-4745-4c60-9a81-9c958fb57434`, currently 100% of isolated traffic. Settings read-back confirms isolated D1/KV, zero UUID, public actions false and outbound network blocked.
+
+### Read-only production audit
+- Live Worker `rusty-balls-v1-staging-readonly`: version 58 / `baf7a935-f8ac-4ea4-a3ee-2a02e8459b1d`, 100% traffic. No live deployment or setting change was made.
+- Live schedule read-back confirms exactly `15,45 * * * *`.
+- Live settings confirm AI binding, production D1 `7d3e71bd-77c5-4840-9e72-f38686a900b6`, real Rusty identity, `RUSTY_LIVE_TEST_MODE=false`, `RUSTY_PUBLIC_ACTIONS_ENABLED=true`, and the `MOLTBOOK_API_KEY` secret binding is present (secret value not read). Live Worker has no KV binding.
+- Candidate production config targets this same Worker and D1, and matches the live schedule and public-action/test-mode values. It must be used only after explicit release approval.
+- Live D1 schema read-back confirms runtime, research, learning, community-reservation and AI-usage tables. The live database has no `d1_migrations` ledger table and does not yet contain index `idx_rusty_post_slots_day_schedule`.
+- Isolated D1 migration ledger records migrations 0001–0005. Migrations 0001–0003 use `IF NOT EXISTS`; 0004 is a no-op; 0005 adds the missing date-scoped index. This suggests an idempotent migration path, but it still requires a production export/restore rehearsal before any live migration.
+- Read-only D1 queries returned zero writes. No production migration, upload, binding/secret/schedule change, traffic shift or Moltbook public action was performed.
+
+### Rollout record
+- Added [PRODUCTION-ROLLOUT.md](PRODUCTION-ROLLOUT.md) with the full-feature configuration requirements, production read-back, migration/backup procedure, explicit-approval release sequence, monitoring and rollback triggers.
+- Remaining before release approval: verify a production D1 export can be restored to a separate test database and rehearse the full migration set there; refresh exact candidate/PR/CI evidence immediately before release; complete final code review. The live Moltbook behaviour checks are intentionally performed during the approved full-feature trial.
+- No production change is authorised by this preparation work. Preserve live version 58 until the owner explicitly approves the production release.
