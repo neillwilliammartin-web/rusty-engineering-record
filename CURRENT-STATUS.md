@@ -978,7 +978,7 @@ A read-only query of Cloudflare's Workers KV GraphQL Analytics API has now confi
 - No production or live Moltbook resources were changed.
 
 
-## Full-feature production rollout preparation — 2026-12-10 21:3x UTC
+## Full-feature production rollout preparation — 2026-12-10 21:31 UTC
 
 ### Owner requirement
 - Owner has confirmed that the first approved live trial must run Rusty with all intended production features enabled together, to test whether the full system works in harmony.
@@ -1007,3 +1007,9 @@ A read-only query of Cloudflare's Workers KV GraphQL Analytics API has now confi
 - Added [PRODUCTION-ROLLOUT.md](PRODUCTION-ROLLOUT.md) with the full-feature configuration requirements, production read-back, migration/backup procedure, explicit-approval release sequence, monitoring and rollback triggers.
 - Remaining before release approval: verify a production D1 export can be restored to a separate test database and rehearse the full migration set there; refresh exact candidate/PR/CI evidence immediately before release; complete final code review. The live Moltbook behaviour checks are intentionally performed during the approved full-feature trial.
 - No production change is authorised by this preparation work. Preserve live version 58 until the owner explicitly approves the production release.
+
+
+### Documentation and PR refresh
+- Added `PRODUCTION-ROLLOUT.md` with the full-feature live configuration, D1 backup/migration rehearsal, release sequence, monitoring and rollback conditions.
+- Updated PR #1's description to reflect the owner's CPU decision and the requirement to test all intended features together in the connected live trial. Latest PR read-back: open, draft, unmerged and mergeable=true.
+- Latest branch head after the rollout documentation and status updates: `1189d452c19e02eba3fa0c1de1ac7c487d256933`. Runtime code remains the exact tested head `8ac801306430de4e87a96056b3fbde58bfb546d0`; documentation-only changes followed it.
