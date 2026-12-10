@@ -901,3 +901,55 @@ test('Gemma evidence-shaped JSON for a speed reduction passes both local checks 
   assert.equal(writes.length, 1);
   assert.equal(writes[0].answer, '16.00');
 });
+
+
+test('live OCR-noisy speed increases are solved from grounded evidence and independently checked', async () => {
+  const cases = [
+    {
+      challengeText: 'A] Lo-bS tEr S^wImS[ aT tW/eN tY tHrEe Me^tE rS PeR/ SeCoNdS, AnD SpEeDs^ Up] By[ FiV/e MeTeRs PeR/ SeC oNd, WhAt Is ThE NeW VeLoCiTy?',
+      operandA: 23, operandB: 5,
+      aE: 'tW/eN tY tHrEe Me^tE rS PeR/ SeCoNdS',
+      bE: 'FiV/e MeTeRs PeR/ SeC oNd',
+      opE: 'SpEeDs^ Up] By',
+      qE: 'NeW VeLoCiTy',
+      answer: '28.00'
+    },
+    {
+      challengeText: 'A] Lo.oBbSssTeErR ] S^wImS[ aT/ tWeNtY ThReE mE^tErS PeR/ SeCoNd, um] lo.b StErR ~ AnD/ AcCeLeRaTeS ] By/ sEvEn mE^tErS PeR/ SeCoNd | WhAt Is ThE/ nEw SpEeD?',
+      operandA: 23, operandB: 7,
+      aE: 'tWeNtY ThReE mE^tErS PeR/ SeCoNd',
+      bE: 'sEvEn mE^tErS PeR/ SeCoNd',
+      opE: 'AcCeLeRaTeS ] By',
+      qE: 'nEw SpEeD',
+      answer: '30.00'
+    }
+  ];
+
+  for (const [index, item] of cases.entries()) {
+    const writes = [];
+    const handler = createMoltbookVerificationHandler({
+      apiKey: 'ocr-speed-test-key',
+      clock: () => Date.parse('2026-12-10T02:30:00Z'),
+      solveChallenge: async () => ({
+        operandA: item.operandA, operandB: item.operandB, operator: '+', confidence: 1,
+        aE: item.aE, bE: item.bE, opE: item.opE, qE: item.qE
+      }),
+      fetchImpl: async (_url, options) => {
+        writes.push(JSON.parse(options.body));
+        return response({ success: true, content_type: 'comment', content_id: 'ocr-speed-' + index });
+      }
+    });
+    const out = await handler({
+      success: true,
+      data: { verification: {
+        ...c,
+        verification_code: 'moltbook_verify_ocr_speed_' + index,
+        challenge_text: item.challengeText,
+        expires_at: '2099-12-10T03:00:00Z'
+      } }
+    });
+    assert.equal(out.status, 'verified', JSON.stringify(out));
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0].answer, item.answer);
+  }
+});
