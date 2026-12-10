@@ -521,3 +521,10 @@ The current candidate's calculated `aiVerificationChecks` allocation is 1,620 Ne
 - verifies the comment completes, verification bucket remains exhausted, notification bucket remains available, and operation mode stays normal (not globally off).
 
 CI run [48630894082](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48630894082) passed: **700 tests, 0 failures**, production and isolated Wrangler dry-runs passed. This regression is test-only and not deployed to live. The old live Worker remains off; the isolated Worker is still the only target for subsequent validation.
+
+
+### Isolated v96 deployed with verification-budget isolation candidate — 2026-12-10 19:43 UTC
+
+Guarded GitHub deployment run [48631266873](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48631266873) passed: **700 tests, 0 failures**, isolated Wrangler build passed, and only the isolated Worker was deployed. Cloudflare confirms version **96**, ID `5ec3384a-0642-4d02-8e2c-d398399953bc`, 100% of isolated Worker traffic, D1 `rusty-isolated-clean-test-20261210`, dedicated TEST_KV, zero-UUID identity, `RUSTY_PUBLIC_ACTIONS_ENABLED=false`, `RUSTY_ISOLATED_NO_NETWORK=true`, Cron `15,45 * * * *`. The source candidate includes the revised 1,620-Neuron verification-check allowance and child-bucket isolation logic.
+
+The isolated D1 is in `observation` mode, interval 60 minutes, ending at midnight UTC; next observation wake is 19:45. A single due post job remains queued for later controlled active testing. No production Worker or live D1 was changed. The live Worker remains `off` for `allowance-exhausted` until midnight UTC; no live restart has been attempted.
