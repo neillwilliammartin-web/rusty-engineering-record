@@ -1105,3 +1105,16 @@ This addendum supersedes earlier statements that no retained backup or scratch r
 - No production Worker upload, deployment, binding/secret/schedule change, traffic shift or public Moltbook action has occurred. Live Rusty remains version 58 at 100% traffic; isolated candidate remains isolated at version 128.
 - CPU compliance is not claimed. Per owner decision, CPU is monitored during the connected real-world trial; the previously observed 104 ms active-path value remains a strict stop/rollback signal until remeasured.
 - The database backup and restore/migration-rehearsal gates are now satisfied at the Rusty application-data/schema level. Remaining release work is exact-head PR/CI recheck, final production-package review and a controlled 100%-traffic promotion with rollback ready.
+
+
+## Production deployment read-back correction — 2026-12-10 22:23 UTC
+
+A fresh Cloudflare deployments/versions read supersedes the earlier version-58-only snapshot in this file.
+
+- The latest production deployment is deployment 03ec3d24-0a1a-4eaf-84ff-865f551d09c1, created 2026-12-10 22:22:22 UTC, with Worker version 61 (20f4dde1-85a4-413e-9f98-42ab806bafab) at 100% traffic. Versions 59 and 60 were also uploaded immediately beforehand; all three have the same script ETag, indicating the same bundle content. Do not deploy another copy without a reason; version 61 is the active production version.
+- Version 61 has the scheduled handler and the production bindings read back: live D1 DB, Workers AI, real Moltbook agent ID/name, MOLTBOOK_API_KEY secret binding present, public actions true, live-test mode false. Cron remains 15,45 * * * *. No isolated network-blocking environment variable is configured on the live Worker.
+- The active bundle is approximately 1.91 MB and contains the production community-action client, notification synchronizer, autonomous research cycle, verification handler, accounted AI writing service and shared writing context. It also contains the lane-specific exhausted-resource message: only work requiring an exhausted resource is held until the UTC reset.
+- The saved D1 operation mode remains off until 2026-12-11 00:00 UTC, with the first official heartbeat at 00:15 UTC, following the earlier daily allowance-exhaustion stop. The new scheduled preflight skips while that off window is active; at expiry the scheduler transitions back to normal and respects the first official 00:15 slot. Do not clear this safety state manually before the reset.
+- The database archive/restore and migration-ledger reconciliation are complete as recorded above. No additional D1 schema or application-data changes were made in this deployment read-back.
+- CPU compliance remains unproven and is to be monitored during the connected real-world trial. The 104 ms active-path observation remains a stop/rollback condition until measured otherwise.
+- The switch is therefore already live at version 61 / 100% traffic. Continue with version-filtered CPU and feature-lane monitoring at the first normal heartbeat; retain version 58 as the rollback target.
