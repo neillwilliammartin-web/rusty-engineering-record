@@ -31,6 +31,37 @@ test('prioritises a due original post and saves intent before submit and public 
   assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-07'], 1);
 });
 
+test('a continuation reuses the saved profile check instead of repeating the public read', async () => {
+  const now = '2026-12-10T02:00:00.000Z';
+  const h = createHarness({ now });
+  let profileReads = 0;
+  h.ports.platform.checkPublicProfile = async () => {
+    profileReads += 1;
+    throw new Error('continuation must reuse its saved profile result');
+  };
+  const profileCheckSummary = {
+    available: true, reason: null, errorCode: null, profileName: 'rustybollocks',
+    publicRecentPostsCount: 5, publicRecentCommentsCount: 2,
+    latestPublicPostId: 'post-1', latestPublicPostAt: now,
+    latestPublicCommentId: 'comment-1', latestPublicCommentAt: now,
+    publicActivitySnapshot: { recentPosts: 5, recentComments: 2 },
+    checkedAt: now
+  };
+  const result = await engine.runHeartbeat({
+    runId: 'continuation-profile-reuse',
+    logicalHeartbeatId: 'rusty-normal-20261210020000000',
+    isContinuation: true,
+    profileCheckSummary,
+    leaseMs: 60_000,
+    jobs: [],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'idle');
+  assert.equal(profileReads, 0);
+  assert.deepEqual(result.profileCheck, profileCheckSummary);
+  assert.equal(h.events.includes('profile-check'), false);
+});
+
 test('a due scheduled post is processed before autonomous research is allowed to run', async () => {
   const now = '2026-12-07T09:00:00.000Z';
   const h = createHarness({ now, visibleIds: ['post-priority-1'] });
