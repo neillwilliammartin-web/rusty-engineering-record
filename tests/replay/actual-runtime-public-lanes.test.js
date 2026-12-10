@@ -164,10 +164,12 @@ test('actual D1 heartbeat runtime persists and reconciles all four public action
 
   const notification = await runtime.repository.getNotification('notification-lane-1');
   assert.ok(notification.acknowledgedAt, 'successful notification reply must acknowledge its D1 notification');
-  const conversation = await runtime.researchRepository.getResearchRecord('conversation:thread-participation-lane-1');
-  assert.equal(conversation.status, 'active', 'thread participation must persist the confirmed conversation');
-  const followed = await runtime.researchRepository.getResearchRecord('followed-agent:agent-follow-target');
-  assert.equal(followed.status, 'confirmed', 'follow readback must persist the followed-agent record');
+  const conversations = await runtime.researchRepository.listResearchRecords({ kind: 'joined-conversation', limit: 10 });
+  const conversation = conversations.find(record => record.id === 'conversation:thread-participation-lane-1');
+  assert.equal(conversation?.status, 'active', 'thread participation must persist the confirmed conversation');
+  const followedAgents = await runtime.researchRepository.listResearchRecords({ kind: 'followed-agent', limit: 10 });
+  const followed = followedAgents.find(record => record.id === 'followed-agent:agent-follow-target');
+  assert.equal(followed?.status, 'confirmed', 'follow readback must persist the followed-agent record');
 
   const commentBudget = await runtime.repository.getBudgetSnapshot('ordinaryComments', '2026-12-09T01:45:00.000Z');
   const notificationBudget = await runtime.repository.getBudgetSnapshot('notificationReplies', '2026-12-09T01:45:00.000Z');
