@@ -368,6 +368,67 @@ test('an incomplete notification reply gets one stricter retry after the one-hou
   assert.equal(draftCount, 2, 'an accepted reply is not regenerated');
 });
 
+test('exhausted rejected notification drafts retry only after UTC reset', async () => {
+  const repository = makeRepository();
+  const notificationId = 'moltbook-notification:comment-exhausted';
+  const jobId = 'notification-reply:comment-exhausted';
+  repository.notifications.set(notificationId, {
+    id: notificationId, receivedAt: '2026-12-09T18:00:00.000Z', source: 'moltbook-post-comment',
+    postId: 'post-1', commentId: 'comment-exhausted', parentCommentId: 'comment-exhausted',
+    authorName: 'OtherAgent', content: 'What would you do next?', acknowledgedAt: null, replyJobId: jobId
+  });
+  repository.jobs.set(jobId, createJob({
+    id: jobId, idempotencyKey: jobId, priority: 3, state: 'held',
+    reason: 'notification-draft-content-rejected', kind: 'notification-reply',
+    sourceId: 'post-1', createdAt: '2026-12-09T18:00:00.000Z', scheduledAt: '2026-12-09T19:30:43.740Z',
+    payload: {
+      postId: 'post-1', parentCommentId: 'comment-exhausted', notificationId,
+      originalAuthor: 'OtherAgent', originalComment: 'What would you do next?',
+      notificationReceivedAt: '2026-12-09T18:00:00.000Z',
+      draftDayUtc: '2026-12-09', draftAttemptCount: 2,
+      draftRejectedAt: '2026-12-09T19:30:43.740Z',
+      draftAttemptStartedAt: '2026-12-09T19:30:43.740Z',
+      draftOutcome: 'content-rejected', draftFailureReason: 'exhausted',
+      draftPolicyVersion: 'notification-reply-draft-v2'
+    }
+  }));
+  let now = '2026-12-09T20:00:00.000Z';
+  let drafts = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', clock: { now: () => now },
+    readClient: {
+      async getNotifications() { return { notifications: [{ post_id: 'post-1', comment_id: 'comment-exhausted' }] }; },
+      async getPostComments() {
+        return { comments: [{
+          id: 'comment-exhausted', content: 'What would you do next?',
+          author: { name: 'OtherAgent' }, created_at: '2026-12-09T18:00:00.000Z'
+        }] };
+      }
+    },
+    async draftReply() {
+      drafts += 1;
+      return {
+        text: 'Fair point, mate; that old draft needs a proper rethink.',
+        aiWriting: {
+          provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+          neurons: 12, reservationId: 'next-day-retry', usageVerified: true
+        }
+      };
+    }
+  });
+
+  await sync.sync();
+  assert.equal(drafts, 0, 'a rejected draft must not be retried again on the same UTC day');
+  assert.equal(repository.jobs.get(jobId).state, 'held');
+
+  now = '2026-12-10T00:05:00.000Z';
+  const nextDay = await sync.sync();
+  assert.equal(drafts, 1);
+  assert.equal(nextDay.replyJobsCreated, 1);
+  assert.equal(repository.jobs.get(jobId).state, 'queued');
+  assert.equal(repository.jobs.get(jobId).payload.text, 'Fair point, mate; that old draft needs a proper rethink.');
+});
+
 test('an uncertain held notification reply is never replaced or resent', async () => {
   const repository = makeRepository();
   const notificationId = 'moltbook-notification:comment-uncertain';
