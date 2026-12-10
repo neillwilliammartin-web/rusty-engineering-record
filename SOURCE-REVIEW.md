@@ -131,3 +131,14 @@ Exact-version Cloudflare Observability query for isolated Worker version `2cdee4
 CPU mean **6.8 ms**, median **7 ms**, maximum **9 ms**. All five observed scheduled invocations are below the 10 ms target. This is an encouraging initial sample, not yet a statistically robust or workload-complete pass: the isolated D1 operation mode remains paused, and each structured completion log reports `action=stay-off`, `publicWrites=0`, and `ran=false`. The scheduled step durations therefore measure the guarded off-mode path, not active Rusty workload. The 1,922 ms wall-time invocation used only 7 ms CPU, indicating elapsed wait/I/O time rather than CPU saturation.
 
 The structured `phaseTimings` instrumentation is confirmed working on real Cron invocations. No active workload was run, no public actions were enabled, no D1 state was changed, and the live Moltbook-connected Worker was not touched. Keep the isolated D1 paused. Next gate is to diagnose and safely recover the isolated test state or create a clean isolated database, then exercise representative active workloads with public actions and outbound networking still blocked. Do not promote this off-mode-only CPU evidence as proof that active workload meets the 10 ms target.
+
+
+### Deployment-readiness telemetry refresh — 2026-12-10 18:25 UTC
+
+Exact-version Cloudflare telemetry was refreshed for the current live Worker v58 and isolated Worker v88.
+
+Isolated v88 returned six scheduled Cron invocations in the last 24 hours, all outcome `ok`, CPU values **9, 7, 5, 7, 6, 7 ms** (mean 6.83 ms, median 7 ms, max 9 ms). The latest was 18:15 UTC. The six invocations are still the paused/off-mode path: structured completion records show `action=stay-off`, `ran=false`, `publicWrites=0`. This is a clean guarded-path CPU result, not active workload validation.
+
+Live Rusty v58 returned 17 scheduled invocations in the last 24 hours, all outcome `ok`, CPU values **7, 14, 6, 11, 9, 12, 5, 8, 6, 8, 14, 5, 11, 10, 10, 10, 10 ms** (mean 9.18 ms, median 10 ms, max 14 ms; five samples above 10 ms). This is additional evidence that live scheduled CPU is not consistently below the Free-plan 10 ms threshold. No live Worker changes were made.
+
+Release decision remains **NO-GO for promotion**. Open blockers: active-workload CPU measurements on isolated candidate; clean isolated state/replay to replace the stale paused D1 fixture; integrated 24-hour mixed-workload replay; full-day real AI usage and budget behaviour; remediation and verification of the Workers KV 1,000-put/day exhaustion; individual verification-failure audit; department/writing-route coverage; public-action and recovery audit. Keep public actions disabled and outbound networking blocked in isolated tests. Do not modify or deploy the live Worker until these gates have evidence and a separate release approval.
