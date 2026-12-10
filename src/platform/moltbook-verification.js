@@ -420,7 +420,7 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
   let previousUnit = false;
   for (let index = 0; index < tokens.length; index += 1) {
     let token = tokens[index];
-    if (token === 'per' || token === '/') {
+    if (token === 'per' || token === '/' || token === '\\') {
       if (previousUnit) denominator = true;
       previousUnit = false;
       continue;
