@@ -400,6 +400,7 @@ export function createMoltbookNotificationSynchronizer({
 
         const postNotifiedCommentIds = notifiedCommentIdsByPost.get(currentPostId) ?? new Set();
         const matchedPostCommentIds = new Set();
+        const commentsToProcess = [];
         for (const comment of flattenComments(comments)) {
           // Notifications arrive newest-first. Once this post's inbox targets
           // are found, scanning its older comments cannot create more reply work.
@@ -415,10 +416,27 @@ export function createMoltbookNotificationSynchronizer({
           }
           if (postNotifiedCommentIds.size && !postNotifiedCommentIds.has(id)) continue;
           if (postNotifiedCommentIds.size) matchedPostCommentIds.add(id);
+          commentsToProcess.push({ comment, id, author, content, receivedAt });
+        }
 
+        let existingNotificationsById = null;
+        if (typeof repository.getNotificationsByIds === 'function' && commentsToProcess.length) {
+          try {
+            const existingNotifications = await repository.getNotificationsByIds(
+              commentsToProcess.map(({ id }) => deterministicId('moltbook-notification', id))
+            );
+            existingNotificationsById = new Map((existingNotifications ?? []).map((item) => [item.id, item]));
+          } catch {
+            summary.warnings.push('Existing notification records could not be batch-read; individual readback was used.');
+          }
+        }
+
+        for (const { comment, id, author, content, receivedAt } of commentsToProcess) {
           const notificationId = deterministicId('moltbook-notification', id);
-          let notification = typeof repository.getNotification === 'function'
-            ? await repository.getNotification(notificationId) : null;
+          let notification = existingNotificationsById
+            ? existingNotificationsById.get(notificationId) ?? null
+            : typeof repository.getNotification === 'function'
+              ? await repository.getNotification(notificationId) : null;
           if (!notification) {
             notification = await repository.saveNotification({
               id: notificationId,
