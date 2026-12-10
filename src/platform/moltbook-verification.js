@@ -343,7 +343,7 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
   const start = normalized.indexOf(phrase);
   if (start < 0) return '';
   const rawEnd = positions[start + phrase.length - 1] + 1;
-  const tokens = raw.slice(rawEnd, rawEnd + 80).toLocaleLowerCase('en-US').match(/[a-z]+|\/|\\/gu) ?? [];
+  const tokens = raw.slice(rawEnd, rawEnd + 80).toLocaleLowerCase('en-US').match(/\d+(?:\.\d+)?|[a-z]+|\/|\\/gu) ?? [];
   const units = [];
   let denominator = false;
   let previousNumber = true;
