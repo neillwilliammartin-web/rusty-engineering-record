@@ -1202,11 +1202,11 @@ test('scheduled continuation reuses profile and inbox checks without recording a
   }
 
   const first = await runtime.runScheduledStep({ runId: 'continuation-worker-one' });
-  assert.equal(first.heartbeatStatus, 'processed');
+  assert.equal(first.heartbeatStatus, 'in-progress');
   assert.equal(first.heartbeatReport.status, 'in-progress');
   clock.advanceBy(60_000);
   const second = await runtime.runScheduledStep({ runId: 'continuation-worker-two' });
-  assert.equal(second.heartbeatStatus, 'processed');
+  assert.equal(second.heartbeatStatus, 'completed');
   assert.equal(second.heartbeatReport.status, 'completed');
   assert.equal(profileReads, 1);
   assert.equal(inboxReads, 1);
