@@ -416,8 +416,8 @@ function safeText(value, maxLength = 500) {
 function cleanEvidenceText(value, maxLength = 140) {
   if (typeof value !== 'string') return null;
   return value.trim()
-    .replace(/^(?:\\?["'])+/u, '')
-    .replace(/(?:\\?["'])+$/u, '')
+    .replace(/^(?:\\*["'])+/u, '')
+    .replace(/(?:\\*["'])+$/u, '')
     .trim()
     .slice(0, maxLength);
 }
