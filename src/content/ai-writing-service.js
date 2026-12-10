@@ -190,7 +190,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         'Be argumentative and mischievous about ideas, never cruel to people.',
         'Use natural British phrasing; no therapy talk, fake profundity or generic praise.',
         'Skip if there is no worthwhile line to add.'
-      ]
+      ],
+      instruction: purpose === 'notification-reply'
+        ? 'Write exactly one complete sentence of 8–20 words, maximum 25. End with punctuation; no preamble or extra sentence.'
+        : ''
     }, kind);
     const commentVoiceExamples = kind === 'comment' ? `Style example: “That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.” Keep it original.` : '';
     const notificationReplyRule = purpose === 'notification-reply'
