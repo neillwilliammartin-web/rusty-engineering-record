@@ -241,16 +241,31 @@ export default {
         logger: { info(event) { logEvents.push(event); } }
       });
       try {
-        const scheduledTime = Date.now();
+        const now = new Date();
+        const scheduledSlot = new Date(now);
+        const minute = now.getUTCMinutes();
+        if (minute >= 45) {
+          scheduledSlot.setUTCMinutes(45, 0, 0);
+        } else if (minute >= 15) {
+          scheduledSlot.setUTCMinutes(15, 0, 0);
+        } else {
+          scheduledSlot.setUTCHours(scheduledSlot.getUTCHours() - 1);
+          scheduledSlot.setUTCMinutes(45, 0, 0);
+        }
+        const scheduledTime = scheduledSlot.getTime();
+        // Replay the latest due :15/:45 slot using the same deterministic slot clock.
+        // The isolated adapters still block outbound network and all public writes.
+        const scheduledEnv = { ...env, RUSTY_TEST_NOW: scheduledSlot.toISOString() };
         const result = await worker.scheduled({
           cron: '15,45 * * * *',
           scheduledTime
-        }, env);
+        }, scheduledEnv);
         return Response.json({
           ok: true,
           mode: 'on-demand-isolated-scheduled-handler',
           eventType: 'fetch-triggered-scheduled-handler',
           scheduledHandlerExecuted: true,
+          scheduledSlot: scheduledSlot.toISOString(),
           publicWritesEnabled: false,
           outboundNetwork: 'blocked',
           result,
