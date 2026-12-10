@@ -297,3 +297,8 @@ Next: owner adds scoped `CLOUDFLARE_API_TOKEN`, then manually deploys only the i
 - Latest GitHub CI run 48572357202 passed **689/689** tests and both production and isolated Wrangler dry-runs. CI did not deploy.
 - Cloudflare read-only verification confirms neither Worker has a new deployment. Exact-version telemetry showed no scheduled events in the 13:30–14:55 UTC check window; live D1 remains at the 03:45 UTC allowance-exhausted heartbeat.
 - Next hard gate: add the owner-controlled `CLOUDFLARE_API_TOKEN` secret and manually dispatch the isolated-only workflow. Then verify deployed version, isolated bindings, public-actions=false, and actual CPU samples before proceeding.
+
+
+## Current isolated candidate monitoring config — 2026-12-10
+
+The isolated Wrangler config now enables Cloudflare observability (logs, traces, issues, 100% head sampling, query-string redaction), with a regression test. Current head `7d0cc6c` passed GitHub CI run 48572736355: 689/689 tests, production dry-run, isolated dry-run. No deployment occurred. Next gate remains owner-provided `CLOUDFLARE_API_TOKEN` and manual isolated-only workflow dispatch; after deploy, inspect exact-version scheduled traces and CPU before any live release.
