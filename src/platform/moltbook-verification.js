@@ -426,7 +426,17 @@ function operatorSymbolBetweenEvidence(challengeText, operandAEvidence, operandB
   if (earlierEnd > laterStart) return false;
   const rawStart = positions[earlierEnd - 1] + 1;
   const rawEnd = positions[laterStart];
-  return raw.slice(rawStart, rawEnd).includes(symbol);
+  const between = raw.slice(rawStart, rawEnd);
+  const words = between.toLocaleLowerCase('en-US').match(/[a-z]+/gu) ?? [];
+  for (let index = 0; index < words.length; index += 1) {
+    if (words[index] === 'per' || Object.hasOwn(UNIT_WORDS, words[index])) continue;
+    if (index + 1 < words.length && Object.hasOwn(UNIT_WORDS, words[index] + words[index + 1])) {
+      index += 1;
+      continue;
+    }
+    return false;
+  }
+  return between.includes(symbol);
 }
 
 function summarizeSolverOutput(value, pass, challengeText) {
