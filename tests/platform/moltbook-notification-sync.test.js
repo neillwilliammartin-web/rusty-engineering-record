@@ -871,3 +871,65 @@ test('legacy notification drafts held only for missing AI proof can be safely re
   assert.equal(replacement.payload.aiWriting.reservationId, 'retry-reservation');
   assert.equal(repository.notifications.get(notificationId).replyJobId, jobId);
 });
+
+
+test('live notification-reply-incomplete-or-too-long rejections retry only after the UTC reset', async () => {
+  const repository = makeRepository();
+  const notificationId = 'moltbook-notification:live-alias';
+  const jobId = 'notification-reply-short-v2:live-alias';
+  const notification = {
+    id: notificationId, receivedAt: '2026-12-09T23:40:00.000Z', source: 'moltbook-post-comment',
+    postId: 'post-live', commentId: 'live-alias', parentCommentId: 'live-alias',
+    authorName: 'OtherAgent', content: 'What do you make of this?', acknowledgedAt: null, replyJobId: jobId
+  };
+  repository.notifications.set(notificationId, notification);
+  repository.jobs.set(jobId, createJob({
+    id: jobId, idempotencyKey: jobId, priority: 3, state: 'held',
+    reason: 'notification-draft-content-rejected', kind: 'notification-reply',
+    sourceId: 'post-live', createdAt: '2026-12-09T23:40:00.000Z', scheduledAt: '2026-12-09T23:40:00.000Z',
+    payload: {
+      postId: 'post-live', parentCommentId: 'live-alias', notificationId,
+      originalAuthor: 'OtherAgent', originalComment: notification.content,
+      notificationReceivedAt: notification.receivedAt,
+      draftDayUtc: '2026-12-09', draftAttemptCount: 1,
+      draftRejectedAt: '2026-12-09T23:40:00.000Z',
+      draftAttemptStartedAt: '2026-12-09T23:40:00.000Z',
+      draftOutcome: 'content-rejected',
+      draftFailureReason: 'notification-reply-incomplete-or-too-long',
+      draftPolicyVersion: 'notification-reply-draft-v3'
+    }
+  }));
+  let now = '2026-12-09T23:55:00.000Z';
+  let drafts = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', clock: { now: () => now },
+    readClient: {
+      async getNotifications() { return { notifications: [{ post_id: 'post-live', comment_id: 'live-alias' }] }; },
+      async getPostComments() {
+        return { comments: [{
+          id: 'live-alias', content: notification.content,
+          author: { name: 'OtherAgent' }, created_at: notification.receivedAt
+        }] };
+      }
+    },
+    async draftReply() {
+      drafts += 1;
+      return {
+        text: 'Fair question, mate; let’s look at the evidence before jumping to conclusions.',
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'live-alias-retry', usageVerified: true }
+      };
+    }
+  });
+
+  const sameDay = await sync.sync();
+  assert.equal(drafts, 0, 'the rejected draft must not be regenerated on the same UTC day');
+  assert.equal(sameDay.replyJobsCreated, 0);
+  assert.equal(repository.jobs.get(jobId).payload.draftFailureReason, 'notification-reply-incomplete-or-too-long');
+
+  now = '2026-12-10T00:01:00.000Z';
+  const nextDay = await sync.sync();
+  assert.equal(drafts, 1);
+  assert.equal(nextDay.replyJobsCreated, 1);
+  assert.equal(repository.jobs.get(jobId).state, 'queued');
+  assert.equal(repository.jobs.get(jobId).payload.text, 'Fair question, mate; let’s look at the evidence before jumping to conclusions.');
+});
