@@ -902,3 +902,17 @@ The passing offline suite includes two different kinds of replay evidence, neith
 - **Important scope:** these are isolated adapter tests. Profile/inbox/research network reads are intentionally blocked, so live Moltbook read behaviour and public posting/commenting have not been verified by this run.
 - **CPU remains an open release blocker.** The 5,684 ms scheduled-step figure is wall time, not CPU milliseconds. The prior active-path 104 ms CPU sample remains the only measured active Cron CPU evidence; no reduction or Free-plan compliance is claimed.
 - Live Moltbook Worker, production D1/KV, production schedules, secrets and public activity remain untouched. PR #1 remains draft and unmerged.
+
+
+## Full isolated runtime, network-guard and D1 persistence validation — 2026-12-10 21:20 UTC
+
+- Candidate head `3f5a7201c0c1e750b9fe702a0cfdb39f2c738a86` passed exact-head source CI run [48649927373](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48649927373): **707 tests passed, 0 failed**. Production and isolated Wrangler dry-runs passed.
+- Exact-head isolated validation/deployment run [48649927314](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48649927314) passed all steps: offline tests, isolated build, D1 migrations, CPU index verification, isolated deploy, settings guard, immediate scheduled-handler exercise, department/writing self-test, outbound-network proof, and real isolated D1 persistence/recovery replay.
+- Isolated Worker version **123**, ID `562e6b5d-fcb6-4cc4-a300-6a46ad2558ff`, deployment `f64065cd-7e81-45b3-9032-f8337f743dd3`, deployed 2026-12-10 21:19:17 UTC, 100% traffic. Settings read-back confirms isolated D1 `beef045c-1d5a-416d-b76b-0468a1065167`, isolated KV `f5d978ef948d4d09a92e8ef26c6a4c34`, zero UUID identity, `RUSTY_PUBLIC_ACTIONS_ENABLED=false`, and `RUSTY_ISOLATED_NO_NETWORK=true`.
+- On-demand scheduled handler executed a fresh normal-mode heartbeat at `2026-12-10T22:15:00.000Z`: `ran=true`, status `completed`, public writes **0**. Wall timings: preflight 162 ms, runtime creation 0 ms, scheduled step 5,684 ms. These are wall timings, **not CPU milliseconds**.
+- Runtime self-test passed: D1 and KV bindings readable, notifications/research/writing departments available, AI writing draft accepted with measured usage (12 Neurons), public submit blocked, zero injected outbound fetches.
+- Network self-test passed: public actions disabled, network guard enabled, 3 outbound attempts blocked before injected fetch, zero injected fetch calls, zero errors.
+- Real isolated D1 replay passed every check: job create/read, duplicate idempotent save, list-once, update/deferred persistence, heartbeat lease acquire, overlapping lease blocked, lease release, completion persistence, one physical job record, and test-job cleanup. No Moltbook action or live data write was made.
+- The on-demand slot selection now advances beyond the persisted last-started slot so repeated CI runs exercise fresh scheduled work rather than being skipped as duplicates. D1 replay markers use unique IDs to permit safe repeat runs.
+- **CPU remains unverified on this exact build.** The earlier active-path measurement of 104 ms remains the only known CPU measurement and exceeds the Cloudflare Free 10 ms Cron allowance. No CPU improvement or compliance is claimed; do not bypass the unavailable protected observability path.
+- Live Moltbook Worker, production D1/KV, production schedules, secrets and public actions remain untouched. PR #1 remains draft and unmerged.
