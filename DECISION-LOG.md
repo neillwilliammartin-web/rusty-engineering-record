@@ -279,3 +279,14 @@ The deployed live Worker is currently on `15,45 * * * *` (two/hour), live mode f
 Cloudflare settings for live version 58 show only AI and D1 service bindings; there is no KV namespace binding. A scan of the full deployed live bundle found no KV namespace identifiers or `.put()` calls. The isolated Worker has a `TEST_KV` binding, but no corresponding KV access calls were found in its deployed bundle.
 
 **Decision:** Treat direct KV writes by the current live Rusty Worker as not present in the inspected deployment. Do not yet close the account-wide KV quota incident: another Worker/service could still use the account's KV quota. Continue to distinguish per-Worker evidence from account-wide usage. No KV writes or configuration changes were made.
+
+
+---
+
+## Decision 014 — `maxPosts: 1` is not a full notification-work cap (2026-12-10)
+
+The isolated 19 ms Cron run executed only one scheduler step. Its D1 records show 20 unread notifications, one post checked, two comments checked, two notification-seen records saved, and a `safe-work-pending` hold because test-only reply drafting is disabled. The scheduler correctly stopped after this terminal step status.
+
+The runtime's `maxPosts: 1` setting caps unique post comment-list fetches, not the raw notification array size or comments returned for that post. The synchronizer still parses and indexes the full notification list; its `maxCommentsPerPost` default is 100.
+
+**Decision:** Audit and, if needed, introduce explicit notification/comment workload bounds with durable deferral and no dropped work. Do not treat `maxPosts: 1` as proof that notification processing is CPU-bounded. No code or deployment change made.
