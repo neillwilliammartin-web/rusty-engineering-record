@@ -213,3 +213,12 @@ The project owner has confirmed that Rusty's current development and deployment 
 4. **Reconcile candidate source with v86.** Compare all 53 recovered modules against `rusty-source-clean-review`; distinguish bundler-only differences from real source drift. Recover the two local commits from documentation only if their changes can be reimplemented and tested; do not claim the old Vercel workspace is available.
 5. **CPU gate.** Current live v58 CPU samples were from idle `mode=off`; isolated v86 samples include a 19 ms fixture outlier. Await the scheduled operation-mode expiry and capture actual active-workload CPU before claiming the 10 ms target is met.
 6. **Release gate.** No deployment until the full isolated build is reproducible, test suite passes on the exact branch commit, GitHub Actions is green for that commit, Cron cadence matches `15,45 * * * *`, D1/KV are isolated, public actions are false, and outbound non-GET requests remain blocked. Live production remains untouched.
+
+
+## CPU evidence refresh — 13:30 UTC, 10 December 2026
+
+1. Use raw Cloudflare Workers Observability events from dataset cloudflare-workers, filtered by exact service name, exact deployed version ID, and scheduled trigger. Do not use Worker-name-only aggregates that mix historical versions or old Cron expressions.
+2. Current live v58: seven idle stay-off Cron runs measured 10, 14, 5, 11, 10, 10, 10 ms (mean 10.0; max 14). This is not active-workload evidence.
+3. Current isolated v86: seven fixture Cron runs measured 5, 8, 7, 6, 19, 7, 8 ms (mean 8.57; max 19). Investigate the 19 ms run; fixture runs are not production-equivalent.
+4. CPU release gate remains open. Obtain the first natural active live heartbeat after the scheduled off marker expires and collect a representative set of exact-version scheduled runs. Do not manually reset the live off marker.
+5. Keep the D1-only CPU preflight offline until its source/build provenance and the isolated deployed diagnostic wrapper are reconciled. No live deployment or configuration change without explicit owner approval.
