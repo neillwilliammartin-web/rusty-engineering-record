@@ -131,3 +131,41 @@ The offline branch contains three materially different Wrangler configurations; 
 - `wrangler.jsonc`: targets `rusty-balls-v1-final`, binds the live D1 database, has live test mode false but public actions false, and does not declare a Cron trigger.
 
 The current deployed live Worker settings remain the authority: version 58, Cron `15,45 * * * *`, live mode false, public actions true. These config files are candidate artifacts only. **Do not run `wrangler deploy` from this branch** until the intended Worker, Cron cadence, public-action flag, and bindings have been reconciled against Cloudflare's live settings. No deploy was run.
+
+
+## Live scheduler stop: root cause found (2026-12-10, 11:53 UTC)
+
+Read-only inspection of the live D1 database and deployed Worker source identified why Cron wakes after 03:45 UTC were returning `stay-off`.
+
+**Live operation state**
+- The latest live heartbeat report was `rusty-normal-20261210034500000`, created 03:45:48 UTC and updated 03:46:00 UTC, with status `allowance-exhausted`.
+- The live `operation_mode` record is `mode=off`, `stopReason=allowance-exhausted`, `offUntil=2026-12-11T00:00:00.000Z`, with the next official heartbeat marked 00:15 UTC on 11 December.
+- Subsequent scheduled Cron invocations still fire, but log `ran=false`, action `stay-off`, `publicWrites=0`. The scheduler is intentionally suppressing work; this is not evidence that the Cron trigger stopped firing.
+
+**Which allowance was actually exhausted**
+- `aiVerificationChecks`: measured use 662.766 AI Neurons against a 540 working/daily limit; remaining 0; status exhausted.
+- Overall `aiNeurons`: measured use 1,494.634 against a 7,201 working limit (10,000 daily limit); remaining 5,706.366; status available.
+- `aiNotificationReplies`: 831.868 / 2,205; available.
+- Public notification replies: 9 / 15; available.
+- Comment reply attempts: 9 / 45; available.
+- Other resource buckets shown in the report were not exhausted.
+
+The verification bucket exceeded its 540 limit by 122.766 (about 22.7%). The reservation ledger showed 18 measured verification calls totalling 662.766; the reservation estimates totalled 3,017. The reason for the overshoot relative to the configured reservation estimates still needs a separate audit (including actual-vs-estimated usage and any overlapping reservations).
+
+**Exact software defect**
+The deployed live bundle contains this global decision in `src/persistence/d1-heartbeat-runtime.js`:
+`Object.values(resources).some((item) => item?.status === 'exhausted')`.
+If any single resource bucket is exhausted while a step is deferred or safe-work-pending, the heartbeat report is marked `allowance-exhausted`. The scheduler then calls `lockOperationModeUntilMidnight`, switching the entire agent off. This contradicts the agreed failure-isolation rule. The same global-lock logic is present in isolated Worker version 86.
+
+**Offline fix and regression evidence**
+- Updated the offline source branch `rusty-source-clean-review` to keep deferred/safe-work-pending steps at `completed-with-holds`, list the exhausted resource buckets in the heartbeat report, and leave unrelated work eligible.
+- The per-bucket reservation gate remains enforced: the new regression test proves a further verification reservation is denied after that lane is exhausted, while `runScheduledStep` remains in `normal` mode.
+- Full suite: **679 passed, 0 failed, 0 skipped**. `git diff --check` passed.
+- GitHub branch updates were published through the GitHub integration: source commit `6182aaaf79de739fc16b176dde18ddea13096522`; regression-test commit `5688213331b9b59cf10bff5b57fe6b5e8690ccaa`.
+- These are offline source changes only. Neither live Rusty nor the isolated Cloudflare Worker has been redeployed with this fix. Live D1 operation mode has not been changed.
+
+**Current release blockers**
+1. Build and deploy this corrected source to the isolated Worker only, then verify lane exhaustion leaves it running and the relevant lane remains blocked.
+2. Audit why measured verification use exceeded the configured 540 limit despite reservations.
+3. Collect a larger, version-filtered CPU sample; the earlier four-sample current-version results still include 11 ms live and 19 ms isolated readings above the Free 10 ms limit.
+4. Do not re-enable the live Worker or promote code until the isolated regression and CPU/usage gates have been checked and the live-state reset is explicitly authorised.
