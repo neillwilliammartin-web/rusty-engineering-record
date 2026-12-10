@@ -392,6 +392,74 @@ for (const [index, record] of retiredVerificationRecords.entries()) {
   });
 }
 
+test('00:45 live total-force challenge accepts explicit total wording in the question', async () => {
+  const challenge = 'A] lO b-S tEr^^ lOoObqstErrr C|lAw- fOrCe^ iS {tW/eN tY} tHrEe- nOoOtOnS + fIvE] nOoOtOnS, wH-aT/ iS <tOtAl> fOrCe? um';
+  const solution = {
+    operandA: 23, operator: '+', operandB: 5, confidence: 0.99,
+    aE: 'tW/eN tY} tHrEe- nOoOtOnS',
+    bE: 'fIvE] nOoOtOnS',
+    opE: '+',
+    qE: 'wH-aT/ iS <tOtAl> fOrCe?'
+  };
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-10T00:50:00Z'),
+    solveChallenge: async () => solution,
+    fetchImpl: async () => {
+      submissions += 1;
+      return response({ success: true, content_type: 'comment', content_id: 'live-total-force-test' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
+  assert.equal(result.status, 'verified');
+  assert.equal(submissions, 1);
+});
+
+test('loss wording is recognised as subtraction in a scalar speed challenge', async () => {
+  const challenge = 'A runner travels at 25 metres per second and loses 7 metres per second. What is the remaining speed?';
+  const solution = {
+    operandA: 25, operator: '-', operandB: 7, confidence: 1,
+    aE: '25 metres per second',
+    bE: '7 metres per second',
+    opE: 'loses',
+    qE: 'remaining speed'
+  };
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-10T00:50:00Z'),
+    solveChallenge: async () => solution,
+    fetchImpl: async () => response({ success: true })
+  });
+  const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
+  assert.equal(result.status, 'verified');
+});
+
+test('force-loss challenge without direction remains held rather than guessing vector subtraction', async () => {
+  const challenge = 'A lobster claw exerts twenty five newtons and loses seven newtons after a fight. What is the remaining force?';
+  const solution = {
+    operandA: 25, operator: '-', operandB: 7, confidence: 1,
+    aE: 'twenty five newtons',
+    bE: 'seven newtons',
+    opE: 'loses',
+    qE: 'remaining force'
+  };
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-10T00:50:00Z'),
+    solveChallenge: async () => solution,
+    fetchImpl: async () => {
+      submissions += 1;
+      return response({ success: true });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
+  assert.equal(submissions, 0);
+});
+
 test('verification AI output has enough room for complete JSON and requests numeric JSON operands', async () => {
   let captured;
   const solve = createWorkersAiChallengeSolver({
