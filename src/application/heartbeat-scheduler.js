@@ -281,7 +281,8 @@ export async function runScheduledHeartbeatStep({
   }
   let finalState = latest;
 
-  if (stepStatus === 'safe-work-pending' || stepStatus === 'held') {
+  if ((stepStatus === 'safe-work-pending' && status === 'completed-with-holds') ||
+      (stepStatus === 'held' && heartbeat.mode === 'normal')) {
     finalState = {
       ...latest,
       activeLogicalHeartbeat: null,
