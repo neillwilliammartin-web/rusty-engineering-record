@@ -142,7 +142,9 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 540);
   const communityUsed = calls.slice(5, 30).reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0);
   assert.equal(communityBudget.used, communityUsed); // Reserve accounting matches the actual measured comment calls.
-  assert.equal(notificationBudget.used, 540); // Notification replies now reserve against the strict 64-token ceiling.
+  const notificationUsed = calls.slice(35, 50)
+    .reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0);
+  assert.equal(notificationBudget.used, notificationUsed); // Use measured Neurons for the strict 64-token reply calls.
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).used, 156);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiConversationReturns', NOW)).used, 96);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiInitialDiscussionComments', NOW)).used, 64);
