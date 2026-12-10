@@ -140,3 +140,12 @@ Before any deployment, reconcile all three candidate config files with the actua
 8. Do not modify live D1 mode, deploy to live, or resume public actions until the isolated proof and cutover approval are complete.
 
 See CURRENT-STATUS.md for the underlying D1 values and exact root cause.
+
+
+## Notification CPU optimisation follow-up (2026-12-10)
+
+1. Reconcile/push local source commits `f41aa6d` and `77a9992` to the GitHub candidate branch once repository SSH host verification is available; do not confuse local commits with remote branch contents.
+2. Build and deploy the optimized source to the isolated Worker only after Cron/config/source provenance is reconciled. Keep the test fixture adapter and all public actions disabled.
+3. Collect version-filtered Cloudflare CPU telemetry for the isolated candidate across representative notification loads, including empty inbox, one post/two comments, and a large inbox. Compare exact deployed versions and label fixture workloads.
+4. Confirm the D1 trace shows the expected reduction in lookups and that notification identity, acknowledgement and reply-job links remain unchanged.
+5. Do not promote to live until CPU has sustained headroom below the Free-plan limit, public-action tests pass, and the production Wrangler configuration is reconciled. No live deployment is authorised by this offline change.
