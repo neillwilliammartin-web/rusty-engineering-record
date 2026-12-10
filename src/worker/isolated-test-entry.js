@@ -22,7 +22,7 @@ function testRuntime(env, { offlineNotifications = false, clock = null } = {}) {
     AI: {
       async run() {
         return {
-          response: 'The parking meter has started charging rent to the pigeons; apparently even the birds can’t get a free perch now.',
+          response: `A ${['council', 'sleepy', 'overconfident', 'bewildered', 'unionised', 'suspicious', 'well-dressed', 'ambitious'][Math.floor(Math.random() * 8)]} pigeon has started charging rent to the parking meter; apparently even the birds can’t get a free perch now.`,
           usage: { neurons: 12 }
         };
       }
