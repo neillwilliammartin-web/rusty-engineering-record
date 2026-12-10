@@ -1,4 +1,4 @@
-import { transitionJob } from '../domain/jobs.js';
+import { createJob, transitionJob } from '../domain/jobs.js';
 import { createPublicActionIntent, resolvePublicAction } from '../domain/public-actions.js';
 import { canPublishPost } from '../domain/post-slots.js';
 import { acquireHeartbeatLease, completeHeartbeat } from '../domain/heartbeat.js';
@@ -14,6 +14,40 @@ import { MAX_COMMENT_ACTIONS_PER_HEARTBEAT, canAttemptCommentAction, commentActi
 const WRITE_GAP_MS = 21_000;
 const POST_COOLDOWN_MS = 30 * 60_000;
 const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation']);
+const POST_DRAFT_QA_GUIDANCE = Object.freeze({
+  'post is too short': 'The post was below the 80-character minimum. Write a complete 80–500-character post.',
+  'post is too long': 'The post exceeded 500 characters. Tighten it to 80–500 characters without losing the point.',
+  'post ending is incomplete or unpunctuated': 'Finish the final sentence and end with proper punctuation.',
+  'post contains an unfinished quotation': 'Close every quotation mark; do not leave an open quote.',
+  'post ends with an unfinished phrase': 'Do not end with an ellipsis, dash, comma, semicolon or dangling phrase.',
+  'post contains an unsupported factual framing': 'Remove unsupported claims or clearly frame the point as satire or opinion.'
+});
+
+function postDraftQaInstruction(feedback) {
+  const errors = Array.isArray(feedback?.errors)
+    ? [...new Set(feedback.errors.filter(error => Object.hasOwn(POST_DRAFT_QA_GUIDANCE, error)))]
+    : [];
+  if (!errors.length) return '';
+  return ' Previous automated draft QA findings: ' +
+    errors.map(error => POST_DRAFT_QA_GUIDANCE[error]).join(' ') +
+    ' Correct every listed issue in this new draft. Do not mention the checks or refer to the previous attempt.';
+}
+
+function recreateJob(job, { state, reason, nextAttemptAt = null, payload }) {
+  return createJob({
+    id: job.id,
+    idempotencyKey: job.idempotencyKey,
+    priority: job.priority,
+    state,
+    reason,
+    nextAttemptAt,
+    kind: job.kind,
+    sourceId: job.sourceId,
+    payload,
+    scheduledAt: job.scheduledAt,
+    createdAt: job.createdAt
+  });
+}
 
 function timestamp(value) {
   const ms = Date.parse(value);
@@ -527,7 +561,8 @@ export async function runHeartbeat(input, ports) {
         evidence: moltbookWritingPlaybook.evidence,
         themes: moltbookWritingPlaybook.themes,
         rules: moltbookWritingPlaybook.postRules,
-        instruction: 'Write one original Rusty post, 80–500 characters. Use the idea card only as a seed, not as a script. Make a sharp point and a satisfying payoff. Vary the opening and structure. Do not claim real personal experiences or invent factual evidence. Finish with a specific natural participation hook only if it fits.'
+        instruction: 'Write one original Rusty post, 80–500 characters. Use the idea card only as a seed, not as a script. Make a sharp point and a satisfying payoff. Vary the opening and structure. Do not claim real personal experiences or invent factual evidence. Finish with a specific natural participation hook only if it fits.' +
+          postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       let generated;
       try {
@@ -567,14 +602,50 @@ export async function runHeartbeat(input, ports) {
         researchIds: inspirationContext.research.map(item => item.id)
       });
       if (draft.status === 'held') {
-        const held = transitionJob(job, 'held', { reason: draft.reason });
+        const validationErrors = Array.isArray(draft.errors)
+          ? [...new Set(draft.errors.filter(error => Object.hasOwn(POST_DRAFT_QA_GUIDANCE, error)))]
+          : [];
+        const attempts = Number(job.payload?.postDraftAttemptCount ?? 0);
+        if (draft.reason === 'ai-post-draft-failed-validation' && validationErrors.length && attempts < 1) {
+          const nextAttemptAt = new Date(Date.parse(now) + 30 * 60_000).toISOString();
+          const deferred = recreateJob(job, {
+            state: 'deferred',
+            reason: 'ai-post-draft-repair-retry',
+            nextAttemptAt,
+            payload: {
+              ...job.payload,
+              postDraftAttemptCount: attempts + 1,
+              postDraftQaFeedback: { errors: validationErrors }
+            }
+          });
+          await replaceAndSave(input, ports, job, deferred);
+          return finish(input, ports, now, 'deferred', {
+            job: deferred, reason: deferred.reason, nextAttemptAt, validationErrors
+          });
+        }
+        const held = validationErrors.length
+          ? recreateJob(job, {
+              state: 'held',
+              reason: draft.reason,
+              payload: {
+                ...job.payload,
+                postDraftAttemptCount: Math.min(2, attempts + 1),
+                postDraftQaFeedback: { errors: validationErrors }
+              }
+            })
+          : transitionJob(job, 'held', { reason: draft.reason });
         await replaceAndSave(input, ports, job, held);
         return finish(input, ports, now, 'held', { job: held, reason: held.reason, validationErrors: draft.errors ?? [] });
       }
     }
     const savedDraft = await ports.ideaRepository.savePostDraft(draft);
+    const {
+      postDraftAttemptCount: _postDraftAttemptCount,
+      postDraftQaFeedback: _postDraftQaFeedback,
+      ...cleanJobPayload
+    } = job.payload ?? {};
     const preparedPayload = structuredClone({
-      ...job.payload,
+      ...cleanJobPayload,
       text: savedDraft.text,
       ideaCardId: selected.card.id,
       ideaPremise: selected.card.premise,
