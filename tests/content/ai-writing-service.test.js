@@ -132,8 +132,8 @@ test('large writing briefs are compacted without losing Rusty voice and useful c
   assert.match(systemPrompt, /Natural Cockney voice/);
   assert.match(systemPrompt, /Misdirection technique 0/);
   assert.match(systemPrompt, /phrase-0/);
-  assert.match(systemPrompt, /Rule 4:/);
-  assert.doesNotMatch(systemPrompt, /Rule 5:/);
+  assert.match(systemPrompt, /Rule 9:/);
+  assert.doesNotMatch(systemPrompt, /Rule 10:/);
   assert.doesNotMatch(systemPrompt, /phrase-19/);
 });
 
