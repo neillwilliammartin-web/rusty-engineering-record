@@ -315,6 +315,7 @@ test('an incomplete notification reply gets one stricter retry after the one-hou
   let now = '2026-12-09T23:50:00.000Z';
   let draftCount = 0;
   const retryAttempts = [];
+  const retryFeedback = [];
   const sync = createMoltbookNotificationSynchronizer({
     repository,
     agentName: 'Rusty',
@@ -332,8 +333,9 @@ test('an incomplete notification reply gets one stricter retry after the one-hou
         }] };
       }
     },
-    async draftReply({ retryAttempt }) {
+    async draftReply({ retryAttempt, previousDraftFeedback }) {
       retryAttempts.push(retryAttempt);
+      retryFeedback.push(previousDraftFeedback ?? null);
       draftCount += 1;
       return draftCount === 1
         ? {
@@ -354,6 +356,7 @@ test('an incomplete notification reply gets one stricter retry after the one-hou
   const jobId = 'notification-reply:comment-day-reset';
   assert.equal(draftCount, 1);
   assert.deepEqual(retryAttempts, [0]);
+  assert.equal(retryFeedback[0], null);
   assert.equal(repository.jobs.get(jobId).state, 'held');
   assert.equal(repository.jobs.get(jobId).reason, 'notification-draft-rejected-retryable');
   assert.equal(repository.jobs.get(jobId).payload.draftOutcome, 'transient-failure');
@@ -370,6 +373,15 @@ test('an incomplete notification reply gets one stricter retry after the one-hou
   const retried = await sync.sync();
   assert.equal(draftCount, 2);
   assert.deepEqual(retryAttempts, [0, 1]);
+  assert.deepEqual(retryFeedback[1], {
+    failureReason: 'reply-format-check-failed',
+    diagnostics: {
+      valid: false, wordCount: 3, sentenceCount: 0, hasLineBreak: false,
+      hasTerminalPunctuation: false, endsWithEllipsis: false,
+      endsWithDanglingPunctuation: false, finalWord: 'unfinished',
+      reasons: ['too-few-words', 'missing-terminal-punctuation', 'not-one-sentence']
+    }
+  });
   assert.equal(retried.replyJobsCreated, 1);
   assert.equal(repository.jobs.get(jobId).state, 'queued');
   assert.equal(repository.jobs.get(jobId).payload.text, 'Fair point, mate; show us the evidence and we can judge it properly.');
