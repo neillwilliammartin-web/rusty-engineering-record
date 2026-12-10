@@ -139,7 +139,7 @@ function findFollowingSmallNumber(value, source, rawSource = source) {
   const found = new Set();
   let start = 0;
   while ((start = source.indexOf(phrase, start)) >= 0) {
-    const tail = source.slice(start + phrase.length);
+    const tail = collapseRepeatedLetters(source.slice(start + phrase.length));
     for (const [word, number] of Object.entries(SMALL_NUMBER_WORDS)) {
       if (number <= 0 || number >= 10) continue;
       // A nearby number word completes a compound only when the raw text
@@ -210,22 +210,39 @@ function editDistance(a, b) {
   return row[b.length];
 }
 
+function collapseRepeatedLetters(value) {
+  return String(value ?? '').replace(/([a-z])\1+/gu, '$1');
+}
+
+function containsNoisyTerm(value, terms) {
+  const tokens = String(value ?? '').toLowerCase().match(/[a-z]+/gu) ?? [];
+  const targets = Array.isArray(terms) ? terms : [terms];
+  for (const rawToken of tokens) {
+    const token = collapseRepeatedLetters(rawToken);
+    if (targets.some(term => token === term || editDistance(token, term) <= 2)) return true;
+  }
+  return false;
+}
+
 function numberWordMatch(tokens, start) {
   const matches = [];
   let joined = '';
   for (let size = 1; size <= 4 && start + size <= tokens.length; size += 1) {
     joined += tokens[start + size - 1];
-    if (NUMBER_WORD_VALUES.has(joined)) {
-      matches.push({ value: NUMBER_WORD_VALUES.get(joined), size, distance: 0 });
-      continue;
-    }
-    if (joined.length < 4) continue;
-    const candidates = (NUMBER_WORDS_BY_PREFIX.get(joined[0]) || [])
-      .filter(([word]) => Math.abs(word.length - joined.length) <= 2);
-    for (const [word, value] of candidates) {
-      const distance = editDistance(joined, word);
+    const variants = [...new Set([joined, collapseRepeatedLetters(joined)])];
+    for (const candidate of variants) {
+      if (NUMBER_WORD_VALUES.has(candidate)) {
+        matches.push({ value: NUMBER_WORD_VALUES.get(candidate), size, distance: 0 });
+        continue;
+      }
+      if (candidate.length < 4) continue;
+      const candidates = (NUMBER_WORDS_BY_PREFIX.get(candidate[0]) || [])
+        .filter(([word]) => Math.abs(word.length - candidate.length) <= 2);
+      for (const [word, value] of candidates) {
+        const distance = editDistance(candidate, word);
       const maximumDistance = size >= 3 || (size === 2 && joined.length >= 7) ? 2 : 1;
-      if (distance <= maximumDistance) matches.push({ value, size, distance });
+        if (distance <= maximumDistance) matches.push({ value, size, distance });
+      }
     }
   }
   if (!matches.length) return null;
@@ -244,7 +261,7 @@ function parseLeadingNumberEvidence(value) {
     const result = Number(numeric[1].replace(/,/gu, ''));
     return Number.isFinite(result) ? result : null;
   }
-  const compact = normalizeEvidence(value);
+  const compact = collapseRepeatedLetters(normalizeEvidence(value));
   for (const [tensWord, tens] of Object.entries(TENS_NUMBER_WORDS)) {
     if (!compact.startsWith(tensWord)) continue;
     const remainder = compact.slice(tensWord.length);
@@ -326,6 +343,7 @@ function canonicalUnitWord(token) {
   // Preserve known noisy spellings before collapsing repeated letters.
   if (token === 'cennmms' || token === 'cennms') return 'centimetre';
   const compact = token.replace(/([a-z])\1+/gu, '$1');
+  if (['nooton', 'nootons', 'nootton', 'noottons', 'noton', 'notons'].includes(compact)) return 'newton';
   if (compact.length >= 3 && Object.hasOwn(UNIT_WORDS, compact)) return UNIT_WORDS[compact];
   if (compact.length >= 5 &&
       Math.min(editDistance(compact, 'newton'), editDistance(compact, 'newtons')) <= 2) {
