@@ -631,3 +631,10 @@ Live endpoint validation on v100:
 - D1 operation_mode remained paused throughout; no scheduled heartbeat was started by these fetch tests.
 
 The v100 active Cron CPU has not yet been measured. The prior v95=92 ms and v97=137 ms samples remain failures. The latest active CPU gate remains NO-GO; no production deployment.
+
+
+### Isolated v99 CPU-optimisation candidate deployed — 2026-12-10 19:53 UTC
+
+Guarded push fallback run [48633321834](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48633321834) completed successfully. It checked out the reviewed source branch, ran **702 tests (all pass)**, passed the isolated Wrangler dry-run, and deployed the isolated config only. Cloudflare readback confirms Worker **v99**, version ID `5faa08c3-c06b-4ea2-af25-8035240d452f`, deployment ID `9fcf3564-bb5f-4dd2-9c21-7e9d20c67bb8`, new script etag `ff60525f8466f6498315104ff22d069e8c0e5edebaee828e8fc73bb795f3f8e4`. It retains the clean isolated D1, TEST_KV, zero UUID identity, `RUSTY_ISOLATED_NO_NETWORK=true`, `RUSTY_PUBLIC_ACTIONS_ENABLED=false`, and observability. The live Worker was not deployed or changed.
+
+A fresh uniquely keyed CPU-benchmark post job was seeded in isolated D1 for the next controlled scheduled slot. An attempted one-minute Cron schedule did not fire in its first minute; that temporary schedule was immediately restored to the normal `15,45 * * * *` timetable. The operation mode is now explicitly paused (no active heartbeat), so the seeded job cannot run until deliberately enabled for the next controlled Cron measurement. The next attempt should be made only for the 20:15 UTC slot, then immediately pause again and restore the safety state. CPU improvement has not yet been measured on v99.
