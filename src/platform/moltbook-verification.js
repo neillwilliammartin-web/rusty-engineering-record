@@ -429,11 +429,13 @@ function unitSignature(value) {
       previousUnit = false;
       continue;
     }
-    if (/^\d/u.test(token) || NUMBER_WORD_VALUES.has(token)) {
+    if (/^\d/u.test(token) || NUMBER_WORD_VALUES.has(token) || Object.hasOwn(TENS_NUMBER_WORDS, token)) {
       previousNumber = true;
       previousUnit = false;
       continue;
     }
+    // Decimal number words ("three point five") remain one numeric operand.
+    if (token === 'point' && previousNumber) continue;
     let canonical = canonicalUnitWord(token);
     // "in" is an ordinary preposition as well as the inch abbreviation.
     // Accept it as a unit only when it directly follows a numeric value.
@@ -698,7 +700,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     operationCueMatches(/(?:lose|loses|lost|losing|reducedby|decreasedby|removed)/u, evidence.operation + source) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal)/u.test(questionAndSource);
   const explicitForceIncrease = value.operator === '+' &&
-    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|adds?\d+more|adds?\w+more|ads?\w+more)/u, evidence.operation + source) &&
+    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|adds?|adds?\d+more|adds?\w+more|ads?\w+more)/u, evidence.operation + source) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
   if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
