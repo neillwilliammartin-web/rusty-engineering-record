@@ -68,6 +68,14 @@ test('isolated Worker config keeps all state isolated and public actions disable
   assert.equal(isolatedConfig.kv_namespaces[0].id, 'f5d978ef948d4d09a92e8ef26c6a4c34');
   assert.equal(isolatedConfig.vars.RUSTY_PUBLIC_ACTIONS_ENABLED, 'false');
   assert.equal(isolatedConfig.vars.MOLTBOOK_API_KEY, undefined);
+  assert.deepEqual(isolatedConfig.observability, {
+    enabled: true,
+    head_sampling_rate: 1,
+    redact_query_string: true,
+    logs: { enabled: true, head_sampling_rate: 1, invocation_logs: true, persist: true },
+    traces: { enabled: true, head_sampling_rate: 1, persist: true },
+    issues: { enabled: true }
+  });
 });
 
 
