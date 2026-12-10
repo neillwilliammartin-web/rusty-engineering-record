@@ -328,3 +328,31 @@ The 03:45 D1 report was produced by the previous live deployment, not version 58
 - Current live Worker version 58 and isolated Worker version 86 source bundles were inspected read-only.
 - Reconciled local branch test suite: 683 passed, 0 failed, 0 skipped; diff check passed.
 - No production D1 writes, configuration changes, deployments or public actions occurred.
+
+
+---
+
+## Decision 010 — CPU telemetry requires active-workload evidence; add a D1-only off-mode preflight (2026-12-10)
+
+**Observed CPU telemetry**
+
+Five scheduled invocations per deployed Worker were measured via Cloudflare Workers Observability:
+- Live Worker v58: 10, 10, 10, 11, 5 ms (mean 9.2 ms, max 11 ms).
+- Isolated Worker v86: 8, 7, 19, 6, 7 ms (mean 9.4 ms, max 19 ms).
+
+The five live samples were all `stay-off` invocations with zero public writes. They do not measure active Rusty work. The isolated sample includes a 19 ms outlier. No sampled invocation was terminated for CPU. The Free-plan 10 ms limit is not yet proven under active load.
+
+**Decision**
+
+1. Do not use the live off-path readings as proof of active-workload CPU compliance.
+2. Add a lightweight D1-only preflight before loading the full runtime bundle when operation mode is still off.
+3. Fail open if the preflight read is missing, expired, malformed or fails; never let the optimisation suppress valid work.
+4. Emit `preflight=true`, zero-step and zero-public-write fields for telemetry.
+5. Validate this candidate offline, then in the isolated Worker. Do not deploy it to live without review and explicit release approval.
+6. Capture a CPU profile immediately after a fresh invocation if Cloudflare still has an active isolate.
+
+**Evidence**
+
+- Local candidate branch `rusty-cpu-preflight`, commit `f858376`.
+- Full offline suite: 687 passed, 0 failed, 0 skipped.
+- No Cloudflare deployment or production data change was made.
