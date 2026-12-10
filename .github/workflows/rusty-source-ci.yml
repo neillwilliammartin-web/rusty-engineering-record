@@ -1,0 +1,61 @@
+name: Rusty source CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "scripts/**"
+      - "migrations/**"
+      - "staging/**"
+      - "wrangler*.jsonc"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/rusty-source-ci.yml"
+  push:
+    branches:
+      - rusty-cpu-preflight-20261210
+      - rusty-source-integrated-20261210
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "scripts/**"
+      - "migrations/**"
+      - "staging/**"
+      - "wrangler*.jsonc"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/rusty-source-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rusty-source-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-dry-run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run full offline test suite
+        run: npm test
+
+      - name: Dry-run production build (no deployment)
+        run: npx wrangler deploy --config wrangler.production-live.jsonc --dry-run
+
+      - name: Dry-run isolated build (no deployment)
+        run: npx wrangler deploy --config wrangler.isolated-test.jsonc --dry-run
