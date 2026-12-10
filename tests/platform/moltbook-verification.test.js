@@ -403,15 +403,15 @@ test('loss wording is recognised as subtraction in a scalar speed challenge', as
   };
   const handler = createMoltbookVerificationHandler({
     apiKey: 'k',
-    clock: () => Date.now(),
+    clock: () => Date.parse('2026-12-10T00:50:00Z'),
     solveChallenge: async () => solution,
     fetchImpl: async () => response({ success: true })
   });
-  const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge, expires_at: '2099-12-10T00:55:00Z' } } });
+  const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge, expires_at: '2026-12-10T00:55:00Z' } } });
   assert.equal(result.status, 'verified', JSON.stringify(result));
 });
 
-test('force-loss challenge without direction remains held rather than guessing vector subtraction', async () => {
+test('explicit force-loss wording is treated as a magnitude decrease, not vector addition', async () => {
   const challenge = 'A lobster claw exerts twenty five newtons and loses seven newtons after a fight. What is the remaining force?';
   const solution = {
     operandA: 25, operator: '-', operandB: 7, confidence: 1,
@@ -431,9 +431,9 @@ test('force-loss challenge without direction remains held rather than guessing v
     }
   });
   const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge, expires_at: '2099-12-10T00:55:00Z' } } });
-  assert.equal(result.status, 'quarantined', JSON.stringify(result));
-  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
-  assert.equal(submissions, 0);
+  assert.equal(result.status, 'verified', JSON.stringify(result));
+  assert.equal(result.verificationAnswerSubmitted, '18.00');
+  assert.equal(submissions, 1);
 });
 
 test('verification AI output has enough room for complete JSON and requests numeric JSON operands', async () => {
