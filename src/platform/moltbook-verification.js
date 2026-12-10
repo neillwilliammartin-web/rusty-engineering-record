@@ -102,6 +102,7 @@ function normalizeEvidence(value) {
       .replace(/meeters/gu, 'meters')
       .replace(/seecond/gu, 'second')
       .replace(/veloo?city/gu, 'velocity')
+      .replace(/reduceespeedby/gu, 'reducespeedby')
     : '';
 }
 
