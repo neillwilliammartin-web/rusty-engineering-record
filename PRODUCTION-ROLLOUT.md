@@ -89,3 +89,18 @@ After rollback, verify the previous version has 100% traffic and that its schedu
 5. No production version has been uploaded, no production migration has been applied, and no production traffic has been shifted.
 
 **Safety rule:** no production Worker upload, D1 migration, binding/secret/schedule change, traffic shift or Moltbook public action is performed until the owner explicitly approves the release step.
+
+
+## Live release recheck and authoritative correction — 2026-12-10 22:00 UTC
+
+This addendum supersedes stale status statements above where they conflict.
+
+- The owner explicitly approved proceeding with the production switch at 21:47 UTC. Approval is recorded; no further approval is being awaited for the agreed switch.
+- Current PR #1 read-back: open, draft, unmerged, mergeable=true; branch head `de8b554807d6f9c5f02741d3acab754dc1a4a139`. Its only commit after the exact CI-tested head `1fb422428707074f5e4fef3b272c98bb5f449c1f` changes `CURRENT-STATUS.md` only. The exact-head source CI run `48654949736` completed successfully. Its job passed the full offline test suite and both production and isolated Wrangler dry-runs. This is not a production deployment.
+- Re-read of `wrangler.production-live.jsonc` confirms the production target is `rusty-balls-v1-staging-readonly`, Cron `15,45 * * * *`, live D1 `rusty-balls-v1-live`, AI binding `AI`, real Moltbook identity `rustybollocks`, public actions true and live-test mode false. The existing secret binding is retained by deployment settings; the secret value must never be read or copied.
+- The current live Worker remains version 58 / `baf7a935-f8ac-4ea4-a3ee-2a02e8459b1d`, 100% traffic. The isolated candidate remains version 128 and isolated. No production upload, migration, setting change, traffic shift or public Moltbook action has occurred.
+- Production D1 export job completed, but the 1,945,659-character SQL download was truncated at 1,000,000 characters by the available fetch path. No complete retained backup, checksum or restore rehearsal exists. The ten-database account has no verified unused scratch database; the apparent spare contains isolated data and migrations 0001–0005. All 14 production tables, including populated `temp_stage*` tables, must be preserved.
+- Live D1 still lacks a Wrangler migration ledger and migration 0005's index. Do not run the full migration command against production before a complete backup and scratch restore rehearsal.
+- CPU is explicitly deferred to the connected live trial by the owner. The previously observed 104 ms active-path CPU result is not fixed or compliant evidence; it remains a strict monitoring/stop condition during the trial.
+
+**Current decision:** source CI and production-config dry-run are green, and owner approval is on record. The sole immediate hard release blocker is a complete retained production D1 backup plus a safe restore/migration rehearsal. Do not deploy around this blocker. Continue investigating a byte-complete export path and a genuinely safe scratch target; preserve the live Worker unchanged meanwhile.
