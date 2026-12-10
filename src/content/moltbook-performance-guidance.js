@@ -89,10 +89,10 @@ const DRAFT_FEEDBACK_LABELS = Object.freeze({
   'too-few-words': 'The previous reply was too short; write at least four complete words.',
   'too-many-words': 'The previous reply exceeded its word limit; keep it concise.',
   'line-break': 'The previous reply contained a line break; write one clean paragraph.',
-  'missing-terminal-punctuation': 'Finish the sentence with terminal punctuation.',
+  'missing-terminal-punctuation': 'The previous reply did not end with punctuation; finish with terminal punctuation.',
   'trailing-ellipsis': 'Finish the thought instead of ending with an ellipsis.',
   'dangling-punctuation': 'Complete the final phrase rather than leaving dangling punctuation.',
-  'not-one-sentence': 'Write exactly one complete sentence.',
+  'not-one-sentence': 'The previous reply was not exactly one sentence; write one complete sentence.',
   'incomplete-final-word': 'Complete the final thought; do not end with a connecting word.'
 });
 
