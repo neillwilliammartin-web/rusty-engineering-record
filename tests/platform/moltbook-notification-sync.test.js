@@ -376,7 +376,7 @@ test('an incomplete notification reply gets one stricter retry after the one-hou
   assert.deepEqual(retryFeedback[1], {
     failureReason: 'reply-format-check-failed',
     diagnostics: {
-      valid: false, wordCount: 3, sentenceCount: 0, hasLineBreak: false,
+      valid: false, wordCount: 3, characterCount: null, sentenceCount: 0, hasLineBreak: false,
       hasTerminalPunctuation: false, endsWithEllipsis: false,
       endsWithDanglingPunctuation: false, finalWord: 'unfinished',
       reasons: ['too-few-words', 'missing-terminal-punctuation', 'not-one-sentence']
