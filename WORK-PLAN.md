@@ -302,3 +302,13 @@ Next: owner adds scoped `CLOUDFLARE_API_TOKEN`, then manually deploys only the i
 ## Current isolated candidate monitoring config — 2026-12-10
 
 The isolated Wrangler config now enables Cloudflare observability (logs, traces, issues, 100% head sampling, query-string redaction), with a regression test. Current head `7d0cc6c` passed GitHub CI run 48572736355: 689/689 tests, production dry-run, isolated dry-run. No deployment occurred. Next gate remains owner-provided `CLOUDFLARE_API_TOKEN` and manual isolated-only workflow dispatch; after deploy, inspect exact-version scheduled traces and CPU before any live release.
+
+
+## CPU gate update — 2026-12-10 14:55 UTC
+
+Exact-version Cloudflare event filters now use `$workers.scriptVersion.id`. Latest 24h scheduled telemetry:
+- Existing isolated v86: 10 samples, mean 8.2 ms, median 7 ms, max 19 ms; one over 10 ms.
+- Live v58: 10 samples, mean 9.2 ms, median 10 ms, max 14 ms; two over 10 ms, four at 10 ms.
+Neither passes a strict 10 ms CPU gate. Live events are stay-off and do not represent active-workload CPU. Isolated v86 is not the latest GitHub candidate source; new candidate CPU is still unmeasured until isolated deployment.
+The 19 ms trace D1 spans were individually sub-2 ms; root CPU cause remains unresolved. Ignore inconsistent/future timestamps in old isolated D1 heartbeat-report rows as runtime proof; use Cloudflare event telemetry.
+Current source head `159bba9` has successful CI: 690/690 tests and both dry-run builds. Next: isolate the 19 ms CPU cause with step instrumentation in the new candidate, obtain owner-managed Actions token, deploy only isolated candidate, then measure its exact version. Live stays untouched.
