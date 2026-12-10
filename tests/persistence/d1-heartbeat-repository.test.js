@@ -69,6 +69,24 @@ test('notification scan cursor survives repository recreation and advances atomi
   });
 });
 
+test('batched D1 budget snapshots match every individual resource snapshot', async () => {
+  const { repository, limits } = fixture();
+  const now = '2026-12-07T12:00:00.000Z';
+  const ai = await repository.reserveUsage('aiNeurons', 100, 'snapshot-test-ai', now);
+  assert.equal(ai.ok, true);
+  await repository.settleUsage(ai.reservation.id, 75, { usageSource: 'measured' });
+  const replies = await repository.reserveUsage('notificationReplies', 3, 'snapshot-test-replies', now);
+  assert.equal(replies.ok, true);
+
+  const batched = await repository.getBudgetSnapshots(now);
+  for (const bucket of Object.keys(limits)) {
+    assert.deepEqual(batched[bucket], await repository.getBudgetSnapshot(bucket, now), bucket);
+  }
+  assert.equal(batched.aiNeurons.used, 75);
+  assert.equal(batched.notificationReplies.pending, 3);
+  assert.equal(batched.commentReplyAttempts.pending, 3);
+});
+
 test('D1 heartbeat repository implements the full repository contract', () => {
   const { repository } = fixture();
   assertD1HeartbeatRepository(repository);
