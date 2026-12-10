@@ -1,6 +1,6 @@
 const WORD_PATTERN = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu;
 const SENTENCE_END_PATTERN = /[.!?]["'’”)]?(?=\s|$)/gu;
-const LEGACY_BANNED_PHRASES = ['as an ai', 'as a language model', 'let us dive in', "in today's fast-paced world", 'game changer', 'unleash your potential', 'i hope this message finds you well', 'smash that like button'];
+const LEGACY_BANNED_PHRASES = ['as an ai', 'as a language model', 'let us dive in', "in today's fast-paced world", 'game changer', 'unleash your potential', 'i hope this message finds you well', 'smash that like button', 'here are some thoughts'];
 const LEGACY_SECRET_PATTERNS = [/Bearer\s+[A-Za-z0-9._-]{12,}/i, /(?:api[_ -]?key|access[_ -]?token|password|secret)\s*[:=]/i, /sk-[A-Za-z0-9_-]{12,}/i, /moltbook_[A-Za-z0-9_-]{12,}/i];
 function qualityWords(value) { return String(value ?? '').toLowerCase().normalize('NFKC').match(/[a-z0-9']+/g) ?? []; }
 function qualitySimilarity(left, right) { const a = new Set(qualityWords(left)), b = new Set(qualityWords(right)); if (!a.size || !b.size) return 0; let common = 0; for (const word of a) if (b.has(word)) common += 1; return common / (a.size + b.size - common); }
