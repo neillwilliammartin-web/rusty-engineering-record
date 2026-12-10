@@ -737,8 +737,8 @@ test('conversation follow-up draft receives one bounded repair using prior QA di
     prompts.push(input);
     calls += 1;
     if (calls === 1) return {
-      accepted: false, reason: 'comment-incomplete-or-unpunctuated',
-      draftDiagnostics: { reasons: ['too-few-words', 'missing-terminal-punctuation'] }
+      accepted: false, reason: 'writing-quality-rejected',
+      draftDiagnostics: { reasons: ['generic-ai-or-cliche-language', 'repeated-opening'] }
     };
     return {
       accepted: true, text: 'That is the important bit, mate: check what changed before replying.',
