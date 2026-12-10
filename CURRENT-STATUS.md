@@ -829,3 +829,15 @@ The passing offline suite includes two different kinds of replay evidence, neith
 - These findings justify targeted profiling and bounded SQL-query review, but do not establish which item caused the measured 104 ms. No speculative source change was made and no required department/work lane was disabled.
 - The isolated deployment workflow remains manual-only (`workflow_dispatch` with exact confirmation `DEPLOY-ISOLATED`) and deploys only `wrangler.isolated-test.jsonc`. No dispatch capability was available through the connected GitHub actions in this session, so no deployment was triggered or bypassed.
 - Live Worker, live D1/KV, schedule, secrets and Moltbook activity remain untouched. The 104 ms active-path CPU sample remains the release blocker; next change must be supported by CPU evidence or a controlled, benchmarked optimisation followed by a fresh isolated deployment and real Cron measurement.
+
+
+## Date-scoped post-slot query optimisation — 2026-12-10 20:37 UTC
+
+- Candidate branch `rusty-source-integrated-20261210` now replaces `listPostSlots(localDate)`'s previous behaviour (load up to 2,000 post-slot payloads, parse them, then filter in JavaScript) with a date-scoped D1 query using the existing `day_utc` column and stable scheduled ordering.
+- Added migration `0005_post_slot_day_index.sql` with a partial index on `(day_utc, scheduled_at, record_id)` for `record_type='post_slot'`.
+- Added cross-date repository assertions, migration-index assertion, and updated both explicit SQLite migration fixtures to apply migration 0005.
+- This is a bounded, semantics-preserving query optimisation based on observed code; it has not yet passed CI or been measured on Cloudflare. No CPU reduction is claimed until verified.
+- Latest candidate branch head at this note: `811e19839f6b725b3d5af89ca44892ee1bdee759`. Full CI run [48641407454](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48641407454) was queued/pending at the time of this update.
+- PR #1 remains draft and unmerged. GitHub now reports `mergeable=false`; branch comparison shows it has diverged from main (157 commits ahead / 49 behind). Do not merge or force-update; reconcile against current main only after the candidate checks complete and review the resulting diff.
+- Clarification of CPU evidence: PR body records five real Cron samples on isolated Worker version 88 (9, 7, 5, 7, 6 ms), but all five were `stay-off`, `ran=false`, `publicWrites=0` with isolated D1 paused. These prove only the guarded off-mode path. Separately, the later normal-mode active-path sample on isolated version `de069389-a874-4cf7-bbe3-35d80a35e4e0` measured 104 ms CPU. The samples are not contradictory: they exercise different paths/versions. Active-path CPU remains unproven against the 10 ms Free Cron limit.
+- No isolated deployment was triggered for migration 0005. No live Worker, live D1/KV, live schedule, secrets, or Moltbook actions were changed.
