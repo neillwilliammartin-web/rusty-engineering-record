@@ -7,9 +7,15 @@ function makeRepository() {
   const notifications = new Map();
   const jobs = new Map();
   let notificationScanCursor = null;
+  let notificationBatchLookups = 0;
   return {
     notifications,
     jobs,
+    get notificationBatchLookups() { return notificationBatchLookups; },
+    async getNotificationsByIds(ids) {
+      notificationBatchLookups += 1;
+      return ids.map(id => notifications.get(id)).filter(Boolean).map(item => structuredClone(item));
+    },
     async getNotificationScanCursor() { return structuredClone(notificationScanCursor); },
     async setNotificationScanCursor(postId) {
       notificationScanCursor = { postId };
@@ -142,6 +148,39 @@ test('notification sync stops each post scan as soon as that post inbox targets 
   assert.equal(olderCommentsTraversed.get('post-2').count, 0);
   assert.equal(result.notificationsSeen, 4);
   assert.equal(repository.notifications.size, 4);
+});
+
+test('notification sync batch-reads existing records once per post slice', async () => {
+  const repository = makeRepository();
+  const existing = {
+    id: 'moltbook-notification:comment-batch-a',
+    acknowledgedAt: '2026-12-07T12:00:00.000Z',
+    replyJobId: null
+  };
+  repository.notifications.set(existing.id, existing);
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty',
+    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [
+          { post_id: 'post-1', comment_id: 'comment-batch-a' },
+          { post_id: 'post-1', comment_id: 'comment-batch-b' }
+        ] };
+      },
+      async getPostComments() {
+        return { comments: [
+          { id: 'comment-batch-a', content: 'Already handled.', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z' },
+          { id: 'comment-batch-b', content: 'New comment.', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:03:00.000Z' }
+        ] };
+      }
+    },
+    async draftReply() { return null; }
+  });
+  const result = await sync.sync();
+  assert.equal(repository.notificationBatchLookups, 1);
+  assert.equal(result.notificationsSeen, 2);
+  assert.equal(result.alreadyHandled, 1);
 });
 
 test('bounded notification scans rotate across posts and do not starve later inbox items', async () => {
