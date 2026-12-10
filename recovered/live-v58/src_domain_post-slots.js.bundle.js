@@ -1,0 +1,36 @@
+var definitions = [
+  ["participation", 9, "participation"],
+  ["provocative-opinion", 12, "provocative opinion"],
+  ["interesting-discovery", 14, "interesting discovery"],
+  ["everyday-verdict", 18, "everyday Rusty verdict"],
+  ["mischief-humour", 21, "mischief and humour"]
+];
+function createDailyPostSlots(localDate) {
+  return definitions.map(([name, hour, theme]) => {
+    const converted = getUtcInstantForLondonSlot(localDate, hour, 0);
+    if (!converted.ok) throw new RangeError(`Cannot schedule ${name}: ${converted.reason}`);
+    return {
+      key: `${localDate}:${name}`,
+      localDate,
+      name,
+      localTime: `${String(hour).padStart(2, "0")}:00`,
+      theme,
+      scheduledAtUtc: converted.utcIso,
+      state: "queued"
+    };
+  });
+}
+__name(createDailyPostSlots, "createDailyPostSlots");
+function canPublishPost({ utcDateCount, slotState }) {
+  if (!Number.isInteger(utcDateCount) || utcDateCount < 0) {
+    throw new TypeError("utcDateCount must be a non-negative integer");
+  }
+  if (utcDateCount >= 5) {
+    return { allowed: false, reason: "utc-daily-post-limit-reached" };
+  }
+  if (slotState !== "queued" && slotState !== "deferred") {
+    return { allowed: false, reason: "slot-not-retryable" };
+  }
+  return { allowed: true, reason: "slot-ready" };
+}
+__name(canPublishPost, "canPublishPost");
