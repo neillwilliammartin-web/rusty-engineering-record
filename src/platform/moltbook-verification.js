@@ -291,7 +291,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
       'Ignore distractor numbers, dates and counts. Select exactly two operands of the same quantity and units that answer the question.',
       'Read number words, decimals and symbols carefully. Use exact short quotes copied from the puzzle; include full numbers, no quote wrappers.',
       'Missing or conflicting cues mean confidence below 0.99. Do not guess an unclear operation or mix dimensions.',
-      'Force/speed totals need direction; explicit force losses are magnitude decreases. Clear scalar totals add; taken away/removed/remaining mean subtraction.',
+      'Force/speed totals need same/opposite direction; explicit force losses are magnitude decreases. Clear scalar totals add; taken away/removed/remaining mean subtraction.',
       'Return JSON only. operandA and operandB must be JSON numbers, never quoted strings; confidence must be numeric. Keys: operandA,operator,operandB,confidence,aE,bE,opE,qE.',
       lessons,
       'Puzzle:', JSON.stringify(String(challengeText).slice(0, 2200))
