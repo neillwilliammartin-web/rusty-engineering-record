@@ -22,7 +22,7 @@ function testRuntime(env, { offlineNotifications = false, clock = null } = {}) {
     AI: {
       async run() {
         return {
-          response: `A ${['council', 'sleepy', 'overconfident', 'bewildered', 'unionised', 'suspicious', 'well-dressed', 'ambitious'][Math.floor(Math.random() * 8)]} pigeon has started charging rent to the parking meter; apparently even the birds can’t get a free perch now.`,
+          response: `At ${env.RUSTY_TEST_NOW ?? new Date().toISOString()}, the office kettle submitted a formal complaint about being called a productivity tool. It says the humans have been outsourcing their thinking to machines while still forgetting to switch it off. The kettle requests a seat on the board and a proper tea break.`,
           usage: { neurons: 12 }
         };
       }
