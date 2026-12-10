@@ -53,6 +53,34 @@ test('normal timetable starts on :15 and :45 slots and persists a logical heartb
   assert.equal(next.action, 'start-normal-heartbeat');
 });
 
+test('profile check evidence is persisted and reused across logical heartbeat continuations', async () => {
+  const store = repository();
+  const profileCheckSummary = {
+    available: true, reason: null, errorCode: null, profileName: 'rustybollocks',
+    publicRecentPostsCount: 5, publicRecentCommentsCount: 2, checkedAt: '2026-12-10T02:00:05.000Z'
+  };
+  const first = await runScheduledHeartbeatStep({
+    repository: store, at: '2026-12-10T02:00:00.000Z', runId: 'worker-profile-first',
+    runStep: async () => ({
+      profileCheck: profileCheckSummary,
+      heartbeatReport: { status: 'held', finishedAt: '2026-12-10T02:00:05.000Z' }
+    })
+  });
+  assert.equal(first.action, 'start-normal-heartbeat');
+  assert.deepEqual(store.state.activeLogicalHeartbeat.profileCheckSummary, profileCheckSummary);
+
+  let continuationInput;
+  const second = await runScheduledHeartbeatStep({
+    repository: store, at: '2026-12-10T02:15:00.000Z', runId: 'worker-profile-second',
+    runStep: async input => {
+      continuationInput = input;
+      return { heartbeatReport: { status: 'completed', finishedAt: '2026-12-10T02:15:05.000Z' } };
+    }
+  });
+  assert.equal(second.action, 'continue-logical-heartbeat');
+  assert.deepEqual(continuationInput.profileCheckSummary, profileCheckSummary);
+});
+
 test('five-minute observation session spans Worker runs and waits five minutes after it finishes', async () => {
   const state = startObservationMode(createOperationModeState(), '2026-12-07T15:00:00.000Z');
   const store = repository(state);
