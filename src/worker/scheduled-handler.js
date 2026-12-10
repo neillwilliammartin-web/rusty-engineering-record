@@ -130,7 +130,8 @@ export function createScheduledHandler({
       publicWrites: steps.reduce((total, step) => total + Math.max(0, Number(step?.publicWrites ?? 0)), 0),
       maxStepsPerCron,
       publicWriteGapMs,
-      finished: last?.heartbeatReport?.status === 'completed'
+      finished: last?.heartbeatReport?.status === 'completed' ||
+        last?.heartbeatStatus === 'completed' || last?.status === 'completed'
     };
 
     if (typeof logger?.info === 'function') {
