@@ -42,3 +42,30 @@ Cloudflare's version list and deployment list independently confirm version 104 
 ## Production safety
 
 No live Worker deployment, production D1/KV mutation, live schedule change, secret change, or Moltbook public action was performed as part of this automation change or deployment.
+
+
+## Follow-up: database migration gate and corrected automated deployment — 2026-12-10 20:53 UTC
+
+The first version-104 deployment did not apply migration 0005. A read-only D1 inspection found the index absent, so version 104's date-scoped query was deployed before its supporting index existed. This was caught before claiming a CPU improvement.
+
+The workflow was tightened to:
+1. Run tests and isolated dry-run.
+2. Apply pending migrations to the isolated D1 database only.
+3. Query `sqlite_master` and fail closed unless `idx_rusty_post_slots_day_schedule` exists.
+4. Deploy the isolated Worker only after all preceding steps pass.
+
+The first run of this new gate applied all five migrations successfully, but the verification step initially lacked the Cloudflare API token and stopped before deployment. The credential was added to that step. No user intervention was needed.
+
+**Corrected final run**
+- [Workflow run 48645006546](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48645006546) — **success**.
+- 706 tests passed; isolated dry-run passed; migration apply passed; explicit index check passed; deployment passed.
+- Latest isolated Worker version **105**, ID `492a4b43-0314-4652-8579-7621085e6414`.
+- Deployment ID `f7b5b752-c450-407e-b9a8-6964b1931155`, 100% traffic, created 2026-12-10 20:53:31 UTC.
+- D1 ledger records migrations 0001–0005; index `idx_rusty_post_slots_day_schedule` independently confirmed present.
+- Settings still point only to isolated D1/KV; public actions false; outbound network isolation true; zero-UUID test identity retained.
+
+The workflow now automatically applies and verifies D1 migrations on each relevant candidate push. No manual Actions interaction is required for routine isolated updates.
+
+**Still not release-ready:** version 105 needs a natural scheduled CPU measurement after the 21:15 UTC Cron boundary, plus no-send accounting confirmation and remaining AI usage/replay/department gates. The previous 104 ms active-path CPU sample remains the current measured active-path reference against the 10 ms Workers Free Cron limit. Do not promote to live.
+
+The earlier version-104 deployment record above is retained as historical evidence. This follow-up supersedes it as the latest isolated deployment state.
