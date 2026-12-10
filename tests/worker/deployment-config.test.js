@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import isolatedWorker, { createIsolatedScheduledWorker } from '../../src/worker/isolated-test-entry.js';
+import { createD1 } from '../helpers/d1.js';
 
 const config = JSON.parse(readFileSync(new URL('../../wrangler.jsonc', import.meta.url), 'utf8'));
 
@@ -196,4 +197,25 @@ test('isolated scheduled handler records preflight, runtime and step phase timin
   const phases = logs[0].phaseTimings.map(item => item.phase);
   assert.deepEqual(phases, ['operation-mode-preflight', 'runtime-create', 'scheduled-step-0']);
   assert.ok(logs[0].phaseTimings.every(item => Number.isFinite(item.durationMs) && item.durationMs >= 0));
+});
+
+
+test('isolated self-test proves runtime network and public actions remain blocked', async () => {
+  const response = await isolatedWorker.fetch(
+    new Request('https://isolated-test.invalid/self-test'),
+    {
+      DB: createD1(),
+      TEST_KV: { async get() { return null; } }
+    }
+  );
+  const result = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(result.ok, true);
+  assert.equal(result.publicWritesEnabled, false);
+  assert.equal(result.publicSubmitBlocked, true);
+  assert.equal(result.externalNetwork, 'blocked-by-test-adapter');
+  assert.equal(result.externalFetchAttempts, 0);
+  assert.equal(result.heartbeatExecuted, false);
+  assert.equal(result.scheduledHandler, false);
 });
