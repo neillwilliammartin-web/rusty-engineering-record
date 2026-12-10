@@ -2945,7 +2945,8 @@ async function runHeartbeat(input, ports) {
         input.researchSummary = { warnings: ["research-cycle:" + error.message] };
       }
     }
-    if (typeof ports.storage.listOpenJobs === "function") {
+    const researchJobsCreated = (input.researchSummary?.initialCommentsQueued ?? 0) + (input.researchSummary?.conversationRepliesQueued ?? 0) + (input.researchSummary?.ownerResearchQueued ?? 0);
+    if (researchJobsCreated > 0 && typeof ports.storage.listOpenJobs === "function") {
       const refreshed = await ports.storage.listOpenJobs(500);
       input.jobs.splice(0, input.jobs.length, ...refreshed);
       job = selectRunnableJob();
