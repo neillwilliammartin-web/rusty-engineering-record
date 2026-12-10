@@ -258,17 +258,52 @@ const UNIT_WORDS = Object.freeze({
 
 function unitSignature(value) {
   if (typeof value !== 'string') return '';
-  const tokens = value.toLocaleLowerCase('en-US').match(/[a-z]+|\//gu) ?? [];
+  const tokens = value.toLocaleLowerCase('en-US').match(/[a-z]+|\\//gu) ?? [];
   const units = [];
   let denominator = false;
-  for (const token of tokens) {
+  for (let index = 0; index < tokens.length; index += 1) {
+    let token = tokens[index];
     if (token === 'per' || token === '/') { denominator = true; continue; }
+    if (index + 1 < tokens.length && Object.hasOwn(UNIT_WORDS, token + tokens[index + 1])) {
+      token += tokens[index + 1];
+      index += 1;
+    }
     if (Object.hasOwn(UNIT_WORDS, token)) {
       units.push((denominator ? '/' : '*') + UNIT_WORDS[token]);
       denominator = false;
     }
   }
   return units.join('|');
+}
+
+function unitSignatureAfterEvidence(challengeText, evidence) {
+  const raw = String(challengeText ?? '');
+  const phrase = normalizeEvidence(evidence);
+  if (!phrase) return '';
+  let normalized = '';
+  const positions = [];
+  for (let index = 0; index < raw.length; index += 1) {
+    const character = raw[index].toLocaleLowerCase('en-US');
+    if (/[a-z0-9]/u.test(character)) {
+      normalized += character;
+      positions.push(index);
+    }
+  }
+  const start = normalized.indexOf(phrase);
+  if (start < 0) return '';
+  const rawEnd = positions[start + phrase.length - 1] + 1;
+  const tokens = raw.slice(rawEnd, rawEnd + 80).toLocaleLowerCase('en-US').match(/[a-z]+|\\//gu) ?? [];
+  let denominator = false;
+  for (let index = 0; index < tokens.length; index += 1) {
+    let token = tokens[index];
+    if (token === 'per' || token === '/') { denominator = true; continue; }
+    if (index + 1 < tokens.length && Object.hasOwn(UNIT_WORDS, token + tokens[index + 1])) {
+      token += tokens[index + 1];
+      index += 1;
+    }
+    if (Object.hasOwn(UNIT_WORDS, token)) return (denominator ? '/' : '*') + UNIT_WORDS[token];
+  }
+  return '';
 }
 
 function physicalDimension(value) {
@@ -349,8 +384,8 @@ function checkedSolution(value, challengeText) {
   const parsedB = parseGroundedOperandEvidence(rawEvidence.operandB, operandB, source);
   if (parsedA === null || parsedB === null) return null;
   const sourceUnits = unitSignature(challengeText);
-  const unitsA = unitSignature(rawEvidence.operandA);
-  const unitsB = unitSignature(rawEvidence.operandB);
+  const unitsA = unitSignature(rawEvidence.operandA) || unitSignatureAfterEvidence(challengeText, rawEvidence.operandA);
+  const unitsB = unitSignature(rawEvidence.operandB) || unitSignatureAfterEvidence(challengeText, rawEvidence.operandB);
   if ((sourceUnits && (!unitsA || !unitsB)) || unitsA !== unitsB) return null;
   const n = value.operator === '+' ? operandA + operandB :
     value.operator === '-' ? operandA - operandB :
