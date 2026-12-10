@@ -666,3 +666,28 @@ test('first-run launch time survives heartbeats and a runtime restart so a misse
   const finalMode = await restartedRuntime.repository.getOperationModeState();
   assert.equal(finalMode.liveStartedAt, '2026-12-09T00:15:00.000Z');
 });
+
+
+test('isolated no-network mode blocks every runtime outbound reader before fetch is reached', async () => {
+  let injectedFetchCalls = 0;
+  const runtime = createRustyWorkerRuntime(env({
+    RUSTY_PUBLIC_ACTIONS_ENABLED: 'false',
+    RUSTY_ISOLATED_NO_NETWORK: 'true'
+  }), {
+    fetchImpl: async () => {
+      injectedFetchCalls += 1;
+      throw new Error('the injected network must never be reached');
+    },
+    clock: { now: () => '2026-12-09T00:15:00.000Z' }
+  });
+
+  const profile = await runtime.ports.platform.checkPublicProfile();
+  const inbox = await runtime.ports.notifications.sync();
+  const research = await runtime.ports.research.runCycle({ now: '2026-12-09T00:15:00.000Z' });
+
+  assert.equal(runtime.publicWritesEnabled, false);
+  assert.equal(profile.available, false, 'profile reads are blocked in isolated no-network mode');
+  assert.equal(inbox.available, false, 'notification reads are blocked in isolated no-network mode');
+  assert.ok(research.warnings.length > 0, 'research records safe source warnings when outbound reads are blocked');
+  assert.equal(injectedFetchCalls, 0, 'the caller-provided fetch implementation must never be invoked');
+});
