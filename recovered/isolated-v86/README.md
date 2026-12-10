@@ -56,3 +56,12 @@ Subsequent read-only recovery added these deployed module sections to this direc
 - `src/ports/repository.js`, `src/platform/moltbook-fetch.js`
 
 The original five modules listed above plus these additions bring the confirmed archive to **30 of 53 module sections**. The list deliberately calls out `idea-bank.js` as missing. Large remaining modules include `src/content/idea-cards.js` (80,543 characters), `src/content/cockney-vocabulary.js` (23,452), `src/content/british-comedy-library.js` (19,598), `src/content/moltbook-performance-guidance.js` (9,013), `src/content/inspiration-context.js` (9,157), `src/content/moltbook-comment-draft.js` (5,808), `src/content/post-writer.js` (14,806), `src/research/research-cycle.js` (60,646), `src/persistence/d1-heartbeat-runtime.js` (24,636), `src/platform/moltbook-verification.js` (54,127), `src/platform/moltbook-heartbeat-platform.js` (38,896), and `src/content/ai-writing-service.js` (19,916), among others.
+
+
+Additional modules recovered after the previous inventory:
+
+- `src/research/d1-community-action-budget.js` (7,409 characters)
+- `src/research/d1-research-repository.js` (6,881 characters)
+- `src/research/rss-reader.js` (7,193 characters)
+
+This brings the archive to **33 of 53 module sections**. `src/content/idea-bank.js` and `src/content/moltbook-comment-draft.js` remain missing; the latter extraction call returned no usable response and was not committed. Continue treating the archive as partial and non-deployable.
