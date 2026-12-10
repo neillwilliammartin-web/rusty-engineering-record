@@ -408,7 +408,7 @@ export function createD1HeartbeatRuntime({
       };
       await repository.recordHeartbeatEvent(stepEvent);
 
-      if (result.publicWrites > 0 && result.job) {
+      if (result.job && result.resolution) {
         const confirmed = result.resolution?.state === 'visible';
         const actionName = ({
           post: 'post',
