@@ -35,11 +35,12 @@ test('isolated scheduled runtime uses an empty offline inbox and never reaches e
   const env = {
     DB: createD1(),
     TEST_KV: { async get() { return null; } },
-    RUSTY_ISOLATED_NO_NETWORK: 'true'
+    RUSTY_ISOLATED_NO_NETWORK: 'true',
+    RUSTY_TEST_NOW: '2026-12-10T19:15:00.000Z'
   };
   await isolatedWorker.scheduled({
     cron: '15,45 * * * *',
-    scheduledTime: Date.now()
+    scheduledTime: Date.parse(env.RUSTY_TEST_NOW)
   }, env);
 
   const state = await env.DB.prepare(
