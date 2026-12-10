@@ -206,3 +206,16 @@ Cloudflare readback confirms isolated Worker version **89**, ID de7bbcbf-473a-48
 A deliberate operation_mode=paused singleton was then inserted into the new isolated D1 at 18:39:15 UTC, with reason "awaiting isolated runtime validation". This holds the new isolated Worker in the fail-closed state before its next scheduled invocation. Next check: inspect the first v89 Cron invocation after the pause marker, require action=stay-off, ran=false, publicWrites=0, and confirm no heartbeat/report/event rows were created. Only after this stop-state check should controlled isolated workload tests begin.
 
 The browser sign-in workaround is an operational fallback, not a change to the live release process. Keep the isolated-only guard. Do not promote the live Worker; active-workload CPU, integrated 24-hour replay, AI budget, KV quota, failure audit, department-route coverage and public-action/recovery gates remain open.
+
+
+### Real D1 heartbeat research/RSS integration coverage — 2026-12-10 18:44 UTC
+
+Added a separate integration regression in tests/replay/actual-runtime-24-hour.test.js. It invokes the actual createRustyWorkerRuntime D1 heartbeat entry point, wires the real runAutonomousResearchCycle against the runtime's D1 research repository, supplies a deterministic read-only RSS source fixture, and checks that the item and its provenance persist in D1 with trust marked untrusted-source-content. It also verifies the feed scan schedule persists, no Moltbook/public network is contacted, and no public post/comment is submitted. This supplements (but does not replace) the larger 96-wake mixed writing-lane replay.
+
+The first test iteration incorrectly looked up an individual feed's schedule key; the implementation stores the next scan under the shared feeds schedule key. Corrected the assertion to match the actual contract. The latest CI run [48619586275](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48619586275) completed successfully:
+- **693 tests passed, 0 failed, 0 skipped**.
+- Production Wrangler dry-run passed.
+- Isolated Wrangler dry-run passed.
+- No deployment occurred in this CI run.
+
+The new test is intentionally labelled as a deterministic RSS fixture, not proof that live RSS providers are reachable or that all owner research departments have been exercised. Remaining research/department gates include actual source reachability, feed-lane coverage, discussion discovery/initial comments, conversation returns, owner-specific research tasks, and AI-generated recommendations. Keep all of those isolated and network-controlled until the relevant tests are complete.
