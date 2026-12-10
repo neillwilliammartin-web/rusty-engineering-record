@@ -95,8 +95,8 @@ function normalizeEvidence(value) {
       .replace(/(?<=[a-z])0(?=[a-z])/gu, 'o')
       .replace(/(?<=[a-z])1(?=[a-z])/gu, 'i')
       .replace(/[^a-z0-9]/gu, '')
-      .replace(/([a-df-km-np-z])\\1+/gu, '$1')
-      .replace(/([elo])\\1{2,}/gu, '$1$1')
+      .replace(/([a-df-km-np-z])\1+/gu, '$1')
+      .replace(/([elo])\1{2,}/gu, '$1$1')
       .replace(/twenenty/gu, 'twenty')
     : '';
 }
@@ -243,8 +243,8 @@ function editDistance(a, b) {
 
 function collapseRepeatedLetters(value) {
   return String(value ?? '')
-    .replace(/([a-df-km-np-z])\\1+/gu, '$1')
-    .replace(/([elo])\\1{2,}/gu, '$1$1');
+    .replace(/([a-df-km-np-z])\1+/gu, '$1')
+    .replace(/([elo])\1{2,}/gu, '$1$1');
 }
 
 function evidenceOccursInSource(source, evidence) {
