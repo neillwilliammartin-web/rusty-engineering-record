@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as jobs from '../../src/domain/jobs.js';
+
+test('creates immutable jobs with stable IDs, priority and optional action details', () => {
+  assert.equal(typeof jobs.createJob, 'function');
+  const job = jobs.createJob({
+    id: 'post-1', idempotencyKey: 'post:slot-1', priority: 1,
+    reason: 'scheduled post', kind: 'post', sourceId: 'slot-1',
+    payload: { text: 'fresh', tags: ['daily'] },
+    scheduledAt: '2026-12-07T09:00:00.000Z'
+  });
+  assert.equal(job.state, 'queued');
+  assert.equal(job.kind, 'post');
+  assert.equal(job.sourceId, 'slot-1');
+  assert.equal(Object.isFrozen(job), true);
+  assert.equal(Object.isFrozen(job.payload.tags), true);
+});
+
+test('rejects invalid jobs and duplicate IDs or idempotency keys', () => {
+  assert.throws(() => jobs.createJob({ id: '', idempotencyKey: 'k', priority: 1, reason: 'x' }), /id/i);
+  assert.throws(() => jobs.createJob({ id: 'j', idempotencyKey: '', priority: 1, reason: 'x' }), /idempotency/i);
+  assert.throws(() => jobs.createJob({ id: 'j', idempotencyKey: 'k', priority: 8, reason: 'x' }), /priority/i);
+  const registry = jobs.createJobRegistry();
+  registry.add(jobs.createJob({ id: 'j1', idempotencyKey: 'same', priority: 1, reason: 'one' }));
+  assert.throws(() => registry.add(jobs.createJob({ id: 'j2', idempotencyKey: 'same', priority: 2, reason: 'two' })), /idempotency/i);
+  assert.throws(() => registry.add(jobs.createJob({ id: 'j1', idempotencyKey: 'other', priority: 2, reason: 'three' })), /id/i);
+});
+
+test('allows safe state transitions and rejects completed-job retries', () => {
+  assert.equal(typeof jobs.transitionJob, 'function');
+  const queued = jobs.createJob({ id: 'j', idempotencyKey: 'k', priority: 1, reason: 'queued' });
+  const running = jobs.transitionJob(queued, 'running');
+  const completed = jobs.transitionJob(running, 'completed');
+  assert.equal(completed.state, 'completed');
+  assert.throws(() => jobs.transitionJob(queued, 'completed'), /transition/i);
+  assert.throws(() => jobs.transitionJob(completed, 'queued'), /transition/i);
+});

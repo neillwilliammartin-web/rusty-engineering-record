@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createD1ResearchRepository } from '../../src/research/d1-research-repository.js';
+
+function fakeD1() {
+  const records = new Map(); const learning = new Map(); const schedules = new Map(); const calls = [];
+  return {
+    calls,
+    prepare(sql) {
+      return { bind(...values) {
+        calls.push({ sql, values });
+        return {
+          async run() {
+            let changes = 1;
+            if (sql.includes('rusty_research_records')) {
+              const [id, kind, lane, subjectId, createdAt, updatedAt, payload] = values;
+              if (sql.includes('ON CONFLICT(id) DO NOTHING') && records.has(id)) changes = 0;
+              else records.set(id, { id, kind, lane, subject_id: subjectId, created_at: createdAt, updated_at: updatedAt, payload_json: payload });
+            } else if (sql.includes('rusty_learning_records')) { const [id, postId, observedAt, score, payload] = values; if ([...learning.values()].some(x => x.post_id === postId)) throw new Error('UNIQUE constraint failed'); learning.set(id, { id, post_id: postId, observed_at: observedAt, score, payload_json: payload }); }
+            else if (sql.includes('rusty_research_schedules')) schedules.set(values[0], values[1]);
+            return { success: true, meta: { changes } };
+          },
+          async all() {
+            if (sql.includes('rusty_research_records')) {
+              let rows = calls.filter(x => x.sql.startsWith('INSERT INTO rusty_research_records')).map(x => { const v = x.values; return { id: v[0], kind: v[1], lane: v[2], subject_id: v[3], created_at: v[4], payload_json: v[6] }; });
+              let index = 0;
+              const kindValue = sql.includes('kind = ?') ? values[index++] : null;
+              const laneValue = sql.includes('lane = ?') ? values[index++] : null;
+              if (kindValue !== null) rows = rows.filter(x => x.kind === kindValue);
+              if (laneValue !== null) rows = rows.filter(x => x.lane === laneValue);
+              return { results: rows.sort((a,b) => b.created_at.localeCompare(a.created_at)).slice(0, values[index]).map(x => ({ payload_json: x.payload_json })) };
+            }
+            if (sql.includes('rusty_learning_records')) return { results: [...learning.values()].slice(0, values[0]).map(x => ({ payload_json: x.payload_json })) };
+            return { results: [] };
+          },
+          async first() { return { next_at: schedules.get(values[0]) } ?? null; }
+        };
+      } };
+    }
+  };
+}
+
+test('D1 adapter saves and filters research with bound values', async () => {
+  const db = fakeD1(); const repo = createD1ResearchRepository(db, { clock: () => '2026-12-07T10:00:00Z' });
+  await repo.saveResearchRecord({ id: 'one', kind: 'agent-candidate', lane: 'moltbook', subjectId: 'a', createdAt: '2026-12-07T09:00:00Z' });
+  await repo.saveResearchRecord({ id: 'two', kind: 'rss-item', lane: 'owner_factory', subjectId: 'b', createdAt: '2026-12-07T09:01:00Z' });
+  const found = await repo.listResearchRecords({ kind: 'agent-candidate', lane: 'moltbook', limit: 5 });
+  if (found.length !== 1) process.stdout.write(JSON.stringify(db.calls) + '\n');
+  assert.equal(found.length, 1);
+  assert.equal(found[0].id, 'one');
+  assert.equal(db.calls.every(call => !call.sql.includes('agent-candidate')), true);
+});
+
+test('D1 adapter stores schedules and prevents duplicate learning for one post', async () => {
+  const repo = createD1ResearchRepository(fakeD1());
+  await repo.setSchedule('rss', '2026-12-07T11:00:00Z');
+  assert.equal(await repo.getSchedule('rss'), '2026-12-07T11:00:00.000Z');
+  const learning = { id: 'learning:one', postId: 'post-one', observedAt: '2026-12-07T10:00:00Z', score: 0.4 };
+  await repo.saveLearningRecord(learning);
+  await assert.rejects(() => repo.saveLearningRecord(learning), /UNIQUE/);
+  assert.equal((await repo.listLearningRecords())[0].postId, 'post-one');
+});
+
+
+test('vote decision claims are atomic and unique per target', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db, { clock: () => '2026-12-09T21:00:00.000Z' });
+  const decision = {
+    id: 'moltbook-vote:post:post-1',
+    kind: 'vote-decision',
+    subjectId: 'post:post-1',
+    targetType: 'post',
+    targetId: 'post-1',
+    direction: 'up',
+    reason: 'high-platform-quality-score-and-interest-match',
+    createdAt: '2026-12-09T21:00:00.000Z',
+    status: 'pending'
+  };
+  assert.equal(await repo.claimVoteDecision(decision), true);
+  assert.equal(await repo.claimVoteDecision(decision), false);
+  assert.equal(db.calls.filter(call => call.sql.includes('ON CONFLICT(id) DO NOTHING')).length, 2);
+});

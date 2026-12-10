@@ -1,0 +1,17 @@
+{
+  "name": "rusty-balls-final-v1",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test",
+    "deploy:live": "wrangler deploy --config wrangler.production-live.jsonc"
+  },
+  "devDependencies": {
+    "wrangler": "4.172.1"
+  },
+  "packageManager": "npm@10.9.2"
+}

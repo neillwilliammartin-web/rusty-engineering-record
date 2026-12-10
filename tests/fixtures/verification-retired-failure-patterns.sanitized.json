@@ -1,0 +1,495 @@
+{
+  "sourceArchive": "rusty-verification-failures.json",
+  "sourceRecordCount": 45,
+  "sanitisation": "Only aggregated failure categories and diagnostic patterns retained. No challenge text, verification codes, content IDs, timestamps, operand values, submitted answers or answer keys are included.",
+  "records": [
+    {
+      "caseId": "RVF-001",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "force-total-direction-unknown",
+      "patternTags": [
+        "force-dimension",
+        "direction-not-established",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-002",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "force-total-direction-unknown",
+      "patternTags": [
+        "force-dimension",
+        "direction-not-established",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-003",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "force-total-direction-unknown",
+      "patternTags": [
+        "force-dimension",
+        "direction-not-established",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-004",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "force-total-direction-unknown",
+      "patternTags": [
+        "force-dimension",
+        "direction-not-established",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-005",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "force-total-direction-unknown",
+      "patternTags": [
+        "force-dimension",
+        "direction-not-established",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-006",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "force-total-direction-unknown",
+      "patternTags": [
+        "force-dimension",
+        "direction-not-established",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-007",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "force-total-direction-unknown",
+      "patternTags": [
+        "force-dimension",
+        "direction-not-established",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-008",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "force-total-direction-unknown",
+      "patternTags": [
+        "force-dimension",
+        "direction-not-established",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-009",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "ambiguous-total-only",
+      "patternTags": [
+        "total-request",
+        "operation-not-established",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-010",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "ambiguous-total-only",
+      "patternTags": [
+        "total-request",
+        "operation-not-established",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-011",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "ambiguous-total-only",
+      "patternTags": [
+        "total-request",
+        "operation-not-established",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-012",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "ambiguous-total-only",
+      "patternTags": [
+        "total-request",
+        "operation-not-established",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-013",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "ambiguous-total-only",
+      "patternTags": [
+        "total-request",
+        "operation-not-established",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-014",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "ambiguous-total-only",
+      "patternTags": [
+        "total-request",
+        "operation-not-established",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-015",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "ambiguous-total-only",
+      "patternTags": [
+        "total-request",
+        "operation-not-established",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-016",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "ambiguous-total-only",
+      "patternTags": [
+        "total-request",
+        "operation-not-established",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-017",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "ambiguous-total-only",
+      "patternTags": [
+        "total-request",
+        "operation-not-established",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-018",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "ambiguous-total-only",
+      "patternTags": [
+        "total-request",
+        "operation-not-established",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-019",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "ambiguous-total-only",
+      "patternTags": [
+        "total-request",
+        "operation-not-established",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-020",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "too-few-unambiguous-operands",
+      "patternTags": [
+        "operand-or-unit-selection-ambiguous",
+        "distractor-risk",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-021",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "too-few-unambiguous-operands",
+      "patternTags": [
+        "operand-or-unit-selection-ambiguous",
+        "distractor-risk",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-022",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "too-few-unambiguous-operands",
+      "patternTags": [
+        "operand-or-unit-selection-ambiguous",
+        "distractor-risk",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-023",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "too-few-unambiguous-operands",
+      "patternTags": [
+        "operand-or-unit-selection-ambiguous",
+        "distractor-risk",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-024",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "too-few-unambiguous-operands",
+      "patternTags": [
+        "operand-or-unit-selection-ambiguous",
+        "distractor-risk",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-025",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "too-few-unambiguous-operands",
+      "patternTags": [
+        "operand-or-unit-selection-ambiguous",
+        "distractor-risk",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-026",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "too-few-unambiguous-operands",
+      "patternTags": [
+        "operand-or-unit-selection-ambiguous",
+        "distractor-risk",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-027",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "too-few-unambiguous-operands",
+      "patternTags": [
+        "operand-or-unit-selection-ambiguous",
+        "distractor-risk",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-028",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "too-few-unambiguous-operands",
+      "patternTags": [
+        "operand-or-unit-selection-ambiguous",
+        "distractor-risk",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-029",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "too-few-unambiguous-operands",
+      "patternTags": [
+        "operand-or-unit-selection-ambiguous",
+        "distractor-risk",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-030",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "too-few-unambiguous-operands",
+      "patternTags": [
+        "operand-or-unit-selection-ambiguous",
+        "distractor-risk",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-031",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "preflight-conflicting-operation-wording",
+      "patternTags": [
+        "conflicting-operation-cues",
+        "require-independent-agreement"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-032",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "preflight-conflicting-operation-wording",
+      "patternTags": [
+        "conflicting-operation-cues",
+        "require-independent-agreement"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-033",
+      "failureCategory": "verification-failure",
+      "diagnosticPattern": "verification-regression-failed",
+      "patternTags": [
+        "regression-suite-failure",
+        "block-submission"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-034",
+      "failureCategory": "operation-not-recognised",
+      "diagnosticPattern": "operation-not-recognised",
+      "patternTags": [
+        "operation-cue-not-recognised",
+        "no-guessing"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-035",
+      "failureCategory": "operation-not-recognised",
+      "diagnosticPattern": "operation-not-recognised",
+      "patternTags": [
+        "operation-cue-not-recognised",
+        "no-guessing"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-036",
+      "failureCategory": "operation-not-recognised",
+      "diagnosticPattern": "operation-not-recognised",
+      "patternTags": [
+        "operation-cue-not-recognised",
+        "no-guessing"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-037",
+      "failureCategory": "incorrect-answer",
+      "diagnosticPattern": "server-rejected-answer",
+      "patternTags": [
+        "previous-answer-rejected",
+        "no-blind-repeat",
+        "require-reparse"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-038",
+      "failureCategory": "incorrect-answer",
+      "diagnosticPattern": "server-rejected-answer",
+      "patternTags": [
+        "previous-answer-rejected",
+        "no-blind-repeat",
+        "require-reparse"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-039",
+      "failureCategory": "incorrect-answer",
+      "diagnosticPattern": "server-rejected-answer",
+      "patternTags": [
+        "previous-answer-rejected",
+        "no-blind-repeat",
+        "require-reparse"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-040",
+      "failureCategory": "incorrect-answer",
+      "diagnosticPattern": "server-rejected-answer",
+      "patternTags": [
+        "previous-answer-rejected",
+        "no-blind-repeat",
+        "require-reparse"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-041",
+      "failureCategory": "incorrect-answer",
+      "diagnosticPattern": "server-rejected-answer",
+      "patternTags": [
+        "previous-answer-rejected",
+        "no-blind-repeat",
+        "require-reparse"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-042",
+      "failureCategory": "unclassified",
+      "diagnosticPattern": "operation-not-recognised",
+      "patternTags": [
+        "operation-cue-not-recognised",
+        "missing-classification",
+        "no-guessing"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-043",
+      "failureCategory": "unclassified",
+      "diagnosticPattern": "operation-not-recognised",
+      "patternTags": [
+        "operation-cue-not-recognised",
+        "missing-classification",
+        "no-guessing"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-044",
+      "failureCategory": "unclassified",
+      "diagnosticPattern": "diagnostic-not-recorded",
+      "patternTags": [
+        "insufficient-diagnostic-context",
+        "conservative-hold"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    },
+    {
+      "caseId": "RVF-045",
+      "failureCategory": "unclassified",
+      "diagnosticPattern": "too-few-unambiguous-operands",
+      "patternTags": [
+        "operand-or-unit-selection-ambiguous",
+        "missing-classification",
+        "require-clear-evidence"
+      ],
+      "safeExpectedAction": "hold-no-submit"
+    }
+  ]
+}

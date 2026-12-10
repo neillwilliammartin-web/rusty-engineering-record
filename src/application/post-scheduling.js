@@ -1,0 +1,82 @@
+import { createJob, transitionJob } from '../domain/jobs.js';
+import { createDailyPostSlots } from '../domain/post-slots.js';
+import { getLondonDate } from '../domain/time.js';
+
+export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at } = {}) {
+  if (!repository || typeof repository.upsertPostSlot !== 'function' ||
+      typeof repository.listPostSlots !== 'function' ||
+      typeof repository.getJob !== 'function' ||
+      typeof repository.saveJob !== 'function') {
+    throw new TypeError('post scheduling requires slot and job repository methods');
+  }
+  const instant = new Date(at).getTime();
+  if (!Number.isFinite(instant)) throw new TypeError('post scheduling time must be valid');
+  const now = new Date(instant).toISOString();
+  const launchInstant = new Date(liveStartedAt).getTime();
+  if (!Number.isFinite(launchInstant)) throw new TypeError('live start time must be valid');
+  const localDate = getLondonDate(now);
+  const existingSlots = await repository.listPostSlots(localDate);
+  const byKey = new Map(existingSlots.map(slot => [slot.key, slot]));
+  const plannedSlots = createDailyPostSlots(localDate);
+  const jobIds = plannedSlots.map(slot => 'scheduled-post:' + slot.key);
+  const existingJobs = typeof repository.listJobsByIds === 'function'
+    ? await repository.listJobsByIds(jobIds)
+    : await Promise.all(jobIds.map((id) => repository.getJob(id)));
+  const jobsById = new Map(existingJobs.filter(Boolean).map(job => [job.id, job]));
+  let jobsCreated = 0;
+
+  for (const plannedSlot of plannedSlots) {
+    const slot = byKey.get(plannedSlot.key) ?? await repository.upsertPostSlot(plannedSlot);
+    if (!['queued', 'deferred'].includes(slot.state)) continue;
+
+    const jobId = 'scheduled-post:' + slot.key;
+    const existingJob = jobsById.get(jobId) ?? null;
+    if (Date.parse(slot.scheduledAtUtc) < launchInstant) {
+      // Slots that had already passed before this V1 launch are not backlog.
+      // Missed slots occurring after launch remain retryable as normal.
+      if (existingJob && ['queued', 'deferred'].includes(existingJob.state)) {
+        const skipped = transitionJob(existingJob, 'failed', { reason: 'slot-before-live-launch' });
+        if (typeof repository.updateJob !== 'function' || await repository.updateJob(skipped) !== true) {
+          throw new Error('pre-launch post slot could not be safely closed');
+        }
+      } else if (!existingJob) {
+        await repository.saveJob(createJob({
+          id: jobId,
+          idempotencyKey: 'post-slot:' + slot.key,
+          priority: 1,
+          state: 'failed',
+          reason: 'slot-before-live-launch',
+          nextAttemptAt: null,
+          kind: 'post',
+          sourceId: slot.key,
+          payload: { postSlotName: slot.name, postSlotKey: slot.key },
+          scheduledAt: slot.scheduledAtUtc,
+          createdAt: now
+        }));
+      }
+      continue;
+    }
+    if (existingJob) continue;
+
+    const job = createJob({
+      id: jobId,
+      idempotencyKey: 'post-slot:' + slot.key,
+      priority: 1,
+      state: 'queued',
+      reason: 'scheduled-original-post',
+      nextAttemptAt: null,
+      kind: 'post',
+      sourceId: slot.key,
+      payload: {
+        postSlotName: slot.name,
+        postSlotKey: slot.key
+      },
+      scheduledAt: slot.scheduledAtUtc,
+      createdAt: now
+    });
+    await repository.saveJob(job);
+    jobsCreated += 1;
+  }
+
+  return { localDate, slotsChecked: 5, jobsCreated };
+}

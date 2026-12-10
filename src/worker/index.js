@@ -1,0 +1,85 @@
+import { createScheduledHandler } from './scheduled-handler.js';
+
+export async function createReleaseRuntime(env, { runtimeFactory } = {}) {
+  const factory = runtimeFactory ??
+    (await import('./runtime-factory.js')).createRustyWorkerRuntime;
+  const runtime = factory(env);
+  if (env.RUSTY_LIVE_TEST_MODE === 'true') {
+    const state = await runtime.repository.getOperationModeState();
+    // Start the five-minute test only once. The saved observationEndedAt marker
+    // prevents the test flag from restarting observation after midnight.
+    if (state.mode === 'normal' && !state.observationStartedAt && !state.observationEndedAt) {
+      await runtime.startObservation({ intervalMs: 5 * 60_000 });
+    }
+  }
+  return runtime;
+}
+
+/**
+ * A small D1-only gate that avoids loading the full runtime bundle while the
+ * agent is deliberately off. If the read is unavailable or malformed, fail
+ * open to the normal runtime so this optimisation cannot suppress work.
+ */
+export async function readOperationModePreflight({ env } = {}) {
+  const db = env?.DB;
+  if (!db || typeof db.prepare !== 'function') return null;
+  try {
+    const row = await db.prepare(
+      'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?'
+    ).bind('operation_mode', 'singleton').first();
+    if (!row?.payload_json) return null;
+    const state = JSON.parse(row.payload_json);
+    if (state?.mode !== 'off') return null;
+    if (state.offUntil) {
+      const offUntil = Date.parse(state.offUntil);
+      if (!Number.isFinite(offUntil) || offUntil <= Date.now()) return null;
+    }
+    return {
+      skip: true,
+      result: {
+        ran: false,
+        action: 'stay-off',
+        operationMode: 'off',
+        heartbeatStatus: 'stay-off',
+        publicWrites: 0,
+        reason: state.stopReason ?? 'operation-mode-off',
+        offUntil: state.offUntil ?? null
+      }
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function createWorker({
+  createRuntime = createReleaseRuntime,
+  logger = console,
+  preflight = createRuntime === createReleaseRuntime ? readOperationModePreflight : null
+} = {}) {
+  return Object.freeze({
+    scheduled: createScheduledHandler({ createRuntime, logger, preflight })
+  });
+}
+
+export default createWorker();
+
+// Keep the old shared Durable Object namespace attached while its archived
+// records remain owned by existing diagnostic Workers. Its former live
+// heartbeat path stays retired and does not perform background work.
+export class RustyCoordination {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+  }
+
+  async fetch() {
+    return new Response('OLD LIVE RUSTY RETIRED — archived state preserved', {
+      status: 410,
+      headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' }
+    });
+  }
+
+  async alarm() {
+    return;
+  }
+}

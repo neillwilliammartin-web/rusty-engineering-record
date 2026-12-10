@@ -1,0 +1,193 @@
+import { createRustyWorkerRuntime } from './runtime-factory.js';
+import { createWorker, readOperationModePreflight } from './index.js';
+
+let blockedFetchCalls = 0;
+let lastD1ReplayAt = 0;
+const blockedFetch = async () => {
+  blockedFetchCalls += 1;
+  throw new Error('ISOLATED_TEST_BLOCK: outbound requests are disabled');
+};
+
+function testRuntime(env) {
+  return createRustyWorkerRuntime({
+    DB: env.DB,
+    MOLTBOOK_API_KEY: 'ISOLATED_TEST_ONLY_NOT_A_REAL_KEY',
+    MOLTBOOK_AGENT_NAME: 'isolated-test-agent',
+    MOLTBOOK_AGENT_ID: '00000000-0000-4000-8000-000000000000',
+    MOLTBOOK_DEFAULT_SUBMOLT: 'isolated-test',
+    RUSTY_PUBLIC_ACTIONS_ENABLED: 'false',
+    AI: {
+      async run() {
+        return {
+          response: 'A proper isolated test post: the kettle is on, the checks are done, and no one has been bothered.',
+          usage: { neurons: 12 }
+        };
+      }
+    }
+  }, { fetchImpl: blockedFetch, clock: { now: () => new Date().toISOString() } });
+}
+
+const isolatedScheduledWorker = createWorker({
+  createRuntime: testRuntime,
+  preflight: readOperationModePreflight
+});
+
+async function runD1Replay(env) {
+  const runtime = testRuntime(env);
+  const repository = runtime.repository;
+  const now = new Date().toISOString();
+  const day = now.slice(0, 10);
+  const markerId = 'd1-replay-' + day;
+  const marker = await env.DB.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,created_at,updated_at,payload_json)
+    VALUES ('isolated_d1_replay',?,?,?,?)
+    ON CONFLICT(record_type,record_id) DO NOTHING`)
+    .bind(markerId, now, now, JSON.stringify({ day, startedAt: now })).run();
+  const markerChanges = marker.meta?.changes ?? marker.changes ?? 0;
+  if (markerChanges !== 1) {
+    return { ok: false, alreadyRunToday: true, message: 'The isolated D1 replay has already been run today.' };
+  }
+
+  const prefix = 'isolated-d1-' + crypto.randomUUID();
+  const jobId = prefix + '-job';
+  const runId = prefix + '-heartbeat';
+  const job = {
+    id: jobId,
+    idempotencyKey: prefix + '-idempotency',
+    kind: 'post',
+    state: 'queued',
+    priority: 10,
+    createdAt: now,
+    scheduledAt: now,
+    nextAttemptAt: null,
+    payload: { text: 'Isolated D1 persistence test. Never publish this.' }
+  };
+  let checks = {};
+  let cleanupConfirmed = false;
+  try {
+    const firstSave = await repository.saveJob(job);
+    const secondSave = await repository.saveJob(job);
+    const saved = await repository.getJob(jobId);
+    const openBefore = await repository.listOpenJobs(500);
+    checks.jobSaved = firstSave?.id === jobId && saved?.id === jobId;
+    checks.duplicateSaveReturnsSameJob = secondSave?.id === jobId;
+    checks.jobListedOnce = openBefore.filter(item => item.id === jobId).length === 1;
+
+    const deferred = {
+      ...job,
+      state: 'deferred',
+      nextAttemptAt: new Date(Date.parse(now) + 60_000).toISOString(),
+      reason: 'isolated-replay-retry'
+    };
+    const updated = await repository.updateJob(deferred);
+    const reread = await repository.getJob(jobId);
+    const openAfter = await repository.listOpenJobs(500);
+    checks.jobUpdateConfirmed = updated === true && reread?.state === 'deferred';
+    checks.deferredJobRemainsOpen = openAfter.some(item => item.id === jobId && item.state === 'deferred');
+
+    const lease = await repository.acquireHeartbeatLease(runId, now, 60_000);
+    const secondLease = await repository.acquireHeartbeatLease(prefix + '-overlap', now, 60_000);
+    checks.heartbeatLeaseAcquired = lease.acquired === true;
+    checks.overlappingHeartbeatBlocked = secondLease.acquired === false &&
+      secondLease.reason === 'heartbeat-already-running';
+    const completed = await repository.completeHeartbeat(runId, new Date().toISOString(), {
+      status: 'completed', reason: 'isolated-d1-replay-complete'
+    }, null);
+    const finalState = await repository.getHeartbeatState();
+    checks.heartbeatLeaseReleased = completed?.runId === runId && !finalState?.activeRun;
+    checks.heartbeatCompletionSaved = finalState?.lastRun?.runId === runId &&
+      finalState?.lastRun?.status === 'completed';
+
+    const row = await env.DB.prepare(`SELECT COUNT(*) AS total FROM rusty_runtime_records
+      WHERE record_type='job' AND record_id=?`).bind(jobId).first();
+    checks.onePhysicalJobRecord = Number(row?.total) === 1;
+  } finally {
+    await env.DB.prepare(`DELETE FROM rusty_runtime_records
+      WHERE record_type='job' AND record_id=?`).bind(jobId).run();
+    const remaining = await env.DB.prepare(`SELECT COUNT(*) AS total FROM rusty_runtime_records
+      WHERE record_type='job' AND record_id=?`).bind(jobId).first();
+    cleanupConfirmed = Number(remaining?.total) === 0;
+  }
+  checks.testJobCleanedUp = cleanupConfirmed;
+  const allPassed = Object.values(checks).every(value => value === true);
+  return {
+    ok: allPassed && blockedFetchCalls === 0,
+    mode: 'isolated-real-cloudflare-d1',
+    checks,
+    externalNetwork: 'blocked-by-test-adapter',
+    externalFetchAttempts: blockedFetchCalls,
+    publicWritesEnabled: runtime.publicWritesEnabled,
+    heartbeatWasTestOnly: true,
+    note: 'Only isolated D1 test records were written. No Moltbook action, live Worker, live database or KV write was used.'
+  };
+}
+
+export default {
+  async scheduled(controller, env) {
+    return isolatedScheduledWorker.scheduled(controller, env);
+  },
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
+    if (url.pathname === '/health') return Response.json({ ok: true, mode: 'isolated-candidate-runtime', scheduled: false });
+    if (url.pathname === '/d1-replay') {
+      if (!env.DB || typeof env.DB.prepare !== 'function') {
+        return Response.json({ ok: false, error: 'Isolated D1 binding missing' }, { status: 500 });
+      }
+      if (Date.now() - lastD1ReplayAt < 30_000) {
+        return Response.json({ ok: false, rateLimited: true, message: 'Please wait before running the isolated replay again.' }, { status: 429 });
+      }
+      lastD1ReplayAt = Date.now();
+      try {
+        return Response.json(await runD1Replay(env));
+      } catch (error) {
+        return Response.json({
+          ok: false,
+          error: String(error?.message ?? error),
+          externalNetwork: 'blocked-by-test-adapter',
+          externalFetchAttempts: blockedFetchCalls
+        }, { status: 500 });
+      }
+    }
+    if (url.pathname !== '/self-test') return new Response('Not found', { status: 404 });
+    try {
+      if (!env.DB || typeof env.DB.prepare !== 'function') throw new Error('Isolated D1 binding missing');
+      if (!env.TEST_KV || typeof env.TEST_KV.get !== 'function') throw new Error('Isolated KV binding missing');
+      const runtime = testRuntime(env);
+      const mode = await runtime.repository.getOperationModeState();
+      const kvProbe = await env.TEST_KV.get('isolated-test-probe');
+      const writingResult = await runtime.ports.writing.draftPost({
+        subject: 'Isolated writing test',
+        context: 'Write a short test post. Do not publish it.'
+      });
+      let publicSubmitBlocked = false;
+      try { await runtime.ports.platform.submit({}); }
+      catch (error) { publicSubmitBlocked = String(error?.message ?? error).includes('public actions are disabled'); }
+      return Response.json({
+        ok: publicSubmitBlocked && blockedFetchCalls === 0 &&
+          (runtime.ports?.communityActions ?? null) === null &&
+          writingResult?.accepted === true,
+        candidateRuntimeCreated: true,
+        d1RepositoryRead: true,
+        operationMode: mode?.mode ?? 'unknown',
+        isolatedKvRead: true,
+        kvProbePresent: kvProbe !== null,
+        publicWritesEnabled: runtime.publicWritesEnabled,
+        communityActionsAvailable: (runtime.ports?.communityActions ?? null) !== null,
+        notificationsDepartmentReady: Boolean(runtime.ports?.notifications),
+        researchDepartmentReady: Boolean(runtime.ports?.research),
+        writingDepartmentAvailable: Boolean(runtime.ports?.writing),
+        writingTestAccepted: writingResult?.accepted === true,
+        writingTestUsageVerified: writingResult?.usageVerified === true,
+        writingTestText: writingResult?.text ?? null,
+        publicSubmitBlocked,
+        externalNetwork: 'blocked-by-test-adapter',
+        externalFetchAttempts: blockedFetchCalls,
+        heartbeatExecuted: false,
+        scheduledHandler: false
+      });
+    } catch (error) {
+      return Response.json({ ok: false, error: String(error?.message ?? error), externalFetchAttempts: blockedFetchCalls }, { status: 500 });
+    }
+  }
+};

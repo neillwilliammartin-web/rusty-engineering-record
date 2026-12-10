@@ -1,0 +1,146 @@
+const REQUIRED_FIELDS = ['id', 'kind', 'premise', 'angle', 'jokeMechanism', 'openingPattern', 'structure', 'category', 'topics', 'vocabularyTags', 'postThemes', 'seed'];
+
+export function normaliseCreativeText(value = '') {
+  return String(value)
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/\b(town hall|local officials|council meeting|council)\b/g, 'council')
+    .replace(/\b(vip|luxury|premium|membership|subscription)\b/g, 'premium')
+    .replace(/\b(road craters?|road holes?|craters?|potholes?)\b/g, 'pothole')
+    .replace(/\b(official announcement|press release|public notice)\b/g, 'announcement')
+    .replace(/[^a-z0-9 ]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function wordSet(value) {
+  const ignored = new Set(['the', 'and', 'for', 'with', 'that', 'this', 'from', 'into', 'about', 'like', 'when', 'your', 'their', 'they', 'have', 'just', 'then', 'than', 'after', 'before', 'over', 'under', 'into', 'local']);
+  return new Set(normaliseCreativeText(value).split(' ').filter((word) => word.length > 2 && !ignored.has(word)));
+}
+
+function setSimilarity(a, b) {
+  if (!a.size || !b.size) return 0;
+  let shared = 0;
+  for (const value of a) if (b.has(value)) shared += 1;
+  return shared / (a.size + b.size - shared);
+}
+
+function textSimilarity(left, right) {
+  return setSimilarity(wordSet(left), wordSet(right));
+}
+
+function fingerprintOf(record) {
+  return record?.creativeFingerprint || record || {};
+}
+
+const preparedCache = new WeakMap();
+function prepareFingerprint(record) {
+  const source = fingerprintOf(record);
+  if (source && typeof source === 'object' && preparedCache.has(source)) return preparedCache.get(source);
+  const prepared = {
+    premise: wordSet(source.premise),
+    angle: wordSet(source.angle),
+    jokeMechanism: wordSet(source.jokeMechanism),
+    openingPattern: wordSet(source.openingPattern),
+    structure: wordSet(source.structure),
+    topics: new Set((source.topics ?? []).map(normaliseCreativeText).filter(Boolean)),
+    vocabularyTags: new Set((source.vocabularyTags ?? []).map(normaliseCreativeText).filter(Boolean)),
+  };
+  if (source && typeof source === 'object') preparedCache.set(source, prepared);
+  return prepared;
+}
+
+function scorePrepared(candidate, history) {
+  let highest = 0;
+  for (const previous of history) {
+    const score =
+      setSimilarity(candidate.premise, previous.premise) * 0.26 +
+      setSimilarity(candidate.angle, previous.angle) * 0.08 +
+      setSimilarity(candidate.jokeMechanism, previous.jokeMechanism) * 0.17 +
+      setSimilarity(candidate.openingPattern, previous.openingPattern) * 0.12 +
+      setSimilarity(candidate.structure, previous.structure) * 0.17 +
+      setSimilarity(candidate.topics, previous.topics) * 0.14 +
+      setSimilarity(candidate.vocabularyTags, previous.vocabularyTags) * 0.06;
+    highest = Math.max(highest, score);
+  }
+  return Number(highest.toFixed(4));
+}
+
+export function scoreRepetition(candidate, history = []) {
+  return scorePrepared(prepareFingerprint(candidate), history.map(prepareFingerprint));
+}
+
+export function validateIdeaBank(cards, { minimumCards = 300 } = {}) {
+  const errors = [];
+  if (!Array.isArray(cards)) return { valid: false, errors: ['Idea bank must be a list'] };
+  if (cards.length < minimumCards) errors.push(`Idea bank needs at least ${minimumCards} cards; found ${cards.length}`);
+  const ids = new Set();
+  const premises = new Map();
+  const previousPremises = [];
+  for (const [index, card] of cards.entries()) {
+    for (const field of REQUIRED_FIELDS) {
+      if (card?.[field] === undefined || card?.[field] === null || card[field] === '') errors.push(`Card ${index + 1} is missing ${field}`);
+    }
+    if (card?.kind !== 'original_post_idea') errors.push(`Card ${card?.id || index + 1} is not an original post idea`);
+    if (card?.id && ids.has(card.id)) errors.push(`Duplicate card id: ${card.id}`);
+    if (card?.id) ids.add(card.id);
+    if (card?.premise) {
+      const key = normaliseCreativeText(card.premise);
+      if (premises.has(key)) errors.push(`Duplicate premise on ${premises.get(key)} and ${card.id || index + 1}`);
+      else {
+        const similar = previousPremises.find((item) => textSimilarity(card.premise, item.premise) >= 0.35);
+        if (similar) errors.push(`Similar premise on ${similar.id} and ${card.id || index + 1}`);
+        premises.set(key, card.id || index + 1);
+        previousPremises.push({ id: card.id || index + 1, premise: card.premise });
+      }
+    }
+    if (card?.topics && (!Array.isArray(card.topics) || card.topics.length === 0)) errors.push(`Card ${card.id || index + 1} needs topic tags`);
+    if (card?.vocabularyTags && (!Array.isArray(card.vocabularyTags) || card.vocabularyTags.length === 0)) errors.push(`Card ${card.id || index + 1} needs vocabulary tags`);
+    if (card?.postThemes && (!Array.isArray(card.postThemes) || card.postThemes.length === 0)) errors.push(`Card ${card.id || index + 1} needs post themes`);
+  }
+  return { valid: errors.length === 0, errors };
+}
+
+export function selectFreshIdea(cards, history = [], { maximumSimilarity = 0.64, excludedCardIds = [], theme = null, similarityHistoryLimit = 100 } = {}) {
+  const excluded = new Set([...excludedCardIds, ...history.map((item) => item.cardId).filter(Boolean)]);
+  if (!Number.isInteger(similarityHistoryLimit) || similarityHistoryLimit < 1) throw new TypeError('similarityHistoryLimit must be a positive integer');
+  const preparedHistory = history.slice(0, similarityHistoryLimit).map(prepareFingerprint);
+  const ranked = cards
+    .filter((card) => !excluded.has(card.id))
+    .filter((card) => !theme || card.postThemes?.includes(theme))
+    .map((card, index) => ({ card, index, repetitionScore: scorePrepared(prepareFingerprint(card), preparedHistory) }))
+    .filter((item) => item.repetitionScore < maximumSimilarity)
+    .sort((a, b) => a.repetitionScore - b.repetitionScore || a.index - b.index);
+  if (!ranked.length) return null;
+  const { card, repetitionScore } = ranked[0];
+  return { card, repetitionScore };
+}
+
+export function createLearningLedger() {
+  return { version: 1, entries: [] };
+}
+
+export function recordPostOutcome(ledger, card, outcome) {
+  if (!ledger || !Array.isArray(ledger.entries)) throw new TypeError('A valid learning ledger is required');
+  if (!card?.id) throw new TypeError('A saved idea card is required');
+  if (ledger.entries.some((entry) => entry.cardId === card.id)) throw new Error('This idea card has already been used');
+  if (outcome?.outcome !== 'published_and_verified') throw new Error('Only a publicly verified post can be recorded as published');
+  if (!outcome.postId || !outcome.observedAt || Number.isNaN(Date.parse(outcome.observedAt))) throw new TypeError('A verified post id and observation time are required');
+  if (ledger.entries.some((entry) => entry.postId === outcome.postId)) throw new Error('This public post has already been recorded');
+  const metrics = ['impressions', 'likes', 'comments', 'replies'];
+  const performance = {};
+  for (const metric of metrics) {
+    if (outcome[metric] === undefined || outcome[metric] === null) continue;
+    if (!Number.isFinite(outcome[metric]) || outcome[metric] < 0) throw new RangeError('Performance counts must be non-negative numbers');
+    performance[metric] = outcome[metric];
+  }
+  const entry = {
+    cardId: card.id,
+    postId: outcome.postId,
+    observedAt: outcome.observedAt,
+    outcome: 'published_and_verified',
+    creativeFingerprint: Object.fromEntries(['premise', 'angle', 'jokeMechanism', 'openingPattern', 'structure', 'category', 'topics', 'vocabularyTags'].map((field) => [field, structuredClone(card[field])])),
+    performance,
+  };
+  return { ...ledger, entries: [...ledger.entries, entry] };
+}

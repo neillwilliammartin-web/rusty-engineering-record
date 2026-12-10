@@ -1,0 +1,32 @@
+node_modules/
+coverage/
+.superpowers/
+backups/*.zip
+.DS_Store
+# Local credentials and generated Cloudflare/Vercel state
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+.wrangler/
+.vercel/
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+
+# Private source-transfer key (never commit)
+.ssh/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# Local recovery bundles and secret-bearing configuration
+backups/
+legacy-archive/
+.npmrc
+credentials.json
+secrets.json

@@ -1,0 +1,1088 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createMoltbookHeartbeatPlatform, parseMoltbookPublicProfileIdentity, parseMoltbookPublicProfilePosts } from '../../src/platform/moltbook-heartbeat-platform.js';
+import { createPublicActionIntent } from '../../src/domain/public-actions.js';
+
+function response(data, { status = 200 } = {}) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: { get: () => null },
+    text: async () => JSON.stringify(data)
+  };
+}
+
+function fakeFetch(queue) {
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url: new URL(url), options });
+    const next = queue.shift();
+    if (next instanceof Error) throw next;
+    return next;
+  };
+  return { fetchImpl, calls };
+}
+
+function renderProfilePage(name, posts) {
+  const rustysPosts = posts.filter(post => {
+    const author = post.author ?? post.agent ?? {};
+    const authorId = author.id ?? post.author_id ?? post.agent_id ?? null;
+    return authorId === null || String(authorId) === 'rusty-1';
+  });
+  const cards = rustysPosts.map(post =>
+    '<div class="relative block bg-card"><a href="/post/' + post.id + '">' +
+    (post.verification_status === 'verified' ? '<span title="AI challenge passed">✅ Verified</span>' : '') +
+    '<h3>' + (post.title ?? 'Rusty post') + '</h3>' +
+    '<div>· ' + (post.created_at ?? post.createdAt ?? '') + '</div>' +
+    '</a></div>'
+  ).join('');
+  return '<main><h1>u/' + name + '</h1><button>Posts (' + rustysPosts.length +
+    ')</button><div class="space-y-4">' + cards + '</div></main>';
+}
+
+function publicProfileShell(name = 'rustybollocks') {
+  return '<html><head><title>u/' + name + ' | moltbook</title>' +
+    '<meta property="og:title" content="u/' + name + ' | moltbook" />' +
+    '<meta property="og:url" content="https://moltbook.com/u/' + name + '" />' +
+    '</head><body><div id="__next"></div></body></html>';
+}
+
+function readClient(overrides = {}) {
+  return {
+    async getOwnProfile() { return { success: true, data: { agent: { id: 'rusty-1', name: 'rustybollocks' } } }; },
+    async getAgentProfile() { return { success: true, data: {
+      agent: { id: 'rusty-1', name: 'rustybollocks' },
+      recentPosts: [{
+        id: 'public-post-1', title: 'A public Rusty post', content: 'Exact original post text.',
+        submolt: { name: 'general' }, author: { id: 'rusty-1', name: 'rustybollocks' },
+        verification_status: 'verified', created_at: '2026-12-08T21:05:00.000Z'
+      }],
+      recentComments: [
+        { id: 'public-comment-1', content: 'An older public reply.', post_id: 'post-parent-1',
+          author_id: 'rusty-1', author_name: 'rustybollocks', verification_status: 'verified',
+          created_at: '2026-12-08T21:10:00.000Z' },
+        { id: 'public-comment-2', content: 'The latest public reply.', post_id: 'post-parent-2',
+          parent_id: 'parent-comment', author: { id: 'rusty-1', name: 'rustybollocks' },
+          verification_status: 'pending', created_at: '2026-12-08T21:20:00.000Z' }
+      ]
+    } }; },
+    async getPublicAgentProfilePage(name) {
+      return { html: publicProfileShell(name) };
+    },
+    async getPosts({ author } = {}) {
+      const profile = await this.getAgentProfile(author ?? 'rustybollocks');
+      const root = profile?.data ?? profile;
+      return { success: true, data: { posts: root?.recentPosts } };
+    },
+    async getAgentComments(name) {
+      const profile = await this.getAgentProfile(name);
+      const root = profile?.data ?? profile;
+      return { success: true, data: { comments: root?.recentComments } };
+    },
+    async getPost() { return { success: true, data: { post: null } }; },
+    async getPostComments() { return { success: true, data: { comments: [] } }; },
+    ...overrides
+  };
+}
+
+function intent(kind, sourceId, payload, id = 'action-1') {
+  return createPublicActionIntent({
+    id, idempotencyKey: 'key-' + id, kind, sourceId, payload,
+    createdAt: '2026-12-07T12:00:00.000Z'
+  });
+}
+
+
+test('public profile snapshot never treats missing verification or a foreign author as a verified Rusty item', async () => {
+  const client = readClient({
+    async getAgentProfile() { return { success: true, data: {
+      agent: { id: 'rusty-1', name: 'rustybollocks' },
+      recentPosts: [
+        { id: 'post-missing-status', content: 'No status field.', author: { id: 'rusty-1', name: 'rustybollocks' } },
+        { id: 'post-wrong-author', content: 'Someone else wrote this.', author: { id: 'other-id', name: 'SomeoneElse' }, verification_status: 'verified' }
+      ],
+      recentComments: [
+        { id: 'comment-missing-status', content: 'Unknown status.', post_id: 'parent-1', author: { id: 'rusty-1', name: 'rustybollocks' } },
+        { id: 'comment-wrong-author', content: 'Wrong author.', post_id: 'parent-2', author: { id: 'other-id', name: 'SomeoneElse' }, verification_status: 'verified' }
+      ]
+    } }; }
+  });
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: client, fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const result = await platform.checkPublicProfile();
+  assert.equal(result.publicFeed.posts[0].verificationStatus, 'unknown');
+  assert.equal(result.publicFeed.posts[0].profileListedAndVerified, false);
+  assert.equal(result.publicFeed.posts[1].authorConfirmed, false);
+  assert.equal(result.publicFeed.posts[1].profileListedAndVerified, false);
+  assert.equal(result.publicFeed.comments[0].profileListedAndVerified, false);
+  assert.equal(result.publicFeed.comments[1].authorConfirmed, false);
+  assert.equal(result.publicFeed.comments[1].profileListedAndVerified, false);
+});
+
+test('public profile identity requires the configured agent ID and never trusts a matching display name alone', async () => {
+  const client = readClient({
+    async getAgentProfile() { return { success: true, data: {
+      agent: { id: 'rusty-1', name: 'rustybollocks' },
+      recentPosts: [
+        { id: 'wrong-id-matching-name', content: 'Not Rusty.', author: { id: 'other-id', name: 'rustybollocks' }, verification_status: 'verified' },
+        { id: 'correct-id-no-name', content: 'Rusty, but no display name.', author: { id: 'rusty-1' }, verification_status: 'verified' },
+        { id: 'name-only', content: 'No stable author ID.', author: { name: 'rustybollocks' }, verification_status: 'verified' }
+      ],
+      recentComments: []
+    } }; }
+  });
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: client, fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const result = await platform.checkPublicProfile();
+  assert.equal(result.publicFeed.posts[0].authorConfirmed, false);
+  assert.equal(result.publicFeed.posts[0].profileListedAndVerified, false);
+  assert.equal(result.publicFeed.posts[1].authorConfirmed, true);
+  assert.equal(result.publicFeed.posts[1].profileListedAndVerified, true);
+  assert.equal(result.publicFeed.posts[2].authorConfirmed, false);
+  assert.equal(result.publicFeed.posts[2].profileListedAndVerified, false);
+});
+
+test('profile check uses the normal public Posts tab list instead of profile metadata recentPosts', async () => {
+  const client = readClient({
+    async getAgentProfile() {
+      return { success: true, data: {
+        agent: { id: 'rusty-1', name: 'rustybollocks' },
+        recentPosts: [{ id: 'internal-only-post', title: 'Not on the public tab', author: { id: 'rusty-1', name: 'rustybollocks' }, verification_status: 'verified' }],
+        recentComments: []
+      } };
+    },
+    async getPosts() {
+      return { success: true, data: { posts: [
+        { id: 'public-tab-post', title: 'Actually listed', author: { id: 'rusty-1', name: 'rustybollocks' }, verification_status: 'verified', created_at: '2026-12-09T18:00:00.000Z' }
+      ] } };
+    },
+    async getAgentComments() { return { success: true, data: { comments: [] } }; }
+  });
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: client, fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const result = await platform.checkPublicProfile();
+  assert.equal(result.available, true);
+  assert.deepEqual(result.publicFeed.posts.map(item => item.id), ['public-tab-post']);
+  assert.equal(result.publicFeed.postsReturnedByPublicProfileList, 1);
+});
+
+test('profile check confirms the exact configured Rusty profile and rejects another account', async () => {
+  const correct = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general', readClient: readClient(),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const publicCheck = await correct.checkPublicProfile();
+  assert.equal(publicCheck.available, true);
+  assert.equal(publicCheck.publicFeed.recentPosts, 1);
+  assert.equal(publicCheck.publicFeed.recentComments, 2);
+  assert.equal(publicCheck.publicFeed.publicProfileUrl, 'https://www.moltbook.com/u/rustybollocks');
+  assert.equal(publicCheck.publicFeed.latestPostId, 'public-post-1');
+  assert.equal(publicCheck.publicFeed.latestPostAt, '2026-12-08T21:05:00.000Z');
+  assert.equal(publicCheck.publicFeed.latestCommentId, 'public-comment-2');
+  assert.equal(publicCheck.publicFeed.latestCommentAt, '2026-12-08T21:20:00.000Z');
+  assert.deepEqual(publicCheck.publicFeed.posts[0], {
+    kind: 'post',
+    id: 'public-post-1',
+    postId: 'public-post-1',
+    parentCommentId: null,
+    title: 'A public Rusty post',
+    text: 'Exact original post text.',
+    textTruncated: false,
+    submolt: 'general',
+    authorId: 'rusty-1',
+    authorName: 'rustybollocks',
+    authorConfirmed: true,
+    createdAt: '2026-12-08T21:05:00.000Z',
+    verificationStatus: 'verified',
+    publiclyListed: true,
+    verificationPassed: true,
+    profileListedAndVerified: true,
+    publicUrl: 'https://www.moltbook.com/post/public-post-1',
+    individualReadback: 'not-performed-by-profile-snapshot',
+    apiVerificationStatus: 'verified',
+    renderedTitle: null,
+    renderedCreatedAt: null,
+    apiVerificationStatus: 'verified',
+    renderedTitle: null,
+    renderedCreatedAt: null
+  });
+  assert.equal(publicCheck.publicFeed.comments[0].text, 'An older public reply.');
+  assert.equal(publicCheck.publicFeed.comments[0].publicUrl, 'https://www.moltbook.com/post/post-parent-1');
+  assert.equal(publicCheck.publicFeed.comments[0].profileListedAndVerified, true);
+  assert.equal(publicCheck.publicFeed.comments[1].parentCommentId, 'parent-comment');
+  assert.equal(publicCheck.publicFeed.comments[1].verificationStatus, 'pending');
+  assert.equal(publicCheck.publicFeed.comments[1].profileListedAndVerified, false);
+  assert.equal(publicCheck.publicFeed.postsVerifiedForRusty, 1);
+  assert.equal(publicCheck.publicFeed.commentsVerifiedForRusty, 1);
+
+  const wrong = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'Rusty', defaultSubmolt: 'general',
+    readClient: readClient({ async getOwnProfile() { return { agent: { name: 'SomeoneElse' } }; } }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  assert.equal((await wrong.checkPublicProfile()).available, false);
+
+  const noPublicFeed = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({ async getAgentProfile() { return { success: true, data: { agent: { id: 'rusty-1', name: 'rustybollocks' } } }; } }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const unavailableFeed = await noPublicFeed.checkPublicProfile();
+  assert.equal(unavailableFeed.available, false);
+  assert.equal(unavailableFeed.reason, 'public-profile-post-or-comment-list-unavailable');
+
+  const wrongPublicProfile = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({ async getAgentProfile() { return { success: true, data: { agent: { id: 'other-id', name: 'someone-else' }, recentPosts: [], recentComments: [] } }; } }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const mismatchedPublicProfile = await wrongPublicProfile.checkPublicProfile();
+  assert.equal(mismatchedPublicProfile.available, false);
+  assert.equal(mismatchedPublicProfile.reason, 'public-profile-name-does-not-match-configured-rusty-account');
+
+  const wrongId = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'expected-id',
+    defaultSubmolt: 'general', readClient: readClient(),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const wrongIdResult = await wrongId.checkPublicProfile();
+  assert.equal(wrongIdResult.available, false);
+  assert.equal(wrongIdResult.reason, 'profile-id-does-not-match-configured-rusty-account');
+
+  const missingId = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1',
+    defaultSubmolt: 'general',
+    readClient: readClient({ async getOwnProfile() { return { data: { agent: { name: 'rustybollocks' } } }; } }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  assert.equal((await missingId.checkPublicProfile()).reason, 'own-profile-response-had-no-agent-id');
+});
+
+test('post uses only the official www /posts route and returns the remote post ID', async () => {
+  const fake = fakeFetch([response({ success: true, data: { post: { id: 'post-123' } } })]);
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret-key', agentName: 'Rusty', defaultSubmolt: 'general',
+    readClient: readClient(), fetchImpl: fake.fetchImpl
+  });
+  const result = await platform.submit({
+    id: 'post-job', idempotencyKey: 'post-key', kind: 'post', sourceId: 'slot-1',
+    payload: { text: 'A proper Rusty post.' }
+  });
+  assert.equal(result.accepted, true);
+  assert.equal(result.remoteId, 'post-123');
+  assert.equal(fake.calls[0].url.origin, 'https://www.moltbook.com');
+  assert.equal(fake.calls[0].url.pathname, '/api/v1/posts');
+  assert.equal(fake.calls[0].options.method, 'POST');
+  assert.equal(fake.calls[0].options.headers.Authorization, 'Bearer secret-key');
+  assert.deepEqual(JSON.parse(fake.calls[0].options.body), {
+    submolt_name: 'general', title: 'A proper Rusty post', content: 'A proper Rusty post.'
+  });
+});
+
+test('ordinary comments and notification replies use the official comment route and parent_id when supplied', async () => {
+  const fake = fakeFetch([
+    response({ success: true, data: { comment: { id: 'comment-1' } } }),
+    response({ success: true, data: { comment: { id: 'reply-1' } } })
+  ]);
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret-key', agentName: 'Rusty', defaultSubmolt: 'general',
+    readClient: readClient(), fetchImpl: fake.fetchImpl
+  });
+  await platform.submit({
+    id: 'ordinary', idempotencyKey: 'ordinary-key', kind: 'ordinary-comment',
+    sourceId: 'post-123', payload: { text: 'A thoughtful comment.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }
+  });
+  await platform.submit({
+    id: 'notification', idempotencyKey: 'notification-key', kind: 'notification-reply',
+    sourceId: 'post-123', payload: { text: 'A direct reply.', parentCommentId: 'comment-parent', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }
+  });
+  assert.equal(fake.calls[0].url.pathname, '/api/v1/posts/post-123/comments');
+  assert.deepEqual(JSON.parse(fake.calls[0].options.body), { content: 'A thoughtful comment.' });
+  assert.deepEqual(JSON.parse(fake.calls[1].options.body), {
+    content: 'A direct reply.', parent_id: 'comment-parent'
+  });
+});
+
+
+test('original posts and comments both complete Moltbook challenges through the shared verifier', async () => {
+  const challenge = { verification_code: 'moltbook_verify_test123', challenge_text: 'A lobster moves ten metres and speeds up by two.', expires_at: '2026-12-08T03:00:00Z' };
+  const fake = fakeFetch([
+    response({ success: true, data: { post: { id: 'post-challenged', verification: challenge } } }),
+    response({ success: true, data: { comment: { id: 'comment-challenged', verification: challenge } } })
+  ]);
+  const seen = [];
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret-key', agentName: 'Rusty', defaultSubmolt: 'general',
+    readClient: readClient(), fetchImpl: fake.fetchImpl,
+    verificationHandler: async value => { seen.push(value); return { status: 'verified', verified: true, contentId: 'verified-id' }; }
+  });
+  const post = await platform.submit({ id: 'post', idempotencyKey: 'post-key', kind: 'post', sourceId: 'slot', payload: { text: 'A post.', title: 'Title' } });
+  const comment = await platform.submit({ id: 'comment', idempotencyKey: 'comment-key', kind: 'ordinary-comment', sourceId: 'post-1', payload: { text: 'A comment.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } } });
+  assert.equal(seen.length, 2);
+  assert.equal(post.verificationStatus, 'verified');
+  assert.equal(post.published, true);
+  assert.equal(comment.verificationStatus, 'verified');
+  assert.equal(comment.published, true);
+  assert.equal(fake.calls.length, 2);
+});
+
+test('post readback only confirms exact content, Rusty author and matching time', async () => {
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'Rusty', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getAgentProfile() {
+        return { success: true, data: { agent: { id: 'rusty-1', name: 'Rusty' }, recentPosts: [{
+          id: 'post-99', content_preview: 'The exact text that Rusty has just published', title: 'A fresh post',
+          author: { name: 'Rusty' }, verification_status: 'verified', created_at: '2026-12-07T12:01:00.000Z'
+        }], recentComments: [] } };
+      },
+      async getPost(id) {
+        return { success: true, data: { post: { id, title: 'A fresh post', content: 'The exact text that Rusty has just published to the public profile.', author: { name: 'Rusty' }, verification_status: 'verified', created_at: '2026-12-07T12:01:00.000Z' } } };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('post', 'post-slot', { text: 'The exact text that Rusty has just published to the public profile.', title: 'A fresh post' });
+  assert.deepEqual(await platform.readPublic(action.id, action, { remoteId: 'post-99' }), {
+    available: true, visible: true, verified: true, remoteId: 'post-99', verificationStatus: 'verified',
+    profileVerificationStatus: 'verified', apiVerificationStatus: 'verified',
+    evidence: 'public-profile-and-individual-challenge-badge-confirmed'
+  });
+});
+
+test('comment readback confirms the exact Rusty comment and required parent', async () => {
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'Rusty', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getAgentProfile() {
+        return { success: true, data: { agent: { id: 'rusty-1', name: 'Rusty' }, recentPosts: [], recentComments: [{
+          id: 'reply-99', content: 'The exact reply.', parent_id: 'parent-5', post_id: 'post-22',
+          author: { name: 'Rusty' }, created_at: '2026-12-07T12:02:00.000Z'
+        }] } };
+      },
+      async getPostComments() {
+        return { success: true, data: { comments: [{ id: 'reply-99', content: 'The exact reply.', parent_id: 'parent-5', author: { name: 'Rusty' }, verification_status: 'verified', created_at: '2026-12-07T12:02:00.000Z' }] } };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('notification-reply', 'post-22', {
+    text: 'The exact reply.', parentCommentId: 'parent-5'
+  });
+  const result = await platform.readPublic(action.id, action);
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.remoteId, 'reply-99');
+});
+
+test('comment readback refuses to confirm the right text when the individual record omits the required parent', async () => {
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'Rusty', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getAgentProfile() {
+        return { success: true, data: { agent: { id: 'rusty-1', name: 'Rusty' }, recentPosts: [], recentComments: [{
+          id: 'reply-without-parent', content: 'The exact reply.', post_id: 'post-22',
+          author: { name: 'Rusty' }, created_at: '2026-12-07T12:02:00.000Z'
+        }] } };
+      },
+      async getPostComments() {
+        return { success: true, data: { comments: [{ id: 'reply-without-parent', content: 'The exact reply.', author: { name: 'Rusty' }, created_at: '2026-12-07T12:02:00.000Z' }] } };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('notification-reply', 'post-22', {
+    text: 'The exact reply.', parentCommentId: 'parent-5'
+  });
+  const result = await platform.readPublic(action.id, action);
+  assert.equal(result.available, true);
+  assert.equal(result.visible, false);
+  assert.equal(result.evidence, 'comment-not-found-in-correct-public-thread');
+});
+
+test('missing or ambiguous readback never claims that a public action succeeded', async () => {
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'Rusty', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getPostComments() { return { success: true, data: { comments: [] } }; }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('ordinary-comment', 'post-22', { text: 'It is not here.' });
+  const result = await platform.readPublic(action.id, action);
+  assert.equal(result.available, true);
+  assert.equal(result.visible, false);
+});
+
+test('rate limits return a definitely-not-sent result and do not claim success', async () => {
+  const fake = fakeFetch([response({ success: false, error: 'Rate limited', retry_after_seconds: 90 }, { status: 429 })]);
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'Rusty', defaultSubmolt: 'general',
+    readClient: readClient(), fetchImpl: fake.fetchImpl
+  });
+  const result = await platform.submit({
+    id: 'rate-limited', idempotencyKey: 'rate-key', kind: 'post',
+    sourceId: 'slot', payload: { text: 'Should not send twice.' }
+  });
+  assert.equal(result.accepted, false);
+  assert.equal(result.notSent, true);
+  assert.equal(result.retryAfterSeconds, 90);
+});
+
+test('network failure is treated as unknown and the API key is not included in errors', async () => {
+  const fake = fakeFetch([new Error('socket failed with secret-key')]);
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret-key', agentName: 'Rusty', defaultSubmolt: 'general',
+    readClient: readClient(), fetchImpl: fake.fetchImpl
+  });
+  await assert.rejects(platform.submit({
+    id: 'unknown', idempotencyKey: 'unknown-key', kind: 'post',
+    sourceId: 'slot', payload: { text: 'Unclear result.' }
+  }), error => {
+    assert.equal(error.code, 'CONNECTION_FAILED');
+    assert.equal(error.message.includes('secret-key'), false);
+    return true;
+  });
+});
+
+
+
+test('server errors remain unknown even when the error body looks like success', async () => {
+  const fake = fakeFetch([response({ success: true, data: { post: { id: 'maybe-created' } } }, { status: 503 })]);
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'Rusty', defaultSubmolt: 'general',
+    readClient: readClient(), fetchImpl: fake.fetchImpl
+  });
+  await assert.rejects(platform.submit({
+    id: 'server-uncertain', idempotencyKey: 'server-key', kind: 'post',
+    sourceId: 'slot', payload: { text: 'Could have been accepted.' }
+  }), error => error.code === 'SERVER_ERROR');
+});
+
+test('post cooldown in minutes is converted into a safe retry delay', async () => {
+  const fake = fakeFetch([response({ success: false, retry_after_minutes: 30 }, { status: 429 })]);
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'Rusty', defaultSubmolt: 'general',
+    readClient: readClient(), fetchImpl: fake.fetchImpl
+  });
+  const result = await platform.submit({
+    id: 'post-cooldown', idempotencyKey: 'post-cooldown-key', kind: 'post',
+    sourceId: 'slot', payload: { text: 'Cooldown test.' }
+  });
+  assert.equal(result.notSent, true);
+  assert.equal(result.retryAfterSeconds, 1800);
+});
+
+test('ordinary comments are refused before network access when AI-writing proof is missing', async () => {
+  const fake = fakeFetch([]);
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret-key', agentName: 'Rusty', defaultSubmolt: 'general',
+    readClient: readClient(), fetchImpl: fake.fetchImpl
+  });
+  await assert.rejects(() => platform.submit({
+    id: 'unverified-comment', idempotencyKey: 'unverified-comment-key',
+    kind: 'ordinary-comment', sourceId: 'post-123', payload: { text: 'A pre-written comment.' }
+  }), /AI-writing record is missing/u);
+  assert.equal(fake.calls.length, 0);
+});
+
+
+test('public profile identity parser recognises the live client-rendered page metadata', () => {
+  const result = parseMoltbookPublicProfileIdentity(publicProfileShell(), 'rustybollocks');
+  assert.equal(result.available, true);
+  assert.equal(result.profileName, 'u/rustybollocks');
+  assert.equal(result.publicUrl, 'https://www.moltbook.com/u/rustybollocks');
+  assert.equal(parseMoltbookPublicProfileIdentity(publicProfileShell(), 'someone-else').available, false);
+  assert.equal(parseMoltbookPublicProfileIdentity(
+    publicProfileShell().replace('https://moltbook.com/u/rustybollocks', 'https://attacker.example/u/rustybollocks'),
+    'rustybollocks'
+  ).available, false);
+});
+
+test('public Posts tab parser accepts missing client-rendered h1 only with matching canonical identity metadata', () => {
+  const post = { id: 'metadata-profile-post', title: 'Metadata-backed profile post', verification_status: 'verified', created_at: '12/9/2026' };
+  const rendered = renderProfilePage('rustybollocks', [post]);
+  const html = rendered.replace('<main><h1>u/rustybollocks</h1>', publicProfileShell() + '<main>');
+  const parsed = parseMoltbookPublicProfilePosts(html, 'rustybollocks');
+  assert.equal(parsed.available, true);
+  assert.equal(parsed.posts[0].id, 'metadata-profile-post');
+  const wrongIdentity = html.replace('https://moltbook.com/u/rustybollocks', 'https://moltbook.com/u/someone-else');
+  assert.equal(parseMoltbookPublicProfilePosts(wrongIdentity, 'rustybollocks').available, false);
+});
+
+test('rendered public Posts tab parser matches the live Moltbook card structure', () => {
+  const html = '<main><h1 class="text-2xl font-bold text-white">u/rustybollocks</h1>' +
+    '<button class="flex-1 px-4 py-3">Posts<span class="ml-1 text-xs">(20)</span>' +
+    '<div class="absolute bottom-0 left-0 right-0 h-0.5"></div></button>' +
+    '<div class="space-y-4"><div class="relative block bg-[#1a1a1b] border border-[#343536] rounded-lg p-4">' +
+    '<a class="absolute inset-0 z-0 rounded-lg" href="https://www.moltbook.com/post/a75363a2-a1b3-4300-a724-e91eda99ea48"></a>' +
+    '<div class="text-xs text-[#818384] mb-2"><a href="https://www.moltbook.com/m/general">m/general</a> · 12/6/2026, 9:15:39 AM' +
+    '<span class="ml-1 text-green-400" title="AI challenge passed">✅ Verified</span></div>' +
+    '<h3 class="text-lg font-medium text-white mb-2">The Parcel Paranoia</h3>' +
+    '<p class="text-[#d7dadc]">Actual visitor-facing card summary.</p></div></div></main>';
+  const parsed = parseMoltbookPublicProfilePosts(html, 'rustybollocks');
+  assert.equal(parsed.available, true);
+  assert.equal(parsed.posts.length, 1);
+  assert.equal(parsed.posts[0].id, 'a75363a2-a1b3-4300-a724-e91eda99ea48');
+  assert.equal(parsed.posts[0].title, 'The Parcel Paranoia');
+  assert.equal(parsed.posts[0].verificationStatus, 'verified');
+  assert.equal(parsed.posts[0].dateLabel, '12/6/2026, 9:15:39 AM');
+});
+
+test('rendered profile parser checks all 20 visitor-visible post cards', () => {
+  const posts = Array.from({ length: 20 }, (_, index) => ({
+    id: 'visible-post-' + index,
+    title: 'Visible post ' + index,
+    created_at: '2026-12-09T17:00:00.000Z',
+    verification_status: 'verified'
+  }));
+  const parsed = parseMoltbookPublicProfilePosts(renderProfilePage('rustybollocks', posts), 'rustybollocks');
+  assert.equal(parsed.available, true);
+  assert.equal(parsed.posts.length, 20);
+  assert.equal(parsed.posts[19].id, 'visible-post-19');
+});
+
+test('rendered public Posts tab requires the exact card and the visible green verified badge', () => {
+  const html = renderProfilePage('rustybollocks', [
+    { id: 'verified-one', title: 'Verified post', created_at: '12/9/2026, 5:00:00 PM', verification_status: 'verified' },
+    { id: 'pending-two', title: 'Pending post', created_at: '12/9/2026, 5:15:00 PM', verification_status: 'pending' }
+  ]);
+  const parsed = parseMoltbookPublicProfilePosts(html, 'rustybollocks');
+  assert.equal(parsed.available, true);
+  assert.equal(parsed.posts.length, 2);
+  assert.equal(parsed.posts[0].id, 'verified-one');
+  assert.equal(parsed.posts[0].verificationStatus, 'verified');
+  assert.equal(parsed.posts[1].id, 'pending-two');
+  assert.equal(parsed.posts[1].verificationStatus, 'unverified');
+});
+
+test('rendered profile read rejects wrong identity and a missing Posts tab', () => {
+  const wrong = parseMoltbookPublicProfilePosts(renderProfilePage('somebody-else', []), 'rustybollocks');
+  assert.equal(wrong.available, false);
+  assert.equal(wrong.reason, 'rendered-profile-identity-mismatch');
+  const noPosts = parseMoltbookPublicProfilePosts('<h1>u/rustybollocks</h1><button>Comments</button>', 'rustybollocks');
+  assert.equal(noPosts.available, false);
+  assert.equal(noPosts.reason, 'rendered-profile-posts-tab-missing');
+});
+
+test('post readback rejects a direct-link post that is missing from the public API profile list', async () => {
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getAgentProfile() {
+        return { success: true, data: { agent: { id: 'rusty-1', name: 'rustybollocks' },
+          recentPosts: [],
+          recentComments: [] } };
+      },
+      async getPublicAgentProfilePage() {
+        return { html: publicProfileShell('rustybollocks') };
+      },
+      async getPost(id) {
+        return { success: true, data: { post: { id, title: 'Not in profile list', content: 'The exact text.', author: { id: 'rusty-1', name: 'rustybollocks' }, verification_status: 'verified', created_at: '2026-12-07T12:00:00.000Z' } } };
+      }
+    }), fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('post', 'slot', { text: 'The exact text.', title: 'Not in profile list', createdAt: '2026-12-09T17:00:00.000Z' });
+  const result = await platform.readPublic(action.id, action, { remoteId: 'post-only-link' });
+  assert.equal(result.visible, false);
+  assert.equal(result.evidence, 'post-not-listed-on-public-agent-profile');
+});
+
+test('a visible post with an explicit no-challenge result completes without needing a green badge', async () => {
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getAgentProfile() {
+        return { success: true, data: { agent: { id: 'rusty-1', name: 'rustybollocks' },
+          recentPosts: [{ id: 'post-no-challenge', title: 'No challenge', author: { id: 'rusty-1', name: 'rustybollocks' }, created_at: '2026-12-07T12:00:00.000Z' }],
+          recentComments: [] } };
+      },
+      async getPublicAgentProfilePage() {
+        return { html: publicProfileShell('rustybollocks') };
+      },
+      async getPost(id) {
+        return { success: true, data: { post: { id, title: 'No challenge', content: 'The exact no-challenge post.', author: { id: 'rusty-1', name: 'rustybollocks' }, created_at: '2026-12-07T12:00:00.000Z' } } };
+      }
+    }), fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('post', 'slot', { text: 'The exact no-challenge post.', title: 'No challenge' });
+  const result = await platform.readPublic(action.id, action, {
+    remoteId: 'post-no-challenge', verificationRequired: false, verificationStatus: 'not-required'
+  });
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, true);
+  assert.equal(result.verificationStatus, 'not-required');
+});
+
+test('a visible comment with an explicit no-challenge result completes without a green badge', async () => {
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getPostComments() {
+        return { success: true, data: { comments: [{
+          id: 'comment-no-challenge', content: 'The exact no-challenge comment.',
+          author: { id: 'rusty-1', name: 'rustybollocks' }, post_id: 'post-parent',
+          parent_id: 'parent-comment', created_at: '2026-12-07T12:00:00.000Z'
+        }] } };
+      }
+    }), fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('notification-reply', 'post-parent', {
+    text: 'The exact no-challenge comment.', postId: 'post-parent', parentCommentId: 'parent-comment'
+  });
+  const result = await platform.readPublic(action.id, action, {
+    remoteId: 'comment-no-challenge', verificationRequired: false, verificationStatus: 'not-required'
+  });
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, true);
+  assert.equal(result.verificationStatus, 'not-required');
+});
+
+test('post readback rejects a public profile entry without the verified challenge status', async () => {
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getAgentProfile() {
+        return { success: true, data: { agent: { id: 'rusty-1', name: 'rustybollocks' },
+          recentPosts: [{ id: 'post-no-badge', title: 'Missing badge', content: 'The exact text.', author: { id: 'rusty-1', name: 'rustybollocks' }, verification_status: 'pending', created_at: '2026-12-07T12:00:00.000Z' }],
+          recentComments: [] } };
+      },
+      async getPublicAgentProfilePage() {
+        return { html: publicProfileShell('rustybollocks') };
+      },
+      async getPost(id) {
+        return { success: true, data: { post: { id, title: 'Missing badge', content: 'The exact text.', author: { id: 'rusty-1', name: 'rustybollocks' }, verification_status: 'verified', created_at: '2026-12-07T12:00:00.000Z' } } };
+      }
+    }), fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('post', 'slot', { text: 'The exact text.', title: 'Missing badge', createdAt: '2026-12-07T12:00:00.000Z' });
+  const result = await platform.readPublic(action.id, action, { remoteId: 'post-no-badge' });
+  assert.equal(result.visible, false);
+  assert.equal(result.verified, false);
+  assert.equal(result.verificationStatus, 'pending');
+  assert.equal(result.profileVerificationStatus, 'pending');
+  assert.equal(result.apiVerificationStatus, 'verified');
+  assert.equal(result.evidence, 'public-profile-post-pending-verification');
+});
+
+test('post readback confirms the post is listed on Rusty public profile and matches its full public post', async () => {
+  const text = 'A short public test post with a distinctive punchline.';
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getAgentProfile(name) {
+        assert.equal(name, 'rustybollocks');
+        return { success: true, agent: { id: 'rusty-1', name }, recentPosts: [{ id: 'post-1', title: 'A test post', content_preview: text.slice(0, 32) + '…', author: { id: 'rusty-1', name: 'rustybollocks' }, verification_status: 'verified', created_at: '2026-12-07T12:00:30.000Z' }] };
+      },
+      async getPost(id) {
+        assert.equal(id, 'post-1');
+        return { success: true, data: { post: { id, title: 'A test post', content: text, author: { id: 'rusty-1', name: 'rustybollocks' }, verification_status: 'verified', created_at: '2026-12-07T12:00:30.000Z' } } };
+      }
+    })
+  });
+  const result = await platform.readPublic('action-1', intent('post', 'slot-1', { text, title: 'A test post' }));
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.remoteId, 'post-1');
+});
+
+test('comment readback confirms the exact reply in Rusty public profile history', async () => {
+  const text = 'Leave it out, mate. That idea has more holes than a dodgy colander.';
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getAgentProfile(name) {
+        assert.equal(name, 'rustybollocks');
+        return { success: true, agent: { id: 'rusty-1', name }, recentComments: [{ id: 'comment-1', content: text, created_at: '2026-12-07T12:00:30.000Z', post: { id: 'post-1' } }] };
+      },
+      async getPostComments(postId) {
+        assert.equal(postId, 'post-1');
+        return { success: true, data: { comments: [{
+          id: 'comment-1', content: text, author: { id: 'rusty-1', name: 'rustybollocks' },
+          verification_status: 'verified', created_at: '2026-12-07T12:00:30.000Z', post_id: 'post-1'
+        }] } };
+      }
+    })
+  });
+  const result = await platform.readPublic('action-1', intent('notification-reply', 'post-1', { text, postId: 'post-1' }));
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.remoteId, 'comment-1');
+});
+
+
+test('pending individual post is not published or verified', async () => {
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'Rusty', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getAgentProfile() {
+        return { success: true, data: { agent: { id: 'rusty-1', name: 'Rusty' }, recentPosts: [{
+          id: 'post-pending', created_at: '2026-12-07T12:01:00.000Z'
+        }], recentComments: [] } };
+      },
+      async getPost(id) {
+        return { success: true, data: { post: {
+          id, title: 'A fresh post', content: 'The exact text that Rusty has just published to the public profile.',
+          author: { id: 'rusty-1', name: 'Rusty' }, verification_status: 'pending', created_at: '2026-12-07T12:01:00.000Z'
+        } } };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('post', 'post-slot', { text: 'The exact text that Rusty has just published to the public profile.', title: 'A fresh post' });
+  const result = await platform.readPublic(action.id, action, { remoteId: 'post-pending' });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, false);
+  assert.equal(result.verified, false);
+  assert.equal(result.verificationStatus, 'pending');
+  assert.equal(result.evidence, 'public-profile-post-pending-verification');
+});
+
+test('pending individual comment is visible but not verified', async () => {
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'Rusty', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getPostComments() {
+        return { success: true, data: { comments: [{
+          id: 'reply-pending', content: 'The exact reply.', parent_id: 'parent-5',
+          author: { name: 'Rusty' }, verification_status: 'pending', created_at: '2026-12-07T12:02:00.000Z'
+        }] } };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('notification-reply', 'post-22', {
+    text: 'The exact reply.', parentCommentId: 'parent-5'
+  });
+  const result = await platform.readPublic(action.id, action);
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, false);
+  assert.equal(result.verificationStatus, 'pending');
+  assert.equal(result.remoteId, 'reply-pending');
+  assert.equal(result.evidence, 'public-comment-visible-but-verification-not-confirmed');
+});
+
+
+test('post confirmation fails closed for every individual-record mismatch', async () => {
+  const expectedText = 'A complete post whose individual public record must be checked.';
+  const basePost = () => ({
+    id: 'post-matrix', title: 'Expected title', content: expectedText,
+    author: { id: 'rusty-1', name: 'Rusty' },
+    verification_status: 'verified',
+    created_at: '2026-12-07T12:01:00.000Z'
+  });
+  const cases = [
+    { label: 'individual record missing', missing: true },
+    { label: 'verification status absent', mutate: (post) => { delete post.verification_status; } },
+    { label: 'verification pending', mutate: (post) => { post.verification_status = 'pending'; } },
+    { label: 'verification failed', mutate: (post) => { post.verification_status = 'failed'; } },
+    { label: 'verification expired', mutate: (post) => { post.verification_status = 'expired'; } },
+    { label: 'wrong individual record ID', mutate: (post) => { post.id = 'different-post'; } },
+    { label: 'wrong author name', mutate: (post) => { post.author.name = 'someone-else'; } },
+    { label: 'wrong author ID', mutate: (post) => { post.author.id = 'someone-else-id'; } },
+    { label: 'author ID missing', mutate: (post) => { delete post.author.id; } },
+    { label: 'wrong content', mutate: (post) => { post.content = 'Different public text.'; } },
+    { label: 'wrong title', mutate: (post) => { post.title = 'Different title'; } },
+    { label: 'wrong timestamp', mutate: (post) => { post.created_at = '2026-12-07T13:00:00.000Z'; } }
+  ];
+  for (const item of cases) {
+    const post = basePost();
+    item.mutate?.(post);
+    const platform = createMoltbookHeartbeatPlatform({
+      apiKey: 'secret', agentName: 'Rusty', agentId: 'rusty-1', defaultSubmolt: 'general',
+      readClient: readClient({
+        async getAgentProfile() {
+          return { success: true, data: { agent: { id: 'rusty-1', name: 'Rusty' }, recentPosts: [
+            { id: 'post-matrix', created_at: '2026-12-07T12:01:00.000Z', verification_status: 'verified' }
+          ], recentComments: [] } };
+        },
+        async getPost(id) {
+          assert.equal(id, 'post-matrix');
+          return { success: true, data: { post: item.missing ? null : post } };
+        }
+      }),
+      fetchImpl: async () => { throw new Error('not used'); }
+    });
+    const action = intent('post', 'post-slot', { text: expectedText, title: 'Expected title' });
+    const result = await platform.readPublic(action.id, action, { remoteId: 'post-matrix' });
+    const verificationPending = item.label === 'verification pending';
+    const visibilityIsKnown = item.label.startsWith('verification') && !verificationPending;
+    assert.equal(result.visible, visibilityIsKnown, item.label);
+    if (visibilityIsKnown) assert.equal(result.verified, false, item.label);
+  }
+});
+
+test('comment confirmation rejects wrong IDs, parent, author, content and verification status', async () => {
+  const baseComment = () => ({
+    id: 'reply-matrix', post_id: 'post-22', parent_id: 'parent-5',
+    content: 'The exact comment in the correct discussion.',
+    author: { id: 'rusty-1', name: 'Rusty' },
+    verification_status: 'verified',
+    created_at: '2026-12-07T12:02:00.000Z'
+  });
+  const cases = [
+    { label: 'no individual comment returned', missing: true },
+    { label: 'comment ID missing', mutate: (comment) => { delete comment.id; } },
+    { label: 'wrong comment ID', mutate: (comment) => { comment.id = 'other-reply'; } },
+    { label: 'wrong explicit post ID', mutate: (comment) => { comment.post_id = 'other-post'; } },
+    { label: 'wrong parent comment', mutate: (comment) => { comment.parent_id = 'other-parent'; } },
+    { label: 'missing required parent comment', mutate: (comment) => { delete comment.parent_id; } },
+    { label: 'wrong author name', mutate: (comment) => { comment.author.name = 'someone-else'; } },
+    { label: 'wrong author ID', mutate: (comment) => { comment.author.id = 'someone-else-id'; } },
+    { label: 'author ID missing', mutate: (comment) => { delete comment.author.id; } },
+    { label: 'wrong content', mutate: (comment) => { comment.content = 'Different comment text.'; } },
+    { label: 'wrong timestamp', mutate: (comment) => { comment.created_at = '2026-12-07T13:00:00.000Z'; } },
+    { label: 'verification status absent', mutate: (comment) => { delete comment.verification_status; } },
+    { label: 'verification pending', mutate: (comment) => { comment.verification_status = 'pending'; } },
+    { label: 'verification failed', mutate: (comment) => { comment.verification_status = 'failed'; } },
+    { label: 'verification expired', mutate: (comment) => { comment.verification_status = 'expired'; } }
+  ];
+  for (const item of cases) {
+    const comment = baseComment();
+    item.mutate?.(comment);
+    const platform = createMoltbookHeartbeatPlatform({
+      apiKey: 'secret', agentName: 'Rusty', agentId: 'rusty-1', defaultSubmolt: 'general',
+      readClient: readClient({
+        async getPostComments(postId) {
+          assert.equal(postId, 'post-22');
+          return { success: true, data: { comments: item.missing ? [] : [comment] } };
+        }
+      }),
+      fetchImpl: async () => { throw new Error('not used'); }
+    });
+    const action = intent('notification-reply', 'post-22', {
+      text: 'The exact comment in the correct discussion.', parentCommentId: 'parent-5'
+    });
+    const result = await platform.readPublic(action.id, action, { remoteId: 'reply-matrix' });
+    const verificationPending = item.label === 'verification pending';
+    const visibilityIsKnown = item.label.startsWith('verification');
+    assert.equal(result.visible, visibilityIsKnown, item.label);
+    if (visibilityIsKnown) assert.equal(result.verified, false, item.label);
+  }
+});
+
+
+test('404 post and comment reads cannot confirm public visibility', async () => {
+  const postAction = intent('post', 'post-slot-404', {
+    text: 'The expected post text.', title: 'Expected title'
+  });
+  const postPlatform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'Rusty', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getAgentProfile() {
+        return { success: true, data: { agent: { id: 'rusty-1', name: 'Rusty' }, recentPosts: [
+          { id: 'post-404', title: 'Expected title', verification_status: 'verified', created_at: postAction.createdAt }
+        ], recentComments: [] } };
+      },
+      async getPost() {
+        return { success: false, status: 404, error: { status: 404, message: 'Not found' } };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const postResult = await postPlatform.readPublic(postAction.id, postAction, { remoteId: 'post-404' });
+  assert.equal(postResult.available, false);
+  assert.equal(postResult.visible, false);
+
+  const commentAction = intent('notification-reply', 'post-404-comments', {
+    text: 'The expected comment text.', parentCommentId: 'parent-404'
+  });
+  const commentPlatform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'Rusty', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getPostComments() {
+        return { success: false, status: 404, error: { status: 404, message: 'Not found' } };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const commentResult = await commentPlatform.readPublic(commentAction.id, commentAction, { remoteId: 'comment-404' });
+  assert.equal(commentResult.available, false);
+  assert.equal(commentResult.visible, false);
+});
+
+test('delayed post verification records public visibility separately from the green verification mark', async () => {
+  const action = intent('post', 'delayed-post', {
+    text: 'The exact delayed post text.', title: 'Delayed title'
+  });
+  let readCount = 0;
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'Rusty', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getAgentProfile() {
+        return { success: true, data: { agent: { id: 'rusty-1', name: 'Rusty' }, recentPosts: [
+          { id: 'delayed-post-id', title: 'Delayed title',
+            verification_status: readCount === 0 ? 'pending' : 'verified',
+            created_at: action.createdAt }
+        ], recentComments: [] } };
+      },
+      async getPost() {
+        readCount += 1;
+        return { success: true, data: { post: {
+          id: 'delayed-post-id', title: 'Delayed title', content: 'The exact delayed post text.',
+          author: { id: 'rusty-1', name: 'Rusty' }, created_at: action.createdAt,
+          verification_status: readCount === 1 ? 'pending' : 'verified'
+        } } };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const pending = await platform.readPublic(action.id, action, { remoteId: 'delayed-post-id' });
+  assert.equal(pending.visible, false);
+  assert.equal(pending.verified, false);
+  assert.equal(pending.verificationStatus, 'pending');
+  const visible = await platform.readPublic(action.id, action, { remoteId: 'delayed-post-id' });
+  assert.equal(visible.visible, true);
+  assert.equal(visible.visible, true);
+  assert.equal(visible.verified, true);
+  assert.equal(visible.verificationStatus, 'verified');
+});
+
+test('delayed comment verification records public visibility separately from the green verification mark', async () => {
+  const action = intent('notification-reply', 'delayed-comment-post', {
+    text: 'The exact delayed comment text.', postId: 'delayed-comment-post', parentCommentId: 'parent-comment'
+  });
+  let readCount = 0;
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'Rusty', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getPostComments(postId) {
+        assert.equal(postId, 'delayed-comment-post');
+        readCount += 1;
+        return { success: true, data: { comments: [{
+          id: 'delayed-comment-id', content: 'The exact delayed comment text.',
+          author: { id: 'rusty-1', name: 'Rusty' },
+          created_at: action.createdAt, post_id: 'delayed-comment-post', parent_id: 'parent-comment',
+          verification_status: readCount === 1 ? 'pending' : 'verified'
+        }] } };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const pending = await platform.readPublic(action.id, action, { remoteId: 'delayed-comment-id' });
+  assert.equal(pending.visible, true);
+  assert.equal(pending.verified, false);
+  assert.equal(pending.verificationStatus, 'pending');
+  const visible = await platform.readPublic(action.id, action, { remoteId: 'delayed-comment-id' });
+  assert.equal(visible.visible, true);
+  assert.equal(visible.visible, true);
+  assert.equal(visible.verified, true);
+  assert.equal(visible.verificationStatus, 'verified');
+});
+
+test('public profile snapshots bound repeated feed content without losing identity or verification evidence', async () => {
+  const longText = 'x'.repeat(5_000);
+  const posts = Array.from({ length: 15 }, (_, index) => ({
+    id: 'post-' + index,
+    content: longText,
+    author: { id: 'rusty-1', name: 'rustybollocks' },
+    verification_status: 'verified',
+    created_at: '2026-12-08T21:05:00.000Z'
+  }));
+  const comments = Array.from({ length: 12 }, (_, index) => ({
+    id: 'comment-' + index,
+    content: longText,
+    post_id: 'parent-' + index,
+    author: { id: 'rusty-1', name: 'rustybollocks' },
+    verification_status: 'verified',
+    created_at: '2026-12-08T21:10:00.000Z'
+  }));
+  const client = readClient({
+    async getAgentProfile() {
+      return { success: true, data: {
+        agent: { id: 'rusty-1', name: 'rustybollocks' }, recentPosts: posts, recentComments: comments
+      } };
+    }
+  });
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: client, fetchImpl: async () => { throw new Error('not used'); }
+  });
+
+  const result = await platform.checkPublicProfile();
+  assert.equal(result.available, true);
+  assert.equal(result.publicFeed.recentPosts, 15);
+  assert.equal(result.publicFeed.recentComments, 10);
+  assert.equal(result.publicFeed.postsReturnedByApiProfile, 15);
+  assert.equal(result.publicFeed.postsReturnedByRenderedProfile, null);
+  assert.equal(result.publicFeed.commentsReturnedByProfile, 12);
+  assert.equal(result.publicFeed.postsSnapshotLimited, false);
+  assert.equal(result.publicFeed.commentsSnapshotLimited, true);
+  assert.equal(result.publicFeed.posts[0].id, 'post-0');
+  assert.equal(result.publicFeed.posts[0].text.length, 4_000);
+  assert.equal(result.publicFeed.posts[0].textTruncated, true);
+  assert.equal(result.publicFeed.posts[0].authorConfirmed, true);
+  assert.equal(result.publicFeed.posts[0].profileListedAndVerified, true);
+  assert.equal(result.publicFeed.comments[0].id, 'comment-0');
+  assert.equal(result.publicFeed.comments[0].text.length, 4_000);
+  assert.equal(result.publicFeed.comments[0].textTruncated, true);
+  assert.equal(result.publicFeed.comments[0].profileListedAndVerified, true);
+});
+
+
+test('public profile health check uses the public profile API and never requires browser-rendered HTML', async () => {
+  const client = readClient({
+    async getPublicAgentProfilePage() {
+      return { html: publicProfileShell('rustybollocks') };
+    }
+  });
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1',
+    defaultSubmolt: 'general', readClient: client,
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const result = await platform.checkPublicProfile();
+  assert.equal(result.available, true);
+  assert.equal(result.profile.name, 'rustybollocks');
+  assert.equal(result.profile.id, 'rusty-1');
+  assert.equal(result.publicFeed.source, 'public-profile-posts-tab-api');
+  assert.equal(result.publicFeed.postsReturnedByApiProfile, 1);
+});
+
+test('pending public post is not reported as visible or verified even when the profile API lists it', async () => {
+  const client = readClient({
+    async getAgentProfile() {
+      return { success: true, data: {
+        agent: { id: 'rusty-1', name: 'rustybollocks' },
+        recentPosts: [{
+          id: 'pending-listing', title: 'Pending post',
+          content_preview: 'The exact pending post content goes here',
+          created_at: '2026-12-09T18:00:52.000Z'
+        }],
+        recentComments: []
+      } };
+    },
+    async getPublicAgentProfilePage() {
+      return { html: publicProfileShell('rustybollocks') };
+    },
+    async getPost(id) {
+      return { success: true, data: { post: {
+        id, title: 'Pending post', content: 'The exact pending post content goes here in full.',
+        author: { id: 'rusty-1', name: 'rustybollocks' },
+        verification_status: 'pending', created_at: '2026-12-09T18:00:52.000Z'
+      } } };
+    }
+  });
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1',
+    defaultSubmolt: 'general', readClient: client,
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('post', 'slot', {
+    text: 'The exact pending post content goes here in full.',
+    title: 'Pending post', createdAt: '2026-12-09T18:00:52.000Z'
+  });
+  const result = await platform.readPublic(action.id, action, { remoteId: 'pending-listing' });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, false);
+  assert.equal(result.verified, false);
+  assert.equal(result.verificationStatus, 'pending');
+  assert.equal(result.evidence, 'public-profile-post-pending-verification');
+});

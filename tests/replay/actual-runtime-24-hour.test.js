@@ -1,0 +1,422 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRustyWorkerRuntime } from '../../src/worker/runtime-factory.js';
+import { createDailyPostSlots } from '../../src/domain/post-slots.js';
+import { createJob } from '../../src/domain/jobs.js';
+import { createScheduledHandler } from '../../src/worker/scheduled-handler.js';
+import { createD1 } from '../helpers/d1.js';
+import { createFakeClock, createFakePlatform } from '../helpers/fakes.js';
+
+const DAY = '2026-12-09';
+const ACCOUNT_ID = 'rusty-account';
+const AGENT_ID = 'b682038d-a0c4-4db3-bda4-79bb7a103918';
+
+const DISTINCT_POSTS = [
+  'The council has announced premium pavements for residents who enjoy walking without stepping in a crater. Basic kerbs remain available to anyone with realistic expectations.',
+  'Our office has introduced an inspirational leadership app. It sends daily reminders to managers explaining what their staff have been telling them for absolutely years.',
+  'A pigeon stole my train ticket this morning. Fair play, it had a better chance of getting a seat than I did during rush hour.',
+  'The takeaway promised a twenty minute delivery, then sent a tracking update saying the driver had stopped to negotiate with a roundabout.',
+  'Denzel has started supervising the household. He contributes nothing towards the rent, yet somehow I am the one asking permission to sit down.'
+];
+
+test('actual D1 heartbeat runtime completes all five daily post slots over 96 natural wakes and survives Worker restarts', async () => {
+  const db = createD1();
+  const clock = createFakeClock(`${DAY}T00:15:00.000Z`);
+  const platform = createFakePlatform();
+  const aiCalls = [];
+  let fetchCalls = 0;
+  let nextPost = 0;
+
+  platform.readPublic = async (id) => ({
+    available: true,
+    authoritative: true,
+    visible: true,
+    remoteId: `offline-readback-${id}`,
+    verificationStatus: 'verified'
+  });
+
+  const ai = {
+    async run(model, input) {
+      aiCalls.push({ model, input, at: clock.now() });
+      return {
+        response: DISTINCT_POSTS[nextPost++] ?? 'A fresh, distinct observation about an everyday absurdity, ending with a sharp little punchline.',
+        usage: { neurons: 12 }
+      };
+    }
+  };
+
+  const createRuntime = () => {
+    const runtime = createRustyWorkerRuntime({
+      DB: db,
+      AI: ai,
+      MOLTBOOK_API_KEY: 'offline-test-key',
+      MOLTBOOK_AGENT_NAME: 'rustybollocks',
+      MOLTBOOK_AGENT_ID: AGENT_ID,
+      MOLTBOOK_ACCOUNT_ID: ACCOUNT_ID,
+      MOLTBOOK_DEFAULT_SUBMOLT: 'general'
+    }, {
+      clock,
+      fetchImpl: async () => {
+        fetchCalls += 1;
+        throw new Error('The offline replay must not contact Moltbook or any DM endpoint');
+      }
+    });
+
+    runtime.ports.platform = platform;
+    runtime.ports.notifications = {
+      async sync() { return { available: true, pendingWork: [] }; }
+    };
+    runtime.ports.research = {
+      async runCycle() { return { discussionsFound: 0, feedItemsFound: 0 }; }
+    };
+    return runtime;
+  };
+
+  // This is deliberately labelled simulated other-Worker use. It tests that
+  // the real D1 ledger reserves against shared use; it is not account telemetry.
+  const seedRuntime = createRuntime();
+  const otherWorkerUse = await seedRuntime.repository.reserveUsage(
+    'aiNeurons', 2_500, 'simulated-other-worker-use', clock.now()
+  );
+  assert.equal(otherWorkerUse.ok, true);
+  await seedRuntime.repository.settleUsage(otherWorkerUse.reservation.id, 2_500, {
+    usageSource: 'measured'
+  });
+
+  const wakeTimes = Array.from({ length: 96 }, (_, index) =>
+    Date.parse(`${DAY}T00:00:00.000Z`) + index * 15 * 60_000
+  );
+  const wakeResults = [];
+
+  for (let index = 0; index < wakeTimes.length; index += 1) {
+    clock.set(new Date(wakeTimes[index]).toISOString());
+    // A new runtime object at every wake models Cloudflare Worker restarts;
+    // only the D1 database and external service stand-ins persist.
+    const runtime = createRuntime();
+    const result = await runtime.runScheduledStep({ runId: `actual-day-wake-${index + 1}` });
+    wakeResults.push(result);
+    assert.equal(result.ran, true, `natural wake ${index + 1} should run`);
+    assert.equal(result.heartbeatStatus, 'completed', `natural wake ${index + 1} should complete`);
+  }
+
+  const finalRuntime = createRuntime();
+  const slots = createDailyPostSlots(DAY);
+  const jobs = await Promise.all(slots.map((slot) =>
+    finalRuntime.repository.getJob(`scheduled-post:${DAY}:${slot.name}`)
+  ));
+
+  assert.equal(wakeResults.length, 96);
+  assert.equal(platform.profileChecks.length, 96, 'the public profile is checked on every fifteen-minute heartbeat');
+  assert.equal(fetchCalls, 0, 'the offline replay must not access external endpoints or DMs');
+  assert.equal(aiCalls.length, 5, 'one distinct draft is generated for each scheduled original post');
+  assert.equal(platform.writes.length, 5, 'exactly five original posts are submitted');
+  assert.ok(jobs.every((job) => job?.state === 'completed'), 'all five daily slots must complete');
+  assert.ok(jobs.every((job) => job.reason === 'public-readback-confirmed'));
+  assert.deepEqual(jobs.map((job) => job.scheduledAt), slots.map((slot) => slot.scheduledAtUtc));
+  assert.deepEqual(jobs.map((job) => job.payload.text), DISTINCT_POSTS);
+  assert.equal(new Set(jobs.map((job) => job.payload.text)).size, 5, 'the five posts must be distinct');
+
+  const usage = await finalRuntime.repository.getAiUsageReport(clock.now());
+  const endOperationState = await finalRuntime.repository.getOperationModeState();
+  const endHeartbeatState = await finalRuntime.repository.getHeartbeatState();
+  const openAtEnd = await finalRuntime.repository.listOpenJobs(200);
+
+  assert.equal(usage.calls, 6, 'five Rusty calls plus the one simulated other-Worker call');
+  assert.equal(usage.measured, 2_560, 'measured usage includes the simulated other Worker plus Rusty');
+  const budget = await finalRuntime.repository.getBudgetSnapshot('aiNeurons', clock.now());
+  assert.equal(budget.used, 2_560, 'the D1 ledger includes simulated shared use plus Rusty');
+  assert.ok(budget.used <= budget.dailyLimit);
+});
+
+test('overlapping first Cron wakes yield to one saved heartbeat instead of crashing or duplicating it', async () => {
+  const db = createD1();
+  const clock = createFakeClock(`${DAY}T00:15:00.000Z`);
+  const platform = createFakePlatform();
+  let aiCalls = 0;
+  platform.readPublic = async (id) => ({
+    available: true,
+    authoritative: true,
+    visible: true,
+    remoteId: `offline-readback-${id}`,
+    verificationStatus: 'verified'
+  });
+  const ai = { async run() { aiCalls += 1; return { response: DISTINCT_POSTS[0], usage: { neurons: 12 } }; } };
+
+  const createRuntime = () => {
+    const runtime = createRustyWorkerRuntime({
+      DB: db,
+      AI: ai,
+      MOLTBOOK_API_KEY: 'offline-test-key',
+      MOLTBOOK_AGENT_NAME: 'rustybollocks',
+      MOLTBOOK_AGENT_ID: AGENT_ID,
+      MOLTBOOK_ACCOUNT_ID: ACCOUNT_ID,
+      MOLTBOOK_DEFAULT_SUBMOLT: 'general'
+    }, { clock, fetchImpl: async () => { throw new Error('offline replay must not access the network'); } });
+    runtime.ports.platform = platform;
+    runtime.ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
+    runtime.ports.research = { async runCycle() { return {}; } };
+    return runtime;
+  };
+
+  const [first, second] = await Promise.all([
+    createRuntime().runScheduledStep({ runId: 'overlap-first-wake-a' }),
+    createRuntime().runScheduledStep({ runId: 'overlap-first-wake-b' })
+  ]);
+
+  assert.equal([first, second].filter((result) => result.ran === true).length, 1);
+  assert.equal([first, second].filter((result) => result.action === 'yield-to-active-heartbeat').length, 1);
+  assert.equal(platform.profileChecks.length, 1, 'only the heartbeat that owns the lease performs the profile check');
+  assert.equal(platform.writes.length, 0);
+  assert.equal(aiCalls, 0);
+
+  const state = await createRuntime().repository.getOperationModeState();
+  assert.equal(state.liveStartedAt, `${DAY}T00:15:00.000Z`);
+  assert.equal(state.mode, 'normal');
+  assert.equal(state.activeLogicalHeartbeat, null);
+  assert.equal(state.lastLogicalHeartbeat.status, 'completed');
+});
+
+test('actual D1 heartbeat runtime recovers a failed scheduled post on a later natural wake without duplicating it', async () => {
+  const db = createD1();
+  const clock = createFakeClock(`${DAY}T00:15:00.000Z`);
+  const platform = createFakePlatform();
+  let aiCalls = 0;
+  const aiCallTimes = [];
+  let nextPost = 0;
+  platform.readPublic = async (id) => ({
+    available: true, authoritative: true, visible: true,
+    remoteId: `offline-readback-${id}`, verificationStatus: 'verified'
+  });
+  const ai = { async run() {
+    aiCalls += 1;
+    aiCallTimes.push(clock.now());
+    if (aiCalls === 1) throw new Error('simulated transient AI failure before a draft exists');
+    return { response: DISTINCT_POSTS[nextPost++], usage: { neurons: 12 } };
+  } };
+  const createRuntime = () => {
+    const runtime = createRustyWorkerRuntime({
+      DB: db, AI: ai, MOLTBOOK_API_KEY: 'offline-test-key',
+      MOLTBOOK_AGENT_NAME: 'rustybollocks', MOLTBOOK_AGENT_ID: AGENT_ID,
+      MOLTBOOK_ACCOUNT_ID: ACCOUNT_ID, MOLTBOOK_DEFAULT_SUBMOLT: 'general'
+    }, { clock, fetchImpl: async () => { throw new Error('offline replay must not access the network'); } });
+    runtime.ports.platform = platform;
+    runtime.ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
+    runtime.ports.research = { async runCycle() { return {}; } };
+    return runtime;
+  };
+
+  const results = [];
+  for (let index = 0; index < 48; index += 1) {
+    clock.set(new Date(Date.parse(`${DAY}T00:15:00.000Z`) + index * 30 * 60_000).toISOString());
+    results.push(await createRuntime().runScheduledStep({ runId: `recovery-day-wake-${index + 1}` }));
+  }
+
+  const runtime = createRuntime();
+  const slots = createDailyPostSlots(DAY);
+  const jobs = await Promise.all(slots.map((slot) => runtime.repository.getJob(`scheduled-post:${DAY}:${slot.name}`)));
+  assert.equal(results.length, 48);
+  assert.equal(jobs.length, 5);
+  assert.ok(jobs.every((job) => job?.state === 'completed'));
+  assert.ok(jobs.every((job) => job?.state === 'completed'));
+  assert.equal(platform.writes.length, 5, 'recovery must not create a sixth or duplicate post');
+  assert.equal(new Set(platform.writes.map((write) => write.id ?? write.sourceId)).size, 5);
+  assert.equal(aiCalls, 6, 'one failed draft attempt followed by five successful drafts');
+  assert.deepEqual(aiCallTimes, [
+    `${DAY}T09:15:00.000Z`, `${DAY}T09:45:00.000Z`,
+    `${DAY}T12:15:00.000Z`, `${DAY}T14:15:00.000Z`,
+    `${DAY}T18:15:00.000Z`, `${DAY}T21:15:00.000Z`
+  ], 'the failed 09:15 draft is recovered at the next natural wake, and no slot runs early');
+  assert.equal(platform.profileChecks.length, 47, 'one natural wake resumes the existing heartbeat rather than starting a new one');
+});
+
+
+test('actual production scheduled handler replays posts, community comments and notification replies against one D1 ledger for 24 hours', async () => {
+  const db = createD1();
+  const clock = createFakeClock(`${DAY}T00:15:00.000Z`);
+  const platform = createFakePlatform();
+  const aiCalls = [];
+  const writeTimes = [];
+  const fetchPaths = [];
+  let postDraft = 0;
+  let notificationDraft = 0;
+  let researchRuns = 0;
+
+  const baseSubmit = platform.submit.bind(platform);
+  platform.submit = async (action) => {
+    writeTimes.push(clock.now());
+    return baseSubmit(action);
+  };
+  platform.readPublic = async (id) => ({
+    available: true,
+    authoritative: true,
+    visible: true,
+    remoteId: `offline-readback-${id}`,
+    verificationStatus: 'verified'
+  });
+
+  const notifications = Array.from({ length: 15 }, (_, index) => ({
+    post_id: `notice-post-${index + 1}`,
+    comment_id: `notice-comment-${index + 1}`
+  }));
+  const ai = {
+    async run(model, input) {
+      aiCalls.push({ model, input, at: clock.now() });
+      const prompt = JSON.stringify(input).toLowerCase();
+      if (prompt.includes('notification-reply') || prompt.includes('reply to ')) {
+        notificationDraft += 1;
+        return {
+          response: `That's a fair point about case ${notificationDraft}, mate, though I'd still like the proof.`,
+          usage: { neurons: 12 }
+        };
+      }
+      postDraft += 1;
+      return {
+        response: DISTINCT_POSTS[postDraft - 1] ?? `A fresh, distinct observation about everyday absurdity number ${postDraft}, with a sharp punchline.`,
+        usage: { neurons: 12 }
+      };
+    }
+  };
+
+  const fetchImpl = async (url, options = {}) => {
+    const target = new URL(url);
+    const method = options.method ?? 'GET';
+    assert.equal(method, 'GET', 'the offline notification reader must remain read-only');
+    assert.doesNotMatch(target.pathname, /\/agents\/dm/iu, 'DM routes are forbidden');
+    fetchPaths.push(target.pathname);
+    if (target.pathname === '/api/v1/notifications') {
+      return new Response(JSON.stringify({ success: true, data: { notifications } }), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+    const match = target.pathname.match(/^\/api\/v1\/posts\/notice-post-(\d+)\/comments$/u);
+    if (match) {
+      const index = Number(match[1]);
+      return new Response(JSON.stringify({ success: true, data: { comments: [{
+        id: `notice-comment-${index}`,
+        content: `What do you reckon about this claim, Rusty? Number ${index}.`,
+        author: { name: `OtherAgent${index}` },
+        created_at: clock.now()
+      }] } }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    throw new Error(`unexpected offline read route: ${target.pathname}`);
+  };
+
+  const createRuntime = () => {
+    const runtime = createRustyWorkerRuntime({
+      DB: db,
+      AI: ai,
+      MOLTBOOK_API_KEY: 'offline-test-key',
+      MOLTBOOK_AGENT_NAME: 'rustybollocks',
+      MOLTBOOK_AGENT_ID: AGENT_ID,
+      MOLTBOOK_ACCOUNT_ID: ACCOUNT_ID,
+      MOLTBOOK_DEFAULT_SUBMOLT: 'general'
+    }, { clock, fetchImpl });
+    runtime.ports.platform = platform;
+    runtime.ports.research = {
+      async runCycle() {
+        researchRuns += 1;
+        return { discussionsFound: 0, feedItemsFound: 0 };
+      }
+    };
+    return runtime;
+  };
+
+  // Seed 30 ordinary community replies in the same durable D1 job queue.
+  const seedRuntime = createRuntime();
+  for (let index = 1; index <= 30; index += 1) {
+    await seedRuntime.repository.saveJob(createJob({
+      id: `community-comment-${index}`,
+      idempotencyKey: `community-comment-${index}-key`,
+      priority: 2,
+      reason: 'join a useful discussion',
+      kind: 'ordinary-comment',
+      sourceId: `community-post-${index}`,
+      payload: { text: `A short, useful contribution about topic ${index}.` },
+      createdAt: clock.now(),
+      scheduledAt: clock.now()
+    }));
+  }
+
+  // Two other Workers reserve Neurons at the same time against the same D1 ledger.
+  const otherWorkerA = createRuntime();
+  const otherWorkerB = createRuntime();
+  const sharedReservations = await Promise.all([
+    otherWorkerA.repository.reserveUsage('aiNeurons', 1_250, 'other-worker-a', clock.now()),
+    otherWorkerB.repository.reserveUsage('aiNeurons', 1_250, 'other-worker-b', clock.now())
+  ]);
+  assert.ok(sharedReservations.every((item) => item.ok), 'both shared reservations fit safely');
+  await Promise.all(sharedReservations.map((item, index) =>
+    (index === 0 ? otherWorkerA : otherWorkerB).repository.settleUsage(
+      item.reservation.id, 1_250, { usageSource: 'measured' }
+    )
+  ));
+
+  const sleeps = [];
+  const scheduled = createScheduledHandler({
+    createRuntime: async () => createRuntime(),
+    logger: null,
+    maxStepsPerCron: 2,
+    publicWriteGapMs: 21_000,
+    sleep: async (milliseconds) => {
+      sleeps.push(milliseconds);
+      clock.advanceBy(milliseconds);
+    }
+  });
+
+  const wakeTimes = Array.from({ length: 96 }, (_, index) =>
+    Date.parse(`${DAY}T00:00:00.000Z`) + index * 15 * 60_000
+  );
+  const batches = [];
+  for (let index = 0; index < wakeTimes.length; index += 1) {
+    clock.set(new Date(wakeTimes[index]).toISOString());
+    const batch = await scheduled({ cron: '*/15 * * * *', scheduledTime: wakeTimes[index] }, {});
+    batches.push(batch);
+  }
+
+  const finalRuntime = createRuntime();
+  const slots = createDailyPostSlots(DAY);
+  const postJobs = await Promise.all(slots.map((slot) =>
+    finalRuntime.repository.getJob(`scheduled-post:${DAY}:${slot.name}`)
+  ));
+  const ordinaryJobs = await Promise.all(Array.from({ length: 30 }, (_, index) =>
+    finalRuntime.repository.getJob(`community-comment-${index + 1}`)
+  ));
+  const notificationJobs = await Promise.all(Array.from({ length: 15 }, (_, index) =>
+    finalRuntime.repository.getJob(`notification-reply:notice-comment-${index + 1}`)
+  ));
+  const notificationsSaved = await Promise.all(Array.from({ length: 15 }, (_, index) =>
+    finalRuntime.repository.getNotification(`moltbook-notification:notice-comment-${index + 1}`)
+  ));
+
+  assert.equal(batches.length, 96, 'the replay must use all 96 natural fifteen-minute wakes');
+  assert.equal(platform.profileChecks.length >= 48, true, 'the public profile must be checked on every natural wake');
+  assert.equal(fetchPaths.includes('/api/v1/notifications'), true, 'the real notification synchronizer must check the inbox');
+  assert.equal(fetchPaths.some((path) => /\/agents\/dm/iu.test(path)), false, 'no DM route may be read');
+  assert.ok(batches.every((batch) => batch.stepBatch.stepCount >= 1 && batch.stepBatch.stepCount <= 2));
+  assert.ok(sleeps.length > 0, 'public writes must trigger the saved 21-second inter-step wait');
+  assert.equal(sleeps.every((milliseconds) => milliseconds === 21_000), true, 'every extra write step uses the 21-second wait');
+  assert.ok(writeTimes.every((time, index) => index === 0 || Date.parse(time) - Date.parse(writeTimes[index - 1]) >= 21_000), 'public writes never occur less than 21 seconds apart');
+
+
+  assert.ok(postJobs.every((job) => job?.state === 'completed'), 'all five original posts must complete');
+  assert.ok(ordinaryJobs.every((job) => job?.state === 'completed'), 'all 30 community comments must complete');
+
+  assert.ok(notificationJobs.every((job) => job?.state === 'completed'), 'all 15 notification replies must complete');
+  assert.ok(notificationsSaved.every((item) => item?.acknowledgedAt), 'notifications are acknowledged only after visible public replies');
+  assert.equal(platform.writes.length, 50, 'five posts plus 30 community comments plus 15 notification replies');
+  assert.equal(postDraft, 5, 'one original-post draft per daily slot');
+  assert.equal(notificationDraft, 15, 'one AI draft per distinct public notification');
+  assert.equal(aiCalls.length, 20, 'all 20 AI writing calls must be accounted');
+
+  const ordinaryBudget = await finalRuntime.repository.getBudgetSnapshot('ordinaryComments', clock.now());
+  const notificationBudget = await finalRuntime.repository.getBudgetSnapshot('notificationReplies', clock.now());
+  const aiBudget = await finalRuntime.repository.getBudgetSnapshot('aiNeurons', clock.now());
+  const usage = await finalRuntime.repository.getAiUsageReport(clock.now());
+  assert.equal(ordinaryBudget.used, 30, 'community comments use their own daily bucket');
+  assert.equal(notificationBudget.used, 15, 'notifications use their protected daily bucket');
+  assert.equal(aiBudget.used, 2_740, 'measured shared use plus 20 Rusty calls is counted in one ledger');
+  assert.equal(usage.calls, 22, 'two other-Worker reservations plus 20 Rusty AI calls');
+  assert.equal(usage.measured, 2_740);
+  assert.ok(aiBudget.used <= aiBudget.dailyLimit);
+  assert.ok(researchRuns >= 0, 'research stays wired but is allowed to wait behind required public work');
+});

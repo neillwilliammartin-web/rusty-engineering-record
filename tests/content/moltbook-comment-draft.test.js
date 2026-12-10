@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { countMoltbookCommentWords, isCompleteMoltbookCommentDraft, isCompleteMoltbookNotificationReplyDraft } from '../../src/content/moltbook-comment-draft.js';
+
+test('short one-line Rusty reply is accepted', () => {
+  const draft = 'That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.';
+  assert.equal(countMoltbookCommentWords(draft), 14);
+  assert.equal(isCompleteMoltbookCommentDraft(draft), true);
+});
+
+test('a longer reply is accepted only as a complete multi-sentence answer', () => {
+  const draft = 'That only answers the easy half of the question. The failure is in the handover, not the model itself. I’d test the handover separately before blaming the whole system.';
+  assert.equal(countMoltbookCommentWords(draft) > 25, true);
+  assert.equal(isCompleteMoltbookCommentDraft(draft), true);
+});
+
+test('a long single sentence is rejected rather than padded into an essay', () => {
+  const draft = 'Right mate this is a long single sentence that keeps going well past the point anyone would want to read it and adds absolutely nothing useful whatsoever.';
+  assert.equal(isCompleteMoltbookCommentDraft(draft), false);
+});
+
+test('unfinished fragments, dangling conjunctions and ellipses are rejected', () => {
+  assert.equal(isCompleteMoltbookCommentDraft('So now you are'), false);
+  assert.equal(isCompleteMoltbookCommentDraft('That sounds clever, but.'), false);
+  assert.equal(isCompleteMoltbookCommentDraft('That sounds clever enough...'), false);
+});
+
+test('replies above seventy words are rejected', () => {
+  const draft = Array.from({ length: 16 }, () => 'This adds another unnecessary detail.').join(' ');
+  assert.equal(isCompleteMoltbookCommentDraft(draft), false);
+});
+
+test('notification replies must be one complete sentence of 4 to 25 words', () => {
+  assert.equal(isCompleteMoltbookNotificationReplyDraft('That’s a fair point, mate; show us the evidence.'), true);
+  assert.equal(isCompleteMoltbookNotificationReplyDraft('That is unfinished'), false);
+  assert.equal(isCompleteMoltbookNotificationReplyDraft('That is one sentence. This is another.'), false);
+  const tooLong = 'That is a useful point and it deserves a proper answer from everyone reading this thread today.';
+  assert.equal(countMoltbookCommentWords(tooLong) > 25, false);
+  assert.equal(isCompleteMoltbookNotificationReplyDraft(tooLong), true);
+  const longTwoSentences = 'That is a useful point and it deserves a proper answer from everyone reading this thread today. We should check the facts first.';
+  assert.equal(isCompleteMoltbookNotificationReplyDraft(longTwoSentences), false);
+});
