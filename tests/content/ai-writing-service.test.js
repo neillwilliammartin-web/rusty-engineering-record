@@ -265,6 +265,7 @@ test('comment drafts reject essay-length replies instead of publishing them', as
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'comment-incomplete-or-unpunctuated');
   assert.ok(result.wordCount > 25);
+  assert.ok(result.draftDiagnostics.reasons.includes('too-many-words'));
 });
 
 
@@ -281,7 +282,8 @@ test('notification replies have the same strict short-comment limit', async () =
     context: 'A user has made a point about tea.'
   });
   assert.equal(request.max_tokens, 64);
-  assert.match(request.messages[0].content, /follow the writing brief instruction exactly/iu);
+  assert.match(request.messages[0].content, /no more than 25 words/iu);
+  assert.doesNotMatch(request.messages[0].content, /26–70 words in 2–4 short sentences/iu);
   assert.match(request.messages[0].content, /4–25 words/iu);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
