@@ -432,3 +432,14 @@ test('writing service rejects recycled drafts using saved recent-history example
   assert.equal(result.reason, 'writing-quality-rejected');
   assert.ok(result.draftDiagnostics.reasons.includes('repeated-opening'));
 });
+
+
+test('verification solver reserve fits two independent passes inside the 160-Neuron bucket', () => {
+  const onePass = estimateWritingReservation({
+    model: '@cf/google/gemma-4-26b-a4b-it',
+    maxInputChars: 3500,
+    maxOutputTokens: 192
+  });
+  assert.equal(onePass, 80);
+  assert.equal(onePass * 2, 160);
+});
