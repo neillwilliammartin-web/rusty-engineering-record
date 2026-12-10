@@ -1747,6 +1747,48 @@ test('lost completion acknowledgement after atomic lease release does not repeat
 });
 
 
+test('an exhausted verification sub-budget does not shut down unrelated heartbeat work', async () => {
+  const db = createD1();
+  const clock = createFakeClock('2026-12-09T17:15:00.000Z');
+  const platform = createFakePlatform();
+  const configuredLimits = createLimitTable({
+    aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
+    aiVerificationChecks: { dailyLimit: 100, parent: 'aiNeurons' },
+    aiCalls: { dailyLimit: null }
+  });
+  const runtime = createD1HeartbeatRuntime({
+    db,
+    limits: configuredLimits,
+    clock,
+    platform,
+    notifications: {
+      async sync() {
+        return {
+          available: true,
+          pendingWork: ['A notification reply still needs a safe draft.'],
+          notificationsSeen: 1,
+          warnings: []
+        };
+      }
+    }
+  });
+  const reservation = await runtime.repository.reserveUsage(
+    'aiVerificationChecks', 100, 'verification-budget-exhaustion', clock.now()
+  );
+  assert.equal(reservation.ok, true);
+  await runtime.repository.settleUsage(reservation.reservation.id, 100);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', clock.now())).status, 'exhausted');
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiNeurons', clock.now())).status, 'available');
+
+  const result = await runtime.run({
+    runId: 'worker-verification-lane-exhausted',
+    logicalHeartbeatId: 'logical-verification-lane-exhausted',
+    scheduledSlot: '2026-12-09T17:15:00.000Z'
+  });
+  assert.equal(result.status, 'safe-work-pending');
+  assert.equal(result.heartbeatReport.status, 'completed-with-holds');
+});
+
 test('safe-work-pending closes the heartbeat report with holds instead of leaving it in progress', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-09T17:15:00.000Z');
