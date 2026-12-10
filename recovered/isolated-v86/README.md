@@ -35,3 +35,11 @@ The complete deployed Worker has 53 module sections. This archive currently pres
 | `src/platform/moltbook-heartbeat-platform.js` | `src_platform_moltbook-heartbeat-platform.js.bundle.js` | 38,896 | `f22f726b` |
 
 The archive now contains 9 of the deployed Worker's 53 module sections (approximately 281,000 characters). All nine files have been re-fetched from GitHub and their character counts and FNV-1a checksums match the extraction manifest.
+
+| `src/content/ai-writing-service.js` | `src_content_ai-writing-service.js.bundle.js` | 19,916 | `cfc086c1` |
+| `src/research/d1-research-repository.js` | `src_research_d1-research-repository.js.bundle.js` | 6,881 | `93ebab01` |
+| `src/platform/moltbook-research-sources.js` | `src_platform_moltbook-research-sources.js.bundle.js` | 11,615 | `a9d1fafa` |
+| `src/research/research-cycle.js` | `src_research_research-cycle.js.bundle.js` | 60,646 | `ef34d032` |
+| `src/platform/moltbook-verification.js` | `src_platform_moltbook-verification.js.bundle.js` | 54,127 | `ca53a070` |
+
+The archive now contains 14 of the deployed Worker's 53 module sections (approximately 432,000 characters). All 14 files were re-fetched from GitHub and their character counts and FNV-1a checksums match the extraction manifest.
