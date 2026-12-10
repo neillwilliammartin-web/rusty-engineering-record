@@ -161,3 +161,29 @@ These unknowns must remain recorded as unknowns until evidence is available.
 **Status**
 
 Decision active. No live settings, deployment or live data were changed during this inspection. Actual Cloudflare CPU measurement, complete KV call-path audit, full integrated replay and remaining release gates are outstanding. See CURRENT-STATUS.md.
+
+
+---
+
+## Decision 007 — CPU gate must be based on actual Cloudflare invocation telemetry (2026-12-10)
+
+**Finding**
+
+Cloudflare Workers Observability exposes real per-invocation CPU in `$workers.cpuTimeMs`. A post-deployment sample of four scheduled invocations per current Worker version showed:
+
+- Live version 58: 10, 10, 10 and 11 ms.
+- Isolated version 86: 6, 7, 8 and 19 ms.
+
+All sampled invocations had outcome `ok`, but one sample for each Worker exceeded the documented Free Cron CPU limit of 10 ms. Cloudflare documents limited tolerance for infrequent overruns; this is not proof of safe sustained operation.
+
+**Decision**
+
+1. Do not claim either current Worker has proven 10 ms compliance.
+2. Collect a representative full-day sample filtered by exact deployment version and scheduled event type.
+3. Investigate the isolated 19 ms invocation and live 11 ms invocation before promoting any candidate.
+4. Treat current samples as early evidence only (four invocations each); do not infer a stable p95 or daily compliance.
+5. Do not change production settings or deploy as part of this measurement.
+
+**Status**
+
+CPU compliance is an open release blocker. See CURRENT-STATUS.md for query IDs, raw readings and the caveat that broad historical aggregates were not version-filtered.
