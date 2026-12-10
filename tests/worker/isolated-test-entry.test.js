@@ -81,6 +81,7 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
   assert.equal(result.publicWritesEnabled, false);
   assert.equal(result.outboundNetwork, 'blocked');
   assert.equal(result.result.operationMode, 'normal');
+  assert.equal(result.result.publicWrites, 0);
   assert.equal(result.result.stepBatch.stepCount, 1);
   assert.equal(result.logs.length, 1);
   assert.equal(result.logs[0].event, 'rusty-worker-step-batch-finished');
