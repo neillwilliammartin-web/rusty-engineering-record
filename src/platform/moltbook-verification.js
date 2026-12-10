@@ -427,6 +427,13 @@ function finiteOperand(value) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+const OPERATION_CUES = Object.freeze({
+  '+': /(?:plus|add|adds|added|adding|sum|total|altogether|inall|combined|together|increaseby|increasedby|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|samedirection)/u,
+  '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
+  '*': /(?:times|multipliedby|productof)/u,
+  '/': /(?:dividedby|quotient|over)/u
+});
+
 function checkedSolution(value, challengeText, diagnostics = null) {
   const fail = reason => { if (Array.isArray(diagnostics)) diagnostics.push(reason); return null; };
   if (!obj(value)) return fail('solver-output-not-object');
@@ -453,12 +460,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
       evidence.question.length < 3 || !source.includes(evidence.operandA) ||
       !source.includes(evidence.operandB) || !source.includes(evidence.question)) return fail('operand-or-question-evidence-not-grounded');
   const rawOperationEvidence = rawEvidence.operation;
-const OPERATION_CUES = Object.freeze({
-  '+': /(?:plus|add|adds|added|adding|sum|total|altogether|inall|combined|together|increaseby|increasedby|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|samedirection)/u,
-  '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
-  '*': /(?:times|multipliedby|productof)/u,
-  '/': /(?:dividedby|quotient|over)/u
-});
+
 
 function deriveGroundedOperandEvidence(value, challengeText) {
   if (!Number.isFinite(value)) return null;
@@ -470,7 +472,7 @@ function deriveGroundedOperandEvidence(value, challengeText) {
     if (units) candidates.push({ evidence: phrase, units });
   }
   const numericText = String(value);
-  if (/^\\d+(?:\\.\\d+)?$/u.test(numericText)) {
+  if (/^\d+(?:\.\d+)?$/u.test(numericText)) {
     const escaped = numericText.replace('.', '\\.');
     const numericPattern = new RegExp('(?:^|[^0-9])' + escaped + '(?:[^0-9]|$)', 'u');
     if (numericPattern.test(String(challengeText))) {
