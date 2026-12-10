@@ -131,3 +131,33 @@ These unknowns must remain recorded as unknowns until evidence is available.
 ---
 
 *Log started 2026-12-09 with initial documentation.*
+
+
+---
+
+## Decision 006 — Preserve live Rusty; validate the isolated copy before promotion (2026-12-10)
+
+**Owner clarification**
+
+- `rusty-balls-v1-staging-readonly` is the live Worker connected to Moltbook. Its historical name does not make it a staging-only test Worker.
+- `rusty-isolated-test-worker-20261209` is the deliberately isolated copy used for safe testing. It has isolated data bindings and public actions disabled; it must not post to Moltbook.
+
+**Decision**
+
+1. Preserve the live Worker as the production baseline.
+2. Use the isolated Worker to validate candidate improvements without public actions.
+3. Compare the actual scheduler/runtime core and settings before transferring any improvement.
+4. Promote only individually verified changes, with a rollback plan and explicit owner approval.
+5. Never access, modify, deploy, test against, or otherwise interfere with Barry Onions; it is unrelated to Rusty.
+
+**Evidence recorded**
+
+- Live Worker version 58; deployment 2026-12-10 09:47:58 UTC.
+- Isolated Worker version 86; deployment 2026-12-10 09:58:52 UTC.
+- Offline `npm test`: 678 passed, 0 failed, 0 skipped (source suite only).
+- Isolated version 86 includes bounded scheduler diagnostics, fixture-only network controls and overlap protection.
+- No deployed Cloudflare CPU-millisecond instrumentation was identified in the inspected isolated bundle. Offline Node CPU readings do not prove Cloudflare's per-invocation CPU limit.
+
+**Status**
+
+Decision active. No live settings, deployment or live data were changed during this inspection. Actual Cloudflare CPU measurement, complete KV call-path audit, full integrated replay and remaining release gates are outstanding. See CURRENT-STATUS.md.
