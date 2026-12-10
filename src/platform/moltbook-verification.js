@@ -758,7 +758,7 @@ export function buildVerificationLearningGuidance(records = []) {
       '. Use this only as a parsing example; solve the current challenge independently.';
   });
   return [...positive, ...failed.map((lesson, index) => 'Learning from failed attempt ' + (index + 1) + ': ' + lesson)]
-    .join('\n').slice(0, 500);
+    .join('\n').slice(0, 400);
 }
 
 function sanitiseLearningAttempt(item) {
