@@ -318,3 +318,24 @@ Added `tests/worker/isolated-test-entry.test.js` to exercise the endpoint agains
 Read-only D1 inspection found the isolated /d1-replay endpoint had been invoked at 18:50:11 UTC. The daily replay marker exists, and the persisted heartbeat_state shows the test lease released with lastRun.status=completed and reason=isolated-d1-replay-complete at 18:50:14 UTC. A follow-up query confirms zero remaining job records with the isolated-d1 test prefix. This endpoint exercises repository persistence/lease cleanup directly; it does not execute the scheduled heartbeat or prove the scheduled runtime path. The endpoint response containing the per-check booleans was not captured, so do not claim every replay assertion passed from the D1 marker alone.
 
 The operation_mode singleton was subsequently set to normal at 18:54:36 UTC for the explicitly constrained isolated active-runtime window. Version 91 remains configured with no-network=true and public-actions=false. The next scheduled Cron opportunity is 19:15 UTC; after inspecting its exact-version telemetry and D1 writes, return the isolated operation mode to paused before the following scheduled wake.
+
+
+### Isolated Worker v92: outbound network guard proven on deployed Cloudflare runtime — 2026-12-10 19:00 UTC
+
+Corrected the isolated test entry to explicitly pass `RUSTY_ISOLATED_NO_NETWORK` into the runtime (defaulting to true only for the isolated harness), added a counter inside the guard for attempted blocked outbound calls, and exposed only the counter/enabled flag in the isolated diagnostics. Unit tests now require the guard to intercept outbound calls while the injected fetch adapter is never reached. The live endpoint test also requires a positive guard count.
+
+CI run [48622615573](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48622615573) passed: **696 tests, 0 failures**, production and isolated Wrangler dry-runs passed. Guarded GitHub deployment run [48622779724](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48622779724) passed and deployed isolated Worker version **92**, ID `b5bf7a3f-8c02-41be-99d4-900a96e2b8fd`. Cloudflare config retains dedicated clean D1, TEST_KV, zero-UUID test identity, `RUSTY_PUBLIC_ACTIONS_ENABLED=false`, `RUSTY_ISOLATED_NO_NETWORK=true`, and Cron `15,45 * * * *`.
+
+After forcing only isolated research scan schedules due in the clean isolated D1, the deployed `/network-self-test` endpoint returned:
+- `ok=true`
+- `networkGuardEnabled=true`
+- `blockedOutboundAttempts=3`
+- `injectedFetchCalls=0`
+- `publicWritesEnabled=false`
+- `communityActionsDisabled=true`
+- profile/inbox unavailable as expected under deliberate network isolation
+- no unhandled errors
+
+This is direct deployed evidence that the network guard itself intercepted three outbound attempts across the profile, inbox and due research test path, without reaching the injected fetch implementation or contacting external services. Research summary warnings remained zero because the readers handle the blocked response safely; the positive blocked-attempt counter is the evidence. The earlier isolated /self-test and /d1-replay checks remain valid. Live Moltbook Worker and D1 are untouched.
+
+Operation mode in the isolated D1 was changed from paused to normal at 18:54 UTC solely to permit one controlled scheduled runtime test. This is safe because v92 has both public actions disabled and the network guard enabled. Next scheduled Cron is 19:15 UTC; capture exact-version v92 logs and CPU, inspect D1 state, then return isolated mode to paused unless further controlled testing is explicitly staged. Do not interpret the three blocked outbound attempts as successful connectivity or department function. Full workload, real-source research, AI account limits, KV historical attribution, and active CPU threshold remain open.
