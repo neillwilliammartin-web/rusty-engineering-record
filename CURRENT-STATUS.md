@@ -904,3 +904,14 @@ The passing offline suite includes two different kinds of replay evidence, neith
 - The task is restricted to the exact version ID `492a4b43-0314-4652-8579-7621085e6414`; it must report CPU ms, wall time, outcome, phase timings where available, and public-write count.
 - The task must not trigger a Worker, write to Cloudflare, alter D1/KV, inspect or alter live Rusty, perform Moltbook actions, or retry the previously declined protected trace-access path.
 - If no exact-version Cron record is available, the task must report that no measurement is available rather than infer a result.
+
+
+## Automated isolated deployment guard — completed (2026-12-10 20:56 UTC)
+
+- Workflow run [48645514351](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48645514351) completed successfully. All 10 steps passed: dependency install, full offline tests, isolated Wrangler dry-run, D1 migrations, CPU index verification, isolated deployment, and post-deployment isolation guard.
+- Full offline test suite passed: **706 passed, 0 failed**.
+- Cloudflare confirms isolated Worker version **106**, ID `6d68b410-89dc-4b6b-807b-7cb1c82f0def`, deployed at 2026-12-10 20:56:04 UTC. Deployment `ec8d3d91-9862-487d-8d97-19d588f79de9` assigns 100% of isolated Worker traffic to version 106.
+- Read-back of deployed settings confirms isolated D1 `beef045c-1d5a-416d-b76b-0468a1065167`, isolated KV `f5d978ef948d4d09a92e8ef26c6a4c34`, zero-UUID identity, `RUSTY_PUBLIC_ACTIONS_ENABLED=false`, and `RUSTY_ISOLATED_NO_NETWORK=true`. Observability, logs and traces remain enabled with query-string redaction.
+- Routine validation/deployment does **not** need to wait for the 15-minute Cron schedule. Candidate pushes trigger the isolated CI/deploy workflow immediately. Cron is only the scheduled Worker runtime heartbeat; an actual scheduled-workload CPU sample still requires either the next Cron or an explicitly safe on-demand invocation that exercises the same scheduled path.
+- CPU compliance is still unproven. The earlier 104 ms active-path measurement remains the reference until exact-version-106 active-path CPU telemetry is collected. No CPU reduction is claimed.
+- Live Rusty, live D1/KV, production schedule, production secrets and Moltbook activity remain unchanged. PR #1 remains draft and unmerged.
