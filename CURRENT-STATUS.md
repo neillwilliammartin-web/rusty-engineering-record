@@ -1039,3 +1039,11 @@ A read-only query of Cloudflare's Workers KV GraphQL Analytics API has now confi
 - PR #1 remains open, draft, unmerged and mergeable. The live Worker, D1, Cron, secrets, and traffic remain unchanged. No production migration, upload, traffic shift, or Moltbook public action was performed.
 
 **Current decision:** source and isolated validation are green; release is still blocked on a complete retained production backup, a separate-database restore/migration rehearsal, and explicit owner approval.
+
+
+## Production D1 inventory follow-up — 2026-12-10 21:45 UTC
+
+- Read-only production D1 inventory confirms 14 tables: six Rusty application tables plus eight `temp_stage*` deployment-staging tables. Preserve all of them in any complete backup; do not delete or omit the staging tables merely because their names look temporary.
+- Application table counts: `rusty_runtime_records` 2,587; `rusty_research_records` 616; `rusty_usage_reservations` 161; `rusty_research_schedules` 5; `rusty_learning_records` 0; `rusty_community_action_reservations` 0. The stage tables also contain payload data (for example, stage 89–93 bundles/chunks each hold roughly 171k–183k characters), explaining why the full dump is larger than the core application data.
+- The account still has exactly 10 D1 databases. The apparent `rusty-isolated-clean-test-20261210` database is not empty: direct inspection shows the isolated schema and migration ledger 0001–0005. It is not a safe restore target and must not be overwritten. Other test databases have not been assumed safe or repurposed.
+- Per-table export could fit the fetch service's 1,000,000-character limit, but no durable file destination or verified unused restore database has been established. Do not claim a complete retained backup or restore rehearsal.
