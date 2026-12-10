@@ -255,3 +255,18 @@ Investigation lead recorded; root cause remains unknown. No code or deployment c
 The isolated version 86 `scheduled()` handler builds `testRuntime()` with fixture-only outbound fetch, disabled draft replies and public actions disabled. Its 8/7/19/6 ms CPU readings are valid Cloudflare measurements of the isolated test harness, but they are not directly comparable to the live Worker's production runtime workload.
 
 **Decision:** Keep the isolated Worker as the safety harness. Do not claim it is faster or more CPU-efficient than live Rusty from the current four-sample comparison. Any candidate CPU comparison must distinguish fixture-harness runs from production-equivalent runs and continue blocking all public actions.
+
+
+---
+
+## Decision 012 — Freeze Wrangler configs until deployment intent is reconciled (2026-12-10)
+
+The offline branch has three different Wrangler configurations:
+
+- `wrangler.production-live.jsonc`: live D1, public actions enabled, Cron `*/15 * * * *` (four/hour).
+- `wrangler.live-observation.jsonc`: live D1, public actions enabled, test mode true, Cron every minute (60/hour).
+- `wrangler.jsonc`: separate Worker name, live D1, public actions disabled, no Cron.
+
+The deployed live Worker is currently on `15,45 * * * *` (two/hour), live mode false, public actions enabled. These files do not describe one consistent release target.
+
+**Decision:** No deployment from this branch until the exact target config is reconciled with live Cloudflare settings. The observation config is not safe to deploy as-is. No deployment or configuration change was made.
