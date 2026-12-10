@@ -99,6 +99,9 @@ function normalizeEvidence(value) {
       .replace(/([elo])\1{2,}/gu, '$1$1')
       .replace(/twenenty|tweenty/gu, 'twenty')
       .replace(/seveen|seeven/gu, 'seven')
+      .replace(/meeters/gu, 'meters')
+      .replace(/seecond/gu, 'second')
+      .replace(/veloo?city/gu, 'velocity')
     : '';
 }
 
