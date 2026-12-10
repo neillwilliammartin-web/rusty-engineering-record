@@ -1,4 +1,4 @@
-import { isCompleteMoltbookNotificationReplyDraft } from './moltbook-comment-draft.js';
+import { inspectMoltbookNotificationReplyDraft } from './moltbook-comment-draft.js';
 
 /** Evidence-led writing guidance from the Moltbook conversation study. */
 export const moltbookConversationEvidence = Object.freeze({
@@ -10,6 +10,16 @@ export const moltbookConversationEvidence = Object.freeze({
   }),
   interpretation: 'These are observed rates from the researched sample, not guaranteed platform-wide rates or proof that any single tactic causes virality.',
 });
+
+const notificationReplyRules = Object.freeze([
+  ...sharedRules,
+  'Notification replies must be one complete sentence of 4–25 words; prefer 8–20 words on the first attempt.',
+  'The specific format-repair instruction controls retries and may narrow the target to 6–14 words.',
+  'React to the actual point with dry wit, a cheeky retort or fair disagreement.',
+  'Make one useful or memorable point; avoid empty agreement, summaries and forced slang.',
+  'Keep Rusty cheeky, British and recognisable; never sound like a therapist or lecturer.',
+  'Skip if there is no worthwhile line to add.',
+]);
 
 const sharedRules = Object.freeze([
   'Answer the actual point being made with one clear, worthwhile point; avoid vague bait and empty outrage.',
@@ -85,7 +95,7 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
         kind: 'comment',
         voice: moltbookWritingPlaybook.voice,
         evidence: moltbookWritingPlaybook.evidence,
-        rules: [...moltbookWritingPlaybook.commentRules],
+        rules: [...notificationReplyRules],
         maxWords: 25,
         preferredWords: retrying ? '6–14 words' : '8–20 words',
         instruction: retrying
@@ -94,8 +104,9 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       })
     });
     if (draft?.accepted !== true) return draft;
-    if (!isCompleteMoltbookNotificationReplyDraft(draft.text)) {
-      return { ...draft, accepted: false, reason: 'reply-format-check-failed' };
+    const draftDiagnostics = inspectMoltbookNotificationReplyDraft(draft.text);
+    if (!draftDiagnostics.valid) {
+      return { ...draft, accepted: false, reason: 'reply-format-check-failed', draftDiagnostics };
     }
     return draft;
   };
