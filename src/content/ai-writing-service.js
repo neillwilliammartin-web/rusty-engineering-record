@@ -276,11 +276,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       ? brief.recentHistory.map(item => item?.text).filter(value => typeof value === 'string' && value.trim())
       : [];
     const qualityDiagnostics = inspectMoltbookWritingQuality(text, { kind, recentTexts });
-    const criticalQualityReasons = qualityDiagnostics.reasons.filter(reason =>
-      ['generic-ai-or-cliche-language', 'possible-secret-or-credential', 'repeated-opening', 'too-similar-to-recent-material'].includes(reason));
-    if (criticalQualityReasons.length) return {
+    // Credentials always take precedence over task-specific diagnostics.
+    if (qualityDiagnostics.reasons.includes('possible-secret-or-credential')) return {
       accepted: false, reason: 'writing-quality-rejected', neurons: settled,
-      wordCount, draftDiagnostics: { ...qualityDiagnostics, reasons: criticalQualityReasons }
+      wordCount, draftDiagnostics: { ...qualityDiagnostics, reasons: ['possible-secret-or-credential'] }
     };
     if (kind === 'recommendation') {
       const requiredLabels = ['IDEA', 'WHY IT MAY HELP', 'EVIDENCE', 'RISKS', 'COST', 'NEXT CHECK'];
@@ -290,6 +289,12 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         draftDiagnostics: { ...qualityDiagnostics, reasons: [...qualityDiagnostics.reasons, 'recommendation-incomplete'] }
       };
     }
+    const criticalQualityReasons = qualityDiagnostics.reasons.filter(reason =>
+      ['generic-ai-or-cliche-language', 'repeated-opening', 'too-similar-to-recent-material'].includes(reason));
+    if (criticalQualityReasons.length) return {
+      accepted: false, reason: 'writing-quality-rejected', neurons: settled,
+      wordCount, draftDiagnostics: { ...qualityDiagnostics, reasons: criticalQualityReasons }
+    };
     if (!qualityDiagnostics.valid) return {
       accepted: false, reason: 'writing-quality-rejected', neurons: settled,
       wordCount, draftDiagnostics: qualityDiagnostics
