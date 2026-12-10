@@ -240,6 +240,10 @@ test('resource reservations enforce parent buckets and settle once', async () =>
   const settled = await repository.settleUsage(a.reservation.id, 27);
   assert.equal(settled.status, 'settled');
   assert.equal((await repository.getBudgetSnapshot('ordinaryComments', '2026-12-07T12:00:03.000Z')).used, 27);
+  const snapshots = await repository.getBudgetSnapshots('2026-12-07T12:00:03.000Z');
+  assert.equal(snapshots.commentReplyAttempts.used, 27);
+  assert.equal(snapshots.ordinaryComments.used, 27);
+  assert.equal(snapshots.notificationReplies.used, 0);
   await assert.rejects(repository.settleUsage(a.reservation.id, 27), /not open/);
 });
 
