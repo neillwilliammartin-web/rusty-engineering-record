@@ -112,19 +112,39 @@ const SMALL_NUMBER_WORDS = Object.freeze({
 const TENS_NUMBER_WORDS = Object.freeze({ twenty: 20, thirty: 30, forty: 40, fifty: 50,
   sixty: 60, seventy: 70, eighty: 80, ninety: 90 });
 
+function findFollowingSmallNumber(value, source) {
+  const phrase = normalizeEvidence(value);
+  if (!phrase) return { number: null, ambiguous: false };
+  const found = new Set();
+  let start = 0;
+  while ((start = source.indexOf(phrase, start)) >= 0) {
+    const tail = source.slice(start + phrase.length);
+    for (const [word, number] of Object.entries(SMALL_NUMBER_WORDS)) {
+      if (number <= 0 || number >= 10) continue;
+      const minLength = Math.max(1, word.length - 1);
+      const maxLength = Math.min(word.length + 2, tail.length);
+      for (let length = minLength; length <= maxLength; length += 1) {
+        if (editDistance(tail.slice(0, length), word) <= 2) {
+          found.add(number);
+          break;
+        }
+      }
+    }
+    start += phrase.length;
+  }
+  if (found.size > 1) return { number: null, ambiguous: true };
+  return { number: found.size === 1 ? [...found][0] : null, ambiguous: false };
+}
+
 function parseGroundedOperandEvidence(value, expected, source) {
   const parsed = parseLeadingNumberEvidence(value);
   if (parsed === null) return null;
+  const following = findFollowingSmallNumber(value, source);
+  if (following.ambiguous) return null;
   if (parsed === expected) {
     const missingTens = Object.entries(TENS_NUMBER_WORDS).some(([word, tens]) =>
       source.includes(normalizeEvidence(word + value)) && expected !== tens + parsed);
-    const missingUnits = Object.entries(TENS_NUMBER_WORDS).some(([tensWord, tens]) =>
-      tens === parsed && Object.entries(SMALL_NUMBER_WORDS).some(([unitWord, unit]) =>
-        unit > 0 && unit < 10 &&
-        source.includes(normalizeEvidence(value + unitWord)) &&
-        expected !== tens + unit
-      )
-    );
+    const missingUnits = following.number !== null && expected !== parsed + following.number;
     return missingTens || missingUnits ? null : parsed;
   }
   if (parsed >= 0 && parsed < 10) {
@@ -132,14 +152,9 @@ function parseGroundedOperandEvidence(value, expected, source) {
       tens + parsed === expected && source.includes(normalizeEvidence(word + value)));
     if (groundedCompounds.length === 1) return expected;
   }
-  if (parsed >= 20 && parsed % 10 === 0) {
-    const groundedCompounds = Object.entries(TENS_NUMBER_WORDS).filter(([word, tens]) =>
-      tens === parsed && Object.entries(SMALL_NUMBER_WORDS).some(([unitWord, unit]) =>
-        unit > 0 && unit < 10 && tens + unit === expected &&
-        source.includes(normalizeEvidence(value + unitWord))
-      )
-    );
-    if (groundedCompounds.length === 1) return expected;
+  if (parsed >= 20 && parsed % 10 === 0 && following.number !== null &&
+      expected === parsed + following.number) {
+    return expected;
   }
   return null;
 }
