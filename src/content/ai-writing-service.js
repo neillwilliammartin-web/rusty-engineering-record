@@ -247,14 +247,6 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const text = responseText(result);
     if (!text || text === '[SKIP]') return { accepted: false, reason: text === '[SKIP]' ? 'no-worthy-contribution' : 'ai-response-empty', neurons: settled };
     const wordCount = countMoltbookCommentWords(text);
-    const recentTexts = Array.isArray(brief.recentHistory)
-      ? brief.recentHistory.map(item => item?.text).filter(value => typeof value === 'string' && value.trim())
-      : [];
-    const qualityDiagnostics = inspectMoltbookWritingQuality(text, { kind, recentTexts });
-    if (!qualityDiagnostics.valid) return {
-      accepted: false, reason: 'writing-quality-rejected', neurons: settled,
-      wordCount, draftDiagnostics: qualityDiagnostics
-    };
     if (kind === 'comment') {
       const draftDiagnostics = purpose === 'notification-reply'
         ? inspectMoltbookNotificationReplyDraft(text)
@@ -265,6 +257,14 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           : draftDiagnostics.reasons.includes('too-many-words') ? 'comment-too-long' : 'comment-incomplete-or-unpunctuated',
         neurons: settled, wordCount, draftDiagnostics };
     }
+    const recentTexts = Array.isArray(brief.recentHistory)
+      ? brief.recentHistory.map(item => item?.text).filter(value => typeof value === 'string' && value.trim())
+      : [];
+    const qualityDiagnostics = inspectMoltbookWritingQuality(text, { kind, recentTexts });
+    if (!qualityDiagnostics.valid) return {
+      accepted: false, reason: 'writing-quality-rejected', neurons: settled,
+      wordCount, draftDiagnostics: qualityDiagnostics
+    };
     if (kind === 'recommendation') {
       const requiredLabels = ['IDEA', 'WHY IT MAY HELP', 'EVIDENCE', 'RISKS', 'COST', 'NEXT CHECK'];
       const missingLabels = requiredLabels.filter(label => !text.toUpperCase().includes(label));
