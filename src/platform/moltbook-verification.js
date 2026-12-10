@@ -219,7 +219,7 @@ function containsNoisyTerm(value, terms) {
   const targets = Array.isArray(terms) ? terms : [terms];
   for (const rawToken of tokens) {
     const token = collapseRepeatedLetters(rawToken);
-    if (targets.some(term => token === term || editDistance(token, term) <= 2)) return true;
+    if (targets.some(term => token === term || editDistance(token, term) <= (term === 'force' ? 1 : 2))) return true;
   }
   return false;
 }
