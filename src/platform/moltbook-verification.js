@@ -106,8 +106,8 @@ function countOccurrences(source, phrase) {
 
 const SMALL_NUMBER_WORDS = Object.freeze({
   zero: 0, one: 1, two: 2, three: 3, thre: 3, four: 4, five: 5, fiive: 5, six: 6, seven: 7, eight: 8, nine: 9,
-  ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15,
-  sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19
+  ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, fiften: 15,
+  sixteen: 16, sixten: 16, seventeen: 17, seventen: 17, eighteen: 18, eighten: 18, nineteen: 19, nineten: 19
 });
 const TENS_NUMBER_WORDS = Object.freeze({ twenty: 20, twenenty: 20, thirty: 30, forty: 40, fifty: 50,
   sixty: 60, seventy: 70, eighty: 80, ninety: 90 });
