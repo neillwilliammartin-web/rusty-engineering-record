@@ -82,7 +82,7 @@ After rollback, verify the previous version has 100% traffic and that its schedu
 
 ## Current release blockers
 
-1. PR #1 is still draft and latest observed metadata says `mergeable=false`.
+1. PR #1 remains draft and unmerged; the latest read-only GitHub metadata reports `mergeable=true`. Draft status is deliberate pending final release review and owner approval.
 2. The live D1 backup/restore rehearsal has not been performed.
 3. Migration 0005 is not yet present on live D1; the live D1 has no migration ledger.
 4. The candidate has not yet been tested against live Moltbook reads or public actions. This is deliberately deferred to the approved full-feature live trial.
