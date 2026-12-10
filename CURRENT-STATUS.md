@@ -956,3 +956,14 @@ A read-only query of Cloudflare's Workers KV GraphQL Analytics API has now confi
 - Network self-test again blocked all 3 outbound attempts before injected fetch; zero injected fetch calls and zero errors. D1 persistence/recovery replay passed.
 - This is a targeted CPU-work reduction, **not a measured CPU result**. No Cloudflare CPU-ms value was available in the workflow logs. The earlier 104 ms active-path Cron CPU measurement remains the release blocker; no claim of Free-plan compliance is made.
 - Live Moltbook Worker, production D1/KV, production schedules, secrets and public activity remain untouched. PR #1 remains draft and unmerged.
+
+
+## Stale-run recovery query reduction and regression verification — 2026-12-10 21:28 UTC
+
+- Optimised stale-run inspection so pending community reservations are joined to their owning jobs in D1 instead of loading every job into Worker memory and scanning the full list for each reservation.
+- Added a regression test covering an owned held reservation and an orphaned reservation. The first test attempt exposed a test-only field-name mismatch (`idempotencyKey` versus the repository's `idempotency_key`); corrected the assertion.
+- Exact candidate head `8ac801306430de4e87a96056b3fbde58bfb546d0` passed [workflow run 48651420000](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48651420000): **708 tests passed, 0 failed**. Isolated build, migration/index gate, deployment, settings guard, scheduled invocation, runtime department/writing checks, network proof, and D1 replay all passed.
+- Isolated Worker version **128**, ID `78d9c6be-6f8b-4461-a071-e8b19ec03b21`, deployment `6e57bd28-4745-4c60-9a81-9c958fb57434`, 100% isolated traffic, deployed 2026-12-10 21:27:20 UTC.
+- Read-back confirms isolated D1/KV, zero-UUID identity, public actions disabled, and outbound network blocked. On-demand normal-mode scheduled heartbeat completed at slot `2026-12-11T00:45:00.000Z`, with zero public writes. Network self-test blocked 3 outbound attempts before fetch; injected fetch calls remained zero.
+- These query reductions target Worker-side CPU work, but **do not establish CPU compliance**. The 104 ms active Cron CPU result remains the only measured active-path CPU figure and is still above the Free-plan 10 ms limit. The latest run does not expose CPU milliseconds.
+- Live Moltbook Worker, production D1/KV, schedules, secrets and public activity remain untouched. PR #1 remains draft and unmerged.
