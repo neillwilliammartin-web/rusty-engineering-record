@@ -5,6 +5,8 @@
 - Export bookmark: `0000010c-00000000-0000513d-fe5fbc49b539eeb1a37e5d2c05c2d4b9`
 - Captured: 2026-12-10 22:28 UTC
 - Format: logical SQL schema plus per-table SQL INSERT chunks.
+- Contents: 15 queryable tables, 4,124 rows and 50 SQL INSERT chunk files.
+- Total stored backup size: approximately 6.46 MB, including schema and documentation.
 - This backup branch is separate from the production deployment branch.
 
 ## Restore
