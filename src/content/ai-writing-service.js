@@ -1,5 +1,5 @@
 import { createAiWritingProof } from './ai-writing-proof.js';
-import { countMoltbookCommentWords, inspectMoltbookCommentDraft, inspectMoltbookNotificationReplyDraft, inspectMoltbookWritingQuality } from './moltbook-comment-draft.js';
+import { countMoltbookCommentWords, inspectMoltbookCommentDraft, inspectMoltbookNotificationReplyDraft, inspectMoltbookWritingQuality, containsMoltbookSecret } from './moltbook-comment-draft.js';
 import { moltbookWritingPlaybook } from './moltbook-performance-guidance.js';
 
 export const DEFAULT_WRITING_MODEL = '@cf/openai/gpt-oss-120b';
@@ -128,7 +128,21 @@ function positiveNeuronUsage(result) {
 
 function safeContext(value, maxChars) {
   if (typeof value !== 'string') return '';
-  return value.trim().slice(0, maxChars);
+  const clean = value.trim();
+  return containsMoltbookSecret(clean) ? '' : clean.slice(0, maxChars);
+}
+
+function sanitizeWritingBriefValue(value, depth = 0) {
+  if (typeof value === 'string') return containsMoltbookSecret(value) ? '' : value;
+  if (Array.isArray(value)) return value.slice(0, 50)
+    .map(item => sanitizeWritingBriefValue(item, depth + 1))
+    .filter(item => item !== '' && item !== null && item !== undefined);
+  if (value && typeof value === 'object' && depth < 5) {
+    return Object.fromEntries(Object.entries(value)
+      .map(([key, item]) => [key, sanitizeWritingBriefValue(item, depth + 1)])
+      .filter(([, item]) => item !== '' && item !== null && item !== undefined));
+  }
+  return value;
 }
 
 export function estimateWritingReservation({ model = DEFAULT_WRITING_MODEL, maxInputChars = DEFAULT_WRITING_MAX_INPUT_CHARS,
@@ -168,7 +182,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       ? Math.min(purpose === 'notification-reply' ? 64 : 112, requestedLimit)
       : requestedLimit;
     if (!cleanSubject && !cleanContext && !cleanSource) throw new TypeError('real discussion or subject context is required');
-    const brief = compactWritingBrief(writingBrief && typeof writingBrief === 'object' ? writingBrief : {
+    const rawBrief = writingBrief && typeof writingBrief === 'object' ? writingBrief : {
       version: 'moltbook-writing-playbook-2026-12-08',
       kind,
       voice: [
@@ -194,7 +208,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       instruction: purpose === 'notification-reply'
         ? 'Write exactly one complete sentence of 4–25 words. End with punctuation; no preamble or extra sentence.'
         : ''
-    }, kind);
+    };
+    const brief = compactWritingBrief(sanitizeWritingBriefValue(rawBrief), kind);
     const commentVoiceExamples = kind === 'comment' ? `Style example: “That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.” Keep it original.` : '';
     const commentLengthGuidance = purpose === 'notification-reply'
       ? 'Notification replies are one complete sentence, no more than 25 words. Follow the writing brief instruction exactly for the preferred range; never use a multi-sentence or 26–70-word exception.'
