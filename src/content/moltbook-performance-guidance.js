@@ -87,7 +87,7 @@ const DRAFT_FEEDBACK_LABELS = Object.freeze({
   'too-similar-to-recent-material': 'Use a genuinely new point, structure and wording.',
   'draft-length-out-of-range': 'Keep this draft within the correct task length limits.',
   'too-few-words': 'The previous reply was too short; write at least four complete words.',
-  'too-many-words': 'The previous reply exceeded the word limit; keep it concise.',
+  'too-many-words': 'The previous reply exceeded its word limit; keep it concise.',
   'line-break': 'The previous reply contained a line break; write one clean paragraph.',
   'missing-terminal-punctuation': 'Finish the sentence with terminal punctuation.',
   'trailing-ellipsis': 'Finish the thought instead of ending with an ellipsis.',
