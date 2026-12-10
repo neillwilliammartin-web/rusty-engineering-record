@@ -176,8 +176,24 @@ async function validHqSession(request, env) {
     return Number(payload.exp) > Date.now();
   } catch { return false; }
 }
+const HQ_ALLOWED_ORIGINS = new Set([
+  "https://id-preview--3fa4d04a-a090-4f27-921f-fdbe37dd07a1.lovable.app"
+]);
 function sameHqOrigin(request) {
-  return request.headers.get("Origin") === new URL(request.url).origin;
+  const origin = request.headers.get("Origin");
+  return origin === new URL(request.url).origin || HQ_ALLOWED_ORIGINS.has(origin);
+}
+function withCors(request, response) {
+  const origin = request.headers.get("Origin");
+  if (!origin || !HQ_ALLOWED_ORIGINS.has(origin)) return response;
+  const headers = new Headers(response.headers);
+  headers.set("Access-Control-Allow-Origin", origin);
+  headers.set("Access-Control-Allow-Credentials", "true");
+  headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  headers.set("Access-Control-Allow-Headers", "Content-Type");
+  headers.set("Access-Control-Max-Age", "86400");
+  headers.append("Vary", "Origin");
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 function sameSecret(a,b) {
   const x = HQ_ENCODER.encode(String(a));
@@ -218,8 +234,7 @@ async function changeRustyMode(db, action) {
   return {ok:true,mode:next.mode,message:action==="pause"?"Rusty has been paused.":"Rusty has been resumed."};
 }
 
-export default {
-  async fetch(request, env) {
+async function handleRequest(request, env) {
     const url = new URL(request.url);
 
     if (url.pathname === "/api/login" && request.method === "POST") {
@@ -230,7 +245,7 @@ export default {
       const token = await makeHqSession(env.HQ_SESSION_SECRET);
       const response = json({ok:true},200);
       const headers = new Headers(response.headers);
-      headers.set("set-cookie","rusty_hq_session="+token+"; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=28800");
+      headers.set("set-cookie","rusty_hq_session="+token+"; Path=/; HttpOnly; Secure; SameSite=None; Secure; Partitioned; Max-Age=28800");
       return new Response(response.body,{status:200,headers});
     }
     if (url.pathname === "/api/auth" && request.method === "GET") {
@@ -240,7 +255,7 @@ export default {
       if (!sameHqOrigin(request)) return json({error:"This request was not from Rusty HQ."},403);
       const response = json({ok:true},200);
       const headers = new Headers(response.headers);
-      headers.set("set-cookie","rusty_hq_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0");
+      headers.set("set-cookie","rusty_hq_session=; Path=/; HttpOnly; Secure; SameSite=None; Secure; Partitioned; Max-Age=0");
       return new Response(response.body,{status:200,headers});
     }
     if (url.pathname === "/api/control" && request.method === "POST") {
@@ -278,5 +293,15 @@ export default {
       }
     }
     return new Response("Not found", {status:404,headers:{"cache-control":"no-store"}});
+}
+export default {
+  async fetch(request, env) {
+    const origin = request.headers.get("Origin");
+    const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/") && request.method === "OPTIONS") {
+      if (!HQ_ALLOWED_ORIGINS.has(origin)) return new Response("Forbidden", { status: 403 });
+      return withCors(request, new Response(null, { status: 204 }));
+    }
+    return withCors(request, await handleRequest(request, env));
   }
 };
