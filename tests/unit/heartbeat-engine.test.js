@@ -754,3 +754,38 @@ test('saved notification replies stay runnable when inbox sync is intentionally 
   assert.notEqual(held.job?.id, unread.id);
   assert.equal(blocked.platform.writes.length, 0, 'a recorded failed inbox read must still hold notification replies');
 });
+
+
+test('environment-disabled public action is a confirmed no-send and never becomes uncertain', async () => {
+  const now = '2026-12-10T19:45:00.000Z';
+  const h = createHarness({ now });
+  let readbackCalls = 0;
+  h.ports.platform.submit = async () => {
+    const error = new Error('Rusty public actions are disabled by the environment');
+    error.code = 'PUBLIC_ACTIONS_DISABLED';
+    error.notSent = true;
+    throw error;
+  };
+  h.ports.platform.readPublic = async () => {
+    readbackCalls += 1;
+    return { available: false, visible: false };
+  };
+  const jobs = [job('post-disabled', 'post', 1, now, now)];
+  const result = await engine.runHeartbeat({
+    runId: 'run-public-actions-disabled', leaseMs: 60_000,
+    jobs, heartbeatState: h.heartbeatState, utcDateCount: 0
+  }, h.ports);
+
+  assert.equal(result.transportOutcome, 'disabled');
+  assert.deepEqual(result.resolution, {
+    state: 'not-visible', retryable: false, reason: 'public-actions-disabled'
+  });
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.reason, 'public-actions-disabled');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(h.heartbeatState.lastPublicWriteAt, null);
+  assert.deepEqual(h.heartbeatState.postCountByUtcDate, {});
+  assert.equal(readbackCalls, 0, 'a disabled action must not attempt public readback');
+  assert.equal(h.storage.actionOutcomes[0].transportOutcome, 'disabled');
+  assert.equal(h.storage.actionOutcomes[0].resolution.state, 'not-visible');
+});
