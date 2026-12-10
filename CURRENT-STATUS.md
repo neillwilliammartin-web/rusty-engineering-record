@@ -65,3 +65,27 @@ The live Worker remains the production baseline. Compare candidate changes again
 ## Release rule
 
 Keep live Rusty operating as the production baseline. Use the isolated Worker for safe validation. Do not deploy or change live settings until the candidate/live comparison, required evidence, rollback plan and explicit owner approval are complete.
+
+
+## New Cloudflare CPU telemetry evidence (2026-12-10, 11:46 UTC)
+
+Cloudflare Workers Observability was found to expose real invocation CPU time in the `cloudflare-workers` dataset as `$workers.cpuTimeMs`. Raw event records also include Worker script name, deployed version ID, event type, outcome, wall time and timestamp. This is actual Cloudflare invocation telemetry, not a Node.js simulation.
+
+**Current deployment window:** from the live Worker version 58 deployment at 2026-12-10 09:47:58 UTC to approximately 11:46 UTC.
+
+Raw scheduled invocation records observed for the current versions:
+
+| Worker / version | Observed CPU ms | Outcome | Notes |
+|---|---:|---|---|
+| Live `rusty-balls-v1-staging-readonly`, version 58 | 10, 10, 10, 11 | All `ok` | Four scheduled event records in the event query |
+| Isolated `rusty-isolated-test-worker-20261209`, version 86 | 6, 7, 8, 19 | All `ok` | Four scheduled event records in the event query |
+
+**Interpretation**
+- The Free-plan limit is 10 ms per Cron Trigger invocation, according to Cloudflare's current limits documentation.
+- The live sample contains one invocation at 11 ms, and the isolated sample contains one at 19 ms. Both therefore have observed samples above 10 ms, although Cloudflare recorded these outcomes as `ok`.
+- Cloudflare documents some built-in flexibility for infrequent overruns, but says consistent overruns can result in termination. An `ok` outcome does not establish that the design reliably stays below the limit.
+- The current sample is very small (four invocations per Worker). It is not enough to establish a stable average, p95, or full-day compliance.
+- A separate seven-day query by Worker name (without filtering deployment version) returned 246 live scheduled events with average 62.38 ms, p95 268 ms, max 508 ms; isolated returned 6 events with average 32.5 ms, p95 86 ms, max 86 ms. These historical aggregates include prior deployment activity and must **not** be attributed to current versions. The broad-window aggregate and raw current-window event records did not reconcile cleanly; do not use that aggregate for release decisions.
+- Query IDs: current-window aggregates `wq1jb6f0d1jsvjr7uh8uvuc0` (live) and `qkytz2e4q8tjkh6s9ubwa18u` (isolated); raw event queries `1txk80ovlhfj9pb6e1mlkp2s` (live) and `u2hbsx0o2u8iix2hgvkfenfx` (isolated).
+
+**CPU gate remains open / not passed.** Continue collecting version-filtered scheduled invocation records over a representative full day. Investigate why the isolated candidate can reach 19 ms despite bounded diagnostic work. Keep public action behaviour unchanged while diagnosing; no deployment or configuration change has been made.
