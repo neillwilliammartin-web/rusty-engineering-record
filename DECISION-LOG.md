@@ -447,3 +447,53 @@ The recovered source branch had an unrelated Git root from the engineering-recor
 GitHub Actions run 48571447552 succeeded: `npm ci`, 688 tests passed, zero failures/skips, and both production and isolated Wrangler dry-run builds passed. No deployment occurred. The production dry-run is only a config/build proof and explicitly references the live D1/AI and public-actions=true; the isolated dry-run shows isolated D1/TEST_KV and public-actions=false.
 
 The manual isolated deployment workflow is now guarded to branch `rusty-source-integrated-20261210` and exact confirmation `DEPLOY-ISOLATED`. It remains blocked until the owner adds a suitably scoped `CLOUDFLARE_API_TOKEN` GitHub Actions secret. Do not deploy the live Worker from this workflow or this PR.
+
+
+---
+
+## Decision 023 — Isolated candidate must export a scheduled handler before CPU validation (2026-12-10)
+
+The isolated Wrangler config declares Cron triggers, so the isolated entrypoint must export a scheduled handler. Review found it did not. The candidate now delegates Cron to the shared scheduled handler and the D1-only operation-mode preflight, with the isolated runtime factory retaining fake AI, blocked outbound fetch, isolated D1/TEST_KV and public-actions=false.
+
+A regression test executes the off-mode preflight through the isolated entrypoint and verifies zero runtime steps and zero public writes. GitHub Actions run 48572339753 passed 689 tests and both Wrangler dry-runs. Draft PR #1 is mergeable but intentionally unmerged. Actual Cloudflare CPU results remain an open gate until isolated deployment.
+
+
+---
+
+## Decision 023 — Require a real scheduled isolated entrypoint before CPU validation (2026-12-10)
+
+The isolated candidate must expose the scheduled handler, not merely HTTP self-test routes. Its entrypoint now delegates `scheduled` to a worker created with the D1-only operation-mode preflight and a runtime whose outbound fetch is blocked. A regression test proves the off-mode path exits before runtime creation and records zero steps/zero public writes.
+
+GitHub CI run 48572357202 passed 689 tests and both Wrangler dry-run builds. This proves source/config integrity only. Cloudflare deployment history confirms the isolated Worker is still on its earlier deployed version; no new scheduled CPU samples exist for the candidate. The deployment remains gated on the owner-provided Actions token and manual isolated-only workflow. Live Rusty remains untouched.
+
+
+---
+
+## Decision 024 — Require full observability on the isolated CPU candidate (2026-12-10)
+
+The isolated Worker config must enable persisted logs, traces and issues with 100% head sampling and query-string redaction. This allows exact-version CPU and invocation trace evidence after isolated deployment. A regression test protects this configuration. Current source branch head `7d0cc6c` passes GitHub CI: 689 tests and both Wrangler dry-runs. No deployment occurred; the owner-controlled Cloudflare token and manual isolated workflow remain required.
+
+
+---
+
+## Decision 025 — Treat exact-version CPU telemetry as a release gate (2026-12-10)
+
+The latest exact-version 24-hour Cloudflare scheduled-event samples show isolated v86 at mean 8.2 ms / max 19 ms (one over 10 ms) and live v58 at mean 9.2 ms / max 14 ms (two over 10 ms, four at 10 ms). Neither meets a strict 10 ms CPU gate. Live samples are stay-off only; the existing isolated v86 is not the latest GitHub candidate. The new candidate must be deployed to the isolated Worker and measured before any production change. The 19 ms trace's D1 spans were individually short; exact JS/runtime cause remains open.
+
+A read-only D1 inspection showed inconsistent timestamps in old isolated heartbeat-report rows; those rows are not accepted as evidence of recent execution. Cloudflare scheduled event telemetry is the authoritative source for execution time and CPU. No deployment or data mutation is authorised by this decision.
+
+
+---
+
+## Decision 024 — Use unique execution IDs for repeated Cron deliveries and preserve isolated observability (2026-12-10)
+
+Isolated D1 recorded a `heartbeat event ID conflict` while paused. The previous worker-run ID was deterministic from `scheduledTime`, so a repeated delivery could reuse event IDs with different runtime event payloads. The candidate now adds a per-execution UUID and a regression test proves same-scheduled-time deliveries get distinct IDs. This prevents the suspected collision pattern; historical payload-level causality remains unproven.
+
+The isolated Wrangler config explicitly enables observability, invocation logs, traces and issues, with query-string redaction. GitHub Actions run 48573474156 passed 690 tests and both dry-run builds. No deployment or D1 state mutation occurred. Continue to require isolated-only deployment and actual CPU telemetry before any live release.
+
+
+---
+
+## Decision 026 — Instrument isolated scheduled phases before next CPU trial (2026-12-10)
+
+The candidate will record D1 preflight, runtime-construction and per-heartbeat-step durations in one structured scheduler log per invocation. This avoids one log write per phase while allowing the next exact-version CPU outlier to be attributed. The instrumentation is isolated-only and has a passing deterministic test. Current source head `328070e` passed 691 tests and both Wrangler dry-runs. It has not been deployed; existing isolated v86 still has a 19 ms outlier. Do not release live based on these offline tests.

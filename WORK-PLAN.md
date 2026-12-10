@@ -279,3 +279,50 @@ Validation after the change: **688/688 tests passed**, zero failures/skips; both
 - Production dry-run confirms the live D1/AI and public-actions=true configuration but did not deploy. Isolated dry-run confirms isolated D1/TEST_KV, zero-UUID identity and public-actions=false.
 - Manual isolated deployment workflow is restricted to `rusty-source-integrated-20261210` and requires `DEPLOY-ISOLATED`; it still needs the owner-created `CLOUDFLARE_API_TOKEN` secret.
 - Next: review PR #1, add the scoped Cloudflare token through GitHub Settings, then run and verify only the isolated deployment. Keep live Rusty untouched until CPU, full-day AI usage, integrated 24-hour and remaining evidence gates are closed.
+
+
+## Latest isolated scheduled-path validation — 2026-12-10
+
+The isolated entrypoint now exports a scheduled handler and invokes the D1-only operation-mode preflight before creating the isolated runtime. A regression test proves a future off marker returns stay-off with zero runtime steps and zero public writes. The isolated runtime continues to use fake AI, blocked outbound fetch, isolated D1/TEST_KV and public-actions=false.
+
+GitHub Actions run 48572339753 passed **689/689 tests** and both production and isolated Wrangler dry-runs. The isolated build now includes the scheduled path (733.62 KiB / 178.09 KiB gzip). Draft PR #1 is mergeable but intentionally unmerged.
+
+Next: owner adds scoped `CLOUDFLARE_API_TOKEN`, then manually deploys only the isolated config with `DEPLOY-ISOLATED`; verify deployed bindings, scheduled execution, and actual CPU telemetry. Do not deploy live Rusty yet.
+
+
+## Latest isolated-entrypoint and CI work — 2026-12-10
+
+- Corrected the isolated entrypoint to export a scheduled handler wired to `createWorker` with the D1-only operation-mode preflight and isolated test runtime.
+- Added a regression test proving an unexpired off-mode marker returns before runtime creation: preflight true, zero steps, zero public writes, exact D1 SELECT.
+- Latest GitHub CI run 48572357202 passed **689/689** tests and both production and isolated Wrangler dry-runs. CI did not deploy.
+- Cloudflare read-only verification confirms neither Worker has a new deployment. Exact-version telemetry showed no scheduled events in the 13:30–14:55 UTC check window; live D1 remains at the 03:45 UTC allowance-exhausted heartbeat.
+- Next hard gate: add the owner-controlled `CLOUDFLARE_API_TOKEN` secret and manually dispatch the isolated-only workflow. Then verify deployed version, isolated bindings, public-actions=false, and actual CPU samples before proceeding.
+
+
+## Current isolated candidate monitoring config — 2026-12-10
+
+The isolated Wrangler config now enables Cloudflare observability (logs, traces, issues, 100% head sampling, query-string redaction), with a regression test. Current head `7d0cc6c` passed GitHub CI run 48572736355: 689/689 tests, production dry-run, isolated dry-run. No deployment occurred. Next gate remains owner-provided `CLOUDFLARE_API_TOKEN` and manual isolated-only workflow dispatch; after deploy, inspect exact-version scheduled traces and CPU before any live release.
+
+
+## CPU gate update — 2026-12-10 14:55 UTC
+
+Exact-version Cloudflare event filters now use `$workers.scriptVersion.id`. Latest 24h scheduled telemetry:
+- Existing isolated v86: 10 samples, mean 8.2 ms, median 7 ms, max 19 ms; one over 10 ms.
+- Live v58: 10 samples, mean 9.2 ms, median 10 ms, max 14 ms; two over 10 ms, four at 10 ms.
+Neither passes a strict 10 ms CPU gate. Live events are stay-off and do not represent active-workload CPU. Isolated v86 is not the latest GitHub candidate source; new candidate CPU is still unmeasured until isolated deployment.
+The 19 ms trace D1 spans were individually sub-2 ms; root CPU cause remains unresolved. Ignore inconsistent/future timestamps in old isolated D1 heartbeat-report rows as runtime proof; use Cloudflare event telemetry.
+Current source head `159bba9` has successful CI: 690/690 tests and both dry-run builds. Next: isolate the 19 ms CPU cause with step instrumentation in the new candidate, obtain owner-managed Actions token, deploy only isolated candidate, then measure its exact version. Live stays untouched.
+
+
+## Cron replay ID collision and observability — 2026-12-10
+
+The isolated D1 read showed a paused state after `heartbeat event ID conflict`. The candidate now uses per-execution UUIDs in worker-run IDs, preventing a repeated Cron delivery at the same scheduledTime from reusing event IDs. A regression test proves two deliveries with the same scheduledTime receive distinct IDs. This is a mitigation for the likely collision mechanism; the exact historical conflicting payload remains unproven.
+
+The isolated config explicitly retains full Cloudflare observability and query-string redaction. Latest CI run 48573474156 passed **690/690 tests**, plus production and isolated Wrangler dry-runs. Draft PR #1 is mergeable but intentionally unmerged.
+
+Next: add scoped `CLOUDFLARE_API_TOKEN` to GitHub Actions, then manually deploy only the isolated config and verify scheduled CPU telemetry and safe isolation. Do not change the isolated D1 paused marker as part of this deployment; do not deploy live Rusty.
+
+
+## Isolated CPU phase instrumentation — 2026-12-10
+
+The candidate now emits one structured timing record per scheduled invocation, with preflight, runtime-construction and per-step durations. A deterministic test covers ordering and valid duration values. Latest source head `328070e` passed CI run 48573953477: **691/691 tests**, both Worker dry-runs passed. This is not deployed yet. After owner-managed Cloudflare token setup, deploy only isolated candidate and correlate its new phase timings with exact-version CPU telemetry. The deployed old isolated v86 still has one 19 ms outlier in ten samples; live v58 has two >10 ms samples but is stay-off only.
