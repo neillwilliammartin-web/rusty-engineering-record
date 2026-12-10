@@ -591,3 +591,16 @@ Latest CI: [run 48572339753](https://github.com/neillwilliammartin-web/rusty-eng
 - No Worker deployment or live D1/KV mutation occurred.
 
 Draft PR [#1](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1) is now mergeable but remains intentionally unmerged. The isolated deployment workflow is manual-only, restricted to `rusty-source-integrated-20261210` and `DEPLOY-ISOLATED`; it requires the owner to add `CLOUDFLARE_API_TOKEN`. Actual scheduled CPU performance remains unproven until the isolated candidate is deployed and measured.
+
+
+## Isolated scheduled preflight correction and latest CI — 2026-12-10 14:50 UTC
+
+Code review found the isolated test entrypoint did not previously export a scheduled handler. This is now corrected on `rusty-source-integrated-20261210`: it wires `createWorker({ createRuntime: testRuntime, preflight: readOperationModePreflight })` and exports `scheduled` to the isolated Worker. The runtime factory retains a blocked outbound-fetch adapter and test-only identity; the isolated Wrangler config retains isolated D1 + TEST_KV and `RUSTY_PUBLIC_ACTIONS_ENABLED=false`.
+
+A regression test calls the scheduled entrypoint with a D1 fixture containing an unexpired off-mode marker and proves the preflight returns `stay-off`, `preflight=true`, zero runtime steps and zero public writes. It also verifies the exact D1-only SELECT. This is a deterministic unit proof, not a Cloudflare CPU measurement.
+
+Latest GitHub CI run [48572357202](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48572357202) passed on commit `3a0b440e3bec3693c47186e774c64bd7bcc179db`: **689 tests passed, 0 failed, 0 skipped**, `npm ci` reported zero vulnerabilities, production dry-run succeeded (725.48 KiB / 176.03 KiB gzip), and isolated dry-run succeeded (733.62 KiB / 178.09 KiB gzip). Logs confirm production config binds live D1 and public actions true, while isolated config binds isolated D1 + TEST_KV and public actions false. Both builds exited in dry-run mode; no deploy.
+
+Read-only Cloudflare checks at approximately 14:50 UTC confirm no new Worker deployments: live remains version `baf7a935-f8ac-4ea4-a3ee-2a02e8459b1d` (deployment 09:47:58Z), isolated remains version `99215a3d-8b91-4080-9688-57a240168eb7` (deployment 09:58:52Z). Exact-version observability query found no scheduled invocation events for either version between 13:30 and 14:55 UTC. Live D1's latest heartbeat remains the 03:45 UTC `allowance-exhausted` record. Thus actual scheduled CPU and resumed live heartbeats remain unproven; do not infer that the preflight is deployed.
+
+The isolated deployment is still blocked by the owner-supplied GitHub Actions secret `CLOUDFLARE_API_TOKEN` and manual `DEPLOY-ISOLATED` workflow dispatch. No secret was accessed, created or changed. No live Worker, D1/KV state or Moltbook public activity was changed.
