@@ -138,6 +138,9 @@ export function createRustyWorkerRuntime(env, {
     throw new TypeError('D1 binding DB is required');
   }
   if (typeof fetchImpl !== 'function') throw new TypeError('Worker fetch is unavailable');
+  const runtimeFetch = env.RUSTY_ISOLATED_NO_NETWORK === 'true'
+    ? async () => { throw new Error('outbound-network-disabled-by-isolated-test-config'); }
+    : fetchImpl;
 
   const apiKey = requiredBinding(env.MOLTBOOK_API_KEY, 'MOLTBOOK_API_KEY is required');
   const agentName = requiredBinding(env.MOLTBOOK_AGENT_NAME, 'MOLTBOOK_AGENT_NAME is required');
@@ -146,13 +149,13 @@ export function createRustyWorkerRuntime(env, {
   if (!clock || typeof clock.now !== 'function') throw new TypeError('runtime clock is required');
   if (draftNotificationReply !== null && typeof draftNotificationReply !== 'function') throw new TypeError('notification reply writer must be a function');
 
-  const readClient = createMoltbookReadClient({ apiKey, fetchImpl });
+  const readClient = createMoltbookReadClient({ apiKey, fetchImpl: runtimeFetch });
   let verificationHandler = null;
   const verificationAdapter = async (response, context) => verificationHandler
     ? verificationHandler(response, context)
     : { status: 'quarantined', verified: false, verificationRequired: true, reason: 'verification-handler-not-ready' };
   const liveHeartbeatPlatform = createMoltbookHeartbeatPlatform({
-    apiKey, agentName, agentId, defaultSubmolt, readClient, fetchImpl, verificationHandler: verificationAdapter
+    apiKey, agentName, agentId, defaultSubmolt, readClient, fetchImpl: runtimeFetch, verificationHandler: verificationAdapter
   });
   const publicWritesEnabled = env.RUSTY_PUBLIC_ACTIONS_ENABLED === 'true';
   const platform = Object.freeze({
@@ -162,7 +165,7 @@ export function createRustyWorkerRuntime(env, {
       : async () => { throw new Error('Rusty public actions are disabled by the environment'); }
   });
   const communityActions = publicWritesEnabled
-    ? createMoltbookCommunityActionClient({ apiKey, readClient, fetchImpl, verificationHandler: verificationAdapter })
+    ? createMoltbookCommunityActionClient({ apiKey, readClient, fetchImpl: runtimeFetch, verificationHandler: verificationAdapter })
     : null;
 
   const researchSources = {
@@ -170,7 +173,7 @@ export function createRustyWorkerRuntime(env, {
       client: readClient,
       interests: ['AI', 'AI agent', 'AI agents', 'agentic', 'agents', 'LLM', 'machine learning', 'software', 'technology', 'automation', 'cloud', 'developer', 'humour', 'comedy', 'memes', 'culture', 'air conditioning', 'HVAC', 'cooling', 'energy efficiency', 'UK economy', 'stocks and shares']
     }),
-    readFeed: createRssFeedReader({ fetchImpl }),
+    readFeed: createRssFeedReader({ fetchImpl: runtimeFetch }),
     vote: communityActions ? input => communityActions.vote(input) : null
   };
   const researchSettings = createDefaultResearchSettings();
@@ -195,7 +198,7 @@ export function createRustyWorkerRuntime(env, {
   const challengeSolver = createWorkersAiChallengeSolver(accountedChallengeAi);
   verificationHandler = createMoltbookVerificationHandler({
     apiKey,
-    fetchImpl,
+    fetchImpl: runtimeFetch,
     solveChallenge: challengeSolver,
     clock: () => Date.parse(clock.now()),
     loadLearning: async () => {
