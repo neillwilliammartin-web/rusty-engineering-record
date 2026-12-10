@@ -284,12 +284,43 @@ export default {
       const scheduledTime = scheduled.getTime();
       const scheduledSlot = scheduled.toISOString();
       const fixtureRunId = 'cron-' + String(scheduledTime);
+      const diagnosticMode = url.searchParams.get('mode') ?? 'full';
+      if (!['full', 'baseline', 'profile-only', 'notifications-only'].includes(diagnosticMode)) {
+        isolatedCpuDiagnosticInFlight = false;
+        return Response.json({ ok: false, error: 'Unsupported diagnostic mode' }, { status: 400 });
+      }
       const handler = createScheduledHandler({
-        createRuntime: async () => testRuntime(env, {
-          fetchImpl: (input, init) => isolatedCpuFixtureFetch(input, init, fixtureRunId),
-          draftNotificationReply: async () => ({ accepted: false, reason: 'isolated-cron-fixture-draft-disabled' }),
-          clock: { now: () => scheduledSlot }
-        }),
+        createRuntime: async () => {
+          const runtime = testRuntime(env, {
+            fetchImpl: (input, init) => isolatedCpuFixtureFetch(input, init, fixtureRunId),
+            draftNotificationReply: async () => ({ accepted: false, reason: 'isolated-cron-fixture-draft-disabled' }),
+            clock: { now: () => scheduledSlot }
+          });
+          if (['baseline', 'notifications-only'].includes(diagnosticMode)) {
+            runtime.ports.platform = {
+              ...runtime.ports.platform,
+              checkPublicProfile: async () => ({
+                available: true,
+                profile: { name: 'isolated-test-agent', id: '00000000-0000-4000-8000-000000000000' },
+                publicFeed: { recentPosts: 0, recentComments: 0, posts: [], comments: [] }
+              })
+            };
+          }
+          if (['baseline', 'profile-only'].includes(diagnosticMode)) {
+            runtime.ports.notifications = {
+              sync: async () => ({
+                available: true, unreadNotificationCount: 0, postsChecked: 0, commentsChecked: 0,
+                notificationsSeen: 0, replyJobsCreated: 0, alreadyHandled: 0, pendingWork: [], warnings: []
+              })
+            };
+          }
+          runtime.ports.research = null;
+          if (diagnosticMode !== 'full') {
+            runtime.repository.listOpenJobs = async () => [];
+            runtime.repository.listHeldJobs = async () => [];
+          }
+          return runtime;
+        },
         logger: null,
         maxStepsPerCron: 2,
         publicWriteGapMs: 21_000,
@@ -300,6 +331,7 @@ export default {
         return Response.json({
           ok: blockedFetchCalls === 0,
           mode: 'isolated-production-scheduled-handler',
+          diagnosticMode,
           scheduledSlot,
           summary: {
             action: result?.action ?? null,
