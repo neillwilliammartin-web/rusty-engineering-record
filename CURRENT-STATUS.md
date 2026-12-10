@@ -196,3 +196,8 @@ The 11:15 isolated trace exposed repeated D1 lookups in the notification path. T
 Tests added for the fast path and D1 statement count: new row = 2 statements; existing row = 1 statement; existing content remains unchanged. Full offline suite now passes **682/682** (0 failures, 0 skipped). `git diff --check` is clean.
 
 Local source branch commits: `f41aa6d` (`fix: isolate exhausted AI budget lanes`) and `77a9992` (`perf: reduce notification D1 round trips`). The persistent workspace is clean, but the branch is two commits ahead of `origin/rusty-source-clean-review`. A Git push was attempted and failed at SSH host-key verification, so these two commits are **not yet on the GitHub remote branch**. They are not deployed to Cloudflare. No live Worker, live D1, public-action setting or KV namespace was changed.
+
+
+## Cloudflare CPU limit interpretation (2026-12-10)
+
+Cloudflare's current Workers limits documentation lists 10 ms CPU per Cron invocation on Workers Free and notes built-in isolate flexibility for infrequent overruns; consistently exceeding the configured limit can still terminate execution. The four current live samples (10, 10, 10, 11 ms) and isolated fixture samples (8, 7, 19, 6 ms) all have telemetry outcome `ok`, which is compatible with occasional-overrun flexibility but does not establish sustained compliance. Both Workers report `usage_model: standard` and `user_limits: null` through the API; this does not by itself identify the account's billing plan. Continue to use 10 ms as the conservative target and collect a larger sample before closing the CPU gate.
