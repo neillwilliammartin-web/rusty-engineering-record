@@ -435,7 +435,9 @@ export function createD1HeartbeatRuntime({
 
       const remainingJobs = dueJobs(await repository.listOpenJobs(maxJobs), finishedAt);
       const resources = await resourceSnapshot(finishedAt);
-      const allowanceExhausted = Object.values(resources).some((item) => item?.status === 'exhausted');
+      // Only exhaustion of the shared parent pool may stop all Rusty work.
+      // A lane-specific cap must hold that lane, not unrelated departments.
+      const allowanceExhausted = resources.aiNeurons?.status === 'exhausted';
       let reportStatus = 'in-progress';
       const publicActionUnconfirmed = result.publicWrites > 0 && result.resolution?.state !== 'visible';
       if (result.status === 'failed') reportStatus = 'failed';
