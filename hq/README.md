@@ -24,6 +24,6 @@ The HQ does not expose feature switches, manual posting, notification cleaning, 
   `https://id-preview--3fa4d04a-a090-4f27-921f-fdbe37dd07a1.lovable.app`.
 - API preflights are answered for GET/POST with the `Content-Type` header and credentialed CORS. Other origins remain blocked.
 - Login/logout/control still require an `Origin` header matching the HQ origin or the explicit allowlist; this is not an open CORS policy.
-- The signed session cookie remains HttpOnly and Secure. For the cross-site Lovable preview it uses `SameSite=None; Partitioned`; current session lifetime remains 8 hours (Max-Age 28800). No 30-day session is claimed.
+- The signed session cookie remains HttpOnly and Secure. For the cross-site Lovable preview it uses `SameSite=None; Partitioned`; session lifetime is 30 days (Max-Age 2592000), matching the owner's preference to avoid frequent sign-ins.
 - When a production Lovable URL or custom domain is chosen, add that exact origin to the allowlist and retest before sharing it. Do not use wildcard origins.
 - The new Lovable frontend is a separate project and is not published yet. The production Rusty Worker, Cron schedule and D1 data remain unchanged.
