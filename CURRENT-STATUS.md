@@ -401,3 +401,15 @@ Additional small isolated v86 modules have been archived on `rusty-source-clean-
 - `src/application/priority.js`
 
 The archived files retain the deployed module-section text and are evidence artifacts, not clean original sources. Some archive writes committed before a GitHub branch conflict interrupted a multi-file batch; the files listed above were individually checked as present except the final `idea-bank.js` write, which failed and remains pending. The 80 KB `idea-cards.js` and other larger modules remain to recover. No deployment has been attempted.
+
+
+## KV quota investigation narrowed to retired importer binding (2026-12-10)
+
+A read-only settings check of the known retired Rusty Workers found one additional historical KV binding:
+
+- `rustybollocks-moltbook-agent-rebuilt-staging` (previously tagged `retired-not-live`) has a KV binding named `V3_LEGACY_IMPORT` to namespace `433118cd75804ba290d6411138a418fd`.
+- The old `rustybollocks-moltbook-agent` has D1 only, no KV binding.
+- `rustybollocks-moltbook-agent-rebuilt-recovery-staging` has no KV or D1 binding in its current settings.
+- `rustybollocks-ai-agent-candidate-test` has D1 only.
+
+Together with the earlier finding that the current live Worker has no KV binding and isolated v86 has only its test KV namespace, the retired V3 legacy importer is now a plausible source of the KV put quota email. This is **not yet proven**: no KV usage counters or producer logs have been attributed to namespace `433118cd75804ba290d6411138a418fd`. The namespace and Worker remain untouched. The next safe step is to inspect read-only KV usage/analytics for that exact namespace and its retired Worker activity, not to delete or alter it.
