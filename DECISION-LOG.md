@@ -290,3 +290,14 @@ The isolated 19 ms Cron run executed only one scheduler step. Its D1 records sho
 The runtime's `maxPosts: 1` setting caps unique post comment-list fetches, not the raw notification array size or comments returned for that post. The synchronizer still parses and indexes the full notification list; its `maxCommentsPerPost` default is 100.
 
 **Decision:** Audit and, if needed, introduce explicit notification/comment workload bounds with durable deferral and no dropped work. Do not treat `maxPosts: 1` as proof that notification processing is CPU-bounded. No code or deployment change made.
+
+
+---
+
+## Decision 015 — Remove redundant D1 notification reads safely (2026-12-10)
+
+The isolated 19 ms single-step notification workload showed multiple D1 spans. The old synchronizer performed a `getNotification` pre-read, then `saveNotification` repeated its own lookup and readback around an insert. For new notifications this was four D1 calls. The candidate now uses an optional `getOrCreateNotification` repository operation: one lookup plus insert for new rows, one lookup for existing rows. It returns existing rows unchanged, so edited upstream comment content does not overwrite or conflict with the stored notification. Repositories without this method keep the original fallback.
+
+**Validation:** dedicated D1 tests verify two SQL statements for a new notification, one for an existing notification, and preservation of the original record. Full offline suite: 682/682 passing.
+
+**Release status:** local candidate commit `77a9992` is in the persistent workspace, alongside prior local commit `f41aa6d`; the branch is two commits ahead of GitHub origin because SSH host-key verification blocked the push. Not deployed. Keep CPU telemetry gate open; this is a code-level optimization hypothesis until measured in a new isolated Cloudflare version.
