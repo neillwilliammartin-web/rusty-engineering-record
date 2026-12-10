@@ -222,7 +222,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.match(prompt,/same quantity and units/iu);
  assert.match(prompt,/force\/speed totals/iu);
  assert.match(prompt,/Missing or conflicting cues/iu);
- assert.match(prompt,/include both words in compound numbers/iu);
+ assert.match(prompt,/preserve both words in compound numbers/iu);
  assert.match(prompt,/confidence below 0\.99/iu);
  assert.ok(prompt.length <= 4_000, `verification prompt was ${prompt.length} characters`);
 });
