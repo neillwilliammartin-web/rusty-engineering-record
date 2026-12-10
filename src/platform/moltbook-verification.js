@@ -791,7 +791,7 @@ export function buildVerificationLearningGuidance(records = []) {
       '. Moltbook accepted this after independent checks; re-derive the current puzzle independently.';
   });
   return [...positive, ...failed.map((lesson, index) => 'Learning from failed attempt ' + (index + 1) + ': ' + lesson)]
-    .join('\n').slice(0, 350);
+    .join('\n').slice(0, 420);
 }
 
 function sanitiseLearningAttempt(item) {
