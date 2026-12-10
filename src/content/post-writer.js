@@ -113,17 +113,16 @@ function makeCandidate(card, openingIndex, structureIndex, mechanismIndex, creat
   });
 }
 
-function candidateOrder(card) {
+function* candidateOrder(card) {
   const start = Number.parseInt(hash(card.id).slice(0, 8), 16);
-  const combinations = [];
-  for (let offset = 0; offset < OPENINGS.length * STRUCTURES.length * MECHANISMS.length; offset += 1) {
-    const value = (start + offset) % (OPENINGS.length * STRUCTURES.length * MECHANISMS.length);
+  const total = OPENINGS.length * STRUCTURES.length * MECHANISMS.length;
+  for (let offset = 0; offset < total; offset += 1) {
+    const value = (start + offset) % total;
     const mechanismIndex = value % MECHANISMS.length;
     const structureIndex = Math.floor(value / MECHANISMS.length) % STRUCTURES.length;
     const openingIndex = Math.floor(value / (MECHANISMS.length * STRUCTURES.length));
-    combinations.push([openingIndex, structureIndex, mechanismIndex]);
+    yield [openingIndex, structureIndex, mechanismIndex];
   }
-  return combinations;
 }
 
 function candidateIsFresh(candidate, history) {
