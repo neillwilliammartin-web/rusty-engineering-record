@@ -432,6 +432,31 @@ test('00:45 live total-force challenge accepts explicit total wording in the que
   assert.equal(submissions, 1);
 });
 
+test('unit denominators are not confused with unit products', async () => {
+  const challenge = 'A runner moves at 20 m/s and 5 m s. What is the total speed?';
+  const solution = {
+    operandA: 20, operator: '+', operandB: 5, confidence: 1,
+    aE: '20 m/s',
+    bE: '5 m s',
+    opE: '+',
+    qE: 'What is the total speed?'
+  };
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.now(),
+    solveChallenge: async () => solution,
+    fetchImpl: async () => {
+      submissions += 1;
+      return response({ success: true });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge, expires_at: '2099-12-10T00:55:00Z' } } });
+  assert.equal(result.status, 'quarantined', JSON.stringify(result));
+  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
+  assert.equal(submissions, 0);
+});
+
 test('loss wording is recognised as subtraction in a scalar speed challenge', async () => {
   const challenge = 'A runner travels at 25 metres per second and loses 7 metres per second. What is the remaining speed?';
   const solution = {
