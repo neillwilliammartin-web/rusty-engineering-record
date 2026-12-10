@@ -21,7 +21,7 @@ function testRuntime(env, { offlineNotifications = false, clock = null } = {}) {
     AI: {
       async run() {
         return {
-          response: 'By the time the kettle whistled, the council had appointed a pigeon to oversee the pothole inquiry.',
+          response: 'The parking meter has started charging rent to the pigeons; apparently even the birds can’t get a free perch now.',
           usage: { neurons: 12 }
         };
       }
