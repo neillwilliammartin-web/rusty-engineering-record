@@ -6,9 +6,15 @@ import { createJob } from '../../src/domain/jobs.js';
 function makeRepository() {
   const notifications = new Map();
   const jobs = new Map();
+  let notificationScanCursor = null;
   return {
     notifications,
     jobs,
+    async getNotificationScanCursor() { return structuredClone(notificationScanCursor); },
+    async setNotificationScanCursor(postId) {
+      notificationScanCursor = { postId };
+      return structuredClone(notificationScanCursor);
+    },
     async saveNotification(item) {
       const current = notifications.get(item.id);
       if (current) return structuredClone(current);
@@ -136,6 +142,37 @@ test('notification sync stops each post scan as soon as that post inbox targets 
   assert.equal(olderCommentsTraversed.get('post-2').count, 0);
   assert.equal(result.notificationsSeen, 4);
   assert.equal(repository.notifications.size, 4);
+});
+
+test('bounded notification scans rotate across posts and do not starve later inbox items', async () => {
+  const repository = makeRepository();
+  const checkedPosts = [];
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', maxPosts: 1,
+    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: ['post-1', 'post-2', 'post-3'].map((post, index) => ({
+          post_id: post, comment_id: 'comment-' + (index + 1)
+        })) };
+      },
+      async getPostComments(postId) {
+        checkedPosts.push(postId);
+        const index = Number(postId.slice(-1));
+        return { comments: [{
+          id: 'comment-' + index,
+          content: 'A notified comment.',
+          author: { name: 'OtherAgent' },
+          created_at: '2026-12-07T12:04:00.000Z'
+        }] };
+      }
+    },
+    async draftReply() { return null; }
+  });
+
+  for (let index = 0; index < 3; index += 1) await sync.sync();
+  assert.deepEqual(checkedPosts, ['post-1', 'post-2', 'post-3']);
+  assert.equal(repository.notifications.size, 3);
 });
 
 test('own comments are never turned into reply notifications', async () => {
