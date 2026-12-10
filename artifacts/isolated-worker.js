@@ -12137,6 +12137,15 @@ var isolated_test_entry_default = {
       });
       const now = (/* @__PURE__ */ new Date()).toISOString();
       const runId = "isolated-cpu-" + crypto.randomUUID();
+      const repositoryCalls = {};
+      for (const [name, original] of Object.entries(runtime.repository)) {
+        if (typeof original !== "function") continue;
+        repositoryCalls[name] = 0;
+        runtime.repository[name] = async (...args) => {
+          repositoryCalls[name] += 1;
+          return original.apply(runtime.repository, args);
+        };
+      }
       try {
         const result = await runtime.run({
           runId,
@@ -12149,6 +12158,7 @@ var isolated_test_entry_default = {
           mode: "isolated-active-heartbeat-cpu-fixture",
           result,
           fixture: { notificationPosts: 10, notificationTargets: 20, commentsPerPost: 11, postsProcessedPerHeartbeat: 1 },
+          repositoryCalls,
           publicWritesEnabled: runtime.publicWritesEnabled,
           externalNetwork: "fixture-GET-only; non-GET blocked",
           blockedOutboundAttempts: blockedFetchCalls
