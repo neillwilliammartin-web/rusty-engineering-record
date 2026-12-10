@@ -90,7 +90,7 @@ function parseJson(s) {
   }
 }
 function normalizeEvidence(value) {
-  return typeof value === 'string' ? value.toLocaleLowerCase('en-US').replace(/0/gu, 'o').replace(/1/gu, 'i').replace(/[^a-z0-9]/gu, '').replace(/twenenty/gu, 'twenty').replace(/meters?/gu, 'metre').replace(/cementers/gu, 'centimeters').replace(/([a-z])\\1+/gu, '$1') : '';
+  return typeof value === 'string' ? value.toLocaleLowerCase('en-US').replace(/(?<=[a-z])0(?=[a-z])/gu, 'o').replace(/(?<=[a-z])1(?=[a-z])/gu, 'i').replace(/[^a-z0-9]/gu, '').replace(/([a-z])\\1+/gu, '$1') : '';
 }
 
 function countOccurrences(source, phrase) {
@@ -117,7 +117,11 @@ function normalizedTextWithOffsets(value) {
   let normalized = '';
   const offsets = [];
   for (let index = 0; index < text.length; index += 1) {
-    let character = text[index] === '0' ? 'o' : text[index] === '1' ? 'i' : text[index];
+    const previous = text[index - 1] ?? '';
+    const next = text[index + 1] ?? '';
+    let character = text[index] === '0' && /[a-z]/u.test(previous) && /[a-z]/u.test(next) ? 'o'
+      : text[index] === '1' && /[a-z]/u.test(previous) && /[a-z]/u.test(next) ? 'i'
+        : text[index];
     if (!/[a-z0-9]/u.test(character)) continue;
     if (/[a-z]/u.test(character) && normalized.endsWith(character)) continue;
     normalized += character;
