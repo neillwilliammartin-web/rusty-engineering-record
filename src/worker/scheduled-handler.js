@@ -32,7 +32,7 @@ function isTerminalStep(result) {
   const reportStatus = result?.heartbeatReport?.status;
   const stepStatus = result?.heartbeatStatus ?? result?.status;
   return ['completed', 'completed-with-holds', 'allowance-exhausted', 'failed', 'paused'].includes(reportStatus) ||
-    ['safe-work-pending', 'completed-with-holds', 'allowance-exhausted', 'failed', 'paused-after-error', 'stay-off'].includes(stepStatus);
+    ['completed', 'safe-work-pending', 'completed-with-holds', 'allowance-exhausted', 'failed', 'paused-after-error', 'stay-off'].includes(stepStatus);
 }
 
 export function createScheduledHandler({
