@@ -339,3 +339,18 @@ After forcing only isolated research scan schedules due in the clean isolated D1
 This is direct deployed evidence that the network guard itself intercepted three outbound attempts across the profile, inbox and due research test path, without reaching the injected fetch implementation or contacting external services. Research summary warnings remained zero because the readers handle the blocked response safely; the positive blocked-attempt counter is the evidence. The earlier isolated /self-test and /d1-replay checks remain valid. Live Moltbook Worker and D1 are untouched.
 
 Operation mode in the isolated D1 was changed from paused to normal at 18:54 UTC solely to permit one controlled scheduled runtime test. This is safe because v92 has both public actions disabled and the network guard enabled. Next scheduled Cron is 19:15 UTC; capture exact-version v92 logs and CPU, inspect D1 state, then return isolated mode to paused unless further controlled testing is explicitly staged. Do not interpret the three blocked outbound attempts as successful connectivity or department function. Full workload, real-source research, AI account limits, KV historical attribution, and active CPU threshold remain open.
+
+
+### Strengthened 24-hour mixed-workload replay — 2026-12-10 19:03 UTC
+
+The 24-hour integrated replay previously ran 96 Cron wakes with five scheduled posts, 30 ordinary comments, 15 notification replies and shared D1 AI-Neuron reservations, but the research stub was never invoked during that continuously loaded queue. A stronger assertion exposed this instead of silently treating research as covered. The replay now begins with a real D1 runtime heartbeat before public jobs are seeded, with notification work explicitly empty for that warmup. It then runs the 95 remaining natural wakes through the 24-hour window, for 96 total wake-ups. The test asserts the research port receives its warmup slot, all public-work lanes complete, notification acknowledgements persist, the shared D1 usage ledger remains within budget, and the 21-second inter-write gap is respected.
+
+The research warmup in this integrated test uses a deterministic research-port stub; it does not claim a full live-source research cycle. The separate actual-D1 research integration test invokes runAutonomousResearchCycle with an RSS fixture and verifies untrusted-source provenance plus D1 schedule persistence. Conversation-return and initial-discussion-comment AI routes remain covered by their focused runtime-factory/research tests, not by this 24-hour batch. Keep the limitation explicit.
+
+Latest GitHub Actions run [48623421337](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48623421337) passed:
+- **696 tests passed, 0 failed, 0 skipped**.
+- Production Wrangler dry-run passed.
+- Isolated Wrangler dry-run passed.
+- No deployment occurred from this CI run.
+
+The previously failed test run was due to a wake-array edit affecting the separate five-post replay; the array boundaries were corrected, and the latest run verifies both replay tests pass. The deployed isolated Worker is now v93 with public actions and outbound network disabled. The live Moltbook Worker remains untouched.
