@@ -611,25 +611,44 @@ function operatorSymbolBetweenEvidence(challengeText, operandAEvidence, operandB
   }
   const a = normalizeEvidence(operandAEvidence);
   const b = normalizeEvidence(operandBEvidence);
-  const aStart = normalized.indexOf(a);
-  const bStart = normalized.indexOf(b);
-  if (aStart < 0 || bStart < 0 || aStart === bStart) return false;
-  const earlierEnd = Math.min(aStart + a.length, bStart + b.length);
-  const laterStart = Math.max(aStart, bStart);
-  if (earlierEnd > laterStart) return false;
-  const rawStart = positions[earlierEnd - 1] + 1;
-  const rawEnd = positions[laterStart];
-  const between = raw.slice(rawStart, rawEnd);
-  const words = between.toLocaleLowerCase('en-US').match(/[a-z]+/gu) ?? [];
-  for (let index = 0; index < words.length; index += 1) {
-    if (words[index] === 'per' || Object.hasOwn(UNIT_WORDS, words[index])) continue;
-    if (index + 1 < words.length && Object.hasOwn(UNIT_WORDS, words[index] + words[index + 1])) {
-      index += 1;
-      continue;
-    }
-    return false;
+  if (!a || !b) return false;
+  const aStarts = [];
+  const bStarts = [];
+  let cursor = 0;
+  while ((cursor = normalized.indexOf(a, cursor)) >= 0) {
+    aStarts.push(cursor);
+    cursor += 1;
   }
-  return between.includes(symbol);
+  cursor = 0;
+  while ((cursor = normalized.indexOf(b, cursor)) >= 0) {
+    bStarts.push(cursor);
+    cursor += 1;
+  }
+  for (const aStart of aStarts) {
+    for (const bStart of bStarts) {
+      const aEnd = aStart + a.length;
+      const bEnd = bStart + b.length;
+      if (aEnd > bStart && bEnd > aStart) continue;
+      const earlierEnd = Math.min(aEnd, bEnd);
+      const laterStart = Math.max(aStart, bStart);
+      const rawStart = positions[earlierEnd - 1] + 1;
+      const rawEnd = positions[laterStart];
+      const between = raw.slice(rawStart, rawEnd);
+      const words = between.toLocaleLowerCase('en-US').match(/[a-z]+/gu) ?? [];
+      let onlyUnits = true;
+      for (let index = 0; index < words.length; index += 1) {
+        if (words[index] === 'per' || Object.hasOwn(UNIT_WORDS, words[index])) continue;
+        if (index + 1 < words.length && Object.hasOwn(UNIT_WORDS, words[index] + words[index + 1])) {
+          index += 1;
+          continue;
+        }
+        onlyUnits = false;
+        break;
+      }
+      if (onlyUnits && between.includes(symbol)) return true;
+    }
+  }
+  return false;
 }
 
 function summarizeSolverOutput(value, pass, challengeText) {
