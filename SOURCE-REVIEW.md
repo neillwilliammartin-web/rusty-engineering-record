@@ -437,3 +437,10 @@ For the isolated Worker:
 - 19:15:02 UTC, v94 normal-mode heartbeat with notification reader blocked: **92,781 µs = 92.781 ms**, success. D1 showed a completed-with-holds heartbeat with reason `notification-inbox-unavailable`; it did not process a writing job and made zero public writes.
 
 Cloudflare's current limits documentation says Workers Free Cron CPU is 10 ms per invocation and notes occasional over-limit invocations may be tolerated, but repeated over-limit execution is terminated. Source: https://developers.cloudflare.com/workers/platform/limits/ (last updated 2026-11-25). Thus the 92.781 ms event is a material CPU warning even though Cloudflare reported success. The 2.217 ms paused-preflight sample is not representative of runtime work. The next sample is v95 at 19:45 UTC, with the deterministic empty notification adapter and one due isolated post job; expect a higher but bounded test workload. Do not promote to live until several representative active-workload Cron samples are comfortably below the 10 ms Free limit or the account plan/CPU limit is explicitly confirmed as Paid.
+
+
+### Live Rusty CPU baseline rechecked via per-Cron invocation analytics — 2026-12-10 19:27 UTC
+
+Using `workersInvocationsScheduled` for the known live script `rusty-balls-v1-staging-readonly`, filtering its current `15,45 * * * *` Cron and excluding the pre-v58 deployment samples (only invocations from 10:15 UTC onward), the last 19 samples were:
+10.975, 10.551, 10.353, 11.646, 5.692, 14.474, 10.085, 8.233, 6.288, 8.618, 5.671, 12.642, 9.972, 11.316, 6.979, 14.866, 7.260, 14.115, 8.334 ms.
+Stats: **19 samples; mean 9.898 ms; median 10.085 ms; maximum 14.866 ms; 10/19 above the 10 ms Workers Free Cron CPU limit**. All 19 were reported status success, consistent with Cloudflare's documented tolerance for infrequent overruns. This is repeated, not infrequent, over-limit CPU and remains a production blocker. The live Worker is not changed. Cloudflare source: https://developers.cloudflare.com/workers/platform/limits/.
