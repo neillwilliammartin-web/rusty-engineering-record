@@ -22,11 +22,11 @@
 - Read-only inspection of production D1 `rusty-balls-v1-live` (`7d3e71bd-77c5-4840-9e72-f38686a900b6`) confirms `rusty_runtime_records` already has `day_utc`, `scheduled_at` and `record_id` columns.
 - Production D1 does **not** currently have index `idx_rusty_post_slots_day_schedule`, and it has no `d1_migrations` ledger. Do not apply candidate migration 0005 to production until the backup/restore rehearsal and release approval are complete.
 - Isolated candidate D1 has migrations 0001–0005 recorded and index `idx_rusty_post_slots_day_schedule` present.
-- A full D1 export of production completed successfully at 21:40 UTC, bookmark `00000103-00000000-0000513d-fab6c4d4cfe4a8836960c4119229896f`, filename `7d3e71bd-77c5-4840-9e72-f38686a900b6-00000103-00000000-0000513d-fab6c4d4cfe4a8836960c4119229896f.sql`. The short-lived signed download URL is intentionally not stored here.
+- A full D1 export of production completed successfully at 21:40 UTC, bookmark `00000103-00000000-0000513d-fab6c4d4cfe4a8836960c4119229896f`, filename `7d3e71bd-77c5-4840-9e72-f38686a900b6-00000103-00000000-0000513d-fab6c4d4cfe4a8836960c4119229896f.sql`. This generated a temporary signed download URL; the SQL file has **not** yet been downloaded and retained as a durable backup.
 - **Restore rehearsal is not yet complete.** The account currently lists exactly 10 D1 databases (all slots occupied). No new database was created and no existing test database was overwritten. Do not repurpose or delete an existing database without first identifying its bindings and preserving its contents. A safe separate restore target must be established before migration 0005 is approved for production.
 
 ## Remaining release preparation
-1. Complete a production D1 export/restore rehearsal against a separate, verified-safe test database; retain proof that existing candidate/test data is preserved.
+1. Retain a durable copy of the production D1 export, then complete an export/restore rehearsal against a separate, verified-safe test database; preserve existing candidate/test data.
 2. Confirm the production migration plan for 0005, including how to apply and verify the index without relying on a nonexistent production migration ledger.
 3. Complete final code/release review against the exact source commit and the deployed isolated version; preserve rollback to the current live version 58.
 4. Immediately before any promotion, re-read the exact PR head, successful CI run, isolated deployment/version, live Worker version/schedule/bindings and D1 state.
