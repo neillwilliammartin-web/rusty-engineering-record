@@ -686,6 +686,8 @@ test('isolated no-network mode blocks every runtime outbound reader before fetch
   const research = await runtime.ports.research.runCycle({ now: '2026-12-09T00:15:00.000Z' });
 
   assert.equal(runtime.publicWritesEnabled, false);
+  assert.equal(runtime.networkGuard.enabled, true);
+  assert.ok(runtime.networkGuard.blockedAttempts > 0, 'the runtime guard must count rejected outbound attempts');
   assert.equal(profile.available, false, 'profile reads are blocked in isolated no-network mode');
   assert.equal(inbox.available, false, 'notification reads are blocked in isolated no-network mode');
   assert.ok(research.warnings.length > 0, 'research records safe source warnings when outbound reads are blocked');
