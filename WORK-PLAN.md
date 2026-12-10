@@ -111,3 +111,11 @@ The earlier "source not supplied" blockers are stale relative to the later offli
 2. Collect additional current-version Cron CPU samples for both live version 58 and isolated version 86, grouped by exact script version and scheduled trigger.
 3. Compare CPU distributions only after a representative sample has accumulated; four samples per Worker are not enough to establish stable p95 or compliance.
 4. Keep the CPU gate open if any current-version sample exceeds 10 ms. Do not deploy or change live configuration as part of this diagnostic work.
+
+
+## Source/build provenance follow-up (2026-12-10)
+
+1. Reconcile the offline `rusty-source-clean-review` branch with the deployed live and isolated bundles. The branch has `OFFICIAL_CRON = '*/15 * * * *'`; both deployed bundles have `OFFICIAL_CRON = '15,45 * * * *'`.
+2. Verify the exact build commit and deployment artifact for live version 58 and isolated version 86; do not deploy from the branch until this mismatch is resolved.
+3. Preserve the verified shared bounds (`maxStepsPerCron: 2`, runtime notification `maxPosts: 1`) in the comparison record, while distinguishing the notification synchronizer's unoverridden default of 20.
+4. Treat the isolated 8/7/19/6 ms and live 10/10/10/11 ms readings as small samples only. Investigate the isolated 19 ms outlier and continue version-filtered telemetry collection.
