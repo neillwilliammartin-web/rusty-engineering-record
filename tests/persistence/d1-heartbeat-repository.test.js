@@ -36,6 +36,7 @@ function fixture() {
   let current = '2026-12-07T12:00:00.000Z';
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
+    aiVerificationChecks: { dailyLimit: 540, parent: 'aiNeurons' },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
@@ -317,6 +318,25 @@ test('concurrent heartbeat starts cannot acquire two leases', async () => {
     repository.acquireHeartbeatLease('parallel-b', '2026-12-07T12:00:00.000Z', 60000)
   ]);
   assert.equal(results.filter((item) => item.acquired).length, 1);
+});
+
+test('concurrent reservations cannot overbook a single AI purpose bucket', async () => {
+  const { repository } = fixture();
+  const at = '2026-12-10T01:00:00.000Z';
+  const seed = await repository.reserveUsage('aiVerificationChecks', 350, 'seed-verification-usage', at);
+  assert.equal(seed.ok, true);
+  await repository.settleUsage(seed.reservation.id, 350, { usageSource: 'measured' });
+
+  const results = await Promise.all([
+    repository.reserveUsage('aiVerificationChecks', 150, 'parallel-verification-a', at),
+    repository.reserveUsage('aiVerificationChecks', 150, 'parallel-verification-b', at)
+  ]);
+
+  assert.equal(results.filter((item) => item.ok).length, 1);
+  assert.equal(results.filter((item) => !item.ok).length, 1);
+  const snapshot = await repository.getBudgetSnapshot('aiVerificationChecks', at);
+  assert.equal(snapshot.pending, 150);
+  assert.equal(snapshot.committed, 500);
 });
 
 test('concurrent resource reservations cannot overbook a shared parent bucket', async () => {
