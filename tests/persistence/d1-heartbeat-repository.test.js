@@ -229,6 +229,38 @@ test('heartbeat lease is durable, prevents overlap and requires inspection after
   assert.equal((await f.repository.acquireHeartbeatLease('run-4', '2026-12-07T12:00:21.000Z', 60000)).acquired, true);
 });
 
+test('stale-run recovery joins community reservations to their owning job without loading every job', async () => {
+  const f = fixture();
+  const owner = createJob({
+    id: 'held-community-job',
+    idempotencyKey: 'held-community-key',
+    priority: 2,
+    state: 'held',
+    reason: 'recovery hold',
+    kind: 'follow-agent',
+    sourceId: 'agent-1',
+    payload: {}
+  });
+  await f.repository.saveJob(owner);
+  await f.repository.reserveCommunityAction({
+    idempotencyKey: 'held-community-key:community:follow:agent-1',
+    actionType: 'follow-agent',
+    now: '2026-12-07T12:00:00.000Z'
+  });
+  await f.repository.reserveCommunityAction({
+    idempotencyKey: 'missing-owner:community:follow:agent-2',
+    actionType: 'follow-agent',
+    now: '2026-12-07T12:00:01.000Z'
+  });
+  await f.repository.acquireHeartbeatLease('stale-run', '2026-12-07T12:00:00.000Z', 1000);
+  const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
+  assert.equal(inspection.status, 'stale');
+  assert.deepEqual(
+    inspection.orphanedCommunityReservations.map((reservation) => reservation.idempotencyKey),
+    ['missing-owner:community:follow:agent-2']
+  );
+});
+
 test('resource reservations enforce parent buckets and settle once', async () => {
   const { repository } = fixture();
   const a = await repository.reserveUsage('ordinaryComments', 30, 'comment-job-1', '2026-12-07T12:00:00.000Z');
