@@ -6143,19 +6143,18 @@ function createD1HeartbeatRepository(db, { limits, clock = () => (/* @__PURE__ *
       const at = iso4(event.at, "event.at");
       if (typeof event.type !== "string" || !event.type.trim()) throw new TypeError("event.type is required");
       const value = { ...clone(event), id, heartbeatId, at };
-      const existing = await get("heartbeat_event", id);
-      if (existing) {
-        if (!same(existing, value)) throw new Error("heartbeat event ID conflict");
-        return { saved: true, duplicate: true, event: clone(existing) };
+      const inserted = parse(await first(`INSERT INTO rusty_runtime_records
+        (record_type,record_id,parent_id,created_at,updated_at,payload_json)
+        VALUES ('heartbeat_event',?,?,?,?,?)
+        ON CONFLICT(record_type,record_id) DO NOTHING
+        RETURNING payload_json`, id, heartbeatId, at, at, JSON.stringify(value)));
+      if (inserted) {
+        if (!same(inserted, value)) throw new Error("heartbeat event save not confirmed");
+        return { saved: true, duplicate: false, event: clone(inserted) };
       }
-      const changes = await insert("heartbeat_event", id, value, {
-        parentId: heartbeatId,
-        createdAt: at,
-        updatedAt: at
-      });
-      const saved = await get("heartbeat_event", id);
-      if (!saved || !same(saved, value)) throw new Error("heartbeat event save not confirmed");
-      return { saved: true, duplicate: changes === 0, event: clone(saved) };
+      const existing = await get("heartbeat_event", id);
+      if (!existing || !same(existing, value)) throw new Error("heartbeat event ID conflict");
+      return { saved: true, duplicate: true, event: clone(existing) };
     },
     async listHeartbeatEvents(heartbeatId, limit = 500) {
       const parent = text3(heartbeatId, "heartbeatId");
@@ -6178,22 +6177,14 @@ function createD1HeartbeatRepository(db, { limits, clock = () => (/* @__PURE__ *
       const updatedAt = iso4(report.updatedAt, "report.updatedAt");
       const startedAt = iso4(report.startedAt, "report.startedAt");
       const value = clone(report);
-      const existing = await get("heartbeat_report", id);
-      if (existing) {
-        const changes = await replace("heartbeat_report", id, value, {
-          parentId: id,
-          createdAt: startedAt,
-          updatedAt
-        });
-        if (changes !== 1) throw new Error("heartbeat report update not confirmed");
-      } else {
-        await insert("heartbeat_report", id, value, {
-          parentId: id,
-          createdAt: startedAt,
-          updatedAt
-        });
-      }
-      const saved = await get("heartbeat_report", id);
+      const saved = parse(await first(`INSERT INTO rusty_runtime_records
+        (record_type,record_id,parent_id,created_at,updated_at,payload_json)
+        VALUES ('heartbeat_report',?,?,?,?,?)
+        ON CONFLICT(record_type,record_id) DO UPDATE SET
+          parent_id=excluded.parent_id,
+          updated_at=excluded.updated_at,
+          payload_json=excluded.payload_json
+        RETURNING payload_json`, id, id, startedAt, updatedAt, JSON.stringify(value)));
       if (!saved || !same(saved, value)) throw new Error("heartbeat report save not confirmed");
       return { saved: true, report: clone(saved) };
     },
