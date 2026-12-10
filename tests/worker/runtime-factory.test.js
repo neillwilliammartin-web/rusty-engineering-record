@@ -499,7 +499,8 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
     writing: runtime.writing, ownAgentName: 'Rusty',
     repository: { ...runtime.researchRepository, saveJob: runtime.repository.saveJob, listOpenJobs: runtime.repository.listOpenJobs }
   });
-  assert.equal(result.initialCommentsQueued, 1, JSON.stringify(result));
+  const candidates = await runtime.researchRepository.listResearchRecords({ kind: 'discussion-candidate' });
+  assert.equal(result.initialCommentsQueued, 1, JSON.stringify({ result, candidates }));
   assert.equal(aiCalls.length, 1);
   const firstCommentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
   assert.match(firstCommentPrompt, /Fresh RSS marker for first discussion comment/u);
