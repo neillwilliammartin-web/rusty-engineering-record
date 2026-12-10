@@ -561,3 +561,20 @@ The isolated runtime was configured with public actions disabled and outbound ne
 **137 ms is 13.7x the Workers Free 10 ms Cron CPU target.** This is a real active-writing-path measurement, unlike the earlier paused preflight samples. The isolated operation mode was then paused at 19:46:36 with reason `controlled v97 CPU measurement exceeded 10ms; isolated worker stopped for investigation` (the sampled deployment was v96). No further isolated Cron processing should occur until the CPU investigation is complete. Live Worker remains off until its existing midnight reset; no live settings or data were changed.
 
 Attempted Cloudflare Worker CPU profiling through the documented version-profile endpoint, but it returned 404 `No recent executions were found for this Worker` because no recently active isolate was available at capture time. Retry only during a controlled active run if the profiling feature supports scheduled isolates. Main CPU investigation priorities: reduce per-Cron steps, eliminate repeated AI drafting on an unconfirmed/blocked action, avoid multi-second retry waits inside Cron, and measure cold-start/module initialization separately from heartbeat-step work.
+
+
+### 19:45 isolated active post workload: 137.051 ms CPU — 2026-12-10 19:47 UTC
+
+Correction to the earlier queued-window note: the second guarded push fallback deployed Worker **v98** at 19:42:44 UTC (version ID `5ec3384a-0642-4d02-8e2c-d398399953bc`, script ETag `d58cd7403b463d3866a3e70d71302fdd6c578ccb8a0befe23edf9b293b38c37b`). The 19:45 Cron invocation ran v98. Cloudflare GraphQL `workersInvocationsAdaptive` confirms:
+- CPU: **137,051 µs = 137.051 ms**.
+- Startup CPU: 40,792 µs.
+- Wall time: 34,038,028 µs (34.038 s).
+- One Cron invocation, success, zero runtime errors.
+
+The D1 report confirms this was a real isolated scheduled-post workload: the test-only `everyday-verdict` post job was drafted using the local AI stub, then held; 1 public action was attempted internally, 0 were confirmed, and 1 item was held. The disabled submit stub in v98 did not set the `PUBLIC_ACTIONS_DISABLED` error code, so the engine treated it as an uncertain transport result and attempted a readback. The isolated network guard intercepted that read before the injected fetch implementation, so no external request or Moltbook write occurred. This was a fail-closed outcome, but it did unnecessary work and produced a misleading `public-readback-unavailable` reason.
+
+The current source branch already fixes the disabled-submit error to set `code='PUBLIC_ACTIONS_DISABLED'` and `notSent=true`; `runHeartbeat` then skips public readback, records a definite no-send, and holds the job with reason `public-actions-disabled`. A focused regression asserts zero readback calls, zero public writes, no write-gap timestamp and no post-attempt count. This fix was present in current source CI but was not in v98 because that deployment checked out older commit `5522b0c52f0c7253233c4c6cfe692cf369361e56`. Deploy the current reviewed branch to isolated before any further active workload test.
+
+After the 19:45 run, D1 `operation_mode` was immediately returned to `paused` at 19:45:46 UTC. Heartbeat state confirms `activeRun=null`. Cron remains `15,45 * * * *`. Live Rusty was not changed.
+
+**CPU gate: NO-GO.** The 137.051 ms active-post sample is 13.7× the 10 ms Free-plan Cron CPU limit. This is a measured failure, not a projection. The next isolated run must use the current disabled-submit fix; CPU should then be remeasured. Even if the no-readback fix lowers CPU, do not promote until representative active post, comment and research runs all meet the agreed budget or the account's configured CPU limit is verified and the design is explicitly adjusted.
