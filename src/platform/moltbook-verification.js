@@ -580,7 +580,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence);
   const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence);
   const speedMagnitudeChange = physicalDimension(challengeText) === 'speed' &&
-    /(?:slowsby|reducedby|reducespeedby|reducingspeedby|decreasedby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteeby)/u.test(evidence.operation + source) &&
+    operationCueMatches(/(?:slowsby|reducedby|reducespeedby|reducingspeedby|decreasedby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteeby)/u, evidence.operation + source) &&
     /(?:speed|velocity)/u.test(evidence.question + source);
   const speedTimeProduct = value.operator === '*' &&
     ((dimensionA === 'speed' && dimensionB === 'time') || (dimensionA === 'time' && dimensionB === 'speed')) &&
