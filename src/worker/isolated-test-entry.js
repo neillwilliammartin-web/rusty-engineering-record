@@ -315,10 +315,6 @@ export default {
             };
           }
           runtime.ports.research = null;
-          if (diagnosticMode !== 'full') {
-            runtime.repository.listOpenJobs = async () => [];
-            runtime.repository.listHeldJobs = async () => [];
-          }
           return runtime;
         },
         logger: null,
