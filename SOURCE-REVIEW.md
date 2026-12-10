@@ -509,3 +509,15 @@ The most recent ten deployment records were inspected for the three legacy Rusty
 - `rustybollocks-moltbook-agent-rebuilt-recovery-staging`: no KV binding in the ten recent deployment versions and no Cron schedule.
 
 This further excludes the currently known live and legacy Rusty Worker versions as the source of the 1,135 Dec 9 writes. The remaining high-write namespace IDs are old/deleted or transfer/diagnostic namespaces with no current Rusty Worker binding. Historical caller attribution remains unresolved, but no current scheduled Rusty code path is bound to those write-heavy namespaces.
+
+
+### Verification allowance overrun isolated from other departments — regression passed — 2026-12-10 19:41 UTC
+
+Live v58's 10 Dec report shows the legacy verification bucket limit was 540 Neurons, while measured verification usage was 662.7662 after 18 calls. The overall `aiNeurons` parent had 1,494.6345 used against a 7,201 working limit (5,706.3655 remaining), and the notification-reply bucket had 831.8683 used against 2,205 (1,373.1317 remaining). Thus the whole Worker was switched off even though the parent AI pool and other work lanes still had capacity. The live operation mode remains off until 2026-12-11 00:00 UTC; do not change it.
+
+The current candidate's calculated `aiVerificationChecks` allocation is 1,620 Neurons (18 worst-case verification calls), rather than the live 540. More importantly, the D1 runtime's report only treats exhaustion of the parent `aiNeurons` pool as a global allowance stop; exhausted child buckets are reported as lane-specific holds. Added `tests/replay/verification-budget-isolation.test.js`, which simulates a measured verification overrun of 1,800 against the 1,620 child cap while leaving the parent AI pool below its working limit. It then:
+- successfully drafts a notification reply from its separate `aiNotificationReplies` bucket;
+- runs an actual D1 heartbeat with an ordinary-comment job;
+- verifies the comment completes, verification bucket remains exhausted, notification bucket remains available, and operation mode stays normal (not globally off).
+
+CI run [48630894082](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48630894082) passed: **700 tests, 0 failures**, production and isolated Wrangler dry-runs passed. This regression is test-only and not deployed to live. The old live Worker remains off; the isolated Worker is still the only target for subsequent validation.
