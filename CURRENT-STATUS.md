@@ -967,3 +967,12 @@ A read-only query of Cloudflare's Workers KV GraphQL Analytics API has now confi
 - Read-back confirms isolated D1/KV, zero-UUID identity, public actions disabled, and outbound network blocked. On-demand normal-mode scheduled heartbeat completed at slot `2026-12-11T00:45:00.000Z`, with zero public writes. Network self-test blocked 3 outbound attempts before fetch; injected fetch calls remained zero.
 - These query reductions target Worker-side CPU work, but **do not establish CPU compliance**. The 104 ms active Cron CPU result remains the only measured active-path CPU figure and is still above the Free-plan 10 ms limit. The latest run does not expose CPU milliseconds.
 - Live Moltbook Worker, production D1/KV, schedules, secrets and public activity remain untouched. PR #1 remains draft and unmerged.
+
+
+## Candidate branch synchronised with main — 2026-12-10 21:29 UTC
+
+- Merged the latest `main` history into the candidate branch with a two-parent merge commit `a58f3a6832087f8440009f02e68e765b54e80385`.
+- Preserved the candidate's newer `CURRENT-STATUS.md` and included the main-only `AUTOMATION-DEPLOYMENT-2026-12-10.md` record.
+- GitHub compare now reports candidate **ahead by 204 commits, behind by 0**. PR #1 reports `mergeable=true`; it remains **draft and unmerged**.
+- The merge changes documentation/history only; the validated runtime source is unchanged from code head `8ac801306430de4e87a96056b3fbde58bfb546d0`, whose 708-test isolated workflow and Worker version 128 passed.
+- No production or live Moltbook resources were changed.
