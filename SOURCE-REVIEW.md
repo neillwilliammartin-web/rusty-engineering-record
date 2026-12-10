@@ -158,3 +158,18 @@ GitHub Actions run [48616438503](https://github.com/neillwilliammartin-web/rusty
 - Isolated dry-run confirms the isolated D1, TEST_KV, zero-UUID identity and public-actions=false config; dry-run only, no deployment.
 
 The deployed isolated Worker v88 has not yet received this fix, so it must not be treated as the current source candidate's stop-state behavior. Deploy the patched source to the isolated Worker only, verify paused mode now produces zero runtime steps and no new D1 heartbeat writes, then proceed with clean isolated active-workload tests. The live Worker remains untouched. Do not reset or rewrite the historical isolated D1 records.
+
+
+### Isolated Cron containment and KV binding audit — 2026-12-10 18:32 UTC
+
+After identifying the paused-mode preflight defect, the isolated Worker's Cron schedule was temporarily removed through the Cloudflare schedules API. Readback confirms the isolated Worker now has **zero Cron schedules**. This prevents the old v88 code from continuing to execute against the stale test D1 while the patched source is awaiting isolated redeployment. This change affects only `rusty-isolated-test-worker-20261209`; the live Worker schedule was not changed. The source config still retains the intended `15,45 * * * *` schedule for restoration when the patched candidate is deployed and verified.
+
+KV audit via Cloudflare settings readback:
+- Live Moltbook-connected Worker `rusty-balls-v1-staging-readonly` has D1 + AI bindings and **no KV namespace binding**.
+- Isolated test Worker has D1 + `TEST_KV`; the isolated self-test performs a KV read only. No KV writes are part of the scheduled D1 runtime path identified in source review.
+- The legacy archive-import Worker has a `V3_LEGACY_IMPORT` KV binding but has **no Cron schedules** and is tagged retired-not-live in the prior resource inventory.
+- The retired recovery Worker and older legacy agent Worker have no Cron schedules; the older legacy agent Worker currently has D1 only.
+
+This is strong configuration evidence that the current live Rusty path no longer depends on Workers KV for routine state writes. It does not establish the historical cause of the earlier 1,000-put/day quota email or prove account-wide KV writes are zero. Keep the quota incident recorded as historically unresolved until account usage evidence confirms the active writer has stopped.
+
+The isolated D1 readback also showed normal heartbeat/report rows created after the stored `paused` marker timestamp, consistent with the preflight mismatch allowing runtime execution. These are isolated test records only; no live D1 writes were performed. The old isolated database is retained unchanged as diagnostic evidence.
