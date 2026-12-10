@@ -476,6 +476,31 @@ test('explicit force-loss wording is treated as a magnitude decrease, not vector
   assert.equal(submissions, 1);
 });
 
+test('a hyphen in ordinary prose is not accepted as a subtraction symbol', async () => {
+  const challenge = 'A lobster has twenty five newtons after- a delay with seven newtons mentioned. What is the current force?';
+  const solution = {
+    operandA: 25, operator: '-', operandB: 7, confidence: 1,
+    aE: 'twenty five newtons',
+    bE: 'seven newtons',
+    opE: '-',
+    qE: 'current force'
+  };
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-10T00:50:00Z'),
+    solveChallenge: async () => solution,
+    fetchImpl: async () => {
+      submissions += 1;
+      return response({ success: true });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge, expires_at: '2026-12-10T00:55:00Z' } } });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
+  assert.equal(submissions, 0);
+});
+
 test('verification AI output has enough room for complete JSON and requests numeric JSON operands', async () => {
   let captured;
   const solve = createWorkersAiChallengeSolver({
