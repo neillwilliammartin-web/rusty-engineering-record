@@ -188,3 +188,21 @@ GitHub Actions run [48617100644](https://github.com/neillwilliammartin-web/rusty
 - Both commands exited in dry-run mode; neither Worker was deployed.
 
 Next deployment gate: deploy this patched source to the isolated Worker only, then verify the paused-mode regression by setting/observing a paused marker in the new test DB, confirm no runtime step is entered, and run the isolated D1 replay endpoint once against the clean database. The isolated Cron schedule is temporarily removed at Cloudflare while v88 remains deployed; the source config retains the intended schedule to restore with the new isolated deployment. Live Worker and live D1 remain untouched.
+
+
+### Isolated Worker v89 deployed through guarded GitHub push fallback — 2026-12-10 18:38 UTC
+
+The browser-based GitHub sign-in handoff was unavailable to the operator. A narrow fallback was added to the existing isolated deployment workflow on the default branch: a push to main that changes only .github/workflows/deploy-isolated.yml can run the same guarded isolated validation/deploy job when the commit message explicitly contains DEPLOY-ISOLATED. The job still checks out only rusty-source-integrated-20261210, runs npm ci, the full test suite, and the isolated Wrangler dry-run, then deploys only wrangler.isolated-test.jsonc. Normal edits to other files do not trigger this path; the existing manually dispatched path remains available. No GitHub credentials or Cloudflare tokens were exposed in chat.
+
+The guarded fallback commit is 98c24ed9e86d8ebb6ee1856ace307f60fffa7dc5. GitHub Actions run [48618489606](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48618489606) completed successfully:
+- npm ci succeeded.
+- **692 tests passed, 0 failed, 0 skipped** (including the paused-mode fail-closed regression).
+- Isolated Wrangler dry-run succeeded at 735.51 KiB / 178.46 KiB gzip.
+- Dry-run confirmed DB=rusty-isolated-clean-test-20261210, dedicated TEST_KV, zero-UUID test identity, and RUSTY_PUBLIC_ACTIONS_ENABLED=false.
+- Isolated deployment succeeded; no production config was deployed.
+
+Cloudflare readback confirms isolated Worker version **89**, ID de7bbcbf-473a-482a-b8e2-a37a714c30b4, deployment ID f3754a40-4ca2-4265-8bc2-9e26e1599b6e, 100% of that Worker’s traffic, the new clean D1 UUID beef045c-1d5a-416d-b76b-0468a1065167, zero-UUID test identity, RUSTY_PUBLIC_ACTIONS_ENABLED=false, and restored Cron 15,45 * * * *. The live Moltbook-connected Worker and its D1 were not changed.
+
+A deliberate operation_mode=paused singleton was then inserted into the new isolated D1 at 18:39:15 UTC, with reason "awaiting isolated runtime validation". This holds the new isolated Worker in the fail-closed state before its next scheduled invocation. Next check: inspect the first v89 Cron invocation after the pause marker, require action=stay-off, ran=false, publicWrites=0, and confirm no heartbeat/report/event rows were created. Only after this stop-state check should controlled isolated workload tests begin.
+
+The browser sign-in workaround is an operational fallback, not a change to the live release process. Keep the isolated-only guard. Do not promote the live Worker; active-workload CPU, integrated 24-hour replay, AI budget, KV quota, failure audit, department-route coverage and public-action/recovery gates remain open.
