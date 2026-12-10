@@ -110,7 +110,7 @@ function inspectRejectedDraftRetry(job, checkedAt) {
     job.payload?.draftFailureReason === 'ai-writing-proof-missing';
   const safelyRejectedDraft = job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
     job.payload?.draftOutcome === 'content-rejected' &&
-    ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'reply-format-check-failed', 'exhausted'].includes(job.payload?.draftFailureReason);
+    ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'reply-format-check-failed', 'notification-reply-incomplete-or-too-long', 'exhausted'].includes(job.payload?.draftFailureReason);
   if (job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON && !legacyMissingProof && !safelyRejectedDraft) {
     return { allowed: false, reason: 'draft-content-rejected-terminal', attemptsToday: Number(job.payload?.draftAttemptCount ?? 0) };
   }
@@ -524,7 +524,8 @@ export function createMoltbookNotificationSynchronizer({
             const formatFailure = [
               'comment-incomplete-or-unpunctuated',
               'comment-too-long',
-              'reply-format-check-failed'
+              'reply-format-check-failed',
+              'notification-reply-incomplete-or-too-long'
             ].includes(draftFailureReason);
             const attemptsUsed = Number(rejectedDraftRetry?.payload?.draftAttemptCount ?? 1);
             const transientFailure = [
