@@ -51,3 +51,11 @@
 - Exact branch CI run `48654424249` completed successfully. The isolated deployment workflow `48651420000` also completed successfully on the tested source commit.
 - Fresh production D1 export completed at bookmark `00000103-00000000-0000513d-fab6c4d4cfe4a8836960c4119229896f`, SQL size reported by the fetch service as 1,945,659 characters. The signed download was readable only partially: the fetch service truncated extracted text at 1,000,000 characters. Cloudflare's R2 API returned 403 because R2 is not enabled on this account, and Cloudflare execute cannot fetch the external R2 host. No complete local backup, checksum, or restore was produced. The backup/restore gate remains **NOT PASSED**.
 - Do not try to restore the truncated SQL. No live database, Worker, schedule, binding, secret or traffic changes were made. PR #1 remains draft and unmerged.
+
+
+## Production D1 inventory follow-up — 2026-12-10 21:45 UTC
+
+- Read-only production D1 inventory confirms 14 tables: six Rusty application tables plus eight `temp_stage*` deployment-staging tables. Preserve all of them in any complete backup; do not delete or omit the staging tables merely because their names look temporary.
+- Application table counts: `rusty_runtime_records` 2,587; `rusty_research_records` 616; `rusty_usage_reservations` 161; `rusty_research_schedules` 5; `rusty_learning_records` 0; `rusty_community_action_reservations` 0. The stage tables also contain payload data (for example, stage 89–93 bundles/chunks each hold roughly 171k–183k characters), explaining why the full dump is larger than the core application data.
+- The account still has exactly 10 D1 databases. The apparent `rusty-isolated-clean-test-20261210` database is not empty: direct inspection shows the isolated schema and migration ledger 0001–0005. It is not a safe restore target and must not be overwritten. Other test databases have not been assumed safe or repurposed.
+- Per-table export could fit the fetch service's 1,000,000-character limit, but no durable file destination or verified unused restore database has been established. Do not claim a complete retained backup or restore rehearsal.
