@@ -3,7 +3,7 @@
 Date: 2026-12-10
 
 - Source branch: `rusty-cpu-preflight`.
-- GitHub review branch: `rusty-cpu-preflight-20261210`, head `809c432349eb2722bd1773c106a7060973832406`.
+- GitHub review branch: `rusty-cpu-preflight-20261210`; latest code/config commit `809c432349eb2722bd1773c106a7060973832406` (the branch also includes subsequent recovery/workflow documentation commits).
 - Source inventory: 57 source files; test inventory: 67 test files.
 - Full offline suite after the Wrangler config regression test: **688 passed, 0 failed, 0 skipped**.
 - Both Wrangler configs now declare the deployed two-per-hour Cron cadence: `15,45 * * * *`.
