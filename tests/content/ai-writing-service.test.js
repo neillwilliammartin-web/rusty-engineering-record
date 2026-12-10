@@ -442,4 +442,8 @@ test('verification solver reserve fits two independent passes inside the 160-Neu
   });
   assert.equal(onePass, 80);
   assert.equal(onePass * 2, 160);
+  const maximumPass = estimateWritingReservation({
+    model: '@cf/google/gemma-4-26b-a4b-it', maxInputChars: 4_000, maxOutputTokens: 192
+  });
+  assert.equal(maximumPass, 90);
 });
