@@ -550,3 +550,5 @@ This closes the Cron-expression mismatch in the candidate configs only. The prod
 A Vercel-independent isolated deployment workflow has been added to the review branch at `.github/workflows/deploy-isolated.yml`. It is manual-only, restricted to branch `rusty-cpu-preflight-20261210`, requires the exact confirmation input `DEPLOY-ISOLATED`, runs `npm ci`, all tests and a Wrangler dry-run, and then deploys only `wrangler.isolated-test.jsonc`. It cannot deploy the live Worker.
 
 The workflow requires the GitHub Actions secret `CLOUDFLARE_API_TOKEN`. No token has been generated or stored by ChatGPT, and the workflow has not been triggered. The owner must add a suitably scoped Cloudflare token before the workflow can run. No live deployment or Cloudflare setting change has occurred.
+
+The workflow file is also present on `main` because GitHub requires a `workflow_dispatch` workflow to exist on the default branch. Its job guard still restricts execution to the source review branch and the exact confirmation input; there are no automatic push/PR deployment triggers. It remains blocked until the owner adds the `CLOUDFLARE_API_TOKEN` Actions secret.
