@@ -97,3 +97,12 @@ Readback confirms `redact_query_string=true`, observability/logs/traces/issues e
 ### Version 88 post-settings self-test — 2026-12-10 15:31 UTC
 
 After deploying version 88, the isolated `/self-test` endpoint was called again and returned `ok=true`. Research, notifications and writing remained ready; fake-AI writing usage was verified; public submit remained blocked; external fetch attempts remained zero; operation mode remained paused. The exact-version telemetry query for version 88 had not yet returned any events at 15:31 UTC, so no CPU figure is claimed for version 88 at this point. Next evidence gate is its scheduled Cron event and structured phase-timing log.
+
+
+### Cron configuration and isolated pause investigation — 2026-12-10 15:34 UTC
+
+Cloudflare schedules API readback confirms both the isolated Worker and the live Worker retain `15,45 * * * *`. Version 88's isolated deployment therefore still has its scheduled trigger configured. The exact-version v88 telemetry window currently contains only fetch events from self-test; no scheduled event is yet present in that window. Do not infer Cron failure before the next :45 slot.
+
+Read-only isolated D1 inspection confirms the operation-mode singleton has remained `paused` since 11:15:07 UTC with reason `Heartbeat step failed: heartbeat event ID conflict`; `heartbeat_state` last updated 10:15 UTC. The event history around 11:15 includes a normal step's notification/profile events, a safe-work-pending result, and a 60-minute logical-heartbeat closure. It does not identify which exact event ID conflicted. The event rows also include timestamps later than the inspection time; prior reports already flagged future/inconsistent D1 timestamps. Treat these as stale/test data, not proof of a new v88 Cron execution.
+
+No isolated D1 records were changed. Next diagnostic: after the next :45 Cron, query exact version 88 scheduled event CPU and its structured `phaseTimings` log. Because operation mode is paused, that invocation should exercise preflight/runtime/scheduler phases but must not run active jobs or public actions. If it exposes a repeatable event conflict, reproduce it in a clean isolated database or a focused test before changing event idempotency.
