@@ -92,6 +92,15 @@ test('D1 heartbeat repository implements the full repository contract', () => {
   assertD1HeartbeatRepository(repository);
 });
 
+test('D1 batch job lookup returns only requested existing jobs without duplicates', async () => {
+  const { repository } = fixture();
+  await repository.saveJob(job('lookup-a'));
+  await repository.saveJob(job('lookup-b'));
+  const found = await repository.listJobsByIds(['lookup-b', 'missing', 'lookup-a', 'lookup-b']);
+  assert.deepEqual(found.map(item => item.id).sort(), ['lookup-a', 'lookup-b']);
+  assert.deepEqual(await repository.listJobsByIds([]), []);
+});
+
 test('jobs survive repository recreation and due jobs retain priority order', async () => {
   const f = fixture();
   const later = job('job-later', 'ordinary-comment', 3);
