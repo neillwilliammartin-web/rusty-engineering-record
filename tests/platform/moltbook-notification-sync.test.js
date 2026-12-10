@@ -342,7 +342,7 @@ test('an incomplete notification reply gets one stricter retry after the one-hou
             text: 'That is unfinished',
             aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'incomplete', usageVerified: true },
             draftDiagnostics: {
-              valid: false, wordCount: 3, sentenceCount: 0, hasLineBreak: false,
+              valid: false, wordCount: 3, characterCount: null, sentenceCount: 0, hasLineBreak: false,
               hasTerminalPunctuation: false, endsWithEllipsis: false,
               endsWithDanglingPunctuation: false, finalWord: 'unfinished',
               reasons: ['too-few-words', 'missing-terminal-punctuation', 'not-one-sentence']
