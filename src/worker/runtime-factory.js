@@ -304,6 +304,7 @@ export function createRustyWorkerRuntime(env, {
         recentHistory: creativeContext.recentHistory,
         instruction: [
           ...buildNotificationQualityFeedbackRules(input.previousDraftFeedback?.diagnostics?.reasons),
+          'Use fresh research only when it fits the exact comment, otherwise ignore it.',
           input.writingBrief?.instruction
         ].filter(Boolean).join(' '),
         rules: [
