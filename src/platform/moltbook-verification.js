@@ -651,21 +651,82 @@ function summarizePlatformFeedback(body, statusCode) {
   };
 }
 
+const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
+  'operand-or-question-evidence-not-grounded': 'Quote the complete operand phrases and the exact final question from the current challenge; never infer missing words.',
+  'numeric-operand-evidence-mismatch': 'Re-parse every number word as a whole phrase, including split, repeated and compound number words; prove each numeric value against the source.',
+  'unit-evidence-mismatch': 'Match both operands to the same explicit physical unit and dimension; do not mix force, speed, distance or unrelated quantities.',
+  'operand-dimensions-conflict': 'Reject operands whose physical dimensions differ, even when their arithmetic looks plausible.',
+  'multiple-or-conflicting-operation-cues': 'Check the entire question for conflicting operation words and symbols; if more than one meaning remains, do not guess.',
+  'operation-evidence-not-recognised': 'Use only an operation explicitly supported by the question wording or the symbol between the selected operands.',
+  'operation-symbol-or-cue-not-grounded': 'Quote the operation cue or symbol from the source; do not infer an operation from the word total alone.',
+  'force-direction-ambiguous': 'For force totals, establish same or opposite direction. A plain total is not enough; only a clearly stated scalar decrease supports subtraction.',
+  'same-operand-evidence-not-distinct': 'Prove the two operands are separate occurrences in the challenge, not one phrase reused twice.',
+  'invalid-operands-operator-or-confidence': 'Return two finite numeric operands, one supported operator and confidence of at least 0.99.',
+  'solver-output-not-object': 'Return the required JSON object only, with every required field complete.',
+  'answer-out-of-range': 'Recalculate locally and keep the result finite and within the supported range.'
+});
+
+export function buildVerificationLearningGuidance(records = []) {
+  const source = Array.isArray(records) ? records.slice(0, 32) : [];
+  const failed = [];
+  const seen = new Set();
+  for (const record of source) {
+    if (!record || record.status === 'verified') continue;
+    const reason = safeText(record.reason, 100) ?? 'unknown';
+    const checks = (Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
+      .flatMap(item => Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : []);
+    const mapped = [...new Set(checks.filter(key => Object.hasOwn(VERIFICATION_LESSON_GUIDANCE, key)))];
+    const key = reason + ':' + mapped.sort().join(',');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const guidance = mapped.length
+      ? mapped.map(item => VERIFICATION_LESSON_GUIDANCE[item]).join(' ')
+      : reason === 'moltbook-rejected-verification'
+        ? 'The platform rejected a previously checked answer. Re-read the complete current challenge from the beginning; re-check operands, units, operation and direction. Never reuse a prior answer or assume the earlier interpretation was correct.'
+        : reason === 'challenge-solutions-do-not-agree'
+          ? 'Independent parses disagreed. Re-read the complete question independently and do not submit unless both fresh parses agree exactly.'
+          : reason === 'challenge-solver-failed'
+            ? 'A solver pass failed. Recover the full challenge text, parse the whole number phrases and return complete JSON; do not fill gaps from the other pass.'
+            : reason === 'challenge-expired' || reason.includes('expired')
+              ? 'Expired challenges cannot be reused. Solve only the current fresh challenge and check its expiry immediately before submission.'
+              : 'A previous challenge was held because its interpretation was not proven. Use the current source text and local evidence checks; never guess.';
+    failed.push(guidance);
+    if (failed.length >= 6) break;
+  }
+  const verified = source.filter(record => record?.status === 'verified' && record.verifiedInterpretation &&
+    typeof record.challengeText === 'string').slice(0, 2);
+  const positive = verified.map((record, index) => {
+    const example = record.verifiedInterpretation;
+    return 'Verified precedent ' + (index + 1) + ': challenge=' +
+      JSON.stringify(safeText(record.challengeText, 180)) +
+      '; accepted operands=' + JSON.stringify([example.operandA, example.operandB]) +
+      '; accepted operation=' + JSON.stringify(example.operator) +
+      '; grounded evidence=' + JSON.stringify(example.evidence ?? {}) +
+      '. Use this only as a parsing example; solve the current challenge independently.';
+  });
+  return [...failed.map((lesson, index) => 'Learning from failed attempt ' + (index + 1) + ': ' + lesson), ...positive]
+    .join('\n').slice(0, 1500);
+}
+
+function sanitiseLearningAttempt(item) {
+  return {
+    pass: item.pass,
+    operandA: item.operandA,
+    operandB: item.operandB,
+    operator: item.operator,
+    confidence: item.confidence,
+    acceptedByLocalChecks: item.acceptedByLocalChecks,
+    localCheckFailures: Array.isArray(item.localCheckFailures) ? item.localCheckFailures.slice(0, 8) : [],
+    evidence: item.evidence ?? null,
+    evidenceDerivedFromSource: item.evidenceDerivedFromSource === true
+  };
+}
+
 export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATION_MODEL } = {}) {
   if (!ai || typeof ai.run !== 'function') return null;
   return async (challengeText, { pass = 1, previousFailures = [] } = {}) => {
     const independent = pass === 1 ? 'Read the puzzle independently.' : 'Solve it again independently; do not copy the first answer.';
-    const lessons = (Array.isArray(previousFailures) ? previousFailures : []).slice(0, 2).map((record, index) => {
-      const puzzle = safeText(record.challengeText, 220);
-      const previousCandidates = Array.isArray(record.solverAttempts)
-        ? record.solverAttempts.map(item => safeText(item?.candidateAnswer, 24)).filter(Boolean).join(' / ') : null;
-      const rejected = safeText(record.answerSubmitted, 24) ?? previousCandidates;
-      const reason = safeText(record.reason, 100);
-      const hint = safeText(record.platformFeedback?.hint, 160);
-      return 'Past failed example ' + (index + 1) + ': puzzle=' + JSON.stringify(puzzle) +
-        '; rejected answer=' + JSON.stringify(rejected) + '; reason=' + JSON.stringify(reason) +
-        '; platform hint=' + JSON.stringify(hint) + '. Do not repeat a rejected answer; re-check the wording and arithmetic.';
-    }).join('\n');
+    const lessons = buildVerificationLearningGuidance(previousFailures);
     const prompt = [
       'Solve the final arithmetic question in this verification puzzle.',
       independent,
@@ -721,6 +782,7 @@ export function createMoltbookVerificationHandler({
     const attempts = [];
     let answerSubmitted = null;
     let platformFeedback = null;
+    let verifiedInterpretation = null;
 
     const finish = async (result) => {
       const verificationAttempts = attempts.map(item => item);
@@ -732,11 +794,15 @@ export function createMoltbookVerificationHandler({
           contentId,
           status: result.status,
           reason: result.reason ?? null,
-          challengeText: challenge?.challengeText ?? null,
-          expiresAt: challenge?.expiresAt ?? null,
-          solverAttempts: verificationAttempts,
-          answerSubmitted,
-          platformFeedback,
+          challengeText: challenge?.challengeText?.slice(0, 1200) ?? null,
+          solverAttempts: verificationAttempts.map(sanitiseLearningAttempt),
+          ...(verifiedInterpretation ? { verifiedInterpretation } : {}),
+          platformFeedback: platformFeedback ? {
+            statusCode: platformFeedback.statusCode,
+            error: platformFeedback.error,
+            hint: platformFeedback.hint,
+            message: platformFeedback.message
+          } : null,
           recordedAt: new Date(clock()).toISOString()
         };
         try {
@@ -810,6 +876,12 @@ export function createMoltbookVerificationHandler({
     }
 
     answerSubmitted = first.answer;
+    verifiedInterpretation = {
+      operandA: first.a,
+      operandB: first.b,
+      operator: first.op,
+      evidence: attempts[0]?.evidence ?? null
+    };
     let verificationResponse;
     try {
       verificationResponse = await fetchMoltbookApi(fetchImpl, new URL(API_BASE + '/verify'), {
