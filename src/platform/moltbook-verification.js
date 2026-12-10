@@ -219,7 +219,7 @@ function containsNoisyTerm(value, terms) {
   const targets = Array.isArray(terms) ? terms : [terms];
   for (const rawToken of tokens) {
     const token = collapseRepeatedLetters(rawToken);
-    if (targets.some(term => token === term || editDistance(token, term) <= (term === 'force' ? 1 : 2))) return true;
+    if (targets.some(term => token === term || editDistance(token, term) <= (term === 'speed' || term === 'velocity' ? 2 : 1))) return true;
   }
   return false;
 }
@@ -620,7 +620,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   if (evidence.operation.length < 2 && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-symbol-or-cue-not-grounded');
   if (dimensionA && dimensionB && dimensionA !== dimensionB && !speedTimeProduct) return fail('operand-dimensions-conflict');
   const dimension = source;
-  const asksForce = containsNoisyTerm(challengeText, ['force', 'newton']);
+  const asksForce = physicalDimension(challengeText) === 'force' || containsNoisyTerm(challengeText, ['force']);
   const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(dimension);
   const explicitForceReduction = value.operator === '-' &&
     operationCueMatches(/(?:lose|loses|lost|losing|reducedby|decreasedby|removed)/u, evidence.operation + source) &&
