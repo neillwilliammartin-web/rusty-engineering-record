@@ -323,6 +323,8 @@ const UNIT_WORDS = Object.freeze({
 
 function canonicalUnitWord(token) {
   if (Object.hasOwn(UNIT_WORDS, token)) return UNIT_WORDS[token];
+  // Preserve known noisy spellings before collapsing repeated letters.
+  if (token === 'cennmms' || token === 'cennms') return 'centimetre';
   const compact = token.replace(/([a-z])\1+/gu, '$1');
   if (Object.hasOwn(UNIT_WORDS, compact)) return UNIT_WORDS[compact];
   if (compact.length >= 5 &&
