@@ -434,34 +434,6 @@ const OPERATION_CUES = Object.freeze({
   '/': /(?:dividedby|quotient|over)/u
 });
 
-function checkedSolution(value, challengeText, diagnostics = null) {
-  const fail = reason => { if (Array.isArray(diagnostics)) diagnostics.push(reason); return null; };
-  if (!obj(value)) return fail('solver-output-not-object');
-  const operandA = finiteOperand(value.operandA);
-  const operandB = finiteOperand(value.operandB);
-  if (operandA === null || operandB === null ||
-      !['+', '-', '*', '/'].includes(value.operator) || !Number.isFinite(value.confidence) ||
-      value.confidence < 0.99 || value.confidence > 1 ||
-      (value.operator === '/' && operandB === 0)) return fail('invalid-operands-operator-or-confidence');
-  const source = normalizeEvidence(challengeText);
-  const rawEvidence = {
-    operandA: cleanEvidenceText(value.aE ?? value.operandAEvidence, 100),
-    operandB: cleanEvidenceText(value.bE ?? value.operandBEvidence, 100),
-    operation: cleanEvidenceText(value.opE ?? value.operationEvidence, 100),
-    question: cleanEvidenceText(value.qE ?? value.questionEvidence, 140)
-  };
-  const evidence = {
-    operandA: normalizeEvidence(rawEvidence.operandA),
-    operandB: normalizeEvidence(rawEvidence.operandB),
-    operation: normalizeEvidence(rawEvidence.operation),
-    question: normalizeEvidence(rawEvidence.question)
-  };
-  if (evidence.operandA.length < 1 || evidence.operandB.length < 1 ||
-      evidence.question.length < 3 || !source.includes(evidence.operandA) ||
-      !source.includes(evidence.operandB) || !source.includes(evidence.question)) return fail('operand-or-question-evidence-not-grounded');
-  const rawOperationEvidence = rawEvidence.operation;
-
-
 function deriveGroundedOperandEvidence(value, challengeText) {
   if (!Number.isFinite(value)) return null;
   const source = normalizeEvidence(challengeText);
@@ -520,6 +492,36 @@ function deriveGroundedEvidence(value, challengeText) {
     _evidenceDerivedFromSource: true
   };
 }
+
+function checkedSolution(value, challengeText, diagnostics = null) {
+  const fail = reason => { if (Array.isArray(diagnostics)) diagnostics.push(reason); return null; };
+  if (!obj(value)) return fail('solver-output-not-object');
+  const operandA = finiteOperand(value.operandA);
+  const operandB = finiteOperand(value.operandB);
+  if (operandA === null || operandB === null ||
+      !['+', '-', '*', '/'].includes(value.operator) || !Number.isFinite(value.confidence) ||
+      value.confidence < 0.99 || value.confidence > 1 ||
+      (value.operator === '/' && operandB === 0)) return fail('invalid-operands-operator-or-confidence');
+  const source = normalizeEvidence(challengeText);
+  const rawEvidence = {
+    operandA: cleanEvidenceText(value.aE ?? value.operandAEvidence, 100),
+    operandB: cleanEvidenceText(value.bE ?? value.operandBEvidence, 100),
+    operation: cleanEvidenceText(value.opE ?? value.operationEvidence, 100),
+    question: cleanEvidenceText(value.qE ?? value.questionEvidence, 140)
+  };
+  const evidence = {
+    operandA: normalizeEvidence(rawEvidence.operandA),
+    operandB: normalizeEvidence(rawEvidence.operandB),
+    operation: normalizeEvidence(rawEvidence.operation),
+    question: normalizeEvidence(rawEvidence.question)
+  };
+  if (evidence.operandA.length < 1 || evidence.operandB.length < 1 ||
+      evidence.question.length < 3 || !source.includes(evidence.operandA) ||
+      !source.includes(evidence.operandB) || !source.includes(evidence.question)) return fail('operand-or-question-evidence-not-grounded');
+  const rawOperationEvidence = rawEvidence.operation;
+
+
+
   const detectedOperations = Object.entries(OPERATION_CUES)
     .filter(([, pattern]) => pattern.test(source)).map(([operator]) => operator);
   if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return fail('multiple-or-conflicting-operation-cues');
