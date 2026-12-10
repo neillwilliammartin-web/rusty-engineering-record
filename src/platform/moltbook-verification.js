@@ -453,7 +453,7 @@ function unitSignature(value) {
     let canonical = canonicalUnitWord(token);
     // "in" is an ordinary preposition as well as the inch abbreviation.
     // Accept it as a unit only when it directly follows a numeric value.
-    if ((token === 'in' || token === 'um') && !previousNumber && !previousUnit) {
+    if ((token === 'in' || token === 'um') && !previousNumber) {
       previousNumber = false;
       previousUnit = false;
       denominator = false;
@@ -515,7 +515,7 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
       continue;
     }
     let canonical = canonicalUnitWord(token);
-    if ((token === 'in' || token === 'um') && !previousNumber && !previousUnit) {
+    if ((token === 'in' || token === 'um') && !previousNumber) {
       previousNumber = false;
       previousUnit = false;
       denominator = false;
