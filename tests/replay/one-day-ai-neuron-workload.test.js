@@ -140,7 +140,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   assert.equal(notificationBudget.dailyLimit, 2_205);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 1_640);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 540);
-  assert.equal(communityBudget.used, 800); // Community comments retain their existing shared research and Cockney context.
+  assert.equal(communityBudget.used, communityUsed); // Reserve accounting matches the actual measured comment calls.
   assert.equal(notificationBudget.used, 540); // Notification replies now reserve against the strict 64-token ceiling.
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).used, 156);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiConversationReturns', NOW)).used, 96);
