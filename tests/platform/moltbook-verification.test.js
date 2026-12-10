@@ -411,7 +411,7 @@ test('00:45 live total-force challenge accepts explicit total wording in the que
       return response({ success: true, content_type: 'comment', content_id: 'live-total-force-test' });
     }
   });
-  const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
+  const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge, expires_at: '2026-12-10T00:55:00Z' } } });
   assert.equal(result.status, 'verified');
   assert.equal(submissions, 1);
 });
@@ -431,7 +431,7 @@ test('loss wording is recognised as subtraction in a scalar speed challenge', as
     solveChallenge: async () => solution,
     fetchImpl: async () => response({ success: true })
   });
-  const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
+  const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge, expires_at: '2026-12-10T00:55:00Z' } } });
   assert.equal(result.status, 'verified');
 });
 
@@ -454,7 +454,7 @@ test('force-loss challenge without direction remains held rather than guessing v
       return response({ success: true });
     }
   });
-  const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
+  const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge, expires_at: '2026-12-10T00:55:00Z' } } });
   assert.equal(result.status, 'quarantined');
   assert.equal(result.reason, 'challenge-solution-failed-local-checks');
   assert.equal(submissions, 0);
