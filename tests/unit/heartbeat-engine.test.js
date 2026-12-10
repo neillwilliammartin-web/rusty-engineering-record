@@ -846,3 +846,61 @@ test('saved notification replies stay runnable when inbox sync is intentionally 
   assert.notEqual(held.job?.id, unread.id);
   assert.equal(blocked.platform.writes.length, 0, 'a recorded failed inbox read must still hold notification replies');
 });
+
+
+test('scheduled post learns from legacy writing-quality rejection and retries once', async () => {
+  const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
+  const { createLimitTable } = await import('../../src/domain/limits.js');
+  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const { ideaCards } = await import('../../src/content/idea-cards.js');
+  const now = '2026-12-07T09:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['post-legacy-qa'] });
+  const slot = createDailyPostSlots('2026-12-07')[0];
+  const post = createJob({
+    id: 'post-legacy-qa', idempotencyKey: 'moltbook:post-legacy-qa',
+    priority: 1, reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now
+  });
+  const limits = createLimitTable({
+    aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
+    aiCalls: { dailyLimit: null },
+    ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 45 }
+  });
+  const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
+  const prompts = [];
+  let calls = 0;
+  const writing = { async draftPost(input) {
+    prompts.push(input);
+    calls += 1;
+    if (calls === 1) return {
+      accepted: false, reason: 'writing-quality-rejected',
+      draftDiagnostics: { reasons: ['generic-ai-or-cliche-language'] }
+    };
+    return {
+      accepted: true,
+      text: 'A robot can organise the office, but nobody has told it where the kettle lives. We have automated everything except the machine that matters. What would you delegate first?'
+    };
+  } };
+  const input = {
+    runId: 'post-legacy-qa-first', leaseMs: 60_000,
+    jobs: [post], heartbeatState: h.heartbeatState, utcDateCount: 0
+  };
+  const ports = {
+    ...h.ports, ideaRepository, ideaCards, writing,
+    researchRepository: { async listResearchRecords() { return []; } }
+  };
+  const first = await engine.runHeartbeat(input, ports);
+  assert.equal(first.status, 'deferred');
+  assert.equal(first.job.reason, 'ai-post-writing-quality-repair-retry');
+  assert.deepEqual(first.job.payload.postDraftQaFeedback.errors, ['generic-ai-or-cliche-language']);
+  assert.equal(h.platform.writes.length, 0);
+
+  h.clock.advanceBy(31 * 60_000);
+  const second = await engine.runHeartbeat({ ...input, runId: 'post-legacy-qa-second' }, ports);
+  assert.equal(second.status, 'processed');
+  assert.equal(calls, 2);
+  assert.match(prompts[1].writingBrief.instruction, /Remove generic AI or cliché wording/u);
+  assert.equal(h.platform.writes.length, 1);
+});
