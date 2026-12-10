@@ -1058,3 +1058,16 @@ A read-only query of Cloudflare's Workers KV GraphQL Analytics API has now confi
 - The production D1 export remains incomplete as a retained backup: the 1,945,659-character dump was truncated at 1,000,000 characters by the available fetch route. No checksum, complete backup artifact, or separate-database restore/migration rehearsal exists. The apparent spare test database was found to contain real isolated schema and migration data; it is not safe to overwrite. All 14 production D1 tables, including populated staging tables, must be preserved.
 - Therefore the production switch has **not** been executed. Do not upload a production Worker version, migrate production D1, or shift traffic until a complete verified backup and safe restore rehearsal exist. Owner approval is on record; the remaining blocker is technical safety, not missing approval.
 - CPU compliance remains unproven by design and is to be monitored during the approved real-world connected trial, with the previously observed 104 ms active-path CPU value treated as a stop/rollback condition until measured otherwise.
+
+
+## Release continuation — D1 scratch-target audit and CI recheck (2026-12-10 22:05 UTC)
+
+- Exact-head source CI run `48654949736` remains completed/successful. Its single job passed the full offline test suite and production/isolated Wrangler dry-runs; it did not upload or deploy a Worker.
+- PR #1 remains open, draft, unmerged and mergeable. Current branch head is `de8b554807d6f9c5f02741d3acab754dc1a4a139`; comparison with CI-tested head `1fb422428707074f5e4fef3b272c98bb5f449c1f` shows the sole intervening commit changed only this status file.
+- Re-read `wrangler.production-live.jsonc`: target Worker, production D1, AI binding, real Moltbook identity, public-actions=true, live-test-mode=false and Cron `15,45 * * * *` align with the established production configuration. This is a config audit/dry-run only.
+- Read-only D1 schema audit of the available Rusty test databases found that each inspected candidate database already contains Rusty application tables/indexes; one also contains a transfer-payload table. None is a verified blank scratch database. No D1 writes were made. The unrelated Barry Onions resources were not accessed.
+- The account is at its existing ten-database inventory. No safe scratch target is established; do not delete, rename, repurpose or overwrite any existing test database without explicit approval and a verified inventory/backup of that database.
+- Production export remains incomplete at the available fetch route's 1,000,000-character limit; no full backup artifact, checksum or restore rehearsal exists. The live database's 14 tables and all data must be preserved.
+- Owner's production-switch approval is on record. Live Rusty remains version 58 at 100% traffic; isolated candidate remains isolated. No production Worker upload, migration, setting change, traffic shift or public Moltbook action has occurred.
+
+**Decision:** release remains blocked solely by the missing byte-complete retained backup and safe restore/migration rehearsal. Continue investigating a secure export retrieval path or an explicitly authorised scratch resource; do not bypass the data-safety gate.
