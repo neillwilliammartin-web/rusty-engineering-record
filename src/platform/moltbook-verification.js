@@ -97,7 +97,8 @@ function normalizeEvidence(value) {
       .replace(/[^a-z0-9]/gu, '')
       .replace(/([a-df-km-np-z])\1+/gu, '$1')
       .replace(/([elo])\1{2,}/gu, '$1$1')
-      .replace(/twenenty/gu, 'twenty')
+      .replace(/twenenty|tweenty/gu, 'twenty')
+      .replace(/seveen|seeven/gu, 'seven')
     : '';
 }
 
@@ -140,12 +141,21 @@ function normalizedTextWithOffsets(value) {
     offsets.push(index);
   }
   let cursor = 0;
-  while ((cursor = normalized.indexOf('twenenty', cursor)) >= 0) {
-    const original = offsets.slice(cursor, cursor + 8);
-    const corrected = [0, 1, 2, 3, 6, 7].map(index => original[index]);
-    normalized = normalized.slice(0, cursor) + 'twenty' + normalized.slice(cursor + 8);
-    offsets.splice(cursor, 8, ...corrected);
-    cursor += 6;
+  const corrections = [
+    { from: 'twenenty', to: 'twenty', kept: [0, 1, 2, 3, 6, 7] },
+    { from: 'tweenty', to: 'twenty', kept: [0, 1, 2, 4, 5, 6] },
+    { from: 'seveen', to: 'seven', kept: [0, 1, 2, 3, 5] },
+    { from: 'seeven', to: 'seven', kept: [0, 1, 3, 4, 5] }
+  ];
+  for (const correction of corrections) {
+    cursor = 0;
+    while ((cursor = normalized.indexOf(correction.from, cursor)) >= 0) {
+      const original = offsets.slice(cursor, cursor + correction.from.length);
+      const corrected = correction.kept.map(index => original[index]);
+      normalized = normalized.slice(0, cursor) + correction.to + normalized.slice(cursor + correction.from.length);
+      offsets.splice(cursor, correction.from.length, ...corrected);
+      cursor += correction.to.length;
+    }
   }
   return { normalized, offsets };
 }
