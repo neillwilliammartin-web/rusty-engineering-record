@@ -146,7 +146,7 @@ const HQ_ENCODER = new TextEncoder();
 function toB64Url(bytes) {
   let binary = "";
   for (const byte of new Uint8Array(bytes)) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g,"").replace(/\\+/g,"-").replace(/\\//g,"_");
+  return btoa(binary).replace(/=/g,"");
 }
 function fromB64Url(value) {
   const normal = value.replace(/-/g,"+").replace(/_/g,"/");
@@ -165,9 +165,11 @@ async function validHqSession(request, env) {
   try {
     if (!env.HQ_SESSION_SECRET) return false;
     const cookie = request.headers.get("Cookie") || "";
-    const match = cookie.match(/(?:^|;\\s*)rusty_hq_session=([^;]+)/);
+    const pair = cookie.split(";").map(v=>v.trim()).find(v=>v.startsWith("rusty_hq_session="));
+    if (!pair) return false;
+    const token = pair.slice("rusty_hq_session=".length);
     if (!match) return false;
-    const parts = match[1].split(".");
+    const parts = token.split(".");
     if (parts.length !== 2) return false;
     const valid = await crypto.subtle.verify("HMAC", await hqKey(env.HQ_SESSION_SECRET,["verify"]), fromB64Url(parts[1]), HQ_ENCODER.encode(parts[0]));
     if (!valid) return false;
