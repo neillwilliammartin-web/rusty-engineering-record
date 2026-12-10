@@ -117,8 +117,10 @@ function normalizedTextWithOffsets(value) {
   let normalized = '';
   const offsets = [];
   for (let index = 0; index < text.length; index += 1) {
-    if (!/[a-z0-9]/u.test(text[index])) continue;
-    normalized += text[index];
+    let character = text[index] === '0' ? 'o' : text[index] === '1' ? 'i' : text[index];
+    if (!/[a-z0-9]/u.test(character)) continue;
+    if (/[a-z]/u.test(character) && normalized.endsWith(character)) continue;
+    normalized += character;
     offsets.push(index);
   }
   return { normalized, offsets };
@@ -429,15 +431,7 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
   const raw = String(challengeText ?? '');
   const phrase = normalizeEvidence(evidence);
   if (!phrase) return '';
-  let normalized = '';
-  const positions = [];
-  for (let index = 0; index < raw.length; index += 1) {
-    const character = raw[index].toLocaleLowerCase('en-US');
-    if (/[a-z0-9]/u.test(character)) {
-      normalized += character;
-      positions.push(index);
-    }
-  }
+  const { normalized, offsets: positions } = normalizedTextWithOffsets(raw);
   const start = normalized.indexOf(phrase);
   if (start < 0) return '';
   const rawEnd = positions[start + phrase.length - 1] + 1;
@@ -677,15 +671,7 @@ function cleanEvidenceText(value, maxLength = 140) {
 function operatorSymbolBetweenEvidence(challengeText, operandAEvidence, operandBEvidence, symbol) {
   if (!['+', '-', '*', '/'].includes(symbol)) return false;
   const raw = String(challengeText ?? '');
-  let normalized = '';
-  const positions = [];
-  for (let index = 0; index < raw.length; index += 1) {
-    const character = raw[index].toLocaleLowerCase('en-US');
-    if (/[a-z0-9]/u.test(character)) {
-      normalized += character;
-      positions.push(index);
-    }
-  }
+  const { normalized, offsets: positions } = normalizedTextWithOffsets(raw);
   const a = normalizeEvidence(operandAEvidence);
   const b = normalizeEvidence(operandBEvidence);
   if (!a || !b) return false;
