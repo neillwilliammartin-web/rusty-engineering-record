@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRustyWorkerRuntime } from '../../src/worker/runtime-factory.js';
+import { createJob } from '../../src/domain/jobs.js';
+import { createD1 } from '../helpers/d1.js';
+import { createFakeClock } from '../helpers/fakes.js';
+
+const AGENT_ID = '00000000-0000-4000-8000-000000000001';
+
+test('exhausting verification-check AI allowance does not stop notification writing or the D1 heartbeat', async () => {
+  const db = createD1();
+  const now = '2026-12-09T00:15:00.000Z';
+  const clock = createFakeClock(now);
+  const runtime = createRustyWorkerRuntime({
+    DB: db,
+    MOLTBOOK_API_KEY: 'offline-test-key',
+    MOLTBOOK_AGENT_NAME: 'rustybollocks',
+    MOLTBOOK_AGENT_ID: AGENT_ID,
+    MOLTBOOK_DEFAULT_SUBMOLT: 'general',
+    RUSTY_PUBLIC_ACTIONS_ENABLED: 'true',
+    AI: { async run() { return { response: 'A proper Cockney reply, mate.', usage: { neurons: 18.25 } }; } }
+  }, { clock, fetchImpl: async () => { throw new Error('offline test must not use network'); } });
+
+  const verificationReservation = await runtime.repository.reserveUsage(
+    'aiVerificationChecks', 540, 'verification-budget-exhaustion-seed', now
+  );
+  assert.equal(verificationReservation.ok, true);
+  await runtime.repository.settleUsage(verificationReservation.reservation.id, 540, { usageSource: 'measured' });
+
+  const notificationDraft = await runtime.writing.draft({
+    kind: 'comment',
+    purpose: 'notification-reply',
+    subject: 'A question about the project',
+    context: 'A test notification asks for a clear, useful reply.'
+  });
+  assert.equal(notificationDraft.accepted, true, 'notification replies use their own AI allowance');
+  assert.equal(notificationDraft.neurons, 18.25);
+
+  const platformWrites = [];
+  runtime.ports.platform = {
+    async checkPublicProfile() {
+      return { available: true, profileName: 'rustybollocks', publicRecentPostsCount: 0, publicRecentCommentsCount: 0 };
+    },
+    async submit(action) {
+      platformWrites.push(action);
+      return { accepted: true, actionId: action.id };
+    },
+    async readPublic(actionId) {
+      return { available: true, visible: true, verified: true, verificationStatus: 'verified', remoteId: 'public-' + actionId };
+    }
+  };
+  runtime.ports.notifications = {
+    async sync() { return { available: true, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: [], warnings: [] }; }
+  };
+  runtime.ports.research = { async runCycle() { return { warnings: [] }; } };
+
+  const comment = createJob({
+    id: 'ordinary-comment-after-verification-cap',
+    idempotencyKey: 'ordinary-comment:after-verification-cap',
+    priority: 2,
+    reason: 'verify unrelated lanes remain active after verification allowance is exhausted',
+    kind: 'ordinary-comment',
+    sourceId: 'source-post-after-verification-cap',
+    createdAt: now,
+    scheduledAt: now,
+    payload: { postId: 'source-post-after-verification-cap', text: 'A useful ordinary comment after the verification lane reaches its daily cap.' }
+  });
+  await runtime.repository.saveJob(comment);
+  const result = await runtime.runScheduledStep({ runId: 'verification-budget-isolation' });
+
+  const savedJob = await runtime.repository.getJob(comment.id);
+  const modeRow = await db.prepare(
+    "SELECT payload_json FROM rusty_runtime_records WHERE record_type='operation_mode' AND record_id='singleton'"
+  ).first();
+  const mode = JSON.parse(modeRow.payload_json);
+  const verificationBudget = await runtime.repository.getBudgetSnapshot('aiVerificationChecks', now);
+  const notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
+
+  assert.equal(verificationBudget.status, 'exhausted');
+  assert.equal(notificationBudget.status, 'available');
+  assert.equal(savedJob.state, 'completed', 'ordinary comments must remain eligible');
+  assert.equal(platformWrites.length, 1);
+  assert.equal(result.ran, true);
+  assert.notEqual(result.heartbeatStatus, 'allowance-exhausted');
+  assert.equal(mode.mode, 'normal', 'one exhausted child bucket must not switch the whole Worker off');
+});
