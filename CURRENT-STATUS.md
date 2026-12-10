@@ -24,7 +24,7 @@ These are point-in-time metadata snapshots, not proof of successful end-to-end b
 
 The isolated version 86 bundle was inspected. It contains:
 - bounded scheduled work using `maxStepsPerCron: 2`;
-- a diagnostic invocation configured with `maxPostsPerCron: 1` / bounded work controls (verify the exact active setting in source before treating it as a production default);
+- a one-post/bounded-work diagnostic path (the exact effective setting must be verified in the source before treating it as a production default);
 - diagnostic modes `full`, `baseline`, `profile-only`, and `notifications-only`;
 - an in-flight lock to prevent overlapping CPU diagnostic requests;
 - fixture-only network behaviour, disabled draft replies, and blocked non-GET outbound requests;
