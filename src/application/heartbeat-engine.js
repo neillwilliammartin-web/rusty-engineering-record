@@ -772,7 +772,12 @@ export async function runHeartbeat(input, ports) {
     transportOutcome = submissionResult?.accepted === true ? 'accepted'
       : submissionResult?.notSent === true ? 'not-sent' : 'rejected';
   } catch (error) {
-    transportOutcome = error?.notSent === true ? 'not-sent' : 'timeout';
+    if (error?.code === 'PUBLIC_ACTIONS_DISABLED') {
+      transportOutcome = 'disabled';
+      submissionResult = { notSent: true, reason: 'public-actions-disabled' };
+    } else {
+      transportOutcome = error?.notSent === true ? 'not-sent' : 'timeout';
+    }
   }
 
   let publicReadback = 'unavailable';
@@ -784,7 +789,9 @@ export async function runHeartbeat(input, ports) {
     evidence: 'public-readback-not-completed'
   };
   try {
-    const result = await ports.platform.readPublic(intent.id, intent, submissionResult);
+    const result = transportOutcome === 'disabled'
+      ? { available: false, visible: false, evidence: 'public-actions-disabled-before-network' }
+      : await ports.platform.readPublic(intent.id, intent, submissionResult);
     const verifiedPublicResult = result?.visible === true &&
       (result?.verified === true || result?.verificationStatus === 'verified' || result?.verificationStatus === 'not-required');
     publicReadback = verifiedPublicResult ? 'visible'
@@ -896,7 +903,7 @@ export async function runHeartbeat(input, ports) {
     } catch { ideaLearningRecordSaved = false; }
   }
 
-  const attempted = transportOutcome !== 'not-sent' || resolution.state === 'visible';
+  const attempted = !['not-sent', 'disabled'].includes(transportOutcome) || resolution.state === 'visible';
   if (attempted) recordCommentActionAttempt(input.heartbeatState, logicalHeartbeatId, job.kind);
   if (reservation) {
     if (typeof ports.storage.settleUsage === 'function') await ports.storage.settleUsage(reservation.id, attempted ? 1 : 0);
