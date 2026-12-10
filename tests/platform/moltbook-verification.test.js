@@ -850,18 +850,24 @@ test('explicit force-magnitude gain is solved as a scalar increase, while plain 
     opE: 'gains', qE: 'total force'
   };
   let submissions = 0;
+  let submittedAnswer = null;
   const handler = createMoltbookVerificationHandler({
     apiKey: 'k',
     clock: () => Date.parse('2026-12-10T00:50:00Z'),
     solveChallenge: async () => solution,
-    fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+    fetchImpl: async (_url, options) => {
+      submissions += 1;
+      submittedAnswer = JSON.parse(options.body).answer;
+      return response({ success: true });
+    }
   });
   const result = await handler({
     success: true,
     data: { verification: { ...c, challenge_text: challenge, expires_at: '2026-12-10T00:55:00Z' } }
   });
   assert.equal(result.status, 'verified', JSON.stringify(result));
-  assert.equal(result.verificationAnswerSubmitted, '18.00');
+  assert.equal(Object.hasOwn(result, 'verificationAnswerSubmitted'), false);
+  assert.equal(submittedAnswer, '18.00');
   assert.equal(submissions, 1);
 });
 
@@ -891,7 +897,7 @@ test('Gemma evidence-shaped JSON for a speed reduction passes both local checks 
   });
   const out = await handler({ success: true, data: { verification: challenge } });
   assert.equal(out.status, 'verified');
-  assert.equal(out.verificationAnswerSubmitted, '16.00');
+  assert.equal(Object.hasOwn(out, 'verificationAnswerSubmitted'), false);
   assert.equal(writes.length, 1);
   assert.equal(writes[0].answer, '16.00');
 });
