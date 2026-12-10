@@ -17,3 +17,13 @@ Neither secret belongs in Git. The Worker must retain the existing live D1 bindi
 
 ## Safety boundary
 The HQ does not expose feature switches, manual posting, notification cleaning, or any other action that the live Worker does not yet support as a safe, independently verified control. Only working controls are displayed.
+
+
+## Lovable HQ frontend integration
+- The API now allows browser requests only from the exact Lovable preview origin:
+  `https://id-preview--3fa4d04a-a090-4f27-921f-fdbe37dd07a1.lovable.app`.
+- API preflights are answered for GET/POST with the `Content-Type` header and credentialed CORS. Other origins remain blocked.
+- Login/logout/control still require an `Origin` header matching the HQ origin or the explicit allowlist; this is not an open CORS policy.
+- The signed session cookie remains HttpOnly and Secure. For the cross-site Lovable preview it uses `SameSite=None; Partitioned`; current session lifetime remains 8 hours (Max-Age 28800). No 30-day session is claimed.
+- When a production Lovable URL or custom domain is chosen, add that exact origin to the allowlist and retest before sharing it. Do not use wildcard origins.
+- The new Lovable frontend is a separate project and is not published yet. The production Rusty Worker, Cron schedule and D1 data remain unchanged.
