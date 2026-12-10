@@ -282,3 +282,22 @@ The isolated Worker v90 is already deployed with the network-disable config vari
 Guarded GitHub Actions run [48621361591](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48621361591) completed successfully. It reran the full offline test suite, isolated Wrangler dry-run, and deployed only wrangler.isolated-test.jsonc. Cloudflare readback confirms isolated Worker **v91**, version ID aa2de9f1-a506-4de0-83f6-0a35e00e9532, deployment ID 51509199-5968-403d-ab82-bd2192cf4e67, 100% of the isolated Worker’s traffic, clean D1 UUID beef045c-1d5a-416d-b76b-0468a1065167, TEST_KV, zero-UUID identity, RUSTY_ISOLATED_NO_NETWORK=true, RUSTY_PUBLIC_ACTIONS_ENABLED=false, and Cron 15,45 * * * *. The paused singleton remains intact in D1 with reason "awaiting isolated runtime validation".
 
 The live Moltbook-connected Worker and live D1 were not changed. The isolated candidate remains deliberately paused. Next validation is to exercise the deployed /self-test endpoint and/or run a controlled scheduled runtime step with the network and public-action guards in place, then inspect exact-version CPU and D1 writes. The browser automation check of /self-test could not start because its separate automation wallet was below zero; this does not affect the GitHub/Cloudflare deployment or CI. Do not unpause the isolated schedule until a controlled active-run window is explicitly chosen.
+
+
+### Account-wide Workers KV quota investigation using Cloudflare GraphQL analytics — 2026-12-10 18:55 UTC
+
+Moved beyond Worker binding inspection and queried Cloudflare's account-wide `kvOperationsAdaptiveGroups` dataset for the 31-day retention window. Cloudflare's KV analytics documentation confirms this dataset covers account-wide and per-namespace operations and is the source for dashboard metrics. The query was run through the Cloudflare account's authenticated GraphQL API.
+
+For 2026-12-09, the single-day query grouped writes by namespace and returned:
+- namespace `7dc43e6f8dae4c2f9bcb28814b1905a7`: 406 writes
+- namespace `ec7759cd36204037bfb1ee9bacf1b344` (current namespace title `rusty-v20-transfer-20261209b`): 208 writes
+- namespace `67a1fd728d4b4fb2a43053ddb15dcf7f`: 207 writes
+- namespace `fef3dd71a1a14dc1b3ec8514813cb420`: 156 writes
+- namespace `d1aec2b7b1d04c9da53bbf7759e234e5`: 150 writes
+- namespace `b86ec6d771ba4f94847cc6735e8c9818` (current namespace title `rusty-notification-proof-diagnostic-transfer-20261209`): 8 writes
+
+Single-day sum = **1,135 write requests**, above the Free plan's 1,000 daily write-operation allowance and consistent with the reported quota email. The GraphQL dataset is adaptive: a wider 31-day query returned a different estimate (1,050 for the same date). Therefore 1,135 is an analytics estimate, not a billing-grade exact counter; both query windows nevertheless indicate the account crossed 1,000 writes on Dec 9. Four namespace IDs in the write breakdown are not present in the current namespace inventory, so their historical names/owners are not attributed without evidence. No unrelated resource was inspected to identify them.
+
+For 2026-12-10 through 18:55 UTC, the account-wide query returned only **14 KV reads** in the current isolated test namespace and **no KV writes**. Current live Worker `rusty-balls-v1-staging-readonly` still has no KV binding; isolated v90 uses TEST_KV and this day's analytics show reads only. This supports that the historic spike is not presently recurring through the active live Worker. It does not prove which retired/migration workflow generated each historical write, and does not clear the need to avoid future KV writes in Rusty's architecture. The clean isolated runtime continues to use D1 as its durable store; TEST_KV remains test-only and no test KV writes were performed.
+
+The KV quota incident is now materially narrowed: a confirmed account-level spike on Dec 9, but not an ongoing write spike on Dec 10. Remaining attribution work is limited to known Rusty migration/diagnostic namespaces and source records; do not inspect or touch any unrelated resources. Continue to avoid Barry Onions resources entirely.
