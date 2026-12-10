@@ -1,5 +1,5 @@
 import { createAiWritingProof } from './ai-writing-proof.js';
-import { countMoltbookCommentWords, isCompleteMoltbookCommentDraft, inspectMoltbookNotificationReplyDraft } from './moltbook-comment-draft.js';
+import { countMoltbookCommentWords, inspectMoltbookCommentDraft, inspectMoltbookNotificationReplyDraft } from './moltbook-comment-draft.js';
 import { moltbookWritingPlaybook } from './moltbook-performance-guidance.js';
 
 export const DEFAULT_WRITING_MODEL = '@cf/openai/gpt-oss-120b';
@@ -251,13 +251,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     if (kind === 'comment') {
       const draftDiagnostics = purpose === 'notification-reply'
         ? inspectMoltbookNotificationReplyDraft(text)
-        : null;
-      const complete = draftDiagnostics
-        ? draftDiagnostics.valid
-        : isCompleteMoltbookCommentDraft(text);
-      if (!complete) return { accepted: false,
+        : inspectMoltbookCommentDraft(text);
+      if (!draftDiagnostics.valid) return { accepted: false,
         reason: purpose === 'notification-reply' ? 'notification-reply-incomplete-or-too-long' : 'comment-incomplete-or-unpunctuated',
-        neurons: settled, wordCount, ...(draftDiagnostics ? { draftDiagnostics } : {}) };
+        neurons: settled, wordCount, draftDiagnostics };
     }
     if (kind === 'recommendation') {
       const requiredLabels = ['IDEA', 'WHY IT MAY HELP', 'EVIDENCE', 'RISKS', 'COST', 'NEXT CHECK'];
