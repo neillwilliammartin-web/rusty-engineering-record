@@ -270,3 +270,12 @@ Validation after the change: **688/688 tests passed**, zero failures/skips; both
 - Complete source and tests are on GitHub branch `rusty-cpu-preflight-20261210` (latest pointer `e5c13a302a9d43ff9811d48a387d45262af0930a)).
 - Temporary Vercel sandboxes have been stopped. Persistent drive/snapshots are retained as recovery backups; no backups were deleted.
 - Continue using GitHub for source/review and Cloudflare for runtime/state. Add `CLOUDFLARE_API_TOKEN` as a GitHub Actions secret, then run the manual isolated-only workflow with `DEPLOY-ISOLATED`. Verify the isolated deployment and CPU telemetry before considering any live release.
+
+
+## GitHub CI and isolated deployment path — 2026-12-10
+
+- Draft PR #1 integrates the recovered source onto the mainline; keep it unmerged pending review.
+- GitHub Actions run 48571447552 completed successfully: npm ci, **688/688 tests**, production dry-run, and isolated dry-run all passed.
+- Production dry-run confirms the live D1/AI and public-actions=true configuration but did not deploy. Isolated dry-run confirms isolated D1/TEST_KV, zero-UUID identity and public-actions=false.
+- Manual isolated deployment workflow is restricted to `rusty-source-integrated-20261210` and requires `DEPLOY-ISOLATED`; it still needs the owner-created `CLOUDFLARE_API_TOKEN` secret.
+- Next: review PR #1, add the scoped Cloudflare token through GitHub Settings, then run and verify only the isolated deployment. Keep live Rusty untouched until CPU, full-day AI usage, integrated 24-hour and remaining evidence gates are closed.
