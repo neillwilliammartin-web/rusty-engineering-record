@@ -1,6 +1,6 @@
 export const MINUTE_CRON = '* * * * *';
-export const OFFICIAL_CRON = '*/15 * * * *';
-export const FIFTEEN_MINUTE_CRON = OFFICIAL_CRON;
+export const OFFICIAL_CRON = '15,45 * * * *';
+export const FIFTEEN_MINUTE_CRON = '*/15 * * * *';
 
 const DEFAULT_MAX_STEPS_PER_CRON = 2;
 const DEFAULT_PUBLIC_WRITE_GAP_MS = 21_000;
@@ -9,7 +9,7 @@ function validateController(controller) {
   if (!controller || typeof controller !== 'object') {
     throw new TypeError('scheduled controller is required');
   }
-  if (![MINUTE_CRON, OFFICIAL_CRON].includes(controller.cron)) {
+  if (![MINUTE_CRON, OFFICIAL_CRON, FIFTEEN_MINUTE_CRON].includes(controller.cron)) {
     throw new Error(`unexpected Cron expression: ${String(controller.cron)}`);
   }
   if (!Number.isSafeInteger(controller.scheduledTime) || controller.scheduledTime <= 0) {
