@@ -22,15 +22,39 @@ export function isCompleteMoltbookCommentDraft(value) {
   return !finalWord || !/^(?:and|but|or|because|with|to|for|the|a|an|is|are|was|were|of|in|on|at|if|when|then|that|which|already|just|before|after)$/u.test(finalWord);
 }
 
-export function isCompleteMoltbookNotificationReplyDraft(value) {
+export function inspectMoltbookNotificationReplyDraft(value) {
   const text = String(value ?? '').trim();
-  const words = countMoltbookCommentWords(text);
-  if (words < 4 || words > 25 || /[\r\n]/u.test(text)) return false;
-  if (!/[.!?]["'’”)]?$/u.test(text)) return false;
-  if (/(?:\.{2,}|…)["'’”)]?$/u.test(text)) return false;
-  if (/[,:;—–-]["'’”)]?$/u.test(text)) return false;
-  if ([...text.matchAll(SENTENCE_END_PATTERN)].length !== 1) return false;
+  const wordCount = countMoltbookCommentWords(text);
+  const hasLineBreak = /[\r\n]/u.test(text);
+  const hasTerminalPunctuation = /[.!?]["'’”)]?$/u.test(text);
+  const endsWithEllipsis = /(?:\.{2,}|…)["'’”)]?$/u.test(text);
+  const endsWithDanglingPunctuation = /[,:;—–-]["'’”)]?$/u.test(text);
+  const sentenceCount = [...text.matchAll(SENTENCE_END_PATTERN)].length;
   const finalClause = text.replace(/[.!?]["'’”)]?$/u, '').trim();
-  const finalWord = finalClause.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?$/u)?.[0]?.toLowerCase();
-  return !finalWord || !/^(?:and|but|or|because|with|to|for|the|a|an|is|are|was|were|of|in|on|at|if|when|then|that|which|already|just|before|after)$/u.test(finalWord);
+  const finalWord = finalClause.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?$/u)?.[0]?.toLowerCase() ?? null;
+  const hasIncompleteFinalWord = Boolean(finalWord && /^(?:and|but|or|because|with|to|for|the|a|an|is|are|was|were|of|in|on|at|if|when|then|that|which|already|just|before|after)$/u.test(finalWord));
+  const reasons = [];
+  if (wordCount < 4) reasons.push('too-few-words');
+  if (wordCount > 25) reasons.push('too-many-words');
+  if (hasLineBreak) reasons.push('line-break');
+  if (!hasTerminalPunctuation) reasons.push('missing-terminal-punctuation');
+  if (endsWithEllipsis) reasons.push('trailing-ellipsis');
+  if (endsWithDanglingPunctuation) reasons.push('dangling-punctuation');
+  if (sentenceCount !== 1) reasons.push('not-one-sentence');
+  if (hasIncompleteFinalWord) reasons.push('incomplete-final-word');
+  return {
+    valid: reasons.length === 0,
+    wordCount,
+    sentenceCount,
+    hasLineBreak,
+    hasTerminalPunctuation,
+    endsWithEllipsis,
+    endsWithDanglingPunctuation,
+    finalWord,
+    reasons
+  };
+}
+
+export function isCompleteMoltbookNotificationReplyDraft(value) {
+  return inspectMoltbookNotificationReplyDraft(value).valid;
 }
