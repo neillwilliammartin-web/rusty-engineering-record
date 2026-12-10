@@ -17,14 +17,20 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
   const localDate = getLondonDate(now);
   const existingSlots = await repository.listPostSlots(localDate);
   const byKey = new Map(existingSlots.map(slot => [slot.key, slot]));
+  const plannedSlots = createDailyPostSlots(localDate);
+  const jobIds = plannedSlots.map(slot => 'scheduled-post:' + slot.key);
+  const existingJobs = typeof repository.listJobsByIds === 'function'
+    ? await repository.listJobsByIds(jobIds)
+    : await Promise.all(jobIds.map((id) => repository.getJob(id)));
+  const jobsById = new Map(existingJobs.filter(Boolean).map(job => [job.id, job]));
   let jobsCreated = 0;
 
-  for (const plannedSlot of createDailyPostSlots(localDate)) {
+  for (const plannedSlot of plannedSlots) {
     const slot = byKey.get(plannedSlot.key) ?? await repository.upsertPostSlot(plannedSlot);
     if (!['queued', 'deferred'].includes(slot.state)) continue;
 
     const jobId = 'scheduled-post:' + slot.key;
-    const existingJob = await repository.getJob(jobId);
+    const existingJob = jobsById.get(jobId) ?? null;
     if (Date.parse(slot.scheduledAtUtc) < launchInstant) {
       // Slots that had already passed before this V1 launch are not backlog.
       // Missed slots occurring after launch remain retryable as normal.
