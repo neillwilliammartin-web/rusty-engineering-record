@@ -19,7 +19,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   const calls = [];
   const ai = { async run(model, input) {
     calls.push({ model, input });
-    const isVerification = String(input.messages?.[0]?.content ?? '').includes('Solve final arithmetic question');
+    const isVerification = String(input.messages?.[0]?.content ?? '').includes('Solve the final arithmetic question');
     return {
       response: isVerification
         ? '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}'
