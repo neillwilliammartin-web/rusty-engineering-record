@@ -5698,6 +5698,14 @@ function createD1HeartbeatRepository(db, { limits, clock = () => (/* @__PURE__ *
     async getNotification(notificationId) {
       return clone(await get("notification", text3(notificationId, "notificationId")));
     },
+    async getNotificationsByIds(ids) {
+      if (!Array.isArray(ids) || ids.length > 200) throw new TypeError("notification IDs must be an array of at most 200 items");
+      const unique = [...new Set(ids.map((id) => text3(id, "notificationId")))];
+      if (!unique.length) return [];
+      const placeholders = unique.map(() => "?").join(",");
+      return (await all(`SELECT payload_json FROM rusty_runtime_records
+        WHERE record_type='notification' AND record_id IN (${placeholders})`, ...unique)).map((row) => clone(parse(row)));
+    },
     async getNotificationScanCursor() {
       return clone(await get("notification_scan_cursor", "singleton"));
     },
@@ -10899,6 +10907,7 @@ function createMoltbookNotificationSynchronizer({
         summary.postsChecked += 1;
         const postNotifiedCommentIds = notifiedCommentIdsByPost.get(currentPostId) ?? /* @__PURE__ */ new Set();
         const matchedPostCommentIds = /* @__PURE__ */ new Set();
+        const commentsToProcess = [];
         for (const comment of flattenComments3(comments)) {
           if (postNotifiedCommentIds.size > 0 && matchedPostCommentIds.size >= postNotifiedCommentIds.size) break;
           summary.commentsChecked += 1;
@@ -10911,8 +10920,22 @@ function createMoltbookNotificationSynchronizer({
           }
           if (postNotifiedCommentIds.size && !postNotifiedCommentIds.has(id)) continue;
           if (postNotifiedCommentIds.size) matchedPostCommentIds.add(id);
+          commentsToProcess.push({ comment, id, author, content, receivedAt });
+        }
+        let existingNotificationsById = null;
+        if (typeof repository.getNotificationsByIds === "function" && commentsToProcess.length) {
+          try {
+            const existingNotifications = await repository.getNotificationsByIds(
+              commentsToProcess.map(({ id }) => deterministicId("moltbook-notification", id))
+            );
+            existingNotificationsById = new Map((existingNotifications ?? []).map((item) => [item.id, item]));
+          } catch {
+            summary.warnings.push("Existing notification records could not be batch-read; individual readback was used.");
+          }
+        }
+        for (const { comment, id, author, content, receivedAt } of commentsToProcess) {
           const notificationId = deterministicId("moltbook-notification", id);
-          let notification = typeof repository.getNotification === "function" ? await repository.getNotification(notificationId) : null;
+          let notification = existingNotificationsById ? existingNotificationsById.get(notificationId) ?? null : typeof repository.getNotification === "function" ? await repository.getNotification(notificationId) : null;
           if (!notification) {
             notification = await repository.saveNotification({
               id: notificationId,
