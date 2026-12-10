@@ -790,7 +790,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
       'Force/speed totals need same/opposite direction; explicit force losses are magnitude decreases. Clear scalar totals add; taken away/removed/remaining mean subtraction.',
       'Return JSON only. operandA and operandB must be JSON numbers, never quoted strings; confidence must be numeric. Keys: operandA,operator,operandB,confidence,aE,bE,opE,qE.',
       lessons,
-      'Puzzle:', JSON.stringify(String(challengeText).slice(0, 2200))
+      'Puzzle:', JSON.stringify(String(challengeText).slice(0, 2100))
     ].filter(Boolean).join('\n');
 
     const r = await ai.run(model, {
