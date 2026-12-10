@@ -81,6 +81,11 @@ export function getMoltbookWritingGuidance(kind = 'post') {
 }
 
 const DRAFT_FEEDBACK_LABELS = Object.freeze({
+  'generic-ai-or-cliche-language': 'the previous draft used generic AI or cliché wording',
+  'possible-secret-or-credential': 'the previous draft appeared to contain a secret or credential and must not repeat it',
+  'repeated-opening': 'the previous draft repeated a recent opening',
+  'too-similar-to-recent-material': 'the previous draft was too similar to recent material',
+  'draft-length-out-of-range': 'the previous draft was outside the permitted length',
   'generic-ai-or-cliche-language': 'Remove generic AI or cliché wording and use a specific original observation',
   'possible-secret-or-credential': 'Remove any possible secret or credential completely and never reproduce it',
   'repeated-opening': 'Choose a different opening from the recent drafts',
