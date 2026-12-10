@@ -336,9 +336,9 @@ The 03:45 D1 report was produced by the previous live deployment, not version 58
 
 **Observed CPU telemetry**
 
-Five scheduled invocations per deployed Worker were measured via Cloudflare Workers Observability:
-- Live Worker v58: 10, 10, 10, 11, 5 ms (mean 9.2 ms, max 11 ms).
-- Isolated Worker v86: 8, 7, 19, 6, 7 ms (mean 9.4 ms, max 19 ms).
+Six scheduled invocations per deployed Worker were measured via Cloudflare Workers Observability:
+- Live Worker v58: 10, 10, 10, 11, 5, 14 ms (mean 10.0 ms, max 14 ms).
+- Isolated Worker v86: 8, 7, 19, 6, 7, 8 ms (mean 9.17 ms, max 19 ms).
 
 The five live samples were all `stay-off` invocations with zero public writes. They do not measure active Rusty work. The isolated sample includes a 19 ms outlier. No sampled invocation was terminated for CPU. The Free-plan 10 ms limit is not yet proven under active load.
 
@@ -356,3 +356,6 @@ The five live samples were all `stay-off` invocations with zero public writes. T
 - Local candidate branch `rusty-cpu-preflight`, commit `f858376`.
 - Full offline suite: 687 passed, 0 failed, 0 skipped.
 - No Cloudflare deployment or production data change was made.
+
+
+**12:45 Cron follow-up:** live v58 recorded 14 ms while `stay-off` with `ran=false`, one step and zero public writes; isolated v86 recorded 8 ms. Updated six-sample means are 10.0 ms live and 9.17 ms isolated. The live idle path is therefore demonstrably above the 10 ms threshold on at least two invocations (11 and 14 ms); active live workload CPU is still unmeasured. The profiling endpoint still reports no recent executions for these short scheduled invocations.
