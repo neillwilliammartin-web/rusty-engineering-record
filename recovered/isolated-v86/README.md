@@ -28,3 +28,10 @@ All five archive files were re-fetched from GitHub and their lengths and FNV-1a 
 - `isolatedCpuDiagnosticInFlight` is a concurrency lock, not a CPU measurement.
 
 The complete deployed Worker has 53 module sections. This archive currently preserves the five highest-priority modules for source reconciliation; it is not yet a complete reproducible build. Compare these artifacts with the source branch before any deployment.
+
+| `src/application/heartbeat-engine.js` | `src_application_heartbeat-engine.js.bundle.js` | 43,892 | `9877f139` |
+| `src/application/heartbeat-scheduler.js` | `src_application_heartbeat-scheduler.js.bundle.js` | 13,757 | `ff16b3b9` |
+| `src/persistence/d1-heartbeat-runtime.js` | `src_persistence_d1-heartbeat-runtime.js.bundle.js` | 24,636 | `897ed622` |
+| `src/platform/moltbook-heartbeat-platform.js` | `src_platform_moltbook-heartbeat-platform.js.bundle.js` | 38,896 | `f22f726b` |
+
+The archive now contains 9 of the deployed Worker's 53 module sections (approximately 281,000 characters). All nine files have been re-fetched from GitHub and their character counts and FNV-1a checksums match the extraction manifest.
