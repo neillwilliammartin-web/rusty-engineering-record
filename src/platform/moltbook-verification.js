@@ -222,7 +222,7 @@ function editDistance(a, b) {
 }
 
 function collapseRepeatedLetters(value) {
-  return String(value ?? '').replace(/([a-z])\1+/gu, '$1');
+  return String(value ?? '').replace(/([a-df-km-np-z])\1+/gu, '$1');
 }
 
 function evidenceOccursInSource(source, evidence) {
