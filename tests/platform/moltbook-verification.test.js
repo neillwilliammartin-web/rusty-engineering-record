@@ -300,7 +300,7 @@ test('imports sanitized coverage for every retired verification failure record',
   }
 });
 
-test('explicit force totals pass without direction when the puzzle clearly asks for a total', async () => {
+test('force totals require direction while clear scalar totals remain verifiable', async () => {
   const cases = [
     {
       challenge: 'A basket has four apples and six pears. What is the total?',
@@ -318,7 +318,25 @@ test('explicit force totals pass without direction when the puzzle clearly asks 
       challenge: "ThIs] LoO b-StEr^'S ClAw- FoR cE_iS- tHiR tY TwO~ NeW ToNs\\ AnD| ThE- OtHeR{ ClAw} HaS^ FoU rTeEn< NeW ToNs, WhAt/ Is- ToTaL> FoRcE?",
       solution: { operandA: 32, operandB: 14, operator: '+', confidence: 1,
         aE: 'thirty two newtons', bE: 'fourteen newtons', opE: 'total', qE: 'What is total force?' },
+      expected: 'quarantined'
+    },
+    {
+      challenge: 'A claw exerts thirty two newtons in the same direction as another claw exerts fourteen newtons. What is the total force?',
+      solution: { operandA: 32, operandB: 14, operator: '+', confidence: 1,
+        aE: 'thirty two newtons', bE: 'fourteen newtons', opE: 'same direction', qE: 'What is the total force?' },
       expected: 'verified'
+    },
+    {
+      challenge: 'A] lOoO bS-tEr ]eX^eR tS~ FoR-tY fIvE ]nOoToNs- uMm \\\\, aNd- pU^sH sS wItH/ TwEn-Ty SeVeN ]nOoToNs~, wHaT iS ]tO+taL fOrcE?',
+      solution: { operandA: 45, operandB: 27, operator: '+', confidence: 1,
+        aE: 'FoR-tY fIvE', bE: 'TwEn-Ty SeVeN', opE: '+', qE: 'tO+taL fOrcE' },
+      expected: 'quarantined'
+    },
+    {
+      challenge: 'A] LoO b-S tEr\'S ClAw ExE rTs ThIrT y FiV e NoOoToOnS, umm ^ AnD WaAtEr- PrEeSsU rE AdDs TwEnTy TwO NoOtOnS ~ WhAt Is ToTaL FoRcE?',
+      solution: { operandA: 35, operandB: 22, operator: '+', confidence: 1,
+        aE: 'ThIrT y FiV e', bE: 'TwEnTy TwO', opE: 'AdDs', qE: 'WhAt Is ToTaL FoRcE?' },
+      expected: 'quarantined'
     }
   ];
   for (const item of cases) {
@@ -329,7 +347,7 @@ test('explicit force totals pass without direction when the puzzle clearly asks 
       solveChallenge: async () => item.solution,
       fetchImpl: async () => { submissions += 1; return response({ success: true }); }
     });
-    const out = await handler({ success: true, data: { verification: { ...c, challenge_text: item.challenge } } });
+    const out = await handler({ success: true, data: { verification: { ...c, challenge_text: item.challenge, expires_at: '2099-12-10T00:55:00Z' } } });
     assert.equal(out.status, item.expected, item.challenge);
     assert.equal(submissions, item.expected === 'verified' ? 1 : 0, item.challenge);
   }
@@ -392,7 +410,7 @@ for (const [index, record] of retiredVerificationRecords.entries()) {
   });
 }
 
-test('00:45 live total-force challenge accepts explicit total wording in the question', async () => {
+test('00:45 live total-force challenge is held because direction is absent', async () => {
   const challenge = 'A] lO b-S tEr^^ lOoObqstErrr C|lAw- fOrCe^ iS {tW/eN tY} tHrEe- nOoOtOnS + fIvE] nOoOtOnS, wH-aT/ iS <tOtAl> fOrCe? um';
   const solution = {
     operandA: 23, operator: '+', operandB: 5, confidence: 0.99,
@@ -427,9 +445,16 @@ test('00:45 live total-force challenge accepts explicit total wording in the que
     }
   });
   const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge, expires_at: '2026-12-10T00:55:00Z' } } });
-  assert.equal(result.status, 'verified', JSON.stringify(result));
-  assert.equal(result.verificationAnswerSubmitted, '28.00');
-  assert.equal(submissions, 1);
+  assert.equal(result.status, 'quarantined', JSON.stringify(result));
+  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
+  assert.equal(result.verificationAnswerSubmitted, undefined);
+  assert.equal(result.verificationAttempts.length, 2);
+  for (const attempt of result.verificationAttempts) {
+    assert.equal(attempt.acceptedByLocalChecks, false);
+    assert.ok(attempt.localCheckFailures.includes('force-direction-ambiguous'));
+    assert.ok(!attempt.localCheckFailures.includes('numeric-operand-evidence-mismatch'));
+  }
+  assert.equal(submissions, 0);
 });
 
 test('unit denominators are not confused with unit products', async () => {
@@ -455,6 +480,48 @@ test('unit denominators are not confused with unit products', async () => {
   assert.equal(result.status, 'quarantined', JSON.stringify(result));
   assert.equal(result.reason, 'challenge-solution-failed-local-checks');
   assert.equal(submissions, 0);
+});
+
+test('compound number evidence cannot omit a trailing unit word', async () => {
+  const cases = [
+    {
+      challenge: 'A runner travels at thirty five metres per second and slows by twelve metres per second. What is the new speed?',
+      wrong: { operandA: 30, operandB: 12, operator: '-', confidence: 1,
+        aE: 'thirty', bE: 'twelve metres per second', opE: 'slows by', qE: 'new speed' },
+      correct: { operandA: 35, operandB: 12, operator: '-', confidence: 1,
+        aE: 'thirty five metres per second', bE: 'twelve metres per second', opE: 'slows by', qE: 'new speed' }
+    },
+    {
+      challenge: 'A runner travels at thirty two metres per second and slows by four metres per second. What is the new speed?',
+      wrong: { operandA: 30, operandB: 4, operator: '-', confidence: 1,
+        aE: 'thirty', bE: 'four metres per second', opE: 'slows by', qE: 'new speed' },
+      correct: { operandA: 32, operandB: 4, operator: '-', confidence: 1,
+        aE: 'thirty two metres per second', bE: 'four metres per second', opE: 'slows by', qE: 'new speed' }
+    }
+  ];
+  for (const item of cases) {
+    let submissions = 0;
+    const handler = createMoltbookVerificationHandler({
+      apiKey: 'k',
+      clock: () => Date.now(),
+      solveChallenge: async () => item.wrong,
+      fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+    });
+    const rejected = await handler({ success: true, data: { verification: { ...c, challenge_text: item.challenge, expires_at: '2099-12-10T00:55:00Z' } } });
+    assert.equal(rejected.status, 'quarantined', JSON.stringify(rejected));
+    assert.ok(rejected.verificationAttempts[0].localCheckFailures.includes('numeric-operand-evidence-mismatch'));
+    assert.equal(submissions, 0);
+
+    const correctHandler = createMoltbookVerificationHandler({
+      apiKey: 'k',
+      clock: () => Date.now(),
+      solveChallenge: async () => item.correct,
+      fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+    });
+    const accepted = await correctHandler({ success: true, data: { verification: { ...c, challenge_text: item.challenge, expires_at: '2099-12-10T00:55:00Z' } } });
+    assert.equal(accepted.status, 'verified', JSON.stringify(accepted));
+    assert.equal(submissions, 1);
+  }
 });
 
 test('loss wording is recognised as subtraction in a scalar speed challenge', async () => {
