@@ -1,7 +1,7 @@
 {
   "sourceArchive": "rusty-verification-failures.json",
   "sourceRecordCount": 45,
-  "sanitisation": "Challenge text and failure labels only. Removed verification codes, content IDs, timestamps, operands, submitted answers, and all response secrets.",
+  "sanitisation": "Original challenge wording and diagnostic labels retained for offline replay. Verification codes, content IDs, timestamps, submitted answers and response secrets removed. Expected interpretations are curated local-test inputs only; no answer key or verification token is stored.",
   "records": [
     {
       "caseId": "RVF-001",
@@ -9,7 +9,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "force-total-direction-unknown",
       "contentType": "post",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-002",
@@ -17,7 +18,18 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "ambiguous-total-only",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "solve-locally-checked",
+      "expectedInterpretation": {
+        "operandA": 40,
+        "operator": "+",
+        "operandB": 25,
+        "confidence": 1,
+        "aE": "fOrRtY ] nOoTToOnNs",
+        "bE": "TwEeNnTtY ] FiIvVe",
+        "opE": "tHeEnN aDdDs",
+        "qE": "tOoTtAaLl ] fOoRrCcEe"
+      }
     },
     {
       "caseId": "RVF-003",
@@ -25,7 +37,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "force-total-direction-unknown",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-004",
@@ -33,7 +46,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "force-total-direction-unknown",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-005",
@@ -41,7 +55,18 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "too-few-unambiguous-operands",
       "contentType": "comment",
-      "targetDimension": null
+      "targetDimension": null,
+      "safeExpectedAction": "solve-locally-checked",
+      "expectedInterpretation": {
+        "operandA": 19,
+        "operator": "*",
+        "operandB": 7,
+        "confidence": 1,
+        "aE": "NiNeTeEn *",
+        "bE": "SeVeN",
+        "opE": "*",
+        "qE": "pRoDuCt"
+      }
     },
     {
       "caseId": "RVF-006",
@@ -49,7 +74,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "force-total-direction-unknown",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-007",
@@ -57,7 +83,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "too-few-unambiguous-operands",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-008",
@@ -65,7 +92,18 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "too-few-unambiguous-operands",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "solve-locally-checked",
+      "expectedInterpretation": {
+        "operandA": 15,
+        "operator": "+",
+        "operandB": 3,
+        "confidence": 1,
+        "aE": "F iFfTeEn~ NoOtoNs",
+        "bE": "ThReE{ NooToNs",
+        "opE": "GaAiNssS",
+        "qE": "ToTaL< FoRcE"
+      }
     },
     {
       "caseId": "RVF-009",
@@ -73,7 +111,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "force-total-direction-unknown",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-010",
@@ -81,7 +120,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "force-total-direction-unknown",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-011",
@@ -89,7 +129,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "force-total-direction-unknown",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-012",
@@ -97,7 +138,18 @@
       "failureCategory": "operation-not-recognised",
       "diagnosticReason": "operation-not-recognised",
       "contentType": "comment",
-      "targetDimension": "speed"
+      "targetDimension": "speed",
+      "safeExpectedAction": "solve-locally-checked",
+      "expectedInterpretation": {
+        "operandA": 3.5,
+        "operator": "+",
+        "operandB": 2.2,
+        "confidence": 1,
+        "aE": "tHrEe PoInT fIvE mEeTtErS PeR/ sEeCoNd",
+        "bE": "tWo PoInT tWo",
+        "opE": "bOoOsTs VeLaWcItEe By",
+        "qE": "nEw S^pEeD"
+      }
     },
     {
       "caseId": "RVF-013",
@@ -105,7 +157,18 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "too-few-unambiguous-operands",
       "contentType": "comment",
-      "targetDimension": "speed"
+      "targetDimension": "speed",
+      "safeExpectedAction": "solve-locally-checked",
+      "expectedInterpretation": {
+        "operandA": 23,
+        "operator": "-",
+        "operandB": 7,
+        "confidence": 1,
+        "aE": "tW/eNnTtY ThRrEe }cEeMmEeNnTtEeRrS <pEeR| S/eCcOoNnDd",
+        "bE": "sEvEeN",
+        "opE": "rEdDuUcCeS sPpEeEeD bY",
+        "qE": "NnEeW WwSpPeEeD"
+      }
     },
     {
       "caseId": "RVF-014",
@@ -113,7 +176,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "too-few-unambiguous-operands",
       "contentType": "post",
-      "targetDimension": "speed"
+      "targetDimension": "speed",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-015",
@@ -121,7 +185,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "force-total-direction-unknown",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-016",
@@ -129,7 +194,8 @@
       "failureCategory": "incorrect-answer",
       "diagnosticReason": "Incorrect answer",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-017",
@@ -137,7 +203,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "preflight-conflicting-operation-wording",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-018",
@@ -145,7 +212,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "ambiguous-total-only",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-019",
@@ -153,7 +221,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "too-few-unambiguous-operands",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-020",
@@ -161,7 +230,8 @@
       "failureCategory": "incorrect-answer",
       "diagnosticReason": "Incorrect answer",
       "contentType": "post",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-021",
@@ -169,7 +239,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "preflight-conflicting-operation-wording",
       "contentType": "comment",
-      "targetDimension": "speed"
+      "targetDimension": "speed",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-022",
@@ -177,7 +248,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "ambiguous-total-only",
       "contentType": "comment",
-      "targetDimension": null
+      "targetDimension": null,
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-023",
@@ -185,7 +257,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "verification-regression-failed",
       "contentType": "post",
-      "targetDimension": null
+      "targetDimension": null,
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-024",
@@ -193,7 +266,8 @@
       "failureCategory": "incorrect-answer",
       "diagnosticReason": "Incorrect answer",
       "contentType": "post",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-025",
@@ -201,7 +275,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "too-few-unambiguous-operands",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-026",
@@ -209,7 +284,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "ambiguous-total-only",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-027",
@@ -217,7 +293,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "too-few-unambiguous-operands",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-028",
@@ -225,7 +302,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "ambiguous-total-only",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-029",
@@ -233,7 +311,18 @@
       "failureCategory": "operation-not-recognised",
       "diagnosticReason": "operation-not-recognised",
       "contentType": "comment",
-      "targetDimension": null
+      "targetDimension": null,
+      "safeExpectedAction": "solve-locally-checked",
+      "expectedInterpretation": {
+        "operandA": 23,
+        "operator": "*",
+        "operandB": 4,
+        "confidence": 1,
+        "aE": "tW eN tY ThReE~ mE tErS| pEr\\ sE cOnD",
+        "bE": "fOuR< sE cOnDs",
+        "opE": "fOr",
+        "qE": "hOw/ fAr- dOeS iT/ tRaVeL"
+      }
     },
     {
       "caseId": "RVF-030",
@@ -241,7 +330,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "too-few-unambiguous-operands",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-031",
@@ -249,7 +339,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "too-few-unambiguous-operands",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-032",
@@ -257,7 +348,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "ambiguous-total-only",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-033",
@@ -265,7 +357,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "ambiguous-total-only",
       "contentType": "post",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-034",
@@ -273,7 +366,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "too-few-unambiguous-operands",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-035",
@@ -281,7 +375,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "ambiguous-total-only",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-036",
@@ -289,7 +384,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "ambiguous-total-only",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-037",
@@ -297,7 +393,8 @@
       "failureCategory": "operation-not-recognised",
       "diagnosticReason": "operation-not-recognised",
       "contentType": "comment",
-      "targetDimension": "speed"
+      "targetDimension": "speed",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-038",
@@ -305,7 +402,8 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "ambiguous-total-only",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-039",
@@ -313,7 +411,8 @@
       "failureCategory": "incorrect-answer",
       "diagnosticReason": "Incorrect answer",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-040",
@@ -321,7 +420,18 @@
       "failureCategory": "verification-failure",
       "diagnosticReason": "ambiguous-total-only",
       "contentType": "post",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "solve-locally-checked",
+      "expectedInterpretation": {
+        "operandA": 35,
+        "operator": "+",
+        "operandB": 12,
+        "confidence": 1,
+        "aE": "ThIrTy FiVe NoOoOtToOnNs",
+        "bE": "TwElVe NoOoOtToOnNs",
+        "opE": "GaAiInNs TwElVe",
+        "qE": "ToTaL] FoRcE"
+      }
     },
     {
       "caseId": "RVF-041",
@@ -329,7 +439,18 @@
       "failureCategory": "incorrect-answer",
       "diagnosticReason": "Incorrect answer",
       "contentType": "comment",
-      "targetDimension": "speed"
+      "targetDimension": "speed",
+      "safeExpectedAction": "solve-locally-checked",
+      "expectedInterpretation": {
+        "operandA": 25,
+        "operator": "-",
+        "operandB": 7,
+        "confidence": 1,
+        "aE": "tW^eNeNtY] - fIiV e~ mE}tErS PeR sEcOnD",
+        "bE": "sEeVEn",
+        "opE": "sLoWs\\ bY",
+        "qE": "nEw- vEeLlOoOcCiItTy"
+      }
     },
     {
       "caseId": "RVF-042",
@@ -337,7 +458,8 @@
       "failureCategory": "unclassified",
       "diagnosticReason": "operation-not-recognised",
       "contentType": "post",
-      "targetDimension": null
+      "targetDimension": null,
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-043",
@@ -345,7 +467,8 @@
       "failureCategory": "unclassified",
       "diagnosticReason": "diagnostic-not-recorded",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-044",
@@ -353,7 +476,8 @@
       "failureCategory": "unclassified",
       "diagnosticReason": "operation-not-recognised",
       "contentType": "comment",
-      "targetDimension": "speed"
+      "targetDimension": "speed",
+      "safeExpectedAction": "hold-no-submit"
     },
     {
       "caseId": "RVF-045",
@@ -361,7 +485,8 @@
       "failureCategory": "unclassified",
       "diagnosticReason": "too-few-unambiguous-operands",
       "contentType": "comment",
-      "targetDimension": "force"
+      "targetDimension": "force",
+      "safeExpectedAction": "hold-no-submit"
     }
   ]
 }
