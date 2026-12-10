@@ -31,7 +31,7 @@ function isTerminalStep(result) {
   if (result?.ran !== true) return true;
   const reportStatus = result?.heartbeatReport?.status;
   const stepStatus = result?.heartbeatStatus ?? result?.status;
-  return ['completed', 'completed-with-holds', 'allowance-exhausted', 'failed', 'paused'].includes(reportStatus) ||
+  return ['completed', 'completed-with-holds', 'held', 'allowance-exhausted', 'failed', 'paused'].includes(reportStatus) ||
     ['completed', 'safe-work-pending', 'completed-with-holds', 'allowance-exhausted', 'failed', 'paused-after-error', 'stay-off'].includes(stepStatus);
 }
 
