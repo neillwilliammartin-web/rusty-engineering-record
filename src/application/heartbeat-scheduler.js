@@ -281,7 +281,7 @@ export async function runScheduledHeartbeatStep({
   }
   let finalState = latest;
 
-  if (stepStatus === 'safe-work-pending' && status === 'completed-with-holds') {
+  if (stepStatus === 'safe-work-pending' || stepStatus === 'held') {
     finalState = {
       ...latest,
       activeLogicalHeartbeat: null,
@@ -289,7 +289,7 @@ export async function runScheduledHeartbeatStep({
         ...heartbeat,
         status: 'completed-with-holds',
         finishedAt: completedAt,
-        reason: result?.reason ?? 'safe-work-pending'
+        reason: result?.reason ?? result?.heartbeatReport?.problems?.[0] ?? stepStatus
       }
     };
   } else if (result?.reason === 'three-comment-per-heartbeat-limit-reached' ||
