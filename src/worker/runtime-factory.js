@@ -148,7 +148,7 @@ export function createRustyWorkerRuntime(env, {
     loadLearning: async () => {
       if (typeof runtime.researchRepository?.listResearchRecords !== 'function') return [];
       return runtime.researchRepository.listResearchRecords({
-        kind: 'verification-challenge-learning', lane: 'owner_other', limit: 8
+        kind: 'verification-challenge-learning', lane: 'owner_other', limit: 32
       });
     },
     saveAttempt: async record => {
