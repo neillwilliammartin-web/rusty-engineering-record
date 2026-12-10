@@ -481,3 +481,12 @@ The isolated Worker config must enable persisted logs, traces and issues with 10
 The latest exact-version 24-hour Cloudflare scheduled-event samples show isolated v86 at mean 8.2 ms / max 19 ms (one over 10 ms) and live v58 at mean 9.2 ms / max 14 ms (two over 10 ms, four at 10 ms). Neither meets a strict 10 ms CPU gate. Live samples are stay-off only; the existing isolated v86 is not the latest GitHub candidate. The new candidate must be deployed to the isolated Worker and measured before any production change. The 19 ms trace's D1 spans were individually short; exact JS/runtime cause remains open.
 
 A read-only D1 inspection showed inconsistent timestamps in old isolated heartbeat-report rows; those rows are not accepted as evidence of recent execution. Cloudflare scheduled event telemetry is the authoritative source for execution time and CPU. No deployment or data mutation is authorised by this decision.
+
+
+---
+
+## Decision 024 — Use unique execution IDs for repeated Cron deliveries and preserve isolated observability (2026-12-10)
+
+Isolated D1 recorded a `heartbeat event ID conflict` while paused. The previous worker-run ID was deterministic from `scheduledTime`, so a repeated delivery could reuse event IDs with different runtime event payloads. The candidate now adds a per-execution UUID and a regression test proves same-scheduled-time deliveries get distinct IDs. This prevents the suspected collision pattern; historical payload-level causality remains unproven.
+
+The isolated Wrangler config explicitly enables observability, invocation logs, traces and issues, with query-string redaction. GitHub Actions run 48573474156 passed 690 tests and both dry-run builds. No deployment or D1 state mutation occurred. Continue to require isolated-only deployment and actual CPU telemetry before any live release.
