@@ -569,7 +569,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                 const qaReasons = Array.isArray(drafted?.draftDiagnostics?.reasons)
                   ? [...new Set(drafted.draftDiagnostics.reasons.filter(value => Object.hasOwn(COMMENT_DRAFT_QA_GUIDANCE, value)))]
                   : [];
-                const qaFailure = drafted?.reason === 'comment-incomplete-or-unpunctuated' && qaReasons.length > 0;
+                const qaFailure = ['comment-incomplete-or-unpunctuated', 'comment-too-long'].includes(drafted?.reason) && qaReasons.length > 0;
                 const priorQaAttempts = Number(conversation.draftQaAttemptCount ?? 0);
                 if (qaFailure && priorQaAttempts < 1) {
                   savedConversation.draftQaAttemptCount = priorQaAttempts + 1;
@@ -727,7 +727,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             const qaReasons = Array.isArray(drafted?.draftDiagnostics?.reasons)
               ? [...new Set(drafted.draftDiagnostics.reasons.filter(value => Object.hasOwn(COMMENT_DRAFT_QA_GUIDANCE, value)))]
               : [];
-            const qaFailure = reason === 'comment-incomplete-or-unpunctuated' && qaReasons.length > 0;
+            const qaFailure = ['comment-incomplete-or-unpunctuated', 'comment-too-long'].includes(reason) && qaReasons.length > 0;
             const qaAttemptCount = priorQaAttemptCount + (qaFailure ? 1 : 0);
             const canRepair = qaFailure && priorQaAttemptCount < 1;
             const updated = {
