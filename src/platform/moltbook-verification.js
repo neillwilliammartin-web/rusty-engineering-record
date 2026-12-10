@@ -504,6 +504,20 @@ function unitSignature(value) {
   return [...new Set(units)].join('|');
 }
 
+function singleGroundedSpeedUnitSignature(value) {
+  const source = normalizeEvidence(value);
+  const candidates = [
+    [/centimetres?perseconds?|centimeters?perseconds?/u, '*centimetre|/second'],
+    [/kilometres?perseconds?|kilometers?perseconds?/u, '*kilometre|/second'],
+    [/metres?perseconds?|meters?perseconds?/u, '*metre|/second'],
+    [/kilometres?perhours?|kilometers?perhours?/u, '*kilometre|/hour'],
+    [/miles?perhours?/u, '*mile|/hour']
+  ];
+  const matches = candidates.filter(([pattern]) => pattern.test(source)).map(([, signature]) => signature);
+  const unique = [...new Set(matches)];
+  return unique.length === 1 ? unique[0] : '';
+}
+
 function unitSignatureAfterEvidence(challengeText, evidence) {
   const raw = String(challengeText ?? '');
   const phrase = normalizeEvidence(evidence);
@@ -620,9 +634,9 @@ function deriveGroundedOperandEvidence(value, challengeText) {
     const wholeChallengeUnits = unitSignature(challengeText);
     const dimension = physicalDimension(challengeText);
     // Repeated occurrences of one speed unit still establish one unit system.
-    const singleGroundedSpeedUnit = dimension === 'speed' &&
-      /^(?:\*(?:metre|kilometre|centimetre|mile)\|\/second)+$/u.test(wholeChallengeUnits);
-    const units = localUnits || (singleGroundedSpeedUnit ? wholeChallengeUnits : '');
+    const groundedSpeedUnit = singleGroundedSpeedUnitSignature(challengeText);
+    const singleGroundedSpeedUnit = dimension === 'speed' && Boolean(groundedSpeedUnit);
+    const units = localUnits || (singleGroundedSpeedUnit ? groundedSpeedUnit : '');
     if (units) candidates.push({ evidence: phrase, units });
   }
   const numericText = String(value);
@@ -703,7 +717,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const rawOperationEvidence = rawEvidence.operation;
   const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence);
   const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence);
-  const speedMagnitudeChange = physicalDimension(challengeText) === 'speed' &&
+  const speedMagnitudeChange = (physicalDimension(challengeText) === 'speed' ||
+    Boolean(singleGroundedSpeedUnitSignature(challengeText))) &&
     operationCueMatches(/(?:slowsby|reducedby|reducespeedby|reducesspeedby|reducesspedby|reducingspeedby|decreasedby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby)/u, evidence.operation + source) &&
     containsNoisyTerm(evidence.question + source, ['speed', 'velocity']);
   const speedTimeProduct = value.operator === '*' &&
@@ -718,8 +733,9 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const symbolSupportsOperator = operatorSymbolBetweenEvidence(
     challengeText, rawEvidence.operandA, rawEvidence.operandB, rawOperationEvidence
   );
-  if (evidence.operation.length >= 2 && !evidenceOccursInSource(source, evidence.operation) &&
-      !operationCueMatches(OPERATION_CUES[value.operator], source)) return fail('operation-evidence-not-grounded');
+  if (evidence.operation.length >= 2 && !evidenceOccursInSource(source, evidence.operation)) {
+    return fail('operation-evidence-not-grounded');
+  }
   if (!operationCueMatches(OPERATION_CUES[value.operator], evidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-evidence-not-recognised');
   if (evidence.operation.length < 2 && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-symbol-or-cue-not-grounded');
   if (dimensionA && dimensionB && dimensionA !== dimensionB && !speedTimeProduct) return fail('operand-dimensions-conflict');
@@ -742,10 +758,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const parsedB = parseGroundedOperandEvidence(rawEvidence.operandB, operandB, source, challengeText);
   if (parsedA === null || parsedB === null) return fail('numeric-operand-evidence-mismatch');
   const rawSourceUnits = unitSignature(challengeText);
-  const speedUnitMatch = rawSourceUnits.match(/^(\*(?:metre|kilometre|centimetre|mile)\|\/second)+$/u);
-  const sourceUnits = speedUnitMatch
-    ? rawSourceUnits.match(/^\*(?:metre|kilometre|centimetre|mile)\|\/second/u)[0]
-    : rawSourceUnits;
+  const groundedSpeedUnit = singleGroundedSpeedUnitSignature(challengeText);
+  const sourceUnits = rawSourceUnits || groundedSpeedUnit;
   const unitsA = unitSignature(rawEvidence.operandA) || unitSignatureAfterEvidence(challengeText, rawEvidence.operandA);
   const unitsB = unitSignature(rawEvidence.operandB) || unitSignatureAfterEvidence(challengeText, rawEvidence.operandB);
   const inheritedSpeedUnit = speedMagnitudeChange && Boolean(sourceUnits) &&
