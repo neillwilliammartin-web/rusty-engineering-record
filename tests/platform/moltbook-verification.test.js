@@ -831,3 +831,27 @@ test('maximum supported challenge plus learned context stays inside the verifica
   });
   assert.ok(prompt.length <= 3500, 'learning plus puzzle text must fit the reserved input cap');
 });
+
+
+test('explicit force-magnitude gain is solved as a scalar increase, while plain vector totals stay held', async () => {
+  const challenge = 'A lobster claw force is fifteen Newtons; after molting it gains three Newtons. What is the total force?';
+  const solution = {
+    operandA: 15, operator: '+', operandB: 3, confidence: 1,
+    aE: 'fifteen Newtons', bE: 'three Newtons',
+    opE: 'gains', qE: 'total force'
+  };
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-10T00:50:00Z'),
+    solveChallenge: async () => solution,
+    fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+  });
+  const result = await handler({
+    success: true,
+    data: { verification: { ...c, challenge_text: challenge, expires_at: '2026-12-10T00:55:00Z' } }
+  });
+  assert.equal(result.status, 'verified', JSON.stringify(result));
+  assert.equal(result.verificationAnswerSubmitted, '18.00');
+  assert.equal(submissions, 1);
+});
