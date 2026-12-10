@@ -470,7 +470,7 @@ for (const record of retiredVerificationRecords) {
     });
     if (record.safeExpectedAction === 'solve-locally-checked') {
       assert.equal(parseCalls, 2);
-      assert.equal(httpCalls, 1);
+      assert.equal(httpCalls, 1, JSON.stringify(result));
       assert.equal(result.status, 'verified', JSON.stringify(result));
       const arithmetic = expected.operator === '+' ? expected.operandA + expected.operandB
         : expected.operator === '-' ? expected.operandA - expected.operandB
