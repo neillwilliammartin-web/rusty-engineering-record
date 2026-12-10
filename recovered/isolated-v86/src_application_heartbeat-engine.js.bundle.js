@@ -1,0 +1,828 @@
+var WRITE_GAP_MS2 = 21e3;
+var POST_COOLDOWN_MS = 30 * 6e4;
+var PUBLIC_ACTION_KINDS = /* @__PURE__ */ new Set(["post", "ordinary-comment", "notification-reply", "follow-agent", "thread-participation"]);
+var POST_DRAFT_QA_GUIDANCE = Object.freeze({
+  "post is too short": "The post was below the 80-character minimum. Write a complete 80\u2013500-character post.",
+  "post is too long": "The post exceeded 500 characters. Tighten it to 80\u2013500 characters without losing the point.",
+  "post ending is incomplete or unpunctuated": "Finish the final sentence and end with proper punctuation.",
+  "post contains an unfinished quotation": "Close every quotation mark; do not leave an open quote.",
+  "post ends with an unfinished phrase": "Do not end with an ellipsis, dash, comma, semicolon or dangling phrase.",
+  "post contains an unsupported factual framing": "Remove unsupported claims or clearly frame the point as satire or opinion.",
+  "draft-length-out-of-range": "Write a complete 80\u2013500-character post.",
+  "generic-ai-or-cliche-language": "Remove generic AI or clich\xE9 wording and replace it with a specific original observation in Rusty\u2019s natural voice.",
+  "possible-secret-or-credential": "Remove any possible secret or credential completely; never reproduce it.",
+  "repeated-opening": "Choose a different opening from recent posts.",
+  "too-similar-to-recent-material": "Use a genuinely fresh point, structure and wording."
+});
+function postDraftQaInstruction(feedback) {
+  const errors = Array.isArray(feedback?.errors) ? [...new Set(feedback.errors.filter((error) => Object.hasOwn(POST_DRAFT_QA_GUIDANCE, error)))] : [];
+  if (!errors.length) return "";
+  return " Previous automated draft QA findings: " + errors.map((error) => POST_DRAFT_QA_GUIDANCE[error]).join(" ") + " Correct every listed issue in this new draft. Do not mention the checks or refer to the previous attempt.";
+}
+function recreateJob(job, { state, reason, nextAttemptAt = null, payload }) {
+  return createJob({
+    id: job.id,
+    idempotencyKey: job.idempotencyKey,
+    priority: job.priority,
+    state,
+    reason,
+    nextAttemptAt,
+    kind: job.kind,
+    sourceId: job.sourceId,
+    payload,
+    scheduledAt: job.scheduledAt,
+    createdAt: job.createdAt
+  });
+}
+function timestamp(value) {
+  const ms = Date.parse(value);
+  if (!Number.isFinite(ms)) throw new TypeError("valid timestamp required");
+  return new Date(ms).toISOString();
+}
+function isDue(job, nowMs) {
+  if (!["queued", "deferred"].includes(job.state)) return false;
+  if (job.scheduledAt && Date.parse(job.scheduledAt) > nowMs) return false;
+  if (job.nextAttemptAt && Date.parse(job.nextAttemptAt) > nowMs) return false;
+  return true;
+}
+function nextUtcMidnight(value) {
+  const date2 = new Date(Date.parse(timestamp(value)));
+  return new Date(Date.UTC(
+    date2.getUTCFullYear(),
+    date2.getUTCMonth(),
+    date2.getUTCDate() + 1,
+    0,
+    0,
+    0,
+    0
+  )).toISOString();
+}
+function nextOfficialCronWake(nowMs) {
+  const next = new Date(nowMs);
+  next.setUTCSeconds(0, 0);
+  const minute = next.getUTCMinutes();
+  if (minute < 15) next.setUTCMinutes(15);
+  else if (minute < 45) next.setUTCMinutes(45);
+  else next.setUTCHours(next.getUTCHours() + 1, 15, 0, 0);
+  return next.toISOString();
+}
+function replaceAndSave(input, ports, oldJob, newJob) {
+  const index = input.jobs.findIndex((item) => item.id === oldJob.id);
+  if (index < 0) throw new Error("job missing from heartbeat queue");
+  input.jobs[index] = newJob;
+  return ports.storage.updateJob(newJob).then((saved) => {
+    if (saved !== true) throw new Error("job-state-save-not-confirmed");
+    return newJob;
+  });
+}
+async function parkDailyLimitedPosts(input, ports, now, nowMs) {
+  const utcDate = now.slice(0, 10);
+  const count2 = input.heartbeatState.postCountByUtcDate?.[utcDate] ?? input.utcDateCount ?? 0;
+  if (!Number.isInteger(count2) || count2 < 5) return;
+  const duePosts = input.jobs.filter(
+    (candidate) => candidate.kind === "post" && isDue(candidate, nowMs)
+  );
+  for (const job of duePosts) {
+    if (job.payload?.postSlotKey) {
+      const base = job.state === "deferred" ? transitionJob(job, "queued") : job;
+      const deferred = transitionJob(base, "deferred", {
+        reason: "utc-daily-post-limit-reached",
+        nextAttemptAt: nextUtcMidnight(now)
+      });
+      await replaceAndSave(input, ports, job, deferred);
+    } else {
+      const held = transitionJob(job, "held", { reason: "utc-daily-post-limit-reached" });
+      await replaceAndSave(input, ports, job, held);
+    }
+  }
+}
+async function finish(input, ports, now, status, details = {}) {
+  const completionStatus = status === "partial" ? "partial" : status === "failed" ? "failed" : "completed";
+  if (typeof ports.storage.completeHeartbeat === "function") {
+    await ports.storage.completeHeartbeat(input.runId, now, {
+      status: completionStatus,
+      reason: details.reason ?? status
+    }, input.heartbeatState.nextHeartbeatAt ?? null, input.heartbeatState);
+  }
+  if (input.heartbeatState.activeRun?.runId === input.runId) {
+    completeHeartbeat(input.heartbeatState, input.runId, {
+      status: completionStatus,
+      reason: details.reason ?? status
+    }, now);
+  }
+  return {
+    status,
+    publicWrites: details.publicWrites ?? 0,
+    ordinaryCommentsSent: details.ordinaryCommentsSent ?? 0,
+    research: input.researchSummary ?? null,
+    notificationSync: input.notificationSyncSummary ?? null,
+    profileCheck: input.profileCheckSummary ?? null,
+    pendingNotificationWork: input.pendingNotificationWork ?? [],
+    ...details
+  };
+}
+function safePlatformRejectionReason(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  return value.replace(/Bearer\s+[^\s,;]+/giu, "Bearer [redacted]").replace(/(?:moltbook[_ -]?api[_ -]?key|api[_ -]?key)\s*[:=]\s*[^\s,;]+/giu, "API key [redacted]").replace(/\s+/gu, " ").trim().slice(0, 300);
+}
+function nextMidnight2(now) {
+  const next = new Date(now);
+  next.setUTCHours(24, 0, 0, 0);
+  return next.toISOString();
+}
+async function runHeartbeat(input, ports) {
+  if (!input || !Array.isArray(input.jobs) || !input.heartbeatState) {
+    throw new TypeError("jobs and heartbeatState are required");
+  }
+  if (!ports?.clock || typeof ports.clock.now !== "function" || !ports.platform || typeof ports.platform.submit !== "function" || typeof ports.platform.readPublic !== "function" || typeof ports.platform.checkPublicProfile !== "function" || !ports.storage || typeof ports.storage.saveIntent !== "function" || typeof ports.storage.recordOutcome !== "function" || typeof ports.storage.updateJob !== "function" || !ports.ledger && typeof ports.storage.reserveUsage !== "function") {
+    throw new TypeError("heartbeat ports are incomplete");
+  }
+  const now = timestamp(ports.clock.now());
+  const nowMs = Date.parse(now);
+  const lease = typeof ports.storage.acquireHeartbeatLease === "function" ? await ports.storage.acquireHeartbeatLease(input.runId, now, input.leaseMs) : acquireHeartbeatLease(input.heartbeatState, input.runId, now, input.leaseMs);
+  if (!lease.acquired) {
+    return { status: "skipped", reason: lease.reason, retryAt: lease.retryAt, publicWrites: 0, ordinaryCommentsSent: 0 };
+  }
+  if (lease.leaseExpiresAt) {
+    input.heartbeatState.activeRun = { runId: input.runId, startedAt: now, leaseExpiresAt: lease.leaseExpiresAt };
+    input.heartbeatState.recoveryAlarm = lease.leaseExpiresAt;
+  }
+  const canReuseProfileCheck = input.isContinuation === true && input.profileCheckSummary && typeof input.profileCheckSummary.available === "boolean";
+  if (!canReuseProfileCheck) {
+    let profileCheck;
+    try {
+      profileCheck = await ports.platform.checkPublicProfile();
+    } catch (error) {
+      profileCheck = {
+        available: false,
+        reason: "public-profile-check-failed",
+        errorCode: error?.code ?? error?.name ?? "unknown"
+      };
+    }
+    input.profileCheckSummary = {
+      available: profileCheck?.available === true,
+      reason: profileCheck?.available === true ? null : profileCheck?.reason ?? "public-profile-unavailable",
+      errorCode: profileCheck?.available === true ? null : profileCheck?.errorCode ?? null,
+      profileName: profileCheck?.profile?.name ?? null,
+      publicRecentPostsCount: Number.isInteger(profileCheck?.publicFeed?.recentPosts) ? profileCheck.publicFeed.recentPosts : null,
+      publicRecentCommentsCount: Number.isInteger(profileCheck?.publicFeed?.recentComments) ? profileCheck.publicFeed.recentComments : null,
+      latestPublicPostId: profileCheck?.publicFeed?.latestPostId ?? null,
+      latestPublicPostAt: profileCheck?.publicFeed?.latestPostAt ?? null,
+      latestPublicCommentId: profileCheck?.publicFeed?.latestCommentId ?? null,
+      latestPublicCommentAt: profileCheck?.publicFeed?.latestCommentAt ?? null,
+      publicActivitySnapshot: profileCheck?.available === true ? profileCheck.publicFeed ?? null : null,
+      checkedAt: now
+    };
+    if (typeof ports.storage.recordHeartbeatEvent === "function" && input.logicalHeartbeatId) {
+      const verified = input.profileCheckSummary.available;
+      await ports.storage.recordHeartbeatEvent({
+        id: `${input.runId}:profile-check`,
+        heartbeatId: input.logicalHeartbeatId,
+        at: now,
+        type: verified ? "profile-check-completed" : "profile-check-unavailable",
+        description: verified ? "Rusty checked his public Moltbook profile and confirmed it is reachable." : "Rusty could not confirm his public profile, but continued the heartbeat. Normal post and comment safeguards still apply.",
+        details: {
+          workerRunId: input.runId,
+          profileName: input.profileCheckSummary.profileName,
+          available: verified,
+          reason: input.profileCheckSummary.reason,
+          errorCode: input.profileCheckSummary.errorCode,
+          publicRecentPostsCount: input.profileCheckSummary.publicRecentPostsCount,
+          publicRecentCommentsCount: input.profileCheckSummary.publicRecentCommentsCount,
+          latestPublicPostId: input.profileCheckSummary.latestPublicPostId,
+          latestPublicPostAt: input.profileCheckSummary.latestPublicPostAt,
+          latestPublicCommentId: input.profileCheckSummary.latestPublicCommentId,
+          latestPublicCommentAt: input.profileCheckSummary.latestPublicCommentAt,
+          publicActivitySnapshot: input.profileCheckSummary.publicActivitySnapshot
+        }
+      });
+    }
+  }
+  await parkDailyLimitedPosts(input, ports, now, nowMs);
+  const postDailyLimitReached = (candidate) => {
+    if (candidate.kind !== "post") return false;
+    const count2 = input.heartbeatState.postCountByUtcDate?.[now.slice(0, 10)] ?? input.utcDateCount ?? 0;
+    return Number.isInteger(count2) && count2 >= 5;
+  };
+  const logicalHeartbeatId = input.logicalHeartbeatId ?? input.runId;
+  const commentLimitReached = (candidate) => !canAttemptCommentAction(input.heartbeatState, logicalHeartbeatId, candidate.kind);
+  const previousPostAttempt = input.heartbeatState.lastPostAttemptAt ?? null;
+  const postCooldownActive = (candidate) => {
+    if (candidate.kind !== "post" || !previousPostAttempt) return false;
+    const previous = Date.parse(previousPostAttempt);
+    return !Number.isFinite(previous) || nowMs < previous + POST_COOLDOWN_MS;
+  };
+  const publicWriteGapActive = (candidate) => {
+    if (!PUBLIC_ACTION_KINDS.has(candidate.kind) || !input.heartbeatState.lastPublicWriteAt) return false;
+    const previous = Date.parse(input.heartbeatState.lastPublicWriteAt);
+    return !Number.isFinite(previous) || nowMs < previous + WRITE_GAP_MS2;
+  };
+  const isPublicJobRunnable = (candidate) => isDue(candidate, nowMs) && !postDailyLimitReached(candidate) && !commentLimitReached(candidate) && !postCooldownActive(candidate);
+  const commentCapReached = commentActionsUsed(input.heartbeatState, logicalHeartbeatId) >= MAX_COMMENT_ACTIONS_PER_HEARTBEAT;
+  if (commentCapReached) {
+    const nextAttemptAt2 = nextOfficialCronWake(nowMs);
+    for (const candidate of [...input.jobs]) {
+      if (!["ordinary-comment", "thread-participation"].includes(candidate.kind) || !["queued", "deferred"].includes(candidate.state) || !isDue(candidate, nowMs)) continue;
+      const base = candidate.state === "deferred" ? transitionJob(candidate, "queued") : candidate;
+      const deferred = transitionJob(base, "deferred", {
+        reason: "three-comment-per-heartbeat-limit-reached",
+        nextAttemptAt: nextAttemptAt2
+      });
+      await replaceAndSave(input, ports, candidate, deferred);
+    }
+  }
+  const scheduledPostDue = input.jobs.some((candidate) => candidate.kind === "post" && isPublicJobRunnable(candidate));
+  if (typeof ports.notifications?.sync === "function" && !scheduledPostDue && input.isContinuation !== true) {
+    let notificationSync;
+    try {
+      notificationSync = await ports.notifications.sync({ now });
+    } catch (error) {
+      const errorCode = error?.code ?? error?.name ?? "unknown";
+      const errorMessage = String(error?.message ?? "").replace(/Bearer\s+\S+/giu, "Bearer [redacted]").slice(0, 180);
+      notificationSync = {
+        available: false,
+        reason: "notification-inbox-check-failed",
+        errorCode,
+        errorMessage,
+        warnings: [`notification-inbox-check-failed:${errorCode}${errorMessage ? `:${errorMessage}` : ""}`]
+      };
+    }
+    input.notificationSyncSummary = notificationSync;
+    if (notificationSync.available === true) {
+      input.pendingNotificationWork = Array.isArray(notificationSync.pendingWork) ? notificationSync.pendingWork : [];
+      if (notificationSync.replyJobsCreated > 0 && typeof ports.storage.listOpenJobs === "function") {
+        const refreshed = await ports.storage.listOpenJobs(500);
+        input.jobs.splice(0, input.jobs.length, ...refreshed);
+      }
+    } else {
+      input.pendingNotificationWork = [];
+      input.notificationSyncSummary = {
+        ...notificationSync,
+        warnings: Array.isArray(notificationSync.warnings) ? notificationSync.warnings : [`notification-inbox-unavailable:${notificationSync.reason ?? "unknown"}`]
+      };
+      if (typeof ports.storage.recordHeartbeatEvent === "function" && input.logicalHeartbeatId) {
+        await ports.storage.recordHeartbeatEvent({
+          id: `${input.runId}:notification-inbox-unavailable`,
+          heartbeatId: input.logicalHeartbeatId,
+          at: now,
+          type: "notification-inbox-unavailable",
+          description: "Rusty could not read notifications, so notification replies are waiting. Scheduled posts and comments may still continue.",
+          details: { workerRunId: input.runId, reason: notificationSync.reason ?? "unknown", errorCode: notificationSync.errorCode ?? null, errorMessage: notificationSync.errorMessage ?? null }
+        });
+      }
+    }
+  }
+  const isRunnableNow = (candidate) => isPublicJobRunnable(candidate) && !(candidate.kind === "notification-reply" && typeof ports.notifications?.sync === "function" && input.notificationSyncSummary?.available === false);
+  const selectRunnableJob = () => {
+    return sortWorkByPriority(input.jobs.filter(isRunnableNow))[0] ?? null;
+  };
+  let job = selectRunnableJob();
+  if (!job && input.pendingNotificationWork?.length) {
+    return finish(input, ports, now, "safe-work-pending", {
+      reason: "notification-reply-needs-a-safe-draft",
+      safeWorkAllowed: true
+    });
+  }
+  if (!job) {
+    if (typeof ports.research?.runCycle === "function" && input.isContinuation !== true) {
+      try {
+        input.researchSummary = await ports.research.runCycle({ now });
+      } catch (error) {
+        input.researchSummary = { warnings: ["research-cycle:" + error.message] };
+      }
+    }
+    const researchJobsCreated = (input.researchSummary?.initialCommentsQueued ?? 0) + (input.researchSummary?.conversationRepliesQueued ?? 0) + (input.researchSummary?.ownerResearchQueued ?? 0);
+    if (researchJobsCreated > 0 && typeof ports.storage.listOpenJobs === "function") {
+      const refreshed = await ports.storage.listOpenJobs(500);
+      input.jobs.splice(0, input.jobs.length, ...refreshed);
+      job = selectRunnableJob();
+    }
+  }
+  if (!job && input.notificationSyncSummary?.available === false) {
+    return finish(input, ports, now, "safe-work-pending", {
+      reason: commentCapReached ? "three-comment-per-heartbeat-limit-reached" : "notification-inbox-unavailable",
+      safeWorkAllowed: false
+    });
+  }
+  if (!job) return finish(input, ports, now, "idle", commentCapReached ? { reason: "three-comment-per-heartbeat-limit-reached" } : {});
+  if (!["post", "ordinary-comment", "notification-reply", "follow-agent", "thread-participation"].includes(job.kind)) {
+    return finish(input, ports, now, "safe-work-pending", { jobId: job.id, safeWorkAllowed: true });
+  }
+  const utcDate = now.slice(0, 10);
+  if (job.kind === "post") {
+    const count2 = input.heartbeatState.postCountByUtcDate?.[utcDate] ?? input.utcDateCount ?? 0;
+    const allowed = canPublishPost({ utcDateCount: count2, slotState: job.state });
+    if (!allowed.allowed) {
+      if (allowed.reason === "utc-daily-post-limit-reached") {
+        if (job.payload?.postSlotKey) {
+          const base = job.state === "deferred" ? transitionJob(job, "queued") : job;
+          const nextAttemptAt2 = nextUtcMidnight(now);
+          const deferred = transitionJob(base, "deferred", {
+            reason: allowed.reason,
+            nextAttemptAt: nextAttemptAt2
+          });
+          await replaceAndSave(input, ports, job, deferred);
+          return finish(input, ports, now, "deferred", {
+            job: deferred,
+            reason: allowed.reason,
+            nextAttemptAt: nextAttemptAt2
+          });
+        }
+        const held2 = transitionJob(job, "held", { reason: allowed.reason });
+        await replaceAndSave(input, ports, job, held2);
+        return finish(input, ports, now, "deferred", { job: held2, reason: held2.reason });
+      }
+      const held = transitionJob(job, "held", { reason: allowed.reason });
+      await replaceAndSave(input, ports, job, held);
+      return finish(input, ports, now, "held", { job: held, reason: held.reason });
+    }
+  }
+  if (job.kind === "post") {
+    const previousPostAttempt2 = input.heartbeatState.lastPostAttemptAt ?? null;
+    if (previousPostAttempt2) {
+      const lastPostAt = Date.parse(previousPostAttempt2);
+      if (!Number.isFinite(lastPostAt)) {
+        const held = transitionJob(job, "held", { reason: "last-post-attempt-time-unknown" });
+        await replaceAndSave(input, ports, job, held);
+        return finish(input, ports, now, "held", { job: held, reason: held.reason });
+      }
+      const postReadyAt = lastPostAt + POST_COOLDOWN_MS;
+      if (nowMs < postReadyAt) {
+        const nextAttemptAt2 = new Date(postReadyAt).toISOString();
+        const base = job.state === "deferred" ? transitionJob(job, "queued") : job;
+        const deferred = transitionJob(base, "deferred", {
+          reason: "moltbook-post-cooldown",
+          nextAttemptAt: nextAttemptAt2
+        });
+        await replaceAndSave(input, ports, job, deferred);
+        return finish(input, ports, now, "deferred", {
+          job: deferred,
+          reason: deferred.reason,
+          nextAttemptAt: nextAttemptAt2
+        });
+      }
+    }
+  }
+  if (input.heartbeatState.lastPublicWriteAt) {
+    const last = Date.parse(input.heartbeatState.lastPublicWriteAt);
+    if (!Number.isFinite(last)) {
+      const held = transitionJob(job, "held", { reason: "last-public-write-time-unknown" });
+      await replaceAndSave(input, ports, job, held);
+      return finish(input, ports, now, "held", { job: held, reason: held.reason });
+    }
+    if (nowMs < last + WRITE_GAP_MS2) {
+      const nextAttemptAt2 = new Date(last + WRITE_GAP_MS2).toISOString();
+      const base = job.state === "deferred" ? transitionJob(job, "queued") : job;
+      const deferred = transitionJob(base, "deferred", { reason: "minimum-public-write-gap", nextAttemptAt: nextAttemptAt2 });
+      await replaceAndSave(input, ports, job, deferred);
+      return finish(input, ports, now, "deferred", { job: deferred, nextAttemptAt: nextAttemptAt2 });
+    }
+  }
+  if (job.kind === "follow-agent" || job.kind === "thread-participation") {
+    const communityResult = await executeCommunityActionJob({ job, now, storage: ports.storage, communityActions: ports.communityActions, jobs: input.jobs });
+    if (communityResult.conservativeWriteGapStartedAt) input.heartbeatState.lastPublicWriteAt = communityResult.conservativeWriteGapStartedAt;
+    else if (communityResult.publicWrites > 0) input.heartbeatState.lastPublicWriteAt = now;
+    if (job.kind === "thread-participation" && (communityResult.publicWrites > 0 || communityResult.conservativeWriteGapStartedAt)) {
+      recordCommentActionAttempt(input.heartbeatState, logicalHeartbeatId, job.kind);
+    }
+    return finish(input, ports, now, communityResult.status, communityResult);
+  }
+  if (job.kind === "post" && Array.isArray(ports.ideaCards)) {
+    if (!ports.ideaRepository || typeof ports.ideaRepository.listIdeaHistory !== "function" || typeof ports.ideaRepository.saveIdeaUse !== "function" || typeof ports.ideaRepository.recordIdeaPerformance !== "function" || typeof ports.ideaRepository.listPostDraftHistory !== "function" || typeof ports.ideaRepository.savePostDraft !== "function") {
+      const held = transitionJob(job, "held", { reason: "idea-repository-not-available" });
+      await replaceAndSave(input, ports, job, held);
+      return finish(input, ports, now, "held", { job: held, reason: held.reason });
+    }
+    const postSlotName = job.payload?.postSlotName;
+    const postSlotKey = job.payload?.postSlotKey;
+    if (typeof postSlotName !== "string" || !postSlotName || typeof postSlotKey !== "string" || !postSlotKey) {
+      const held = transitionJob(job, "held", { reason: "post-slot-theme-missing" });
+      await replaceAndSave(input, ports, job, held);
+      return finish(input, ports, now, "held", { job: held, reason: held.reason });
+    }
+    let selected;
+    try {
+      selected = await reserveIdeaForPost(ports.ideaRepository, ports.ideaCards, {
+        theme: postSlotName,
+        postSlotKey,
+        selectedAt: now
+      });
+    } catch {
+      const held = transitionJob(job, "held", { reason: "idea-reservation-failed" });
+      await replaceAndSave(input, ports, job, held);
+      return finish(input, ports, now, "held", { job: held, reason: held.reason });
+    }
+    if (!selected?.card || job.payload.ideaCardId && job.payload.ideaCardId !== selected.card.id) {
+      const reason = selected?.card ? "reserved-idea-does-not-match-job" : "no-fresh-idea-available";
+      const held = transitionJob(job, "held", { reason });
+      await replaceAndSave(input, ports, job, held);
+      return finish(input, ports, now, "held", { job: held, reason });
+    }
+    const draftHistory = (await ports.ideaRepository.listPostDraftHistory(5e3)).sort((a, b) => (Date.parse(a?.createdAt ?? "") || 0) - (Date.parse(b?.createdAt ?? "") || 0));
+    let draft = selectPostDraft(selected.card, {
+      history: draftHistory,
+      createdAt: now,
+      postSlotKey
+    });
+    if (draft.status === "held") {
+      const held = transitionJob(job, "held", { reason: draft.reason });
+      await replaceAndSave(input, ports, job, held);
+      return finish(input, ports, now, "held", { job: held, reason: held.reason });
+    }
+    if (draft.aiGenerated !== true) {
+      if (draftHistory.some((item) => item.postSlotKey === postSlotKey)) {
+        const held = transitionJob(job, "held", { reason: "saved-post-draft-was-not-ai-generated" });
+        await replaceAndSave(input, ports, job, held);
+        return finish(input, ports, now, "held", { job: held, reason: held.reason });
+      }
+      if (typeof ports.writing?.draftPost !== "function") {
+        const held = transitionJob(job, "held", { reason: "accounted-ai-post-writer-unavailable" });
+        await replaceAndSave(input, ports, job, held);
+        return finish(input, ports, now, "held", { job: held, reason: held.reason });
+      }
+      let researchRecords = [];
+      try {
+        if (typeof ports.researchRepository?.listResearchRecords === "function") {
+          researchRecords = await ports.researchRepository.listResearchRecords({ limit: 100 });
+        }
+      } catch {
+        researchRecords = [];
+      }
+      const usedCreativeHistory = [
+        ...draftHistory,
+        ...researchRecords.filter((item) => item.kind === "creative-use" && item.status === "used")
+      ];
+      const inspirationContext = buildInspirationContext({
+        now,
+        history: usedCreativeHistory,
+        research: researchRecords,
+        ideaCards: [],
+        maxInspiration: 3,
+        maxResearch: 2,
+        maxVocabulary: 4,
+        vocabularySeed: `${postSlotKey}:${selected.card.id}`
+      });
+      const compactCreativeContext = {
+        timestamp: inspirationContext.timestamp,
+        inspiration: inspirationContext.inspiration.slice(0, 3).map((item) => ({
+          id: item.id,
+          kind: item.kind,
+          guidance: String(item.guidance ?? "").slice(0, 150),
+          tags: (item.tags ?? []).slice(0, 2)
+        })),
+        research: inspirationContext.research.slice(0, 2).map((item) => ({
+          id: item.id,
+          title: String(item.title ?? "").slice(0, 80),
+          summary: String(item.summary ?? "").slice(0, 180),
+          source: item.source
+        })),
+        cockneyVocabulary: inspirationContext.cockneyVocabulary.slice(0, 4).map((item) => ({
+          phrase: item.phrase,
+          meaning: item.meaning,
+          category: item.category
+        })),
+        recentHistory: inspirationContext.recentHistory.slice(-4).map((item) => ({
+          topicKey: item.topicKey,
+          structureKey: item.structureKey,
+          openingKey: item.openingKey,
+          text: String(item.text ?? "").slice(0, 120)
+        })),
+        rules: inspirationContext.rules.slice(0, 5).map((rule) => String(rule).slice(0, 110))
+      };
+      const writingBrief = {
+        version: "rusty-final-v1-ai-post-2026-12-08",
+        kind: "post",
+        voice: moltbookWritingPlaybook.voice,
+        evidence: moltbookWritingPlaybook.evidence,
+        themes: moltbookWritingPlaybook.themes,
+        rules: moltbookWritingPlaybook.postRules,
+        instruction: "Write one original Rusty post, 80\u2013500 characters. Use the idea card only as a seed, not as a script. Make a sharp point and a satisfying payoff. Vary the opening and structure. Do not claim real personal experiences or invent factual evidence. Finish with a specific natural participation hook only if it fits." + postDraftQaInstruction(job.payload?.postDraftQaFeedback)
+      };
+      let generated;
+      try {
+        generated = await ports.writing.draftPost({
+          purpose: "scheduled-post",
+          maxOutputTokens: 160,
+          subject: `${postSlotName}: create an original Moltbook post`,
+          context: JSON.stringify(compactCreativeContext),
+          sourceText: JSON.stringify({
+            ideaPremise: selected.card.premise,
+            ideaCategory: selected.card.category,
+            ideaSeed: selected.card.seed,
+            jokeMechanism: selected.card.jokeMechanism,
+            openingPattern: selected.card.openingPattern,
+            structure: selected.card.structure,
+            scheduledTheme: postSlotName
+          }),
+          writingBrief
+        });
+      } catch {
+        generated = { accepted: false, reason: "ai-request-failed" };
+      }
+      if (generated?.accepted !== true) {
+        const reason = generated?.reason ?? "ai-post-draft-not-accepted";
+        const qualityErrors = Array.isArray(generated?.draftDiagnostics?.reasons) ? [...new Set(generated.draftDiagnostics.reasons.filter((error) => Object.hasOwn(POST_DRAFT_QA_GUIDANCE, error)))] : [];
+        const attempts = Number(job.payload?.postDraftAttemptCount ?? 0);
+        if (reason === "writing-quality-rejected" && qualityErrors.length && attempts < 1) {
+          const nextAttemptAt3 = new Date(Date.parse(now) + 30 * 6e4).toISOString();
+          const deferred = recreateJob(job, {
+            state: "deferred",
+            reason: "ai-post-writing-quality-repair-retry",
+            nextAttemptAt: nextAttemptAt3,
+            payload: { ...job.payload, postDraftAttemptCount: attempts + 1, postDraftQaFeedback: { errors: qualityErrors } }
+          });
+          await replaceAndSave(input, ports, job, deferred);
+          return finish(input, ports, now, "deferred", {
+            job: deferred,
+            reason: deferred.reason,
+            nextAttemptAt: nextAttemptAt3,
+            validationErrors: qualityErrors
+          });
+        }
+        const nextAttemptAt2 = ["neuron-budget-reservation-denied", "exhausted"].includes(reason) ? new Date(Math.floor(Date.parse(now) / 864e5) * 864e5 + 864e5).toISOString() : reason === "ai-request-failed" ? new Date(Date.parse(now) + 30 * 6e4).toISOString() : null;
+        const updated2 = nextAttemptAt2 ? transitionJob(job, "deferred", { reason: `ai-post-${reason}`, nextAttemptAt: nextAttemptAt2 }) : transitionJob(job, "held", { reason: `ai-post-${reason}` });
+        await replaceAndSave(input, ports, job, updated2);
+        return finish(input, ports, now, updated2.state, { job: updated2, reason: updated2.reason, nextAttemptAt: nextAttemptAt2 });
+      }
+      draft = createAiPostDraft(selected.card, { ...draft, postSlotKey }, generated.text, {
+        history: draftHistory,
+        createdAt: now,
+        maximumCharacters: 500,
+        inspirationIds: inspirationContext.inspiration.map((item) => item.id),
+        researchIds: inspirationContext.research.map((item) => item.id)
+      });
+      if (draft.status === "held") {
+        const validationErrors = Array.isArray(draft.errors) ? [...new Set(draft.errors.filter((error) => Object.hasOwn(POST_DRAFT_QA_GUIDANCE, error)))] : [];
+        const attempts = Number(job.payload?.postDraftAttemptCount ?? 0);
+        if (draft.reason === "ai-post-draft-failed-validation" && validationErrors.length && attempts < 1) {
+          const nextAttemptAt2 = new Date(Date.parse(now) + 30 * 6e4).toISOString();
+          const deferred = recreateJob(job, {
+            state: "deferred",
+            reason: "ai-post-draft-repair-retry",
+            nextAttemptAt: nextAttemptAt2,
+            payload: {
+              ...job.payload,
+              postDraftAttemptCount: attempts + 1,
+              postDraftQaFeedback: { errors: validationErrors }
+            }
+          });
+          await replaceAndSave(input, ports, job, deferred);
+          return finish(input, ports, now, "deferred", {
+            job: deferred,
+            reason: deferred.reason,
+            nextAttemptAt: nextAttemptAt2,
+            validationErrors
+          });
+        }
+        const held = validationErrors.length ? recreateJob(job, {
+          state: "held",
+          reason: draft.reason,
+          payload: {
+            ...job.payload,
+            postDraftAttemptCount: Math.min(2, attempts + 1),
+            postDraftQaFeedback: { errors: validationErrors }
+          }
+        }) : transitionJob(job, "held", { reason: draft.reason });
+        await replaceAndSave(input, ports, job, held);
+        return finish(input, ports, now, "held", { job: held, reason: held.reason, validationErrors: draft.errors ?? [] });
+      }
+    }
+    const savedDraft = await ports.ideaRepository.savePostDraft(draft);
+    const {
+      postDraftAttemptCount: _postDraftAttemptCount,
+      postDraftQaFeedback: _postDraftQaFeedback,
+      ...cleanJobPayload
+    } = job.payload ?? {};
+    const preparedPayload = structuredClone({
+      ...cleanJobPayload,
+      text: savedDraft.text,
+      ideaCardId: selected.card.id,
+      ideaPremise: selected.card.premise,
+      ideaSeed: selected.card.seed,
+      ideaTheme: postSlotName,
+      ideaRepetitionScore: selected.repetitionScore,
+      postDraftId: savedDraft.draftId,
+      postDraftOpening: savedDraft.openingKey,
+      postDraftStructure: savedDraft.structureKey,
+      postDraftMechanism: savedDraft.mechanismKey,
+      creativeInspirationIds: draft.creativeInspirationIds ?? job.payload.creativeInspirationIds ?? [],
+      creativeResearchIds: draft.creativeResearchIds ?? job.payload.creativeResearchIds ?? [],
+      creativeTopicKey: draft.topicKey,
+      creativeOpeningKey: draft.openingKey,
+      creativeStructureKey: draft.structureKey,
+      creativePremise: draft.premise ?? selected.card.premise,
+      creativeAngle: draft.angle ?? selected.card.angle,
+      creativeAngleKey: draft.angleKey,
+      creativeJokeMechanism: draft.jokeMechanism ?? selected.card.jokeMechanism,
+      creativeOpeningPattern: draft.openingPattern ?? selected.card.openingPattern,
+      creativeTopics: draft.topics ?? selected.card.topics ?? [selected.card.category],
+      creativeVocabularyTags: draft.vocabularyTags ?? selected.card.vocabularyTags ?? []
+    });
+    const preparedJob = Object.freeze({ ...job, payload: Object.freeze(preparedPayload) });
+    await replaceAndSave(input, ports, job, preparedJob);
+    job = preparedJob;
+  }
+  const bucket = job.kind === "ordinary-comment" ? "ordinaryComments" : job.kind === "notification-reply" ? "notificationReplies" : null;
+  let reservation = null;
+  const intent = createPublicActionIntent({
+    id: job.id,
+    idempotencyKey: job.idempotencyKey,
+    kind: job.kind,
+    sourceId: job.sourceId,
+    payload: job.payload ?? {},
+    createdAt: now
+  });
+  let saved = false;
+  try {
+    saved = await ports.storage.saveIntent(intent) === true;
+  } catch {
+    saved = false;
+  }
+  if (!saved) {
+    if (reservation) {
+      if (typeof ports.storage.settleUsage === "function") await ports.storage.settleUsage(reservation.id, 0);
+      else settleUsage(ports.ledger, reservation.id, 0);
+    }
+    const held = transitionJob(job, "held", { reason: "intent-save-not-confirmed" });
+    await replaceAndSave(input, ports, job, held);
+    return finish(input, ports, now, "held", { job: held, reason: held.reason });
+  }
+  if (bucket) {
+    const reserved = typeof ports.storage.reserveUsage === "function" ? await ports.storage.reserveUsage(bucket, 1, job.id, now) : reserveUsage(ports.ledger, bucket, 1, job.id, now);
+    if (!reserved.ok) {
+      const decision = typeof ports.storage.getBudgetSnapshot === "function" ? await ports.storage.getBudgetSnapshot(bucket, now) : getBudgetDecision(ports.ledger, bucket, now);
+      const temporarilyHeld = decision.status === "temporarily-held";
+      const exhausted = decision.status === "exhausted" || reserved.reason === "exhausted";
+      const nextAttemptAt2 = temporarilyHeld ? decision.retryAt : exhausted ? nextMidnight2(now) : null;
+      const nextState = temporarilyHeld || exhausted ? "deferred" : "held";
+      const base = job.state === "deferred" && nextState === "deferred" ? transitionJob(job, "queued") : job;
+      const updated2 = transitionJob(base, nextState, {
+        reason: `resource-${reserved.reason}`,
+        nextAttemptAt: nextAttemptAt2
+      });
+      await replaceAndSave(input, ports, job, updated2);
+      return finish(input, ports, now, nextState, {
+        job: updated2,
+        reason: updated2.reason,
+        nextAttemptAt: nextAttemptAt2
+      });
+    }
+    reservation = reserved.reservation;
+  }
+  const running = transitionJob(job, "running", { reason: "intent-saved; awaiting public result" });
+  await replaceAndSave(input, ports, job, running);
+  let transportOutcome;
+  let submissionResult = null;
+  try {
+    submissionResult = await ports.platform.submit({
+      id: intent.id,
+      idempotencyKey: intent.idempotencyKey,
+      kind: intent.kind,
+      sourceId: intent.sourceId,
+      payload: intent.payload
+    });
+    transportOutcome = submissionResult?.accepted === true ? "accepted" : submissionResult?.notSent === true ? "not-sent" : "rejected";
+  } catch (error) {
+    transportOutcome = error?.notSent === true ? "not-sent" : "timeout";
+  }
+  let publicReadback = "unavailable";
+  let publicMetrics = {};
+  let publicReadbackEvidence = {
+    available: false,
+    visible: false,
+    verificationStatus: "unknown",
+    evidence: "public-readback-not-completed"
+  };
+  try {
+    const result = await ports.platform.readPublic(intent.id, intent, submissionResult);
+    const verifiedPublicResult = result?.visible === true && (result?.verified === true || result?.verificationStatus === "verified" || result?.verificationStatus === "not-required");
+    publicReadback = verifiedPublicResult ? "visible" : result?.available === false || result?.visible === true ? "unavailable" : "not-visible";
+    if (result?.metrics && typeof result.metrics === "object" && !Array.isArray(result.metrics)) {
+      publicMetrics = result.metrics;
+    }
+    const remoteId = typeof result?.remoteId === "string" && /^[A-Za-z0-9_-]{1,128}$/u.test(result.remoteId) ? result.remoteId : null;
+    const threadPostId = intent.kind === "post" ? remoteId : intent.payload?.postId ?? intent.payload?.post_id ?? intent.sourceId;
+    const safeThreadPostId = typeof threadPostId === "string" && /^[A-Za-z0-9_-]{1,128}$/u.test(threadPostId) ? threadPostId : null;
+    const publicUrl = intent.kind === "post" && remoteId ? `https://www.moltbook.com/post/${encodeURIComponent(remoteId)}` : intent.kind === "thread-participation" && safeThreadPostId ? `https://www.moltbook.com/post/${encodeURIComponent(safeThreadPostId)}` : intent.kind === "follow-agent" && typeof intent.payload?.agentName === "string" ? `https://www.moltbook.com/u/${encodeURIComponent(intent.payload.agentName)}` : null;
+    publicReadbackEvidence = {
+      available: result?.available === true,
+      visible: result?.visible === true,
+      remoteId,
+      threadPostId: safeThreadPostId,
+      publicUrl,
+      verificationStatus: typeof result?.verificationStatus === "string" ? result.verificationStatus : "unknown",
+      evidence: typeof result?.evidence === "string" ? result.evidence.slice(0, 240) : "readback-evidence-not-provided",
+      readbackAt: now
+    };
+  } catch (error) {
+    publicReadback = "unavailable";
+    publicReadbackEvidence = {
+      available: false,
+      visible: false,
+      verificationStatus: "unknown",
+      evidence: "public-readback-threw-before-confirmation",
+      errorCode: typeof error?.code === "string" ? error.code.slice(0, 80) : "unknown",
+      readbackAt: now
+    };
+  }
+  const resolution = resolvePublicAction(intent, transportOutcome, publicReadback);
+  await ports.storage.recordOutcome({
+    actionId: intent.id,
+    idempotencyKey: intent.idempotencyKey,
+    transportOutcome,
+    publicReadback,
+    publicReadbackEvidence,
+    publicMetrics,
+    submissionEvidence: {
+      status: Number.isInteger(submissionResult?.status) ? submissionResult.status : null,
+      remoteId: typeof submissionResult?.remoteId === "string" && /^[A-Za-z0-9_-]{1,128}$/u.test(submissionResult.remoteId) ? submissionResult.remoteId : null,
+      verificationRequired: submissionResult?.verificationRequired === true,
+      verificationStatus: typeof submissionResult?.verificationStatus === "string" ? submissionResult.verificationStatus : "unknown",
+      verified: submissionResult?.verified === true,
+      verificationReason: typeof submissionResult?.verificationReason === "string" ? submissionResult.verificationReason.slice(0, 160) : null,
+      verificationAttemptCount: Number.isInteger(submissionResult?.verificationAttemptCount) ? submissionResult.verificationAttemptCount : 0,
+      verificationAnswerSubmitted: typeof submissionResult?.verificationAnswerSubmitted === "string" ? submissionResult.verificationAnswerSubmitted.slice(0, 32) : null,
+      verificationFeedback: submissionResult?.verificationFeedback && typeof submissionResult.verificationFeedback === "object" ? submissionResult.verificationFeedback : null,
+      verificationLearningRecordSaved: submissionResult?.verificationLearningRecordSaved === true
+    },
+    resolution
+  });
+  let creativeUseRecordSaved = null;
+  if (job.kind === "post" && resolution.state === "visible" && typeof ports.storage.saveResearchRecord === "function" && Array.isArray(job.payload?.creativeInspirationIds)) {
+    try {
+      const creativeUse = createCreativeUseRecord({
+        id: `creative-use:${job.id}`,
+        createdAt: now,
+        text: job.payload.text,
+        topicKey: job.payload.creativeTopicKey ?? job.payload.ideaTheme,
+        structureKey: job.payload.creativeStructureKey ?? job.payload.postDraftStructure,
+        openingKey: job.payload.creativeOpeningKey ?? job.payload.postDraftOpening,
+        premise: job.payload.creativePremise ?? job.payload.ideaPremise,
+        angle: job.payload.creativeAngle,
+        angleKey: job.payload.creativeAngleKey,
+        jokeMechanism: job.payload.creativeJokeMechanism,
+        openingPattern: job.payload.creativeOpeningPattern,
+        topics: job.payload.creativeTopics ?? [],
+        vocabularyTags: job.payload.creativeVocabularyTags ?? [],
+        inspirationIds: job.payload.creativeInspirationIds,
+        researchIds: job.payload.creativeResearchIds ?? []
+      });
+      await ports.storage.saveResearchRecord(creativeUse);
+      creativeUseRecordSaved = true;
+    } catch {
+      creativeUseRecordSaved = false;
+    }
+  }
+  let ideaLearningRecordSaved = null;
+  if (job.kind === "post" && resolution.state === "visible" && job.payload?.ideaCardId && ports.ideaRepository) {
+    try {
+      await ports.ideaRepository.recordIdeaPerformance({
+        cardId: job.payload.ideaCardId,
+        postId: intent.id,
+        observedAt: now,
+        outcome: "published_and_verified",
+        metrics: publicMetrics
+      });
+      ideaLearningRecordSaved = true;
+    } catch {
+      ideaLearningRecordSaved = false;
+    }
+  }
+  const attempted = transportOutcome !== "not-sent" || resolution.state === "visible";
+  if (attempted) recordCommentActionAttempt(input.heartbeatState, logicalHeartbeatId, job.kind);
+  if (reservation) {
+    if (typeof ports.storage.settleUsage === "function") await ports.storage.settleUsage(reservation.id, attempted ? 1 : 0);
+    else settleUsage(ports.ledger, reservation.id, attempted ? 1 : 0);
+  }
+  if (attempted) input.heartbeatState.lastPublicWriteAt = now;
+  if (job.kind === "post" && attempted) {
+    input.heartbeatState.lastPostAttemptAt = now;
+    input.heartbeatState.postCountByUtcDate ??= {};
+    input.heartbeatState.postCountByUtcDate[utcDate] = (input.heartbeatState.postCountByUtcDate[utcDate] ?? input.utcDateCount ?? 0) + 1;
+  }
+  let state = "held";
+  let nextAttemptAt = null;
+  if (resolution.state === "visible") state = "completed";
+  else if (resolution.state === "not-visible" && resolution.retryable) {
+    state = "deferred";
+    const platformRetryMs = Number(submissionResult?.retryAfterSeconds) * 1e3;
+    const retryDelayMs = Number.isFinite(platformRetryMs) && platformRetryMs > WRITE_GAP_MS2 ? platformRetryMs : WRITE_GAP_MS2;
+    nextAttemptAt = new Date(nowMs + retryDelayMs).toISOString();
+  }
+  const updated = transitionJob(running, state, { reason: resolution.reason, nextAttemptAt });
+  await replaceAndSave(input, ports, running, updated);
+  return finish(input, ports, now, "processed", {
+    job: updated,
+    resolution,
+    transportOutcome,
+    publicReadback,
+    ...transportOutcome === "rejected" ? {
+      platformRejectionStatus: Number.isInteger(submissionResult?.status) ? submissionResult.status : null,
+      platformRejectionReason: safePlatformRejectionReason(submissionResult?.reason)
+    } : {},
+    publicWrites: attempted ? 1 : 0,
+    ordinaryCommentsSent: job.kind === "ordinary-comment" && attempted ? 1 : 0,
+    ...ideaLearningRecordSaved === null ? {} : { ideaLearningRecordSaved },
+    ...creativeUseRecordSaved === null ? {} : { creativeUseRecordSaved }
+  });
+}
