@@ -858,29 +858,28 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (!Number.isInteger(expectedVersion) || expectedVersion < 0) {
         throw new TypeError('expectedVersion must be a non-negative integer');
       }
+      const current = await get('operation_mode', 'singleton');
+      const currentVersion = current?.version ?? 0;
+      if (currentVersion !== expectedVersion) throw new Error('operation mode version conflict');
       const updated = { ...clone(state), version: expectedVersion + 1 };
       const at = now();
-      const savedUpdate = parse(await first(`UPDATE rusty_runtime_records
-        SET payload_json=?,updated_at=?
-        WHERE record_type='operation_mode' AND record_id='singleton'
-        AND json_extract(payload_json,'$.version')=?
-        RETURNING payload_json`, JSON.stringify(updated), at, expectedVersion));
-      if (savedUpdate) {
-        if (!same(savedUpdate, updated)) throw new Error('operation mode update not confirmed');
-        return { saved: true, state: clone(savedUpdate) };
+      if (!current) {
+        const changes = await insert('operation_mode', 'singleton', updated, {
+          createdAt: at, updatedAt: at
+        });
+        if (changes !== 1) throw new Error('operation mode create not confirmed');
+      } else {
+        const result = await run(`UPDATE rusty_runtime_records
+          SET payload_json=?,updated_at=?
+          WHERE record_type='operation_mode' AND record_id='singleton'
+          AND json_extract(payload_json,'$.version')=?`,
+        JSON.stringify(updated), at, expectedVersion);
+        const changes = result.meta?.changes ?? result.changes ?? 0;
+        if (changes !== 1) throw new Error('operation mode update not confirmed');
       }
-      if (expectedVersion !== 0) throw new Error('operation mode update not confirmed');
-      const savedInsert = parse(await first(`INSERT INTO rusty_runtime_records
-        (record_type,record_id,parent_id,created_at,updated_at,payload_json)
-        VALUES ('operation_mode','singleton',NULL,?,?,?)
-        ON CONFLICT(record_type,record_id) DO NOTHING
-        RETURNING payload_json`, at, at, JSON.stringify(updated)));
-      if (savedInsert) {
-        if (!same(savedInsert, updated)) throw new Error('operation mode create not confirmed');
-        return { saved: true, state: clone(savedInsert) };
-      }
-      const current = await get('operation_mode', 'singleton');
-      throw new Error(current ? 'operation mode update not confirmed' : 'operation mode create not confirmed');
+      const saved = await get('operation_mode', 'singleton');
+      if (!saved || !same(saved, updated)) throw new Error('operation mode save not confirmed');
+      return { saved: true, state: clone(saved) };
     },
 
     getCommunityActionReservation: community.getCommunityActionReservation,
