@@ -231,7 +231,7 @@ test('isolated scheduled heartbeat uses local offline adapters without network r
   const result = await worker.scheduled({
     cron: '15,45 * * * *',
     scheduledTime: Date.parse('2026-12-10T19:15:00.000Z')
-  }, { DB, RUSTY_LIVE_STARTED_AT: '2026-12-10T00:00:00.000Z' });
+  }, { DB });
 
   assert.equal(result.ran, true, JSON.stringify(result));
   assert.equal(result.publicWrites, 0);
