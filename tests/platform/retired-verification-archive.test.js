@@ -154,3 +154,79 @@ test('all retired failure patterns map into reusable learning guidance without s
   assert.match(guidance, /platform rejected a previously checked answer/u);
   assert.doesNotMatch(guidance, /answer key|submitted answer|verification code/iu);
 });
+
+
+test('RVF-012: an explicit speed increase inherits the one unambiguous speed unit', async () => {
+  const record = fixture.records.find(item => item.caseId === 'RVF-012');
+  const solution = {
+    operandA: 3.5, operator: '+', operandB: 2.2, confidence: 1,
+    aE: 'three point five meters per second', bE: 'two point two',
+    opE: 'boosts velocity by', qE: 'new speed'
+  };
+  let submitted;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-test-only',
+    clock: () => Date.parse('2026-12-09T08:00:00.000Z'),
+    solveChallenge: async () => solution,
+    fetchImpl: async (_url, options) => {
+      submitted = JSON.parse(options.body);
+      return { ok: true, status: 200, text: async () => '{"success":true}' };
+    }
+  });
+  const result = await handler({
+    success: true,
+    data: { verification: { ...baseVerification, challenge_text: record.challengeText } }
+  });
+  assert.equal(result.status, 'verified');
+  assert.equal(submitted.answer, 5.7);
+});
+
+test('RVF-029: speed multiplied by a stated duration answers a distance question', async () => {
+  const record = fixture.records.find(item => item.caseId === 'RVF-029');
+  const solution = {
+    operandA: 23, operator: '*', operandB: 4, confidence: 1,
+    aE: 'twenty three meters per second', bE: 'four seconds',
+    opE: 'for', qE: 'how far does it travel'
+  };
+  let submitted;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-test-only',
+    clock: () => Date.parse('2026-12-09T08:00:00.000Z'),
+    solveChallenge: async () => solution,
+    fetchImpl: async (_url, options) => {
+      submitted = JSON.parse(options.body);
+      return { ok: true, status: 200, text: async () => '{"success":true}' };
+    }
+  });
+  const result = await handler({
+    success: true,
+    data: { verification: { ...baseVerification, challenge_text: record.challengeText } }
+  });
+  assert.equal(result.status, 'verified');
+  assert.equal(submitted.answer, 92);
+});
+
+test('RVF-044: noisy centimetre-per-second units still ground the same-unit subtraction', async () => {
+  const record = fixture.records.find(item => item.caseId === 'RVF-044');
+  const solution = {
+    operandA: 23, operator: '-', operandB: 5, confidence: 1,
+    aE: 'twenty three cennmms / sec', bE: 'five cennmms / sec',
+    opE: '-', qE: 'new velocity'
+  };
+  let submitted;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-test-only',
+    clock: () => Date.parse('2026-12-09T08:00:00.000Z'),
+    solveChallenge: async () => solution,
+    fetchImpl: async (_url, options) => {
+      submitted = JSON.parse(options.body);
+      return { ok: true, status: 200, text: async () => '{"success":true}' };
+    }
+  });
+  const result = await handler({
+    success: true,
+    data: { verification: { ...baseVerification, challenge_text: record.challengeText } }
+  });
+  assert.equal(result.status, 'verified');
+  assert.equal(submitted.answer, 18);
+});
