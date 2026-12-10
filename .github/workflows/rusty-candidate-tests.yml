@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   test:
@@ -25,3 +25,18 @@ jobs:
         run: npm ci
       - name: Run complete test suite
         run: npm test
+      - name: Bundle isolated Worker candidate
+        run: |
+          mkdir -p artifacts
+          npx --yes esbuild@0.25.0 src/worker/isolated-test-entry.js --bundle --format=esm --platform=browser --target=es2022 --outfile=artifacts/isolated-worker.js
+      - name: Preserve exact tested isolated bundle
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add artifacts/isolated-worker.js
+          if git diff --cached --quiet; then
+            echo "Bundle is already current."
+          else
+            git commit -m "Build isolated Worker candidate [skip ci]"
+            git push
+          fi
