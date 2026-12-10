@@ -2904,7 +2904,7 @@ async function runHeartbeat(input, ports) {
     input.notificationSyncSummary = notificationSync;
     if (notificationSync.available === true) {
       input.pendingNotificationWork = Array.isArray(notificationSync.pendingWork) ? notificationSync.pendingWork : [];
-      if (typeof ports.storage.listOpenJobs === "function") {
+      if (notificationSync.replyJobsCreated > 0 && typeof ports.storage.listOpenJobs === "function") {
         const refreshed = await ports.storage.listOpenJobs(500);
         input.jobs.splice(0, input.jobs.length, ...refreshed);
       }
