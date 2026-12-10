@@ -595,7 +595,7 @@ function finiteOperand(value) {
 
 const OPERATION_CUES = Object.freeze({
   '+': /(?:plus|add|adds|ads|added|adding|sum|total|altogether|inall|combined|together|increaseby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby|samedirection)/u,
-  '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|reducespeedby|reducesspedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
+  '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|reducespeedby|reducesspeedby|reducesspedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
   '*': /(?:times|multipliedby|product(?:of)?)/u,
   '/': /(?:dividedby|quotient|over)/u
 });
@@ -615,8 +615,9 @@ function deriveGroundedOperandEvidence(value, challengeText) {
     const localUnits = unitSignatureAfterEvidence(challengeText, phrase);
     const wholeChallengeUnits = unitSignature(challengeText);
     const dimension = physicalDimension(challengeText);
+    // Repeated occurrences of one speed unit still establish one unit system.
     const singleGroundedSpeedUnit = dimension === 'speed' &&
-      /^(?:\*metre|\*kilometre|\*centimetre|\*mile)\|\/second$/u.test(wholeChallengeUnits);
+      /^(?:\*(?:metre|kilometre|centimetre|mile)\|\/second)+$/u.test(wholeChallengeUnits);
     const units = localUnits || (singleGroundedSpeedUnit ? wholeChallengeUnits : '');
     if (units) candidates.push({ evidence: phrase, units });
   }
@@ -726,7 +727,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     operationCueMatches(/(?:lose|loses|lost|losing|reducedby|decreasedby|removed)/u, evidence.operation + source) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal)/u.test(questionAndSource);
   const explicitForceIncrease = value.operator === '+' &&
-    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|adds?\d+more|adds?\w+more|ads?\w+more)/u, evidence.operation + source) &&
+    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby)/u, evidence.operation + source) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
   if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
@@ -736,7 +737,11 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const parsedA = parseGroundedOperandEvidence(rawEvidence.operandA, operandA, source, challengeText);
   const parsedB = parseGroundedOperandEvidence(rawEvidence.operandB, operandB, source, challengeText);
   if (parsedA === null || parsedB === null) return fail('numeric-operand-evidence-mismatch');
-  const sourceUnits = unitSignature(challengeText);
+  const rawSourceUnits = unitSignature(challengeText);
+  const speedUnitMatch = rawSourceUnits.match(/^(\*(?:metre|kilometre|centimetre|mile)\|\/second)+$/u);
+  const sourceUnits = speedUnitMatch
+    ? rawSourceUnits.match(/^\*(?:metre|kilometre|centimetre|mile)\|\/second/u)[0]
+    : rawSourceUnits;
   const unitsA = unitSignature(rawEvidence.operandA) || unitSignatureAfterEvidence(challengeText, rawEvidence.operandA);
   const unitsB = unitSignature(rawEvidence.operandB) || unitSignatureAfterEvidence(challengeText, rawEvidence.operandB);
   const inheritedSpeedUnit = speedMagnitudeChange && Boolean(sourceUnits) &&
