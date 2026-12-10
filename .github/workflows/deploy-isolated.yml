@@ -117,3 +117,51 @@ jobs:
             (.logs[0].phaseTimings | any(.phase == "scheduled-step-0"))
           ' <<< "$response" >/dev/null
           echo "On-demand scheduled handler completed in Cloudflare. Invocation CPU is recorded separately by Workers telemetry; this HTTP-triggered run is not labelled a Cron event."
+
+      - name: Exercise isolated runtime departments and draft generation
+        shell: bash
+        run: |
+          response="$(curl --fail --silent --show-error "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/self-test")"
+          printf '%s\\n' "$response" | jq .
+          jq -e '
+            .ok == true and
+            .candidateRuntimeCreated == true and
+            .d1RepositoryRead == true and
+            .isolatedKvRead == true and
+            .publicWritesEnabled == false and
+            .communityActionsAvailable == false and
+            .notificationsDepartmentReady == true and
+            .researchDepartmentReady == true and
+            .writingDepartmentAvailable == true and
+            .writingTestAccepted == true and
+            .publicSubmitBlocked == true and
+            .externalFetchAttempts == 0
+          ' <<< "$response" >/dev/null
+
+      - name: Prove outbound readers remain blocked
+        shell: bash
+        run: |
+          response="$(curl --fail --silent --show-error "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/network-self-test")"
+          printf '%s\\n' "$response" | jq .
+          jq -e '
+            .ok == true and
+            .publicWritesEnabled == false and
+            .communityActionsDisabled == true and
+            .networkGuardEnabled == true and
+            .blockedOutboundAttempts > 0 and
+            .injectedFetchCalls == 0 and
+            (.errors | length) == 0
+          ' <<< "$response" >/dev/null
+
+      - name: Replay isolated D1 persistence and recovery
+        shell: bash
+        run: |
+          response="$(curl --fail --silent --show-error "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/d1-replay")"
+          printf '%s\\n' "$response" | jq .
+          jq -e '
+            .ok == true and
+            .mode == "isolated-real-cloudflare-d1" and
+            .publicWritesEnabled == false and
+            .externalFetchAttempts == 0 and
+            ([.checks[]] | all)
+          ' <<< "$response" >/dev/null
