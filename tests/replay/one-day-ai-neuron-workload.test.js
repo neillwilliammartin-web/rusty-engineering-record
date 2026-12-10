@@ -145,9 +145,12 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   const notificationUsed = calls.slice(35, 50)
     .reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0);
   assert.equal(notificationBudget.used, notificationUsed); // Use measured Neurons for the strict 64-token reply calls.
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).used, 156);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiConversationReturns', NOW)).used, 96);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiInitialDiscussionComments', NOW)).used, 64);
+  const scheduledPostUsed = calls.slice(0, 5).reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).used, scheduledPostUsed);
+  const conversationUsed = calls.slice(30, 33).reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiConversationReturns', NOW)).used, conversationUsed);
+  const initialDiscussionUsed = calls.slice(33, 35).reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiInitialDiscussionComments', NOW)).used, initialDiscussionUsed);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).used,
     calls.filter(call => call.model === '@cf/google/gemma-4-26b-a4b-it').reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0));
   assert.ok(report.used < report.workingLimit, `used ${report.used} of ${report.workingLimit}`);
