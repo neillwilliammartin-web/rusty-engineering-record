@@ -270,3 +270,12 @@ The offline branch has three different Wrangler configurations:
 The deployed live Worker is currently on `15,45 * * * *` (two/hour), live mode false, public actions enabled. These files do not describe one consistent release target.
 
 **Decision:** No deployment from this branch until the exact target config is reconciled with live Cloudflare settings. The observation config is not safe to deploy as-is. No deployment or configuration change was made.
+
+
+---
+
+## Decision 013 — Current live Rusty has no KV write binding (2026-12-10)
+
+Cloudflare settings for live version 58 show only AI and D1 service bindings; there is no KV namespace binding. A scan of the full deployed live bundle found no KV namespace identifiers or `.put()` calls. The isolated Worker has a `TEST_KV` binding, but no corresponding KV access calls were found in its deployed bundle.
+
+**Decision:** Treat direct KV writes by the current live Rusty Worker as not present in the inspected deployment. Do not yet close the account-wide KV quota incident: another Worker/service could still use the account's KV quota. Continue to distinguish per-Worker evidence from account-wide usage. No KV writes or configuration changes were made.
