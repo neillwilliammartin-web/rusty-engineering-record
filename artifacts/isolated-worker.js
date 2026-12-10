@@ -12293,6 +12293,69 @@ var isolated_test_entry_default = {
         return Response.json({ ok: false, error: String(error?.message ?? error) }, { status: 500 });
       }
     }
+    if (url.pathname === "/active-cron-step") {
+      if (!env.DB || typeof env.DB.prepare !== "function") {
+        return Response.json({ ok: false, error: "Isolated D1 binding missing" }, { status: 500 });
+      }
+      if (isolatedCpuDiagnosticInFlight) {
+        return Response.json({ ok: false, busy: true }, { status: 409 });
+      }
+      isolatedCpuDiagnosticInFlight = true;
+      const current = /* @__PURE__ */ new Date();
+      const minute = current.getUTCMinutes();
+      const nextMinute = minute < 15 ? 15 : minute < 45 ? 45 : 15;
+      const scheduled = new Date(current);
+      scheduled.setUTCSeconds(0, 0);
+      if (minute >= 45) scheduled.setUTCHours(scheduled.getUTCHours() + 1);
+      scheduled.setUTCMinutes(nextMinute);
+      const scheduledTime = scheduled.getTime();
+      const scheduledSlot = scheduled.toISOString();
+      const fixtureRunId = "cron-" + String(scheduledTime);
+      const handler = createScheduledHandler({
+        createRuntime: async () => testRuntime(env, {
+          fetchImpl: (input, init) => isolatedCpuFixtureFetch(input, init, fixtureRunId),
+          draftNotificationReply: async () => ({ accepted: false, reason: "isolated-cron-fixture-draft-disabled" }),
+          clock: { now: () => scheduledSlot }
+        }),
+        logger: null,
+        maxStepsPerCron: 2,
+        publicWriteGapMs: 21e3,
+        sleep: async () => {
+        }
+      });
+      try {
+        const result = await handler({ cron: "15,45 * * * *", scheduledTime }, env);
+        return Response.json({
+          ok: blockedFetchCalls === 0,
+          mode: "isolated-production-scheduled-handler",
+          scheduledSlot,
+          summary: {
+            status: result?.heartbeatReport?.status ?? result?.heartbeatStatus ?? result?.status ?? null,
+            action: result?.action ?? null,
+            stepCount: result?.stepBatch?.stepCount ?? result?.steps?.length ?? 0,
+            publicWrites: result?.stepBatch?.publicWrites ?? 0,
+            profileCheck: result?.profileCheck?.available === true,
+            notificationSync: result?.notificationSync ? {
+              postsChecked: result.notificationSync.postsChecked ?? 0,
+              commentsChecked: result.notificationSync.commentsChecked ?? 0,
+              notificationsSeen: result.notificationSync.notificationsSeen ?? 0
+            } : null
+          },
+          publicWritesEnabled: false,
+          externalNetwork: "fixture-GET-only; non-GET blocked",
+          blockedOutboundAttempts: blockedFetchCalls
+        });
+      } catch (error) {
+        return Response.json({
+          ok: false,
+          error: String(error?.message ?? error),
+          externalNetwork: "fixture-GET-only; non-GET blocked",
+          blockedOutboundAttempts: blockedFetchCalls
+        }, { status: 500 });
+      } finally {
+        isolatedCpuDiagnosticInFlight = false;
+      }
+    }
     if (url.pathname === "/active-heartbeat") {
       if (!env.DB || typeof env.DB.prepare !== "function") {
         return Response.json({ ok: false, error: "Isolated D1 binding missing" }, { status: 500 });
