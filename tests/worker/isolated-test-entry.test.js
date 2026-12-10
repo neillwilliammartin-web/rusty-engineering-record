@@ -6,7 +6,8 @@ import { createD1 } from '../helpers/d1.js';
 test('isolated network proof endpoint exercises profile, notification and research readers without reaching fetch', async () => {
   const env = {
     DB: createD1(),
-    TEST_KV: { async get() { return null; } }
+    TEST_KV: { async get() { return null; } },
+    RUSTY_ISOLATED_NO_NETWORK: 'true'
   };
   const response = await isolatedWorker.fetch(
     new Request('https://isolated.test/network-self-test'),
@@ -21,6 +22,8 @@ test('isolated network proof endpoint exercises profile, notification and resear
   assert.equal(result.communityActionsDisabled, true);
   assert.equal(result.profileAvailable, false);
   assert.equal(result.inboxAvailable, false);
+  assert.equal(result.networkGuardEnabled, true);
+  assert.ok(result.blockedOutboundAttempts > 0);
   assert.equal(result.injectedFetchCalls, 0);
   assert.deepEqual(result.errors, []);
 });
