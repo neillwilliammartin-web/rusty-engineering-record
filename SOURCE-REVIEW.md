@@ -46,3 +46,19 @@ Latest CI [48573474156](https://github.com/neillwilliammartin-web/rusty-engineer
 - Isolated D1 and TEST_KV remain separate; public actions remain false.
 
 The isolated D1 pause state was only read, not modified. No Cloudflare deployment or production data write occurred.
+
+
+## Isolated deployment and first CPU-observation gate — 2026-12-10
+
+The manual isolated workflow was corrected so it can be dispatched from `main` while explicitly checking out the single reviewed source branch `rusty-source-integrated-20261210`. It retains the exact `DEPLOY-ISOLATED` confirmation, runs the complete test suite and isolated Wrangler dry-run, and deploys only `wrangler.isolated-test.jsonc`.
+
+GitHub Actions run [48580185813](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48580185813) completed successfully:
+- **691 tests passed, 0 failed, 0 skipped**.
+- Isolated Wrangler dry-run passed (735.39 KiB / 178.43 KiB gzip).
+- Dry-run and deployment bindings showed only the isolated D1 database `rusty-isolated-worker-test-20261209`, isolated `TEST_KV`, zero-UUID test identity, and `RUSTY_PUBLIC_ACTIONS_ENABLED=false`.
+- Cloudflare deployment completed at 2026-12-10 15:26:15 UTC.
+- Deployed isolated version **87**, ID `e476384a-b9b3-4624-80d4-8230f48eb0a8`, deployment ID `2bfca482-e30d-4142-9af5-b76288a89033`.
+- Cloudflare settings readback confirms observability, logs, traces and issues enabled; isolated D1 and TEST_KV bindings; public actions false.
+- The live Moltbook-connected Worker `rusty-balls-v1-staging-readonly` remains on version 58, ID `baf7a935-f8ac-4ea4-a3ee-2a02e8459b1d`, deployment `c884046d-9fa2-416b-84e5-aacf1f272f03` created at 09:47:58 UTC. It was not deployed or modified by this workflow.
+
+CPU telemetry query scoped to isolated version 87 returned zero events at 15:27 UTC. This is expected immediately after deployment; the Worker Cron is `15,45 * * * *`, so the next scheduled opportunity is 15:45 UTC. No CPU result or 10 ms pass is claimed yet. The 10 ms CPU gate, active workload/replay, real full-day AI usage, verification audit, writing-route coverage, and KV write-quota remediation remain open. This deployment is isolated validation only and is not approval to promote to live.
