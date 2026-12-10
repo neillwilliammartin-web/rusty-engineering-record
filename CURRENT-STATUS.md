@@ -854,3 +854,14 @@ The passing offline suite includes two different kinds of replay evidence, neith
 - These results validate the new SQL query, index migration, date-isolation assertions and migration fixtures offline. They do not measure Cloudflare CPU and do not deploy anything.
 - PR #1 remains draft, unmerged and currently reports mergeable=false; comparison to main is diverged (157 commits ahead / 49 behind). Reconciliation is required before merge review. No force merge/rebase performed.
 - No deployment was triggered. Active-path Cloudflare CPU and fresh isolated no-send verification remain release gates; live Rusty remains untouched.
+
+
+## Candidate/mainline reconciliation — 2026-12-10 20:44 UTC
+
+- Reconciled the candidate with the latest `main` using a non-force-forward merge commit `07199aad9d02193ff3e197463fec5d2f084b3323`; both original histories are retained as parents.
+- Mainline had five changed paths since the shared base. `src/content/writing-quality-feedback.js` was byte-identical on both sides. The four non-overlapping/mainline-owned paths were carried into the merge tree: `.github/workflows/deploy-isolated.yml`, `CURRENT-STATUS.md`, `DECISION-LOG.md`, and `WORK-PLAN.md`.
+- This preserves mainline's newer isolated deployment workflow guard and current engineering records while retaining the candidate source tree and migration 0005. No files were force-overwritten and no history was rewritten.
+- GitHub comparison now reports candidate ahead of main by 159 commits and behind by 0; PR #1 reports mergeable=true, remains draft and unmerged.
+- The prior successful 706-test CI run was on pre-merge head `811e19839f6b725b3d5af89ca44892ee1bdee759`; it does not validate the merge commit or this status-note commit. Fresh CI on the reconciled head is required.
+- No deploy workflow was dispatched. The main-only push fallback condition was not met; the candidate branch was updated, not main. The isolated manual confirmation remains separate.
+- Active-path CPU compliance, isolated deployment/no-send verification, live/account-wide AI usage and deployed-runtime 24-hour replay remain open release gates. Live Worker and production data remain untouched.
