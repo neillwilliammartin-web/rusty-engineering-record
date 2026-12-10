@@ -1,3 +1,4 @@
+# Guarded push fallback deploys only the reviewed isolated source; production is never targeted.
 name: Rusty isolated validation and deploy
 
 on:
