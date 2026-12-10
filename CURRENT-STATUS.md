@@ -210,3 +210,35 @@ A new repository-wide source scan found that the offline development workspace d
 The offline source candidate itself passed a Wrangler production-config dry run: 631.95 KiB upload estimate (154.81 KiB gzip), bindings resolve to live D1 and AI, live mode false, public actions true. This is a build check only, not deployment. Its production config still schedules `*/15 * * * *` (four times/hour), while the deployed live Worker schedules `15,45 * * * *` (twice/hour); do not deploy that config as-is.
 
 A GitHub push retry was blocked before host verification because the workspace could not retrieve an SSH host key from github.com (no key returned). The official published GitHub ED25519 fingerprint was checked, but no key was accepted and no push occurred. Local commits remain two ahead of `origin/rusty-source-clean-review`; untracked `live-v58/` extraction artifacts remain outside the commits. No Cloudflare resource was changed.
+
+
+## Live v58 source reconciliation and allowance correction (2026-12-10, 12:02 UTC)
+
+**Correction to the earlier diagnosis:** the 03:45 D1 heartbeat report was written by the *previous* live deployment, before live Worker version 58 was deployed at 09:47 UTC. The 540 verification-lane limit and broad "any bucket exhausted" stop rule in that report must not be attributed to current version 58.
+
+### Current deployed configuration (read-only source-map inspection)
+
+Both current deployed Workers were checked:
+- Live Moltbook-connected Worker: `rusty-balls-v1-staging-readonly`, version 58.
+- Isolated no-public-actions Worker: `rusty-isolated-test-worker-20261209`, version 86.
+
+Both contain the updated verification workload configuration: 18 calls, model `@cf/google/gemma-4-26b-a4b-it`, maximum input 4,000 characters and output cap 192 tokens. Using the deployed reservation formula, this allocates **1,620 Neurons** to verification checks (90 per call), rather than the old 540. The current configured overall AI working budget is **8,281 Neurons**, leaving a **1,719-Neuron** safety reserve within the 10,000 daily allowance.
+
+Both deployed versions also use a narrower global stop check: only exhaustion of the shared parent `aiNeurons` bucket sets the global allowance-exhausted state. The earlier build that wrote the 03:45 report stopped for any exhausted bucket. The D1 operation-mode record remains off until 00:00 UTC on 11 December, with the first official heartbeat at 00:15 UTC. The 662.766 verification usage in the old report is below the current version 58 verification allocation of 1,620, but this newer allocation has not yet been confirmed by a natural live heartbeat.
+
+### Source parity finding
+
+The offline GitHub branch `rusty-source-clean-review` was not an exact copy of the current deployed source: **18 of 53 source modules differed** from the live version 58 source map. Examples included runtime-factory AI budgets, verification handling, notification sync and scheduler/runtime code. Do not deploy that branch as-is.
+
+A separate persistent-workspace branch, `rusty-live-v58-reconciled`, was created. It restores those 18 modules from the live version 58 source map, applies a stronger lane-isolation improvement to the current runtime (including the shared AI parent pool), and updates regression/replay tests. Local commit: `64ae0f3` — “Reconcile Rusty source with live Worker v58 and isolate allowance holds”.
+
+**Verification:** full current-source test suite **683 passed, 0 failed, 0 skipped**; `git diff --check` passed. This is an offline test result. The new local branch has not yet been published to GitHub or deployed to Cloudflare. The previous `rusty-source-clean-review` branch remains preserved.
+
+### Remaining operational checks
+
+- At the next official live heartbeat (00:15 UTC, 11 December), verify that operation mode resumes and the current 1,620 verification allocation is reflected in the live report.
+- Verify that an exhausted individual lane, or the shared AI parent pool, holds only AI-dependent work in the reconciled candidate while non-AI work remains eligible.
+- CPU remains unproven against Cloudflare's Free 10 ms per-invocation limit. Existing small samples included 11 ms on live version 58 and 19 ms on isolated version 86; obtain a larger, version-filtered sample.
+- The integrated 24-hour all-workload replay and actual account-wide AI usage still need real-runtime evidence.
+
+**Production safety:** no live D1 writes, Worker setting changes, deployments or public actions were made during this reconciliation. No manual reset of the live operation-mode record was made; it is scheduled to expire at midnight. Barry Onions remains strictly out of scope.
