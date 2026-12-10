@@ -137,10 +137,27 @@ function inspectRejectedDraftRetry(job, checkedAt) {
   return { allowed: true, attemptsToday };
 }
 
+function sanitizeDraftDiagnostics(value) {
+  if (!value || typeof value !== 'object') return null;
+  return {
+    valid: value.valid === true,
+    wordCount: Number.isSafeInteger(value.wordCount) ? value.wordCount : null,
+    sentenceCount: Number.isSafeInteger(value.sentenceCount) ? value.sentenceCount : null,
+    hasLineBreak: Boolean(value.hasLineBreak),
+    hasTerminalPunctuation: Boolean(value.hasTerminalPunctuation),
+    endsWithEllipsis: Boolean(value.endsWithEllipsis),
+    endsWithDanglingPunctuation: Boolean(value.endsWithDanglingPunctuation),
+    finalWord: typeof value.finalWord === 'string' ? value.finalWord.slice(0, 24) : null,
+    reasons: Array.isArray(value.reasons)
+      ? value.reasons.filter(reason => typeof reason === 'string').slice(0, 8).map(reason => reason.slice(0, 60))
+      : []
+  };
+}
+
 async function saveRejectedDraftMarker({
   repository, previousJob, jobId, notificationId, currentPostId,
   notification, author, commentText, receivedAt, checkedAt,
-  failureKind = 'transient', failureReason = 'draft-generation-failed',
+  failureKind = 'transient', failureReason = 'draft-generation-failed', failureDiagnostics = null,
   attemptAlreadyReserved = false
 }) {
   const currentDay = checkedAt.slice(0, 10);
@@ -176,6 +193,7 @@ async function saveRejectedDraftMarker({
       draftOutcome: failureReason === 'draft-generation-in-progress' ? 'attempt-started' :
         contentRejected ? 'content-rejected' : 'transient-failure',
       draftFailureReason: String(failureReason ?? 'unknown').slice(0, 100),
+      draftFailureDiagnostics: sanitizeDraftDiagnostics(failureDiagnostics),
       draftPolicyVersion: 'notification-reply-draft-v3'
     },
     createdAt: previousJob?.createdAt ?? checkedAt,
@@ -540,6 +558,7 @@ export function createMoltbookNotificationSynchronizer({
               repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
               notification, author, commentText: content.trim(), receivedAt, checkedAt,
               failureKind: transientFailure ? 'transient' : 'content', failureReason: draftFailureReason,
+              failureDiagnostics: draft && typeof draft === 'object' ? draft.draftDiagnostics ?? null : null,
               attemptAlreadyReserved: true
             });
             summary.warnings.push('A reply draft was rejected (' + draftFailureReason + ') and recorded.');
