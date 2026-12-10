@@ -12301,10 +12301,15 @@ var isolated_test_entry_default = {
         return Response.json({ ok: false, busy: true }, { status: 409 });
       }
       isolatedCpuDiagnosticInFlight = true;
-      const current = /* @__PURE__ */ new Date();
-      const minute = current.getUTCMinutes();
+      const modeRow = await env.DB.prepare(
+        "SELECT payload_json FROM rusty_runtime_records WHERE record_type='operation_mode' AND record_id='singleton'"
+      ).first();
+      const modeState = modeRow?.payload_json ? JSON.parse(modeRow.payload_json) : {};
+      const lastStartedMs = Date.parse(modeState.lastStartedSlot ?? "");
+      const baselineMs = Math.max(Date.now(), Number.isFinite(lastStartedMs) ? lastStartedMs : 0);
+      const scheduled = new Date(baselineMs);
+      const minute = scheduled.getUTCMinutes();
       const nextMinute = minute < 15 ? 15 : minute < 45 ? 45 : 15;
-      const scheduled = new Date(current);
       scheduled.setUTCSeconds(0, 0);
       if (minute >= 45) scheduled.setUTCHours(scheduled.getUTCHours() + 1);
       scheduled.setUTCMinutes(nextMinute);
@@ -12330,16 +12335,20 @@ var isolated_test_entry_default = {
           mode: "isolated-production-scheduled-handler",
           scheduledSlot,
           summary: {
-            status: result?.heartbeatReport?.status ?? result?.heartbeatStatus ?? result?.status ?? null,
             action: result?.action ?? null,
-            stepCount: result?.stepBatch?.stepCount ?? result?.steps?.length ?? 0,
-            publicWrites: result?.stepBatch?.publicWrites ?? 0,
-            profileCheck: result?.profileCheck?.available === true,
-            notificationSync: result?.notificationSync ? {
-              postsChecked: result.notificationSync.postsChecked ?? 0,
-              commentsChecked: result.notificationSync.commentsChecked ?? 0,
-              notificationsSeen: result.notificationSync.notificationsSeen ?? 0
-            } : null
+            stepCount: result?.steps?.length ?? 1,
+            steps: (Array.isArray(result?.steps) ? result.steps : [result]).map((step) => ({
+              ran: step?.ran === true,
+              action: step?.action ?? null,
+              status: step?.status ?? step?.heartbeatStatus ?? null,
+              reportStatus: step?.heartbeatReport?.status ?? null,
+              profileCheck: step?.profileCheck?.available === true,
+              postsChecked: step?.notificationSync?.postsChecked ?? 0,
+              commentsChecked: step?.notificationSync?.commentsChecked ?? 0,
+              notificationsSeen: step?.notificationSync?.notificationsSeen ?? 0,
+              publicWrites: step?.publicWrites ?? 0
+            })),
+            publicWrites: result?.stepBatch?.publicWrites ?? 0
           },
           publicWritesEnabled: false,
           externalNetwork: "fixture-GET-only; non-GET blocked",
