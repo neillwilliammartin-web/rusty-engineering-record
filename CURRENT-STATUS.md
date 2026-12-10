@@ -169,3 +169,14 @@ If any single resource bucket is exhausted while a step is deferred or safe-work
 2. Audit why measured verification use exceeded the configured 540 limit despite reservations.
 3. Collect a larger, version-filtered CPU sample; the earlier four-sample current-version results still include 11 ms live and 19 ms isolated readings above the Free 10 ms limit.
 4. Do not re-enable the live Worker or promote code until the isolated regression and CPU/usage gates have been checked and the live-state reset is explicitly authorised.
+
+
+## Deployed KV binding audit (2026-12-10)
+
+A fresh read of Cloudflare settings and the complete deployed content bundles shows:
+
+- Live Rusty version 58 has only AI and D1 service bindings plus text/secret environment bindings. It has **no KV namespace binding**.
+- A scan of the full live deployed bundle (1,866,906 characters returned by the content endpoint) found no `kv_namespace`, `kv_namespaces`, `KV_NAMESPACE`, `env.KV`, `KV.put(`, `kv.put(` or `.put(` references.
+- Isolated version 86 has one `TEST_KV` namespace binding in its settings, but its deployed bundle (742,279 characters) contains none of those KV references either.
+
+This is strong evidence that the current live Rusty Worker has no direct Workers KV namespace write path. It does **not** prove that the account-wide 1,000-put quota is safe: another Worker or service in the same account could still consume it, and the historical KV incident's origin has not been fully attributed. Keep the account-wide KV incident status as partially verified, not conclusively closed. No KV data or settings were changed.
