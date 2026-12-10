@@ -71,7 +71,43 @@ test('isolated Worker config keeps all state isolated and public actions disable
 });
 
 
-test('isolated Worker exports the scheduled handler and uses the D1-only off-mode preflight', () => {
+test('isolated Worker scheduled entrypoint uses the D1-only off-mode preflight', async () => {
   assert.equal(typeof isolatedWorker.scheduled, 'function');
   assert.equal(typeof isolatedWorker.fetch, 'function');
+  const calls = [];
+  const result = await isolatedWorker.scheduled(
+    { cron: '15,45 * * * *', scheduledTime: Date.now() },
+    {
+      DB: {
+        prepare(sql) {
+          calls.push(sql);
+          return {
+            bind(...values) {
+              calls.push(values);
+              return {
+                async first() {
+                  return {
+                    payload_json: JSON.stringify({
+                      mode: 'off',
+                      offUntil: '2099-01-01T00:00:00.000Z',
+                      stopReason: 'isolated-preflight-test'
+                    })
+                  };
+                }
+              };
+            }
+          };
+        }
+      }
+    }
+  );
+  assert.equal(result.preflight, true);
+  assert.equal(result.action, 'stay-off');
+  assert.equal(result.operationMode, 'off');
+  assert.equal(result.stepBatch.stepCount, 0);
+  assert.equal(result.stepBatch.publicWrites, 0);
+  assert.deepEqual(calls, [
+    'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?',
+    ['operation_mode', 'singleton']
+  ]);
 });
