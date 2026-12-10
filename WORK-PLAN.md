@@ -85,3 +85,21 @@ These blockers must be resolved with evidence before design implementation or pr
 ---
 
 *Plan established 2026-12-09 with the initial documentation set.*
+
+
+---
+
+## Updated execution order (2026-12-10)
+
+The earlier "source not supplied" blockers are stale relative to the later offline source/test workspace and Cloudflare deployment inspection. Use [CURRENT-STATUS.md](CURRENT-STATUS.md) as the latest evidence record.
+
+1. Re-establish access to the offline source workspace (the previously used Vercel sandbox session returned not-found) and identify the exact candidate commit/source snapshot.
+2. Compare the isolated candidate's scheduler/runtime core with live Worker version 58. Record exact `maxPostsPerCron` and `maxStepsPerCron` settings and meaningful code differences.
+3. Find a supported Cloudflare observability source for actual per-invocation CPU milliseconds. Measure real scheduled invocations; do not treat offline Node process CPU as Cloudflare CPU evidence.
+4. Audit all KV bindings and all KV read/write call paths. Prove routine operational writes no longer depend on KV; do not call the 1,000-put/day incident fixed before evidence.
+5. Complete the genuine integrated 24-hour replay with all workloads, shared AI usage, timing, concurrency and recovery.
+6. Measure account-wide Workers AI usage over a representative full period.
+7. Finish the 45 retired verification-record checks, public-action audit, writing-route material audit and public snapshot/natural-heartbeat verification.
+8. Prepare a precise promotion/rollback plan. Keep live Rusty unchanged until the owner approves a release after the evidence gates pass.
+
+**Known offline test result:** 678/678 tests passed, 0 failed, 0 skipped. This is not a substitute for the outstanding runtime, usage or CPU measurements.
