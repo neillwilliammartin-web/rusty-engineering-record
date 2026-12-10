@@ -254,3 +254,12 @@ The earlier 647/669 result from the incomplete reconstruction is superseded; the
 The candidate configuration cadence mismatch is now fixed on `rusty-cpu-preflight-20261210`: both production and isolated configs declare `15,45 * * * *`. The isolated config retains isolated D1/TEST_KV and public actions false. A regression test covers both configs.
 
 Validation after the change: **688/688 tests passed**, zero failures/skips; both production and isolated Wrangler dry-run builds succeeded. This does not authorise deployment. The production config still targets live D1 and has public actions enabled; use only the isolated config for the next safe validation stage, after reviewing its wrapper and CPU/allowance gates.
+
+
+## Move deployment off Vercel — 2026-12-10
+
+1. The manual isolated-only GitHub Actions workflow is published on `rusty-cpu-preflight-20261210`. It runs the full tests and Wrangler dry-run before deploying only the isolated config, and requires explicit `DEPLOY-ISOLATED` confirmation.
+2. The owner must add a suitably scoped Cloudflare API token as GitHub Actions secret `CLOUDFLARE_API_TOKEN`. ChatGPT has not generated or stored a token.
+3. Run the workflow only after the secret is added; verify the resulting isolated Worker version, D1/KV bindings, public-actions=false, and CPU telemetry.
+4. Do not create or run a live deployment workflow until the isolated proof and all production release gates pass.
+5. After GitHub Actions and Cloudflare deployment are independently verified, retire Vercel. Keep existing recovery snapshots/drives until the migration is complete; do not delete backups without owner approval.
