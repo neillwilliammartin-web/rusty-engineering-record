@@ -1,5 +1,5 @@
 import { createAiWritingProof } from './ai-writing-proof.js';
-import { countMoltbookCommentWords, inspectMoltbookCommentDraft, inspectMoltbookNotificationReplyDraft } from './moltbook-comment-draft.js';
+import { countMoltbookCommentWords, inspectMoltbookCommentDraft, inspectMoltbookNotificationReplyDraft, inspectMoltbookWritingQuality } from './moltbook-comment-draft.js';
 import { moltbookWritingPlaybook } from './moltbook-performance-guidance.js';
 
 export const DEFAULT_WRITING_MODEL = '@cf/openai/gpt-oss-120b';
@@ -247,6 +247,14 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const text = responseText(result);
     if (!text || text === '[SKIP]') return { accepted: false, reason: text === '[SKIP]' ? 'no-worthy-contribution' : 'ai-response-empty', neurons: settled };
     const wordCount = countMoltbookCommentWords(text);
+    const recentTexts = Array.isArray(brief.recentHistory)
+      ? brief.recentHistory.map(item => item?.text).filter(value => typeof value === 'string' && value.trim())
+      : [];
+    const qualityDiagnostics = inspectMoltbookWritingQuality(text, { kind, recentTexts });
+    if (!qualityDiagnostics.valid) return {
+      accepted: false, reason: 'writing-quality-rejected', neurons: settled,
+      wordCount, draftDiagnostics: qualityDiagnostics
+    };
     if (kind === 'comment') {
       const draftDiagnostics = purpose === 'notification-reply'
         ? inspectMoltbookNotificationReplyDraft(text)
