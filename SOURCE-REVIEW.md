@@ -173,3 +173,18 @@ KV audit via Cloudflare settings readback:
 This is strong configuration evidence that the current live Rusty path no longer depends on Workers KV for routine state writes. It does not establish the historical cause of the earlier 1,000-put/day quota email or prove account-wide KV writes are zero. Keep the quota incident recorded as historically unresolved until account usage evidence confirms the active writer has stopped.
 
 The isolated D1 readback also showed normal heartbeat/report rows created after the stored `paused` marker timestamp, consistent with the preflight mismatch allowing runtime execution. These are isolated test records only; no live D1 writes were performed. The old isolated database is retained unchanged as diagnostic evidence.
+
+
+### Clean isolated database provisioned and migrated — 2026-12-10 18:32 UTC
+
+Created a separate EU-jurisdiction D1 database `rusty-isolated-clean-test-20261210` (UUID `beef045c-1d5a-416d-b76b-0468a1065167`). Applied the repository's four migrations in order: `0001_research_history.sql`, `0002_community_action_budgets.sql`, `0003_persistent_heartbeat_runtime.sql`, and `0004_ai_usage_source.sql`. Cloudflare D1 query responses reported success for every statement; schema readback confirms the six application tables are present. The old isolated database remains intact as historical diagnostic evidence.
+
+Updated `wrangler.isolated-test.jsonc` and the deployment-config regression test to point only at the clean D1 UUID. The isolated config retains the dedicated TEST_KV namespace, zero-UUID test identity, public-actions=false and the intended twice-hourly Cron schedule.
+
+GitHub Actions run [48617100644](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48617100644) completed successfully on commit `8f059630a2ad445de92cfd3e071068025ad7fbae`:
+- **692 tests passed, 0 failed, 0 skipped**.
+- Production Wrangler dry-run passed (725.66 KiB / 176.08 KiB gzip).
+- Isolated Wrangler dry-run passed (735.51 KiB / 178.46 KiB gzip) and confirms the new clean D1 binding.
+- Both commands exited in dry-run mode; neither Worker was deployed.
+
+Next deployment gate: deploy this patched source to the isolated Worker only, then verify the paused-mode regression by setting/observing a paused marker in the new test DB, confirm no runtime step is entered, and run the isolated D1 replay endpoint once against the clean database. The isolated Cron schedule is temporarily removed at Cloudflare while v88 remains deployed; the source config retains the intended schedule to restore with the new isolated deployment. Live Worker and live D1 remain untouched.
