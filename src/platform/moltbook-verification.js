@@ -66,6 +66,22 @@ const SMALL_NUMBER_WORDS = Object.freeze({
 const TENS_NUMBER_WORDS = Object.freeze({ twenty: 20, thirty: 30, forty: 40, fifty: 50,
   sixty: 60, seventy: 70, eighty: 80, ninety: 90 });
 
+function parseGroundedOperandEvidence(value, expected, source) {
+  const parsed = parseLeadingNumberEvidence(value);
+  if (parsed === null) return null;
+  if (parsed === expected) {
+    const isTruncatedCompound = Object.entries(TENS_NUMBER_WORDS).some(([word, tens]) =>
+      source.includes(normalizeEvidence(word + value)) && expected !== tens + parsed);
+    return isTruncatedCompound ? null : parsed;
+  }
+  if (parsed >= 0 && parsed < 10) {
+    const groundedCompounds = Object.entries(TENS_NUMBER_WORDS).filter(([word, tens]) =>
+      tens + parsed === expected && source.includes(normalizeEvidence(word + value)));
+    if (groundedCompounds.length === 1) return expected;
+  }
+  return null;
+}
+
 function parseLeadingNumberEvidence(value) {
   if (typeof value !== 'string') return null;
   const text = value.trim().toLocaleLowerCase('en-US').replace(/[–—−]/gu, '-');
@@ -201,21 +217,18 @@ function checkedSolution(value, challengeText) {
   const dimension = source;
   const asksForce = /(?:force|newtons?)/u.test(dimension);
   const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(dimension);
-  const explicitForceAddition = value.operator === '+' && /(?:total|altogether|combined|sum)/u.test(evidence.operation + evidence.question);
+  const explicitForceAddition = value.operator === '+' &&
+    (/(?:totalforce|combinedforce|sumofforces)/u.test(source) || /(?:total|altogether|combined|sum)/u.test(evidence.operation + evidence.question));
   const explicitForceReduction = value.operator === '-' && /(?:lose|loses|lost|losing|reducedby|decreasedby|removed)/u.test(evidence.operation) &&
     /(?:remaining|left|reduced|decreased)/u.test(evidence.question);
   if (asksForce && !hasForceDirection && !explicitForceAddition && !explicitForceReduction) return null;
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return null;
-  // A model must quote a complete compound number (for example, 'thirty two'),
-  // not just its final word ('two'). Otherwise a valid-looking answer can be
-  // off by an order of magnitude while still matching a substring in the puzzle.
-  const isTruncatedCompoundNumber = evidenceText => Object.keys(TENS_NUMBER_WORDS)
-    .some(tens => source.includes(tens + evidenceText) &&
-      Object.hasOwn(SMALL_NUMBER_WORDS, evidenceText));
-  if (isTruncatedCompoundNumber(evidence.operandA) || isTruncatedCompoundNumber(evidence.operandB)) return null;
-  const parsedA = parseLeadingNumberEvidence(rawEvidence.operandA);
-  const parsedB = parseLeadingNumberEvidence(rawEvidence.operandB);
-  if (parsedA === null || parsedB === null || Math.abs(parsedA - operandA) > 1e-9 || Math.abs(parsedB - operandB) > 1e-9) return null;
+  // If the model quotes only the final word of a compound number, recover the
+  // missing tens word only when it is immediately adjacent in the actual puzzle
+  // and the reconstructed value exactly matches the model's numeric operand.
+  const parsedA = parseGroundedOperandEvidence(rawEvidence.operandA, operandA, source);
+  const parsedB = parseGroundedOperandEvidence(rawEvidence.operandB, operandB, source);
+  if (parsedA === null || parsedB === null) return null;
   const unitsA = unitSignature(rawEvidence.operandA);
   const unitsB = unitSignature(rawEvidence.operandB);
   if (unitsA !== unitsB) return null;
