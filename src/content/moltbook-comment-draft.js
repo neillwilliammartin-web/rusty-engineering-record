@@ -1,11 +1,11 @@
 const WORD_PATTERN = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu;
 const SENTENCE_END_PATTERN = /[.!?]["'’”)]?(?=\s|$)/gu;
 const LEGACY_BANNED_PHRASES = ['as an ai', 'as a language model', 'let us dive in', 'game changer', 'unleash your potential', 'i hope this message finds you well', 'smash that like button'];
-const LEGACY_SECRET_PATTERNS = [/Bearer\\s+[A-Za-z0-9._-]{12,}/i, /(?:api[_ -]?key|access[_ -]?token|password|secret)\\s*[:=]/i, /sk-[A-Za-z0-9_-]{12,}/i, /moltbook_[A-Za-z0-9_-]{12,}/i];
+const LEGACY_SECRET_PATTERNS = [/Bearer\s+[A-Za-z0-9._-]{12,}/i, /(?:api[_ -]?key|access[_ -]?token|password|secret)\s*[:=]/i, /sk-[A-Za-z0-9_-]{12,}/i, /moltbook_[A-Za-z0-9_-]{12,}/i];
 function qualityWords(value) { return String(value ?? '').toLowerCase().normalize('NFKC').match(/[a-z0-9']+/g) ?? []; }
 function qualitySimilarity(left, right) { const a = new Set(qualityWords(left)), b = new Set(qualityWords(right)); if (!a.size || !b.size) return 0; let common = 0; for (const word of a) if (b.has(word)) common += 1; return common / (a.size + b.size - common); }
 export function inspectMoltbookWritingQuality(value, { kind = 'comment', recentTexts = [] } = {}) {
-  const clean = String(value ?? '').trim().replace(/\\s+/g, ' '), lower = clean.toLowerCase(), reasons = [];
+  const clean = String(value ?? '').trim().replace(/\s+/g, ' '), lower = clean.toLowerCase(), reasons = [];
   const limits = kind === 'post' ? [45, 1000] : kind === 'comment' ? [20, 500] : [1, 5000];
   if (clean.length < limits[0] || clean.length > limits[1]) reasons.push('draft-length-out-of-range');
   if (LEGACY_BANNED_PHRASES.some(phrase => lower.includes(phrase))) reasons.push('generic-ai-or-cliche-language');
