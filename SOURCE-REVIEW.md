@@ -260,3 +260,18 @@ Important limitation: /self-test confirms department ports are constructed, and 
 Strengthened the real-runtime integration test to assert the actual D1 heartbeat calls the notification inbox adapter exactly once and persists a `notification-inbox-checked` event in its D1 heartbeat report, alongside the existing real `runAutonomousResearchCycle` RSS fixture and D1 research-provenance assertions. This closes a gap where the earlier test only installed a notification stub but did not assert it was invoked.
 
 CI run [48621167973](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48621167973) completed successfully: **695 tests passed, 0 failed**; production and isolated Wrangler dry-runs both passed. This was a source/test-only commit; no Worker was deployed. The current deployed isolated Worker remains v90 and paused. The added assertion proves notification adapter invocation and event persistence with a deterministic stub, not live inbox connectivity or notification reply correctness.
+
+
+### Explicit isolated outbound-network kill switch and containment regression — 2026-12-10 18:51 UTC
+
+Added a second explicit network barrier in the runtime factory. When RUSTY_ISOLATED_NO_NETWORK=true, all outbound HTTP adapters (Moltbook read client, RSS reader, heartbeat platform, community client and verification handler) receive a fetch implementation that rejects before the caller's fetch implementation is reached. The isolated Wrangler config sets this variable to true; production config is regression-tested to omit it. The isolated entrypoint now passes the setting through to the runtime factory and defaults it to true even if the variable is absent. Its existing blocked-fetch adapter remains as a second defence.
+
+Added regression coverage for the runtime factory's no-network behavior and an isolated entrypoint /self-test integration test. The latter verifies a real D1-backed runtime can be constructed, the writing test uses only the local AI fixture, public submit is rejected, the notification and research departments are wired, and zero outbound fetch attempts occur. It explicitly asserts no heartbeat is executed by the self-test route.
+
+GitHub Actions run [48621153735](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48621153735) completed successfully on the current source branch:
+- **695 tests passed, 0 failed, 0 skipped**.
+- Production Wrangler dry-run passed.
+- Isolated Wrangler dry-run passed and confirms RUSTY_ISOLATED_NO_NETWORK=true, RUSTY_PUBLIC_ACTIONS_ENABLED=false, the clean D1 binding, TEST_KV and zero-UUID test identity.
+- No production deployment occurred.
+
+The isolated Worker v90 is already deployed with the network-disable config variable and remains bound to the clean D1, zero-UUID identity and public-actions=false. Its existing isolated entrypoint also has a blocked fetch adapter. The latest pass-through refinement is source/CI-tested and is queued for isolated-only redeployment; keep the D1 paused until that deploy is verified. Live Rusty and live D1 remain untouched.
