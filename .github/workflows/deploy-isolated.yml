@@ -3,6 +3,13 @@ name: Rusty isolated validation and deploy
 on:
   workflow_dispatch:
     inputs:
+      source_branch:
+        description: "Reviewed isolated source branch to validate and deploy"
+        required: true
+        type: choice
+        options:
+          - rusty-source-integrated-20261210
+        default: rusty-source-integrated-20261210
       confirmation:
         description: "Type DEPLOY-ISOLATED to deploy only the isolated Rusty Worker"
         required: true
@@ -17,11 +24,13 @@ concurrency:
 
 jobs:
   validate-and-deploy:
-    if: ${{ github.ref == 'refs/heads/rusty-source-integrated-20261210' && inputs.confirmation == 'DEPLOY-ISOLATED' }}
+    if: ${{ github.ref == 'refs/heads/main' && inputs.source_branch == 'rusty-source-integrated-20261210' && inputs.confirmation == 'DEPLOY-ISOLATED' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Check out the reviewed source branch
+      - name: Check out the explicitly selected reviewed source branch
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_branch }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
