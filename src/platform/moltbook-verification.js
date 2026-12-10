@@ -132,7 +132,9 @@ function hasArithmeticSeparator(rawSource, phraseEnd, followingOffset) {
   const rawNext = offsets[phraseEnd + followingOffset];
   if (!Number.isInteger(rawEnd) || !Number.isInteger(rawNext)) return false;
   const separator = String(rawSource).slice(rawEnd + 1, rawNext);
-  return /[+*/=×÷]/u.test(separator) || (/-/u.test(separator) && /\s/u.test(separator));
+  return /[+*/=×÷]/u.test(separator) ||
+    (/-/u.test(separator) && /\s/u.test(separator)) ||
+    /\b(?:for|times?|multiplied\s*by|plus|minus|divided\s*by)\b/iu.test(separator);
 }
 
 function findFollowingSmallNumber(value, source, rawSource = source) {
