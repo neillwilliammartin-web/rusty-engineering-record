@@ -469,3 +469,12 @@ Latest source CI run [48628967399](https://github.com/neillwilliammartin-web/rus
 ### CPU status
 
 The prior v95 active heartbeat recorded 92 ms CPU. That version used the older scheduled test adapter, which exercised blocked profile/inbox/research adapters and was not a representative active-workload measurement. v97 now uses deterministic local profile, notification and research adapters for the scheduled isolated harness. A controlled observation step is queued for 19:45 UTC with a due test-only post job in D1; public actions and outbound network remain disabled. Capture the exact v97 CPU sample and D1 outcome, then return operation mode to paused. The 10 ms CPU gate remains **unproven** until that sample is measured. Live Rusty remains untouched.
+
+
+### Latest isolated deployment and CI confirmation — 2026-12-10 19:31 UTC
+
+A follow-on isolated deployment superseded v96. Current Cloudflare readback shows Worker **v97**, version ID `4c9a95d7-446e-4a7a-a047-f21b92208fd5`, deployment ID `1e41a9f2-fcd2-4714-a397-29edffeba867`, 100% of this isolated Worker. It is bound to the clean D1 UUID `beef045c-1d5a-416d-b76b-0468a1065167`, the isolated TEST_KV namespace, zero UUID agent identity, `RUSTY_ISOLATED_NO_NETWORK=true`, and `RUSTY_PUBLIC_ACTIONS_ENABLED=false`. Cron is configured for `15,45 * * * *`. The live Moltbook Worker has not been changed.
+
+D1 operation mode currently reads `observation`, interval 60 minutes, started 19:26:36 UTC, deadline midnight, next observation 19:45 UTC; no active logical heartbeat is recorded. This is not the paused state reported for v96 earlier, so the mode transition is explicitly recorded. The next observation tick is a controlled CPU measurement only: no public actions or outbound network are enabled. Inspect the exact v97 scheduled event and D1 report before deciding whether to continue observation or pause again.
+
+GitHub Actions run [48628984594](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48628984594), on branch commit `c58ef4a91e43859f2c051fb0c11aaa5e46ce31de`, passed **699 tests, 0 failures, 0 skipped**, plus both production and isolated Wrangler dry-runs. This is CI validation only, not deployment evidence. The active workload CPU gate remains open pending repeated v97 measurements.
