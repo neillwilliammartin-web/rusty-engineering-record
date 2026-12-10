@@ -666,8 +666,8 @@ test('first-run launch time survives heartbeats and a runtime restart so a misse
   assert.equal(h.platform.writes[0].kind, 'post');
   assert.equal(aiCalls.length, 1);
   const postPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
-  assert.match(postPrompt, /\"taskContext\":null/u);
-  assert.match(postPrompt, /\"sharedCreativeContext\"/u);
+  assert.match(postPrompt, /"taskContext":null/u);
+  assert.match(postPrompt, /"sharedCreativeContext"/u);
   assert.match(postPrompt, /writingFeedbackRules/u);
   assert.equal((await restartedRuntime.repository.getAiUsageReport(clock.now())).measured, 23);
   const finalMode = await restartedRuntime.repository.getOperationModeState();
