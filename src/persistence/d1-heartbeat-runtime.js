@@ -426,10 +426,13 @@ export function createD1HeartbeatRuntime({
             : result.job.state === 'held' ? 'public-action-held' : 'public-action-attempted',
           description: confirmed
             ? `Rusty sent ${article} ${actionName} and confirmed it was visible on Moltbook.`
-            : `Rusty attempted a ${actionName}, but the result was not positively confirmed.`,
+            : Number(result.publicWrites ?? 0) > 0
+              ? `Rusty attempted a ${actionName}, but the result was not positively confirmed.`
+              : 'Rusty held this action because public actions are disabled in the isolated environment.',
           details: {
             workerRunId: runId, actionId: result.job.id, jobId: result.job.id,
-            actionKind: result.job.kind, attempted: true, confirmed,
+            actionKind: result.job.kind,
+            attempted: Number(result.publicWrites ?? 0) > 0 || confirmed, confirmed,
             resolution: result.resolution?.state ?? 'unknown',
             ...(Number.isInteger(result.platformRejectionStatus)
               ? { platformRejectionStatus: result.platformRejectionStatus } : {}),
@@ -448,8 +451,7 @@ export function createD1HeartbeatRuntime({
       let reportStatus = 'in-progress';
       const publicActionUnconfirmed = result.publicWrites > 0 && result.resolution?.state !== 'visible';
       if (result.status === 'failed') reportStatus = 'failed';
-      else if (result.status === 'held' || publicActionUnconfirmed ||
-        (result.job?.state === 'held' && result.publicWrites > 0)) reportStatus = 'held';
+      else if (result.status === 'held' || publicActionUnconfirmed || result.job?.state === 'held') reportStatus = 'completed-with-holds';
       else if (result.status === 'partial') reportStatus = 'paused';
       else if (['deferred', 'safe-work-pending'].includes(result.status)) {
         reportStatus = 'completed-with-holds';
