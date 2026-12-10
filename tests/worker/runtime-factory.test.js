@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { createRustyWorkerRuntime } from '../../src/worker/runtime-factory.js';
+import { buildNotificationQualityFeedbackRules, createRustyWorkerRuntime } from '../../src/worker/runtime-factory.js';
 import { createMoltbookCommentDraftAdapter } from '../../src/content/moltbook-performance-guidance.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createDailyPostSlots } from '../../src/domain/post-slots.js';
@@ -43,6 +43,18 @@ function env(overrides = {}) {
     ...overrides
   };
 }
+
+test('notification quality feedback maps safe diagnostic codes into repair instructions', () => {
+  assert.deepEqual(buildNotificationQualityFeedbackRules([
+    'generic-ai-or-cliche-language', 'possible-secret-or-credential',
+    'repeated-opening', 'unknown-quality-code', 'generic-ai-or-cliche-language'
+  ]), [
+    'Remove generic AI or cliché wording and use a specific original observation.',
+    'Remove any possible secret or credential completely; never reproduce it.',
+    'Choose a different opening from the recent drafts.'
+  ]);
+  assert.deepEqual(buildNotificationQualityFeedbackRules(null), []);
+});
 
 test('runtime builder requires a D1 binding before doing anything', () => {
   assert.throws(() => createRustyWorkerRuntime({}), /D1 binding DB is required/);
