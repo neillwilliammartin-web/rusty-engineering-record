@@ -396,7 +396,7 @@ test('00:45 live total-force challenge accepts explicit total wording in the que
   const challenge = 'A] lO b-S tEr^^ lOoObqstErrr C|lAw- fOrCe^ iS {tW/eN tY} tHrEe- nOoOtOnS + fIvE] nOoOtOnS, wH-aT/ iS <tOtAl> fOrCe? um';
   const solution = {
     operandA: 23, operator: '+', operandB: 5, confidence: 0.99,
-    aE: 'tW/eN tY} tHrEe- nOoOtOnS',
+    aE: 'twenty three nootons',
     bE: 'fIvE] nOoOtOnS',
     opE: '+',
     qE: 'wH-aT/ iS <tOtAl> fOrCe?'
