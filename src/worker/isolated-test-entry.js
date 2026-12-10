@@ -244,13 +244,16 @@ export default {
         const now = new Date();
         const scheduledSlot = new Date(now);
         const minute = now.getUTCMinutes();
-        if (minute >= 45) {
-          scheduledSlot.setUTCMinutes(45, 0, 0);
-        } else if (minute >= 15) {
+        // Use the next official slot, not the last completed slot. This makes
+        // each on-demand replay execute one fresh heartbeat instead of merely
+        // proving that an already-completed slot is idempotently skipped.
+        if (minute < 15) {
           scheduledSlot.setUTCMinutes(15, 0, 0);
-        } else {
-          scheduledSlot.setUTCHours(scheduledSlot.getUTCHours() - 1);
+        } else if (minute < 45) {
           scheduledSlot.setUTCMinutes(45, 0, 0);
+        } else {
+          scheduledSlot.setUTCHours(scheduledSlot.getUTCHours() + 1);
+          scheduledSlot.setUTCMinutes(15, 0, 0);
         }
         const scheduledTime = scheduledSlot.getTime();
         // Replay the latest due :15/:45 slot using the same deterministic slot clock.
