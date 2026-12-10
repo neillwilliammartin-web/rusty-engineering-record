@@ -66,7 +66,7 @@ function compactWritingBrief(value, kind) {
     kind,
     voice: briefStrings(source.voice, 3, 100),
     themes: briefStrings(source.themes, 4, 40),
-    rules: briefStrings(source.rules, 10, 120),
+    rules: briefStrings(source.rules, 5, 95),
     instruction: briefText(source.instruction, 280)
   };
 
