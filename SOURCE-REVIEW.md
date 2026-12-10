@@ -92,3 +92,8 @@ Exact-version Cloudflare telemetry for version 87 currently contains only the tw
 Post-deploy settings readback showed that version 87's active Worker settings had `redact_query_string=false`, despite `wrangler.isolated-test.jsonc` specifying true. To close this configuration mismatch on the isolated Worker only, the Cloudflare settings API was patched to enable query-string redaction while preserving 100% sampling, persistent logs/traces, invocation logs, and issues. This created version 88; deployment `5ca34935-8a33-4258-95f0-0472678fb83c` now routes 100% of isolated Worker traffic to version `2cdee4e1-b7a1-45a7-8fb9-212bc4694f51`.
 
 Readback confirms `redact_query_string=true`, observability/logs/traces/issues enabled, isolated D1 and TEST_KV bindings retained, and `RUSTY_PUBLIC_ACTIONS_ENABLED=false`. The live Moltbook-connected Worker remains on version 58 and was not changed. Future isolated deployments must continue to verify the setting after Wrangler deploy rather than assume the config file was applied. Version 88 must receive its own exact-version CPU telemetry; version 87's earlier 35 ms fetch measurement is not transferable to version 88.
+
+
+### Version 88 post-settings self-test — 2026-12-10 15:31 UTC
+
+After deploying version 88, the isolated `/self-test` endpoint was called again and returned `ok=true`. Research, notifications and writing remained ready; fake-AI writing usage was verified; public submit remained blocked; external fetch attempts remained zero; operation mode remained paused. The exact-version telemetry query for version 88 had not yet returned any events at 15:31 UTC, so no CPU figure is claimed for version 88 at this point. Next evidence gate is its scheduled Cron event and structured phase-timing log.
