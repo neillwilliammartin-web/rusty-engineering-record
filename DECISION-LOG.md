@@ -187,3 +187,23 @@ All sampled invocations had outcome `ok`, but one sample for each Worker exceede
 **Status**
 
 CPU compliance is an open release blocker. See CURRENT-STATUS.md for query IDs, raw readings and the caveat that broad historical aggregates were not version-filtered.
+
+
+---
+
+## Decision 008 — Investigate isolated CPU outlier before promotion (2026-12-10)
+
+**Evidence**
+
+The isolated version 86 Cron invocation at 11:15:08 UTC recorded 19 ms CPU and about 1.53 seconds wall time. Its trace shows seven D1 spans; each reported SQL execution duration was below 2 ms. The subsequent 11:45 UTC invocation on the same version recorded 6 ms CPU. The four current-version samples are 8, 7, 19 and 6 ms. Live version 58 has four samples of 10, 10, 10 and 11 ms.
+
+**Decision**
+
+1. Keep the CPU release gate open for both Workers.
+2. Do not assume the 19 ms outlier is caused by D1; the measured SQL execution time does not explain it.
+3. Inspect scheduler/runtime steps and gather further version-filtered traces to identify the CPU-heavy path.
+4. Preserve the live Worker and public-action settings while collecting evidence; no production change is authorised by this investigation.
+
+**Status**
+
+Open. The 19 ms invocation is explained at the trace level but its CPU cause is not yet isolated.
