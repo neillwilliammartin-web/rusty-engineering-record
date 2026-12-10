@@ -183,6 +183,7 @@ export function createRustyWorkerRuntime(env, {
     ideaCards,
     researchSettings,
     researchSources,
+    maxJobs: 100,
     liveStartedAt: env.RUSTY_LIVE_STARTED_AT ?? null
   });
 
