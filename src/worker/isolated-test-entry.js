@@ -80,7 +80,11 @@ export function createIsolatedScheduledWorker({
     const phaseTimings = createRuntime.phaseTimings;
     const started = performance.now();
     try {
-      const runtime = await runtimeFactory(env);
+      const runtime = await runtimeFactory(env, {
+        // Pass the diagnostic clock explicitly: spreading Cloudflare's Env
+        // object is not a reliable way to override its runtime clock.
+        clock: { now: () => env.RUSTY_TEST_NOW ?? new Date().toISOString() }
+      });
       const originalStep = runtime.runScheduledStep.bind(runtime);
       return {
         ...runtime,
