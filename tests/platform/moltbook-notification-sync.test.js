@@ -44,12 +44,13 @@ function makeRepository() {
   };
 }
 
-test('round-robin inbox cursor advances even when a post comment read fails', async () => {
+test('inbox post cursor stays on a failed read and advances only after a successful check', async () => {
   const repository = makeRepository();
   let cursor = null;
   repository.getNotificationScanCursor = async () => cursor;
   repository.setNotificationScanCursor = async postId => { cursor = postId; return true; };
   const visited = [];
+  let firstPostReads = 0;
   const sync = createMoltbookNotificationSynchronizer({
     repository,
     agentName: 'Rusty',
@@ -64,7 +65,7 @@ test('round-robin inbox cursor advances even when a post comment read fails', as
       },
       async getPostComments(postId) {
         visited.push(postId);
-        if (postId === 'post-one') throw Object.assign(new Error('temporary read failure'), { code: 'TEMPORARY_READ' });
+        if (postId === 'post-one' && firstPostReads++ === 0) throw Object.assign(new Error('temporary read failure'), { code: 'TEMPORARY_READ' });
         return { comments: [] };
       }
     },
@@ -72,11 +73,15 @@ test('round-robin inbox cursor advances even when a post comment read fails', as
   });
   const first = await sync.sync();
   assert.equal(first.postsChecked, 0);
-  assert.equal(cursor, 'post-one');
+  assert.equal(first.postScanBlocked, true);
+  assert.equal(cursor, null);
   const second = await sync.sync();
   assert.equal(second.postsChecked, 1);
+  assert.equal(cursor, 'post-one');
+  const third = await sync.sync();
+  assert.equal(third.postsChecked, 1);
   assert.equal(cursor, 'post-two');
-  assert.deepEqual(visited, ['post-one', 'post-two']);
+  assert.deepEqual(visited, ['post-one', 'post-one', 'post-two']);
 });
 
 test('real inbox-shaped data becomes durable notifications and reply jobs with stable IDs', async () => {
