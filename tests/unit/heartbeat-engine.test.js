@@ -1084,6 +1084,36 @@ test('research runs once for a new logical heartbeat after a queued action, usin
   assert.deepEqual(profiles, ['a']);
 });
 
+
+test('research uses live finish time when a scheduled task becomes due during public work', async () => {
+  const start = '2026-12-11T23:45:47.000Z';
+  const finished = '2026-12-11T23:46:27.000Z';
+  const h = createHarness({ now: start, visibleIds: ['research-due-after-submit'] });
+  const submit = h.ports.platform.submit.bind(h.ports.platform);
+  h.ports.platform.submit = async action => {
+    const result = await submit(action);
+    h.clock.set(finished);
+    return result;
+  };
+  const researchRuns = [];
+  h.ports.research = { async runCycle(input) {
+    researchRuns.push({ now: input.now, workProfile: input.workProfile });
+    return { discussionsFound: 0, warnings: [] };
+  } };
+
+  const result = await engine.runHeartbeat({
+    runId: 'research-due-after-public-work',
+    scheduledSlot: '2026-12-11T23:45:00.000Z',
+    workProfile: 'b',
+    leaseMs: 60_000,
+    jobs: [job('research-due-after-submit', 'ordinary-comment', 2, start)],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.status, 'processed');
+  assert.deepEqual(researchRuns, [{ now: finished, workProfile: 'b' }]);
+});
+
 test('a new scheduled wake on an active heartbeat checks inbox and runs the other research profile once', async () => {
   const now = '2026-12-11T03:45:00.000Z';
   const h = createHarness({ now });
