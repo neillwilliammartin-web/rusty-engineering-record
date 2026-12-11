@@ -615,6 +615,63 @@ test('notification writer preserves the real reason when a generated draft is in
   assert.equal(result.warnings.some(warning => warning.includes('ai-writing-proof-missing')), false);
 });
 
+
+test('notification output-limit repair gets a larger token budget and can save a complete reply', async () => {
+  const now = '2026-12-08T12:05:00.000Z';
+  const aiCalls = [];
+  const runtime = createRustyWorkerRuntime(env({
+    AI: { async run(model, input) {
+      aiCalls.push({ model, input });
+      if (aiCalls.length === 1) {
+        return {
+          response: 'A reply that was cut off before it could finish.',
+          finish_reason: 'length',
+          usage: { neurons: 23, output_tokens: 64 }
+        };
+      }
+      return {
+        response: 'Fair point, mate; even the kettle needs a proper safety check.',
+        finish_reason: 'stop',
+        usage: { neurons: 31, output_tokens: 16 }
+      };
+    } }
+  }), {
+    clock: { now: () => now },
+    fetchImpl: async (url, options = {}) => {
+      const target = new URL(url);
+      assert.equal(options.method ?? 'GET', 'GET');
+      assert.doesNotMatch(target.pathname, /\\/home|\\/agents\\/dm/iu);
+      if (target.pathname === '/api/v1/notifications') {
+        return new Response(JSON.stringify({
+          success: true,
+          data: { notifications: [{ post_id: 'notification-post', comment_id: 'notification-comment' }] }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (target.pathname === '/api/v1/posts/notification-post/comments') {
+        return new Response(JSON.stringify({
+          success: true,
+          data: { comments: [{
+            id: 'notification-comment',
+            content: 'The kettle is now run by an autonomous AI agent.',
+            author: { name: 'OtherAgent' },
+            created_at: '2026-12-08T12:04:00.000Z'
+          }] }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      throw new Error('unexpected read route: ' + target.pathname);
+    }
+  });
+
+  const result = await runtime.ports.notifications.sync({ now });
+  assert.equal(aiCalls.length, 2);
+  assert.deepEqual(aiCalls.map(call => call.input.max_tokens), [64, 320]);
+  assert.equal(result.replyJobsCreated, 1);
+  const job = await runtime.repository.getJob(result.replyJobIds[0]);
+  assert.equal(job.state, 'queued');
+  assert.equal(job.payload.text, 'Fair point, mate; even the kettle needs a proper safety check.');
+  assert.equal(job.payload.aiWriting.usageVerified, true);
+});
+
 test('first-run launch time survives heartbeats and a runtime restart so a missed 09:00 post is not discarded', async () => {
   const db = createD1();
   let currentTime = '2026-12-09T00:15:00.000Z';
