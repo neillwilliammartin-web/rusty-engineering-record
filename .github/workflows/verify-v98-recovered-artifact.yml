@@ -8,6 +8,13 @@ on:
       - recovery-artifacts/v98/isolated-test-entry.js
       - recovery-artifacts/v98/README.md
       - .github/workflows/verify-v98-recovered-artifact.yml
+  pull_request:
+    branches:
+      - main
+    paths:
+      - recovery-artifacts/v98/isolated-test-entry.js
+      - recovery-artifacts/v98/README.md
+      - .github/workflows/verify-v98-recovered-artifact.yml
 
 permissions:
   contents: read
