@@ -2,3 +2,5 @@ Release authorization marker for the reviewed 2026-12-11 Rusty notification-star
 Inbox-per-wake production correction reviewed: every scheduled wake now records one inbox check, including when an original post is due. Same-wake continuation steps reuse the saved result.
 
 Alternating heartbeat release reviewed: profile A and profile B divide optional research while inbox checks and discussion discovery remain on every scheduled wake. The one permitted scheduled-post technical retry has a larger output budget; editorial rewrite and retry limits remain unchanged.
+
+Notification inbox pagination release reviewed: fetch one bounded API page per wake, persist its continuation cursor, finish the current page's post scan before advancing, recover unread comment counts from /home activity, and cap notification draft attempts at five per wake. Record page progress, recovered-comment counts and draft-cap status in the existing inbox event. Full offline suite and isolated deployment checks passed; no production D1 migration is required.
