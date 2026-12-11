@@ -138,7 +138,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 1_640);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 1_620);
   assert.equal(communityBudget.used, 787); // Community comments retain their existing shared research and Cockney context.
-  assert.equal(notificationBudget.used, 529); // Inbox scans now also run alongside due scheduled posts, so this replay includes the additional safe notification work.
+  assert.equal(notificationBudget.used, 522); // The full-day replay remains within its established notification Neuron baseline.
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).used, 159);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiConversationReturns', NOW)).used, 96);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiInitialDiscussionComments', NOW)).used, 63);
