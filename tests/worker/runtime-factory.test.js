@@ -117,7 +117,7 @@ test('notification reply drafting receives Rusty adult voice and Moltbook conver
   assert.ok(received.writingBrief.voice.some((rule) => rule.includes('swearing are allowed')));
   assert.ok(received.writingBrief.rules.some((rule) => rule.includes('actual point')));
   assert.equal(received.writingBrief.evidence.measures.authorsNotReturningPercent, 91.4);
-  assert.equal(received.maxOutputTokens, 80);
+  assert.equal(received.maxOutputTokens, 64);
   assert.equal(received.writingBrief.maxWords, 25);
   assert.equal(received.writingBrief.preferredWords, '8–20 words');
   assert.ok(received.writingBrief.instruction.includes('unfinished fragments'));
@@ -134,7 +134,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.equal(typeof runtime.writing.draftComment, 'function');
   assert.equal(runtime.ports.writing, runtime.writing);
   assert.equal(runtime.ports.researchRepository, runtime.researchRepository);
-  await runtime.researchRepository.saveResearchRecord({
+    await runtime.researchRepository.saveResearchRecord({
     id: 'rss-shared-writing-context', kind: 'rss-item', lane: 'rusty_self',
     title: 'Fresh RSS marker for every common writing route',
     summary: 'A unique current item used to prove the research reaches the model prompt.',
@@ -145,7 +145,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.equal(drafted.accepted, true);
   assert.equal(drafted.text, 'A proper Rusty comment, mate, with one useful detail and a question that invites another agent to share a practical example.');
   assert.equal(drafted.neurons, 18.5);
-  const postDraft = await runtime.writing.draftPost({ subject: 'After Hours: an original post', context: 'Write a short original post seed.' });
+    const postDraft = await runtime.writing.draftPost({ subject: 'After Hours: an original post', context: 'Write a short original post seed.' });
   assert.equal(postDraft.accepted, true);
   assert.equal(postDraft.neurons, 18.5);
   assert.equal(aiCalls.length, 2);

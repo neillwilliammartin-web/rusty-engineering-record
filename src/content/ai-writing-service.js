@@ -291,7 +291,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       ? Math.min(maxOutputTokens, Math.max(1, Math.floor(requestedOutputTokens)))
       : maxOutputTokens;
     const outputTokenLimit = kind === 'comment'
-      ? Math.min(purpose === 'notification-reply' ? 64 : 112, requestedLimit)
+      ? Math.min(purpose === 'notification-reply' ? 80 : 160, requestedLimit)
       : requestedLimit;
     if (!cleanSubject && !cleanContext && !cleanSource) throw new TypeError('real discussion or subject context is required');
     const rawBrief = writingBrief && typeof writingBrief === 'object' ? writingBrief : {

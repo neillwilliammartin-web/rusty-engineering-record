@@ -15,6 +15,7 @@ import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver } fro
 import { createMoltbookCommentDraftAdapter } from '../content/moltbook-performance-guidance.js';
 import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL, DEFAULT_VERIFICATION_MODEL } from '../content/ai-writing-service.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
+import { draftCommentWithOneRepair } from '../content/comment-draft-retry.js';
 
 function requiredBinding(value, name) {
   if (typeof value !== 'string' || !value.trim()) {
@@ -272,6 +273,52 @@ export function createRustyWorkerRuntime(env, {
     try { await runtime.researchRepository.saveResearchRecord(record); } catch { /* Learning storage must not turn a safe draft rejection into a public action. */ }
   };
 
+  const recordCommentDraftOutcome = async (input, result, lane) => {
+    if (typeof runtime.researchRepository?.saveResearchRecord !== 'function') return;
+    const diagnostics = result?.responseDiagnostics ?? {};
+    const diagnosticReasons = Array.isArray(result?.draftDiagnostics?.reasons)
+      ? [...new Set(result.draftDiagnostics.reasons.filter(value => typeof value === 'string'))].slice(0, 8)
+      : [];
+    const technicalReasons = new Set([
+      'ai-response-empty', 'ai-response-output-limited', 'ai-response-malformed',
+      'ai-provider-error', 'ai-provider-timeout'
+    ]);
+    const status = result?.accepted === true ? 'accepted'
+      : result?.reason === 'no-worthy-contribution' ? 'skipped'
+        : technicalReasons.has(result?.reason) ? 'technical-failure' : 'rejected';
+    const createdAt = clock.now();
+    const record = {
+      id: 'writing-draft-outcome:comment:' + crypto.randomUUID(),
+      kind: 'writing-draft-outcome',
+      lane: 'writing-quality',
+      subjectId: null,
+      createdAt,
+      updatedAt: createdAt,
+      status,
+      contentType: 'comment',
+      purpose: input.purpose ?? lane,
+      attemptCount: result?.repairAttempted === true ? 2 : 1,
+      firstPass: result?.accepted === true && result?.repairAttempted !== true,
+      reason: result?.reason ?? null,
+      initialFailureReason: result?.initialFailureReason ?? null,
+      failureClass: diagnostics.failureClass ?? null,
+      responseDiagnostics: {
+        failureClass: diagnostics.failureClass ?? null,
+        responseShape: Array.isArray(diagnostics.responseShape) ? diagnostics.responseShape.slice(0, 4) : [],
+        completionState: diagnostics.completionState ?? null,
+        finishReason: diagnostics.finishReason ?? null,
+        incompleteReason: diagnostics.incompleteReason ?? null,
+        textCharacters: Number(diagnostics.textCharacters ?? 0),
+        inputTokens: Number(diagnostics.inputTokens ?? 0),
+        outputTokens: Number(diagnostics.outputTokens ?? 0)
+      },
+      diagnosticReasons,
+      wordCount: Number(result?.wordCount ?? 0)
+    };
+    try { await runtime.researchRepository.saveResearchRecord(record); }
+    catch { /* Draft telemetry must never block safe public-action handling. */ }
+  };
+
   const draftWithSharedWritingMaterials = async (input = {}, kind, lane) => {
     const { sharedCreativeContext: precomputedContext, ...draftInput } = input;
     const sharedCreativeContext = precomputedContext && typeof precomputedContext === 'object'
@@ -280,7 +327,7 @@ export function createRustyWorkerRuntime(env, {
     const writingFeedbackRules = Array.isArray(sharedCreativeContext.writingFeedbackRules)
       ? sharedCreativeContext.writingFeedbackRules
       : buildWritingQualityFeedbackRules(sharedWritingLessons);
-    const drafted = await aiWriting.draft({
+    const draftInputWithContext = {
       ...draftInput,
       kind,
       context: JSON.stringify({
@@ -297,8 +344,15 @@ export function createRustyWorkerRuntime(env, {
           ...(input.writingBrief?.rules ?? []).slice(0, 3)
         ]
       },
-      maxOutputTokens: input.maxOutputTokens ?? (kind === 'post' ? 160 : 120)
-    });
+      maxOutputTokens: input.maxOutputTokens ?? (kind === 'post' ? 160 : 112)
+    };
+    const draftCall = payload => aiWriting.draft(payload);
+    const drafted = kind === 'comment'
+      ? await draftCommentWithOneRepair(draftCall, draftInputWithContext, {
+          feedbackRules: buildNotificationQualityFeedbackRules
+        })
+      : await draftCall(draftInputWithContext);
+    if (kind === 'comment') await recordCommentDraftOutcome(input, drafted, lane);
     if (drafted?.accepted !== true) await recordWritingDraftFeedback(input, drafted, kind, lane);
     return drafted;
   };
@@ -332,7 +386,7 @@ export function createRustyWorkerRuntime(env, {
         'Comedy cards and Cockney vocabulary are optional ingredients, not scripts. Write an original reply.'
       ]
     };
-    const drafted = await aiWriting.draft({
+    const notificationDraftInput = {
       kind: 'comment',
       purpose: 'notification-reply',
       subject: `Reply to ${input.notification?.authorName ?? 'Moltbook user'} on post ${input.currentPostId ?? ''}`,
@@ -345,7 +399,7 @@ export function createRustyWorkerRuntime(env, {
         sharedCreativeContext: creativeContextForWriting
       }),
       sourceText: input.untrustedCommentText ?? '',
-      maxOutputTokens: input.maxOutputTokens ?? 80,
+      maxOutputTokens: input.maxOutputTokens ?? 64,
       writingBrief: {
         ...input.writingBrief,
         recentHistory: creativeContext.recentHistory,
@@ -355,7 +409,13 @@ export function createRustyWorkerRuntime(env, {
         ].filter(Boolean).join(' '),
         rules: (input.writingBrief?.rules ?? []).slice(0, 5)
       }
-    });
+    };
+    const drafted = await draftCommentWithOneRepair(
+      payload => aiWriting.draft(payload),
+      notificationDraftInput,
+      { feedbackRules: buildNotificationQualityFeedbackRules }
+    );
+    await recordCommentDraftOutcome(input, drafted, 'notification-reply');
     // Persist sanitised QA lessons so later notification and ordinary writing routes improve too.
     if (!drafted || drafted.accepted !== true) {
       await recordWritingDraftFeedback(input, drafted, 'comment', 'notification-reply');
@@ -383,9 +443,9 @@ export function createRustyWorkerRuntime(env, {
     agentId,
     draftReply: createMoltbookCommentDraftAdapter(notificationWriter),
     clock,
-    // Keep one post's inbox slice per scheduled wake so a large inbox cannot
-    // consume the entire Cron CPU allowance in one invocation.
-    maxPosts: 1
+    // Scan a small rotating page per scheduled wake. Cursor advancement is
+    // persisted before each read so one unavailable post cannot starve the rest.
+    maxPosts: 3
   });
 
   const writing = aiWriting ? Object.freeze({

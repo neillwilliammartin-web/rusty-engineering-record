@@ -31,8 +31,10 @@ function isTerminalStep(result) {
   if (result?.ran !== true) return true;
   const reportStatus = result?.heartbeatReport?.status;
   const stepStatus = result?.heartbeatStatus ?? result?.status;
-  return ['completed', 'completed-with-holds', 'held', 'allowance-exhausted', 'failed', 'paused'].includes(reportStatus) ||
-    ['completed', 'safe-work-pending', 'completed-with-holds', 'allowance-exhausted', 'failed', 'paused-after-error', 'stay-off'].includes(stepStatus);
+  // A safe hold is a step result, not a reason to abandon the logical heartbeat.
+  // Keep the bounded Cron batch moving so independent jobs get another chance.
+  return ['completed', 'held', 'allowance-exhausted', 'failed', 'paused'].includes(reportStatus) ||
+    ['completed', 'allowance-exhausted', 'failed', 'paused-after-error', 'stay-off'].includes(stepStatus);
 }
 
 export function createScheduledHandler({

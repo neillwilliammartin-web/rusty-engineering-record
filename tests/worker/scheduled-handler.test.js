@@ -127,26 +127,34 @@ test('the scheduled handler rejects unsafe batch settings', () => {
 });
 
 
-test('the scheduled handler stops after a safe-work-pending heartbeat is closed with holds', async () => {
+test('the scheduled handler continues after a safe hold so independent work gets another bounded step', async () => {
   let calls = 0;
   const handler = createScheduledHandler({
     createRuntime: async () => ({
       async runScheduledStep() {
         calls += 1;
-        return {
-          ran: true,
-          status: 'safe-work-pending',
-          heartbeatStatus: 'completed-with-holds',
-          heartbeatReport: { status: 'completed-with-holds' }
-        };
+        return calls === 1
+          ? {
+              ran: true,
+              status: 'safe-work-pending',
+              heartbeatStatus: 'completed-with-holds',
+              heartbeatReport: { status: 'completed-with-holds' }
+            }
+          : {
+              ran: true,
+              status: 'completed',
+              heartbeatStatus: 'completed',
+              heartbeatReport: { status: 'completed' }
+            };
       }
     }),
     logger: null,
     maxStepsPerCron: 4,
     sleep: async () => {}
   });
-  await handler(tick(), {});
-  assert.equal(calls, 1);
+  const result = await handler(tick(), {});
+  assert.equal(calls, 2);
+  assert.equal(result.stepBatch.stepCount, 2);
 });
 
 test('a safe preflight can skip runtime creation while the operation mode is off', async () => {

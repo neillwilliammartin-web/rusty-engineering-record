@@ -38,6 +38,41 @@ function makeRepository() {
   };
 }
 
+test('round-robin inbox cursor advances even when a post comment read fails', async () => {
+  const repository = makeRepository();
+  let cursor = null;
+  repository.getNotificationScanCursor = async () => cursor;
+  repository.setNotificationScanCursor = async postId => { cursor = postId; return true; };
+  const visited = [];
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-11T04:15:00.000Z' },
+    maxPosts: 1,
+    readClient: {
+      async getNotifications() {
+        return { notifications: [
+          { post_id: 'post-one', comment_id: 'comment-one' },
+          { post_id: 'post-two', comment_id: 'comment-two' }
+        ] };
+      },
+      async getPostComments(postId) {
+        visited.push(postId);
+        if (postId === 'post-one') throw Object.assign(new Error('temporary read failure'), { code: 'TEMPORARY_READ' });
+        return { comments: [] };
+      }
+    },
+    async draftReply() { throw new Error('no comment should be drafted'); }
+  });
+  const first = await sync.sync();
+  assert.equal(first.postsChecked, 0);
+  assert.equal(cursor, 'post-one');
+  const second = await sync.sync();
+  assert.equal(second.postsChecked, 1);
+  assert.equal(cursor, 'post-two');
+  assert.deepEqual(visited, ['post-one', 'post-two']);
+});
+
 test('real inbox-shaped data becomes durable notifications and reply jobs with stable IDs', async () => {
   const repository = makeRepository();
   let draftCount = 0;

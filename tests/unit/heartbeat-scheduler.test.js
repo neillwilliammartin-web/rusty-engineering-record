@@ -487,7 +487,7 @@ test('notification inbox availability is saved across Cron triggers of one logic
 });
 
 
-test('safe-work-pending closes the logical heartbeat and preserves unfinished work for the next wake', async () => {
+test('safe-work-pending keeps the logical heartbeat open so another bounded step can run', async () => {
   const store = repository();
   const result = await runScheduledHeartbeatStep({
     repository: store,
@@ -496,6 +496,7 @@ test('safe-work-pending closes the logical heartbeat and preserves unfinished wo
     runStep: async () => ({
       status: 'safe-work-pending',
       reason: 'notification-reply-needs-a-safe-draft',
+      researchProfileCompleted: 'a',
       heartbeatReport: {
         status: 'completed-with-holds',
         finishedAt: '2026-12-09T17:15:08.000Z'
@@ -504,9 +505,9 @@ test('safe-work-pending closes the logical heartbeat and preserves unfinished wo
   });
 
   assert.equal(result.ran, true);
-  assert.equal(store.state.activeLogicalHeartbeat, null);
-  assert.equal(store.state.lastLogicalHeartbeat.status, 'completed-with-holds');
-  assert.equal(store.state.lastLogicalHeartbeat.reason, 'notification-reply-needs-a-safe-draft');
+  assert.equal(store.state.activeLogicalHeartbeat.id, 'rusty-normal-20261209171500000');
+  assert.equal(store.state.lastLogicalHeartbeat, null);
+  assert.deepEqual(store.state.activeLogicalHeartbeat.completedResearchProfiles, ['a']);
 });
 
 test('a continuing heartbeat completes the A and B research profiles once on separate scheduled wakes', async () => {
