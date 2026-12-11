@@ -122,3 +122,24 @@ test('idea prompt pool builds only the requested number of cards for a writing r
   });
   assert.deepEqual(context.ideaPromptPool.map(item => item.id), ['idea-0', 'idea-1']);
 });
+
+
+test('only independently approved, secret-free Gold and Silver examples enter writing context', () => {
+  const context = buildInspirationContext({
+    now: '2026-12-11T03:00:00.000Z',
+    research: [
+      { id: 'gold', kind: 'writing-quality-example', status: 'approved', tier: 'gold',
+        text: 'A sharp approved Gold example.', scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2 } },
+      { id: 'silver', kind: 'writing-quality-example', status: 'approved', tier: 'silver',
+        text: 'A useful approved Silver example.', scores: { originality: 1, specificity: 1, personality: 1, readerValue: 1 } },
+      { id: 'rejected', kind: 'writing-quality-example', status: 'rejected', tier: 'gold',
+        text: 'This must never enter the prompt.' },
+      { id: 'secret', kind: 'writing-quality-example', status: 'approved', tier: 'gold',
+        text: 'Leaked moltbook_verify_abcdefghijklmnop must be filtered.' }
+    ]
+  });
+  assert.deepEqual(context.successfulExamples.map(item => item.tier), ['gold', 'silver']);
+  assert.equal(context.successfulExamples.length, 2);
+  assert.ok(context.successfulExamples.every(item => item.instruction.includes('never copy')));
+  assert.doesNotMatch(JSON.stringify(context.successfulExamples), /Leaked|verify_abcdefghijklmnop|rejected/iu);
+});

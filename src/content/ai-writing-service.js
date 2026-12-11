@@ -58,38 +58,86 @@ function safeResponseLabel(value) {
 function summarizeAiResponse(result, text) {
   const usage = result?.usage ?? result?.result?.usage ?? {};
   const outputItems = Array.isArray(result?.output) ? result.output : [];
-  const refusal = Boolean(result?.refusal || result?.choices?.[0]?.message?.refusal ||
+  const choice = result?.choices?.[0];
+  const message = choice?.message;
+  const contentParts = Array.isArray(message?.content) ? message.content : [];
+  const refusal = Boolean(result?.refusal || message?.refusal ||
     outputItems.some(item => Array.isArray(item?.content) &&
       item.content.some(part => part?.type === 'refusal')));
   const finishReason = safeResponseLabel(
     result?.finish_reason ?? result?.stop_reason ?? result?.stopReason ??
-    result?.choices?.[0]?.finish_reason ?? result?.result?.finish_reason
+    choice?.finish_reason ?? result?.result?.finish_reason
   );
   const incompleteReason = safeResponseLabel(
     result?.incomplete_details?.reason ?? result?.result?.incomplete_details?.reason
   );
   const status = safeResponseLabel(result?.status ?? result?.result?.status);
-  const outputTokensRaw = usage.output_tokens ?? usage.completion_tokens ??
-    result?.result?.usage?.output_tokens;
-  const outputTokens = outputTokensRaw !== null && outputTokensRaw !== undefined &&
-    Number.isFinite(Number(outputTokensRaw)) ? Number(outputTokensRaw) : null;
-  const completionState = refusal ? 'refused'
-    : incompleteReason || ['length', 'max_tokens', 'max_output_tokens'].includes(finishReason)
-      ? 'incomplete'
-      : typeof text === 'string' && text.length ? 'text-returned' : 'empty';
+  const inputTokensRaw = usage.input_tokens ?? usage.prompt_tokens;
+  const outputTokensRaw = usage.output_tokens ?? usage.completion_tokens;
+  const safeTokens = raw => raw !== null && raw !== undefined && Number.isFinite(Number(raw))
+    ? Number(raw) : null;
+  const hasSupportedShape = typeof result === 'string' ||
+    Boolean(result && typeof result === 'object' &&
+      ['response', 'output', 'output_text', 'choices', 'result'].some(key => key in result));
+  const hasUnsupportedPayload = Boolean(
+    (Array.isArray(result?.output) && result.output.length > 0 && !text) ||
+    (message && message.content !== undefined && !text && contentParts.length > 0) ||
+    (result && typeof result === 'object' && !hasSupportedShape && Object.keys(result).length > 0)
+  );
+  const providerError = ['error', 'failed'].includes(status) || Boolean(result?.error || result?.result?.error);
+  const outputLimited = Boolean(incompleteReason) ||
+    ['length', 'max_tokens', 'max_output_tokens', 'token_limit'].includes(finishReason) ||
+    status === 'incomplete';
+  const failureClass = providerError ? 'provider-error'
+    : refusal ? 'refusal'
+      : outputLimited ? 'output-limit'
+        : text === '[SKIP]' ? 'skip'
+          : typeof text === 'string' && text.length ? 'content-candidate'
+            : hasUnsupportedPayload ? 'malformed-output'
+              : 'empty-output';
+  const completionState = failureClass === 'provider-error' ? 'provider-error'
+    : failureClass === 'refusal' ? 'refused'
+      : failureClass === 'output-limit' ? 'incomplete'
+        : failureClass === 'content-candidate' ? 'text-returned'
+          : failureClass === 'skip' ? 'skip'
+            : failureClass === 'malformed-output' ? 'malformed' : 'empty';
+  const providerCodeRaw = result?.error?.code ?? result?.result?.error?.code;
+  const providerCode = typeof providerCodeRaw === 'string' && /^[a-z0-9_.-]{1,48}$/iu.test(providerCodeRaw)
+    ? providerCodeRaw.toLowerCase() : null;
   return {
     responseShape: typeof result === 'string' ? 'string' :
       result && typeof result === 'object'
         ? ['response', 'output', 'output_text', 'choices', 'result'].filter(key => key in result)
         : 'unknown',
+    failureClass,
     completionState,
+    providerCode,
     finishReason,
     incompleteReason,
     status,
     refusal,
     textReturned: typeof text === 'string' && text.length > 0,
     textCharacters: typeof text === 'string' ? text.length : 0,
-    outputTokens
+    inputTokens: safeTokens(inputTokensRaw),
+    outputTokens: safeTokens(outputTokensRaw)
+  };
+}
+
+function classifyProviderError(error) {
+  const raw = String(error?.code ?? error?.name ?? 'unknown').toLowerCase();
+  const code = /^[a-z0-9_.-]{1,48}$/u.test(raw) ? raw : 'unknown';
+  const timeout = /timeout|timed.?out|abort|deadline|504/u.test(raw);
+  return {
+    reason: timeout ? 'ai-provider-timeout' : 'ai-provider-error',
+    responseDiagnostics: {
+      responseShape: 'none',
+      failureClass: 'provider-error',
+      providerCode: code,
+      textReturned: false,
+      textCharacters: 0,
+      inputTokens: null,
+      outputTokens: null
+    }
   };
 }
 
@@ -158,6 +206,13 @@ function compactWritingBrief(value, kind) {
       summary: briefText(item?.summary, 120),
       source: briefText(item?.source, 60)
     }));
+  }
+  if (Array.isArray(source.successfulExamples)) {
+    compact.successfulExamples = source.successfulExamples.slice(0, 3).map(item => ({
+      tier: item?.tier === 'gold' ? 'gold' : 'silver',
+      text: briefText(item?.text, 220),
+      instruction: 'Study craft only; never copy wording, jokes or distinctive phrasing.'
+    })).filter(item => item.text);
   }
 
   return compact;
@@ -298,13 +353,26 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     } catch (error) {
       // The request may have consumed compute even if the response was lost.
       await repository.settleUsage(reserved.id, callReservationEstimate, { usageSource: 'estimated' });
-      return { accepted: false, reason: 'ai-request-failed', errorCode: error?.code ?? error?.name ?? 'unknown' };
+      const classified = classifyProviderError(error);
+      return { accepted: false, ...classified };
     }
     const measured = positiveNeuronUsage(result);
     const settled = measured === null ? callReservationEstimate : measured;
     await repository.settleUsage(reserved.id, settled, { usageSource: measured === null ? 'estimated' : 'measured' });
     const text = responseText(result);
     const responseDiagnostics = summarizeAiResponse(result, text);
+    if (responseDiagnostics.failureClass === 'provider-error') return {
+      accepted: false, reason: 'ai-provider-error', neurons: settled, responseDiagnostics
+    };
+    if (responseDiagnostics.failureClass === 'refusal') return {
+      accepted: false, reason: 'ai-response-refused', neurons: settled, responseDiagnostics
+    };
+    if (responseDiagnostics.failureClass === 'output-limit') return {
+      accepted: false, reason: 'ai-response-output-limited', neurons: settled, responseDiagnostics
+    };
+    if (responseDiagnostics.failureClass === 'malformed-output') return {
+      accepted: false, reason: 'ai-response-malformed', neurons: settled, responseDiagnostics
+    };
     if (!text || text === '[SKIP]') return {
       accepted: false,
       reason: text === '[SKIP]' ? 'no-worthy-contribution' : 'ai-response-empty',
@@ -320,7 +388,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         reason: purpose === 'notification-reply'
           ? 'notification-reply-incomplete-or-too-long'
           : draftDiagnostics.reasons.includes('too-many-words') ? 'comment-too-long' : 'comment-incomplete-or-unpunctuated',
-        neurons: settled, wordCount, draftDiagnostics };
+        neurons: settled, wordCount, draftDiagnostics, responseDiagnostics };
     }
     const recentTexts = Array.isArray(brief.recentHistory)
       ? brief.recentHistory.map(item => item?.text).filter(value => typeof value === 'string' && value.trim())
@@ -329,25 +397,28 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // Credentials always take precedence over task-specific diagnostics.
     if (qualityDiagnostics.reasons.includes('possible-secret-or-credential')) return {
       accepted: false, reason: 'writing-quality-rejected', neurons: settled,
-      wordCount, draftDiagnostics: { ...qualityDiagnostics, reasons: ['possible-secret-or-credential'] }
+      wordCount, draftDiagnostics: { ...qualityDiagnostics, reasons: ['possible-secret-or-credential'] },
+      responseDiagnostics
     };
     if (kind === 'recommendation') {
       const requiredLabels = ['IDEA', 'WHY IT MAY HELP', 'EVIDENCE', 'RISKS', 'COST', 'NEXT CHECK'];
       const missingLabels = requiredLabels.filter(label => !text.toUpperCase().includes(label));
       if (wordCount < 45 || missingLabels.length) return {
         accepted: false, reason: 'recommendation-incomplete', neurons: settled, wordCount, missingLabels,
-        draftDiagnostics: { ...qualityDiagnostics, reasons: [...qualityDiagnostics.reasons, 'recommendation-incomplete'] }
+        draftDiagnostics: { ...qualityDiagnostics, reasons: [...qualityDiagnostics.reasons, 'recommendation-incomplete'] },
+        responseDiagnostics
       };
     }
     const criticalQualityReasons = qualityDiagnostics.reasons.filter(reason =>
       ['generic-ai-or-cliche-language', 'repeated-opening', 'too-similar-to-recent-material'].includes(reason));
     if (criticalQualityReasons.length) return {
       accepted: false, reason: 'writing-quality-rejected', neurons: settled,
-      wordCount, draftDiagnostics: { ...qualityDiagnostics, reasons: criticalQualityReasons }
+      wordCount, draftDiagnostics: { ...qualityDiagnostics, reasons: criticalQualityReasons },
+      responseDiagnostics
     };
     if (!qualityDiagnostics.valid) return {
       accepted: false, reason: 'writing-quality-rejected', neurons: settled,
-      wordCount, draftDiagnostics: qualityDiagnostics
+      wordCount, draftDiagnostics: qualityDiagnostics, responseDiagnostics
     };
     return { accepted: true, text, neurons: settled, usageVerified: measured !== null, model, responseDiagnostics, aiWriting: createAiWritingProof({ model, neurons: settled, reservationId: reserved.id, usageVerified: measured !== null, purpose }) };
   }

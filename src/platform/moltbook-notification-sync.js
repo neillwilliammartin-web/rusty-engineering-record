@@ -152,7 +152,25 @@ function sanitizeDraftDiagnostics(value) {
     finalWord: typeof value.finalWord === 'string' ? value.finalWord.slice(0, 24) : null,
     reasons: Array.isArray(value.reasons)
       ? value.reasons.filter(reason => typeof reason === 'string').slice(0, 8).map(reason => reason.slice(0, 60))
-      : []
+      : [],
+    ...(value.responseDiagnostics && typeof value.responseDiagnostics === 'object' ? {
+      responseDiagnostics: {
+        failureClass: typeof value.responseDiagnostics.failureClass === 'string' ? value.responseDiagnostics.failureClass.slice(0, 32) : null,
+        completionState: typeof value.responseDiagnostics.completionState === 'string' ? value.responseDiagnostics.completionState.slice(0, 32) : null,
+        refusal: value.responseDiagnostics.refusal === true,
+        textReturned: value.responseDiagnostics.textReturned === true,
+        responseShape: Array.isArray(value.responseDiagnostics.responseShape)
+          ? value.responseDiagnostics.responseShape.slice(0, 5).map(item => String(item).slice(0, 24))
+          : typeof value.responseDiagnostics.responseShape === 'string' ? value.responseDiagnostics.responseShape.slice(0, 24) : null,
+        status: typeof value.responseDiagnostics.status === 'string' ? value.responseDiagnostics.status.slice(0, 32) : null,
+        finishReason: typeof value.responseDiagnostics.finishReason === 'string' ? value.responseDiagnostics.finishReason.slice(0, 48) : null,
+        incompleteReason: typeof value.responseDiagnostics.incompleteReason === 'string' ? value.responseDiagnostics.incompleteReason.slice(0, 48) : null,
+        providerCode: typeof value.responseDiagnostics.providerCode === 'string' ? value.responseDiagnostics.providerCode.slice(0, 48) : null,
+        textCharacters: Number.isFinite(value.responseDiagnostics.textCharacters) ? value.responseDiagnostics.textCharacters : 0,
+        inputTokens: Number.isFinite(value.responseDiagnostics.inputTokens) ? value.responseDiagnostics.inputTokens : null,
+        outputTokens: Number.isFinite(value.responseDiagnostics.outputTokens) ? value.responseDiagnostics.outputTokens : null
+      }
+    } : {})
   };
 }
 
@@ -587,7 +605,12 @@ export function createMoltbookNotificationSynchronizer({
             const held = await saveRejectedDraftMarker({
               repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
               notification, author, commentText: content.trim(), receivedAt, checkedAt,
-              failureKind: 'transient', failureReason: error?.code ?? error?.name ?? 'unknown',
+              failureKind: 'transient', failureReason: 'ai-provider-error',
+              failureDiagnostics: { responseDiagnostics: {
+                failureClass: 'provider-error',
+                providerCode: /^[a-z0-9_.-]{1,48}$/iu.test(String(error?.code ?? error?.name ?? 'unknown'))
+                  ? String(error?.code ?? error?.name ?? 'unknown').toLowerCase() : 'unknown'
+              } },
               attemptAlreadyReserved: true
             });
             summary.warnings.push(`Reply draft failed for notification ${notificationId}: ${error?.code ?? error?.name ?? 'unknown'}`);
@@ -609,19 +632,22 @@ export function createMoltbookNotificationSynchronizer({
               'writing-quality-rejected'
             ].includes(draftFailureReason);
             const attemptsUsed = Number(rejectedDraftRetry?.payload?.draftAttemptCount ?? 1);
-            const transientFailure = [
-              'ai-request-failed',
-              'ai-response-empty',
-              'neuron-budget-reservation-denied',
-              'ai-writing-proof-missing',
-              'notification-ai-writer-unavailable'
-            ].includes(draftFailureReason) ||
+            const technicalFailure = [
+              'ai-request-failed', 'ai-provider-error', 'ai-provider-timeout',
+              'ai-response-empty', 'ai-response-refused', 'ai-response-malformed',
+              'ai-response-output-limited', 'neuron-budget-reservation-denied',
+              'ai-writing-proof-missing', 'notification-ai-writer-unavailable'
+            ].includes(draftFailureReason);
+            const transientFailure = technicalFailure ||
               (formatFailure && attemptsUsed < MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY);
             const held = await saveRejectedDraftMarker({
               repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
               notification, author, commentText: content.trim(), receivedAt, checkedAt,
               failureKind: transientFailure ? 'transient' : 'content', failureReason: draftFailureReason,
-              failureDiagnostics: draft && typeof draft === 'object' ? draft.draftDiagnostics ?? null : null,
+              failureDiagnostics: draft && typeof draft === 'object' ? {
+                ...(draft.draftDiagnostics ?? {}),
+                responseDiagnostics: draft.responseDiagnostics ?? null
+              } : null,
               attemptAlreadyReserved: true
             });
             summary.warnings.push('A reply draft was rejected (' + draftFailureReason + ') and recorded.');

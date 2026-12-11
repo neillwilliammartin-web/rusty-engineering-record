@@ -8,27 +8,16 @@ import { reserveIdeaForPost } from '../content/idea-service.js';
 import { selectPostDraft, createAiPostDraft } from '../content/post-writer.js';
 import { buildInspirationContext, createCreativeUseRecord } from '../content/inspiration-context.js';
 import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
+import { WRITING_LESSON_GUIDANCE } from '../content/writing-quality-spec.js';
 import { executeCommunityActionJob } from './community-action-executor.js';
 import { MAX_COMMENT_ACTIONS_PER_HEARTBEAT, canAttemptCommentAction, commentActionsUsed, recordCommentActionAttempt } from '../domain/comment-heartbeat-limit.js';
 
 const WRITE_GAP_MS = 21_000;
 const POST_COOLDOWN_MS = 30 * 60_000;
 const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation']);
-const POST_DRAFT_QA_GUIDANCE = Object.freeze({
-  'post is too short': 'The post was below the 80-character minimum. Write a complete 80–500-character post.',
-  'post is too long': 'The post exceeded 500 characters. Tighten it to 80–500 characters without losing the point.',
-  'post ending is incomplete or unpunctuated': 'Finish the final sentence and end with proper punctuation.',
-  'post contains an unfinished quotation': 'Close every quotation mark; do not leave an open quote.',
-  'post ends with an unfinished phrase': 'Do not end with an ellipsis, dash, comma, semicolon or dangling phrase.',
-  'post contains an unsupported factual framing': 'Remove unsupported claims or clearly frame the point as satire or opinion.',
-  'draft-length-out-of-range': 'Write a complete 80–500-character post.',
-  'generic-ai-or-cliche-language': 'Remove generic AI or cliché wording and replace it with a specific original observation in Rusty’s natural voice.',
-  'possible-secret-or-credential': 'Remove any possible secret or credential completely; never reproduce it.',
-  'repeated-opening': 'Choose a different opening from recent posts.',
-  'too-similar-to-recent-material': 'Use a genuinely fresh point, structure and wording.'
-});
+export const POST_DRAFT_QA_GUIDANCE = WRITING_LESSON_GUIDANCE;
 
-function postDraftQaInstruction(feedback) {
+export function postDraftQaInstruction(feedback) {
   const errors = Array.isArray(feedback?.errors)
     ? [...new Set(feedback.errors.filter(error => Object.hasOwn(POST_DRAFT_QA_GUIDANCE, error)))]
     : [];
@@ -49,7 +38,7 @@ async function persistPostDraftRecord(ports, record) {
   }
 }
 
-async function persistPostDraftLearning(ports, { job, now, errors, attemptCount, reason, responseDiagnostics }) {
+async function persistPostDraftLearning(ports, { job, now, errors, attemptCount, reason, responseDiagnostics, editorialReview }) {
   const diagnosticReasons = [...new Set((Array.isArray(errors) ? errors : [])
     .filter(error => Object.hasOwn(POST_DRAFT_QA_GUIDANCE, error)))].slice(0, 8);
   if (!diagnosticReasons.length) return false;
@@ -67,6 +56,15 @@ async function persistPostDraftLearning(ports, { job, now, errors, attemptCount,
     attemptCount,
     firstPass: attemptCount === 1,
     diagnosticReasons,
+    ...(editorialReview && typeof editorialReview === 'object' ? {
+      editorialReview: {
+        scores: editorialReview.scores ?? null,
+        total: Number.isFinite(editorialReview.total) ? editorialReview.total : null,
+        tier: editorialReview.tier ?? 'rejected',
+        failedCategories: Array.isArray(editorialReview.failedCategories)
+          ? editorialReview.failedCategories.slice(0, 4) : []
+      }
+    } : {}),
     ...(responseDiagnostics && typeof responseDiagnostics === 'object' ? {
       responseDiagnostics: {
         completionState: responseDiagnostics.completionState ?? null,
@@ -609,6 +607,7 @@ export async function runHeartbeat(input, ports) {
           topicKey: item.topicKey, structureKey: item.structureKey, openingKey: item.openingKey,
           text: String(item.text ?? '').slice(0, 120)
         })),
+        successfulExamples: (inspirationContext.successfulExamples ?? []).slice(0, 3),
         rules: inspirationContext.rules.slice(0, 5).map(rule => String(rule).slice(0, 110))
       };
       const writingBrief = {
@@ -617,6 +616,7 @@ export async function runHeartbeat(input, ports) {
         evidence: moltbookWritingPlaybook.evidence,
         themes: moltbookWritingPlaybook.themes,
         rules: moltbookWritingPlaybook.postRules,
+        successfulExamples: inspirationContext.successfulExamples ?? [],
         instruction: 'Write a 180–320-character original Rusty post from the idea (80–500 hard limit). Make one clear point and sharp payoff in 1–2 complete sentences. End with a full stop; no unfinished thought or open quote. Invent no facts. Proofread punctuation and completeness.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
@@ -626,7 +626,7 @@ export async function runHeartbeat(input, ports) {
           purpose: 'scheduled-post',
           jobId: job.id,
           attemptCount: Number(job.payload?.postDraftAttemptCount ?? 0) + 1,
-          maxOutputTokens: 240,
+          maxOutputTokens: Number(job.payload?.postDraftTechnicalRetryCount ?? 0) > 0 ? 400 : 240,
           subject: `${postSlotName}: create an original Moltbook post`,
           context: JSON.stringify(compactCreativeContext),
           sourceText: JSON.stringify({
@@ -640,11 +640,52 @@ export async function runHeartbeat(input, ports) {
           }),
           writingBrief
         });
-      } catch {
-        generated = { accepted: false, reason: 'ai-request-failed' };
+      } catch (error) {
+        const providerCode = /^[a-z0-9_.-]{1,48}$/iu.test(String(error?.code ?? error?.name ?? 'unknown'))
+          ? String(error?.code ?? error?.name ?? 'unknown').toLowerCase() : 'unknown';
+        generated = {
+          accepted: false,
+          reason: /timeout|timed.?out|abort|deadline|504/iu.test(providerCode)
+            ? 'ai-provider-timeout' : 'ai-provider-error',
+          responseDiagnostics: {
+            responseShape: 'none', failureClass: 'provider-error',
+            completionState: 'provider-error', providerCode,
+            textReturned: false, textCharacters: 0,
+            inputTokens: null, outputTokens: null
+          }
+        };
       }
       if (generated?.accepted !== true) {
         const reason = generated?.reason ?? 'ai-post-draft-not-accepted';
+        const responseDiagnostics = generated?.responseDiagnostics && typeof generated.responseDiagnostics === 'object'
+          ? generated.responseDiagnostics : null;
+        if (responseDiagnostics && responseDiagnostics.failureClass !== 'content-candidate') {
+          await persistPostDraftRecord(ports, {
+            id: 'writing-draft-outcome:post:' + job.id + ':' + crypto.randomUUID(),
+            kind: 'writing-draft-outcome',
+            lane: 'writing-quality',
+            subjectId: job.id,
+            createdAt: now,
+            status: 'technical-failure',
+            reason,
+            failureClass: responseDiagnostics.failureClass ?? 'unknown',
+            responseDiagnostics: {
+              failureClass: responseDiagnostics.failureClass ?? 'unknown',
+              completionState: responseDiagnostics.completionState ?? null,
+              refusal: responseDiagnostics.refusal === true,
+              textReturned: responseDiagnostics.textReturned === true,
+              responseShape: responseDiagnostics.responseShape ?? null,
+              status: responseDiagnostics.status ?? null,
+              finishReason: responseDiagnostics.finishReason ?? null,
+              incompleteReason: responseDiagnostics.incompleteReason ?? null,
+              providerCode: responseDiagnostics.providerCode ?? null,
+              textCharacters: Number.isFinite(responseDiagnostics.textCharacters) ? responseDiagnostics.textCharacters : 0,
+              inputTokens: Number.isFinite(responseDiagnostics.inputTokens) ? responseDiagnostics.inputTokens : null,
+              outputTokens: Number.isFinite(responseDiagnostics.outputTokens) ? responseDiagnostics.outputTokens : null
+            },
+            attemptCount: Number(job.payload?.postDraftTechnicalRetryCount ?? 0) + 1
+          });
+        }
         const qualityErrors = Array.isArray(generated?.draftDiagnostics?.reasons)
           ? [...new Set(generated.draftDiagnostics.reasons.filter(error => Object.hasOwn(POST_DRAFT_QA_GUIDANCE, error)))]
           : [];
@@ -660,16 +701,23 @@ export async function runHeartbeat(input, ports) {
             job: deferred, reason: deferred.reason, nextAttemptAt, validationErrors: qualityErrors
           });
         }
-        const emptyResponseRetries = Number(job.payload?.postDraftEmptyResponseRetryCount ?? 0);
-        const retryEmptyOnce = reason === 'ai-response-empty' && emptyResponseRetries < 1;
-        const nextAttemptAt = ['neuron-budget-reservation-denied', 'exhausted'].includes(reason)
+        const technicalRetryCount = Number(job.payload?.postDraftTechnicalRetryCount ?? 0);
+        const retryableTechnicalFailure = [
+          'ai-provider-error', 'ai-provider-timeout', 'ai-response-empty',
+          'ai-response-malformed', 'ai-response-output-limited'
+        ].includes(reason);
+        const retryTechnicalOnce = retryableTechnicalFailure && technicalRetryCount < 1;
+        const budgetDeferral = ['neuron-budget-reservation-denied', 'exhausted'].includes(reason);
+        const nextAttemptAt = budgetDeferral
           ? new Date(Math.floor(Date.parse(now) / 86_400_000) * 86_400_000 + 86_400_000).toISOString()
-          : reason === 'ai-request-failed' || retryEmptyOnce
-            ? new Date(Date.parse(now) + 30 * 60_000).toISOString() : null;
+          : retryTechnicalOnce ? new Date(Date.parse(now) + 30 * 60_000).toISOString() : null;
         const updated = nextAttemptAt
           ? recreateJob(job, {
               state: 'deferred', reason: `ai-post-${reason}`, nextAttemptAt,
-              payload: { ...job.payload, ...(retryEmptyOnce ? { postDraftEmptyResponseRetryCount: emptyResponseRetries + 1 } : {}) }
+              payload: {
+                ...job.payload,
+                ...(retryTechnicalOnce ? { postDraftTechnicalRetryCount: technicalRetryCount + 1 } : {})
+              }
             })
           : transitionJob(job, 'held', { reason: `ai-post-${reason}` });
         await replaceAndSave(input, ports, job, updated);
@@ -692,7 +740,8 @@ export async function runHeartbeat(input, ports) {
         if (validationErrors.length) {
           await persistPostDraftLearning(ports, {
             job, now, errors: validationErrors, attemptCount: attempts + 1,
-            reason: draft.reason, responseDiagnostics: draft.responseDiagnostics
+            reason: draft.reason, responseDiagnostics: draft.responseDiagnostics,
+            editorialReview: draft.editorialReview
           });
         }
         if (draft.reason === 'ai-post-draft-failed-validation' && validationErrors.length && attempts < 1) {
@@ -729,6 +778,22 @@ export async function runHeartbeat(input, ports) {
     }
     const savedDraft = await ports.ideaRepository.savePostDraft(draft);
     const completedDraftAttempts = Number(job.payload?.postDraftAttemptCount ?? 0) + 1;
+    if (draft.editorialReview?.passed === true && ['gold', 'silver'].includes(draft.editorialReview.tier)) {
+      await persistPostDraftRecord(ports, {
+        id: 'writing-quality-example:post:' + savedDraft.draftId,
+        kind: 'writing-quality-example',
+        lane: 'writing-quality',
+        subjectId: job.id,
+        createdAt: now,
+        status: 'approved',
+        contentType: 'post',
+        tier: draft.editorialReview.tier,
+        scores: draft.editorialReview.scores,
+        total: draft.editorialReview.total,
+        text: savedDraft.text.slice(0, 500),
+        usageInstruction: 'Study craft only; never copy wording, jokes or distinctive phrasing.'
+      });
+    }
     await persistPostDraftRecord(ports, {
       id: 'writing-draft-outcome:post:' + job.id + ':' + savedDraft.draftId,
       kind: 'writing-draft-outcome',
@@ -746,6 +811,8 @@ export async function runHeartbeat(input, ports) {
     const {
       postDraftAttemptCount: _postDraftAttemptCount,
       postDraftQaFeedback: _postDraftQaFeedback,
+      postDraftTechnicalRetryCount: _postDraftTechnicalRetryCount,
+      postDraftEmptyResponseRetryCount: _postDraftEmptyResponseRetryCount,
       ...cleanJobPayload
     } = job.payload ?? {};
     const preparedPayload = structuredClone({

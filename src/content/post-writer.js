@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { scoreMoltbookEditorialDraft } from './writing-quality-spec.js';
 
 const OPENINGS = Object.freeze([
   () => 'Right, can we have a word about this idea?',
@@ -258,6 +259,25 @@ export function createAiPostDraft(card, baseDraft, generatedText, {
     structure: structureKey,
     structureKey,
     creativeRepetitionScore,
+    ...(responseDiagnostics && typeof responseDiagnostics === 'object' ? {
+      responseDiagnostics: {
+        failureClass: responseDiagnostics.failureClass ?? null,
+        completionState: responseDiagnostics.completionState ?? null,
+        responseShape: responseDiagnostics.responseShape ?? null,
+        finishReason: responseDiagnostics.finishReason ?? null,
+        incompleteReason: responseDiagnostics.incompleteReason ?? null,
+        status: responseDiagnostics.status ?? null,
+        refusal: responseDiagnostics.refusal === true,
+        textCharacters: Number.isFinite(responseDiagnostics.textCharacters) ? responseDiagnostics.textCharacters : 0,
+        inputTokens: Number.isFinite(responseDiagnostics.inputTokens) ? responseDiagnostics.inputTokens : null,
+        outputTokens: Number.isFinite(responseDiagnostics.outputTokens) ? responseDiagnostics.outputTokens : null
+      }
+    } : {}),
+    editorialReview: scoreMoltbookEditorialDraft(text, {
+      recentTexts: history.slice(-40).map(entry => entry?.text).filter(value => typeof value === 'string'),
+      premise: card.premise,
+      seed: card.seed
+    }),
     mechanismKey: 'ai-original',
     status: 'ready',
     aiGenerated: true,
@@ -265,10 +285,16 @@ export function createAiPostDraft(card, baseDraft, generatedText, {
     creativeResearchIds: [...new Set(researchIds)]
   });
   const validation = validatePostDraft(draft, { maximumCharacters });
-  return validation.valid ? draft : {
+  const editorialErrors = draft.editorialReview.passed ? [] : [
+    ...draft.editorialReview.failedCategories.map(category => `editorial-${category.replace(/[A-Z]/gu, letter => '-' + letter.toLowerCase())}-below-minimum`),
+    ...(draft.editorialReview.total < 4 ? ['editorial-score-below-threshold'] : [])
+  ];
+  const errors = [...validation.errors, ...editorialErrors];
+  return validation.valid && draft.editorialReview.passed ? draft : {
     status: 'held',
     reason: 'ai-post-draft-failed-validation',
-    errors: validation.errors,
+    errors,
+    editorialReview: draft.editorialReview,
     ...(responseDiagnostics && typeof responseDiagnostics === 'object'
       ? { responseDiagnostics } : {})
   };

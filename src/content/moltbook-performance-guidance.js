@@ -1,4 +1,5 @@
 import { inspectMoltbookNotificationReplyDraft } from './moltbook-comment-draft.js';
+import { WRITING_LESSON_GUIDANCE } from './writing-quality-spec.js';
 
 /** Evidence-led writing guidance from the Moltbook conversation study. */
 export const moltbookConversationEvidence = Object.freeze({
@@ -80,21 +81,7 @@ export function getMoltbookWritingGuidance(kind = 'post') {
   throw new TypeError('writing guidance kind must be post or comment');
 }
 
-const DRAFT_FEEDBACK_LABELS = Object.freeze({
-  'generic-ai-or-cliche-language': 'Remove generic AI or cliché wording and replace it with a specific original observation in Rusty’s natural voice.',
-  'possible-secret-or-credential': 'Remove any possible secret or credential completely; never reproduce it.',
-  'repeated-opening': 'Choose a different opening from recent drafts.',
-  'too-similar-to-recent-material': 'Use a genuinely new point, structure and wording.',
-  'draft-length-out-of-range': 'Keep this draft within the correct task length limits.',
-  'too-few-words': 'The previous reply was too short; write at least four complete words.',
-  'too-many-words': 'The previous reply exceeded the word limit; keep it concise.',
-  'line-break': 'The previous reply contained a line break; write one clean paragraph.',
-  'missing-terminal-punctuation': 'The previous reply did not end with punctuation; finish with terminal punctuation.',
-  'trailing-ellipsis': 'Finish the thought instead of ending with an ellipsis.',
-  'dangling-punctuation': 'Complete the final phrase rather than leaving dangling punctuation.',
-  'not-one-sentence': 'The previous reply was not exactly one sentence; write one complete sentence.',
-  'incomplete-final-word': 'Complete the final thought; do not end with a connecting word.'
-});
+const DRAFT_FEEDBACK_LABELS = WRITING_LESSON_GUIDANCE;
 
 function describePreviousDraftFeedback(value) {
   if (!value || typeof value !== 'object') return '';
