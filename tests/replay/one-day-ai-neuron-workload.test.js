@@ -135,7 +135,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   const notificationBudget = laneUsage.aiNotificationReplies;
   assert.equal(communityBudget.dailyLimit, 1_500);
   assert.equal(notificationBudget.dailyLimit, 2_205);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 1_640);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 1_670);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 1_620);
   assert.equal(communityBudget.used, 787); // Community comments retain their existing shared research and Cockney context.
   assert.equal(notificationBudget.used, 522); // The full-day replay remains within its established notification Neuron baseline.
