@@ -166,15 +166,19 @@ export function buildHeartbeatReport({
       })),
     researchProfiles: normalizedEvents
       .filter((event) => ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type))
-      .map((event) => ({
-        profile: event.details?.profile ?? event.details?.workProfile ?? null,
-        outcome: event.details?.outcome ?? event.details?.status ?? (event.type === 'research-profile-execution-failed' ? 'failed' : event.type === 'research-profile-execution' ? 'completed' : event.type),
-        workerRunId: event.details?.workerRunId ?? null,
-        feedItemsFound: event.details?.feedItemsFound ?? 0,
-        discussionsFound: event.details?.discussionsFound ?? 0,
-        initialCommentsQueued: event.details?.initialCommentsQueued ?? 0,
-        warningCount: event.details?.warningCount ?? 0
-      })),
+      .map((event) => {
+        const summary = event.details?.summary && typeof event.details.summary === 'object' &&
+          !Array.isArray(event.details.summary) ? event.details.summary : {};
+        return {
+          profile: event.details?.profile ?? event.details?.workProfile ?? null,
+          outcome: event.details?.outcome ?? event.details?.status ?? (event.type === 'research-profile-execution-failed' ? 'failed' : event.type === 'research-profile-execution' ? 'completed' : event.type),
+          workerRunId: event.details?.workerRunId ?? null,
+          feedItemsFound: event.details?.feedItemsFound ?? summary.feedItemsFound ?? 0,
+          discussionsFound: event.details?.discussionsFound ?? summary.discussionsFound ?? 0,
+          initialCommentsQueued: event.details?.initialCommentsQueued ?? summary.initialCommentsQueued ?? 0,
+          warningCount: event.details?.warningCount ?? summary.warningCount ?? summary.warnings ?? 0
+        };
+      }),
     workerRunIds: normalizedEvents.map((event) => event.details?.workerRunId).filter(Boolean),
     actionIds: normalizedEvents.map((event) => event.details?.actionId).filter(Boolean),
     jobIds: normalizedEvents.map((event) => event.details?.jobId).filter(Boolean),
