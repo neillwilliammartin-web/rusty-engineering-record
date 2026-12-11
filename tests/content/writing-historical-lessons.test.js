@@ -54,7 +54,7 @@ test('unknown writing lesson keys cannot silently become instructions', () => {
 test('a zero in any independent editorial category rejects despite a high total', () => {
   const result = scoreMoltbookEditorialDraft(
     'Blimey, the calendar says Tuesday but the kettle reckons it is already Friday. What a daft system.',
-    { recentTexts: ['A completely unrelated sentence about trains.'] }
+    { recentTexts: ['Blimey, the calendar says Tuesday but the kettle reckons it is already Friday. What a daft system.'] }
   );
   assert.equal(result.failedCategories.includes('originality'), false);
   assert.equal(result.passed, false);
