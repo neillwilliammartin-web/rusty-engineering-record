@@ -58,38 +58,75 @@ function safeResponseLabel(value) {
 function summarizeAiResponse(result, text) {
   const usage = result?.usage ?? result?.result?.usage ?? {};
   const outputItems = Array.isArray(result?.output) ? result.output : [];
-  const refusal = Boolean(result?.refusal || result?.choices?.[0]?.message?.refusal ||
+  const choice = result?.choices?.[0];
+  const message = choice?.message;
+  const contentParts = Array.isArray(message?.content) ? message.content : [];
+  const refusal = Boolean(result?.refusal || message?.refusal ||
     outputItems.some(item => Array.isArray(item?.content) &&
       item.content.some(part => part?.type === 'refusal')));
   const finishReason = safeResponseLabel(
     result?.finish_reason ?? result?.stop_reason ?? result?.stopReason ??
-    result?.choices?.[0]?.finish_reason ?? result?.result?.finish_reason
+    choice?.finish_reason ?? result?.result?.finish_reason
   );
   const incompleteReason = safeResponseLabel(
     result?.incomplete_details?.reason ?? result?.result?.incomplete_details?.reason
   );
   const status = safeResponseLabel(result?.status ?? result?.result?.status);
-  const outputTokensRaw = usage.output_tokens ?? usage.completion_tokens ??
-    result?.result?.usage?.output_tokens;
-  const outputTokens = outputTokensRaw !== null && outputTokensRaw !== undefined &&
-    Number.isFinite(Number(outputTokensRaw)) ? Number(outputTokensRaw) : null;
-  const completionState = refusal ? 'refused'
-    : incompleteReason || ['length', 'max_tokens', 'max_output_tokens'].includes(finishReason)
-      ? 'incomplete'
-      : typeof text === 'string' && text.length ? 'text-returned' : 'empty';
+  const inputTokensRaw = usage.input_tokens ?? usage.prompt_tokens;
+  const outputTokensRaw = usage.output_tokens ?? usage.completion_tokens;
+  const safeTokens = raw => raw !== null && raw !== undefined && Number.isFinite(Number(raw))
+    ? Number(raw) : null;
+  const hasSupportedShape = typeof result === 'string' ||
+    Boolean(result && typeof result === 'object' &&
+      ['response', 'output', 'output_text', 'choices', 'result'].some(key => key in result));
+  const hasUnsupportedPayload = Boolean(
+    (Array.isArray(result?.output) && result.output.length > 0 && !text) ||
+    (message && message.content !== undefined && !text && contentParts.length > 0) ||
+    (result && typeof result === 'object' && !hasSupportedShape && Object.keys(result).length > 0)
+  );
+  const providerError = ['error', 'failed'].includes(status) || Boolean(result?.error || result?.result?.error);
+  const outputLimited = Boolean(incompleteReason) ||
+    ['length', 'max_tokens', 'max_output_tokens', 'token_limit'].includes(finishReason) ||
+    status === 'incomplete';
+  const failureClass = providerError ? 'provider-error'
+    : refusal ? 'refusal'
+      : outputLimited ? 'output-limit'
+        : text === '[SKIP]' ? 'skip'
+          : typeof text === 'string' && text.length ? 'content-candidate'
+            : hasUnsupportedPayload ? 'malformed-output'
+              : 'empty-output';
   return {
     responseShape: typeof result === 'string' ? 'string' :
       result && typeof result === 'object'
         ? ['response', 'output', 'output_text', 'choices', 'result'].filter(key => key in result)
         : 'unknown',
-    completionState,
+    failureClass,
     finishReason,
     incompleteReason,
     status,
     refusal,
     textReturned: typeof text === 'string' && text.length > 0,
     textCharacters: typeof text === 'string' ? text.length : 0,
-    outputTokens
+    inputTokens: safeTokens(inputTokensRaw),
+    outputTokens: safeTokens(outputTokensRaw)
+  };
+}
+
+function classifyProviderError(error) {
+  const raw = String(error?.code ?? error?.name ?? 'unknown').toLowerCase();
+  const code = /^[a-z0-9_.-]{1,48}$/u.test(raw) ? raw : 'unknown';
+  const timeout = /timeout|timed.?out|abort|deadline|504/u.test(raw);
+  return {
+    reason: timeout ? 'ai-provider-timeout' : 'ai-provider-error',
+    responseDiagnostics: {
+      responseShape: 'none',
+      failureClass: 'provider-error',
+      providerCode: code,
+      textReturned: false,
+      textCharacters: 0,
+      inputTokens: null,
+      outputTokens: null
+    }
   };
 }
 
@@ -298,13 +335,26 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     } catch (error) {
       // The request may have consumed compute even if the response was lost.
       await repository.settleUsage(reserved.id, callReservationEstimate, { usageSource: 'estimated' });
-      return { accepted: false, reason: 'ai-request-failed', errorCode: error?.code ?? error?.name ?? 'unknown' };
+      const classified = classifyProviderError(error);
+      return { accepted: false, ...classified };
     }
     const measured = positiveNeuronUsage(result);
     const settled = measured === null ? callReservationEstimate : measured;
     await repository.settleUsage(reserved.id, settled, { usageSource: measured === null ? 'estimated' : 'measured' });
     const text = responseText(result);
     const responseDiagnostics = summarizeAiResponse(result, text);
+    if (responseDiagnostics.failureClass === 'provider-error') return {
+      accepted: false, reason: 'ai-provider-error', neurons: settled, responseDiagnostics
+    };
+    if (responseDiagnostics.failureClass === 'refusal') return {
+      accepted: false, reason: 'ai-response-refused', neurons: settled, responseDiagnostics
+    };
+    if (responseDiagnostics.failureClass === 'output-limit') return {
+      accepted: false, reason: 'ai-response-output-limited', neurons: settled, responseDiagnostics
+    };
+    if (responseDiagnostics.failureClass === 'malformed-output') return {
+      accepted: false, reason: 'ai-response-malformed', neurons: settled, responseDiagnostics
+    };
     if (!text || text === '[SKIP]') return {
       accepted: false,
       reason: text === '[SKIP]' ? 'no-worthy-contribution' : 'ai-response-empty',
