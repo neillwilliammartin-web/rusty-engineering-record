@@ -62,12 +62,12 @@ test('AI writer reserves before inference and settles measured neurons', async (
   const writer = createAccountedAiWritingService({ ai: { async run(model, input) {
     called = true;
     assert.equal(model, '@cf/openai/gpt-oss-120b');
-    assert.equal(input.max_tokens, 112);
+    assert.equal(input.max_tokens, 160);
     assert.ok(input.messages[0].content.includes('Style example'));
     assert.ok(input.messages[0].content.includes('wet biscuit'));
     assert.equal(input.reasoning_effort, 'low');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
-    return { response: 'A cheeky reply always lands.', usage: { neurons: 23.75 } };
+    return { response: 'That queue needs a clock, not another meeting about the clock, mate.', usage: { neurons: 23.75 } };
   } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'comment', subject: 'A thread', context: 'A real argument' });
   assert.equal(called, true);
@@ -91,7 +91,7 @@ test('per-request output token limits are honoured in both reservation and model
     context: 'A short point.', maxOutputTokens: 120
   });
   assert.equal(result.accepted, true);
-  assert.equal(modelInput.max_tokens, 112);
+  assert.equal(modelInput.max_tokens, 120);
   const defaultEstimate = estimateWritingReservation({
     maxInputChars: modelInput.messages.reduce((sum, message) => sum + message.content.length, 0),
     maxOutputTokens: 400

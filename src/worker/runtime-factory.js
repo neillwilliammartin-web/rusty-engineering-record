@@ -298,7 +298,7 @@ export function createRustyWorkerRuntime(env, {
           ...(input.writingBrief?.rules ?? []).slice(0, 3)
         ]
       },
-      maxOutputTokens: input.maxOutputTokens ?? (kind === 'post' ? 160 : 120)
+      maxOutputTokens: input.maxOutputTokens ?? (kind === 'post' ? 160 : 112)
     };
     const draftCall = payload => aiWriting.draft(payload);
     const drafted = kind === 'comment'
@@ -352,7 +352,7 @@ export function createRustyWorkerRuntime(env, {
         sharedCreativeContext: creativeContextForWriting
       }),
       sourceText: input.untrustedCommentText ?? '',
-      maxOutputTokens: input.maxOutputTokens ?? 80,
+      maxOutputTokens: input.maxOutputTokens ?? 64,
       writingBrief: {
         ...input.writingBrief,
         recentHistory: creativeContext.recentHistory,
@@ -395,9 +395,9 @@ export function createRustyWorkerRuntime(env, {
     agentId,
     draftReply: createMoltbookCommentDraftAdapter(notificationWriter),
     clock,
-    // Keep one post's inbox slice per scheduled wake so a large inbox cannot
-    // consume the entire Cron CPU allowance in one invocation.
-    maxPosts: 1
+    // Scan a small rotating page per scheduled wake. Cursor advancement is
+    // persisted before each read so one unavailable post cannot starve the rest.
+    maxPosts: 3
   });
 
   const writing = aiWriting ? Object.freeze({
