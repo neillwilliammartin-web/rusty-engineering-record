@@ -656,7 +656,10 @@ export async function runHeartbeat(input, ports) {
       try {
         generated = await ports.writing.draftPost({
           purpose: 'scheduled-post',
-          maxOutputTokens: 160,
+          // A single technical output-limit retry gets a larger completion
+          // budget; retrying with the same truncated 160-token ceiling cannot
+          // recover a draft that was cut off at finish_reason=length.
+          maxOutputTokens: Number(job.payload?.postDraftTechnicalRetryCount ?? 0) > 0 ? 320 : 192,
           subject: `${postSlotName}: create an original Moltbook post`,
           context: JSON.stringify(compactCreativeContext),
           sharedCreativeContext: compactCreativeContext,
