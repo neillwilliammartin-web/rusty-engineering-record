@@ -159,7 +159,22 @@ async function parkDailyLimitedPosts(input, ports, now, nowMs) {
   }
 }
 
+async function runResearchCycleOnce(input, ports, now) {
+  if (input.isContinuation === true || input.researchCycleRan === true ||
+      input.researchCycleAllowed !== true || typeof ports.research?.runCycle !== 'function') return;
+  const slotMinute = Number.isFinite(Date.parse(input.scheduledSlot ?? ''))
+    ? new Date(input.scheduledSlot).getUTCMinutes() : null;
+  const workProfile = slotMinute === 15 ? 'a' : slotMinute === 45 ? 'b' : 'all';
+  try {
+    input.researchSummary = await ports.research.runCycle({ now, workProfile });
+  } catch (error) {
+    input.researchSummary = { warnings: ['research-cycle:' + error.message] };
+  }
+  input.researchCycleRan = true;
+}
+
 async function finish(input, ports, now, status, details = {}) {
+  await runResearchCycleOnce(input, ports, now);
   const completionStatus = status === 'partial' ? 'partial'
     : status === 'failed' ? 'failed' : 'completed';
   if (typeof ports.storage.completeHeartbeat === 'function') {
@@ -228,6 +243,7 @@ export async function runHeartbeat(input, ports) {
     input.heartbeatState.activeRun = { runId: input.runId, startedAt: now, leaseExpiresAt: lease.leaseExpiresAt };
     input.heartbeatState.recoveryAlarm = lease.leaseExpiresAt;
   }
+  input.researchCycleAllowed = true;
 
   const canReuseProfileCheck = input.isContinuation === true &&
     input.profileCheckSummary && typeof input.profileCheckSummary.available === 'boolean';
@@ -396,16 +412,7 @@ export async function runHeartbeat(input, ports) {
     // Continue through the independent research lane before reporting the hold.
     // Inbox trouble only holds notification replies. It must never stop the
     // independent post, comment, RSS or discussion-discovery lanes.
-    if (typeof ports.research?.runCycle === 'function' && input.isContinuation !== true) {
-      try {
-        const slotMinute = Number.isFinite(Date.parse(input.scheduledSlot ?? ''))
-          ? new Date(input.scheduledSlot).getUTCMinutes() : null;
-        const workProfile = slotMinute === 15 ? 'a' : slotMinute === 45 ? 'b' : 'all';
-        input.researchSummary = await ports.research.runCycle({ now, workProfile });
-      } catch (error) {
-        input.researchSummary = { warnings: ['research-cycle:' + error.message] };
-      }
-    }
+    await runResearchCycleOnce(input, ports, now);
     // Research can create new discussion/follow/recommendation jobs. Reload
     // only when its summary confirms that it actually queued work.
     const researchJobsCreated = (input.researchSummary?.initialCommentsQueued ?? 0) +
