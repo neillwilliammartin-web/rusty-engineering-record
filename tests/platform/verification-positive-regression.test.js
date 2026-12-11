@@ -89,3 +89,58 @@ test('ambiguous force total is quarantined and never submitted', async () => {
   assert.equal(result.status, 'quarantined');
   assert.equal(submissions, 0);
 });
+
+
+test('a missing model operator is recovered only from one explicit source operation cue', async () => {
+  let calls = 0;
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-grounded-operator-regression',
+    clock: () => Date.parse('2026-12-08T08:00:00.000Z'),
+    solveChallenge: async (_text, { pass }) => {
+      calls += 1;
+      return {
+        operandA: 23, operandB: 5, operator: null, confidence: 1,
+        aE: 'twenty three metres per second',
+        bE: 'five metres per second',
+        opE: 'gains',
+        qE: 'what is the new velocity',
+        pass
+      };
+    },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true, content_type: 'post', content_id: 'synthetic-inferred-operator' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_inferred_operator',
+    challenge_text: 'A lobster swims at twenty three metres per second, then gains five metres per second. What is the new velocity?',
+    expires_at: '2026-12-09T08:00:00.000Z'
+  } } });
+  assert.equal(calls, 2);
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '28.00');
+});
+
+test('a missing model operator is not inferred when source operation cues conflict', async () => {
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-conflicting-operator-regression',
+    clock: () => Date.parse('2026-12-08T08:00:00.000Z'),
+    solveChallenge: async () => ({
+      operandA: 23, operandB: 5, operator: null, confidence: 1,
+      aE: 'twenty three metres', bE: 'five metres',
+      opE: 'gains', qE: 'what remains'
+    }),
+    fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_conflicting_operator',
+    challenge_text: 'A runner gains five metres but then loses two metres. What remains?',
+    expires_at: '2026-12-09T08:00:00.000Z'
+  } } });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(submissions, 0);
+});
