@@ -446,6 +446,7 @@ export function createRustyWorkerRuntime(env, {
     // Process a bounded number of posts and AI drafts per wake; page and post
     // cursors preserve the remainder for later scheduled wakes.
     maxPosts: 5,
+    maxCommentsPerPost: 50,
     maxDraftsPerSync: 5
   });
 
