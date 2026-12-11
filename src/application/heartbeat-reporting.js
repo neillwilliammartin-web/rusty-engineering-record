@@ -79,6 +79,7 @@ export function buildHeartbeatReport({
     notificationsAcknowledged: countEvents(normalizedEvents, (event) => event.type === 'notification-acknowledged'),
     researchItemsSaved: countEvents(normalizedEvents, (event) => event.type === 'research-item-saved'),
     researchWarnings: countEvents(normalizedEvents, (event) => event.type === 'research-warning'),
+    researchProfilesAttempted: countEvents(normalizedEvents, (event) => ['research-profile-completed', 'research-profile-failed'].includes(event.type)),
     researchProfilesCompleted: countEvents(normalizedEvents, (event) => event.type === 'research-profile-completed'),
     researchProfilesFailed: countEvents(normalizedEvents, (event) => event.type === 'research-profile-failed'),
     heldItems: countEvents(normalizedEvents, (event) => event.type === 'public-action-held' || event.type === 'work-item-held'),
@@ -98,7 +99,7 @@ export function buildHeartbeatReport({
     researchProfiles: normalizedEvents
       .filter((event) => ['research-profile-completed', 'research-profile-failed'].includes(event.type))
       .map((event) => ({
-        profile: event.details?.workProfile ?? null,
+        profile: event.details?.profile ?? event.details?.workProfile ?? null,
         outcome: event.details?.outcome ?? event.type,
         workerRunId: event.details?.workerRunId ?? null,
         feedItemsFound: event.details?.feedItemsFound ?? 0,

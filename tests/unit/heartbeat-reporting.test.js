@@ -66,3 +66,32 @@ test('event identity is mandatory so retries can be safely recorded once', () =>
     id: 'e-1', heartbeatId: 'hb-1', at: 'bad', type: 'started'
   }), /valid date/);
 });
+
+
+test('heartbeat report reads the profile field emitted by the research runner', () => {
+  const events = [
+    createHeartbeatEvent({
+      id: 'profile-a-actual', heartbeatId: 'hb-actual-profiles',
+      at: '2026-12-11T18:15:10.000Z', type: 'research-profile-completed',
+      description: 'Research Profile A completed.',
+      details: { profile: 'a', status: 'completed', completed: true, feedItemsFound: 0, discussionsFound: 0 }
+    }),
+    createHeartbeatEvent({
+      id: 'profile-b-actual', heartbeatId: 'hb-actual-profiles',
+      at: '2026-12-11T18:45:10.000Z', type: 'research-profile-failed',
+      description: 'Research Profile B failed.',
+      details: { profile: 'b', status: 'failed', completed: false, feedItemsFound: 2, warningCount: 1 }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-actual-profiles',
+    startedAt: '2026-12-11T18:15:00.000Z',
+    updatedAt: '2026-12-11T18:45:20.000Z',
+    status: 'completed-with-holds', events
+  });
+  assert.equal(report.counts.researchProfilesAttempted, 2);
+  assert.equal(report.counts.researchProfilesCompleted, 1);
+  assert.equal(report.counts.researchProfilesFailed, 1);
+  assert.deepEqual(report.proof.researchProfiles.map(item => item.profile), ['a', 'b']);
+  assert.deepEqual(report.proof.researchProfiles.map(item => item.outcome), ['completed', 'research-profile-failed']);
+});

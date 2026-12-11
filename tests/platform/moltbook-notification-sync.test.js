@@ -1173,3 +1173,64 @@ test('a held notification retry that becomes due during inbox reads is eligible 
   assert.equal(repository.jobs.get(jobId).state, 'queued');
   assert.equal(repository.jobs.get(jobId).payload.text, 'That is a fair question, mate; the evidence is what matters here.');
 });
+
+
+test('round-robin inbox checks other posts while one post has more comment pages', async () => {
+  const repository = makeRepository();
+  repository.listOpenJobs = async () => [];
+  const visited = [];
+  const comment = (id, author) => ({
+    id, content: 'A worthwhile point to discuss.',
+    author: { name: author }, created_at: '2026-12-11T18:00:00.000Z'
+  });
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', maxPosts: 2, maxDraftsPerSync: 5,
+    maxPendingReplyJobs: 10,
+    clock: { now: () => '2026-12-11T18:00:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [
+          { post_id: 'post-one', comment_id: 'comment-one', author: { name: 'AgentOne' } },
+          { post_id: 'post-two', comment_id: 'comment-two', author: { name: 'AgentTwo' } }
+        ], has_more: false };
+      },
+      async getPostComments(postId, options = {}) {
+        visited.push(postId + ':' + (options.cursor ?? 'first'));
+        if (postId === 'post-one' && !options.cursor) {
+          return { comments: [comment('older-one', 'AgentOld')], has_more: true, next_cursor: 'post-one-next' };
+        }
+        if (postId === 'post-one' && options.cursor === 'post-one-next') {
+          return { comments: [comment('comment-one', 'AgentOne')], has_more: false };
+        }
+        if (postId === 'post-two') {
+          return { comments: [comment('comment-two', 'AgentTwo')], has_more: false };
+        }
+        throw new Error('unexpected post/cursor');
+      }
+    },
+    async draftReply() {
+      return {
+        accepted: true, text: 'That is a useful point, mate.',
+        aiWriting: {
+          provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+          neurons: 10, reservationId: 'round-robin-' + visited.length, usageVerified: true
+        }
+      };
+    }
+  });
+
+  const first = await sync.sync({ now: '2026-12-11T18:00:00.000Z' });
+  assert.equal(first.postsChecked, 2);
+  assert.equal(first.commentPagesRemaining, true);
+  assert.deepEqual(visited, ['post-one:first', 'post-two:first']);
+  assert.equal(first.replyJobsCreated, 1);
+  assert.equal(repository.jobs.size, 1);
+
+  const second = await sync.sync({ now: '2026-12-11T18:30:00.000Z' });
+  assert.equal(second.postsChecked, 1);
+  assert.equal(second.commentPagesRemaining, false);
+  assert.deepEqual(visited, ['post-one:first', 'post-two:first', 'post-one:post-one-next']);
+  assert.equal(second.replyJobsCreated, 1);
+  assert.equal(repository.jobs.size, 2);
+  assert.equal(await repository.getNotificationPageCursor(), null);
+});
