@@ -443,9 +443,11 @@ export function createRustyWorkerRuntime(env, {
     agentId,
     draftReply: createMoltbookCommentDraftAdapter(notificationWriter),
     clock,
-    // Scan a small rotating page per scheduled wake. Cursor advancement is
-    // persisted before each read so one unavailable post cannot starve the rest.
-    maxPosts: 3
+    // Scan a bounded rotating page per scheduled wake. Persisted post/page
+    // cursors resume remaining work without repeating confirmed replies.
+    maxPosts: 5,
+    maxCommentsPerPost: 50,
+    maxDraftsPerSync: 5
   });
 
   const writing = aiWriting ? Object.freeze({
