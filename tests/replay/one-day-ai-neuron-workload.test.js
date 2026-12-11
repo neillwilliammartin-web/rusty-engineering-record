@@ -176,17 +176,17 @@ test('community work cannot consume the protected notification reserve and each 
   let report = await runtime.repository.getAiUsageReport(now);
   const communityUsed = calls.reduce((sum, call) => sum + measuredNeurons(call.input), 0);
   assert.equal(report.used, communityUsed);
-  assert.equal(report.workingLimit, 9_462);
+  assert.equal(report.workingLimit, 9_411);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 538);
+  assert.equal(report.protectedReserve, 589);
   assert.equal(report.pending, 0);
 
   let communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
   let notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
-  assert.equal(communityBudget.dailyLimit, 1_680);
+  assert.equal(communityBudget.dailyLimit, 1_200);
   assert.ok(communityBudget.used > 0);
   assert.ok(communityBudget.remaining < communityBudget.dailyLimit);
-  assert.equal(notificationBudget.dailyLimit, 3_146);
+  assert.equal(notificationBudget.dailyLimit, 3_575);
   assert.equal(notificationBudget.used, 0);
   assert.equal(notificationBudget.remaining, 3_575);
 

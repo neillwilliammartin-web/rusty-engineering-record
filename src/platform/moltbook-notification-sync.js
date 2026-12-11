@@ -380,7 +380,7 @@ export function createMoltbookNotificationSynchronizer({
       const homeActivityPostIds = homeActivityRows.map((row) => row.postId);
       const postIds = [...new Set([
         ...publicNotifications.map((item) => item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null),
-        ...pendingNotificationRecords.map((item) => item?.postId ?? null),
+        ...pendingNotificationRecords.filter(item => !item?.replyJobId && !item?.acknowledgedAt).map((item) => item?.postId ?? null),
         ...homeActivityPostIds
       ].filter((id) => typeof id === 'string' && id.trim()).map((id) => id.trim()))];
       const homePriority = new Set(homeActivityPostIds);
@@ -401,7 +401,7 @@ export function createMoltbookNotificationSynchronizer({
       for (const item of pendingNotificationRecords) {
         const post = typeof item?.postId === 'string' ? item.postId.trim() : '';
         const comment = typeof item?.commentId === 'string' ? item.commentId.trim() : '';
-        if (!post || !comment || item.acknowledgedAt) continue;
+        if (!post || !comment || item.acknowledgedAt || item.replyJobId) continue;
         if (!notifiedCommentIdsByPost.has(post)) notifiedCommentIdsByPost.set(post, new Set());
         notifiedCommentIdsByPost.get(post).add(comment);
         if (!pendingNotificationsByPost.has(post)) pendingNotificationsByPost.set(post, []);

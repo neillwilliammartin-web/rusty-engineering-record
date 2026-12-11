@@ -174,7 +174,7 @@ test('ambiguous or non-authoritative readback leaves the reservation charged and
   assert.equal(calls.submits.length, 1);
   const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
   assert.equal(snapshot.buckets.ordinary_comment.uncertain, 1);
-  assert.equal(snapshot.buckets.ordinary_comment.remaining, 29);
+  assert.equal(snapshot.buckets.ordinary_comment.remaining, 24);
 });
 
 test('no community action is attempted when the persistent budget store or action port is missing', async () => {

@@ -1051,6 +1051,10 @@ test('notification drafting is capped per wake and resumes the same page without
   assert.equal(first.replyJobsCreated, 2);
   assert.equal(await repository.getNotificationPageCursor(), null);
   assert.equal(await repository.getNotificationScanCursor(), null);
+  for (const job of repository.jobs.values()) job.state = 'completed';
+  for (const notification of repository.notifications.values()) {
+    if (notification.replyJobId) notification.acknowledgedAt = '2026-12-07T12:06:00.000Z';
+  }
   const second = await sync.sync({ now: '2026-12-07T12:35:00.000Z' });
   assert.equal(second.draftAttempts, 2);
   assert.equal(second.replyJobsCreated, 2);
