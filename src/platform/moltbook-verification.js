@@ -285,7 +285,10 @@ function evidenceOccursInSource(source, evidence) {
     let joined = '';
     for (let size = 1; size <= phraseTokens.length + 2 && start + size <= sourceTokens.length; size += 1) {
       joined += sourceTokens[start + size - 1];
-      if (normalizeEvidence(joined) === phrase) return true;
+      const normalized = normalizeEvidence(joined);
+      if (normalized === phrase) return true;
+      const suffix = normalized.slice(phrase.length);
+      if (normalized.startsWith(phrase) && ['s', 'es', 'ed', 'ing'].includes(suffix)) return true;
       if (joined.length > phrase.length + 4) break;
     }
   }
@@ -656,9 +659,10 @@ function normalizeCueTokens(value) {
     .replace(/cementers?/gu, 'centimetres')
     .replace(/cem(?:e{1,2})nts?/gu, 'centimetres')
     .replace(/seec/gu, 'second');
-  return (String(value ?? '').toLocaleLowerCase('en-US').match(/[a-z0-9]+/gu) ?? [])
+  const tokens = (String(value ?? '').toLocaleLowerCase('en-US').match(/[a-z0-9]+/gu) ?? [])
     .map(normalizeToken)
     .filter(Boolean);
+  return tokens.map(token => token.replace(/^acelerat(e|es|ed|ing)$/u, 'accelerat$1'));
 }
 
 function findOperationCue(pattern, value) {
