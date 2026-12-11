@@ -120,7 +120,7 @@ jobs:
           module = module.removesuffix(crlf + b"--" + crlf)
           module = module.removesuffix(crlf + b"-" + crlf)
           module = module.removesuffix(crlf)
-          print(f"DEBUG boundary={boundary!r} raw_start={raw[:100]!r} raw_end={raw[-150:]!r} part_end={matches[0][-150:]!r} module_end={module[-150:]!r} module_len={len(module)}")
+          print(f"DEBUG boundary={boundary!r} raw_start={raw[:100]!r} raw_end={raw[-150:]!r} part_start={matches[0][:220]!r} module_start={module[:220]!r} part_end={matches[0][-150:]!r} module_end={module[-150:]!r} module_len={len(module)}")
           assert len(module) == int(os.environ["PROD_BYTES"]), f"production module size mismatch: {len(module)}"
           digest = hashlib.sha256(module).hexdigest()
           assert digest == os.environ["PROD_SHA256"], f"production module SHA-256 mismatch: {digest}"
