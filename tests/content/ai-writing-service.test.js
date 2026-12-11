@@ -265,6 +265,7 @@ test('comment drafts reject essay-length replies instead of publishing them', as
   const result = await writer.draft({ kind: 'comment', subject: 'A short thread', context: 'A simple point worth a quick joke.' });
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'comment-incomplete-or-unpunctuated');
+  assert.equal(result.responseDiagnostics.failureClass, 'content-rejected');
   assert.ok(result.wordCount > 25);
 });
 
@@ -285,6 +286,7 @@ test('notification replies have the same strict short-comment limit', async () =
   assert.match(request.messages[0].content, /Notification replies are one complete sentence/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
+  assert.equal(result.responseDiagnostics.failureClass, 'content-rejected');
   assert.ok(result.wordCount > 25);
 });
 
@@ -331,6 +333,7 @@ test('private recommendations reject fragments and incomplete labels', async () 
   const result = await writer.draft({ kind: 'recommendation', subject: 'A possible Rusty improvement', context: 'A relevant source update.', writingBrief: { version: 'test', rules: ['Include IDEA, WHY IT MAY HELP, EVIDENCE, RISKS, COST and NEXT CHECK.'] } });
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'recommendation-incomplete');
+  assert.equal(result.responseDiagnostics.failureClass, 'content-rejected');
 });
 
 
