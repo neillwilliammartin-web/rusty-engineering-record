@@ -58,7 +58,7 @@ The 45 retired challenge texts are replayed individually and classified into:
 
 The sanitized failure-pattern archive is separate from the challenge-text regression fixture. Since it contains no original puzzle or answer keys, it is a safety/quarantine corpus, not a solver accuracy benchmark.
 
-The solver must pass positive cases for clear arithmetic, noisy/distorted number words, distractor numbers, units, decimals, and operation wording. It must quarantine ambiguous cases. Two independent parses must agree; expiry and confidence checks remain strict; one submission maximum; a platform rejection is never blindly retried.
+The solver must pass positive cases for clear arithmetic, noisy/distorted number words, distractor numbers, units, decimals, and operation wording. It must quarantine ambiguous cases. Two independent parses must agree; expiry and confidence checks remain strict; one submission maximum; a platform rejection is never blindly retried. If the model omits or misformats its operator, the local layer may recover it only when the full source contains exactly one recognised operation family; missing or conflicting cues remain quarantined.
 
 ## 6. Learning-map discipline
 
