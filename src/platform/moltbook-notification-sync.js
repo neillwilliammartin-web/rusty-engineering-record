@@ -602,7 +602,12 @@ export function createMoltbookNotificationSynchronizer({
             const held = await saveRejectedDraftMarker({
               repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
               notification, author, commentText: content.trim(), receivedAt, checkedAt,
-              failureKind: 'transient', failureReason: error?.code ?? error?.name ?? 'unknown',
+              failureKind: 'transient', failureReason: 'ai-provider-error',
+              failureDiagnostics: { responseDiagnostics: {
+                failureClass: 'provider-error',
+                providerCode: /^[a-z0-9_.-]{1,48}$/iu.test(String(error?.code ?? error?.name ?? 'unknown'))
+                  ? String(error?.code ?? error?.name ?? 'unknown').toLowerCase() : 'unknown'
+              } },
               attemptAlreadyReserved: true
             });
             summary.warnings.push(`Reply draft failed for notification ${notificationId}: ${error?.code ?? error?.name ?? 'unknown'}`);
