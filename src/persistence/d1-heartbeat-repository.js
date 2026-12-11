@@ -4,6 +4,7 @@ import { REPOSITORY_METHODS, assertRepositoryContract } from '../ports/repositor
 export const RECOVERABLE_HELD_JOB_KINDS = Object.freeze(['follow-agent', 'thread-participation']);
 export const RECOVERABLE_HELD_JOB_REASONS = Object.freeze([
   'reused-reservation-readback-unavailable-or-not-authoritative',
+  'reused-reservation-not-visible-after-accepted-or-unknown-transport',
   'community-action-budget-transition-not-confirmed',
   'community-action-outcome-save-not-confirmed',
   'conversation-record-save-not-confirmed',
