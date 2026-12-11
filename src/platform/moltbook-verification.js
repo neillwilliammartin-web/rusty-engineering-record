@@ -527,6 +527,8 @@ function singleGroundedSpeedUnitSignature(value) {
     .replace(/seec/gu, 'second');
   const candidates = [
     [/centimet(?:re|er)s?perseconds?/u, '*centimetre|/second'],
+    [/met(?:re|er)s?perminutes?/u, '*metre|/minute'],
+    [/centimet(?:re|er)s?perminutes?/u, '*centimetre|/minute'],
     [/kilomet(?:re|er)s?perseconds?/u, '*kilometre|/second'],
     [/met(?:re|er)s?perseconds?/u, '*metre|/second'],
     [/kilomet(?:re|er)s?perhours?/u, '*kilometre|/hour'],
@@ -889,7 +891,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     operationCueMatches(/(?:lose|loses|lost|losing|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal)/u.test(questionAndSource);
   const explicitForceIncrease = value.operator === '+' &&
-    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|adds?\\d+more|adds?\\w+more|ads?\\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
+    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|add|adds|added|adding|adds?\\d+more|adds?\\w+more|ads?\\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
   const explicitForceScale = value.operator === '*' &&
     operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing))/u, rawEvidence.operation + ' ' + challengeText) &&
