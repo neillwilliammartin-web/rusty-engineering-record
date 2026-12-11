@@ -5,10 +5,12 @@ on:
     branches:
       - main
       - rusty-cpu-preflight-20261210
+      - rusty-historical-lessons-20261211
   push:
     branches:
       - main
       - rusty-cpu-preflight-20261210
+      - rusty-historical-lessons-20261211
 
 permissions:
   contents: read
