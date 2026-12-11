@@ -1,0 +1,49 @@
+name: Verify recovered Rusty v98 artefact
+
+on:
+  push:
+    branches:
+      - rusty-v98-artifact-recovery-20261211
+    paths:
+      - recovery-artifacts/v98/isolated-test-entry.js
+      - recovery-artifacts/v98/README.md
+      - .github/workflows/verify-v98-recovered-artifact.yml
+  pull_request:
+    branches:
+      - main
+    paths:
+      - recovery-artifacts/v98/isolated-test-entry.js
+      - recovery-artifacts/v98/README.md
+      - .github/workflows/verify-v98-recovered-artifact.yml
+
+permissions:
+  contents: read
+
+jobs:
+  verify-immutable-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out recovery record
+        uses: actions/checkout@v4
+
+      - name: Verify exact recovered module size and SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle="recovery-artifacts/v98/isolated-test-entry.js"
+          expected_sha="2faf0c6e9d9b1a36aee6ff3d5c37efc085ca4f474e0b9e70a8890e1c7d6c07f9"
+          expected_bytes="848320"
+          actual_bytes="$(wc -c < "$bundle" | tr -d ' ')"
+          test "$actual_bytes" = "$expected_bytes"
+          printf '%s  %s\n' "$expected_sha" "$bundle" | sha256sum --check -
+
+      - name: Verify provenance record
+        shell: bash
+        run: |
+          set -euo pipefail
+          record="recovery-artifacts/v98/README.md"
+          grep -Fq 'ee2262315d860d401932d92d9d2ab43258eaf85c' "$record"
+          grep -Fq '852fbe4e-0f3b-491b-951e-216754e737d4' "$record"
+          grep -Fq '2faf0c6e9d9b1a36aee6ff3d5c37efc085ca4f474e0b9e70a8890e1c7d6c07f9' "$record"
+          echo "The recovered v98 bundle and its Cloudflare provenance match the immutable recovery record."
