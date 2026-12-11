@@ -282,5 +282,5 @@ test('isolated scheduled heartbeat uses local offline adapters without network r
   );
   const proof = await selfTest.json();
   assert.equal(proof.externalFetchAttempts, 0, 'scheduled adapters must not reach the blocked network fetch');
-  assert.equal(proof.communityActionsDisabled, true);
+  assert.equal(proof.communityActionsAvailable, false);
 });
