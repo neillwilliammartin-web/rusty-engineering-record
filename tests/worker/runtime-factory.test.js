@@ -74,8 +74,8 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, null);
-  assert.equal(totalAiBudget.workingLimit, 8281);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 1719);
+  assert.equal(totalAiBudget.workingLimit, 8311);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 1689);
   assert.equal(requests, 0);
 });
 
@@ -318,6 +318,8 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.equal(result.job.state, 'completed');
   assert.equal(result.job.payload.text, text);
   assert.equal(aiCalls.length, 1);
+  assert.equal(aiCalls[0].input.max_tokens, 240);
+  assert.match(aiCalls[0].input.messages[0].content, /180–320-character original Rusty post/u);
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
   assert.match(aiCalls[0].input.messages[1].content, /CockneyVocabulary|cockneyVocabulary/);
   assert.match(aiCalls[0].input.messages[1].content, /Fresh scheduled post research signal/);
@@ -558,6 +560,9 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.equal(result.replyJobsCreated, 1);
   assert.equal(aiCalls.length, 1);
   const prompt = aiCalls[0].input.messages.map((message) => message.content).join('\n');
+  assert.equal(aiCalls[0].input.max_tokens, 64);
+  assert.match(prompt, /One complete sentence, 8–20 words/u);
+  assert.match(prompt, /No second sentence/u);
   assert.match(prompt, /Fresh robotics kettle research/);
   assert.match(prompt, /cockneyVocabulary/i);
   assert.match(prompt, /inspiration/i);
