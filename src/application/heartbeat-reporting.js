@@ -22,6 +22,10 @@ function countEvents(events, predicate) {
   return events.filter(predicate).length;
 }
 
+function isNotificationWarningEvent(event) {
+  return event.type === 'research-warning' && /^Notification check warning:/iu.test(event.description ?? '');
+}
+
 function sumEventDetail(events, type, key) {
   return events.reduce((total, event) => {
     if (event.type !== type) return total;
@@ -112,10 +116,13 @@ export function buildHeartbeatReport({
     notificationDraftAttempts: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'draftAttempts'),
     notificationReplyJobsCreated: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'replyJobsCreated'),
     notificationPendingWork: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'pendingWork'),
-    notificationWarnings: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'warnings'),
+    notificationWarnings: Math.max(
+      sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'warnings'),
+      countEvents(normalizedEvents, isNotificationWarningEvent)
+    ),
     notificationDraftCooldownPauses: countTrueEventDetail(normalizedEvents, 'notification-inbox-checked', 'draftingPausedByCooldown'),
     researchItemsSaved: countEvents(normalizedEvents, (event) => event.type === 'research-item-saved'),
-    researchWarnings: countEvents(normalizedEvents, (event) => event.type === 'research-warning'),
+    researchWarnings: countEvents(normalizedEvents, (event) => event.type === 'research-warning' && !isNotificationWarningEvent(event)),
     researchProfilesAttempted: countEvents(normalizedEvents, (event) => ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type)),
     researchProfilesCompleted: countEvents(normalizedEvents, (event) => event.type === 'research-profile-completed' || (event.type === 'research-profile-execution' && event.details?.status !== 'failed' && event.details?.completed !== false && event.details?.outcome !== 'failed')),
     researchProfilesFailed: countEvents(normalizedEvents, (event) => event.type === 'research-profile-failed' || event.type === 'research-profile-execution-failed' || (event.type === 'research-profile-execution' && (event.details?.status === 'failed' || event.details?.completed === false || event.details?.outcome === 'failed'))),
