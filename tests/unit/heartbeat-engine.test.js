@@ -31,7 +31,7 @@ test('prioritises a due original post and saves intent before submit and public 
   assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-07'], 1);
 });
 
-test('a due scheduled post is processed before autonomous research is allowed to run', async () => {
+test('a due scheduled post is processed after the inbox has still been checked', async () => {
   const now = '2026-12-07T09:00:00.000Z';
   const h = createHarness({ now, visibleIds: ['post-priority-1'] });
   let researchCalls = 0;
@@ -46,7 +46,7 @@ test('a due scheduled post is processed before autonomous research is allowed to
   assert.equal(result.status, 'processed');
   assert.equal(result.job.id, 'post-priority-1');
   assert.equal(researchCalls, 0);
-  assert.equal(notificationSyncCalls, 0);
+  assert.equal(notificationSyncCalls, 1);
 });
 
 test('a due community comment is processed before notification drafting and discovery', async () => {
