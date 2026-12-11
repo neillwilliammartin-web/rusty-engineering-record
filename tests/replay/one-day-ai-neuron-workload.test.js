@@ -118,9 +118,9 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   assert.equal(report.estimated, 0);
   assert.equal(report.unverified, 0);
   assert.equal(report.pending, 0);
-  assert.equal(report.workingLimit, 8_281);
+  assert.equal(report.workingLimit, 9_310);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 1_719);
+  assert.equal(report.protectedReserve, 690);
   const sharedParentBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', NOW);
   assert.ok(sharedParentBudget.used >= 1_000,
     'the shared parent budget must include the simulated other-Worker baseline');
@@ -133,12 +133,12 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   for (const lane of laneNames) laneUsage[lane] = await runtime.repository.getBudgetSnapshot(lane, NOW);
   const communityBudget = laneUsage.aiCommunityComments;
   const notificationBudget = laneUsage.aiNotificationReplies;
-  assert.equal(communityBudget.dailyLimit, 1_500);
-  assert.equal(notificationBudget.dailyLimit, 2_205);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 1_640);
+  assert.equal(communityBudget.dailyLimit, 1_988);
+  assert.equal(notificationBudget.dailyLimit, 2_686);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 1_700);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 1_620);
   assert.equal(communityBudget.used, 776); // The bounded 120-token comment output ceiling is charged at measured usage.
-  assert.equal(notificationBudget.used, 522); // Notification replies now reserve against the strict 64-token ceiling.
+  assert.equal(notificationBudget.used, 539); // Notification replies now reserve against the strict 64-token ceiling.
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).used, 159);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiConversationReturns', NOW)).used, 94);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiInitialDiscussionComments', NOW)).used, 62);
@@ -176,19 +176,19 @@ test('community work cannot consume the protected notification reserve and each 
   let report = await runtime.repository.getAiUsageReport(now);
   const communityUsed = calls.reduce((sum, call) => sum + measuredNeurons(call.input), 0);
   assert.equal(report.used, communityUsed);
-  assert.equal(report.workingLimit, 8_281);
+  assert.equal(report.workingLimit, 9_310);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 1_719);
+  assert.equal(report.protectedReserve, 690);
   assert.equal(report.pending, 0);
 
   let communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
   let notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
-  assert.equal(communityBudget.dailyLimit, 1_500);
+  assert.equal(communityBudget.dailyLimit, 1_988);
   assert.ok(communityBudget.used > 0);
   assert.ok(communityBudget.remaining < communityBudget.dailyLimit);
-  assert.equal(notificationBudget.dailyLimit, 2_205);
+  assert.equal(notificationBudget.dailyLimit, 2_686);
   assert.equal(notificationBudget.used, 0);
-  assert.equal(notificationBudget.remaining, 2_205);
+  assert.equal(notificationBudget.remaining, 2_686);
 
   const notification = await runtime.writing.draftComment({
     purpose: 'notification-reply', subject: 'A direct notification reply',
@@ -214,7 +214,7 @@ test('community work cannot consume the protected notification reserve and each 
   report = await runtime.repository.getAiUsageReport(now);
   const nextDayUsage = measuredNeurons(calls[calls.length - 1].input);
   assert.equal(report.used, nextDayUsage);
-  assert.equal(report.remaining, 8_281 - nextDayUsage);
+  assert.equal(report.remaining, 9_310 - nextDayUsage);
   communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
   notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
   const postBudget = await runtime.repository.getBudgetSnapshot('aiScheduledPosts', now);

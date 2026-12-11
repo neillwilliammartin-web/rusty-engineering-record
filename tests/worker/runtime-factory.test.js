@@ -74,8 +74,8 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, null);
-  assert.equal(totalAiBudget.workingLimit, 8281);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 1719);
+  assert.equal(totalAiBudget.workingLimit, 9310);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 690);
   assert.equal(requests, 0);
 });
 

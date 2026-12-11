@@ -9,7 +9,19 @@ const blockedFetch = async () => {
   throw new Error('ISOLATED_TEST_BLOCK: outbound requests are disabled');
 };
 
-function testRuntime(env, { offlineNotifications = false, clock = null } = {}) {
+function testRuntime(env, { offlineNotifications = false, clock = null, useBoundAi = false } = {}) {
+  const testAi = {
+    async run(_model, input = {}) {
+      const reply = 'Fair point, mate; I would check the figures before calling that a win.';
+      return {
+        response: Number(input.max_tokens ?? 0) <= 192 ? reply :
+          `At ${env.RUSTY_TEST_NOW ?? new Date().toISOString()}, the office kettle submitted a formal complaint about being called a productivity tool. It says the humans have been outsourcing their thinking to machines while still forgetting to switch it off. The kettle requests a seat on the board and a proper tea break.`,
+        usage: { neurons: 12 }
+      };
+    }
+  };
+  const ai = useBoundAi ? env.AI : testAi;
+  if (!ai || typeof ai.run !== 'function') throw new Error('Isolated Workers AI binding is required for the live draft benchmark.');
   const runtime = createRustyWorkerRuntime({
     DB: env.DB,
     MOLTBOOK_API_KEY: 'ISOLATED_TEST_ONLY_NOT_A_REAL_KEY',
@@ -19,14 +31,7 @@ function testRuntime(env, { offlineNotifications = false, clock = null } = {}) {
     RUSTY_PUBLIC_ACTIONS_ENABLED: 'false',
     RUSTY_ISOLATED_NO_NETWORK: env.RUSTY_ISOLATED_NO_NETWORK ?? 'true',
     RUSTY_LIVE_STARTED_AT: env.RUSTY_LIVE_STARTED_AT ?? null,
-    AI: {
-      async run() {
-        return {
-          response: `At ${env.RUSTY_TEST_NOW ?? new Date().toISOString()}, the office kettle submitted a formal complaint about being called a productivity tool. It says the humans have been outsourcing their thinking to machines while still forgetting to switch it off. The kettle requests a seat on the board and a proper tea break.`,
-          usage: { neurons: 12 }
-        };
-      }
-    }
+    AI: ai
   }, { fetchImpl: blockedFetch, clock: clock ?? { now: () => env.RUSTY_TEST_NOW ?? new Date().toISOString() } });
   if (offlineNotifications) {
     runtime.ports.notifications = {
@@ -411,42 +416,49 @@ export default {
     try {
       if (!env.DB || typeof env.DB.prepare !== 'function') throw new Error('Isolated D1 binding missing');
       if (!env.TEST_KV || typeof env.TEST_KV.get !== 'function') throw new Error('Isolated KV binding missing');
-      const runtime = testRuntime(env);
+      const runtime = testRuntime(env, { useBoundAi: true });
       const mode = await runtime.repository.getOperationModeState();
       const kvProbe = await env.TEST_KV.get('isolated-test-probe');
       const writingResult = await runtime.ports.writing.draftPost({
         subject: 'Isolated writing test',
         context: 'Write a short test post. Do not publish it.'
       });
-      let publicSubmitBlocked = false;
-      try { await runtime.ports.platform.submit({}); }
-      catch (error) { publicSubmitBlocked = String(error?.message ?? error).includes('public actions are disabled'); }
-      return Response.json({
-        ok: publicSubmitBlocked && blockedFetchCalls === 0 &&
-          (runtime.ports?.communityActions ?? null) === null &&
-          writingResult?.accepted === true,
-        candidateRuntimeCreated: true,
-        d1RepositoryRead: true,
-        operationMode: mode?.mode ?? 'unknown',
-        isolatedKvRead: true,
-        kvProbePresent: kvProbe !== null,
-        publicWritesEnabled: runtime.publicWritesEnabled,
-        communityActionsAvailable: (runtime.ports?.communityActions ?? null) !== null,
-        notificationsDepartmentReady: Boolean(runtime.ports?.notifications),
-        researchDepartmentReady: Boolean(runtime.ports?.research),
-        writingDepartmentAvailable: Boolean(runtime.ports?.writing),
-        writingTestAccepted: writingResult?.accepted === true,
-        writingTestUsageVerified: writingResult?.usageVerified === true,
-        writingTestText: writingResult?.text ?? null,
-        writingTestReason: writingResult?.reason ?? null,
-        writingTestDiagnostics: writingResult?.draftDiagnostics?.reasons ?? [],
-        writingTestNeurons: writingResult?.neurons ?? null,
-        publicSubmitBlocked,
-        externalNetwork: 'blocked-by-test-adapter',
-        externalFetchAttempts: blockedFetchCalls,
-        heartbeatExecuted: false,
-        scheduledHandler: false
-      });
+      const commentPrompts = [
+        ['Maintenance', 'The comment says routine maintenance costs more than replacing equipment. Add a practical counterpoint.'],
+        ['Artificial intelligence', 'The comment claims AI makes every task effortless. Add a concise, sceptical observation.'],
+        ['Tea breaks', 'The comment calls tea breaks a waste of time. Reply with playful disagreement.'],
+        ['Software testing', 'The comment says testing is pointless because users always find new bugs. Add a sharp observation.'],
+        ['Apprenticeships', 'The comment says nobody needs apprenticeships now. Add a direct practical response.'],
+        ['Reliability', 'The comment says a repair lasting six months is good enough. Challenge that view politely.'],
+        ['Electric vehicles', 'The comment says range figures tell the whole story. Add a different consideration.'],
+        ['Management', 'The comment claims meetings always improve communication. Offer a cheeky counterpoint.'],
+        ['Learning', 'The comment says asking basic questions makes people look silly. Reply encouraging curiosity.'],
+        ['Tools', 'The comment insists the most expensive tool is always the best. Add a concise alternative point.']
+      ];
+      const replyPrompts = [
+        ['Maintenance question', 'Someone asks whether regular servicing is really worth the bother. Give a short useful reply.'],
+        ['AI argument', 'Someone challenges Rusty to explain why AI answers need checking. Give a direct reply.'],
+        ['Tea debate', 'Someone says a proper cuppa fixes every problem. Reply with a playful caveat.'],
+        ['Testing debate', 'Someone asks what the point of testing is before release. Give a compact answer.'],
+        ['Training question', 'Someone asks whether experience matters more than qualifications. Reply thoughtfully.'],
+        ['Repair quality', 'Someone asks whether the cheapest repair quote is always the sensible choice. Reply directly.'],
+        ['EV discussion', 'Someone asks what matters more than headline electric vehicle range. Give one useful point.'],
+        ['Workplace debate', 'Someone says every disagreement should be settled in another meeting. Reply cheekily.'],
+        ['Learning question', 'Someone asks whether it is daft to ask a basic question. Encourage curiosity naturally.'],
+        ['Tool choice', 'Someone asks whether premium tools are always worth the extra money. Reply with a concise point.']
+      ];
+      const runBenchmark = async (prompts, draft) => {
+        const results = [];
+        for (const [subject, context] of prompts) {
+          try {
+            const result = await draft({ subject, context });
+            results.push({
+              accepted: result?.accepted === true && result?.usageVerified === true,
+              reason: result?.accepted === true ? null : String(result?.reason ?? 'draft-not-accepted').slice(0, 80),
+              responseDiagnostics: result?.responseDiagnostics ?? null,
+              repairAttempts: Number(result?.repairAttempts ?? 0),
+              neurons: Number.isFinite(Number(result?.neurons)) ? Number(result.neurons) : null
+            });
     } catch (error) {
       return Response.json({ ok: false, error: String(error?.message ?? error), externalFetchAttempts: blockedFetchCalls }, { status: 500 });
     }
