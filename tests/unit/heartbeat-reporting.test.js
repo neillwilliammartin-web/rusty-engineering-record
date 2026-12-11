@@ -169,6 +169,45 @@ test('heartbeat report preserves nested summaries emitted by scheduled Profile A
   ]);
 });
 
+
+test('notification warning events do not inflate the research warning count', () => {
+  const events = [
+    createHeartbeatEvent({
+      id: 'inbox-warning-summary-a', heartbeatId: 'hb-warning-types',
+      at: '2026-12-11T23:15:00.000Z', type: 'notification-inbox-checked',
+      description: 'Notification inbox checked.',
+      details: { warnings: 3 }
+    }),
+    createHeartbeatEvent({
+      id: 'inbox-warning-summary-b', heartbeatId: 'hb-warning-types',
+      at: '2026-12-11T23:45:00.000Z', type: 'notification-inbox-checked',
+      description: 'Notification inbox checked.',
+      details: { warnings: 3 }
+    }),
+    ...Array.from({ length: 6 }, (_, index) => createHeartbeatEvent({
+      id: 'notification-warning-' + index, heartbeatId: 'hb-warning-types',
+      at: '2026-12-11T23:45:10.000Z', type: 'research-warning',
+      description: 'Notification check warning: reply draft was rejected.',
+      details: { warning: true }
+    })),
+    createHeartbeatEvent({
+      id: 'actual-research-warning', heartbeatId: 'hb-warning-types',
+      at: '2026-12-11T23:45:20.000Z', type: 'research-warning',
+      description: 'Feed warning: arxiv source unavailable.',
+      details: { warning: true }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-warning-types',
+    startedAt: '2026-12-11T23:15:00.000Z',
+    updatedAt: '2026-12-11T23:46:00.000Z',
+    status: 'completed-with-holds',
+    events
+  });
+  assert.equal(report.counts.notificationWarnings, 6);
+  assert.equal(report.counts.researchWarnings, 1);
+});
+
 test('heartbeat report exposes unread inbox backlog, durable continuation and reply-queue pressure', () => {
   const event = createHeartbeatEvent({
     id: 'notification-inbox-1', heartbeatId: 'hb-inbox-proof',
