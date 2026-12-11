@@ -95,3 +95,32 @@ test('heartbeat report reads the profile field emitted by the research runner', 
   assert.deepEqual(report.proof.researchProfiles.map(item => item.profile), ['a', 'b']);
   assert.deepEqual(report.proof.researchProfiles.map(item => item.outcome), ['completed', 'failed']);
 });
+
+
+test('report recognises research-profile-execution aliases for Profile A and Profile B', () => {
+  const events = [
+    createHeartbeatEvent({
+      id: 'profile-execution-a', heartbeatId: 'hb-profile-aliases',
+      at: '2026-12-11T17:15:10.000Z', type: 'research-profile-execution',
+      description: 'Research Profile A execution completed.',
+      details: { profile: 'a', status: 'completed', completed: true, feedItemsFound: 3 }
+    }),
+    createHeartbeatEvent({
+      id: 'profile-execution-b', heartbeatId: 'hb-profile-aliases',
+      at: '2026-12-11T17:45:10.000Z', type: 'research-profile-execution-failed',
+      description: 'Research Profile B execution failed.',
+      details: { profile: 'b', status: 'failed', completed: false, feedItemsFound: 1 }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-profile-aliases',
+    startedAt: '2026-12-11T17:15:00.000Z',
+    updatedAt: '2026-12-11T17:45:20.000Z',
+    status: 'completed-with-holds', events
+  });
+  assert.equal(report.counts.researchProfilesAttempted, 2);
+  assert.equal(report.counts.researchProfilesCompleted, 1);
+  assert.equal(report.counts.researchProfilesFailed, 1);
+  assert.deepEqual(report.proof.researchProfiles.map(item => item.profile), ['a', 'b']);
+  assert.deepEqual(report.proof.researchProfiles.map(item => item.outcome), ['completed', 'failed']);
+});

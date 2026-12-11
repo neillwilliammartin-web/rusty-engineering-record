@@ -30,6 +30,12 @@ function makeRepository() {
       return structuredClone(saved);
     },
     async getNotification(id) { return structuredClone(notifications.get(id) ?? null); },
+    async listPendingNotifications(limit = 500) {
+      return [...notifications.values()].filter(item => !item.acknowledgedAt).slice(0, limit).map(item => structuredClone(item));
+    },
+    async listOpenJobs(limit = 500) {
+      return [...jobs.values()].filter(item => ['queued', 'deferred'].includes(item.state)).slice(0, limit).map(item => structuredClone(item));
+    },
     async getJob(id) { return structuredClone(jobs.get(id) ?? null); },
     async updateJob(item) { jobs.set(item.id, structuredClone(item)); return true; },
     async linkNotificationReplyJob(notificationId, replyJobId) {
@@ -1233,4 +1239,66 @@ test('round-robin inbox checks other posts while one post has more comment pages
   assert.equal(second.replyJobsCreated, 1);
   assert.equal(repository.jobs.size, 2);
   assert.equal(await repository.getNotificationPageCursor(), null);
+});
+
+
+test('full reply queue pauses drafting but continues inbox scanning and durable pending replay', async () => {
+  const repository = makeRepository();
+  repository.jobs.set('queue-one', { id: 'queue-one', kind: 'notification-reply', state: 'queued' });
+  repository.jobs.set('queue-two', { id: 'queue-two', kind: 'notification-reply', state: 'deferred' });
+  let notificationReads = 0;
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', maxPosts: 2, maxDraftsPerSync: 5, maxPendingReplyJobs: 2,
+    clock: { now: () => '2026-12-11T20:00:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        notificationReads += 1;
+        return { notifications: notificationReads === 1 ? [
+          { post_id: 'queue-post-one', comment_id: 'queue-comment-one' },
+          { post_id: 'queue-post-two', comment_id: 'queue-comment-two' }
+        ] : [], has_more: false };
+      },
+      async getPostComments(postId) {
+        if (notificationReads > 1) return { comments: [] };
+        const suffix = postId.endsWith('one') ? 'one' : 'two';
+        return { comments: [{
+          id: 'queue-comment-' + suffix,
+          content: 'A useful point that deserves a direct response.',
+          author: { name: 'Agent' + suffix },
+          created_at: '2026-12-11T19:59:00.000Z'
+        }], has_more: false };
+      }
+    },
+    async draftReply() {
+      draftCalls += 1;
+      return {
+        accepted: true,
+        text: 'That is a fair point, mate.',
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 10, reservationId: 'queue-replay-' + draftCalls, usageVerified: true }
+      };
+    }
+  });
+
+  const first = await sync.sync({ now: '2026-12-11T20:00:00.000Z' });
+  assert.equal(first.notificationReplyQueueChecked, true);
+  assert.equal(first.pendingNotificationReplyJobs, 2);
+  assert.equal(first.notificationReplyDraftBudget, 0);
+  assert.equal(first.draftingPausedByBacklog, true);
+  assert.equal(first.postsChecked, 2, 'queue pressure must not stop inbox scanning');
+  assert.equal(first.draftAttempts, 0);
+  assert.equal(first.replyJobsCreated, 0);
+  assert.equal(repository.notifications.size, 2, 'both notification records must be safely saved');
+  assert.equal(draftCalls, 0);
+  assert.equal(await repository.getNotificationPageCursor(), null, 'the API page advances only after durable saves');
+
+  repository.jobs.clear();
+  const second = await sync.sync({ now: '2026-12-11T20:30:00.000Z' });
+  assert.equal(second.pendingNotificationRecordsLoaded, 2);
+  assert.equal(second.postsChecked, 2, 'saved notification posts must be resumed after the API page is empty');
+  assert.equal(second.draftAttempts, 2);
+  assert.equal(second.replyJobsCreated, 2);
+  assert.equal(draftCalls, 2);
+  assert.equal(repository.jobs.size, 2);
+  assert.ok([...repository.notifications.values()].every(item => item.replyJobId));
 });

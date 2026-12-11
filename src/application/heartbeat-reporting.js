@@ -79,14 +79,14 @@ export function buildHeartbeatReport({
     notificationsAcknowledged: countEvents(normalizedEvents, (event) => event.type === 'notification-acknowledged'),
     researchItemsSaved: countEvents(normalizedEvents, (event) => event.type === 'research-item-saved'),
     researchWarnings: countEvents(normalizedEvents, (event) => event.type === 'research-warning'),
-    researchProfilesAttempted: countEvents(normalizedEvents, (event) => ['research-profile-completed', 'research-profile-failed'].includes(event.type)),
-    researchProfilesCompleted: countEvents(normalizedEvents, (event) => event.type === 'research-profile-completed'),
-    researchProfilesFailed: countEvents(normalizedEvents, (event) => event.type === 'research-profile-failed'),
+    researchProfilesAttempted: countEvents(normalizedEvents, (event) => ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type)),
+    researchProfilesCompleted: countEvents(normalizedEvents, (event) => event.type === 'research-profile-completed' || (event.type === 'research-profile-execution' && event.details?.status !== 'failed' && event.details?.completed !== false && event.details?.outcome !== 'failed')),
+    researchProfilesFailed: countEvents(normalizedEvents, (event) => event.type === 'research-profile-failed' || event.type === 'research-profile-execution-failed' || (event.type === 'research-profile-execution' && (event.details?.status === 'failed' || event.details?.completed === false || event.details?.outcome === 'failed'))),
     heldItems: countEvents(normalizedEvents, (event) => event.type === 'public-action-held' || event.type === 'work-item-held'),
     errors: countEvents(normalizedEvents, (event) => event.type === 'error-detected' || event.details?.error === true)
   };
   const descriptions = normalizedEvents
-    .filter((event) => ['worker-step-finished', 'research-profile-completed', 'research-profile-failed', 'public-action-confirmed', 'public-action-held', 'error-detected'].includes(event.type))
+    .filter((event) => ['worker-step-finished', 'research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed', 'public-action-confirmed', 'public-action-held', 'error-detected'].includes(event.type))
     .map((event) => event.description);
   const cleanPending = pendingWork.map(cleanLine).filter(Boolean);
   const cleanProblems = problems.map(cleanLine).filter(Boolean);
@@ -97,10 +97,10 @@ export function buildHeartbeatReport({
     notificationIds: normalizedEvents.map((event) => event.details?.notificationId).filter(Boolean),
     researchSourceIds: normalizedEvents.map((event) => event.details?.sourceId).filter(Boolean),
     researchProfiles: normalizedEvents
-      .filter((event) => ['research-profile-completed', 'research-profile-failed'].includes(event.type))
+      .filter((event) => ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type))
       .map((event) => ({
         profile: event.details?.profile ?? event.details?.workProfile ?? null,
-        outcome: event.details?.outcome ?? event.details?.status ?? event.type,
+        outcome: event.details?.outcome ?? event.details?.status ?? (event.type === 'research-profile-execution-failed' ? 'failed' : event.type === 'research-profile-execution' ? 'completed' : event.type),
         workerRunId: event.details?.workerRunId ?? null,
         feedItemsFound: event.details?.feedItemsFound ?? 0,
         discussionsFound: event.details?.discussionsFound ?? 0,
