@@ -1308,7 +1308,7 @@ test('full reply queue pauses drafting but continues inbox scanning and durable 
   let draftCalls = 0;
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty', maxPosts: 2, maxDraftsPerSync: 5, maxPendingReplyJobs: 2,
-    clock: { now: () => '2026-12-11T20:00:00.000Z' },
+    clock: { now: () => now },
     readClient: {
       async getNotifications() {
         notificationReads += 1;
@@ -1338,7 +1338,8 @@ test('full reply queue pauses drafting but continues inbox scanning and durable 
     }
   });
 
-  const first = await sync.sync({ now: '2026-12-11T20:00:00.000Z' });
+  let now = '2026-12-11T20:00:00.000Z';
+  const first = await sync.sync();
   assert.equal(first.notificationReplyQueueChecked, true);
   assert.equal(first.pendingNotificationReplyJobs, 2);
   assert.equal(first.notificationReplyDraftBudget, 0);
@@ -1351,11 +1352,19 @@ test('full reply queue pauses drafting but continues inbox scanning and durable 
   assert.equal(await repository.getNotificationPageCursor(), null, 'the API page advances only after durable saves');
 
   repository.jobs.clear();
-  const second = await sync.sync({ now: '2026-12-11T20:30:00.000Z' });
+  now = '2026-12-11T20:30:00.000Z';
+  const second = await sync.sync();
   assert.equal(second.pendingNotificationRecordsLoaded, 2);
   assert.equal(second.postsChecked, 2, 'saved notification posts must be resumed after the API page is empty');
-  assert.equal(second.draftAttempts, 2);
-  assert.equal(second.replyJobsCreated, 2);
+  assert.equal(second.draftAttempts, 1);
+  assert.equal(second.replyJobsCreated, 1);
+  assert.equal(draftCalls, 1);
+  assert.equal(repository.jobs.size, 1);
+
+  now = '2026-12-11T21:00:00.000Z';
+  const third = await sync.sync();
+  assert.equal(third.draftAttempts, 1);
+  assert.equal(third.replyJobsCreated, 1);
   assert.equal(draftCalls, 2);
   assert.equal(repository.jobs.size, 2);
   assert.ok([...repository.notifications.values()].every(item => item.replyJobId));
