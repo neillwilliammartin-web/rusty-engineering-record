@@ -79,11 +79,13 @@ export function buildHeartbeatReport({
     notificationsAcknowledged: countEvents(normalizedEvents, (event) => event.type === 'notification-acknowledged'),
     researchItemsSaved: countEvents(normalizedEvents, (event) => event.type === 'research-item-saved'),
     researchWarnings: countEvents(normalizedEvents, (event) => event.type === 'research-warning'),
+    researchProfilesCompleted: countEvents(normalizedEvents, (event) => event.type === 'research-profile-completed'),
+    researchProfilesFailed: countEvents(normalizedEvents, (event) => event.type === 'research-profile-failed'),
     heldItems: countEvents(normalizedEvents, (event) => event.type === 'public-action-held' || event.type === 'work-item-held'),
     errors: countEvents(normalizedEvents, (event) => event.type === 'error-detected' || event.details?.error === true)
   };
   const descriptions = normalizedEvents
-    .filter((event) => ['worker-step-finished', 'public-action-confirmed', 'public-action-held', 'error-detected'].includes(event.type))
+    .filter((event) => ['worker-step-finished', 'research-profile-completed', 'research-profile-failed', 'public-action-confirmed', 'public-action-held', 'error-detected'].includes(event.type))
     .map((event) => event.description);
   const cleanPending = pendingWork.map(cleanLine).filter(Boolean);
   const cleanProblems = problems.map(cleanLine).filter(Boolean);
@@ -93,6 +95,17 @@ export function buildHeartbeatReport({
     eventIds: normalizedEvents.map((event) => event.id),
     notificationIds: normalizedEvents.map((event) => event.details?.notificationId).filter(Boolean),
     researchSourceIds: normalizedEvents.map((event) => event.details?.sourceId).filter(Boolean),
+    researchProfiles: normalizedEvents
+      .filter((event) => ['research-profile-completed', 'research-profile-failed'].includes(event.type))
+      .map((event) => ({
+        profile: event.details?.workProfile ?? null,
+        outcome: event.details?.outcome ?? event.type,
+        workerRunId: event.details?.workerRunId ?? null,
+        feedItemsFound: event.details?.feedItemsFound ?? 0,
+        discussionsFound: event.details?.discussionsFound ?? 0,
+        initialCommentsQueued: event.details?.initialCommentsQueued ?? 0,
+        warningCount: event.details?.warningCount ?? 0
+      })),
     workerRunIds: normalizedEvents.map((event) => event.details?.workerRunId).filter(Boolean),
     actionIds: normalizedEvents.map((event) => event.details?.actionId).filter(Boolean),
     jobIds: normalizedEvents.map((event) => event.details?.jobId).filter(Boolean),

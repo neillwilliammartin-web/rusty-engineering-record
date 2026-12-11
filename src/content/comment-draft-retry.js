@@ -1,0 +1,51 @@
+const RETRYABLE_COMMENT_DRAFT_REASONS = new Set([
+  'ai-response-empty',
+  'ai-response-output-limited',
+  'comment-too-long',
+  'comment-incomplete-or-unpunctuated',
+  'notification-reply-incomplete-or-too-long',
+  'writing-quality-rejected'
+]);
+
+/**
+ * One bounded repair for transient or editorial comment-draft failures.
+ * Each call goes through the supplied accounted writer, so both attempts
+ * reserve and settle usage independently. Skips, refusals, budget denials and
+ * uncertain provider errors are never blindly repeated.
+ */
+export async function draftCommentWithOneRepair(draft, input, { feedbackRules = () => [] } = {}) {
+  if (typeof draft !== 'function') throw new TypeError('comment draft writer is required');
+  const first = await draft(input);
+  if (first?.accepted === true || !RETRYABLE_COMMENT_DRAFT_REASONS.has(first?.reason)) return first;
+
+  const reasons = Array.isArray(first?.draftDiagnostics?.reasons)
+    ? [...new Set(first.draftDiagnostics.reasons.filter(value => typeof value === 'string'))]
+    : [];
+  const feedback = feedbackRules(reasons);
+  const fallback = first.reason === 'ai-response-output-limited'
+    ? 'Make the reply shorter while preserving its useful point.'
+    : first.reason === 'ai-response-empty'
+      ? 'The previous generation returned no usable text; return one complete original sentence.'
+      : 'Correct the identified format or quality issue without adding a preamble.';
+  const retryBrief = {
+    ...(input.writingBrief ?? {}),
+    rules: [
+      ...(Array.isArray(input.writingBrief?.rules) ? input.writingBrief.rules : []).slice(0, 6),
+      ...feedback.slice(0, 4),
+      'This is one controlled repair attempt. Return only the finished reply.'
+    ],
+    instruction: [input.writingBrief?.instruction, ...feedback, fallback,
+      'For a public comment, use exactly one complete sentence of 4–25 words with terminal punctuation.']
+      .filter(value => typeof value === 'string' && value.trim()).join(' ')
+  };
+  const retryLimit = input.purpose === 'notification-reply' ? 80 : 144;
+  const requested = Number.isFinite(input.maxOutputTokens) ? input.maxOutputTokens : 0;
+  const retry = await draft({
+    ...input,
+    maxOutputTokens: Math.max(requested, retryLimit),
+    writingBrief: retryBrief
+  });
+  return retry?.accepted === true
+    ? { ...retry, repairAttempted: true }
+    : { ...retry, repairAttempted: true, initialFailureReason: first.reason };
+}

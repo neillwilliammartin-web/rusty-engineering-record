@@ -14,6 +14,11 @@ test('report gives a plain-English result with counts, pending work, allowance a
       details: { workerRunId: 'worker-1' }
     }),
     createHeartbeatEvent({
+      id: 'event-research-a', heartbeatId: 'hb-1', at: '2026-12-07T14:16:30.000Z',
+      type: 'research-profile-completed', description: 'Rusty completed research Profile A.',
+      details: { workProfile: 'a', outcome: 'completed', workerRunId: 'worker-2', feedItemsFound: 12, discussionsFound: 2, initialCommentsQueued: 1, warningCount: 0 }
+    }),
+    createHeartbeatEvent({
       id: 'event-2', heartbeatId: 'hb-1', at: '2026-12-07T14:16:00.000Z',
       type: 'public-action-confirmed', description: 'Rusty published a post and it appeared on his profile.',
       details: { confirmed: true, attempted: true, actionKind: 'post', actionId: 'post-1', jobId: 'job-1' }
@@ -29,6 +34,12 @@ test('report gives a plain-English result with counts, pending work, allowance a
   assert.equal(report.counts.workerRuns, 1);
   assert.equal(report.counts.publicActionsConfirmed, 1);
   assert.equal(report.counts.postsConfirmed, 1);
+  assert.equal(report.counts.researchProfilesCompleted, 1);
+  assert.deepEqual(report.proof.researchProfiles, [{
+    profile: 'a', outcome: 'completed', workerRunId: 'worker-2',
+    feedItemsFound: 12, discussionsFound: 2, initialCommentsQueued: 1, warningCount: 0
+  }]);
+  assert.match(report.plainEnglish, /Rusty completed research Profile A/);
   assert.match(report.plainEnglish, /not finished yet/i);
   assert.match(report.plainEnglish, /Two comments are still waiting/);
   assert.match(report.plainEnglish, /AI neurons: used 120; left 880/);

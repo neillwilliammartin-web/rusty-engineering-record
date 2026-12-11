@@ -9,13 +9,13 @@ import { buildRecommendationRecord, parseStructuredRecommendation, selectRecomme
 
 const COMMENT_DRAFT_QA_GUIDANCE = Object.freeze({
   'too-few-words': 'The previous draft was too short; write at least four complete words.',
-  'too-many-words': 'The previous draft exceeded 70 words; keep it concise.',
+  'too-many-words': 'The previous draft exceeded 25 words; keep it to one complete sentence of no more than 25 words.',
   'line-break': 'The previous draft contained a line break; write a single clean paragraph.',
   'missing-terminal-punctuation': 'The previous draft lacked terminal punctuation; finish the sentence properly.',
   'trailing-ellipsis': 'The previous draft ended with an ellipsis; finish the thought instead.',
   'dangling-punctuation': 'The previous draft ended with dangling punctuation; complete the phrase.',
   'not-one-sentence': 'The previous short draft had multiple or incomplete sentences; make it one complete sentence.',
-  'sentence-count-out-of-range': 'The previous long draft did not use 2–4 complete sentences; correct the sentence structure.',
+  'sentence-count-out-of-range': 'The previous draft used more than one sentence; write exactly one complete sentence.',
   'incomplete-final-word': 'The previous draft ended with an unfinished connecting word; complete the final thought.',
   'draft-length-out-of-range': 'The previous draft was outside the task length limits; keep it within the required length.',
   'generic-ai-or-cliche-language': 'The previous draft used generic AI or cliché wording; replace it with a specific, original observation in Rusty’s natural voice.',

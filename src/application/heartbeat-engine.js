@@ -170,13 +170,47 @@ async function runResearchCycleOnce(input, ports, now) {
     ? input.researchProfilesCompleted : [];
   if (completedProfiles.includes(workProfile) ||
       (input.isContinuation === true && workProfile === 'all')) return;
+  let researchCompleted = false;
   try {
     input.researchSummary = await ports.research.runCycle({ now, workProfile });
+    researchCompleted = true;
   } catch (error) {
     input.researchSummary = { warnings: ['research-cycle:' + error.message] };
   }
   input.researchCycleRan = true;
-  input.researchProfileCompleted = workProfile;
+  input.researchProfileStatus = researchCompleted
+    ? (Array.isArray(input.researchSummary?.warnings) && input.researchSummary.warnings.length > 0
+      ? 'completed-with-warnings' : 'completed')
+    : 'failed';
+  if (researchCompleted) input.researchProfileCompleted = workProfile;
+  if (typeof ports.storage.recordHeartbeatEvent === 'function' && input.logicalHeartbeatId) {
+    const summary = input.researchSummary ?? {};
+    try {
+      await ports.storage.recordHeartbeatEvent({
+        id: input.runId + ':research-profile:' + workProfile,
+        heartbeatId: input.logicalHeartbeatId,
+        at: now,
+        type: researchCompleted ? 'research-profile-completed' : 'research-profile-failed',
+        description: researchCompleted
+          ? 'Rusty completed research Profile ' + workProfile.toUpperCase() + (input.researchProfileStatus === 'completed-with-warnings' ? ' with warnings.' : '.')
+          : 'Rusty attempted research Profile ' + workProfile.toUpperCase() + ' but the research cycle failed.',
+        details: {
+          workerRunId: input.runId,
+          workProfile,
+          outcome: input.researchProfileStatus,
+          agentsFound: Number(summary.agentsFound ?? 0),
+          discussionsFound: Number(summary.discussionsFound ?? 0),
+          initialCommentsQueued: Number(summary.initialCommentsQueued ?? 0),
+          initialCommentsSkipped: Number(summary.initialCommentsSkipped ?? 0),
+          conversationsChecked: Number(summary.conversationsChecked ?? 0),
+          conversationRepliesQueued: Number(summary.conversationRepliesQueued ?? 0),
+          feedItemsFound: Number(summary.feedItemsFound ?? 0),
+          ownerResearchQueued: Number(summary.ownerResearchQueued ?? 0),
+          warningCount: Array.isArray(summary.warnings) ? summary.warnings.length : 0
+        }
+      });
+    } catch { /* Profile proof must never block unrelated heartbeat work. */ }
+  }
 }
 
 async function finish(input, ports, now, status, details = {}) {
@@ -201,6 +235,7 @@ async function finish(input, ports, now, status, details = {}) {
     ordinaryCommentsSent: details.ordinaryCommentsSent ?? 0,
     research: input.researchSummary ?? null,
     researchProfileCompleted: input.researchProfileCompleted ?? null,
+    researchProfileStatus: input.researchProfileStatus ?? null,
     notificationSync: input.notificationSyncThisStep ?? null,
     profileCheck: input.profileCheckSummary ?? null,
     pendingNotificationWork: input.pendingNotificationWork ?? [],
@@ -240,6 +275,10 @@ export async function runHeartbeat(input, ports) {
 
   const now = timestamp(ports.clock.now());
   const nowMs = Date.parse(now);
+  const currentNowMs = () => {
+    const current = Date.parse(ports.clock.now());
+    return Number.isFinite(current) ? current : nowMs;
+  };
   const lease = typeof ports.storage.acquireHeartbeatLease === 'function'
     ? await ports.storage.acquireHeartbeatLease(input.runId, now, input.leaseMs)
     : acquireHeartbeatLease(input.heartbeatState, input.runId, now, input.leaseMs);
@@ -321,20 +360,20 @@ export async function runHeartbeat(input, ports) {
     !canAttemptCommentAction(input.heartbeatState, logicalHeartbeatId, candidate.kind);
   // Only an earlier original-post attempt starts the post cooldown.
   const previousPostAttempt = input.heartbeatState.lastPostAttemptAt ?? null;
-  const postCooldownActive = (candidate) => {
+  const postCooldownActive = (candidate, atMs = currentNowMs()) => {
     if (candidate.kind !== 'post' || !previousPostAttempt) return false;
     const previous = Date.parse(previousPostAttempt);
-    return !Number.isFinite(previous) || nowMs < previous + POST_COOLDOWN_MS;
+    return !Number.isFinite(previous) || atMs < previous + POST_COOLDOWN_MS;
   };
-  const publicWriteGapActive = (candidate) => {
+  const publicWriteGapActive = (candidate, atMs = currentNowMs()) => {
     if (!PUBLIC_ACTION_KINDS.has(candidate.kind) || !input.heartbeatState.lastPublicWriteAt) return false;
     const previous = Date.parse(input.heartbeatState.lastPublicWriteAt);
-    return !Number.isFinite(previous) || nowMs < previous + WRITE_GAP_MS;
+    return !Number.isFinite(previous) || atMs < previous + WRITE_GAP_MS;
   };
-  const isPublicJobRunnable = (candidate) => isDue(candidate, nowMs) &&
+  const isPublicJobRunnable = (candidate, atMs = currentNowMs()) => isDue(candidate, atMs) &&
     !postDailyLimitReached(candidate) &&
     !commentLimitReached(candidate) &&
-    !postCooldownActive(candidate);
+    !postCooldownActive(candidate, atMs);
 
   // A logical heartbeat has at most three community comments. Notification
   // replies use their own protected daily allowance and never consume these slots.
@@ -407,16 +446,19 @@ export async function runHeartbeat(input, ports) {
     }
   }
 
-  const isRunnableNow = (candidate) => isPublicJobRunnable(candidate) &&
+  const isRunnableNow = (candidate, atMs = currentNowMs()) => isPublicJobRunnable(candidate, atMs) &&
     !(candidate.kind === 'notification-reply' &&
       typeof ports.notifications?.sync === 'function' &&
       input.notificationSyncSummary?.available === false);
   const selectRunnableJob = () => {
+    // Re-evaluate due times after inbox/research work. A retry that becomes due
+    // while this Worker invocation is running must not wait for another Cron.
+    const selectionNowMs = currentNowMs();
     // Respect the shared public-work order: posts, community comments,
     // notification replies, then lower-priority work. Notification capacity
     // remains protected in its separate AI budget; it does not jump ahead of
     // community comments in the public-action queue.
-    return sortWorkByPriority(input.jobs.filter(isRunnableNow))[0] ?? null;
+    return sortWorkByPriority(input.jobs.filter(candidate => isRunnableNow(candidate, selectionNowMs)))[0] ?? null;
   };
   let job = selectRunnableJob();
   if (!job) {

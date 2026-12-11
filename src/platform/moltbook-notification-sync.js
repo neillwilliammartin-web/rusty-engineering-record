@@ -379,6 +379,14 @@ export function createMoltbookNotificationSynchronizer({
 
       for (const activityRow of postsToCheck) {
         const currentPostId = postId(activityRow);
+        // Advance the round-robin cursor before attempting the read. A single
+        // unavailable post must not pin every later wake to the same item.
+        if (typeof repository.setNotificationScanCursor === 'function') {
+          try { await repository.setNotificationScanCursor(currentPostId); }
+          catch {
+            summary.warnings.push('The notification scan cursor could not be saved; a later heartbeat may recheck this post.');
+          }
+        }
         let commentsResponse;
         try {
           commentsResponse = await readClient.getPostComments(currentPostId, {
@@ -672,12 +680,6 @@ export function createMoltbookNotificationSynchronizer({
           }
           summary.replyJobsCreated += 1;
           summary.replyJobIds.push(jobId);
-        }
-        if (typeof repository.setNotificationScanCursor === 'function') {
-          try { await repository.setNotificationScanCursor(currentPostId); }
-          catch {
-            summary.warnings.push('The notification scan cursor could not be saved; a later heartbeat may recheck this post.');
-          }
         }
       }
 

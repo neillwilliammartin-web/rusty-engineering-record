@@ -248,7 +248,7 @@ test('comment drafts use a short one-liner brief and a smaller output limit', as
   } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'comment', subject: 'A daft opinion', context: 'A short test thread' });
   assert.equal(result.accepted, true);
-  assert.equal(request.max_tokens, 112);
+  assert.equal(request.max_tokens, 160);
   assert.match(request.messages[0].content, /one complete, punchy sentence/u);
   assert.match(request.messages[0].content, /8–18 words/u);
   assert.match(request.messages[0].content, /never more than 25/u);
@@ -283,7 +283,7 @@ test('notification replies have the same strict short-comment limit', async () =
     kind: 'comment', purpose: 'notification-reply', subject: 'Reply to a notification',
     context: 'A user has made a point about tea.'
   });
-  assert.equal(request.max_tokens, 64);
+  assert.equal(request.max_tokens, 80);
   assert.match(request.messages[0].content, /Notification replies are one complete sentence/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');

@@ -31,6 +31,37 @@ test('prioritises a due original post and saves intent before submit and public 
   assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-07'], 1);
 });
 
+test('rechecks deferred jobs after inbox work so a retry becoming due mid-invocation is not missed', async () => {
+  let clockNow = '2026-12-11T04:15:47.000Z';
+  const h = createHarness({ now: clockNow, visibleIds: ['comment-due-during-wake'] });
+  h.ports.clock = { now: () => clockNow };
+  h.ports.notifications = { async sync() {
+    clockNow = '2026-12-11T04:15:51.000Z';
+    return { available: true, pendingWork: [] };
+  } };
+  const dueDuringWake = createJob({
+    id: 'comment-due-during-wake',
+    idempotencyKey: 'comment-due-during-wake',
+    priority: 2,
+    state: 'deferred',
+    reason: 'controlled-retry',
+    nextAttemptAt: '2026-12-11T04:15:50.000Z',
+    kind: 'ordinary-comment',
+    sourceId: 'comment-due-during-wake',
+    payload: { text: 'A short, safe comment.' },
+    createdAt: '2026-12-11T04:00:00.000Z'
+  });
+  const result = await engine.runHeartbeat({
+    runId: 'retry-due-during-invocation',
+    leaseMs: 60_000,
+    jobs: [dueDuringWake],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.id, 'comment-due-during-wake');
+  assert.equal(h.platform.writes.length, 1);
+});
+
 test('a due scheduled post is processed first, then the independent research cycle still runs', async () => {
   const now = '2026-12-07T09:00:00.000Z';
   const h = createHarness({ now, visibleIds: ['post-priority-1'] });

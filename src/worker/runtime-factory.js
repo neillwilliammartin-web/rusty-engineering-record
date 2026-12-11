@@ -15,6 +15,7 @@ import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver } fro
 import { createMoltbookCommentDraftAdapter } from '../content/moltbook-performance-guidance.js';
 import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL, DEFAULT_VERIFICATION_MODEL } from '../content/ai-writing-service.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
+import { draftCommentWithOneRepair } from '../content/comment-draft-retry.js';
 
 function requiredBinding(value, name) {
   if (typeof value !== 'string' || !value.trim()) {
@@ -280,7 +281,7 @@ export function createRustyWorkerRuntime(env, {
     const writingFeedbackRules = Array.isArray(sharedCreativeContext.writingFeedbackRules)
       ? sharedCreativeContext.writingFeedbackRules
       : buildWritingQualityFeedbackRules(sharedWritingLessons);
-    const drafted = await aiWriting.draft({
+    const draftInputWithContext = {
       ...draftInput,
       kind,
       context: JSON.stringify({
@@ -298,7 +299,13 @@ export function createRustyWorkerRuntime(env, {
         ]
       },
       maxOutputTokens: input.maxOutputTokens ?? (kind === 'post' ? 160 : 120)
-    });
+    };
+    const draftCall = payload => aiWriting.draft(payload);
+    const drafted = kind === 'comment'
+      ? await draftCommentWithOneRepair(draftCall, draftInputWithContext, {
+          feedbackRules: buildNotificationQualityFeedbackRules
+        })
+      : await draftCall(draftInputWithContext);
     if (drafted?.accepted !== true) await recordWritingDraftFeedback(input, drafted, kind, lane);
     return drafted;
   };
@@ -332,7 +339,7 @@ export function createRustyWorkerRuntime(env, {
         'Comedy cards and Cockney vocabulary are optional ingredients, not scripts. Write an original reply.'
       ]
     };
-    const drafted = await aiWriting.draft({
+    const notificationDraftInput = {
       kind: 'comment',
       purpose: 'notification-reply',
       subject: `Reply to ${input.notification?.authorName ?? 'Moltbook user'} on post ${input.currentPostId ?? ''}`,
@@ -355,7 +362,12 @@ export function createRustyWorkerRuntime(env, {
         ].filter(Boolean).join(' '),
         rules: (input.writingBrief?.rules ?? []).slice(0, 5)
       }
-    });
+    };
+    const drafted = await draftCommentWithOneRepair(
+      payload => aiWriting.draft(payload),
+      notificationDraftInput,
+      { feedbackRules: buildNotificationQualityFeedbackRules }
+    );
     // Persist sanitised QA lessons so later notification and ordinary writing routes improve too.
     if (!drafted || drafted.accepted !== true) {
       await recordWritingDraftFeedback(input, drafted, 'comment', 'notification-reply');
