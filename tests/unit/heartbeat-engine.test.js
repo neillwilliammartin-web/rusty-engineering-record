@@ -1194,3 +1194,52 @@ test('a continuing scheduled wake runs its own research profile after the previo
   assert.equal(result.researchProfileCompleted, 'a');
   assert.equal(result.researchProfileStatus, 'completed');
 });
+
+
+test('a retry due just after one bounded step is picked up on the next scheduled wake exactly once', async () => {
+  let clockNow = '2026-12-11T11:45:57.293Z';
+  const h = createHarness({ now: clockNow, visibleIds: ['scheduled-post:2026-12-11:participation'] });
+  h.ports.clock = { now: () => clockNow };
+  const retryPost = createJob({
+    id: 'scheduled-post:2026-12-11:participation',
+    idempotencyKey: 'scheduled-post:2026-12-11:participation',
+    priority: 1,
+    state: 'deferred',
+    reason: 'ai-post-draft-repair-retry',
+    nextAttemptAt: '2026-12-11T11:45:57.304Z',
+    kind: 'post',
+    sourceId: 'post-slot:2026-12-11:participation',
+    payload: { text: 'A fully prepared scheduled post, ready for one controlled retry.' },
+    createdAt: '2026-12-11T09:00:00.000Z',
+    scheduledAt: '2026-12-11T09:00:00.000Z'
+  });
+
+  const first = await engine.runHeartbeat({
+    runId: 'retry-just-after-step-end',
+    leaseMs: 60_000,
+    jobs: [retryPost],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(first.status, 'idle');
+  assert.equal(h.platform.writes.length, 0, 'the post must not run before its retry time');
+
+  clockNow = '2026-12-11T12:15:49.950Z';
+  const second = await engine.runHeartbeat({
+    runId: 'retry-next-scheduled-wake',
+    leaseMs: 60_000,
+    jobs: [retryPost],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(second.status, 'processed');
+  assert.equal(second.job.id, retryPost.id);
+  assert.equal(h.platform.writes.length, 1);
+
+  const third = await engine.runHeartbeat({
+    runId: 'retry-no-duplicate',
+    leaseMs: 60_000,
+    jobs: [second.job],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.notEqual(third.status, 'processed');
+  assert.equal(h.platform.writes.length, 1, 'a completed retry must not publish twice');
+});
