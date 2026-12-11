@@ -383,9 +383,10 @@ export function createRustyWorkerRuntime(env, {
     agentId,
     draftReply: createMoltbookCommentDraftAdapter(notificationWriter),
     clock,
-    // Keep one post's inbox slice per scheduled wake so a large inbox cannot
-    // consume the entire Cron CPU allowance in one invocation.
-    maxPosts: 1
+    // Process a small rotating batch. The persistent cursor carries the rest
+    // of a large inbox into later scheduled wakes without repeating replies.
+    maxPosts: 5,
+    maxCommentsPerPost: 50
   });
 
   const writing = aiWriting ? Object.freeze({
