@@ -311,7 +311,7 @@ export function createD1HeartbeatRuntime({
 
       const finishedAt = clock.now();
       const notificationSync = result.notificationSync;
-      if (notificationSync && input.isContinuation !== true) {
+      if (notificationSync) {
         const notificationEvents = [{
           id: `${runId}:notification-inbox-check`,
           heartbeatId: logicalHeartbeatId,
@@ -513,6 +513,7 @@ export function createD1HeartbeatRuntime({
       return runScheduledHeartbeatStep({
         repository,
         at: clock.now(),
+        wakeAt: Number.isFinite(input.scheduledTime) ? new Date(input.scheduledTime).toISOString() : clock.now(),
         runId: input.runId ?? null,
         observationEvidence: input.observationEvidence ?? null,
         runStep: (step) => this.run({ ...input, ...step })
