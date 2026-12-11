@@ -1,0 +1,1 @@
+Release authorization marker for the reviewed 2026-12-11 heartbeat split and notification inbox reliability update. The guarded workflow must pass the full offline suite and both Worker dry-runs before deploying production.
