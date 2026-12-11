@@ -607,6 +607,7 @@ export async function runHeartbeat(input, ports) {
           topicKey: item.topicKey, structureKey: item.structureKey, openingKey: item.openingKey,
           text: String(item.text ?? '').slice(0, 120)
         })),
+        successfulExamples: (inspirationContext.successfulExamples ?? []).slice(0, 3),
         rules: inspirationContext.rules.slice(0, 5).map(rule => String(rule).slice(0, 110))
       };
       const writingBrief = {
@@ -615,6 +616,7 @@ export async function runHeartbeat(input, ports) {
         evidence: moltbookWritingPlaybook.evidence,
         themes: moltbookWritingPlaybook.themes,
         rules: moltbookWritingPlaybook.postRules,
+        successfulExamples: inspirationContext.successfulExamples ?? [],
         instruction: 'Write a 180–320-character original Rusty post from the idea (80–500 hard limit). Make one clear point and sharp payoff in 1–2 complete sentences. End with a full stop; no unfinished thought or open quote. Invent no facts. Proofread punctuation and completeness.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
