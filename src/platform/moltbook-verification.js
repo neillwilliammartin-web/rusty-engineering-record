@@ -98,6 +98,7 @@ function normalizeEvidence(value) {
       .replace(/([a-df-km-np-z])\1+/gu, '$1')
       .replace(/([elo])\1{2,}/gu, '$1$1')
       .replace(/ga+i+n+s+/gu, 'gains')
+      .replace(/multipl+i+es/gu, 'multiplies')
       .replace(/twenenty|tweenty/gu, 'twenty')
       .replace(/seveen|seeven/gu, 'seven')
       .replace(/meeters/gu, 'meters')
@@ -156,6 +157,7 @@ function normalizedTextWithOffsets(value) {
     { from: 'seecond', to: 'second', kept: [0, 1, 3, 4, 5, 6] },
     { from: 'veloocity', to: 'velocity', kept: [0, 1, 2, 3, 5, 6, 7, 8] },
     { from: 'velawcitey', to: 'velocity', kept: [0, 1, 2, 3, 5, 6, 7, 9] },
+    { from: 'multipliies', to: 'multiplies', kept: [0, 1, 2, 3, 4, 5, 6, 7, 9, 10] },
     { from: 'reduceespeedby', to: 'reducespeedby', kept: [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13] }
   ];
   for (const correction of corrections) {
