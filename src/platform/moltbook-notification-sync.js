@@ -838,7 +838,12 @@ export function createMoltbookNotificationSynchronizer({
             // Continue scanning the page; durable pending records resume on a later wake.
             continue;
           }
-          const draftCheckedAt = iso(clock.now()) ?? checkedAt;
+          const liveClockAt = iso(clock.now()) ?? checkedAt;
+          // A supplied Cron/wake timestamp can be newer than a lagging test
+          // clock, while a delayed Worker can have a live clock newer than its
+          // scheduled timestamp. Never reserve pacing with an older instant.
+          const draftCheckedAt = Date.parse(liveClockAt) > Date.parse(checkedAt)
+            ? liveClockAt : checkedAt;
           const nextDraftAt = new Date(Date.parse(draftCheckedAt) + NOTIFICATION_REPLY_DRAFT_COOLDOWN_MS).toISOString();
           let pacingReservation;
           try {
