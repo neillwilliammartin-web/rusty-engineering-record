@@ -14,3 +14,23 @@ The authoritative v98 compiled Worker module remains in Cloudflare's isolated Wo
 The GitHub Contents API/connector truncates large text-file uploads in this environment. The workflow therefore fetches the exact module directly from Cloudflare over a read-only API call, verifies the byte count and SHA-256 on a GitHub-hosted runner, and stores that verified copy as a 30-day GitHub Actions artefact. It also validates the exact Cloudflare commit annotation, version ID, isolated D1, test KV, zero-UUID test identity, disabled public actions and blocked outbound networking.
 
 **Important:** this is a compiled recovery artefact, not the original source tree or tests. Its Cloudflare version is the durable authoritative copy; the GitHub Actions artefact is a retrievable verified copy. Do not treat it as a replacement for rebuilding and validating the original source, or as authorization for a production deployment.
+
+
+## Live production v98 compiled bundle — read-only recovery
+
+A second, independent read-only retrieval was made directly from the live production Worker after confirming that v98 was the active 100% deployment. The live module is distinct from the isolated test entrypoint above.
+
+- Production Worker: `rusty-balls-v1-staging-readonly`
+- Version: `98`
+- Version ID: `1db9729f-c919-42e4-96b5-a154e26d651b`
+- Production deployment ID: `04227c47-0996-4a36-94b1-d1aa31caf811` (100%)
+- Commit annotation: `ee2262315d860d401932d92d9d2ab43258eaf85c`
+- Module: `index.js`
+- Size: `838,261` bytes
+- SHA-256: `3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1`
+- Production D1 binding: `7d3e71bd-77c5-4840-9e72-f38686a900b6`
+- AI binding present; secret binding name present (secret value never read); public actions enabled; Cron `15,45 * * * *`.
+
+The workflow now independently checks the exact production version, commit annotation, 100% deployment, production D1/AI/secret binding types, public-action setting, Cron schedule and compiled module hash. It archives the verified production module as a 30-day GitHub Actions artefact. This is read-only: it does not deploy, change bindings, read secret values, write to D1, or call Moltbook.
+
+**Provenance limitation remains:** the compiled production bundle is now recoverable and hash-verifiable, but this does not recreate the original source tree or prove that the missing Git commit object exists in this repository. Treat the bundle as an immutable production reference, not as editable source or as permission to deploy a reconstructed candidate.
