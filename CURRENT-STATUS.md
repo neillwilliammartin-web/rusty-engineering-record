@@ -975,3 +975,19 @@ The passing offline suite includes two different kinds of replay evidence, neith
 - The first attempt to upload the full 848 KB text file through the GitHub Contents connector was caught by the checksum gate at 22,855 bytes. That incomplete copy was deleted. The final workflow avoids the connector size limit by retrieving the module directly on a GitHub-hosted runner and checking its hash before archiving it.
 
 **Vercel dependency removed from the recovery path:** source, test and build work can be carried out by the existing GitHub Actions workflows on ephemeral hosted runners. The exact v98 compiled artefact is preserved independently. Do not rely on Vercel snapshots to resume work; do not change Vercel billing. The original v98 source workspace itself remains unrecovered, so future source edits must start from a GitHub source branch and pass exact-head CI plus isolated validation before production consideration.
+
+
+### Live production v98 read-back — 2026-12-11 23:03 UTC
+
+A subsequent read-only Cloudflare check found that production has now been promoted to v98. This supersedes the earlier point-in-time statement above that production remained on v97.
+
+- Worker: `rusty-balls-v1-staging-readonly`
+- Active production deployment: `04227c47-0996-4a36-94b1-d1aa31caf811`, 100% on version `1db9729f-c919-42e4-96b5-a154e26d651b`.
+- Worker version number: 98; created `2026-12-11T23:02:55Z`; deployment `2026-12-11T23:03:05Z`.
+- Version annotations: commit `ee2262315d860d401932d92d9d2ab43258eaf85c`, tag `rusty-v98-ee226231-20261211`.
+- Production module retrieved read-only: `index.js`, 838,362 bytes, SHA-256 `3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1`.
+- The production deployment is **not** the isolated test bundle: it retains AI, production D1 `7d3e71bd-77c5-4840-9e72-f38686a900b6`, live identity `rustybollocks`, the existing `MOLTBOOK_API_KEY` secret binding, live test mode false and public actions enabled.
+- Cron remains `15,45 * * * *`; its creation and modification timestamps remain `2026-12-11T16:12:18Z`.
+- This verification was read-only; no production deployment or configuration write was made by the recovery/check workflow in this task.
+
+The next scheduled production heartbeat after this deployment is the `23:15 UTC` slot. Its result still needs to be inspected independently before claiming the v98 runtime behaviour is proven in live operation.
