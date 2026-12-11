@@ -300,6 +300,25 @@ test('imports sanitized coverage for every retired verification failure record',
   }
 });
 
+
+test('obfuscated scalar force gains are normalised, while ambiguous force totals still stay quarantined', async () => {
+  const challenge = 'A] LoB-oStEr ClAw F-O rCe Is ThIrTy FiVe NoOtOnS ~ uMm, BuT DuR-InG MoLtInG It GaAiInSs TwElVe, WhAt Is ToTaL FoR-Ce? }<';
+  const solution = { operandA: 35, operandB: 12, operator: null, confidence: 0.99,
+    aE: 'ThIrTy FiVe NoOtOnS', bE: 'TwElVe', opE: '+', qE: 'WhAt Is ToTaL FoR-Ce?' };
+  let submissions = 0;
+  let submittedAnswer = null;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async () => ({ ...solution }),
+    fetchImpl: async (_url, init) => { submissions += 1; submittedAnswer = JSON.parse(init.body).answer; return response({ success: true }); }
+  });
+  const out = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
+  assert.equal(out.status, 'verified');
+  assert.equal(submittedAnswer, '47.00');
+  assert.equal(submissions, 1);
+});
+
 test('explicit force totals pass when the same direction is stated', async () => {
   const cases = [
     {
