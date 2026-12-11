@@ -303,8 +303,8 @@ export function createRustyWorkerRuntime(env, {
     return drafted;
   };
   runtime.ports.research = {
-    runCycle: ({ now, workProfile = 'all' }) => runAutonomousResearchCycle({
-      workProfile,
+    runCycle: ({ now, profile = 'all' }) => runAutonomousResearchCycle({
+      profile,
       now,
       settings: researchSettings,
       sources: researchSources,
