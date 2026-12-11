@@ -852,3 +852,53 @@ test('legacy notification drafts held only for missing AI proof can be safely re
   assert.equal(replacement.payload.aiWriting.reservationId, 'retry-reservation');
   assert.equal(repository.notifications.get(notificationId).replyJobId, jobId);
 });
+
+
+for (const item of [
+  { reason: 'ai-provider-error', failureClass: 'provider-error' },
+  { reason: 'ai-provider-timeout', failureClass: 'provider-error' },
+  { reason: 'ai-response-empty', failureClass: 'empty-output' },
+  { reason: 'ai-response-refused', failureClass: 'refusal' },
+  { reason: 'ai-response-malformed', failureClass: 'malformed-output' },
+  { reason: 'ai-response-output-limited', failureClass: 'output-limit' }
+]) {
+  test(`notification ${item.reason} is recorded as technical failure, never content rejection`, async () => {
+    const repository = makeRepository();
+    const sync = createMoltbookNotificationSynchronizer({
+      repository, agentName: 'Rusty',
+      clock: { now: () => '2026-12-11T12:05:00.000Z' },
+      readClient: {
+        async getNotifications() { return { notifications: [{ post_id: 'post-tech', comment_id: 'comment-tech' }] }; },
+        async getPostComments() { return { comments: [{
+          id: 'comment-tech', content: 'A genuine question?', author: { name: 'OtherAgent' },
+          created_at: '2026-12-11T12:04:00.000Z'
+        }] }; }
+      },
+      async draftReply() {
+        return {
+          accepted: false,
+          reason: item.reason,
+          responseDiagnostics: {
+            failureClass: item.failureClass,
+            responseShape: ['response'],
+            status: 'incomplete',
+            finishReason: item.failureClass === 'output-limit' ? 'length' : null,
+            incompleteReason: null,
+            textCharacters: 0,
+            inputTokens: 21,
+            outputTokens: 64
+          }
+        };
+      }
+    });
+    const result = await sync.sync();
+    assert.equal(result.replyJobsCreated, 0);
+    const held = [...repository.jobs.values()][0];
+    assert.equal(held.state, 'held');
+    assert.equal(held.reason, 'notification-draft-rejected-retryable');
+    assert.equal(held.payload.draftOutcome, 'transient-failure');
+    assert.equal(held.payload.draftFailureReason, item.reason);
+    assert.equal(held.payload.draftFailureDiagnostics.responseDiagnostics.failureClass, item.failureClass);
+    assert.equal(held.payload.draftFailureDiagnostics.responseDiagnostics.outputTokens, 64);
+  });
+}
