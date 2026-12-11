@@ -419,6 +419,26 @@ export async function runScheduledHeartbeatStep({
   }
 
   const savedState = await persist(repository, latest, finalState);
+  if (['a', 'b'].includes(researchProfileAttempted) && typeof repository.recordHeartbeatEvent === 'function') {
+    const profile = researchProfileAttempted;
+    const completed = result.researchProfileCompleted === profile;
+    try {
+      await repository.recordHeartbeatEvent({
+        id: heartbeat.id + ':research-profile:' + profile + ':' + wakeSlot,
+        heartbeatId: heartbeat.id, at: completedAt,
+        type: completed ? 'research-profile-completed' : 'research-profile-failed',
+        description: 'Research Profile ' + profile.toUpperCase() + (completed ? ' completed' : ' did not complete') + ' for scheduled wake ' + wakeSlot + '.',
+        details: {
+          workerRunId, wakeSlot, profile,
+          status: result.researchProfileStatus ?? (completed ? 'completed' : 'failed'), completed,
+          summary: (savedState.lastLogicalHeartbeat?.id === heartbeat.id
+            ? savedState.lastLogicalHeartbeat.researchProfileRuns
+            : savedState.activeLogicalHeartbeat?.id === heartbeat.id
+              ? savedState.activeLogicalHeartbeat.researchProfileRuns : [])?.find(item => item.profile === profile && item.wakeSlot === wakeSlot)?.summary ?? null
+        }
+      });
+    } catch { /* Research telemetry must not stop the scheduled timetable. */ }
+  }
   return {
     action: decision.action,
     ran: true,
