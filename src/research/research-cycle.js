@@ -1031,5 +1031,5 @@ export async function recordVerifiedLearning({ repository, postId, metrics, obse
 
 export function createResearchHeartbeatPort({ settings, sources, repository }) {
   if (!settings || !sources || !repository) throw new TypeError('settings, sources and repository are required');
-  return Object.freeze({ runCycle: ({ now, profile = 'all' }) => runAutonomousResearchCycle({ now, profile, settings, sources, repository }) });
+  return Object.freeze({ runCycle: ({ now, workProfile = 'all' }) => runAutonomousResearchCycle({ now, workProfile, settings, sources, repository }) });
 }
