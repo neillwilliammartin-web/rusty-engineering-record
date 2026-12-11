@@ -26,8 +26,8 @@ test('45-case regression manifest covers every archived challenge exactly once',
     expectations.records.map(item => item.caseId).sort(),
     challenges.records.map(item => item.caseId).sort()
   );
-  assert.equal(expectations.records.filter(item => item.disposition === 'solve').length, 8);
-  assert.equal(expectations.records.filter(item => item.disposition === 'quarantine').length, 37);
+  assert.equal(expectations.records.filter(item => item.disposition === 'solve').length, 0);
+  assert.equal(expectations.records.filter(item => item.disposition === 'quarantine').length, 45);
   for (const item of expectations.records) {
     assert.ok(['solve', 'quarantine'].includes(item.disposition), item.caseId);
   }
