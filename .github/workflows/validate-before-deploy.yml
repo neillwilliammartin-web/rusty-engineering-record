@@ -14,8 +14,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: rusty-validation-${{ github.ref }}
-  cancel-in-progress: true
+  group: rusty-validation-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   offline-tests-and-isolated-build:
