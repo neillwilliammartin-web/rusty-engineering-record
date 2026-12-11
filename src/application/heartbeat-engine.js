@@ -678,6 +678,7 @@ export async function runHeartbeat(input, ports) {
             createdAt: now, status: 'technical-failure', reason,
             failureClass: responseDiagnostics.failureClass,
             responseDiagnostics: {
+              failureClass: responseDiagnostics.failureClass ?? null,
               responseShape: responseDiagnostics.responseShape ?? null,
               completionState: responseDiagnostics.completionState ?? null,
               finishReason: responseDiagnostics.finishReason ?? null,
