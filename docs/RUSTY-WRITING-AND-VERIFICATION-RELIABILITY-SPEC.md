@@ -119,3 +119,12 @@ A challenge failure must hold only the affected public action/path. Keep indepen
 ### Evidence boundary
 
 The retired Dropbox inventory contains manuals, audit records, test registers, source snapshot manifests and two small source/test ZIP snapshots. The retrieved Paper manifests and historical registers are evidence of requirements and reported outcomes, not a verified extraction of the complete retired source. The source archive register must be inspected and checksum-verified before any claim that the original source or raw editorial bank has been recovered. No historical pass count is carried forward as a new-candidate test result.
+
+
+### Earlier V1 source-snapshot lessons
+
+The Stage 1 ZIP was read through Dropbox's text extraction. It contains a 24-card starter material set, not the full 167-item historical bank. The useful design pattern is a card with a subject, a distinct angle, comic techniques and explicit slot fit; record a stable fingerprint from the subject/angle and exclude recently used fingerprints before selection. The prototype recorded use outcomes such as drafted, and its tests proved slot filtering and that used cards leave the recent candidate pool. The current Rusty should retain these behaviours through its own data model and tests, not copy the Python source or its exact starter jokes.
+
+The Stage 1/2 verification records also distinguish a successful method, a safe refusal needing better recognition, a definite platform rejection and an uncertain transport outcome. These are now intentional reason aliases in the new verification learning map. A success is a method precedent to re-derive, not a reusable answer; a refusal is not a platform failure; a timeout is not evidence of wrong arithmetic and must never trigger reuse of the one-use code. The earlier parser used decimal arithmetic with explicit two-decimal rounding, refused conflicting units and force totals without direction, and saved bounded/deduplicated lessons. The current implementation keeps its own independent parser, double-parse agreement and local evidence checks.
+
+The ZIP's 23-test result is historical evidence only. It is not counted as a test pass for the current Rusty candidate.
