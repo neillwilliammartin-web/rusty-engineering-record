@@ -111,16 +111,15 @@ jobs:
           assert len(schedules) == 1 and schedules[0]["cron"] == "15,45 * * * *"
 
           raw = Path("/tmp/rusty-live-v98-content.multipart").read_bytes()
-          boundary = os.environ["CONTENT_TYPE"].split("boundary=", 1)[1].strip().strip('"')
-          marker = ("--" + boundary).encode()
-          parts = raw.split(marker)
+          crlf = bytes((13, 10))
+          boundary = raw.split(crlf, 1)[0]
+          parts = raw.split(boundary)
           matches = [part for part in parts if b'name="index.js"' in part]
           assert len(matches) == 1, f"expected exactly one index.js part, got {len(matches)}"
-          module = matches[0].split(b"\r\n\r\n", 1)[1]
-          crlf = bytes((13, 10))
-          if crlf + b"--" in module:
-              module = module.rsplit(crlf + b"--", 1)[0]
-          module = module.rstrip(crlf)
+          module = matches[0].split(crlf + crlf, 1)[1]
+          module = module.removesuffix(crlf + b"--" + crlf)
+          module = module.removesuffix(crlf + b"-" + crlf)
+          module = module.removesuffix(crlf)
           assert len(module) == int(os.environ["PROD_BYTES"]), f"production module size mismatch: {len(module)}"
           digest = hashlib.sha256(module).hexdigest()
           assert digest == os.environ["PROD_SHA256"], f"production module SHA-256 mismatch: {digest}"
