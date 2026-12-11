@@ -279,7 +279,13 @@ export function createRustyWorkerRuntime(env, {
     const record = {
       id: 'writing-draft-learning:' + crypto.randomUUID(), kind: 'writing-draft-learning',
       lane: 'writing-quality', subjectId: null, createdAt, status: 'rejected',
-      contentType: kind, purpose: input.purpose ?? lane, diagnosticReasons
+      contentType: kind,
+      purpose: input.purpose ?? lane,
+      ...(typeof input.jobId === 'string' && input.jobId ? { jobId: input.jobId } : {}),
+      ...(Number.isSafeInteger(input.attemptCount) && input.attemptCount > 0
+        ? { attemptCount: input.attemptCount, firstPass: input.attemptCount === 1 } : {}),
+      rejection: result?.reason ?? 'writing-quality-rejected',
+      diagnosticReasons
     };
     sharedWritingLessons = [record, ...(sharedWritingLessons ?? [])].slice(0, 12);
     try { await runtime.researchRepository.saveResearchRecord(record); } catch { /* Learning storage must not turn a safe draft rejection into a public action. */ }
