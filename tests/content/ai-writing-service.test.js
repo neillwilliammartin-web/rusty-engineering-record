@@ -62,7 +62,7 @@ test('AI writer reserves before inference and settles measured neurons', async (
   const writer = createAccountedAiWritingService({ ai: { async run(model, input) {
     called = true;
     assert.equal(model, '@cf/openai/gpt-oss-120b');
-    assert.equal(input.max_tokens, 160);
+    assert.equal(input.max_tokens, 192);
     assert.ok(input.messages[0].content.includes('Style example'));
     assert.ok(input.messages[0].content.includes('wet biscuit'));
     assert.equal(input.reasoning_effort, 'low');
@@ -248,7 +248,7 @@ test('comment drafts use a short one-liner brief and a smaller output limit', as
   } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'comment', subject: 'A daft opinion', context: 'A short test thread' });
   assert.equal(result.accepted, true);
-  assert.equal(request.max_tokens, 160);
+  assert.equal(request.max_tokens, 192);
   assert.match(request.messages[0].content, /one complete, punchy sentence/u);
   assert.match(request.messages[0].content, /8–18 words/u);
   assert.match(request.messages[0].content, /never more than 25/u);
@@ -283,7 +283,7 @@ test('notification replies have the same strict short-comment limit', async () =
     kind: 'comment', purpose: 'notification-reply', subject: 'Reply to a notification',
     context: 'A user has made a point about tea.'
   });
-  assert.deepEqual(requests.map(request => request.max_tokens), [80, 128]);
+  assert.deepEqual(requests.map(request => request.max_tokens), [192, 320]);
   assert.match(requests[0].messages[0].content, /Notification replies are one complete sentence/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
@@ -547,8 +547,8 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_tokens, 80);
-  assert.equal(inputs[1].max_tokens, 128);
+  assert.equal(inputs[0].max_tokens, 192);
+  assert.equal(inputs[1].max_tokens, 320);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });

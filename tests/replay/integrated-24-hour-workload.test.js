@@ -267,11 +267,11 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
   assert.ok(usage.dailyLimit <= FREE_DAILY_NEURONS);
 
   // Atomic shared-ledger race: two separate Worker workloads compete for the
-  // final 1,000 working Neurons; at most one may reserve, and the account never exceeds 10k.
+  // final 700 working Neurons; at most one may reserve, and the account never exceeds 10k.
   const raceRuntime = createRustyWorkerRuntime(makeEnvironment(ai, createD1()), { clock, fetchImpl: async () => { throw new Error('no network'); } });
-  const raceBaseline = await raceRuntime.repository.reserveUsage('aiNeurons', 7_659, 'race-baseline', clock.now());
+  const raceBaseline = await raceRuntime.repository.reserveUsage('aiNeurons', 8_610, 'race-baseline', clock.now());
   assert.equal(raceBaseline.ok, true);
-  await raceRuntime.repository.settleUsage(raceBaseline.reservation.id, 7_659, { usageSource: 'measured' });
+  await raceRuntime.repository.settleUsage(raceBaseline.reservation.id, 8_610, { usageSource: 'measured' });
   const race = await Promise.all([
     raceRuntime.repository.reserveUsage('aiNeurons', 700, 'race-worker-a', clock.now()),
     raceRuntime.repository.reserveUsage('aiNeurons', 600, 'race-worker-b', clock.now())

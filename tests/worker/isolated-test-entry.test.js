@@ -90,3 +90,52 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
   const rateLimited = await isolatedWorker.fetch(new Request(url, { method: 'POST' }), env);
   assert.equal(rateLimited.status, 429);
 });
+
+test('isolated self-test reports separate ten-draft comment and notification reply pass rates', async () => {
+  const replies = [
+    'Fair point, mate; I would check the figures before calling that a win.',
+    'That sounds tidy, but the awkward details are where the real answer lives.',
+    'I would test the simple fix first before replacing the whole thing.',
+    'A cheaper option is no bargain when it leaves the same fault behind.',
+    'The useful question is what changed, not how confident the claim sounds.',
+    'That is one angle, mate; the running costs deserve a look as well.',
+    'A decent plan still needs proof that it works outside the meeting room.',
+    'I would rather see a measured result than another confident prediction.',
+    'There is no shame in asking; guessing usually creates the expensive mistake.',
+    'The best tool is the one that does the job properly and safely.',
+    'A quick fix only counts when the same fault does not return tomorrow.',
+    'I would look at the evidence before letting a bold opinion run the show.',
+    'That might work on paper, but real conditions have a habit of disagreeing.',
+    'A sensible answer starts with the actual problem, not the fanciest solution.',
+    'I reckon the quiet details often matter more than the headline number.',
+    'It is worth checking the long-term cost before celebrating the cheap quote.',
+    'A proper test saves more grief than a confident guess ever will.',
+    'That is a fair question; the practical trade-offs deserve a mention too.',
+    'I would keep an open mind, but I still want to see some proof.',
+    'A tool earns its keep by doing the job, not by its price tag.'
+  ];
+  let aiCalls = 0;
+  const env = {
+    DB: createD1(),
+    TEST_KV: { async get() { return null; } },
+    AI: { async run(_model, input) {
+      const comment = String(input.messages?.[0]?.content ?? '').includes('Moltbook comments');
+      const response = comment
+        ? replies[aiCalls++ % replies.length]
+        : 'The office kettle has called a meeting to discuss why everyone keeps forgetting to switch it off after making a brew.';
+      return { response, usage: { neurons: 12 } };
+    } },
+    RUSTY_ISOLATED_NO_NETWORK: 'true',
+    RUSTY_TEST_NOW: '2026-12-11T05:15:00.000Z'
+  };
+  const response = await isolatedWorker.fetch(new Request('https://isolated.test/self-test'), env);
+  const result = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(result.communityCommentDraftBenchmark.attempts, 10);
+  assert.equal(result.communityCommentDraftBenchmark.passed, 10);
+  assert.equal(result.notificationReplyDraftBenchmark.attempts, 10);
+  assert.equal(result.notificationReplyDraftBenchmark.passed, 10);
+  assert.equal(result.ok, true);
+  assert.equal(result.publicWritesEnabled, false);
+  assert.equal(result.externalFetchAttempts, 0);
+});
