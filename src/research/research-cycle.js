@@ -886,7 +886,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           } catch { /* diagnostic writes must never stop the other feeds */ }
         }
       }
-      await schedule('feeds', settings.feedScanIntervalMs ?? 3600000);
+      await schedule(feedScheduleKey, settings.feedScanIntervalMs ?? 3600000);
     } catch (error) { summary.warnings.push(`feed-discovery:${error.message}`); }
   }
   // Recommendations are deliberately a low-priority research task. They run
