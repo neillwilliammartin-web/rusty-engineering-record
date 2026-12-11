@@ -625,6 +625,12 @@ const OPERATION_CUES = Object.freeze({
   '*': /(?:times|multipliedby|product(?:of)?)/u,
   '/': /(?:dividedby|quotient|over)/u
 });
+const OPERATOR_INFERENCE_CUES = Object.freeze({
+  '+': /(?:plus|add|adds|added|adding|sum|gain|gains|gained|increaseby|increasedby|accelerateby|acceleratesby|acceleratedby|acceleratingby|boostsby|samedirection)/u,
+  '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|decreasedby|lose|loses|lost|losing|removed|oppositedirection)/u,
+  '*': /(?:times|multipliedby|productof)/u,
+  '/': /(?:dividedby|quotient)/u
+});
 
 function operationCueMatches(pattern, value) {
   const normalized = normalizeEvidence(value);
@@ -676,12 +682,9 @@ function deriveGroundedEvidence(value, challengeText) {
     qE: cleanEvidenceText(item.qE ?? item.questionEvidence, 140)
   };
   const source = normalizeEvidence(challengeText);
-  const detectedOperations = Object.entries(OPERATION_CUES)
+  const detectedOperations = Object.entries(OPERATOR_INFERENCE_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, source))
     .map(([operator]) => operator);
-  // A model may identify the operation phrase but omit or misformat the
-  // operator field. Recover it only when the complete source contains exactly
-  // one recognised operation family; conflicting or absent cues stay held.
   const groundedOperator = ['+', '-', '*', '/'].includes(item.operator)
     ? item.operator : detectedOperations.length === 1 ? detectedOperations[0] : null;
   if (existing.aE && existing.bE && existing.opE && existing.qE &&
