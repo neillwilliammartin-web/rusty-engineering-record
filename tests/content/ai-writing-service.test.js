@@ -449,7 +449,7 @@ test('successful writing examples enter the model prompt only as bounded craft r
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       prompt = input.messages[1].content;
-      return { response: 'A sharp reply, mate.', usage: { neurons: 3 } };
+      return { response: 'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?', usage: { neurons: 3 } };
     } },
     repository: repo, clock
   });
