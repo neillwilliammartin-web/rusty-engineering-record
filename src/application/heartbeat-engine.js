@@ -160,7 +160,7 @@ async function parkDailyLimitedPosts(input, ports, now, nowMs) {
 }
 
 async function runResearchCycleOnce(input, ports, now) {
-  if (input.researchCycleRan === true || input.researchCycleAllowed !== true ||
+  if (input.researchCycleAllowed !== true ||
       typeof ports.research?.runCycle !== 'function') return;
   const slotMinute = Number.isFinite(Date.parse(input.scheduledSlot ?? ''))
     ? new Date(input.scheduledSlot).getUTCMinutes() : null;
