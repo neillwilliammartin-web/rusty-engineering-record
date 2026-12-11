@@ -146,6 +146,12 @@ jobs:
             .researchDepartmentReady == true and
             .writingDepartmentAvailable == true and
             .writingTestAccepted == true and
+            .communityCommentDraftBenchmark.attempts == 10 and
+            .communityCommentDraftBenchmark.passed >= 9 and
+            .communityCommentDraftBenchmark.meetsTarget == true and
+            .notificationReplyDraftBenchmark.attempts == 10 and
+            .notificationReplyDraftBenchmark.passed >= 9 and
+            .notificationReplyDraftBenchmark.meetsTarget == true and
             .publicSubmitBlocked == true and
             .externalFetchAttempts == 0
           ' <<< "$response" >/dev/null
