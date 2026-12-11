@@ -1,4 +1,5 @@
 name: Rusty gated live deployment
+# Live release is restricted to an explicit marker commit on the reviewed candidate branch.
 
 on:
   push:
