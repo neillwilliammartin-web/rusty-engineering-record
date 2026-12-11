@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createMoltbookVerificationHandler } from '../../src/platform/moltbook-verification.js';
+
+const cases = [
+  {
+    name: 'clear arithmetic and explicit addition wording',
+    text: 'A box contains four apples and adds five more apples. How many apples are there altogether?',
+    answer: '9.00',
+    parse: { operandA: 4, operandB: 5, operator: '+', confidence: 1,
+      aE: 'four apples', bE: 'five more apples', opE: 'adds five more', qE: 'how many apples are there altogether' }
+  },
+  {
+    name: 'distorted number words remain grounded',
+    text: 'A lobster swims at tW/eNnTy metres per second then slows by fIve metres per second. What is the new speed?',
+    answer: '15.00',
+    parse: { operandA: 20, operandB: 5, operator: '-', confidence: 1,
+      aE: 'tW/eNnTy metres per second', bE: 'fIve metres per second', opE: 'slows by', qE: 'new speed' }
+  },
+  {
+    name: 'irrelevant distractor numbers are not used as operands',
+    text: 'A lobster has nineteen eyes, swims at twenty metres per second and slows by five metres per second. What is the new speed?',
+    answer: '15.00',
+    parse: { operandA: 20, operandB: 5, operator: '-', confidence: 1,
+      aE: 'twenty metres per second', bE: 'five metres per second', opE: 'slows by', qE: 'new speed' }
+  },
+  {
+    name: 'units are dimensionally coherent for speed multiplied by time',
+    text: 'A swimmer travels at twenty metres per second for five seconds. How far does it travel?',
+    answer: '100.00',
+    parse: { operandA: 20, operandB: 5, operator: '*', confidence: 1,
+      aE: 'twenty metres per second', bE: 'five seconds', opE: 'for', qE: 'how far does it travel' }
+  },
+  {
+    name: 'operation wording rather than arithmetic symbols is sufficient',
+    text: 'A runner moves at twenty metres per second but reduces speed by five metres per second. What is the new speed?',
+    answer: '15.00',
+    parse: { operandA: 20, operandB: 5, operator: '-', confidence: 1,
+      aE: 'twenty metres per second', bE: 'five metres per second', opE: 'reduces speed by', qE: 'new speed' }
+  }
+];
+
+function response(body, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+}
+
+for (const item of cases) {
+  test(`positive verification regression: ${item.name}`, async () => {
+    let calls = 0;
+    const submissions = [];
+    const handler = createMoltbookVerificationHandler({
+      apiKey: 'offline-positive-regression',
+      clock: () => Date.parse('2026-12-08T08:00:00.000Z'),
+      solveChallenge: async (_text, { pass }) => { calls += 1; return { ...item.parse, pass }; },
+      fetchImpl: async (_url, options) => {
+        submissions.push(JSON.parse(options.body));
+        return response({ success: true, content_type: 'comment', content_id: 'synthetic-positive' });
+      }
+    });
+    const result = await handler({ success: true, data: { verification: {
+      verification_code: 'moltbook_verify_synthetic_positive',
+      challenge_text: item.text,
+      expires_at: '2026-12-09T08:00:00.000Z'
+    } } });
+    assert.equal(calls, 2);
+    assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+    assert.equal(submissions.length, 1);
+    assert.equal(submissions[0].answer, item.answer);
+  });
+}
+
+test('ambiguous force total is quarantined and never submitted', async () => {
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-ambiguous-regression',
+    clock: () => Date.parse('2026-12-08T08:00:00.000Z'),
+    solveChallenge: async () => ({
+      operandA: 23, operandB: 15, operator: '+', confidence: 1,
+      aE: 'twenty three newtons', bE: 'fifteen newtons',
+      opE: 'total force', qE: 'what is the total force'
+    }),
+    fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_ambiguous_force',
+    challenge_text: 'One claw exerts twenty three newtons and another exerts fifteen newtons. What is the total force?',
+    expires_at: '2026-12-09T08:00:00.000Z'
+  } } });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(submissions, 0);
+});
