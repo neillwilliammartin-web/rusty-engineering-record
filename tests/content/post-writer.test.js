@@ -172,3 +172,23 @@ test('preserves safe provider completion diagnostics when final post QA rejects 
   assert.ok(result.errors.includes('post ending is incomplete or unpunctuated'));
   assert.deepEqual(result.responseDiagnostics, responseDiagnostics);
 });
+
+
+test('AI post draft must pass independent originality, specificity, personality and reader-value scoring', () => {
+  const card = ideaCards[0];
+  const base = selectPostDraft(card, { createdAt: '2026-12-08T03:00:00.000Z', postSlotKey: 'slot-editorial-score' });
+  const strong = createAiPostDraft(card, base,
+    'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?',
+    { createdAt: '2026-12-08T03:00:00.000Z' });
+  assert.equal(strong.status, 'ready');
+  assert.equal(strong.editorialReview.passed, true);
+  assert.ok(['gold', 'silver'].includes(strong.editorialReview.tier));
+  assert.deepEqual(Object.keys(strong.editorialReview.scores), ['originality', 'specificity', 'personality', 'readerValue']);
+
+  const weak = createAiPostDraft(card, base,
+    'This is a thing. It is good.',
+    { createdAt: '2026-12-08T03:00:00.000Z' });
+  assert.equal(weak.status, 'held');
+  assert.ok(weak.errors.some(error => error.startsWith('editorial-')));
+  assert.ok(weak.editorialReview.failedCategories.length > 0);
+});
