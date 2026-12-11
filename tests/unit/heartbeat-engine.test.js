@@ -144,7 +144,7 @@ test('a notification inbox outage does not stop independent discussion discovery
   assert.equal(researchCalls, 1);
 });
 
-test('pending notification work is handled before autonomous research or discovery', async () => {
+test('held notification work does not starve independent research or discovery', async () => {
   const now = '2026-12-07T09:05:00.000Z';
   const h = createHarness({ now });
   let researchCalls = 0;
@@ -152,11 +152,32 @@ test('pending notification work is handled before autonomous research or discove
   h.ports.storage.listOpenJobs = async () => [];
   h.ports.research = { async runCycle() { researchCalls += 1; return { discussionsFound: 10 }; } };
   const result = await engine.runHeartbeat({
-    runId: 'notification-before-research', leaseMs: 60_000, jobs: [],
+    runId: 'notification-does-not-starve-research', leaseMs: 60_000, jobs: [],
     heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(result.status, 'safe-work-pending');
-  assert.equal(researchCalls, 0);
+  assert.equal(result.reason, 'notification-reply-needs-a-safe-draft');
+  assert.equal(researchCalls, 1, 'discovery must run even while a notification reply remains held');
+  assert.deepEqual(result.pendingNotificationWork, [{ id: 'notification-1' }]);
+});
+
+test('research-created community work can proceed while a notification reply remains held', async () => {
+  const now = '2026-12-07T09:06:00.000Z';
+  const h = createHarness({ now, visibleIds: ['discovered-comment'] });
+  const discovered = job('discovered-comment', 'ordinary-comment', 4, now);
+  h.ports.notifications = { async sync() { return { available: true, pendingWork: [{ id: 'held-notification' }] }; } };
+  h.ports.research = { async runCycle() {
+    return { initialCommentsQueued: 1, discussionsFound: 1 };
+  } };
+  h.ports.storage.listOpenJobs = async () => [discovered];
+  const result = await engine.runHeartbeat({
+    runId: 'community-work-with-held-notification', leaseMs: 60_000, jobs: [],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.id, 'discovered-comment');
+  assert.equal(h.platform.writes.length, 1);
+  assert.deepEqual(result.pendingNotificationWork, [{ id: 'held-notification' }]);
 });
 
 test('defers a write until 21 seconds after the last public attempt', async () => {
