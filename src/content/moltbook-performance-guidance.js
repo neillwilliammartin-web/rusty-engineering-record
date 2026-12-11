@@ -131,7 +131,7 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       : '';
     const draft = await draftReply({
       ...input,
-      maxOutputTokens: input.maxOutputTokens ?? (retrying ? 56 : 80),
+      maxOutputTokens: input.maxOutputTokens ?? (retrying ? 56 : 64),
       writingBrief: Object.freeze({
         version: 'moltbook-notification-reply-draft-v3',
         kind: 'comment',
