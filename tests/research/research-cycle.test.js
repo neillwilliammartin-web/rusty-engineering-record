@@ -651,3 +651,58 @@ test('research votes are reviewed, one per cycle, saved before transport and nev
   const records = await baseRepository.listResearchRecords({ kind: 'vote-decision' });
   assert.deepEqual(records.map(record => record.status).sort(), ['voted', 'voted']);
 });
+
+test('alternating profiles split optional research feeds while discussion discovery runs on both', async t => {
+  const { repository } = await temporaryRepository(t);
+  const feeds = [
+    { id: 'self-a', lane: 'rusty_self', url: 'https://example.com/self-a' },
+    { id: 'self-b', lane: 'rusty_self', url: 'https://example.com/self-b' },
+    { id: 'owner-a', lane: 'owner_factory', url: 'https://example.com/owner-a' },
+    { id: 'owner-b', lane: 'owner_stocks_shares', url: 'https://example.com/owner-b' }
+  ];
+  const feedReads = [];
+  let discussionReads = 0;
+  const sources = {
+    async listDiscussions() { discussionReads += 1; return []; },
+    async readFeed({ id }) { feedReads.push(id); return []; }
+  };
+  const settings = { feeds, discussionScanIntervalMs: 15 * 60_000 };
+  const a = await runAutonomousResearchCycle({
+    now: '2026-12-11T03:15:00Z', settings, sources, repository, workProfile: 'a'
+  });
+  const b = await runAutonomousResearchCycle({
+    now: '2026-12-11T03:45:00Z', settings, sources, repository, workProfile: 'b'
+  });
+  assert.equal(a.discussionsFound, 0);
+  assert.equal(b.discussionsFound, 0);
+  assert.equal(discussionReads, 2, 'core discussion discovery must run in both profiles');
+  assert.deepEqual(feedReads.sort(), ['owner-a', 'owner-b', 'self-a', 'self-b']);
+  assert.equal(await repository.getSchedule('feeds:a'), '2026-12-11T03:30:00.000Z');
+  assert.equal(await repository.getSchedule('feeds:b'), '2026-12-11T04:45:00.000Z');
+});
+
+test('agent discovery is profile A only and conversations are profile B only', async t => {
+  const { repository } = await temporaryRepository(t);
+  let agentReads = 0;
+  let threadReads = 0;
+  await repository.saveResearchRecord({
+    id: 'conversation:profile-b', kind: 'joined-conversation', lane: 'moltbook',
+    subjectId: 'profile-b', threadId: 'profile-b', joinedAt: '2026-12-11T02:00:00Z',
+    createdAt: '2026-12-11T02:00:00Z', lastCommentCount: 0, status: 'active',
+    nextCheckAt: '2026-12-11T03:00:00Z'
+  });
+  const sources = {
+    async listAgents() { agentReads += 1; return []; },
+    async getDiscussionThread() { threadReads += 1; return { available: true, comments: [] }; }
+  };
+  await runAutonomousResearchCycle({
+    now: '2026-12-11T03:15:00Z', settings: {}, sources, repository, workProfile: 'a'
+  });
+  assert.equal(agentReads, 1);
+  assert.equal(threadReads, 0);
+  await runAutonomousResearchCycle({
+    now: '2026-12-11T03:45:00Z', settings: {}, sources, repository, workProfile: 'b'
+  });
+  assert.equal(agentReads, 1);
+  assert.equal(threadReads, 1);
+});
