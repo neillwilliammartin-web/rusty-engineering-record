@@ -459,6 +459,59 @@ export default {
               repairAttempts: Number(result?.repairAttempts ?? 0),
               neurons: Number.isFinite(Number(result?.neurons)) ? Number(result.neurons) : null
             });
+          } catch (error) {
+            results.push({ accepted: false, reason: String(error?.code ?? error?.name ?? 'draft-error').slice(0, 80) });
+          }
+        }
+        const passed = results.filter(result => result.accepted).length;
+        return {
+          attempts: results.length, passed, failed: results.length - passed,
+          passRate: results.length ? passed / results.length : 0,
+          minimumRequired: Math.ceil(results.length * 0.9),
+          meetsTarget: results.length === 10 && passed >= 9,
+          failures: results.filter(result => !result.accepted).map(result => ({ reason: result.reason, responseDiagnostics: result.responseDiagnostics, repairAttempts: result.repairAttempts, neurons: result.neurons }))
+        };
+      };
+      const communityCommentDraftBenchmark = await runBenchmark(
+        commentPrompts, input => runtime.ports.writing.draftComment(input)
+      );
+      const notificationReplyDraftBenchmark = await runBenchmark(
+        replyPrompts, input => runtime.ports.writing.draftNotificationReply(input)
+      );
+      let publicSubmitBlocked = false;
+      try { await runtime.ports.platform.submit({}); }
+      catch (error) { publicSubmitBlocked = String(error?.message ?? error).includes('public actions are disabled'); }
+      return Response.json({
+        ok: publicSubmitBlocked && blockedFetchCalls === 0 &&
+          (runtime.ports?.communityActions ?? null) === null &&
+          writingResult?.accepted === true &&
+          communityCommentDraftBenchmark.meetsTarget === true &&
+          notificationReplyDraftBenchmark.meetsTarget === true,
+        candidateRuntimeCreated: true,
+        d1RepositoryRead: true,
+        operationMode: mode?.mode ?? 'unknown',
+        isolatedKvRead: true,
+        kvProbePresent: kvProbe !== null,
+        publicWritesEnabled: runtime.publicWritesEnabled,
+        communityActionsAvailable: (runtime.ports?.communityActions ?? null) !== null,
+        notificationsDepartmentReady: Boolean(runtime.ports?.notifications),
+        researchDepartmentReady: Boolean(runtime.ports?.research),
+        writingDepartmentAvailable: Boolean(runtime.ports?.writing),
+        writingTestAccepted: writingResult?.accepted === true,
+        writingTestUsageVerified: writingResult?.usageVerified === true,
+        writingTestText: writingResult?.text ?? null,
+        writingTestReason: writingResult?.reason ?? null,
+        writingTestDiagnostics: writingResult?.draftDiagnostics?.reasons ?? [],
+        writingTestResponseDiagnostics: writingResult?.responseDiagnostics ?? null,
+        writingTestNeurons: writingResult?.neurons ?? null,
+        communityCommentDraftBenchmark,
+        notificationReplyDraftBenchmark,
+        publicSubmitBlocked,
+        externalNetwork: 'blocked-by-test-adapter',
+        externalFetchAttempts: blockedFetchCalls,
+        heartbeatExecuted: false,
+        scheduledHandler: false
+      });
     } catch (error) {
       return Response.json({ ok: false, error: String(error?.message ?? error), externalFetchAttempts: blockedFetchCalls }, { status: 500 });
     }
