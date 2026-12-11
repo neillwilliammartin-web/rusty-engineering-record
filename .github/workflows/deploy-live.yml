@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - rusty-cpu-preflight-20261210
-    paths:
-      - .github/workflows/deploy-live.yml
 
 permissions:
   contents: read
