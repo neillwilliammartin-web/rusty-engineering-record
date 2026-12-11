@@ -144,3 +144,25 @@ test('a missing model operator is not inferred when source operation cues confli
   assert.equal(result.status, 'quarantined');
   assert.equal(submissions, 0);
 });
+
+
+test('a generic total question is not treated as an explicit addition cue', async () => {
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-generic-total-regression',
+    clock: () => Date.parse('2026-12-08T08:00:00.000Z'),
+    solveChallenge: async () => ({
+      operandA: 4, operandB: 5, operator: null, confidence: 1,
+      aE: 'four apples', bE: 'five apples',
+      opE: 'total', qE: 'what is the total'
+    }),
+    fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_generic_total',
+    challenge_text: 'A basket contains four apples and another contains five apples. What is the total?',
+    expires_at: '2026-12-09T08:00:00.000Z'
+  } } });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(submissions, 0);
+});
