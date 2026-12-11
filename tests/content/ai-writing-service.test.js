@@ -489,3 +489,65 @@ test('unrecognised provider labels are omitted rather than retained as possible 
   assert.equal(result.responseDiagnostics.providerCode, null);
   assert.equal(JSON.stringify(result.responseDiagnostics).includes(suspicious), false);
 });
+
+
+test('comment QA gets exactly one accounted repair attempt before it is rejected', async () => {
+  const repo = repository();
+  const outputs = [
+    { response: 'That sounds useful. I would try it.', usage: { neurons: 8 } },
+    { response: 'That sounds useful, mate; I would give it a proper go.', usage: { neurons: 9 } }
+  ];
+  let calls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { calls += 1; return outputs.shift(); } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A specific point to answer' });
+  assert.equal(calls, 2);
+  assert.equal(result.accepted, true);
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.firstAttemptFailure, 'comment-incomplete-or-unpunctuated');
+  assert.match(result.text, /proper go/u);
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+});
+
+test('comment QA never performs more than one repair attempt', async () => {
+  const repo = repository();
+  let calls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { calls += 1; return { response: 'That sounds useful. I would try it.', usage: { neurons: 8 } }; } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'comment', subject: 'A real discussion' });
+  assert.equal(calls, 2);
+  assert.equal(result.accepted, false);
+  assert.equal(result.repairAttempts, 1);
+});
+
+
+test('notification replies repair one output-limited response with a larger bounded token budget', async () => {
+  const repo = repository();
+  const inputs = [];
+  const outputs = [
+    { response: 'That is a fair', finish_reason: 'length', usage: { neurons: 8 } },
+    { response: 'That is a fair point, mate; the evidence needs checking before we call it settled.',
+      finish_reason: 'stop', usage: { neurons: 9 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({
+    kind: 'comment', purpose: 'notification-reply',
+    subject: 'A real notification', context: 'A specific point to answer'
+  });
+  assert.equal(result.accepted, true);
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
+  assert.equal(inputs.length, 2);
+  assert.equal(inputs[0].max_tokens, 80);
+  assert.equal(inputs[1].max_tokens, 128);
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+});

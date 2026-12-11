@@ -26,6 +26,7 @@ on:
       - rusty-heartbeat-reliability-fixes-20261211
       - rusty-wakeslot-minute-normalization-20261211
       - rusty-inbox-pagination-overlay-20261211
+      - rusty-reliability-current-release-20261211
     paths:
       - "src/**"
       - "tests/**"

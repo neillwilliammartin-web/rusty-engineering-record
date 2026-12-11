@@ -160,7 +160,7 @@ async function parkDailyLimitedPosts(input, ports, now, nowMs) {
 }
 
 async function runResearchCycleOnce(input, ports, now) {
-  if (input.researchCycleRan === true || input.researchCycleAllowed !== true ||
+  if (input.researchCycleAttemptedThisStep === true || input.researchCycleAllowed !== true ||
       typeof ports.research?.runCycle !== 'function') return;
   const slotMinute = Number.isFinite(Date.parse(input.scheduledSlot ?? ''))
     ? new Date(input.scheduledSlot).getUTCMinutes() : null;
@@ -168,49 +168,26 @@ async function runResearchCycleOnce(input, ports, now) {
     ? input.workProfile : slotMinute === 15 ? 'a' : slotMinute === 45 ? 'b' : 'all';
   const completedProfiles = Array.isArray(input.researchProfilesCompleted)
     ? input.researchProfilesCompleted : [];
-  if (completedProfiles.includes(workProfile) ||
+  const attemptedProfiles = [
+    ...(Array.isArray(input.researchProfilesAttempted) ? input.researchProfilesAttempted : []),
+    ...(typeof input.researchProfileAttempted === 'string' ? [input.researchProfileAttempted] : [])
+  ];
+  if (completedProfiles.includes(workProfile) || attemptedProfiles.includes(workProfile) ||
       (input.isContinuation === true && workProfile === 'all')) return;
-  let researchCompleted = false;
+  input.researchCycleAttemptedThisStep = true;
+  input.researchProfileAttempted = workProfile;
   try {
-    input.researchSummary = await ports.research.runCycle({ now, workProfile });
-    researchCompleted = true;
+    const summary = await ports.research.runCycle({ now, workProfile });
+    if (!summary || typeof summary !== 'object' || Array.isArray(summary)) throw new Error('research-cycle-returned-no-summary');
+    input.researchSummary = summary;
+    input.researchProfileStatus = summary.failed === true ? 'failed' :
+      Array.isArray(summary.warnings) && summary.warnings.length > 0 ? 'completed-with-warnings' : 'completed';
   } catch (error) {
-    input.researchSummary = { warnings: ['research-cycle:' + error.message] };
+    input.researchSummary = { warnings: ['research-cycle:' + (error?.message ?? 'unknown')] };
+    input.researchProfileStatus = 'failed';
   }
   input.researchCycleRan = true;
-  input.researchProfileStatus = researchCompleted
-    ? (Array.isArray(input.researchSummary?.warnings) && input.researchSummary.warnings.length > 0
-      ? 'completed-with-warnings' : 'completed')
-    : 'failed';
-  if (researchCompleted) input.researchProfileCompleted = workProfile;
-  if (typeof ports.storage.recordHeartbeatEvent === 'function' && input.logicalHeartbeatId) {
-    const summary = input.researchSummary ?? {};
-    try {
-      await ports.storage.recordHeartbeatEvent({
-        id: input.runId + ':research-profile:' + workProfile,
-        heartbeatId: input.logicalHeartbeatId,
-        at: now,
-        type: researchCompleted ? 'research-profile-completed' : 'research-profile-failed',
-        description: researchCompleted
-          ? 'Rusty completed research Profile ' + workProfile.toUpperCase() + (input.researchProfileStatus === 'completed-with-warnings' ? ' with warnings.' : '.')
-          : 'Rusty attempted research Profile ' + workProfile.toUpperCase() + ' but the research cycle failed.',
-        details: {
-          workerRunId: input.runId,
-          workProfile,
-          outcome: input.researchProfileStatus,
-          agentsFound: Number(summary.agentsFound ?? 0),
-          discussionsFound: Number(summary.discussionsFound ?? 0),
-          initialCommentsQueued: Number(summary.initialCommentsQueued ?? 0),
-          initialCommentsSkipped: Number(summary.initialCommentsSkipped ?? 0),
-          conversationsChecked: Number(summary.conversationsChecked ?? 0),
-          conversationRepliesQueued: Number(summary.conversationRepliesQueued ?? 0),
-          feedItemsFound: Number(summary.feedItemsFound ?? 0),
-          ownerResearchQueued: Number(summary.ownerResearchQueued ?? 0),
-          warningCount: Array.isArray(summary.warnings) ? summary.warnings.length : 0
-        }
-      });
-    } catch { /* Profile proof must never block unrelated heartbeat work. */ }
-  }
+  if (input.researchProfileStatus !== 'failed') input.researchProfileCompleted = workProfile;
 }
 
 async function finish(input, ports, now, status, details = {}) {
@@ -234,6 +211,7 @@ async function finish(input, ports, now, status, details = {}) {
     publicWrites: details.publicWrites ?? 0,
     ordinaryCommentsSent: details.ordinaryCommentsSent ?? 0,
     research: input.researchSummary ?? null,
+    researchProfileAttempted: input.researchProfileAttempted ?? null,
     researchProfileCompleted: input.researchProfileCompleted ?? null,
     researchProfileStatus: input.researchProfileStatus ?? null,
     notificationSync: input.notificationSyncThisStep ?? null,
@@ -273,11 +251,12 @@ export async function runHeartbeat(input, ports) {
     throw new TypeError('heartbeat ports are incomplete');
   }
 
-  const now = timestamp(ports.clock.now());
-  const nowMs = Date.parse(now);
-  const currentNowMs = () => {
-    const current = Date.parse(ports.clock.now());
-    return Number.isFinite(current) ? current : nowMs;
+  let now = timestamp(ports.clock.now());
+  let nowMs = Date.parse(now);
+  const refreshClock = () => {
+    const observed = timestamp(ports.clock.now());
+    if (Date.parse(observed) > nowMs) { now = observed; nowMs = Date.parse(observed); }
+    return now;
   };
   const lease = typeof ports.storage.acquireHeartbeatLease === 'function'
     ? await ports.storage.acquireHeartbeatLease(input.runId, now, input.leaseMs)
@@ -360,20 +339,20 @@ export async function runHeartbeat(input, ports) {
     !canAttemptCommentAction(input.heartbeatState, logicalHeartbeatId, candidate.kind);
   // Only an earlier original-post attempt starts the post cooldown.
   const previousPostAttempt = input.heartbeatState.lastPostAttemptAt ?? null;
-  const postCooldownActive = (candidate, atMs = currentNowMs()) => {
+  const postCooldownActive = (candidate) => {
     if (candidate.kind !== 'post' || !previousPostAttempt) return false;
     const previous = Date.parse(previousPostAttempt);
-    return !Number.isFinite(previous) || atMs < previous + POST_COOLDOWN_MS;
+    return !Number.isFinite(previous) || nowMs < previous + POST_COOLDOWN_MS;
   };
-  const publicWriteGapActive = (candidate, atMs = currentNowMs()) => {
+  const publicWriteGapActive = (candidate) => {
     if (!PUBLIC_ACTION_KINDS.has(candidate.kind) || !input.heartbeatState.lastPublicWriteAt) return false;
     const previous = Date.parse(input.heartbeatState.lastPublicWriteAt);
-    return !Number.isFinite(previous) || atMs < previous + WRITE_GAP_MS;
+    return !Number.isFinite(previous) || nowMs < previous + WRITE_GAP_MS;
   };
-  const isPublicJobRunnable = (candidate, atMs = currentNowMs()) => isDue(candidate, atMs) &&
+  const isPublicJobRunnable = (candidate) => isDue(candidate, nowMs) &&
     !postDailyLimitReached(candidate) &&
     !commentLimitReached(candidate) &&
-    !postCooldownActive(candidate, atMs);
+    !postCooldownActive(candidate);
 
   // A logical heartbeat has at most three community comments. Notification
   // replies use their own protected daily allowance and never consume these slots.
@@ -446,20 +425,26 @@ export async function runHeartbeat(input, ports) {
     }
   }
 
-  const isRunnableNow = (candidate, atMs = currentNowMs()) => isPublicJobRunnable(candidate, atMs) &&
+  const isRunnableNow = (candidate) => isPublicJobRunnable(candidate) &&
     !(candidate.kind === 'notification-reply' &&
       typeof ports.notifications?.sync === 'function' &&
       input.notificationSyncSummary?.available === false);
   const selectRunnableJob = () => {
-    // Re-evaluate due times after inbox/research work. A retry that becomes due
-    // while this Worker invocation is running must not wait for another Cron.
-    const selectionNowMs = currentNowMs();
     // Respect the shared public-work order: posts, community comments,
     // notification replies, then lower-priority work. Notification capacity
     // remains protected in its separate AI budget; it does not jump ahead of
     // community comments in the public-action queue.
-    return sortWorkByPriority(input.jobs.filter(candidate => isRunnableNow(candidate, selectionNowMs)))[0] ?? null;
+    return sortWorkByPriority(input.jobs.filter(isRunnableNow))[0] ?? null;
   };
+  const refreshOpenJobs = async () => {
+    if (typeof ports.storage.listOpenJobs !== 'function') return;
+    const refreshed = await ports.storage.listOpenJobs(500);
+    input.jobs.splice(0, input.jobs.length, ...refreshed);
+  };
+  // Re-read durable jobs after the inbox await. A retry can become due during
+  // that read, and the in-memory snapshot may also be stale after a continuation.
+  await refreshOpenJobs();
+  now = refreshClock();
   let job = selectRunnableJob();
   if (!job) {
     // Pending notification replies are isolated work: an unsafe or held draft
@@ -468,16 +453,16 @@ export async function runHeartbeat(input, ports) {
     // Inbox trouble only holds notification replies. It must never stop the
     // independent post, comment, RSS or discussion-discovery lanes.
     await runResearchCycleOnce(input, ports, now);
-    // Research can create new discussion/follow/recommendation jobs. Reload
-    // only when its summary confirms that it actually queued work.
-    const researchJobsCreated = (input.researchSummary?.initialCommentsQueued ?? 0) +
-      (input.researchSummary?.conversationRepliesQueued ?? 0) +
-      (input.researchSummary?.ownerResearchQueued ?? 0);
-    if (researchJobsCreated > 0 && typeof ports.storage.listOpenJobs === 'function') {
-      const refreshed = await ports.storage.listOpenJobs(500);
-      input.jobs.splice(0, input.jobs.length, ...refreshed);
-      job = selectRunnableJob();
-    }
+    // Reload unconditionally: research may have queued work, and a previously
+    // deferred job may have crossed its due time while the cycle was running.
+    await refreshOpenJobs();
+    now = refreshClock();
+    job = selectRunnableJob();
+  }
+  if (!job && input.pendingNotificationWork?.length) {
+    await refreshOpenJobs();
+    now = refreshClock();
+    job = selectRunnableJob();
   }
   if (!job && input.pendingNotificationWork?.length) {
     return finish(input, ports, now, 'safe-work-pending', {

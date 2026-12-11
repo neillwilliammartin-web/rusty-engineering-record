@@ -1137,3 +1137,60 @@ test('a second step in the same scheduled wake does not repeat inbox or profile 
   assert.equal(result.researchProfileCompleted, null);
   assert.equal(result.notificationSync, null, 'do not re-record a previous wake inbox result');
 });
+
+
+test('a job that becomes due during inbox and research work is selected before the notification hold', async () => {
+  const start = '2026-12-07T12:00:47.000Z';
+  const dueAt = '2026-12-07T12:00:50.000Z';
+  const h = createHarness({ now: start, visibleIds: ['late-comment'] });
+  const late = createJob({
+    id: 'late-comment', idempotencyKey: 'moltbook:late-comment',
+    priority: 2, state: 'deferred', reason: 'one controlled retry',
+    nextAttemptAt: dueAt, kind: 'ordinary-comment', sourceId: 'late-comment',
+    payload: { text: 'A safe comment that was deferred until just after the wake began.' },
+    createdAt: start
+  });
+  h.ports.notifications = { async sync() { return { available: true, pendingWork: [{ id: 'held-notification' }] }; } };
+  h.ports.research = { async runCycle() {
+    h.clock.set('2026-12-07T12:00:59.000Z');
+    return { discussionsFound: 1 };
+  } };
+  const result = await engine.runHeartbeat({
+    runId: 'late-due-during-wake', leaseMs: 60_000,
+    jobs: [late], heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.id, 'late-comment');
+  assert.equal(h.platform.writes.length, 1);
+  assert.deepEqual(result.pendingNotificationWork, [{ id: 'held-notification' }]);
+});
+
+
+test('a continuing scheduled wake runs its own research profile after the previous profile already ran', async () => {
+  const now = '2026-12-11T04:15:05.000Z';
+  const h = createHarness({ now });
+  const profiles = [];
+  h.ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
+  h.ports.research = { async runCycle({ workProfile }) {
+    profiles.push(workProfile);
+    return { feedItemsFound: 2, warnings: [] };
+  } };
+  const result = await engine.runHeartbeat({
+    runId: 'continued-profile-a',
+    leaseMs: 60_000,
+    logicalHeartbeatId: 'rusty-normal-20261211034500000',
+    scheduledSlot: '2026-12-11T03:45:00.000Z',
+    wakeSlot: '2026-12-11T04:15:00.000Z',
+    workProfile: 'a',
+    isContinuation: true,
+    researchCycleRan: true,
+    researchProfilesCompleted: ['b'],
+    researchProfilesAttempted: [],
+    jobs: [],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.deepEqual(profiles, ['a']);
+  assert.equal(result.researchProfileAttempted, 'a');
+  assert.equal(result.researchProfileCompleted, 'a');
+  assert.equal(result.researchProfileStatus, 'completed');
+});

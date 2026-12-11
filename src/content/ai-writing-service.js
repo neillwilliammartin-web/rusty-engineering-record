@@ -281,7 +281,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
   if (typeof model !== 'string' || !model.trim()) throw new TypeError('AI model is required');
   const reservationEstimate = estimateWritingReservation({ model, maxInputChars, maxOutputTokens });
 
-  async function draft({ kind, purpose = kind === 'post' ? 'scheduled-post' : kind === 'recommendation' ? 'research-recommendation' : 'community-comment', subject, context = '', writingBrief = null, sourceText = '', maxOutputTokens: requestedOutputTokens } = {}) {
+  async function draft({ kind, purpose = kind === 'post' ? 'scheduled-post' : kind === 'recommendation' ? 'research-recommendation' : 'community-comment', subject, context = '', writingBrief = null, sourceText = '', maxOutputTokens: requestedOutputTokens, repairAttempt = 0 } = {}) {
     if (!['post', 'comment', 'recommendation'].includes(kind)) throw new TypeError('writing kind must be post, comment or recommendation');
     if (typeof purpose !== 'string' || !/^[a-z0-9-]{2,40}$/u.test(purpose)) throw new TypeError('writing purpose is invalid');
     const cleanSubject = safeContext(subject, 2_000);
@@ -290,8 +290,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const requestedLimit = Number.isFinite(requestedOutputTokens)
       ? Math.min(maxOutputTokens, Math.max(1, Math.floor(requestedOutputTokens)))
       : maxOutputTokens;
+    const baseCommentOutputLimit = purpose === 'notification-reply' ? 80 : 112;
+    const repairedCommentOutputLimit = purpose === 'notification-reply' ? 128 : 160;
     const outputTokenLimit = kind === 'comment'
-      ? Math.min(purpose === 'notification-reply' ? 80 : 160, requestedLimit)
+      ? Math.min(repairAttempt > 0 ? repairedCommentOutputLimit : baseCommentOutputLimit, requestedLimit)
       : requestedLimit;
     if (!cleanSubject && !cleanContext && !cleanSource) throw new TypeError('real discussion or subject context is required');
     const rawBrief = writingBrief && typeof writingBrief === 'object' ? writingBrief : {
@@ -322,6 +324,15 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : ''
     };
     const brief = compactWritingBrief(sanitizeWritingBriefValue(rawBrief), kind);
+    const retryCommentOnce = async (diagnostics, failureReason, repairOutputTokens = outputTokenLimit) => {
+      if (kind !== 'comment' || repairAttempt >= 1 || diagnostics?.reasons?.includes('possible-secret-or-credential')) return null;
+      const reasons = Array.isArray(diagnostics?.reasons) ? diagnostics.reasons.slice(0, 8) : [];
+      const repairInstruction = 'This is one controlled repair attempt. Return one natural complete sentence of 8–18 words, never more than 25. Use one clean paragraph, finish with normal punctuation, and correct these checks: ' + (reasons.join(', ') || failureReason) + '. Keep the original point and voice; do not mention the checks.';
+      const repaired = await draft({ kind, purpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
+        writingBrief: { ...brief, instruction: [brief.instruction, repairInstruction].filter(Boolean).join(' ') },
+        maxOutputTokens: repairOutputTokens, repairAttempt: repairAttempt + 1 });
+      return { ...repaired, repairAttempts: repairAttempt + 1, firstAttemptFailure: failureReason, firstAttemptDiagnostics: { reasons } };
+    };
     const commentVoiceExamples = kind === 'comment' ? `Style example: “That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.” Keep it original.` : '';
     const commentLengthGuidance = purpose === 'notification-reply'
       ? 'Notification replies are one complete sentence, no more than 25 words. Follow the writing brief instruction exactly for the preferred range; never use a multi-sentence or 26–70-word exception.'
@@ -380,9 +391,15 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     if (responseDiagnostics.failureClass === 'refusal') return {
       accepted: false, reason: 'ai-response-refused', neurons: settled, responseDiagnostics
     };
-    if (responseDiagnostics.failureClass === 'output-limit') return {
-      accepted: false, reason: 'ai-response-output-limited', neurons: settled, responseDiagnostics
-    };
+    if (responseDiagnostics.failureClass === 'output-limit') {
+      const repairOutputTokens = Math.min(maxOutputTokens, repairedCommentOutputLimit);
+      const repaired = kind === 'comment' && !(text && containsMoltbookSecret(text))
+        ? await retryCommentOnce({ reasons: ['output-limit'] }, 'ai-response-output-limited', repairOutputTokens)
+        : null;
+      if (repaired) return repaired;
+      return { accepted: false, reason: 'ai-response-output-limited', neurons: settled,
+        responseDiagnostics, repairAttempts: repairAttempt };
+    }
     if (responseDiagnostics.failureClass === 'malformed-output') return {
       accepted: false, reason: 'ai-response-malformed', neurons: settled, responseDiagnostics
     };
@@ -395,11 +412,15 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const draftDiagnostics = purpose === 'notification-reply'
         ? inspectMoltbookNotificationReplyDraft(text)
         : inspectMoltbookCommentDraft(text);
-      if (!draftDiagnostics.valid) return { accepted: false,
-        reason: purpose === 'notification-reply'
-          ? 'notification-reply-incomplete-or-too-long'
-          : draftDiagnostics.reasons.includes('too-many-words') ? 'comment-too-long' : 'comment-incomplete-or-unpunctuated',
-        neurons: settled, wordCount, draftDiagnostics, responseDiagnostics: markContentRejected(responseDiagnostics) };
+      if (!draftDiagnostics.valid) {
+        const reason = purpose === 'notification-reply' ? 'notification-reply-incomplete-or-too-long'
+          : draftDiagnostics.reasons.includes('too-many-words') ? 'comment-too-long' : 'comment-incomplete-or-unpunctuated';
+        const repairOutputTokens = Math.min(maxOutputTokens, repairedCommentOutputLimit);
+        const repaired = await retryCommentOnce(draftDiagnostics, reason, repairOutputTokens);
+        if (repaired) return repaired;
+        return { accepted: false, reason, neurons: settled, wordCount, draftDiagnostics,
+          responseDiagnostics: markContentRejected(responseDiagnostics), repairAttempts: repairAttempt };
+      }
     }
     const recentTexts = Array.isArray(brief.recentHistory)
       ? brief.recentHistory.map(item => item?.text).filter(value => typeof value === 'string' && value.trim())
@@ -422,16 +443,22 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     }
     const criticalQualityReasons = qualityDiagnostics.reasons.filter(reason =>
       ['generic-ai-or-cliche-language', 'repeated-opening', 'too-similar-to-recent-material'].includes(reason));
-    if (criticalQualityReasons.length) return {
-      accepted: false, reason: 'writing-quality-rejected', neurons: settled,
-      wordCount, draftDiagnostics: { ...qualityDiagnostics, reasons: criticalQualityReasons },
-      responseDiagnostics: markContentRejected(responseDiagnostics)
-    };
-    if (!qualityDiagnostics.valid) return {
-      accepted: false, reason: 'writing-quality-rejected', neurons: settled,
-      wordCount, draftDiagnostics: qualityDiagnostics
-    };
-    return { accepted: true, text, neurons: settled, usageVerified: measured !== null, model, responseDiagnostics, aiWriting: createAiWritingProof({ model, neurons: settled, reservationId: reserved.id, usageVerified: measured !== null, purpose }) };
+    if (criticalQualityReasons.length) {
+      const diagnostics = { ...qualityDiagnostics, reasons: criticalQualityReasons };
+      const repaired = await retryCommentOnce(diagnostics, 'writing-quality-rejected');
+      if (repaired) return repaired;
+      return { accepted: false, reason: 'writing-quality-rejected', neurons: settled, wordCount,
+        draftDiagnostics: diagnostics, responseDiagnostics: markContentRejected(responseDiagnostics), repairAttempts: repairAttempt };
+    }
+    if (!qualityDiagnostics.valid) {
+      const repaired = await retryCommentOnce(qualityDiagnostics, 'writing-quality-rejected');
+      if (repaired) return repaired;
+      return { accepted: false, reason: 'writing-quality-rejected', neurons: settled,
+        wordCount, draftDiagnostics: qualityDiagnostics, repairAttempts: repairAttempt };
+    }
+    return { accepted: true, text, neurons: settled, usageVerified: measured !== null, model,
+      responseDiagnostics, repairAttempts: repairAttempt,
+      aiWriting: createAiWritingProof({ model, neurons: settled, reservationId: reserved.id, usageVerified: measured !== null, purpose }) };
   }
 
   return Object.freeze({ draft, reservationEstimate, model });

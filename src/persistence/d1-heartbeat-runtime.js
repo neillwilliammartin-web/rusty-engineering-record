@@ -312,56 +312,73 @@ export function createD1HeartbeatRuntime({
       const finishedAt = clock.now();
       const notificationSync = result.notificationSync;
       if (notificationSync) {
-        const notificationEvents = [{
-          id: `${runId}:notification-inbox-check`,
-          heartbeatId: logicalHeartbeatId,
-          at: finishedAt,
-          type: 'notification-inbox-checked',
-          description: `Rusty checked Moltbook notifications and saw ${notificationSync.notificationsSeen ?? 0} item(s).`,
-          details: {
-            workerRunId: runId,
-            unreadCount: notificationSync.unreadNotificationCount ?? null,
-            notificationPagesRead: notificationSync.notificationPagesRead ?? 0,
-            notificationPagesRemaining: notificationSync.notificationPagesRemaining === true,
-            postsAvailableInPage: notificationSync.postsAvailableInPage ?? 0,
-            postsSelected: notificationSync.postsSelected ?? 0,
-            postsRemainingInPage: notificationSync.postsRemainingInPage === true,
-            postsChecked: notificationSync.postsChecked ?? 0,
-            commentsChecked: notificationSync.commentsChecked ?? 0,
-            homeActivityCommentsReported: notificationSync.homeActivityCommentsReported ?? 0,
-            commentsRecoveredFromHomeActivity: notificationSync.commentsRecoveredFromHomeActivity ?? 0,
-            draftAttempts: notificationSync.draftAttempts ?? 0,
-            draftLimitReached: notificationSync.draftLimitReached === true,
-            replyJobsCreated: notificationSync.replyJobsCreated ?? 0,
-            alreadyHandled: notificationSync.alreadyHandled ?? 0,
-            pendingWork: Array.isArray(notificationSync.pendingWork) ? notificationSync.pendingWork.length : 0,
-            warnings: Array.isArray(notificationSync.warnings) ? notificationSync.warnings.length : 0
-          }
-        }];
-        for (const notificationId of notificationSync.notificationIds ?? []) {
+        const wakeSlot = notificationSync.wakeSlot ?? scheduledSlot;
+        const eventId = typeof wakeSlot === 'string'
+          ? `${logicalHeartbeatId}:notification-inbox:${wakeSlot}`
+          : `${runId}:notification-inbox-check`;
+        const existingEvents = typeof repository.listHeartbeatEvents === 'function'
+          ? await repository.listHeartbeatEvents(logicalHeartbeatId, 500) : [];
+        const notificationEvents = [];
+        // One durable inbox summary per scheduled wake, even if Cloudflare
+        // re-delivers the same wake or a continuation step repeats the read.
+        if (!existingEvents.some(event => event.id === eventId)) {
           notificationEvents.push({
-            id: `${runId}:notification-seen:${notificationId}`,
+            id: eventId,
             heartbeatId: logicalHeartbeatId,
-            at: finishedAt,
+            at: notificationSync.checkedAt ?? finishedAt,
+            type: 'notification-inbox-checked',
+            description: `Rusty checked Moltbook notifications and saw ${notificationSync.notificationsSeen ?? 0} item(s).`,
+            details: {
+              wakeSlot: wakeSlot ?? null,
+              unreadCount: notificationSync.unreadNotificationCount ?? null,
+              notificationPagesRead: Number(notificationSync.notificationPagesRead ?? 0),
+              notificationPagesRemaining: notificationSync.notificationPagesRemaining === true,
+              postsAvailableInPage: Number(notificationSync.postsAvailableInPage ?? 0),
+              postsSelected: Number(notificationSync.postsSelected ?? 0),
+              postsChecked: notificationSync.postsChecked ?? 0,
+              postsRemainingInPage: notificationSync.postsRemainingInPage === true,
+              commentsChecked: notificationSync.commentsChecked ?? 0,
+              homeActivityCommentsReported: Number(notificationSync.homeActivityCommentsReported ?? 0),
+              commentsRecoveredFromHomeActivity: Number(notificationSync.commentsRecoveredFromHomeActivity ?? 0),
+              draftAttempts: Number(notificationSync.draftAttempts ?? 0),
+              draftLimitReached: notificationSync.draftLimitReached === true,
+              replyJobsCreated: notificationSync.replyJobsCreated ?? 0,
+              alreadyHandled: notificationSync.alreadyHandled ?? 0,
+              pendingWork: Array.isArray(notificationSync.pendingWork) ? notificationSync.pendingWork.length : 0,
+              warnings: Array.isArray(notificationSync.warnings) ? notificationSync.warnings.length : 0
+            }
+          });
+        }
+        for (const notificationId of notificationSync.notificationIds ?? []) {
+          const id = `${logicalHeartbeatId}:notification-seen:${notificationId}`;
+          if (existingEvents.some(event => event.id === id)) continue;
+          notificationEvents.push({
+            id,
+            heartbeatId: logicalHeartbeatId,
+            at: notificationSync.checkedAt ?? finishedAt,
             type: 'notification-seen',
             description: 'Rusty saved a new notification from a comment on one of his posts.',
-            details: { workerRunId: runId, notificationId }
+            details: { notificationId, wakeSlot: wakeSlot ?? null }
           });
         }
         for (const [index, warning] of (notificationSync.warnings ?? []).entries()) {
+          const id = `${eventId}:warning:${index + 1}`;
+          if (existingEvents.some(event => event.id === id)) continue;
           notificationEvents.push({
-            id: `${runId}:notification-warning:${index + 1}`,
+            id,
             heartbeatId: logicalHeartbeatId,
-            at: finishedAt,
+            at: notificationSync.checkedAt ?? finishedAt,
             type: 'research-warning',
             description: `Notification check warning: ${warning}`,
-            details: { workerRunId: runId, warning: true }
+            details: { warning: true, wakeSlot: wakeSlot ?? null }
           });
         }
-        if (typeof repository.recordHeartbeatEvents === 'function') {
-          await repository.recordHeartbeatEvents(notificationEvents);
-        } else {
-          for (const event of notificationEvents) await repository.recordHeartbeatEvent(event);
+        if (notificationEvents.length) {
+          if (typeof repository.recordHeartbeatEvents === 'function') {
+            await repository.recordHeartbeatEvents(notificationEvents);
+          } else {
+            for (const event of notificationEvents) await repository.recordHeartbeatEvent(event);
+          }
         }
       }
 
