@@ -201,7 +201,7 @@ async function finish(input, ports, now, status, details = {}) {
     ordinaryCommentsSent: details.ordinaryCommentsSent ?? 0,
     research: input.researchSummary ?? null,
     researchProfileCompleted: input.researchProfileCompleted ?? null,
-    notificationSync: input.notificationSyncSummary ?? null,
+    notificationSync: input.notificationSyncThisStep ?? null,
     profileCheck: input.profileCheckSummary ?? null,
     pendingNotificationWork: input.pendingNotificationWork ?? [],
     ...details
@@ -377,6 +377,7 @@ export async function runHeartbeat(input, ports) {
       };
     }
     input.notificationSyncSummary = { ...notificationSync, wakeSlot: input.wakeSlot ?? null };
+    input.notificationSyncThisStep = input.notificationSyncSummary;
     if (notificationSync.available === true) {
       input.pendingNotificationWork = Array.isArray(notificationSync.pendingWork)
         ? notificationSync.pendingWork : [];
