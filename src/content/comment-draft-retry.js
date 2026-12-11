@@ -21,6 +21,8 @@ export async function draftCommentWithOneRepair(draft, input, { feedbackRules = 
   const reasons = Array.isArray(first?.draftDiagnostics?.reasons)
     ? [...new Set(first.draftDiagnostics.reasons.filter(value => typeof value === 'string'))]
     : [];
+  // Never repeat a draft that tripped the credential detector.
+  if (reasons.includes('possible-secret-or-credential')) return first;
   const feedback = feedbackRules(reasons);
   const fallback = first.reason === 'ai-response-output-limited'
     ? 'Make the reply shorter while preserving its useful point.'

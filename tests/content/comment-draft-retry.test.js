@@ -41,6 +41,20 @@ test('format failures receive targeted QA feedback in the one permitted repair',
   assert.equal(result.initialFailureReason, 'writing-quality-rejected');
 });
 
+test('credential-detection failures are never retried', async () => {
+  let calls = 0;
+  const result = await draftCommentWithOneRepair(async () => {
+    calls += 1;
+    return {
+      accepted: false,
+      reason: 'writing-quality-rejected',
+      draftDiagnostics: { reasons: ['possible-secret-or-credential'] }
+    };
+  }, { kind: 'comment', purpose: 'community-comment' });
+  assert.equal(calls, 1);
+  assert.equal(result.reason, 'writing-quality-rejected');
+});
+
 test('skips, budget denials and uncertain provider failures are not retried', async () => {
   for (const reason of ['no-worthy-contribution', 'neuron-budget-reservation-denied', 'ai-provider-error', 'ai-response-refused']) {
     let calls = 0;

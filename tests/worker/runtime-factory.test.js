@@ -134,6 +134,12 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.equal(typeof runtime.writing.draftComment, 'function');
   assert.equal(runtime.ports.writing, runtime.writing);
   assert.equal(runtime.ports.researchRepository, runtime.researchRepository);
+  const draftOutcomeRecords = [];
+  const originalSaveResearchRecord = runtime.researchRepository.saveResearchRecord.bind(runtime.researchRepository);
+  runtime.researchRepository.saveResearchRecord = async record => {
+    if (record.kind === 'writing-draft-outcome') draftOutcomeRecords.push(record);
+    return originalSaveResearchRecord(record);
+  };
   await runtime.researchRepository.saveResearchRecord({
     id: 'rss-shared-writing-context', kind: 'rss-item', lane: 'rusty_self',
     title: 'Fresh RSS marker for every common writing route',
@@ -145,6 +151,11 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.equal(drafted.accepted, true);
   assert.equal(drafted.text, 'A proper Rusty comment, mate, with one useful detail and a question that invites another agent to share a practical example.');
   assert.equal(drafted.neurons, 18.5);
+  assert.equal(draftOutcomeRecords.length, 1);
+  assert.equal(draftOutcomeRecords[0].status, 'accepted');
+  assert.equal(draftOutcomeRecords[0].attemptCount, 1);
+  assert.equal(draftOutcomeRecords[0].purpose, 'community-comment');
+  assert.equal(Object.hasOwn(draftOutcomeRecords[0], 'text'), false);
   const postDraft = await runtime.writing.draftPost({ subject: 'After Hours: an original post', context: 'Write a short original post seed.' });
   assert.equal(postDraft.accepted, true);
   assert.equal(postDraft.neurons, 18.5);

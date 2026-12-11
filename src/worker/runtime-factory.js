@@ -273,6 +273,52 @@ export function createRustyWorkerRuntime(env, {
     try { await runtime.researchRepository.saveResearchRecord(record); } catch { /* Learning storage must not turn a safe draft rejection into a public action. */ }
   };
 
+  const recordCommentDraftOutcome = async (input, result, lane) => {
+    if (typeof runtime.researchRepository?.saveResearchRecord !== 'function') return;
+    const diagnostics = result?.responseDiagnostics ?? {};
+    const diagnosticReasons = Array.isArray(result?.draftDiagnostics?.reasons)
+      ? [...new Set(result.draftDiagnostics.reasons.filter(value => typeof value === 'string'))].slice(0, 8)
+      : [];
+    const technicalReasons = new Set([
+      'ai-response-empty', 'ai-response-output-limited', 'ai-response-malformed',
+      'ai-provider-error', 'ai-provider-timeout'
+    ]);
+    const status = result?.accepted === true ? 'accepted'
+      : result?.reason === 'no-worthy-contribution' ? 'skipped'
+        : technicalReasons.has(result?.reason) ? 'technical-failure' : 'rejected';
+    const createdAt = clock.now();
+    const record = {
+      id: 'writing-draft-outcome:comment:' + crypto.randomUUID(),
+      kind: 'writing-draft-outcome',
+      lane: 'writing-quality',
+      subjectId: null,
+      createdAt,
+      updatedAt: createdAt,
+      status,
+      contentType: 'comment',
+      purpose: input.purpose ?? lane,
+      attemptCount: result?.repairAttempted === true ? 2 : 1,
+      firstPass: result?.accepted === true && result?.repairAttempted !== true,
+      reason: result?.reason ?? null,
+      initialFailureReason: result?.initialFailureReason ?? null,
+      failureClass: diagnostics.failureClass ?? null,
+      responseDiagnostics: {
+        failureClass: diagnostics.failureClass ?? null,
+        responseShape: Array.isArray(diagnostics.responseShape) ? diagnostics.responseShape.slice(0, 4) : [],
+        completionState: diagnostics.completionState ?? null,
+        finishReason: diagnostics.finishReason ?? null,
+        incompleteReason: diagnostics.incompleteReason ?? null,
+        textCharacters: Number(diagnostics.textCharacters ?? 0),
+        inputTokens: Number(diagnostics.inputTokens ?? 0),
+        outputTokens: Number(diagnostics.outputTokens ?? 0)
+      },
+      diagnosticReasons,
+      wordCount: Number(result?.wordCount ?? 0)
+    };
+    try { await runtime.researchRepository.saveResearchRecord(record); }
+    catch { /* Draft telemetry must never block safe public-action handling. */ }
+  };
+
   const draftWithSharedWritingMaterials = async (input = {}, kind, lane) => {
     const { sharedCreativeContext: precomputedContext, ...draftInput } = input;
     const sharedCreativeContext = precomputedContext && typeof precomputedContext === 'object'
@@ -306,6 +352,7 @@ export function createRustyWorkerRuntime(env, {
           feedbackRules: buildNotificationQualityFeedbackRules
         })
       : await draftCall(draftInputWithContext);
+    if (kind === 'comment') await recordCommentDraftOutcome(input, drafted, lane);
     if (drafted?.accepted !== true) await recordWritingDraftFeedback(input, drafted, kind, lane);
     return drafted;
   };
@@ -368,6 +415,7 @@ export function createRustyWorkerRuntime(env, {
       notificationDraftInput,
       { feedbackRules: buildNotificationQualityFeedbackRules }
     );
+    await recordCommentDraftOutcome(input, drafted, 'notification-reply');
     // Persist sanitised QA lessons so later notification and ordinary writing routes improve too.
     if (!drafted || drafted.accepted !== true) {
       await recordWritingDraftFeedback(input, drafted, 'comment', 'notification-reply');
