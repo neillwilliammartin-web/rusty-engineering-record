@@ -197,7 +197,7 @@ async function runResearchCycleOnce(input, ports, now) {
         id: input.logicalHeartbeatId + ':research-profile:' + workProfile + ':' + (input.wakeSlot ?? input.scheduledSlot ?? now),
         heartbeatId: input.logicalHeartbeatId,
         at: now,
-        type: researchCompleted ? 'research-profile-completed' : 'research-profile-failed',
+        type: researchCompleted ? 'research-profile-execution' : 'research-profile-execution-failed',
         description: researchCompleted
           ? 'Rusty completed research Profile ' + workProfile.toUpperCase() + (input.researchProfileStatus === 'completed-with-warnings' ? ' with warnings.' : '.')
           : 'Rusty attempted research Profile ' + workProfile.toUpperCase() + ' but the research cycle failed.',
