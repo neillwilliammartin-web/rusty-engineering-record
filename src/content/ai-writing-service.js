@@ -67,7 +67,7 @@ function compactWritingBrief(value, kind) {
     voice: briefStrings(source.voice, 3, 80),
     themes: briefStrings(source.themes, 4, 40),
     rules: briefStrings(source.rules, 10, 70),
-    instruction: briefText(source.instruction, kind === 'post' ? 400 : 220)
+    instruction: briefText(source.instruction, 500)
   };
 
   if (source.evidence && typeof source.evidence === 'object') {
