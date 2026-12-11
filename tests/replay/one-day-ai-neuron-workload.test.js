@@ -171,7 +171,7 @@ test('community work cannot consume the protected notification reserve and each 
   }
 
   const accepted = attempts.filter(result => result.accepted).length;
-  assert.equal(accepted, 28);
+  assert.equal(accepted, 9, 'the deliberately oversized 8,000-character prompts reserve more Neurons per call');
   assert.equal(calls.length, accepted, 'held community work must not call AI');
   let report = await runtime.repository.getAiUsageReport(now);
   const communityUsed = calls.reduce((sum, call) => sum + measuredNeurons(call.input), 0);

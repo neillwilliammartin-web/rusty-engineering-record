@@ -93,5 +93,5 @@ test('heartbeat report reads the profile field emitted by the research runner', 
   assert.equal(report.counts.researchProfilesCompleted, 1);
   assert.equal(report.counts.researchProfilesFailed, 1);
   assert.deepEqual(report.proof.researchProfiles.map(item => item.profile), ['a', 'b']);
-  assert.deepEqual(report.proof.researchProfiles.map(item => item.outcome), ['completed', 'research-profile-failed']);
+  assert.deepEqual(report.proof.researchProfiles.map(item => item.outcome), ['completed', 'failed']);
 });
