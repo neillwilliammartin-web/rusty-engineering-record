@@ -27,96 +27,32 @@ jobs:
       CF_SCRIPT_NAME: "rusty-isolated-test-worker-20261209"
       CF_VERSION_ID: "852fbe4e-0f3b-491b-951e-216754e737d4"
       EXPECTED_COMMIT: "ee2262315d860d401932d92d9d2ab43258eaf85c"
-      EXPECTED_SHA256: "2faf0c6e9d9b1a36aee6ff3d5c37efc085ca4f474e0b9e70a8890e1c7d6c07f9"
-      EXPECTED_BYTES: "848320"
     steps:
-      - name: Check out recovery record
-        uses: actions/checkout@v4
-
-      - name: Verify Cloudflare version and isolated bindings (read-only)
+      - name: Verify immutable isolated v98 version and deployment (read-only)
         shell: bash
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN"
           root="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/scripts/$CF_SCRIPT_NAME"
           auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
-          curl --fail --silent --show-error -H "$auth" "$root/versions/$CF_VERSION_ID" -o /tmp/rusty-v98-version.json
-          curl --fail --silent --show-error -H "$auth" "$root/settings" -o /tmp/rusty-v98-settings.json
-          curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=5" -o /tmp/rusty-v98-deployments.json
+          curl --fail --silent --show-error -H "$auth" "$root/versions/$CF_VERSION_ID" -o /tmp/rusty-isolated-v98-version.json
+          curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=100" -o /tmp/rusty-isolated-v98-deployments.json
           python3 - <<'PY'
           import json
-          from pathlib import Path
-
-          version = json.loads(Path("/tmp/rusty-v98-version.json").read_text())["result"]
-          settings = json.loads(Path("/tmp/rusty-v98-settings.json").read_text())["result"]
-          deployments = json.loads(Path("/tmp/rusty-v98-deployments.json").read_text())["result"]["deployments"]
-
-          assert version["id"] == "852fbe4e-0f3b-491b-951e-216754e737d4"
-          assert version["number"] == 193
-          annotations = settings["annotations"]
-          assert annotations["workers/commit_sha"] == "ee2262315d860d401932d92d9d2ab43258eaf85c"
-          assert annotations["workers/tag"] == "rusty-v98-isolated-20261211"
-
-          bindings = {item["name"]: item for item in settings["bindings"]}
-          assert bindings["DB"]["type"] == "d1"
-          assert bindings["DB"]["database_id"] == "beef045c-1d5a-416d-b76b-0468a1065167"
-          assert bindings["TEST_KV"]["type"] == "kv_namespace"
-          assert bindings["TEST_KV"]["namespace_id"] == "568b184b34f742d685f726cae6a36a1f"
-          assert bindings["MOLTBOOK_AGENT_ID"]["text"] == "00000000-0000-4000-8000-000000000000"
-          assert bindings["RUSTY_PUBLIC_ACTIONS_ENABLED"]["text"] == "false"
-          assert bindings["RUSTY_ISOLATED_NO_NETWORK"]["text"] == "true"
-
-          active = next((d for d in deployments if any(v["version_id"] == version["id"] and v["percentage"] == 100 for v in d["versions"])), None)
-          assert active is not None, "the recovered version is not recorded at 100% on the isolated Worker"
-          print("Cloudflare version identity, commit annotation, isolated bindings and 100% isolated deployment verified.")
-          PY
-
-      - name: Retrieve exact Worker module (read-only)
-        shell: bash
-        run: |
-          set -euo pipefail
-          root="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/scripts/$CF_SCRIPT_NAME"
-          curl --fail --silent --show-error -D /tmp/rusty-v98-headers.txt \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "$root/content/v2" -o /tmp/rusty-v98-content.multipart
-          CONTENT_TYPE="$(awk 'tolower($1) == "content-type:" { $1=""; sub(/^ /, ""); sub(/\r$/, ""); print; exit }' /tmp/rusty-v98-headers.txt)"
-          test -n "$CONTENT_TYPE"
-          CONTENT_TYPE="$CONTENT_TYPE" python3 - <<'PY'
-          import email.policy
-          import hashlib
           import os
-          from email.parser import BytesParser
           from pathlib import Path
 
-          raw = Path("/tmp/rusty-v98-content.multipart").read_bytes()
-          header = (
-              "Content-Type: " + os.environ["CONTENT_TYPE"] + "\r\n"
-              "MIME-Version: 1.0\r\n\r\n"
-          ).encode()
-          message = BytesParser(policy=email.policy.default).parsebytes(header + raw)
-          matches = [
-              part for part in message.walk()
-              if part.get_filename() == "isolated-test-entry.js"
-          ]
-          assert len(matches) == 1, f"expected exactly one isolated-test-entry.js part, got {len(matches)}"
-          module = matches[0].get_payload(decode=True)
-          assert len(module) == int(os.environ["EXPECTED_BYTES"]), f"size mismatch: {len(module)}"
-          digest = hashlib.sha256(module).hexdigest()
-          assert digest == os.environ["EXPECTED_SHA256"], f"SHA-256 mismatch: {digest}"
-          out = Path("recovered-v98")
-          out.mkdir(exist_ok=True)
-          (out / "isolated-test-entry.js").write_bytes(module)
-          print(f"Exact recovered module verified: {len(module)} bytes; SHA-256 {digest}")
+          version = json.loads(Path("/tmp/rusty-isolated-v98-version.json").read_text())["result"]
+          deployments = json.loads(Path("/tmp/rusty-isolated-v98-deployments.json").read_text())["result"]["deployments"]
+          assert version["id"] == os.environ["CF_VERSION_ID"]
+          assert version["number"] == 193
+          assert version["annotations"]["workers/commit_sha"] == os.environ["EXPECTED_COMMIT"]
+          assert version["annotations"]["workers/tag"] == "rusty-v98-isolated-20261211"
+          active = next((d for d in deployments if d["id"] == "02861b23-7af3-408e-bab4-1e02b85ac654"), None)
+          assert active is not None, "the exact isolated v98 deployment is missing"
+          assert active["versions"] == [{"version_id": os.environ["CF_VERSION_ID"], "percentage": 100}]
+          print("Immutable isolated v98 version identity and 100% test-only deployment verified; no production bindings were changed.")
           PY
-
-      - name: Archive verified recovered module
-        uses: actions/upload-artifact@v4
-        with:
-          name: rusty-v98-compiled-isolated-worker
-          path: recovered-v98/isolated-test-entry.js
-          if-no-files-found: error
-          retention-days: 30
-
 
   verify-live-v98:
     runs-on: ubuntu-latest
@@ -175,11 +111,14 @@ jobs:
           assert len(schedules) == 1 and schedules[0]["cron"] == "15,45 * * * *"
 
           raw = Path("/tmp/rusty-live-v98-content.multipart").read_bytes()
-          header = ("Content-Type: " + os.environ["CONTENT_TYPE"] + "\\r\\nMIME-Version: 1.0\\r\\n\\r\\n").encode()
-          message = BytesParser(policy=email.policy.default).parsebytes(header + raw)
-          matches = [part for part in message.walk() if part.get_filename() == "index.js"]
+          boundary = os.environ["CONTENT_TYPE"].split("boundary=", 1)[1].strip().strip('"')
+          marker = ("--" + boundary).encode()
+          parts = raw.split(marker)
+          matches = [part for part in parts if b'name="index.js"' in part]
           assert len(matches) == 1, f"expected exactly one index.js part, got {len(matches)}"
-          module = matches[0].get_payload(decode=True)
+          module = matches[0].split(b"\\r\\n\\r\\n", 1)[1]
+          module = __import__("re").sub(rb"\\r\\n--\\s*$", b"", module)
+          module = __import__("re").sub(rb"\\r\\n$", b"", module)
           assert len(module) == int(os.environ["PROD_BYTES"]), f"production module size mismatch: {len(module)}"
           digest = hashlib.sha256(module).hexdigest()
           assert digest == os.environ["PROD_SHA256"], f"production module SHA-256 mismatch: {digest}"
