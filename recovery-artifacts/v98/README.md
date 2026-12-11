@@ -26,7 +26,7 @@ A second, independent read-only retrieval was made directly from the live produc
 - Production deployment ID: `04227c47-0996-4a36-94b1-d1aa31caf811` (100%)
 - Commit annotation: `ee2262315d860d401932d92d9d2ab43258eaf85c`
 - Module: `index.js`
-- Size: `838,261` bytes
+- Size: `838,362` bytes
 - SHA-256: `3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1`
 - Production D1 binding: `7d3e71bd-77c5-4840-9e72-f38686a900b6`
 - AI binding present; secret binding name present (secret value never read); public actions enabled; Cron `15,45 * * * *`.
@@ -34,3 +34,13 @@ A second, independent read-only retrieval was made directly from the live produc
 The workflow now independently checks the exact production version, commit annotation, 100% deployment, production D1/AI/secret binding types, public-action setting, Cron schedule and compiled module hash. It archives the verified production module as a 30-day GitHub Actions artefact. This is read-only: it does not deploy, change bindings, read secret values, write to D1, or call Moltbook.
 
 **Provenance limitation remains:** the compiled production bundle is now recoverable and hash-verifiable, but this does not recreate the original source tree or prove that the missing Git commit object exists in this repository. Treat the bundle as an immutable production reference, not as editable source or as permission to deploy a reconstructed candidate.
+
+
+### Automated recovery verification evidence
+
+- Workflow run: [48899214791](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48899214791) — **success** on exact branch head `10505007527a36dff28fed9c058bffa62700d5a0`.
+- Both jobs passed: immutable isolated v98 version/deployment verification and live production v98 metadata/configuration/module verification.
+- Archived artifact: `rusty-v98-compiled-live-production-worker` (GitHub artifact ID `16580424247`), available until 2027-01-10.
+- GitHub artifact archive SHA-256: `f6fcebc0c68ddb762d971b93995329e21220799855205a5a2b525d108a20cdf9`.
+
+The 838,362-byte figure is the UTF-8 byte count used for the module SHA-256 check (not JavaScript UTF-16 string length).
