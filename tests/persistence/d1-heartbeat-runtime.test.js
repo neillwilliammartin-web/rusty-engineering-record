@@ -85,44 +85,37 @@ test('scheduled runtime checks and records the notification inbox once on each C
   assert.equal(scans.length, 2);
 });
 
-test('scheduled runtime checks and records the notification inbox once on each Cron wake', async () => {
-  const db = createD1();
-  const clock = createFakeClock('2026-12-11T03:15:05.000Z');
-  const scans = [];
-  const runtime = createD1HeartbeatRuntime({
-    db,
-    limits: limits(),
-    clock,
-    platform: createFakePlatform(),
-    notifications: {
-      async sync({ now }) {
-        scans.push(now);
-        return { available: true, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: [] };
+test('scheduled heartbeat slots select the correct alternating research profile end to end', async () => {
+  for (const [slot, expectedProfile] of [
+    ['2026-12-11T03:15:00.000Z', 'a'],
+    ['2026-12-11T03:45:00.000Z', 'b']
+  ]) {
+    const clock = createFakeClock(new Date(Date.parse(slot) + 10_000).toISOString());
+    const profiles = [];
+    const runtime = createD1HeartbeatRuntime({
+      db: createD1(),
+      limits: limits(),
+      clock,
+      platform: createFakePlatform(),
+      research: {
+        async runCycle({ now, workProfile }) {
+          profiles.push({ now, workProfile });
+          return { discussionsFound: 0, warnings: [] };
+        }
       }
-    }
-  });
-
-  const firstSlot = '2026-12-11T03:15:00.000Z';
-  const first = await runtime.runScheduledStep({
-    runId: 'scheduled-inbox-a',
-    scheduledTime: Date.parse(firstSlot)
-  });
-  assert.equal(first.ran, true);
-  assert.equal(first.result.notificationSync.wakeSlot, firstSlot);
-  const firstEvents = await runtime.repository.listHeartbeatEvents(first.logicalHeartbeatId);
-  assert.equal(firstEvents.filter(event => event.type === 'notification-inbox-checked').length, 1);
-
-  clock.advanceBy(30 * 60_000);
-  const secondSlot = '2026-12-11T03:45:00.000Z';
-  const second = await runtime.runScheduledStep({
-    runId: 'scheduled-inbox-b',
-    scheduledTime: Date.parse(secondSlot)
-  });
-  assert.equal(second.ran, true);
-  assert.equal(second.result.notificationSync.wakeSlot, secondSlot);
-  const secondEvents = await runtime.repository.listHeartbeatEvents(second.logicalHeartbeatId);
-  assert.equal(secondEvents.filter(event => event.type === 'notification-inbox-checked').length, 1);
-  assert.equal(scans.length, 2);
+    });
+    const operationMode = await runtime.repository.getOperationModeState();
+    await runtime.repository.saveOperationModeState({
+      ...operationMode, mode: 'normal', firstOfficialHeartbeatAt: null,
+      offUntil: null, activeLogicalHeartbeat: null, lastStartedSlot: null
+    }, operationMode.version);
+    const result = await runtime.runScheduledStep({ runId: `profile-${expectedProfile}`, scheduledTime: Date.parse(slot) });
+    assert.equal(result.ran, true, JSON.stringify(result));
+    assert.equal(result.result.heartbeatReport.status, 'completed');
+    assert.deepEqual(profiles, [{ now: new Date(Date.parse(slot) + 10_000).toISOString(), workProfile: expectedProfile }]);
+    const report = await runtime.getHeartbeatReport(result.logicalHeartbeatId);
+    assert.equal(report.report.scheduledSlot, slot);
+  }
 });
 
 test('runtime uses persistent jobs, public intents, usage reservations and heartbeat state end to end', async () => {
@@ -1059,7 +1052,7 @@ test('heartbeat persists discussion discoveries and RSS research tasks on separa
   assert.ok(researchTasks.every(task => task.status === 'queued' && task.taskType === 'review-source'));
   assert.ok(researchTasks.every(task => task.sourceRecordId && task.sourceUrl.startsWith('https://')));
   assert.equal(await runtime.researchRepository.getSchedule('discussions'),
-    '2026-12-07T22:30:00.000Z');
+    '2026-12-07T22:15:00.000Z');
   assert.equal(await runtime.researchRepository.getSchedule('feeds'),
     '2026-12-07T23:00:00.000Z');
 
@@ -1272,6 +1265,7 @@ test('a deferred post with a future retry time is not reported as due work', asy
   const result = await runtime.run({ runId: 'deferred-post-waiting', leaseMs: 60_000 });
   assert.equal(result.status, 'idle');
   assert.equal(result.heartbeatReport.status, 'completed');
+
   const report = await runtime.getHeartbeatReport(result.logicalHeartbeatId);
   assert.equal(report.report.status, 'completed');
   assert.equal(platform.writes.length, 0);

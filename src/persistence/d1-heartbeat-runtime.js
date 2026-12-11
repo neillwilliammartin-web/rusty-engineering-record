@@ -60,8 +60,8 @@ export function createD1HeartbeatRuntime({
   const researchRepository = createD1ResearchRepository(db, { clock: () => clock.now() });
   const researchAdapter = research ?? (
     researchSettings && researchSources
-      ? { runCycle: ({ now }) => runAutonomousResearchCycle({
-          now, settings: createDefaultResearchSettings(researchSettings), sources: researchSources, repository: researchRepository
+      ? { runCycle: ({ now, workProfile = 'all' }) => runAutonomousResearchCycle({
+          now, workProfile, settings: createDefaultResearchSettings(researchSettings), sources: researchSources, repository: researchRepository
         }) }
       : null
   );

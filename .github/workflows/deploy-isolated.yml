@@ -6,7 +6,9 @@ on:
     branches:
       - rusty-source-integrated-20261210
       - rusty-heartbeat-starvation-fix-20261211
-      - rusty-inbox-per-wake-prod-20261211
+      - rusty-split-release-overlay-20261211
+      - rusty-heartbeat-split-20261211
+      - rusty-post-output-retry-20261211
     paths:
       - src/**
       - tests/**
@@ -24,7 +26,9 @@ on:
         options:
           - rusty-source-integrated-20261210
           - rusty-heartbeat-starvation-fix-20261211
-          - rusty-inbox-per-wake-prod-20261211
+          - rusty-heartbeat-split-20261211
+          - rusty-post-output-retry-20261211
+          - rusty-split-release-overlay-20261211
         default: rusty-source-integrated-20261210
       confirmation:
         description: "Type DEPLOY-ISOLATED to deploy only the isolated Rusty Worker"
@@ -41,7 +45,7 @@ concurrency:
 jobs:
   validate-and-deploy:
     timeout-minutes: 39
-    if: ${{ (github.event_name == 'push' && contains(fromJSON('["refs/heads/rusty-source-integrated-20261210","refs/heads/rusty-heartbeat-starvation-fix-20261211","refs/heads/rusty-inbox-per-wake-prod-20261211"]'), github.ref)) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && contains(fromJSON('["rusty-source-integrated-20261210","rusty-heartbeat-starvation-fix-20261211","rusty-inbox-per-wake-prod-20261211"]'), inputs.source_branch) && inputs.confirmation == 'DEPLOY-ISOLATED') }}
+    if: ${{ (github.event_name == 'push' && contains(fromJSON('["refs/heads/rusty-source-integrated-20261210","refs/heads/rusty-heartbeat-starvation-fix-20261211","refs/heads/rusty-heartbeat-split-20261211","refs/heads/rusty-post-output-retry-20261211","refs/heads/rusty-split-release-overlay-20261211"]'), github.ref)) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && contains(fromJSON('["rusty-source-integrated-20261210","rusty-heartbeat-starvation-fix-20261211","rusty-heartbeat-split-20261211","rusty-post-output-retry-20261211","rusty-split-release-overlay-20261211"]'), inputs.source_branch) && inputs.confirmation == 'DEPLOY-ISOLATED') }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out the isolated candidate source
