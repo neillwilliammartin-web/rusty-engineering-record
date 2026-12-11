@@ -604,7 +604,7 @@ export async function runHeartbeat(input, ports) {
         evidence: moltbookWritingPlaybook.evidence,
         themes: moltbookWritingPlaybook.themes,
         rules: moltbookWritingPlaybook.postRules,
-        instruction: 'Write an original 80–500-character Rusty post using the idea as a seed. Make a sharp payoff; invent no facts. Silently proofread: complete ending, punctuation, closed quotes; no fragments or dangling phrases.' +
+        instruction: 'Write a 180–320-character original Rusty post from the idea (80–500 hard limit). Make one clear point and sharp payoff in 1–2 complete sentences. End with a full stop; no unfinished thought or open quote. Invent no facts. Proofread punctuation and completeness.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       let generated;
@@ -613,7 +613,7 @@ export async function runHeartbeat(input, ports) {
           purpose: 'scheduled-post',
           jobId: job.id,
           attemptCount: Number(job.payload?.postDraftAttemptCount ?? 0) + 1,
-          maxOutputTokens: 160,
+          maxOutputTokens: 240,
           subject: `${postSlotName}: create an original Moltbook post`,
           context: JSON.stringify(compactCreativeContext),
           sourceText: JSON.stringify({
