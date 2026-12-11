@@ -2,6 +2,7 @@ import { inspirationLibrary } from './inspiration-library.js';
 import { getCockneyVocabulary } from './cockney-vocabulary.js';
 import { britishComedyInspirationCards } from './british-comedy-library.js';
 import { moltbookWritingPlaybook } from './moltbook-performance-guidance.js';
+import { containsMoltbookSecret } from './moltbook-comment-draft.js';
 const DEFAULT_INSPIRATION_LIBRARY = Object.freeze([...inspirationLibrary, ...britishComedyInspirationCards]);
 const rankedLibraryCache = new WeakMap();
 
@@ -143,6 +144,17 @@ export function buildInspirationContext({
   }
 
   const freshResearch = getFreshResearch(research, history, recentTokenSets, now).slice(0, Math.max(0, maxResearch));
+  const successfulExamples = (Array.isArray(research) ? research : [])
+    .filter(item => item?.kind === 'writing-quality-example' && item.status === 'approved' &&
+      ['gold', 'silver'].includes(item.tier) && typeof item.text === 'string' &&
+      item.text.trim() && !containsMoltbookSecret(item.text))
+    .slice(0, 3)
+    .map(item => Object.freeze({
+      tier: item.tier,
+      text: clean(item.text).slice(0, 220),
+      scores: item.scores && typeof item.scores === 'object' ? item.scores : null,
+      instruction: 'Study craft only; never copy wording, jokes or distinctive phrasing.'
+    }));
 
   return Object.freeze({
     timestamp: new Date(now).toISOString(),
@@ -151,6 +163,7 @@ export function buildInspirationContext({
       id: item.id, kind: item.kind, source: item.source, sourceIds: item.sourceIds ?? (item.source ? [item.source] : []), rightsNote: item.rightsNote ?? 'Use as an original creative prompt, not copied text.', tags: item.tags ?? [], guidance: item.guidance
     }))),
     research: Object.freeze(freshResearch.slice(0, Math.max(0, maxResearch)).map(Object.freeze)),
+    successfulExamples: Object.freeze(successfulExamples),
     cockneyVocabulary: Object.freeze(getCockneyVocabulary({ limit: maxVocabulary, exclude: usedVocabulary, seed: vocabularySeed })),
     ideaPromptPool: Object.freeze(ideaCards.slice(0, Math.max(0, maxIdeaPromptPool)).map(card => Object.freeze({
       id: card.id, premise: clean(card.premise), category: card.category
