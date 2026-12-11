@@ -97,6 +97,7 @@ function normalizeEvidence(value) {
       .replace(/[^a-z0-9]/gu, '')
       .replace(/([a-df-km-np-z])\1+/gu, '$1')
       .replace(/([elo])\1{2,}/gu, '$1$1')
+      .replace(/ga+i+n+s+/gu, 'gains')
       .replace(/twenenty|tweenty/gu, 'twenty')
       .replace(/seveen|seeven/gu, 'seven')
       .replace(/meeters/gu, 'meters')
@@ -710,6 +711,10 @@ function deriveGroundedEvidence(value, challengeText) {
       groundedOperator && existingOperationGrounded &&
       operationCueMatches(OPERATION_CUES[groundedOperator], existing.opE)) {
     return { ...item, operator: groundedOperator, _evidenceDerivedFromSource: true };
+  }
+  if (existing.aE && existing.bE && existing.qE && groundedOperator && operationAlias) {
+    const operation = OPERATOR_INFERENCE_CUES[groundedOperator]?.exec(source)?.[0] || null;
+    if (operation) return { ...item, operator: groundedOperator, opE: operation, _evidenceDerivedFromSource: true };
   }
   const candidateA = existing.aE
     ? { evidence: existing.aE, units: unitSignature(existing.aE) || unitSignatureAfterEvidence(challengeText, existing.aE) }
