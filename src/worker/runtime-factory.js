@@ -423,7 +423,8 @@ export function createRustyWorkerRuntime(env, {
     // of a large inbox into later scheduled wakes without repeating replies.
     maxPosts: 5,
     maxCommentsPerPost: 50,
-    maxDraftsPerSync: 5
+    maxDraftsPerSync: 5,
+    maxPendingReplyJobs: 2
   });
 
   const writing = aiWriting ? Object.freeze({
