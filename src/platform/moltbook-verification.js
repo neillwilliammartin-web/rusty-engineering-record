@@ -894,6 +894,7 @@ export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'unit-evidence-mismatch': 'Match both operands to the same explicit physical unit; never mix dimensions.',
   'operand-dimensions-conflict': 'Reject operands whose physical dimensions differ, even when their arithmetic looks plausible.',
   'multiple-or-conflicting-operation-cues': 'Check the entire question for conflicting operation words and symbols; if more than one meaning remains, do not guess.',
+  'operation-evidence-not-grounded': 'Quote the operation cue exactly from the challenge; never substitute a paraphrase that is absent from the source.',
   'operation-evidence-not-recognised': 'Use only an operation explicitly supported by the question wording or the symbol between the selected operands.',
   'operation-symbol-or-cue-not-grounded': 'Quote the operation cue or symbol from the source; do not infer an operation from the word total alone.',
   'force-direction-ambiguous': 'For force totals, establish same or opposite direction. A plain total is not enough; clearly stated scalar magnitude gains add and losses subtract.',
