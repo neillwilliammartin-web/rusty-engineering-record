@@ -170,13 +170,48 @@ async function runResearchCycleOnce(input, ports, now) {
     ? input.researchProfilesCompleted : [];
   if (completedProfiles.includes(workProfile) ||
       (input.isContinuation === true && workProfile === 'all')) return;
+
+  let profileStatus = 'completed';
   try {
     input.researchSummary = await ports.research.runCycle({ now, workProfile });
+    if (Array.isArray(input.researchSummary?.warnings) && input.researchSummary.warnings.length) {
+      profileStatus = 'completed-with-warnings';
+    }
   } catch (error) {
-    input.researchSummary = { warnings: ['research-cycle:' + error.message] };
+    profileStatus = 'failed';
+    input.researchSummary = { warnings: ['research-cycle:' + (error?.message ?? 'unknown')] };
   }
   input.researchCycleRan = true;
   input.researchProfileCompleted = workProfile;
+
+  // Persist an explicit profile result so the heartbeat report proves which
+  // alternating lane ran, even when it found no eligible public discussion.
+  if (typeof ports.storage.recordHeartbeatEvent === 'function') {
+    try {
+      await ports.storage.recordHeartbeatEvent({
+        id: `${input.runId}:research-profile-${workProfile}`,
+        heartbeatId: input.logicalHeartbeatId ?? input.runId,
+        at: now,
+        type: profileStatus === 'failed' ? 'research-profile-failed' : 'research-profile-completed',
+        description: `Rusty ran research Profile ${workProfile.toUpperCase()} (${profileStatus}).`,
+        details: {
+          workerRunId: input.runId,
+          profile: workProfile,
+          status: profileStatus,
+          completed: profileStatus !== 'failed',
+          discussionsFound: Number(input.researchSummary?.discussionsFound ?? 0),
+          initialCommentsQueued: Number(input.researchSummary?.initialCommentsQueued ?? 0),
+          conversationRepliesQueued: Number(input.researchSummary?.conversationRepliesQueued ?? 0),
+          feedScans: Array.isArray(input.researchSummary?.feedScans) ? input.researchSummary.feedScans.length : 0,
+          feedItemsFound: Number(input.researchSummary?.feedItemsFound ?? 0),
+          agentsFound: Number(input.researchSummary?.agentsFound ?? 0),
+          warnings: Array.isArray(input.researchSummary?.warnings) ? input.researchSummary.warnings.slice(0, 8) : []
+        }
+      });
+    } catch {
+      // Reporting failure must not undo or block completed research work.
+    }
+  }
 }
 
 async function finish(input, ports, now, status, details = {}) {
@@ -238,8 +273,8 @@ export async function runHeartbeat(input, ports) {
     throw new TypeError('heartbeat ports are incomplete');
   }
 
-  const now = timestamp(ports.clock.now());
-  const nowMs = Date.parse(now);
+  let now = timestamp(ports.clock.now());
+  let nowMs = Date.parse(now);
   const lease = typeof ports.storage.acquireHeartbeatLease === 'function'
     ? await ports.storage.acquireHeartbeatLease(input.runId, now, input.leaseMs)
     : acquireHeartbeatLease(input.heartbeatState, input.runId, now, input.leaseMs);
@@ -420,22 +455,18 @@ export async function runHeartbeat(input, ports) {
   };
   let job = selectRunnableJob();
   if (!job) {
-    // Pending notification replies are isolated work: an unsafe or held draft
-    // must never starve independent discovery, community comments or research.
-    // Continue through the independent research lane before reporting the hold.
-    // Inbox trouble only holds notification replies. It must never stop the
-    // independent post, comment, RSS or discussion-discovery lanes.
+    // A held notification remains isolated while research completes normally.
+    // Re-read the queue after inbox/research work: a deferred job may become
+    // due during those reads, so the start-of-invocation clock is stale.
     await runResearchCycleOnce(input, ports, now);
-    // Research can create new discussion/follow/recommendation jobs. Reload
-    // only when its summary confirms that it actually queued work.
-    const researchJobsCreated = (input.researchSummary?.initialCommentsQueued ?? 0) +
-      (input.researchSummary?.conversationRepliesQueued ?? 0) +
-      (input.researchSummary?.ownerResearchQueued ?? 0);
-    if (researchJobsCreated > 0 && typeof ports.storage.listOpenJobs === 'function') {
+    if (typeof ports.storage.listOpenJobs === 'function') {
       const refreshed = await ports.storage.listOpenJobs(500);
-      input.jobs.splice(0, input.jobs.length, ...refreshed);
-      job = selectRunnableJob();
+      if (Array.isArray(refreshed)) input.jobs.splice(0, input.jobs.length, ...refreshed);
     }
+    const latestNow = timestamp(ports.clock.now());
+    now = latestNow;
+    nowMs = Date.parse(latestNow);
+    job = selectRunnableJob();
   }
   if (!job && input.pendingNotificationWork?.length) {
     return finish(input, ports, now, 'safe-work-pending', {
