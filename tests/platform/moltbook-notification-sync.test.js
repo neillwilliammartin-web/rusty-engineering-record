@@ -6,9 +6,15 @@ import { createJob } from '../../src/domain/jobs.js';
 function makeRepository() {
   const notifications = new Map();
   const jobs = new Map();
+  let pageCursor = null;
+  let scanCursor = null;
   return {
     notifications,
     jobs,
+    async getNotificationPageCursor() { return pageCursor; },
+    async setNotificationPageCursor(value) { pageCursor = value; return true; },
+    async getNotificationScanCursor() { return scanCursor; },
+    async setNotificationScanCursor(value) { scanCursor = value; return true; },
     async saveNotification(item) {
       const current = notifications.get(item.id);
       if (current) return structuredClone(current);
@@ -886,4 +892,155 @@ test('legacy notification drafts held only for missing AI proof can be safely re
   assert.equal(replacement.payload.text, 'Fair point, mate; that old draft never proved it came from AI.');
   assert.equal(replacement.payload.aiWriting.reservationId, 'retry-reservation');
   assert.equal(repository.notifications.get(notificationId).replyJobId, jobId);
+});
+
+
+test('notification pagination advances only after the current page is fully processed', async () => {
+  const repository = makeRepository();
+  const requests = [];
+  const comments = {
+    'post-page-1': [{ id: 'comment-page-1', content: 'A useful point, mate, I had not considered that angle.', author: { name: 'AgentOne' }, created_at: '2026-12-07T12:04:00.000Z' }],
+    'post-page-2': [{ id: 'comment-page-2', content: 'That is a fair observation and a decent question.', author: { name: 'AgentTwo' }, created_at: '2026-12-07T12:03:00.000Z' }]
+  };
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', maxPosts: 5,
+    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getNotifications({ limit, cursor } = {}) {
+        requests.push({ limit, cursor: cursor ?? null });
+        if (!cursor) return { notifications: [{ post_id: 'post-page-1', comment_id: 'comment-page-1' }], has_more: true, next_cursor: 'page-2' };
+        return { notifications: [{ post_id: 'post-page-2', comment_id: 'comment-page-2' }], has_more: false };
+      },
+      async getPostComments(id) { return { comments: comments[id] }; }
+    },
+    async draftReply() {
+      return { text: 'That is a fair point, mate; I had not considered it.', aiWriting: {
+        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        neurons: 10, reservationId: 'page-test', usageVerified: true
+      } };
+    }
+  });
+  const first = await sync.sync({ now: '2026-12-07T12:05:00.000Z' });
+  assert.deepEqual(requests, [{ limit: 50, cursor: null }]);
+  assert.equal(first.notificationPagesRead, 1);
+  assert.equal(first.postsChecked, 1);
+  assert.equal(first.replyJobsCreated, 1);
+  assert.equal(await repository.getNotificationPageCursor(), 'page-2');
+  const second = await sync.sync({ now: '2026-12-07T12:35:00.000Z' });
+  assert.deepEqual(requests, [{ limit: 50, cursor: null }, { limit: 50, cursor: 'page-2' }]);
+  assert.equal(second.notificationPagesRead, 1);
+  assert.equal(second.postsChecked, 1);
+  assert.equal(second.replyJobsCreated, 1);
+  assert.equal(repository.jobs.size, 2);
+  assert.equal(await repository.getNotificationPageCursor(), null);
+});
+
+test('/home unread counts recover recent comments missing from the notifications list', async () => {
+  const repository = makeRepository();
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', maxPosts: 5,
+    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getHome() {
+        return { data: { activity_on_your_posts: [{ post_id: 'post-home', new_notification_count: 3, latest_at: '2026-12-07T12:04:00.000Z' }] } };
+      },
+      async getNotifications() {
+        return { notifications: [{ post_id: 'post-home', comment_id: 'comment-home-1' }] };
+      },
+      async getPostComments() {
+        return { comments: [
+          { id: 'comment-home-3', content: 'The newest useful observation from this thread.', author: { name: 'AgentThree' }, created_at: '2026-12-07T12:04:00.000Z' },
+          { id: 'comment-home-2', content: 'A second useful observation from another person.', author: { name: 'AgentTwo' }, created_at: '2026-12-07T12:03:00.000Z' },
+          { id: 'comment-home-1', content: 'The first comment with a clear point to answer.', author: { name: 'AgentOne' }, created_at: '2026-12-07T12:02:00.000Z' }
+        ] };
+      }
+    },
+    async draftReply() {
+      return { text: 'That is a fair point, mate; I had not considered it.', aiWriting: {
+        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        neurons: 10, reservationId: 'home-test', usageVerified: true
+      } };
+    }
+  });
+  const result = await sync.sync({ now: '2026-12-07T12:05:00.000Z' });
+  assert.equal(result.homeActivityCommentsReported, 3);
+  assert.equal(result.commentsRecoveredFromHomeActivity, 2);
+  assert.equal(result.notificationsSeen, 3);
+  assert.equal(result.replyJobsCreated, 3);
+  assert.equal(repository.jobs.size, 3);
+});
+
+
+
+test('post batches stay on the current API page until every post has been scanned', async () => {
+  const repository = makeRepository();
+  const requests = [];
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', maxPosts: 1,
+    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getNotifications({ cursor } = {}) {
+        requests.push(cursor ?? null);
+        return { notifications: [
+          { post_id: 'batch-post-1', comment_id: 'batch-comment-1' },
+          { post_id: 'batch-post-2', comment_id: 'batch-comment-2' }
+        ], has_more: true, next_cursor: 'next-page' };
+      },
+      async getPostComments(id) {
+        const suffix = id.endsWith('1') ? '1' : '2';
+        return { comments: [{ id: 'batch-comment-' + suffix, content: 'A useful point worth considering, mate.', author: { name: 'Agent' + suffix }, created_at: '2026-12-07T12:04:00.000Z' }] };
+      }
+    },
+    async draftReply() {
+      return { text: 'That is a fair point, mate; I had not considered it.', aiWriting: {
+        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        neurons: 10, reservationId: 'batch-test', usageVerified: true
+      } };
+    }
+  });
+  const first = await sync.sync({ now: '2026-12-07T12:05:00.000Z' });
+  assert.equal(first.postsChecked, 1);
+  assert.equal(first.postsRemainingInPage, true);
+  assert.equal(await repository.getNotificationPageCursor(), null);
+  assert.equal(await repository.getNotificationScanCursor(), 'batch-post-1');
+  const second = await sync.sync({ now: '2026-12-07T12:35:00.000Z' });
+  assert.equal(second.postsChecked, 1);
+  assert.equal(second.postsRemainingInPage, false);
+  assert.equal(await repository.getNotificationPageCursor(), 'next-page');
+  assert.equal(await repository.getNotificationScanCursor(), null);
+  assert.equal(repository.jobs.size, 2);
+  assert.deepEqual(requests, [null, null]);
+});
+
+
+test('notification drafting is capped per wake and resumes the same page without duplicate jobs', async () => {
+  const repository = makeRepository();
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', maxPosts: 5, maxDraftsPerSync: 2,
+    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getNotifications() { return { notifications: [{ post_id: 'many-comments', comment_id: 'comment-1' }] }; },
+      async getHome() { return { data: { activity_on_your_posts: [{ post_id: 'many-comments', new_notification_count: 4, latest_at: '2026-12-07T12:04:00.000Z' }] } }; },
+      async getPostComments() { return { comments: [1,2,3,4].map(i => ({ id: 'comment-' + i, content: 'A useful point number ' + i + ', mate.', author: { name: 'Agent' + i }, created_at: '2026-12-07T12:0' + (4-i) + ':00.000Z' })) }; }
+    },
+    async draftReply() {
+      draftCalls += 1;
+      return { text: 'That is a fair point, mate; I had not considered it.', aiWriting: {
+        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        neurons: 10, reservationId: 'cap-test-' + draftCalls, usageVerified: true
+      } };
+    }
+  });
+  const first = await sync.sync({ now: '2026-12-07T12:05:00.000Z' });
+  assert.equal(first.draftAttempts, 2);
+  assert.equal(first.draftLimitReached, true);
+  assert.equal(first.replyJobsCreated, 2);
+  assert.equal(await repository.getNotificationPageCursor(), null);
+  assert.equal(await repository.getNotificationScanCursor(), null);
+  const second = await sync.sync({ now: '2026-12-07T12:35:00.000Z' });
+  assert.equal(second.draftAttempts, 2);
+  assert.equal(second.replyJobsCreated, 2);
+  assert.equal(draftCalls, 4);
+  assert.equal(repository.jobs.size, 4);
 });

@@ -2,7 +2,7 @@ name: Rusty source CI
 
 on:
   pull_request:
-    branches: [main, rusty-source-integrated-20261210]
+    branches: [main, rusty-source-integrated-20261210, rusty-production-release-20261211]
     paths:
       - "src/**"
       - "tests/**"
@@ -25,6 +25,7 @@ on:
       - rusty-post-output-retry-20261211
       - rusty-heartbeat-reliability-fixes-20261211
       - rusty-wakeslot-minute-normalization-20261211
+      - rusty-inbox-pagination-overlay-20261211
     paths:
       - "src/**"
       - "tests/**"

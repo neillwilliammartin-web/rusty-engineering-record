@@ -558,3 +558,17 @@ test('saveNotification is idempotent and rejects conflicting content for an exis
     /notification ID conflict/
   );
 });
+
+
+
+test('notification API page and post cursors persist and can be reset safely', async () => {
+  const { repository } = fixture();
+  await repository.setNotificationPageCursor('page-2-token');
+  assert.equal(await repository.getNotificationPageCursor(), 'page-2-token');
+  await repository.setNotificationScanCursor('post-7');
+  assert.equal((await repository.getNotificationScanCursor()).postId, 'post-7');
+  await repository.setNotificationScanCursor(null);
+  assert.equal((await repository.getNotificationScanCursor()).postId, null);
+  await repository.setNotificationPageCursor(null);
+  assert.equal(await repository.getNotificationPageCursor(), null);
+});

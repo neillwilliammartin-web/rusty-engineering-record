@@ -57,7 +57,13 @@ test('scheduled runtime checks and records the notification inbox once on each C
     notifications: {
       async sync({ now }) {
         scans.push(now);
-        return { available: true, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: [] };
+        return {
+          available: true, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: [],
+          unreadNotificationCount: 20, notificationPagesRead: 1, notificationPagesRemaining: true,
+          postsAvailableInPage: 7, postsSelected: 5, postsRemainingInPage: true,
+          postsChecked: 5, commentsChecked: 20, homeActivityCommentsReported: 12,
+          commentsRecoveredFromHomeActivity: 4, draftAttempts: 5, draftLimitReached: true
+        };
       }
     }
   });
@@ -71,6 +77,15 @@ test('scheduled runtime checks and records the notification inbox once on each C
   assert.equal(first.result.notificationSync.wakeSlot, firstSlot);
   const firstEvents = await runtime.repository.listHeartbeatEvents(first.logicalHeartbeatId);
   assert.equal(firstEvents.filter(event => event.type === 'notification-inbox-checked').length, 1);
+  const firstInboxEvent = firstEvents.find(event => event.type === 'notification-inbox-checked');
+  assert.equal(firstInboxEvent.details.notificationPagesRead, 1);
+  assert.equal(firstInboxEvent.details.postsAvailableInPage, 7);
+  assert.equal(firstInboxEvent.details.postsSelected, 5);
+  assert.equal(firstInboxEvent.details.postsRemainingInPage, true);
+  assert.equal(firstInboxEvent.details.homeActivityCommentsReported, 12);
+  assert.equal(firstInboxEvent.details.commentsRecoveredFromHomeActivity, 4);
+  assert.equal(firstInboxEvent.details.draftAttempts, 5);
+  assert.equal(firstInboxEvent.details.draftLimitReached, true);
 
   clock.advanceBy(30 * 60_000);
   const secondSlot = '2026-12-11T03:45:00.000Z';

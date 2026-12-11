@@ -264,3 +264,14 @@ test('the public read allowlist exposes no private-message or direct-message rea
   }
   assert.equal(fake.calls.length, 0, 'constructing the read client does not access private content');
 });
+
+
+test('notification reads accept a bounded cursor and expose it only as a query parameter', async () => {
+  const fake = fakeFetch([response({ success: true, notifications: [], has_more: false })]);
+  const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl });
+  await client.getNotifications({ limit: 50, cursor: 'next-page-token' });
+  assert.equal(fake.calls[0].url.pathname, '/api/v1/notifications');
+  assert.equal(fake.calls[0].url.searchParams.get('limit'), '50');
+  assert.equal(fake.calls[0].url.searchParams.get('cursor'), 'next-page-token');
+  assert.equal(fake.calls[0].options.method, 'GET');
+});

@@ -321,10 +321,21 @@ export function createD1HeartbeatRuntime({
           details: {
             workerRunId: runId,
             unreadCount: notificationSync.unreadNotificationCount ?? null,
+            notificationPagesRead: notificationSync.notificationPagesRead ?? 0,
+            notificationPagesRemaining: notificationSync.notificationPagesRemaining === true,
+            postsAvailableInPage: notificationSync.postsAvailableInPage ?? 0,
+            postsSelected: notificationSync.postsSelected ?? 0,
+            postsRemainingInPage: notificationSync.postsRemainingInPage === true,
             postsChecked: notificationSync.postsChecked ?? 0,
             commentsChecked: notificationSync.commentsChecked ?? 0,
+            homeActivityCommentsReported: notificationSync.homeActivityCommentsReported ?? 0,
+            commentsRecoveredFromHomeActivity: notificationSync.commentsRecoveredFromHomeActivity ?? 0,
+            draftAttempts: notificationSync.draftAttempts ?? 0,
+            draftLimitReached: notificationSync.draftLimitReached === true,
             replyJobsCreated: notificationSync.replyJobsCreated ?? 0,
-            alreadyHandled: notificationSync.alreadyHandled ?? 0
+            alreadyHandled: notificationSync.alreadyHandled ?? 0,
+            pendingWork: Array.isArray(notificationSync.pendingWork) ? notificationSync.pendingWork.length : 0,
+            warnings: Array.isArray(notificationSync.warnings) ? notificationSync.warnings.length : 0
           }
         }];
         for (const notificationId of notificationSync.notificationIds ?? []) {
