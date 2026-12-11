@@ -45,9 +45,9 @@ function recreateJob(job, { state, reason, nextAttemptAt = null, payload }) {
 }
 
 async function persistPostDraftRecord(ports, record) {
-  if (typeof ports.storage?.saveResearchRecord !== 'function') return false;
+  if (typeof ports.researchRepository?.saveResearchRecord !== 'function') return false;
   try {
-    await ports.storage.saveResearchRecord(record);
+    await ports.researchRepository.saveResearchRecord(record);
     return true;
   } catch {
     return false;
