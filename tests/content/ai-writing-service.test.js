@@ -284,7 +284,7 @@ test('notification replies have the same strict short-comment limit', async () =
     context: 'A user has made a point about tea.'
   });
   assert.deepEqual(requests.map(request => request.max_tokens), [80, 128]);
-  assert.match(request.messages[0].content, /Notification replies are one complete sentence/u);
+  assert.match(requests[0].messages[0].content, /Notification replies are one complete sentence/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
   assert.equal(result.repairAttempts, 1);
