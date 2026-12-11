@@ -14,8 +14,8 @@ function fixture(now = '2026-12-07T12:00:00.000Z') {
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 45 }
+    notificationReplies: { dailyLimit: 20, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 50 }
   });
   return { clock, repository: createInMemoryRepository({ clock, limits }) };
 }
@@ -205,13 +205,13 @@ test('resource reservations preserve separate limits and return a budget snapsho
   );
   assert.equal(overflow.ok, false);
   const notification = await repository.reserveUsage(
-    'notificationReplies', 15, 'notification-batch', '2026-12-07T12:00:00.000Z'
+    'notificationReplies', 20, 'notification-batch', '2026-12-07T12:00:00.000Z'
   );
   assert.equal(notification.ok, true);
   const snapshot = await repository.getBudgetSnapshot(
     'commentReplyAttempts', '2026-12-07T12:00:00.000Z'
   );
-  assert.equal(snapshot.pending, 45);
+  assert.equal(snapshot.pending, 50);
   await repository.settleUsage(first.reservation.id, 30);
   assert.equal((await repository.getBudgetSnapshot(
     'ordinaryComments', '2026-12-07T12:00:00.000Z'

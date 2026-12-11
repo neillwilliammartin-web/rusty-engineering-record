@@ -9,8 +9,8 @@ const limits = createLimitTable({
   aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
   aiCalls: { dailyLimit: null },
   ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
-  notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-  commentReplyAttempts: { dailyLimit: 45 }
+  notificationReplies: { dailyLimit: 20, parent: 'commentReplyAttempts' },
+  commentReplyAttempts: { dailyLimit: 50 }
 });
 function fixture(now = '2026-12-07T23:59:00.000Z') {
   const clock = createFakeClock(now);

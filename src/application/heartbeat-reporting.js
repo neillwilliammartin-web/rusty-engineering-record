@@ -100,7 +100,7 @@ export function buildHeartbeatReport({
       .filter((event) => ['research-profile-completed', 'research-profile-failed'].includes(event.type))
       .map((event) => ({
         profile: event.details?.profile ?? event.details?.workProfile ?? null,
-        outcome: event.details?.outcome ?? event.type,
+        outcome: event.details?.outcome ?? event.details?.status ?? event.type,
         workerRunId: event.details?.workerRunId ?? null,
         feedItemsFound: event.details?.feedItemsFound ?? 0,
         discussionsFound: event.details?.discussionsFound ?? 0,
