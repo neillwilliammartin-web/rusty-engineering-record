@@ -388,7 +388,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         reason: purpose === 'notification-reply'
           ? 'notification-reply-incomplete-or-too-long'
           : draftDiagnostics.reasons.includes('too-many-words') ? 'comment-too-long' : 'comment-incomplete-or-unpunctuated',
-        neurons: settled, wordCount, draftDiagnostics };
+        neurons: settled, wordCount, draftDiagnostics, responseDiagnostics };
     }
     const recentTexts = Array.isArray(brief.recentHistory)
       ? brief.recentHistory.map(item => item?.text).filter(value => typeof value === 'string' && value.trim())
@@ -397,25 +397,28 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // Credentials always take precedence over task-specific diagnostics.
     if (qualityDiagnostics.reasons.includes('possible-secret-or-credential')) return {
       accepted: false, reason: 'writing-quality-rejected', neurons: settled,
-      wordCount, draftDiagnostics: { ...qualityDiagnostics, reasons: ['possible-secret-or-credential'] }
+      wordCount, draftDiagnostics: { ...qualityDiagnostics, reasons: ['possible-secret-or-credential'] },
+      responseDiagnostics
     };
     if (kind === 'recommendation') {
       const requiredLabels = ['IDEA', 'WHY IT MAY HELP', 'EVIDENCE', 'RISKS', 'COST', 'NEXT CHECK'];
       const missingLabels = requiredLabels.filter(label => !text.toUpperCase().includes(label));
       if (wordCount < 45 || missingLabels.length) return {
         accepted: false, reason: 'recommendation-incomplete', neurons: settled, wordCount, missingLabels,
-        draftDiagnostics: { ...qualityDiagnostics, reasons: [...qualityDiagnostics.reasons, 'recommendation-incomplete'] }
+        draftDiagnostics: { ...qualityDiagnostics, reasons: [...qualityDiagnostics.reasons, 'recommendation-incomplete'] },
+        responseDiagnostics
       };
     }
     const criticalQualityReasons = qualityDiagnostics.reasons.filter(reason =>
       ['generic-ai-or-cliche-language', 'repeated-opening', 'too-similar-to-recent-material'].includes(reason));
     if (criticalQualityReasons.length) return {
       accepted: false, reason: 'writing-quality-rejected', neurons: settled,
-      wordCount, draftDiagnostics: { ...qualityDiagnostics, reasons: criticalQualityReasons }
+      wordCount, draftDiagnostics: { ...qualityDiagnostics, reasons: criticalQualityReasons },
+      responseDiagnostics
     };
     if (!qualityDiagnostics.valid) return {
       accepted: false, reason: 'writing-quality-rejected', neurons: settled,
-      wordCount, draftDiagnostics: qualityDiagnostics
+      wordCount, draftDiagnostics: qualityDiagnostics, responseDiagnostics
     };
     return { accepted: true, text, neurons: settled, usageVerified: measured !== null, model, responseDiagnostics, aiWriting: createAiWritingProof({ model, neurons: settled, reservationId: reserved.id, usageVerified: measured !== null, purpose }) };
   }
