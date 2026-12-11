@@ -168,8 +168,10 @@ async function runResearchCycleOnce(input, ports, now) {
     ? input.workProfile : slotMinute === 15 ? 'a' : slotMinute === 45 ? 'b' : 'all';
   const completedProfiles = Array.isArray(input.researchProfilesCompleted)
     ? input.researchProfilesCompleted : [];
-  const attemptedProfiles = Array.isArray(input.researchProfilesAttempted)
-    ? input.researchProfilesAttempted : [];
+  const attemptedProfiles = [
+    ...(Array.isArray(input.researchProfilesAttempted) ? input.researchProfilesAttempted : []),
+    ...(typeof input.researchProfileAttempted === 'string' ? [input.researchProfileAttempted] : [])
+  ];
   if (completedProfiles.includes(workProfile) || attemptedProfiles.includes(workProfile) ||
       (input.isContinuation === true && workProfile === 'all')) return;
   input.researchProfileAttempted = workProfile;
