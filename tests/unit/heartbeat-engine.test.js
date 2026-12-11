@@ -914,6 +914,11 @@ test('heartbeat performs exactly one controlled editorial rewrite and stores an 
   assert.equal(first.status, 'deferred');
   assert.equal(first.job.payload.postDraftAttemptCount, 1);
   assert.ok(first.job.payload.postDraftQaFeedback.errors.includes('post ending is incomplete or unpunctuated'));
+  const rejection = records.find(record => record.kind === 'writing-draft-learning');
+  assert.ok(rejection, 'the rejected draft must create a durable learning record');
+  assert.equal(rejection.status, 'rejected');
+  assert.ok(rejection.diagnosticReasons.includes('post ending is incomplete or unpunctuated'));
+  assert.equal(Object.hasOwn(rejection, 'text'), false, 'rejected draft text is not retained as a lesson');
   assert.equal(h.platform.writes.length, 0);
 
   h.clock.set('2026-12-11T09:31:00.000Z');
