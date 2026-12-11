@@ -276,7 +276,8 @@ export function createMoltbookNotificationSynchronizer({
   clock,
   maxPosts = 20,
   maxCommentsPerPost = 100,
-  maxDraftsPerSync = 5
+  maxDraftsPerSync = 5,
+  maxPendingReplyJobs = 2
 } = {}) {
   if (!readClient || typeof readClient.getNotifications !== 'function' ||
       typeof readClient.getPostComments !== 'function') {
@@ -297,6 +298,9 @@ export function createMoltbookNotificationSynchronizer({
   if (!Number.isInteger(maxDraftsPerSync) || maxDraftsPerSync < 1 || maxDraftsPerSync > 20) {
     throw new TypeError('maxDraftsPerSync must be from 1 to 20');
   }
+  if (!Number.isInteger(maxPendingReplyJobs) || maxPendingReplyJobs < 1 || maxPendingReplyJobs > 100) {
+    throw new TypeError('maxPendingReplyJobs must be from 1 to 100');
+  }
 
   return Object.freeze({
     async sync({ now = clock.now() } = {}) {
@@ -313,6 +317,36 @@ export function createMoltbookNotificationSynchronizer({
         }
       }
 
+      // Keep notification drafting bounded independently from inbox scanning.
+      // When the reply queue is full, save notifications and keep scanning;
+      // unread pages are revisited after the cursor wraps so drafts can resume.
+      let pendingNotificationReplyJobs = 0;
+      let notificationReplyDraftBudget = 0;
+      let notificationReplyQueueChecked = false;
+      let draftingPausedByBacklog = false;
+      const queuePendingWork = [];
+      const queueWarnings = [];
+      try {
+        if (typeof repository.listOpenJobs !== 'function') throw new Error('open-job-list-unavailable');
+        const openJobs = await repository.listOpenJobs(500);
+        pendingNotificationReplyJobs = (Array.isArray(openJobs) ? openJobs : [])
+          .filter(job => job?.kind === 'notification-reply' && ['queued', 'deferred'].includes(job.state)).length;
+        notificationReplyQueueChecked = true;
+        notificationReplyDraftBudget = Math.min(
+          maxDraftsPerSync,
+          Math.max(0, maxPendingReplyJobs - pendingNotificationReplyJobs)
+        );
+        draftingPausedByBacklog = notificationReplyDraftBudget === 0;
+        if (draftingPausedByBacklog) {
+          queuePendingWork.push('The notification reply queue is at its safe capacity; existing replies will be actioned before more drafts are created.');
+        }
+      } catch {
+        notificationReplyDraftBudget = 0;
+        draftingPausedByBacklog = true;
+        queuePendingWork.push('The open notification reply queue could not be checked; new drafts are paused until queue capacity can be confirmed.');
+        queueWarnings.push('Notification reply drafting was paused because the open job queue could not be read safely.');
+      }
+
       const notifications = [];
       const seenNotificationKeys = new Set();
       let pageCursor = null;
@@ -327,7 +361,7 @@ export function createMoltbookNotificationSynchronizer({
       let paginationCursorUnavailable = false;
       try {
         // Read one bounded API page per wake. Do not advance its cursor until
-        // every post and every bounded draft opportunity in that page is done.
+        // every post has been scanned and its notification records are durable.
         const pageResponse = await readClient.getNotifications({ limit: 50, cursor: pageCursor });
         const page = notificationPage(pageResponse);
         if (!Array.isArray(page.items)) return {
@@ -409,8 +443,13 @@ export function createMoltbookNotificationSynchronizer({
         alreadyHandled: 0,
         notificationIds: [],
         replyJobIds: [],
-        pendingWork: [],
-        warnings: []
+        pendingWork: queuePendingWork,
+        warnings: queueWarnings,
+        pendingNotificationReplyJobs,
+        maxPendingNotificationReplyJobs: maxPendingReplyJobs,
+        notificationReplyDraftBudget,
+        notificationReplyQueueChecked,
+        draftingPausedByBacklog
       };
 
       if (homeReadStatus === 'failed') {
@@ -680,10 +719,12 @@ export function createMoltbookNotificationSynchronizer({
               }
             }
           }
-          if (summary.draftAttempts >= maxDraftsPerSync) {
+          if (summary.draftAttempts >= summary.notificationReplyDraftBudget) {
             summary.draftLimitReached = true;
-            summary.pendingWork.push('The per-wake notification draft limit was reached; remaining replies will resume from this page on a later wake.');
-            break;
+            if (!summary.draftingPausedByBacklog) {
+              summary.pendingWork.push('The per-wake notification draft limit was reached; saved notification records will be drafted when capacity returns.');
+            }
+            continue;
           }
           summary.draftAttempts += 1;
           // Save the attempt and its one-hour back-off BEFORE calling AI. If
@@ -812,7 +853,7 @@ export function createMoltbookNotificationSynchronizer({
           summary.replyJobsCreated += 1;
           summary.replyJobIds.push(jobId);
         }
-        if (summary.draftLimitReached || summary.postScanBlocked) break;
+        if (summary.postScanBlocked) break;
 
         const coveredCommentIds = new Set([...processedCommentIds, ...selectedComments.keys()]);
         const missingNotificationIds = [...postNotifiedCommentIds].some(id => !coveredCommentIds.has(id));
@@ -891,7 +932,7 @@ export function createMoltbookNotificationSynchronizer({
       }
 
       const pageFullyProcessed = scanOrder.length <= postsToCheck.length &&
-        !summary.draftLimitReached && !summary.postScanBlocked &&
+        !summary.postScanBlocked &&
         !summary.postScanIncomplete && !summary.commentPagesRemaining &&
         !paginationCursorUnavailable;
       summary.postsRemainingInPage = !pageFullyProcessed;
