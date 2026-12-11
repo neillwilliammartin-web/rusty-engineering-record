@@ -6,7 +6,6 @@ import { createInMemoryRepository } from '../../src/testing/in-memory-repository
 import { createLimitTable } from '../../src/domain/limits.js';
 import { createHarness } from '../helpers/heartbeat.js';
 import { createMoltbookCommunityActionClient } from '../../src/platform/moltbook-community-action-client.js';
-import { createPublicActionIntent } from '../../src/domain/public-actions.js';
 
 const limits = createLimitTable({
   aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
@@ -172,28 +171,17 @@ test('an accepted uncertain transport is never resent after an authoritative not
   const { ports, repository, calls } = communityPorts(h, {
     readback: async () => ({ available: true, authoritative: true, visible: false })
   });
-  ports.storage.saveIntent = repository.saveIntent.bind(repository);
-  ports.storage.getPublicActionIntent = repository.getPublicActionIntent.bind(repository);
-  ports.storage.getPublicOutcome = repository.getPublicOutcome.bind(repository);
-  ports.storage.getCommunityActionReservation = repository.getCommunityActionReservation.bind(repository);
-  ports.storage.recordOutcome = repository.recordOutcome.bind(repository);
-
   const base = makeJob('thread-participation', 'accepted-but-not-yet-visible');
   const reservationKey = `${base.idempotencyKey}:community:${now.slice(0, 10)}:first-attempt`;
   const job = createJob({
     ...base,
     payload: { ...base.payload, communityReservationKey: reservationKey }
   });
-  const { communityReservationKey: _reservationKey, ...publicPayload } = job.payload;
-  const intent = createPublicActionIntent({
-    id: job.id, idempotencyKey: job.idempotencyKey, kind: job.kind,
-    sourceId: job.sourceId, payload: publicPayload, createdAt: job.createdAt
-  });
-  await repository.saveIntent(intent);
   await repository.reserveCommunityAction({
     idempotencyKey: reservationKey, actionType: job.kind, now
   });
-  await repository.recordOutcome({
+  await repository.markCommunityActionUncertain(reservationKey, now);
+  ports.storage.outcomes.push({
     actionId: job.id,
     idempotencyKey: job.idempotencyKey,
     transportOutcome: 'accepted',
@@ -201,6 +189,8 @@ test('an accepted uncertain transport is never resent after an authoritative not
     resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' },
     submissionEvidence: { accepted: true }
   });
+  ports.storage.getPublicOutcome = async actionId =>
+    [...ports.storage.outcomes].reverse().find(outcome => outcome.actionId === actionId) ?? null;
 
   const result = await runHeartbeat({
     runId: 'accepted-action-readback-recovery',
@@ -215,7 +205,7 @@ test('an accepted uncertain transport is never resent after an authoritative not
   assert.equal(result.resolution.retryable, false);
   assert.equal(calls.readbacks.length, 1);
   assert.equal(calls.submits.length, 0);
-  const outcome = await repository.getPublicOutcome(job.id);
+  const outcome = ports.storage.outcomes.at(-1);
   assert.equal(outcome.transportOutcome, 'accepted');
   assert.equal(outcome.publicReadback, 'not-visible');
   assert.equal(outcome.resolution.state, 'uncertain');
