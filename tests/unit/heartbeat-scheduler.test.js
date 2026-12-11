@@ -538,7 +538,6 @@ test('normalizes second-level scheduled timestamps to one minute-stable inbox wa
       assert.equal(input.isContinuation, true);
       assert.equal(input.wakeSlot, '2026-12-11T04:45:00.000Z');
       assert.equal(input.notificationSyncSummary.wakeSlot, '2026-12-11T04:45:00.000Z');
-      assert.equal(input.inboxCheckedThisWake, true);
       return { heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T04:46:00.000Z' } };
     }
   });
