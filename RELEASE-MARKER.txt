@@ -1,0 +1,1 @@
+Production release authorization marker for the tested scheduled-post output-budget retry correction. The guarded workflow must pass the full offline suite, both Worker dry-runs, verify no unreviewed D1 migration, and verify production bindings before deployment.
