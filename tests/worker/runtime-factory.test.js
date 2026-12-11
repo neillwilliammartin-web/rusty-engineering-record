@@ -640,7 +640,7 @@ test('notification output-limit repair gets a larger token budget and can save a
     fetchImpl: async (url, options = {}) => {
       const target = new URL(url);
       assert.equal(options.method ?? 'GET', 'GET');
-      assert.doesNotMatch(target.pathname, /\\/home|\\/agents\\/dm/iu);
+      assert.doesNotMatch(target.pathname, /\/home|\/agents\/dm/iu);
       if (target.pathname === '/api/v1/notifications') {
         return new Response(JSON.stringify({
           success: true,
