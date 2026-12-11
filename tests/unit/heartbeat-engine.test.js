@@ -1127,6 +1127,7 @@ test('a second step in the same scheduled wake does not repeat inbox or profile 
     wakeSlot: now,
     workProfile: 'b',
     researchProfilesCompleted: ['a', 'b'],
+    researchProfilesAttempted: ['b'],
     notificationSyncSummary: { available: true, wakeSlot: now },
     jobs: [],
     heartbeatState: h.heartbeatState
