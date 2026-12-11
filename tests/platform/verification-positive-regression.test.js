@@ -218,6 +218,6 @@ test('missing operator on a force total still reaches the specific direction qua
   assert.equal(result.reason, 'challenge-solution-failed-local-checks');
   assert.ok(result.verificationAttempts.every(attempt =>
     attempt.localCheckFailures.includes('force-direction-ambiguous')
-  ));
+  ), JSON.stringify(result.verificationAttempts));
   assert.equal(submissions, 0);
 });
