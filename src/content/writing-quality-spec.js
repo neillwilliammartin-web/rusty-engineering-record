@@ -32,6 +32,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'trailing-ellipsis': 'Finish the thought; do not trail off.',
   'dangling-punctuation': 'Complete the final phrase rather than leaving dangling punctuation.',
   'not-one-sentence': 'Use exactly one complete sentence for a notification reply.',
+  'sentence-count-out-of-range': 'Use the correct number of complete sentences for the reply type.',
   'incomplete-final-word': 'Finish the thought; do not end on a connecting word.',
   'post is too short': 'Write a complete post of at least 80 characters.',
   'post is too long': 'Keep the post at or below 500 characters without losing its point.',
