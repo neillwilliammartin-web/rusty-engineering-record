@@ -33,11 +33,5 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
-      - name: Run complete offline test suite
-        run: npm test
-
-      - name: Validate isolated Worker build without deploying
-        run: npx wrangler deploy --config wrangler.isolated-test.jsonc --dry-run
-
-      - name: Validate production Worker configuration without deploying
-        run: npx wrangler deploy --config wrangler.production-live.jsonc --dry-run
+      - name: Run the exact live pre-deployment validation command (no deployment)
+        run: npm run validate:live
