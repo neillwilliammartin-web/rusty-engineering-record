@@ -456,7 +456,10 @@ export async function runScheduledHeartbeatStep({
         details: {
           workerRunId, wakeSlot, profile,
           status: result.researchProfileStatus ?? (completed ? 'completed' : 'failed'), completed,
-          summary: savedState.lastLogicalHeartbeat?.researchProfileRuns?.find(item => item.profile === profile && item.wakeSlot === wakeSlot)?.summary ?? null
+          summary: (savedState.lastLogicalHeartbeat?.id === heartbeat.id
+            ? savedState.lastLogicalHeartbeat.researchProfileRuns
+            : savedState.activeLogicalHeartbeat?.id === heartbeat.id
+              ? savedState.activeLogicalHeartbeat.researchProfileRuns : [])?.find(item => item.profile === profile && item.wakeSlot === wakeSlot)?.summary ?? null
         }
       });
     } catch { /* Research telemetry must not stop the scheduled timetable. */ }
