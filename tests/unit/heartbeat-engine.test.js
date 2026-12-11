@@ -874,15 +874,18 @@ test('heartbeat keeps output-limit failures technical, defers once and never att
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   const records = [];
+  const requestedOutputTokens = [];
+  const writing = { async draftPost(input) {
+    requestedOutputTokens.push(input.maxOutputTokens);
+    return { accepted: false, reason: 'ai-response-output-limited',
+      responseDiagnostics: { failureClass: 'output-limit', finishReason: 'length', outputTokens: input.maxOutputTokens } };
+  } };
   const result = await engine.runHeartbeat({
     runId: 'run-output-limit', leaseMs: 60_000, jobs: [post],
     heartbeatState: h.heartbeatState, utcDateCount: 0
   }, {
     ...h.ports, ideaRepository, ideaCards,
-    writing: { async draftPost() {
-      return { accepted: false, reason: 'ai-response-output-limited',
-        responseDiagnostics: { failureClass: 'output-limit', finishReason: 'length', outputTokens: 240 } };
-    } },
+    writing,
     researchRepository: {
       async listResearchRecords() { return records; },
       async saveResearchRecord(record) { records.push(record); return record; }
@@ -892,6 +895,22 @@ test('heartbeat keeps output-limit failures technical, defers once and never att
   assert.equal(result.job.payload.postDraftTechnicalRetryCount, 1);
   assert.equal(result.job.payload.postDraftAttemptCount ?? 0, 0, 'technical failure must not consume editorial rewrite');
   assert.equal(result.job.reason, 'ai-post-ai-response-output-limited');
+  assert.deepEqual(requestedOutputTokens, [192], 'first attempt uses a modestly increased budget');
+
+  h.clock.advanceBy(31 * 60_000);
+  const retry = await engine.runHeartbeat({
+    runId: 'run-output-limit-technical-retry', leaseMs: 60_000, jobs: [result.job],
+    heartbeatState: h.heartbeatState, utcDateCount: 0
+  }, {
+    ...h.ports, ideaRepository, ideaCards, writing,
+    researchRepository: {
+      async listResearchRecords() { return records; },
+      async saveResearchRecord(record) { records.push(record); return record; }
+    }
+  });
+  assert.equal(retry.status, 'held', 'only one technical retry is allowed');
+  assert.deepEqual(requestedOutputTokens, [192, 320], 'technical retry must not reuse the truncated token ceiling');
+
   assert.equal(h.storage.intents.length, 0);
   assert.equal(h.platform.writes.length, 0);
   assert.equal(blockedPublicWrites, 0);
