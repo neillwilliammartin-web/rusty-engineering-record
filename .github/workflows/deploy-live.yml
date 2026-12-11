@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - rusty-cpu-preflight-20261210
+    paths:
+      - .github/workflows/deploy-live.yml
 
 permissions:
   contents: read
@@ -14,7 +16,6 @@ concurrency:
 
 jobs:
   validate-and-deploy-live:
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/rusty-cpu-preflight-20261210' && contains(github.event.head_commit.message, '[deploy-live]') }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out the reviewed candidate
