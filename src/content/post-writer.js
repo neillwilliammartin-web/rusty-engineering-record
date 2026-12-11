@@ -217,7 +217,8 @@ export function scoreCreativeRepetition(candidate, history = []) {
 }
 
 export function createAiPostDraft(card, baseDraft, generatedText, {
-  history = [], createdAt, maximumCharacters = 500, inspirationIds = [], researchIds = []
+  history = [], createdAt, maximumCharacters = 500, inspirationIds = [], researchIds = [],
+  responseDiagnostics = null
 } = {}) {
   if (!card || card.kind !== 'original_post_idea') throw new TypeError('an original post idea card is required');
   if (!baseDraft || baseDraft.status === 'held') return baseDraft ?? { status: 'held', reason: 'base-post-draft-unavailable' };
@@ -264,7 +265,13 @@ export function createAiPostDraft(card, baseDraft, generatedText, {
     creativeResearchIds: [...new Set(researchIds)]
   });
   const validation = validatePostDraft(draft, { maximumCharacters });
-  return validation.valid ? draft : { status: 'held', reason: 'ai-post-draft-failed-validation', errors: validation.errors };
+  return validation.valid ? draft : {
+    status: 'held',
+    reason: 'ai-post-draft-failed-validation',
+    errors: validation.errors,
+    ...(responseDiagnostics && typeof responseDiagnostics === 'object'
+      ? { responseDiagnostics } : {})
+  };
 }
 
 export function selectPostDraft(card, { history = [], createdAt = null, maximumCharacters = 500, postSlotKey = null } = {}) {
