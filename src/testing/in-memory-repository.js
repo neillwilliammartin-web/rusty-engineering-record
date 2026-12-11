@@ -74,6 +74,7 @@ export function createInMemoryRepository({ clock, limits } = {}) {
   const outcomeHistory = new Map();
   const postSlots = new Map();
   const notifications = new Map();
+  let notificationDraftPacing = null;
   const ideaUses = new Map();
   const ideaUseIdsByCardId = new Map();
   const ideaUseIdsByPostSlot = new Map();
@@ -545,6 +546,19 @@ export function createInMemoryRepository({ clock, limits } = {}) {
         .map(clone);
     },
     saveNotification,
+    async getNotificationDraftPacing() {
+      return clone(notificationDraftPacing);
+    },
+    async setNotificationDraftPacing(value) {
+      const lastDraftAt = validIso(value?.lastDraftAt, 'lastDraftAt');
+      const nextDraftAt = validIso(value?.nextDraftAt, 'nextDraftAt');
+      if (Date.parse(nextDraftAt) <= Date.parse(lastDraftAt)) throw new TypeError('nextDraftAt must follow lastDraftAt');
+      if (notificationDraftPacing && Date.parse(notificationDraftPacing.lastDraftAt) >= Date.parse(lastDraftAt)) {
+        return { ...clone(notificationDraftPacing), reserved: false };
+      }
+      notificationDraftPacing = { lastDraftAt, nextDraftAt, updatedAt: validIso(clock.now(), 'clock.now') };
+      return { ...clone(notificationDraftPacing), reserved: true };
+    },
     async listPendingNotifications(limit) {
       const boundedLimit = positiveInteger(limit, 'limit', 500);
       return [...notifications.values()]

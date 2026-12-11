@@ -2,6 +2,8 @@ import { isAiWritingProof } from '../content/ai-writing-proof.js';
 import { countMoltbookCommentWords as wordCount, isCompleteMoltbookNotificationReplyDraft as isCompleteShortReply } from '../content/moltbook-comment-draft.js';
 import { createJob, transitionJob } from '../domain/jobs.js';
 
+const NOTIFICATION_REPLY_DRAFT_COOLDOWN_MS = 55 * 60 * 1000;
+
 function object(value) {
   return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
 }
@@ -444,7 +446,12 @@ export function createMoltbookNotificationSynchronizer({
         maxPendingNotificationReplyJobs: maxPendingReplyJobs,
         notificationReplyDraftBudget: 0,
         notificationReplyQueueChecked: false,
-        draftingPausedByBacklog: false
+        draftingPausedByBacklog: false,
+        draftingPausedByCooldown: false,
+        notificationDraftPacingAvailable: false,
+        notificationDraftPacingSaved: false,
+        notificationDraftCooldownActive: false,
+        notificationDraftCooldownUntil: null
       };
 
       // Cap new drafts to the amount the scheduled actioner can safely drain.
@@ -473,6 +480,37 @@ export function createMoltbookNotificationSynchronizer({
       if (pendingNotificationReadFailed) {
         summary.warnings.push('Previously saved pending notifications could not be read; new reply drafting is paused while inbox coverage continues.');
         summary.pendingWork.push('Saved notification replies remain queued until the pending-notification store is readable.');
+      }
+
+      // Pace notification drafts across the day so the daily allowance is not
+      // exhausted in a burst. Inbox scanning and durable notification saves continue.
+      let notificationDraftPacing = null;
+      let notificationDraftPacingReadFailed = false;
+      if (typeof repository.getNotificationDraftPacing === 'function' &&
+          typeof repository.setNotificationDraftPacing === 'function') {
+        try {
+          notificationDraftPacing = await repository.getNotificationDraftPacing();
+          summary.notificationDraftPacingAvailable = true;
+        } catch {
+          notificationDraftPacingReadFailed = true;
+        }
+      } else {
+        notificationDraftPacingReadFailed = true;
+      }
+      const nextDraftAtMs = Date.parse(notificationDraftPacing?.nextDraftAt ?? '');
+      const nowMs = Date.parse(checkedAt);
+      const cooldownActive = Number.isFinite(nextDraftAtMs) && Number.isFinite(nowMs) && nowMs < nextDraftAtMs;
+      summary.notificationDraftCooldownActive = cooldownActive;
+      summary.notificationDraftCooldownUntil = cooldownActive ? new Date(nextDraftAtMs).toISOString() : null;
+      if (notificationDraftPacingReadFailed) {
+        summary.notificationReplyDraftBudget = 0;
+        summary.draftingPausedByCooldown = true;
+        summary.warnings.push('Persistent notification draft pacing could not be read; reply drafting is paused while inbox scanning continues.');
+      } else if (cooldownActive) {
+        summary.notificationReplyDraftBudget = 0;
+        summary.draftingPausedByCooldown = true;
+      } else {
+        summary.notificationReplyDraftBudget = Math.min(1, summary.notificationReplyDraftBudget);
       }
 
       if (homeReadStatus === 'failed') {
@@ -792,10 +830,38 @@ export function createMoltbookNotificationSynchronizer({
             if (!summary.draftLimitReached) {
               summary.pendingWork.push(summary.draftingPausedByBacklog
                 ? 'Inbox items were saved, but reply drafting remains paused until queue capacity is available.'
-                : 'The safe notification reply queue capacity was reached; saved replies will resume on a later wake.');
+                : summary.draftingPausedByCooldown
+                  ? 'Inbox items were saved; the notification reply cooldown is active and drafting will resume when the next window opens.'
+                  : 'The safe notification reply queue capacity was reached; saved replies will resume on a later wake.');
             }
             summary.draftLimitReached = true;
             // Continue scanning the page; durable pending records resume on a later wake.
+            continue;
+          }
+          const draftCheckedAt = iso(clock.now()) ?? checkedAt;
+          const nextDraftAt = new Date(Date.parse(draftCheckedAt) + NOTIFICATION_REPLY_DRAFT_COOLDOWN_MS).toISOString();
+          let pacingReservation;
+          try {
+            pacingReservation = await repository.setNotificationDraftPacing({
+              lastDraftAt: draftCheckedAt,
+              nextDraftAt
+            });
+            if (!pacingReservation?.reserved) {
+              summary.draftingPausedByCooldown = true;
+              summary.notificationDraftCooldownActive = true;
+              summary.notificationDraftCooldownUntil = pacingReservation?.nextDraftAt ?? nextDraftAt;
+              summary.notificationReplyDraftBudget = summary.draftAttempts;
+              summary.pendingWork.push('Another heartbeat reserved the notification draft cooldown; this wake will keep scanning without making another AI draft call.');
+              continue;
+            }
+            summary.notificationDraftPacingSaved = true;
+            summary.notificationDraftCooldownActive = true;
+            summary.notificationDraftCooldownUntil = nextDraftAt;
+          } catch {
+            summary.draftingPausedByCooldown = true;
+            summary.notificationReplyDraftBudget = summary.draftAttempts;
+            summary.warnings.push('The notification draft pacing marker could not be persisted; no AI draft call was made.');
+            summary.pendingWork.push('The notification reply remains saved for a later wake because draft pacing could not be confirmed.');
             continue;
           }
           summary.draftAttempts += 1;
@@ -818,7 +884,6 @@ export function createMoltbookNotificationSynchronizer({
                 diagnostics: rejectedDraftRetry.payload.draftFailureDiagnostics ?? null
               }
             : null;
-          const draftCheckedAt = iso(clock.now()) ?? checkedAt;
           const attemptMarker = await saveRejectedDraftMarker({
             repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
             notification, author, commentText: content.trim(), receivedAt, checkedAt: draftCheckedAt,

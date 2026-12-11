@@ -5,6 +5,7 @@ import { createJob } from '../../src/domain/jobs.js';
 
 function makeRepository() {
   const notifications = new Map();
+  let notificationDraftPacing = null;
   const jobs = new Map();
   let pageCursor = null;
   let scanCursor = null;
@@ -30,6 +31,16 @@ function makeRepository() {
       return structuredClone(saved);
     },
     async getNotification(id) { return structuredClone(notifications.get(id) ?? null); },
+    async getNotificationDraftPacing() {
+      return notificationDraftPacing ? structuredClone(notificationDraftPacing) : null;
+    },
+    async setNotificationDraftPacing(value) {
+      if (notificationDraftPacing && Date.parse(notificationDraftPacing.lastDraftAt) >= Date.parse(value.lastDraftAt)) {
+        return { ...structuredClone(notificationDraftPacing), reserved: false };
+      }
+      notificationDraftPacing = structuredClone(value);
+      return { ...structuredClone(notificationDraftPacing), reserved: true };
+    },
     async listPendingNotifications(limit = 500) {
       return [...notifications.values()].filter(item => !item.acknowledgedAt).slice(0, limit).map(item => structuredClone(item));
     },

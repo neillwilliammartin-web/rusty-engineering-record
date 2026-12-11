@@ -461,6 +461,28 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       }
       return clone(value);
     },
+    async getNotificationDraftPacing() {
+      return clone(await get('notification_draft_pacing', 'singleton'));
+    },
+    async setNotificationDraftPacing(value) {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('notification draft pacing is required');
+      const lastDraftAt = iso(value.lastDraftAt, 'lastDraftAt');
+      const nextDraftAt = iso(value.nextDraftAt, 'nextDraftAt');
+      if (Date.parse(nextDraftAt) <= Date.parse(lastDraftAt)) throw new TypeError('nextDraftAt must follow lastDraftAt');
+      const existing = await get('notification_draft_pacing', 'singleton');
+      if (existing && Date.parse(existing.lastDraftAt) >= Date.parse(lastDraftAt)) {
+        return { ...clone(existing), reserved: false };
+      }
+      const timestamp = now();
+      const stored = { lastDraftAt, nextDraftAt, updatedAt: timestamp };
+      if (existing) await replace('notification_draft_pacing', 'singleton', stored, { state: 'active', updatedAt: timestamp });
+      else await insert('notification_draft_pacing', 'singleton', stored, { state: 'active', createdAt: timestamp, updatedAt: timestamp });
+      const saved = await get('notification_draft_pacing', 'singleton');
+      if (!saved || saved.lastDraftAt !== lastDraftAt || saved.nextDraftAt !== nextDraftAt) {
+        throw new Error('notification-draft-pacing-readback-mismatch');
+      }
+      return { ...clone(saved), reserved: true };
+    },
     async getNotificationPageCursor() {
       const value = await get('notification_page_cursor', 'singleton');
       return typeof value?.cursor === 'string' && value.cursor.trim() ? value.cursor : null;
