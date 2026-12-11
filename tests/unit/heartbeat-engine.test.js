@@ -858,3 +858,64 @@ test('heartbeat performs exactly one controlled editorial rewrite and stores an 
   assert.ok(['gold', 'silver'].includes(examples[0].tier));
   assert.equal(examples[0].text, approvedText);
 });
+
+
+test('technical empty AI post response is persisted and deferred without editorial rewrite or public write', async () => {
+  const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
+  const { createLimitTable } = await import('../../src/domain/limits.js');
+  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const { ideaCards } = await import('../../src/content/idea-cards.js');
+  const now = '2026-12-11T03:00:00.000Z';
+  const h = createHarness({ now });
+  const slot = createDailyPostSlots('2026-12-11')[0];
+  const post = createJob({
+    id: 'post-empty-ai-simulation', idempotencyKey: 'post-empty-ai-simulation',
+    priority: 1, reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key },
+    scheduledAt: now, createdAt: now
+  });
+  const limits = createLimitTable({
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiCalls: { dailyLimit: null },
+    ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 45 }
+  });
+  const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
+  const records = [];
+  const result = await engine.runHeartbeat({
+    runId: 'blocked-write-empty-ai', leaseMs: 60_000, jobs: [post],
+    heartbeatState: h.heartbeatState, utcDateCount: 0
+  }, {
+    ...h.ports,
+    ideaRepository,
+    ideaCards,
+    writing: { async draftPost() {
+      return {
+        accepted: false,
+        reason: 'ai-response-empty',
+        responseDiagnostics: {
+          failureClass: 'empty-output', responseShape: ['response'],
+          status: 'completed', finishReason: 'stop', incompleteReason: null,
+          textCharacters: 0, inputTokens: 33, outputTokens: 0
+        }
+      };
+    } },
+    researchRepository: {
+      async listResearchRecords() { return []; },
+      async saveResearchRecord(record) { records.push(structuredClone(record)); return true; }
+    }
+  });
+  assert.equal(result.status, 'deferred');
+  assert.equal(result.reason, 'ai-post-ai-response-empty');
+  assert.equal(result.job.payload.postDraftTechnicalRetryCount, 1);
+  assert.equal(result.job.payload.postDraftAttemptCount ?? 0, 0, 'technical failure must not consume editorial rewrite budget');
+  assert.equal(h.platform.writes.length, 0, 'the blocked public-write simulation must make no Moltbook writes');
+  assert.equal(h.events.includes('save-intent'), false);
+  assert.equal(records.length, 1);
+  assert.equal(records[0].kind, 'writing-draft-outcome');
+  assert.equal(records[0].status, 'technical-failure');
+  assert.equal(records[0].responseDiagnostics.failureClass, 'empty-output');
+  assert.equal(records[0].responseDiagnostics.inputTokens, 33);
+  assert.equal(Object.hasOwn(records[0], 'text'), false);
+});
