@@ -120,7 +120,7 @@ test('isolated self-test reports separate ten-draft comment and notification rep
     DB: createD1(),
     TEST_KV: { async get() { return null; } },
     AI: { async run(_model, input) {
-      const comment = Number(input.max_tokens ?? 0) <= 120;
+      const comment = String(input.messages?.[0]?.content ?? '').includes('Moltbook comments');
       const response = comment
         ? replies[aiCalls++ % replies.length]
         : 'The office kettle has called a meeting to discuss why everyone keeps forgetting to switch it off after making a brew.';
