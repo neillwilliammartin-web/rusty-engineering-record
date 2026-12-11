@@ -160,17 +160,23 @@ async function parkDailyLimitedPosts(input, ports, now, nowMs) {
 }
 
 async function runResearchCycleOnce(input, ports, now) {
-  if (input.isContinuation === true || input.researchCycleRan === true ||
-      input.researchCycleAllowed !== true || typeof ports.research?.runCycle !== 'function') return;
+  if (input.researchCycleRan === true || input.researchCycleAllowed !== true ||
+      typeof ports.research?.runCycle !== 'function') return;
   const slotMinute = Number.isFinite(Date.parse(input.scheduledSlot ?? ''))
     ? new Date(input.scheduledSlot).getUTCMinutes() : null;
-  const workProfile = slotMinute === 15 ? 'a' : slotMinute === 45 ? 'b' : 'all';
+  const workProfile = ['a', 'b', 'all'].includes(input.workProfile)
+    ? input.workProfile : slotMinute === 15 ? 'a' : slotMinute === 45 ? 'b' : 'all';
+  const completedProfiles = Array.isArray(input.researchProfilesCompleted)
+    ? input.researchProfilesCompleted : [];
+  if (completedProfiles.includes(workProfile) ||
+      (input.isContinuation === true && workProfile === 'all')) return;
   try {
     input.researchSummary = await ports.research.runCycle({ now, workProfile });
   } catch (error) {
     input.researchSummary = { warnings: ['research-cycle:' + error.message] };
   }
   input.researchCycleRan = true;
+  input.researchProfileCompleted = workProfile;
 }
 
 async function finish(input, ports, now, status, details = {}) {
@@ -194,6 +200,7 @@ async function finish(input, ports, now, status, details = {}) {
     publicWrites: details.publicWrites ?? 0,
     ordinaryCommentsSent: details.ordinaryCommentsSent ?? 0,
     research: input.researchSummary ?? null,
+    researchProfileCompleted: input.researchProfileCompleted ?? null,
     notificationSync: input.notificationSyncSummary ?? null,
     profileCheck: input.profileCheckSummary ?? null,
     pendingNotificationWork: input.pendingNotificationWork ?? [],
@@ -349,7 +356,11 @@ export async function runHeartbeat(input, ports) {
 
   // Read the inbox on every cycle that does not have a legal original post due.
   // Discussion comments must never keep the notification queue invisible.
-  if (typeof ports.notifications?.sync === 'function' && input.isContinuation !== true) {
+  const inboxCheckedThisWake = typeof input.wakeSlot === 'string' &&
+    input.notificationSyncSummary?.wakeSlot === input.wakeSlot;
+  const shouldCheckInbox = typeof input.wakeSlot === 'string'
+    ? !inboxCheckedThisWake : input.isContinuation !== true;
+  if (typeof ports.notifications?.sync === 'function' && shouldCheckInbox) {
     let notificationSync;
     try {
       notificationSync = await ports.notifications.sync({ now });
@@ -364,7 +375,7 @@ export async function runHeartbeat(input, ports) {
         warnings: [`notification-inbox-check-failed:${errorCode}${errorMessage ? `:${errorMessage}` : ''}`]
       };
     }
-    input.notificationSyncSummary = notificationSync;
+    input.notificationSyncSummary = { ...notificationSync, wakeSlot: input.wakeSlot ?? null };
     if (notificationSync.available === true) {
       input.pendingNotificationWork = Array.isArray(notificationSync.pendingWork)
         ? notificationSync.pendingWork : [];
