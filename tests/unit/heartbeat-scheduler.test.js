@@ -53,6 +53,36 @@ test('normal timetable starts on :15 and :45 slots and persists a logical heartb
   assert.equal(next.action, 'start-normal-heartbeat');
 });
 
+test('recently delayed Cron wake honours its scheduled slot but stale wakes are not replayed', async () => {
+  const store = repository();
+  let received;
+  const delayed = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T03:16:30.000Z',
+    wakeAt: '2026-12-11T03:15:00.000Z',
+    runId: 'delayed-wake',
+    runStep: async input => {
+      received = input;
+      return { heartbeatReport: { status: 'completed', finishedAt: '2026-12-11T03:16:35.000Z' } };
+    }
+  });
+  assert.equal(delayed.action, 'start-normal-heartbeat');
+  assert.equal(received.scheduledSlot, '2026-12-11T03:15:00.000Z');
+  assert.equal(received.wakeSlot, '2026-12-11T03:15:00.000Z');
+  assert.equal(received.workProfile, 'a');
+
+  const staleStore = repository();
+  const stale = await runScheduledHeartbeatStep({
+    repository: staleStore,
+    at: '2026-12-11T03:21:00.000Z',
+    wakeAt: '2026-12-11T03:15:00.000Z',
+    runId: 'stale-wake',
+    runStep: async () => { throw new Error('a stale scheduled wake must not run'); }
+  });
+  assert.equal(stale.action, 'wait-for-normal-slot');
+  assert.equal(stale.ran, false);
+});
+
 test('five-minute observation session spans Worker runs and waits five minutes after it finishes', async () => {
   const state = startObservationMode(createOperationModeState(), '2026-12-07T15:00:00.000Z');
   const store = repository(state);
