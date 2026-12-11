@@ -1,6 +1,6 @@
 # Rusty v98 compiled recovery artefact
 
-This is the compiled Worker module retrieved read-only from Cloudflare's isolated Rusty Worker after the Vercel build sandbox stopped.
+The authoritative v98 compiled Worker module remains in Cloudflare's isolated Worker version history. It was recovered read-only from that version and its size and SHA-256 were verified before recording this recovery.
 
 - Original candidate commit annotation: `ee2262315d860d401932d92d9d2ab43258eaf85c`
 - Cloudflare Worker: `rusty-isolated-test-worker-20261209`
@@ -8,9 +8,9 @@ This is the compiled Worker module retrieved read-only from Cloudflare's isolate
 - Isolated deployment: `02861b23-7af3-408e-bab4-1e02b85ac654` (100%)
 - Build tag: `ci-v98-fix-20261211`
 - Module: `isolated-test-entry.js`
-- Size: 848320 bytes
+- Size: 848,320 bytes
 - SHA-256: `2faf0c6e9d9b1a36aee6ff3d5c37efc085ca4f474e0b9e70a8890e1c7d6c07f9`
 
-The SHA-256 and byte length match the original recorded v98 bundle exactly. Cloudflare metadata also records the exact source commit annotation.
+The GitHub Contents API/connector truncates large text-file uploads in this environment. The workflow therefore fetches the exact module directly from Cloudflare over a read-only API call, verifies the byte count and SHA-256 on a GitHub-hosted runner, and stores that verified copy as a 30-day GitHub Actions artefact. It also validates the exact Cloudflare commit annotation, version ID, isolated D1, test KV, zero-UUID test identity, disabled public actions and blocked outbound networking.
 
-**Important:** this is a compiled Worker bundle, not the original source tree or tests. Use it as a forensic/recovery artefact only; do not treat it as a replacement for rebuilding and validating the source. The Worker from which it was recovered uses isolated D1 and TEST_KV, a zero-UUID test identity, public actions disabled, and outbound networking blocked. This file does not authorise a production deployment.
+**Important:** this is a compiled recovery artefact, not the original source tree or tests. Its Cloudflare version is the durable authoritative copy; the GitHub Actions artefact is a retrievable verified copy. Do not treat it as a replacement for rebuilding and validating the original source, or as authorization for a production deployment.
