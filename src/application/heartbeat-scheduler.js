@@ -112,7 +112,7 @@ async function recordObservationDeadline(repository, heartbeat, deadline, now) {
 }
 
 export async function runScheduledHeartbeatStep({
-  repository, runStep, at, runId = null, observationEvidence = null
+  repository, runStep, at, wakeAt = at, runId = null, observationEvidence = null
 }) {
   if (!repository || typeof repository.getOperationModeState !== 'function' ||
       typeof repository.saveOperationModeState !== 'function') {
@@ -120,6 +120,7 @@ export async function runScheduledHeartbeatStep({
   }
   if (typeof runStep !== 'function') throw new TypeError('one-step heartbeat runner is required');
   const now = iso(at, 'current time');
+  const wakeSlot = iso(wakeAt, 'scheduled wake time');
   let original = await repository.getOperationModeState();
   let active = original.activeLogicalHeartbeat ?? null;
   let logicalHeartbeatClosed = false;
@@ -231,6 +232,7 @@ export async function runScheduledHeartbeatStep({
       scheduledSlot: heartbeat.scheduledSlot,
       operationMode: heartbeat.mode,
       isContinuation: decision.action === 'continue-logical-heartbeat',
+      wakeSlot,
       notificationSyncSummary: heartbeat.notificationSyncSummary ?? null,
       profileCheckSummary: heartbeat.profileCheckSummary ?? null
     });
@@ -274,7 +276,8 @@ export async function runScheduledHeartbeatStep({
         notificationSyncSummary: {
           available: result.notificationSync.available,
           checkedAt: completedAt,
-          reason: result.notificationSync.reason ?? null
+          reason: result.notificationSync.reason ?? null,
+          wakeSlot: result.notificationSync.wakeSlot ?? wakeSlot
         }
       }
     };
