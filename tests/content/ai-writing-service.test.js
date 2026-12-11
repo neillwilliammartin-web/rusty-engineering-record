@@ -149,7 +149,8 @@ test('failed AI request keeps the reservation charged rather than releasing unce
   const writer = createAccountedAiWritingService({ ai: { async run() { throw Object.assign(new Error('lost response'), { code: 'TIMEOUT' }); } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'comment', subject: 'A thread' });
   assert.equal(result.accepted, false);
-  assert.equal(result.reason, 'ai-request-failed');
+  assert.equal(result.reason, 'ai-provider-timeout');
+  assert.equal(result.responseDiagnostics.failureClass, 'provider-error');
   assert.equal(repo.calls[1][2], repo.calls[0][2]);
 });
 
@@ -382,4 +383,58 @@ test('AI writer distinguishes empty or truncated provider responses in safe diag
   assert.equal(result.responseDiagnostics.incompleteReason, 'max_output_tokens');
   assert.equal(result.responseDiagnostics.outputTokens, 64);
   assert.equal(Object.hasOwn(result.responseDiagnostics, 'text'), false);
+});
+
+
+test('AI response classifier separates refusal, output limit, malformed output and empty output', async () => {
+  const cases = [
+    { name: 'refusal', result: { refusal: 'cannot comply' }, reason: 'ai-response-refused', failureClass: 'refusal' },
+    { name: 'output limit', result: { response: 'This draft stops halfway', finish_reason: 'length' }, reason: 'ai-response-output-limited', failureClass: 'output-limit' },
+    { name: 'malformed', result: { output: [{ type: 'tool_call', id: 'x' }] }, reason: 'ai-response-malformed', failureClass: 'malformed-output' },
+    { name: 'empty', result: { response: '' }, reason: 'ai-response-empty', failureClass: 'empty-output' }
+  ];
+  for (const item of cases) {
+    const repo = repository();
+    const writer = createAccountedAiWritingService({
+      ai: { async run() { return { ...item.result, usage: { neurons: 3, input_tokens: 17, output_tokens: 9 } }; } },
+      repository: repo, clock
+    });
+    const result = await writer.draft({ kind: 'comment', subject: 'A real test thread' });
+    assert.equal(result.accepted, false, item.name);
+    assert.equal(result.reason, item.reason, item.name);
+    assert.equal(result.responseDiagnostics.failureClass, item.failureClass, item.name);
+    assert.equal(result.responseDiagnostics.inputTokens, 17, item.name);
+    assert.equal(result.responseDiagnostics.outputTokens, 9, item.name);
+    assert.equal(Object.hasOwn(result.responseDiagnostics, 'rawResponse'), false, item.name);
+    assert.equal(Object.hasOwn(result.responseDiagnostics, 'text'), false, item.name);
+  }
+});
+
+test('explicit provider error responses are not classified as empty or poor-quality text', async () => {
+  const repo = repository();
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { return { status: 'error', error: { code: 'UPSTREAM_UNAVAILABLE' } }; } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'comment', subject: 'A real test thread' });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'ai-provider-error');
+  assert.equal(result.responseDiagnostics.failureClass, 'provider-error');
+});
+
+test('successful response diagnostics retain provider usage metadata but never raw output', async () => {
+  const repo = repository();
+  const writer = createAccountedAiWritingService({
+    ai: { async run() {
+      return { response: 'A proper Cockney reply, mate.', finish_reason: 'stop',
+        usage: { neurons: 4, prompt_tokens: 12, completion_tokens: 8 } };
+    } }, repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'comment', subject: 'A real test thread' });
+  assert.equal(result.accepted, true);
+  assert.equal(result.responseDiagnostics.failureClass, 'content-candidate');
+  assert.equal(result.responseDiagnostics.finishReason, 'stop');
+  assert.equal(result.responseDiagnostics.inputTokens, 12);
+  assert.equal(result.responseDiagnostics.outputTokens, 8);
+  assert.equal(Object.hasOwn(result.responseDiagnostics, 'rawResponse'), false);
 });
