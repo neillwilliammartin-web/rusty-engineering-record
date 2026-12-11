@@ -277,16 +277,19 @@ function collapseRepeatedLetters(value) {
 }
 
 function evidenceOccursInSource(source, evidence) {
-  const phrase = normalizeEvidence(evidence);
-  if (!phrase) return false;
-  if (source.includes(phrase)) return true;
-  const normaliseNoisyUnits = value => collapseRepeatedLetters(value)
-    .replace(/mee+ters?/gu, 'meters')
-    .replace(/see+conds?/gu, 'seconds')
-    .replace(/veloocity/gu, 'velocity')
-    .replace(/cenn+m+s?/gu, 'centimetres')
-    .replace(/cementers?/gu, 'centimetres');
-  return normaliseNoisyUnits(source).includes(normaliseNoisyUnits(phrase));
+  const phraseTokens = normalizeCueTokens(evidence);
+  const sourceTokens = normalizeCueTokens(source);
+  if (!phraseTokens.length || !sourceTokens.length) return false;
+  const phrase = normalizeEvidence(phraseTokens.join(''));
+  for (let start = 0; start < sourceTokens.length; start += 1) {
+    let joined = '';
+    for (let size = 1; size <= phraseTokens.length + 2 && start + size <= sourceTokens.length; size += 1) {
+      joined += sourceTokens[start + size - 1];
+      if (normalizeEvidence(joined) === phrase) return true;
+      if (joined.length > phrase.length + 4) break;
+    }
+  }
+  return false;
 }
 
 function containsNoisyTerm(value, terms) {
@@ -645,8 +648,16 @@ const OPERATOR_EVIDENCE_ALIASES = Object.freeze({
 });
 
 function normalizeCueTokens(value) {
+  const normalizeToken = token => normalizeEvidence(token)
+    .replace(/mee+ters?/gu, 'meters')
+    .replace(/see+conds?/gu, 'seconds')
+    .replace(/veloocity/gu, 'velocity')
+    .replace(/cenn+m+s?/gu, 'centimetres')
+    .replace(/cementers?/gu, 'centimetres')
+    .replace(/cem(?:e{1,2})nts?/gu, 'centimetres')
+    .replace(/seec/gu, 'second');
   return (String(value ?? '').toLocaleLowerCase('en-US').match(/[a-z0-9]+/gu) ?? [])
-    .map(token => normalizeEvidence(token))
+    .map(normalizeToken)
     .filter(Boolean);
 }
 
@@ -714,7 +725,7 @@ function deriveGroundedEvidence(value, challengeText) {
   const groundedOperator = ['+', '-', '*', '/'].includes(item.operator)
     ? item.operator : detectedOperations.length === 1 ? detectedOperations[0] : null;
   const existingOperationGrounded = Boolean(existing.opE &&
-    (evidenceOccursInSource(source, normalizeEvidence(existing.opE)) ||
+    (evidenceOccursInSource(challengeText, existing.opE) ||
       operatorSymbolBetweenEvidence(challengeText, existing.aE, existing.bE, existing.opE)));
   const operationAlias = Boolean(groundedOperator && existing.opE &&
     OPERATOR_EVIDENCE_ALIASES[groundedOperator].includes(existing.opE.trim().toLocaleLowerCase('en-US')) ||
@@ -790,8 +801,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     question: normalizeEvidence(rawEvidence.question)
   };
   if (evidence.operandA.length < 1 || evidence.operandB.length < 1 ||
-      evidence.question.length < 3 || !evidenceOccursInSource(source, evidence.operandA) ||
-      !evidenceOccursInSource(source, evidence.operandB) || !evidenceOccursInSource(source, evidence.question)) return fail('operand-or-question-evidence-not-grounded');
+      evidence.question.length < 3 || !evidenceOccursInSource(challengeText, rawEvidence.operandA) ||
+      !evidenceOccursInSource(challengeText, rawEvidence.operandB) || !evidenceOccursInSource(challengeText, rawEvidence.question)) return fail('operand-or-question-evidence-not-grounded');
   const rawOperationEvidence = rawEvidence.operation;
   const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence);
   const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence);
@@ -819,7 +830,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const symbolSupportsOperator = operatorSymbolBetweenEvidence(
     challengeText, rawEvidence.operandA, rawEvidence.operandB, rawOperationEvidence
   );
-  if (evidence.operation.length >= 2 && !evidenceOccursInSource(source, evidence.operation)) {
+  if (evidence.operation.length >= 2 && !evidenceOccursInSource(challengeText, rawEvidence.operation)) {
     return fail('operation-evidence-not-grounded');
   }
   if (!operationCueMatches(OPERATION_CUES[value.operator], rawEvidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-evidence-not-recognised');
