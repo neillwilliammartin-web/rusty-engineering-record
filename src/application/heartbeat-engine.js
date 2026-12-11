@@ -49,7 +49,7 @@ async function persistPostDraftRecord(ports, record) {
   }
 }
 
-async function persistPostDraftLearning(ports, { job, now, errors, attemptCount, reason }) {
+async function persistPostDraftLearning(ports, { job, now, errors, attemptCount, reason, responseDiagnostics }) {
   const diagnosticReasons = [...new Set((Array.isArray(errors) ? errors : [])
     .filter(error => Object.hasOwn(POST_DRAFT_QA_GUIDANCE, error)))].slice(0, 8);
   if (!diagnosticReasons.length) return false;
@@ -66,7 +66,20 @@ async function persistPostDraftLearning(ports, { job, now, errors, attemptCount,
     rejection: reason ?? 'post-draft-quality-rejected',
     attemptCount,
     firstPass: attemptCount === 1,
-    diagnosticReasons
+    diagnosticReasons,
+    ...(responseDiagnostics && typeof responseDiagnostics === 'object' ? {
+      responseDiagnostics: {
+        completionState: responseDiagnostics.completionState ?? null,
+        finishReason: responseDiagnostics.finishReason ?? null,
+        incompleteReason: responseDiagnostics.incompleteReason ?? null,
+        responseShape: Array.isArray(responseDiagnostics.responseShape)
+          ? responseDiagnostics.responseShape.slice(0, 5) : responseDiagnostics.responseShape ?? null,
+        textCharacters: Number.isFinite(responseDiagnostics.textCharacters)
+          ? responseDiagnostics.textCharacters : null,
+        outputTokens: Number.isFinite(responseDiagnostics.outputTokens)
+          ? responseDiagnostics.outputTokens : null
+      }
+    } : {})
   });
 }
 
@@ -647,19 +660,29 @@ export async function runHeartbeat(input, ports) {
             job: deferred, reason: deferred.reason, nextAttemptAt, validationErrors: qualityErrors
           });
         }
+        const emptyResponseRetries = Number(job.payload?.postDraftEmptyResponseRetryCount ?? 0);
+        const retryEmptyOnce = reason === 'ai-response-empty' && emptyResponseRetries < 1;
         const nextAttemptAt = ['neuron-budget-reservation-denied', 'exhausted'].includes(reason)
           ? new Date(Math.floor(Date.parse(now) / 86_400_000) * 86_400_000 + 86_400_000).toISOString()
-          : reason === 'ai-request-failed' ? new Date(Date.parse(now) + 30 * 60_000).toISOString() : null;
+          : reason === 'ai-request-failed' || retryEmptyOnce
+            ? new Date(Date.parse(now) + 30 * 60_000).toISOString() : null;
         const updated = nextAttemptAt
-          ? transitionJob(job, 'deferred', { reason: `ai-post-${reason}`, nextAttemptAt })
+          ? recreateJob(job, {
+              state: 'deferred', reason: `ai-post-${reason}`, nextAttemptAt,
+              payload: { ...job.payload, ...(retryEmptyOnce ? { postDraftEmptyResponseRetryCount: emptyResponseRetries + 1 } : {}) }
+            })
           : transitionJob(job, 'held', { reason: `ai-post-${reason}` });
         await replaceAndSave(input, ports, job, updated);
-        return finish(input, ports, now, updated.state, { job: updated, reason: updated.reason, nextAttemptAt });
+        return finish(input, ports, now, updated.state, {
+          job: updated, reason: updated.reason, nextAttemptAt,
+          responseDiagnostics: generated?.responseDiagnostics ?? null
+        });
       }
       draft = createAiPostDraft(selected.card, { ...draft, postSlotKey }, generated.text, {
         history: draftHistory, createdAt: now, maximumCharacters: 500,
         inspirationIds: inspirationContext.inspiration.map(item => item.id),
-        researchIds: inspirationContext.research.map(item => item.id)
+        researchIds: inspirationContext.research.map(item => item.id),
+        responseDiagnostics: generated.responseDiagnostics ?? null
       });
       if (draft.status === 'held') {
         const validationErrors = Array.isArray(draft.errors)
@@ -668,7 +691,8 @@ export async function runHeartbeat(input, ports) {
         const attempts = Number(job.payload?.postDraftAttemptCount ?? 0);
         if (validationErrors.length) {
           await persistPostDraftLearning(ports, {
-            job, now, errors: validationErrors, attemptCount: attempts + 1, reason: draft.reason
+            job, now, errors: validationErrors, attemptCount: attempts + 1,
+            reason: draft.reason, responseDiagnostics: draft.responseDiagnostics
           });
         }
         if (draft.reason === 'ai-post-draft-failed-validation' && validationErrors.length && attempts < 1) {
