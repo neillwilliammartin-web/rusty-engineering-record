@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "candidateType": "rusty-source-patch",
+  "localSourceCommit": "337444b23d58950c690041051dab5baebafecb3b",
+  "localSourceTree": "47bd8f328cd0717e57b55aeaaaa3db46b71c738c",
+  "baseCommit": "809c432349eb2722bd1773c106a7060973832406",
+  "baseTree": "3d8c18eb7f5c05ba009da91d81ed828e4e0a9044",
+  "patchSha256": "cdb9e1d3dcc13aabc763c135bbdb69b8449647da290b895a908bda7c6931926e",
+  "compressedPatchSha256": "82bdd11290d0df3b585f0255a6b883c0931d70e8acff46239326bbcde6fb0ffd",
+  "compressedPatchBytes": 84727,
+  "patchBase64Characters": 112972,
+  "chunkCount": 63,
+  "chunkCharacters": 1800,
+  "applyCommand": "cat .rusty-release-patch/part-* | tr -d '\\n' | base64 -d | gzip -dc | git apply -",
+  "localWorktreeWasCleanAtCommit": true,
+  "sourcePatchValidatedAgainstBase": true
+}
