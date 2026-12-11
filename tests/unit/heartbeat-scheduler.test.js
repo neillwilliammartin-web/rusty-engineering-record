@@ -626,9 +626,10 @@ test('held notification completion preserves the profile outcome and emits a pro
     })
   });
   assert.equal(result.ran, true);
-  assert.equal(store.state.activeLogicalHeartbeat, null);
-  assert.deepEqual(store.state.lastLogicalHeartbeat.completedResearchProfiles, ['a']);
-  assert.equal(store.state.lastLogicalHeartbeat.researchProfileRuns[0].status, 'completed-with-warnings');
-  assert.equal(store.state.lastLogicalHeartbeat.researchProfileRuns[0].summary.feedItemsFound, 12);
+  assert.equal(store.state.activeLogicalHeartbeat.id, 'rusty-normal-20261211041500000');
+  assert.deepEqual(store.state.activeLogicalHeartbeat.completedResearchProfiles, ['a']);
+  assert.equal(store.state.activeLogicalHeartbeat.researchProfileRuns[0].status, 'completed-with-warnings');
+  assert.equal(store.state.activeLogicalHeartbeat.researchProfileRuns[0].summary.feedItemsFound, 12);
+  assert.equal(store.state.lastLogicalHeartbeat, null);
   assert.equal(store.events.some(event => event.type === 'research-profile-completed' && event.details.profile === 'a'), true);
 });
