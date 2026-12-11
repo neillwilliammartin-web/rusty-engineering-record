@@ -1219,7 +1219,7 @@ test('a deferred post with a future retry time is not reported as due work', asy
 
   const result = await runtime.run({ runId: 'deferred-post-waiting', leaseMs: 60_000 });
   assert.equal(result.status, 'idle');
-  assert.equal(result.result.heartbeatReport.status, 'completed');
+  assert.equal(result.heartbeatReport.status, 'completed');
   const report = await runtime.getHeartbeatReport(result.logicalHeartbeatId);
   assert.equal(report.report.status, 'completed');
   assert.equal(platform.writes.length, 0);
