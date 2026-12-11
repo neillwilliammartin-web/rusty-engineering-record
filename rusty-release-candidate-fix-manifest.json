@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "patchCommit": "3c20c8d17e81d60dfd328795dbc20707f25bcf33",
+  "baseLocalCandidate": "337444b23d58950c690041051dab5baebafecb3b",
+  "patchSha256": "cb2cdf25cb01dac2aebd9343eca116dcc753d0c3aba3ee17560fc0b1f2f6d459",
+  "encodedCharacters": 5272,
+  "purpose": "Strip Workers Builds production Worker-name override variables before isolated Wrangler deploy; retain CLOUDFLARE_API_TOKEN and account credentials; improve D1 failure diagnostics."
+}
