@@ -1,0 +1,232 @@
+{
+  "sourceFixture": "verification-retired-challenges.sanitized.json",
+  "sourceRecordCount": 45,
+  "classificationNote": "Eight fully evidenced arithmetic cases are solve regressions. Remaining cases are deliberately quarantined because of ambiguous force direction, mixed dimensions, conflicting or missing operation cues, insufficient operands, unclear question, or removed evidence.",
+  "records": [
+    {
+      "caseId": "RVF-001",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-002",
+      "disposition": "solve",
+      "reason": "clear-evidence-and-operation"
+    },
+    {
+      "caseId": "RVF-003",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-004",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-005",
+      "disposition": "solve",
+      "reason": "clear-evidence-and-operation"
+    },
+    {
+      "caseId": "RVF-006",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-007",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-008",
+      "disposition": "solve",
+      "reason": "clear-evidence-and-operation"
+    },
+    {
+      "caseId": "RVF-009",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-010",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-011",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-012",
+      "disposition": "solve",
+      "reason": "clear-evidence-and-operation"
+    },
+    {
+      "caseId": "RVF-013",
+      "disposition": "solve",
+      "reason": "clear-evidence-and-operation"
+    },
+    {
+      "caseId": "RVF-014",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-015",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-016",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-017",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-018",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-019",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-020",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-021",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-022",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-023",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-024",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-025",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-026",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-027",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-028",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-029",
+      "disposition": "solve",
+      "reason": "clear-evidence-and-operation"
+    },
+    {
+      "caseId": "RVF-030",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-031",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-032",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-033",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-034",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-035",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-036",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-037",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-038",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-039",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-040",
+      "disposition": "solve",
+      "reason": "clear-evidence-and-operation"
+    },
+    {
+      "caseId": "RVF-041",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-042",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-043",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    },
+    {
+      "caseId": "RVF-044",
+      "disposition": "solve",
+      "reason": "clear-evidence-and-operation"
+    },
+    {
+      "caseId": "RVF-045",
+      "disposition": "quarantine",
+      "reason": "archived-ambiguity-or-insufficient-evidence"
+    }
+  ]
+}
