@@ -470,3 +470,20 @@ test('successful writing examples enter the model prompt only as bounded craft r
   assert.match(prompt, /Third bounded example/u);
   assert.doesNotMatch(prompt, /Fourth must be excluded/u);
 });
+
+
+test('unrecognised provider labels are omitted rather than retained as possible credentials', async () => {
+  const repo = repository();
+  const suspicious = 'sk-proj-very-sensitive-provider-token-value';
+  const writer = createAccountedAiWritingService({
+    ai: { async run() {
+      return { status: suspicious, error: { code: suspicious } };
+    } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'comment', subject: 'A real test thread' });
+  assert.equal(result.responseDiagnostics.failureClass, 'provider-error');
+  assert.equal(result.responseDiagnostics.status, null);
+  assert.equal(result.responseDiagnostics.providerCode, null);
+  assert.equal(JSON.stringify(result.responseDiagnostics).includes(suspicious), false);
+});
