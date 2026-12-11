@@ -702,6 +702,15 @@ function deriveGroundedEvidence(value, challengeText) {
     OPERATOR_EVIDENCE_ALIASES[groundedOperator].includes(normalizeEvidence(existing.opE)));
   if (existing.aE && existing.bE && existing.opE && existing.qE &&
       existingOperationGrounded && groundedOperator === item.operator) return item;
+  // Recover a missing operator when the model supplied complete, verbatim
+  // operand/operation/question evidence and the full challenge contains one
+  // unambiguous operation family. checkedSolution still validates dimensions,
+  // units, arithmetic and all evidence before any one-use code is submitted.
+  if (existing.aE && existing.bE && existing.opE && existing.qE &&
+      groundedOperator && existingOperationGrounded &&
+      operationCueMatches(OPERATION_CUES[groundedOperator], existing.opE)) {
+    return { ...item, operator: groundedOperator, _evidenceDerivedFromSource: true };
+  }
   const candidateA = existing.aE
     ? { evidence: existing.aE, units: unitSignature(existing.aE) || unitSignatureAfterEvidence(challengeText, existing.aE) }
     : deriveGroundedOperandEvidence(finiteOperand(item.operandA), challengeText);
