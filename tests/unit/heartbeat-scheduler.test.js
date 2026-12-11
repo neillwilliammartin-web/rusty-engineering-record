@@ -53,6 +53,45 @@ test('normal timetable starts on :15 and :45 slots and persists a logical heartb
   assert.equal(next.action, 'start-normal-heartbeat');
 });
 
+test('inbox check state is carried forward once per scheduled wake', async () => {
+  const store = repository();
+  const first = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T03:15:05.000Z',
+    wakeAt: '2026-12-11T03:15:00.000Z',
+    runId: 'inbox-wake-a',
+    runStep: async input => {
+      assert.equal(input.wakeSlot, '2026-12-11T03:15:00.000Z');
+      return {
+        notificationSync: { available: true, wakeSlot: input.wakeSlot },
+        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:15:10.000Z' }
+      };
+    }
+  });
+  assert.equal(first.action, 'start-normal-heartbeat');
+  assert.equal(store.state.activeLogicalHeartbeat.notificationSyncSummary.wakeSlot,
+    '2026-12-11T03:15:00.000Z');
+
+  const second = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T03:45:05.000Z',
+    wakeAt: '2026-12-11T03:45:00.000Z',
+    runId: 'inbox-wake-b',
+    runStep: async input => {
+      assert.equal(input.isContinuation, true);
+      assert.equal(input.wakeSlot, '2026-12-11T03:45:00.000Z');
+      assert.equal(input.notificationSyncSummary.wakeSlot, '2026-12-11T03:15:00.000Z');
+      return {
+        notificationSync: { available: true, wakeSlot: input.wakeSlot },
+        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:45:10.000Z' }
+      };
+    }
+  });
+  assert.equal(second.action, 'continue-logical-heartbeat');
+  assert.equal(store.state.activeLogicalHeartbeat.notificationSyncSummary.wakeSlot,
+    '2026-12-11T03:45:00.000Z');
+});
+
 test('five-minute observation session spans Worker runs and waits five minutes after it finishes', async () => {
   const state = startObservationMode(createOperationModeState(), '2026-12-07T15:00:00.000Z');
   const store = repository(state);

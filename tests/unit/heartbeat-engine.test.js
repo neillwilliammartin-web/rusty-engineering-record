@@ -31,7 +31,7 @@ test('prioritises a due original post and saves intent before submit and public 
   assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-07'], 1);
 });
 
-test('a due scheduled post is processed before autonomous research is allowed to run', async () => {
+test('a due scheduled post is processed after the inbox has still been checked', async () => {
   const now = '2026-12-07T09:00:00.000Z';
   const h = createHarness({ now, visibleIds: ['post-priority-1'] });
   let researchCalls = 0;
@@ -46,7 +46,7 @@ test('a due scheduled post is processed before autonomous research is allowed to
   assert.equal(result.status, 'processed');
   assert.equal(result.job.id, 'post-priority-1');
   assert.equal(researchCalls, 0);
-  assert.equal(notificationSyncCalls, 0);
+  assert.equal(notificationSyncCalls, 1);
 });
 
 test('a due community comment is processed before notification drafting and discovery', async () => {
@@ -1017,4 +1017,47 @@ test('technical empty AI post response is persisted and deferred without editori
   assert.equal(records[0].responseDiagnostics.failureClass, 'empty-output');
   assert.equal(records[0].responseDiagnostics.inputTokens, 33);
   assert.equal(Object.hasOwn(records[0], 'text'), false);
+});
+test('a later scheduled wake on an active heartbeat checks the inbox again', async () => {
+  const now = '2026-12-11T03:45:00.000Z';
+  const h = createHarness({ now });
+  let inboxReads = 0;
+  h.ports.notifications = { async sync() {
+    inboxReads += 1;
+    return { available: true, pendingWork: [] };
+  } };
+  const result = await engine.runHeartbeat({
+    runId: 'continued-heartbeat-new-wake',
+    leaseMs: 60_000,
+    isContinuation: true,
+    wakeSlot: now,
+    notificationSyncSummary: { available: true, wakeSlot: '2026-12-11T03:15:00.000Z' },
+    jobs: [],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'idle');
+  assert.equal(inboxReads, 1);
+  assert.equal(result.notificationSync.wakeSlot, now);
+});
+
+test('a second continuation step in the same wake reuses the inbox result without another scan', async () => {
+  const now = '2026-12-11T03:45:00.000Z';
+  const h = createHarness({ now });
+  let inboxReads = 0;
+  h.ports.notifications = { async sync() {
+    inboxReads += 1;
+    return { available: true, pendingWork: [] };
+  } };
+  const result = await engine.runHeartbeat({
+    runId: 'same-wake-continuation',
+    leaseMs: 60_000,
+    isContinuation: true,
+    wakeSlot: now,
+    notificationSyncSummary: { available: true, wakeSlot: now },
+    jobs: [],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'idle');
+  assert.equal(inboxReads, 0);
+  assert.equal(result.notificationSync, null);
 });

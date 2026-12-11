@@ -179,7 +179,7 @@ async function finish(input, ports, now, status, details = {}) {
     publicWrites: details.publicWrites ?? 0,
     ordinaryCommentsSent: details.ordinaryCommentsSent ?? 0,
     research: input.researchSummary ?? null,
-    notificationSync: input.notificationSyncSummary ?? null,
+    notificationSync: input.notificationSyncThisStep ?? null,
     profileCheck: input.profileCheckSummary ?? null,
     pendingNotificationWork: input.pendingNotificationWork ?? [],
     ...details
@@ -331,18 +331,19 @@ export async function runHeartbeat(input, ports) {
     }
   }
 
-  const scheduledPostDue = input.jobs.some(candidate =>
-    candidate.kind === 'post' && isPublicJobRunnable(candidate));
-
-  // Read the inbox on every cycle that does not have a legal original post due.
-  // Discussion comments must never keep the notification queue invisible.
-  if (typeof ports.notifications?.sync === 'function' && !scheduledPostDue && input.isContinuation !== true) {
+  // Read the inbox once per scheduled wake, including when an original post is due.
+  // A later :15/:45 wake checks again; bounded continuation steps in the same wake reuse the saved result.
+  const inboxCheckedThisWake = typeof input.wakeSlot === 'string' &&
+    input.notificationSyncSummary?.wakeSlot === input.wakeSlot;
+  const shouldCheckInbox = typeof input.wakeSlot === 'string'
+    ? !inboxCheckedThisWake : input.isContinuation !== true;
+  if (typeof ports.notifications?.sync === 'function' && shouldCheckInbox) {
     let notificationSync;
     try {
       notificationSync = await ports.notifications.sync({ now });
     } catch (error) {
       const errorCode = error?.code ?? error?.name ?? 'unknown';
-      const errorMessage = String(error?.message ?? '').replace(/Bearer\s+\S+/giu, 'Bearer [redacted]').slice(0, 180);
+      const errorMessage = String(error?.message ?? '').replace(/Bearer\s+\\S+/giu, 'Bearer [redacted]').slice(0, 180);
       notificationSync = {
         available: false,
         reason: 'notification-inbox-check-failed',
@@ -351,7 +352,8 @@ export async function runHeartbeat(input, ports) {
         warnings: [`notification-inbox-check-failed:${errorCode}${errorMessage ? `:${errorMessage}` : ''}`]
       };
     }
-    input.notificationSyncSummary = notificationSync;
+    const wakeSummary = { ...notificationSync, wakeSlot: input.wakeSlot ?? null };
+    input.notificationSyncSummary = wakeSummary;
     if (notificationSync.available === true) {
       input.pendingNotificationWork = Array.isArray(notificationSync.pendingWork)
         ? notificationSync.pendingWork : [];
@@ -364,7 +366,7 @@ export async function runHeartbeat(input, ports) {
       // A notification read outage must not stop scheduled posts or community comments.
       input.pendingNotificationWork = [];
       input.notificationSyncSummary = {
-        ...notificationSync,
+        ...wakeSummary,
         warnings: Array.isArray(notificationSync.warnings) ? notificationSync.warnings
           : [`notification-inbox-unavailable:${notificationSync.reason ?? 'unknown'}`]
       };
@@ -379,6 +381,7 @@ export async function runHeartbeat(input, ports) {
         });
       }
     }
+    input.notificationSyncThisStep = input.notificationSyncSummary;
   }
 
   const isRunnableNow = (candidate) => isPublicJobRunnable(candidate) &&
