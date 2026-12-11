@@ -149,3 +149,26 @@ test('persisted creative-use records retain enough ingredients to block repeated
   assert.equal(second.status, 'held');
   assert.equal(second.reason, 'ai-post-repeats-recent-creative-pattern');
 });
+
+
+test('preserves safe provider completion diagnostics when final post QA rejects a draft', () => {
+  const card = ideaCards[0];
+  const base = selectPostDraft(card, { createdAt: '2026-12-08T03:00:00.000Z', postSlotKey: 'slot-ai-diagnostics' });
+  const responseDiagnostics = {
+    completionState: 'incomplete',
+    finishReason: 'length',
+    incompleteReason: null,
+    responseShape: ['response'],
+    textCharacters: 112,
+    outputTokens: 240
+  };
+  const result = createAiPostDraft(
+    card,
+    base,
+    'The kettle has more authority in this house than the calendar; at least it knows when everyone needs a proper break',
+    { createdAt: '2026-12-08T03:00:00.000Z', responseDiagnostics }
+  );
+  assert.equal(result.status, 'held');
+  assert.ok(result.errors.includes('post ending is incomplete or unpunctuated'));
+  assert.deepEqual(result.responseDiagnostics, responseDiagnostics);
+});
