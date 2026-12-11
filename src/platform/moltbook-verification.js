@@ -657,7 +657,7 @@ function operationCueMatches(pattern, value) {
     let joined = '';
     for (let size = 1; size <= 4 && start + size <= tokens.length; size += 1) {
       joined += tokens[start + size - 1];
-      if (anchored.test(joined)) return true;
+      if (anchored.test(normalizeEvidence(joined))) return true;
     }
   }
   return false;
