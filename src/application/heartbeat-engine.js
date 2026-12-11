@@ -191,11 +191,19 @@ async function runResearchCycleOnce(input, ports, now) {
 }
 
 async function finish(input, ports, now, status, details = {}) {
-  await runResearchCycleOnce(input, ports, now);
+  // Public work can consume enough time for a scheduled research task to
+  // become due. Use the live finish time for the research pass, rather than
+  // the timestamp captured before the write, so that due work gets this wake.
+  let finishedAt = now;
+  try {
+    const observedAt = timestamp(ports.clock.now());
+    if (Date.parse(observedAt) > Date.parse(finishedAt)) finishedAt = observedAt;
+  } catch { /* A clock refresh must not prevent safe heartbeat completion. */ }
+  await runResearchCycleOnce(input, ports, finishedAt);
   const completionStatus = status === 'partial' ? 'partial'
     : status === 'failed' ? 'failed' : 'completed';
   if (typeof ports.storage.completeHeartbeat === 'function') {
-    await ports.storage.completeHeartbeat(input.runId, now, {
+    await ports.storage.completeHeartbeat(input.runId, finishedAt, {
       status: completionStatus,
       reason: details.reason ?? status
     }, input.heartbeatState.nextHeartbeatAt ?? null, input.heartbeatState);
@@ -204,7 +212,7 @@ async function finish(input, ports, now, status, details = {}) {
     completeHeartbeat(input.heartbeatState, input.runId, {
       status: completionStatus,
       reason: details.reason ?? status
-    }, now);
+    }, finishedAt);
   }
   return {
     status,
