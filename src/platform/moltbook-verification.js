@@ -693,8 +693,9 @@ function deriveGroundedEvidence(value, challengeText) {
     .map(([operator]) => operator);
   const groundedOperator = ['+', '-', '*', '/'].includes(item.operator)
     ? item.operator : detectedOperations.length === 1 ? detectedOperations[0] : null;
+  const normalizedExistingOperation = normalizeEvidence(existing.opE);
   const existingOperationGrounded = Boolean(existing.opE &&
-    (evidenceOccursInSource(source, normalizeEvidence(existing.opE)) ||
+    ((normalizedExistingOperation && evidenceOccursInSource(source, normalizedExistingOperation)) ||
       operatorSymbolBetweenEvidence(challengeText, existing.aE, existing.bE, existing.opE)));
   const operationAlias = Boolean(groundedOperator && existing.opE &&
     OPERATOR_EVIDENCE_ALIASES[groundedOperator].includes(existing.opE.trim().toLocaleLowerCase('en-US')) ||
