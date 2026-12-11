@@ -626,7 +626,7 @@ const OPERATION_CUES = Object.freeze({
   '/': /(?:dividedby|quotient|over)/u
 });
 const OPERATOR_INFERENCE_CUES = Object.freeze({
-  '+': /(?:plus|add|adds|added|adding|sum|gain|gains|gained|increaseby|increasedby|accelerateby|acceleratesby|acceleratedby|acceleratingby|boostsby|samedirection)/u,
+  '+': /(?:plus|add|adds|ads|added|adding|sum|gain|gains|gained|increaseby|increasedby|accelerateby|acceleratesby|acceleratedby|acceleratingby|boostsby|samedirection)/u,
   '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|decreasedby|lose|loses|lost|losing|removed|oppositedirection)/u,
   '*': /(?:times|multipliedby|productof)/u,
   '/': /(?:dividedby|quotient)/u
@@ -693,8 +693,9 @@ function deriveGroundedEvidence(value, challengeText) {
     .map(([operator]) => operator);
   const groundedOperator = ['+', '-', '*', '/'].includes(item.operator)
     ? item.operator : detectedOperations.length === 1 ? detectedOperations[0] : null;
+  const normalizedExistingOperation = normalizeEvidence(existing.opE);
   const existingOperationGrounded = Boolean(existing.opE &&
-    (evidenceOccursInSource(source, normalizeEvidence(existing.opE)) ||
+    ((normalizedExistingOperation && evidenceOccursInSource(source, normalizedExistingOperation)) ||
       operatorSymbolBetweenEvidence(challengeText, existing.aE, existing.bE, existing.opE)));
   const operationAlias = Boolean(groundedOperator && existing.opE &&
     OPERATOR_EVIDENCE_ALIASES[groundedOperator].includes(existing.opE.trim().toLocaleLowerCase('en-US')) ||
@@ -708,12 +709,19 @@ function deriveGroundedEvidence(value, challengeText) {
   const candidateB = existing.bE
     ? { evidence: existing.bE, units: unitSignature(existing.bE) || unitSignatureAfterEvidence(challengeText, existing.bE) }
     : deriveGroundedOperandEvidence(finiteOperand(item.operandB), challengeText);
-  if (!candidateA || !candidateB || !candidateA.units || candidateA.units !== candidateB.units) return item;
   const operation = existingOperationGrounded ? existing.opE :
     (!existing.opE || operationAlias)
       ? OPERATOR_INFERENCE_CUES[groundedOperator]?.exec(source)?.[0] || null
       : null;
   const question = existing.qE || deriveQuestionEvidence(source);
+  if (!candidateA || !candidateB || !candidateA.units || candidateA.units !== candidateB.units) {
+    // Operation and question evidence are independent of unit extraction.
+    // Preserve a uniquely grounded operator so the local checker can report
+    // the more specific force/dimension ambiguity instead of hiding it behind
+    // a missing-symbol error. No answer can pass without the later unit checks.
+    if (groundedOperator && operation) return { ...item, operator: groundedOperator, opE: operation };
+    return item;
+  }
   if (!operation || !question) return item;
   return {
     ...item,

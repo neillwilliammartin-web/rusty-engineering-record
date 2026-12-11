@@ -195,3 +195,29 @@ test('the exact noisy live speed-increase challenge is repaired from verbatim so
   assert.equal(submissions.length, 1);
   assert.equal(submissions[0].answer, '28.00');
 });
+
+
+test('missing operator on a force total still reaches the specific direction quarantine', async () => {
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-force-direction-diagnostic',
+    clock: () => Date.parse('2026-12-08T08:00:00.000Z'),
+    solveChallenge: async () => ({
+      operandA: 40, operandB: 24, operator: null, confidence: 0.99,
+      aE: 'forty newtons', bE: 'twenty four newtons',
+      opE: '+', qE: 'how much total force'
+    }),
+    fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_force_direction_diagnostic',
+    challenge_text: 'A lobster claw force is forty newtons and the other claw adds twenty four newtons. How much total force?',
+    expires_at: '2026-12-09T08:00:00.000Z'
+  } } });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
+  assert.ok(result.verificationAttempts.every(attempt =>
+    attempt.localCheckFailures.includes('force-direction-ambiguous')
+  ), JSON.stringify(result.verificationAttempts));
+  assert.equal(submissions, 0);
+});
