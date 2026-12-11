@@ -1133,3 +1133,32 @@ test('a job that becomes due during inbox and research work is selected before t
   assert.equal(h.platform.writes.length, 1);
   assert.deepEqual(result.pendingNotificationWork, [{ id: 'held-notification' }]);
 });
+
+
+test('a continuing scheduled wake runs its own research profile after the previous profile already ran', async () => {
+  const now = '2026-12-11T04:15:05.000Z';
+  const h = createHarness({ now });
+  const profiles = [];
+  h.ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
+  h.ports.research = { async runCycle({ workProfile }) {
+    profiles.push(workProfile);
+    return { feedItemsFound: 2, warnings: [] };
+  } };
+  const result = await engine.runHeartbeat({
+    runId: 'continued-profile-a',
+    logicalHeartbeatId: 'rusty-normal-20261211034500000',
+    scheduledSlot: '2026-12-11T03:45:00.000Z',
+    wakeSlot: '2026-12-11T04:15:00.000Z',
+    workProfile: 'a',
+    isContinuation: true,
+    researchCycleRan: true,
+    researchProfilesCompleted: ['b'],
+    researchProfilesAttempted: [],
+    jobs: [],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.deepEqual(profiles, ['a']);
+  assert.equal(result.researchProfileAttempted, 'a');
+  assert.equal(result.researchProfileCompleted, 'a');
+  assert.equal(result.researchProfileStatus, 'completed');
+});
