@@ -49,6 +49,50 @@ function responseText(result) {
   return typeof text === 'string' ? text.trim() : null;
 }
 
+function safeResponseLabel(value) {
+  return typeof value === 'string' && /^[a-z0-9_-]{1,48}$/iu.test(value)
+    ? value.toLowerCase() : null;
+}
+
+// Keep provider diagnostics useful without retaining prompts, raw output or secrets.
+function summarizeAiResponse(result, text) {
+  const usage = result?.usage ?? result?.result?.usage ?? {};
+  const outputItems = Array.isArray(result?.output) ? result.output : [];
+  const refusal = Boolean(result?.refusal || result?.choices?.[0]?.message?.refusal ||
+    outputItems.some(item => Array.isArray(item?.content) &&
+      item.content.some(part => part?.type === 'refusal')));
+  const finishReason = safeResponseLabel(
+    result?.finish_reason ?? result?.stop_reason ?? result?.stopReason ??
+    result?.choices?.[0]?.finish_reason ?? result?.result?.finish_reason
+  );
+  const incompleteReason = safeResponseLabel(
+    result?.incomplete_details?.reason ?? result?.result?.incomplete_details?.reason
+  );
+  const status = safeResponseLabel(result?.status ?? result?.result?.status);
+  const outputTokensRaw = usage.output_tokens ?? usage.completion_tokens ??
+    result?.result?.usage?.output_tokens;
+  const outputTokens = outputTokensRaw !== null && outputTokensRaw !== undefined &&
+    Number.isFinite(Number(outputTokensRaw)) ? Number(outputTokensRaw) : null;
+  const completionState = refusal ? 'refused'
+    : incompleteReason || ['length', 'max_tokens', 'max_output_tokens'].includes(finishReason)
+      ? 'incomplete'
+      : typeof text === 'string' && text.length ? 'text-returned' : 'empty';
+  return {
+    responseShape: typeof result === 'string' ? 'string' :
+      result && typeof result === 'object'
+        ? ['response', 'output', 'output_text', 'choices', 'result'].filter(key => key in result)
+        : 'unknown',
+    completionState,
+    finishReason,
+    incompleteReason,
+    status,
+    refusal,
+    textReturned: typeof text === 'string' && text.length > 0,
+    textCharacters: typeof text === 'string' ? text.length : 0,
+    outputTokens
+  };
+}
+
 function briefText(value, maxChars = 120) {
   return typeof value === 'string' ? value.trim().slice(0, maxChars) : '';
 }
@@ -260,7 +304,13 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const settled = measured === null ? callReservationEstimate : measured;
     await repository.settleUsage(reserved.id, settled, { usageSource: measured === null ? 'estimated' : 'measured' });
     const text = responseText(result);
-    if (!text || text === '[SKIP]') return { accepted: false, reason: text === '[SKIP]' ? 'no-worthy-contribution' : 'ai-response-empty', neurons: settled };
+    const responseDiagnostics = summarizeAiResponse(result, text);
+    if (!text || text === '[SKIP]') return {
+      accepted: false,
+      reason: text === '[SKIP]' ? 'no-worthy-contribution' : 'ai-response-empty',
+      neurons: settled,
+      responseDiagnostics
+    };
     const wordCount = countMoltbookCommentWords(text);
     if (kind === 'comment') {
       const draftDiagnostics = purpose === 'notification-reply'
@@ -299,7 +349,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       accepted: false, reason: 'writing-quality-rejected', neurons: settled,
       wordCount, draftDiagnostics: qualityDiagnostics
     };
-    return { accepted: true, text, neurons: settled, usageVerified: measured !== null, model, aiWriting: createAiWritingProof({ model, neurons: settled, reservationId: reserved.id, usageVerified: measured !== null, purpose }) };
+    return { accepted: true, text, neurons: settled, usageVerified: measured !== null, model, responseDiagnostics, aiWriting: createAiWritingProof({ model, neurons: settled, reservationId: reserved.id, usageVerified: measured !== null, purpose }) };
   }
 
   return Object.freeze({ draft, reservationEstimate, model });
