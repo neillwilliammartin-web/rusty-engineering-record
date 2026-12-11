@@ -20,9 +20,11 @@ export async function createReleaseRuntime(env, { runtimeFactory } = {}) {
  * agent is deliberately stopped. Both off and paused are fail-closed states.
  * If the read is unavailable or malformed, normal runtime startup is retained.
  */
-export async function readOperationModePreflight({ env } = {}) {
+export async function readOperationModePreflight({ env, now = Date.now() } = {}) {
   const db = env?.DB;
   if (!db || typeof db.prepare !== 'function') return null;
+  const currentTimeMs = now instanceof Date ? now.getTime() : Number(now);
+  if (!Number.isFinite(currentTimeMs)) return null;
   try {
     const row = await db.prepare(
       'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?'
@@ -30,9 +32,26 @@ export async function readOperationModePreflight({ env } = {}) {
     if (!row?.payload_json) return null;
     const state = JSON.parse(row.payload_json);
     if (!['off', 'paused'].includes(state?.mode)) return null;
+
+    // The lightweight off/paused gate must not hide scheduler housekeeping.
+    // Let the full scheduler load only when it needs to close an expired or
+    // malformed active heartbeat; its paused/off decision still prevents work.
+    const active = state.activeLogicalHeartbeat ?? null;
+    if (active) {
+      const startedAtMs = Date.parse(active.scheduledSlot ?? active.startedAt ?? '');
+      const ageMs = Number.isFinite(startedAtMs) ? currentTimeMs - startedAtMs : null;
+      const observationDeadline = active.mode === 'observation'
+        ? Date.parse(state.observationEndedAt ?? state.observationEndsAt ?? '')
+        : NaN;
+      const observationDeadlinePassed = Number.isFinite(observationDeadline) &&
+        currentTimeMs >= observationDeadline;
+      const heartbeatExpired = !Number.isFinite(ageMs) || ageMs >= 60 * 60_000;
+      if (heartbeatExpired || observationDeadlinePassed) return null;
+    }
+
     if (state.mode === 'off' && state.offUntil) {
       const offUntil = Date.parse(state.offUntil);
-      if (!Number.isFinite(offUntil) || offUntil <= Date.now()) return null;
+      if (!Number.isFinite(offUntil) || offUntil <= currentTimeMs) return null;
     }
     return {
       skip: true,
