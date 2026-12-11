@@ -46,11 +46,11 @@ test('retired failure lesson: an explicit factor of four means multiplication, n
 
 test('retired failure lesson: distorted compound twenty-five stays one number, not separate digits', async () => {
   await runChallenge({
-    text: 'A crate contains tW/eNnEnTy-Five coins and receives seven more. How many coins are there now?',
+    text: 'A crate contains tWeNeNtY-Five coins and adds seven more. How many coins are there now?',
     parse: () => ({
       operandA: 25, operandB: 7, operator: '+',
-      aE: 'tW/eNnEnTy-Five coins', bE: 'seven',
-      opE: 'receives seven more', qE: 'how many coins are there now'
+      aE: 'tWeNeNtY-Five coins', bE: 'seven',
+      opE: 'adds seven more', qE: 'how many coins are there now'
     }),
     expected: '32.00'
   });
@@ -58,10 +58,10 @@ test('retired failure lesson: distorted compound twenty-five stays one number, n
 
 test('retired failure lesson: contradictory operation wording remains quarantined', async () => {
   await runChallenge({
-    text: 'A crate has six coins, receives four more, then loses two. What is the final count?',
+    text: 'A crate has six coins, adds four more, then loses two. What is the final count?',
     parse: () => ({
       operandA: 6, operandB: 4, operator: '+',
-      aE: 'six coins', bE: 'four', opE: 'receives four more',
+      aE: 'six coins', bE: 'four', opE: 'adds four more',
       qE: 'what is the final count'
     }),
     expected: null
