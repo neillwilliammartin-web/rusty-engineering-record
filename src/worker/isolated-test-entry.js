@@ -416,7 +416,7 @@ export default {
     try {
       if (!env.DB || typeof env.DB.prepare !== 'function') throw new Error('Isolated D1 binding missing');
       if (!env.TEST_KV || typeof env.TEST_KV.get !== 'function') throw new Error('Isolated KV binding missing');
-      const runtime = testRuntime(env, { useBoundAi: true });
+      const runtime = testRuntime(env, { useBoundAi: Boolean(env.AI) });
       const mode = await runtime.repository.getOperationModeState();
       const kvProbe = await env.TEST_KV.get('isolated-test-probe');
       const writingResult = await runtime.ports.writing.draftPost({
