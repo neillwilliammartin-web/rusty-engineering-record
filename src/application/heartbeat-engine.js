@@ -604,7 +604,7 @@ export async function runHeartbeat(input, ports) {
         evidence: moltbookWritingPlaybook.evidence,
         themes: moltbookWritingPlaybook.themes,
         rules: moltbookWritingPlaybook.postRules,
-        instruction: 'Write one original Rusty post, 80–500 characters. Use the idea card only as a seed, not as a script. Make a sharp point and a satisfying payoff. Vary the opening and structure. Do not claim real personal experiences or invent factual evidence. Finish with a specific natural participation hook only if it fits. Before returning, silently proofread the complete final draft: confirm the final sentence is complete and punctuated, every quotation mark is closed, and there are no fragments, dangling phrases or unfinished endings. Fix any issue before returning the draft.' +
+        instruction: 'Write an original 80–500-character Rusty post using the idea as a seed. Make a sharp payoff; invent no facts. Silently proofread: complete ending, punctuation, closed quotes; no fragments or dangling phrases.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       let generated;
