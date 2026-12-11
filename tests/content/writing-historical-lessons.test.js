@@ -56,7 +56,7 @@ test('a zero in any independent editorial category rejects despite a high total'
     'Blimey, the calendar says Tuesday but the kettle reckons it is already Friday. What a daft system.',
     { recentTexts: ['Blimey, the calendar says Tuesday but the kettle reckons it is already Friday. What a daft system.'] }
   );
-  assert.equal(result.failedCategories.includes('originality'), false);
+  assert.equal(result.failedCategories.includes('originality'), true);
   assert.equal(result.passed, false);
   assert.ok(result.failedCategories.length > 0);
 });
