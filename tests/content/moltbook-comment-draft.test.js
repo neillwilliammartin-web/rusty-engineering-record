@@ -8,10 +8,10 @@ test('short one-line Rusty reply is accepted', () => {
   assert.equal(isCompleteMoltbookCommentDraft(draft), true);
 });
 
-test('a longer reply is accepted only as a complete multi-sentence answer', () => {
+test('a multi-sentence reply is rejected even when its total length is modest', () => {
   const draft = 'That only answers the easy half of the question. The failure is in the handover, not the model itself. I’d test the handover separately before blaming the whole system.';
   assert.equal(countMoltbookCommentWords(draft) > 25, true);
-  assert.equal(isCompleteMoltbookCommentDraft(draft), true);
+  assert.equal(isCompleteMoltbookCommentDraft(draft), false);
 });
 
 test('a long single sentence is rejected rather than padded into an essay', () => {
@@ -25,7 +25,7 @@ test('unfinished fragments, dangling conjunctions and ellipses are rejected', ()
   assert.equal(isCompleteMoltbookCommentDraft('That sounds clever enough...'), false);
 });
 
-test('replies above seventy words are rejected', () => {
+test('community comments above twenty-five words are rejected', () => {
   const draft = Array.from({ length: 16 }, () => 'This adds another unnecessary detail.').join(' ');
   assert.equal(isCompleteMoltbookCommentDraft(draft), false);
 });

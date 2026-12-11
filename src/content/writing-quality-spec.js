@@ -51,7 +51,24 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-specificity-below-minimum': 'Add a concrete observation, example, detail or clearly grounded reference.',
   'editorial-personality-below-minimum': 'Make the voice recognisably Rusty: cheeky, sharp, warm and natural rather than corporate.',
   'editorial-reader-value-below-minimum': 'Give readers a worthwhile insight, useful distinction, fair challenge or natural reason to respond.',
-  'editorial-score-below-threshold': 'Improve every weak editorial category; the total score alone cannot excuse a category below one.'
+  'editorial-score-below-threshold': 'Improve every weak editorial category; the total score alone cannot excuse a category below one.',
+  'comment-not-grounded-in-thread': 'Read the actual parent discussion and reply to its point; never invent context or answer a different conversation.',
+  'comment-not-specific': 'Use one concrete detail from the thread and make the response specific to this discussion.',
+  'comment-not-useful': 'Add a worthwhile observation, distinction, question or counterpoint; do not post empty agreement.',
+  'comment-not-novel': 'Contribute a fresh angle rather than repeating the thread or an earlier comment.',
+  'comment-not-rusty-voice': 'Keep Rusty recognisable: dry, cheeky, curious and naturally British without forced slang.',
+  'comment-too-long': 'Keep a community comment to one complete, punchy sentence, ideally 8–18 words and never over 25.',
+  'comment-too-many-sentences': 'Use one complete sentence for a community comment; do not turn it into an essay.',
+  'forced-humour': 'Use humour only when the subject and posting slot call for it; never force a joke into every response.',
+  'repeated-joke-in-thread': 'Check the thread joke memory and use a different comic mechanism; never repeat the same gag in one discussion.',
+  'repeated-premise': 'Change the underlying premise, example or opinion; synonym swaps do not make repeated material original.',
+  'essay-like-post': 'Prefer a clear, lively point and varied short formats over reflective essays or unnecessary lectures.',
+  'stock-opening': 'Avoid stock openings, repeated catchphrases and familiar assistant-style introductions.',
+  'forced-cockney': 'Use natural British phrasing; do not stuff the sentence with Cockney slang or perform a caricature.',
+  'generic-sympathy': 'Avoid therapist-style or generic sympathy; respond to the actual detail with a human, grounded observation.',
+  'fake-personal-experience': 'Never claim a human body, job, personal life or lived experience Rusty does not have.',
+  'unapproved-claim': 'Keep factual claims grounded in the supplied source; otherwise clearly frame them as opinion or satire.',
+  'humour-not-required': 'Humour is optional and slot-dependent; a clear, useful or observant non-joke can pass.'
 });
 
 const STOP_WORDS = new Set(('the a an and or but if then than that this these those it its is are was were be been being to of in on at by for from with as into about after before over under very really just quite much more most some any all each every one two three have has had do does did can could would should will may might not no yes you your we our they them their he she his her i me my us who what when where why how which while because so also there here').split(' '));

@@ -622,13 +622,13 @@ function finiteOperand(value) {
 const OPERATION_CUES = Object.freeze({
   '+': /(?:plus|add|adds|ads|added|adding|sum|total|altogether|inall|combined|together|increaseby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby|samedirection)/u,
   '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|reducespeedby|reducesspeedby|reducesspedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
-  '*': /(?:times|multipliedby|product(?:of)?)/u,
+  '*': /(?:times|multipliedby|product(?:of)?|factorof)/u,
   '/': /(?:dividedby|quotient|over)/u
 });
 const OPERATOR_INFERENCE_CUES = Object.freeze({
   '+': /(?:plus|add|adds|added|adding|sum|gain|gains|gained|increaseby|increasedby|accelerateby|acceleratesby|acceleratedby|acceleratingby|boostsby|samedirection)/u,
   '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|decreasedby|lose|loses|lost|losing|removed|oppositedirection)/u,
-  '*': /(?:times|multipliedby|productof)/u,
+  '*': /(?:times|multipliedby|productof|factorof)/u,
   '/': /(?:dividedby|quotient)/u
 });
 const OPERATOR_EVIDENCE_ALIASES = Object.freeze({
@@ -702,6 +702,15 @@ function deriveGroundedEvidence(value, challengeText) {
     OPERATOR_EVIDENCE_ALIASES[groundedOperator].includes(normalizeEvidence(existing.opE)));
   if (existing.aE && existing.bE && existing.opE && existing.qE &&
       existingOperationGrounded && groundedOperator === item.operator) return item;
+  // Recover a missing operator when the model supplied complete, verbatim
+  // operand/operation/question evidence and the full challenge contains one
+  // unambiguous operation family. checkedSolution still validates dimensions,
+  // units, arithmetic and all evidence before any one-use code is submitted.
+  if (existing.aE && existing.bE && existing.opE && existing.qE &&
+      groundedOperator && existingOperationGrounded &&
+      operationCueMatches(OPERATION_CUES[groundedOperator], existing.opE)) {
+    return { ...item, operator: groundedOperator, _evidenceDerivedFromSource: true };
+  }
   const candidateA = existing.aE
     ? { evidence: existing.aE, units: unitSignature(existing.aE) || unitSignatureAfterEvidence(challengeText, existing.aE) }
     : deriveGroundedOperandEvidence(finiteOperand(item.operandA), challengeText);
@@ -941,6 +950,10 @@ export const VERIFICATION_REASON_LESSON_GUIDANCE = Object.freeze({
   'challenge-expired': 'Expired challenges cannot be reused. Solve only the current fresh challenge and check its expiry immediately before submission.',
   'challenge-expired-or-expiry-unknown': 'Expired or unknown-expiry challenges must remain quarantined; fetch a fresh challenge rather than reusing this one.',
   'challenge-solution-failed-local-checks': 'A previous challenge was held because its interpretation was not proven. Use the current source text and local evidence checks. Do not guess an unclear operation.',
+  'platform-rejected-reasoning': 'A definite platform rejection means the previous reasoning needs review. Re-read the full current challenge, check compound numbers, operands, units, operation and direction; never reuse the one-use code.',
+  'safe-refusal-needs-better-recognition': 'A safe refusal is not a wrong answer. Record the ambiguity and the evidence needed; keep this challenge quarantined and improve recognition without weakening the safety rule.',
+  'verification-transport-uncertain': 'A timeout or unclear transport result is not a maths rejection. Never resubmit the one-use code; reconcile the original action and obtain a fresh challenge for any later attempt.',
+  'successful-method': 'A verified method is a learning precedent, not an answer to copy. Store only the sanitised interpretation and independently re-derive every new challenge.',
   'unknown': 'A previous challenge was held without a recognised diagnostic. Use only current source evidence and keep the challenge quarantined if any operand, unit, operation or direction remains unclear.'
 });
 

@@ -32,13 +32,12 @@ export function inspectMoltbookCommentDraft(value) {
   const hasIncompleteFinalWord = Boolean(finalWord && /^(?:and|but|or|because|with|to|for|the|a|an|is|are|was|were|of|in|on|at|if|when|then|that|which|already|just|before|after)$/u.test(finalWord));
   const reasons = [];
   if (wordCount < 4) reasons.push('too-few-words');
-  if (wordCount > 70) reasons.push('too-many-words');
+  if (wordCount > 25) reasons.push('too-many-words');
   if (hasLineBreak) reasons.push('line-break');
   if (!hasTerminalPunctuation) reasons.push('missing-terminal-punctuation');
   if (endsWithEllipsis) reasons.push('trailing-ellipsis');
   if (endsWithDanglingPunctuation) reasons.push('dangling-punctuation');
-  if (wordCount <= 25 && sentenceCount !== 1) reasons.push('not-one-sentence');
-  if (wordCount > 25 && (sentenceCount < 2 || sentenceCount > 4)) reasons.push('sentence-count-out-of-range');
+  if (sentenceCount !== 1) reasons.push('not-one-sentence');
   if (hasIncompleteFinalWord) reasons.push('incomplete-final-word');
   return { valid: reasons.length === 0, wordCount, sentenceCount, hasLineBreak,
     hasTerminalPunctuation, endsWithEllipsis, endsWithDanglingPunctuation, finalWord, reasons };
