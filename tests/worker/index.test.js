@@ -135,3 +135,58 @@ test('operation-mode preflight fails open when the off marker has expired', asyn
   });
   assert.equal(result, null);
 });
+
+
+function preflightEnv(state) {
+  return {
+    DB: {
+      prepare() {
+        return {
+          bind() {
+            return {
+              async first() {
+                return { payload_json: JSON.stringify(state) };
+              }
+            };
+          }
+        };
+      }
+    }
+  };
+}
+
+test('paused preflight allows an expired logical heartbeat to reach scheduler housekeeping', async () => {
+  const result = await readOperationModePreflight({
+    env: preflightEnv({
+      mode: 'paused',
+      pauseReason: 'manual-maintenance',
+      activeLogicalHeartbeat: {
+        id: 'rusty-normal-20261211084500000',
+        scheduledSlot: '2026-12-11T08:45:00.000Z',
+        startedAt: '2026-12-11T08:45:50.000Z'
+      }
+    }),
+    now: Date.parse('2026-12-11T09:45:01.000Z')
+  });
+
+  assert.equal(result, null, 'expired heartbeat housekeeping must reach the scheduler');
+});
+
+test('paused preflight still skips normal work while the active heartbeat is within its safety window', async () => {
+  const result = await readOperationModePreflight({
+    env: preflightEnv({
+      mode: 'paused',
+      pauseReason: 'manual-maintenance',
+      activeLogicalHeartbeat: {
+        id: 'rusty-normal-20261211091500000',
+        scheduledSlot: '2026-12-11T09:15:00.000Z',
+        startedAt: '2026-12-11T09:15:50.000Z'
+      }
+    }),
+    now: Date.parse('2026-12-11T09:45:01.000Z')
+  });
+
+  assert.equal(result.skip, true);
+  assert.equal(result.result.action, 'stay-off');
+  assert.equal(result.result.publicWrites, 0);
+});
