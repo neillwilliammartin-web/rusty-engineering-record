@@ -675,8 +675,17 @@ function deriveGroundedEvidence(value, challengeText) {
     opE: cleanEvidenceText(item.opE ?? item.operationEvidence, 100),
     qE: cleanEvidenceText(item.qE ?? item.questionEvidence, 140)
   };
-  if (existing.aE && existing.bE && existing.opE && existing.qE) return item;
   const source = normalizeEvidence(challengeText);
+  const detectedOperations = Object.entries(OPERATION_CUES)
+    .filter(([, pattern]) => operationCueMatches(pattern, source))
+    .map(([operator]) => operator);
+  // A model may identify the operation phrase but omit or misformat the
+  // operator field. Recover it only when the complete source contains exactly
+  // one recognised operation family; conflicting or absent cues stay held.
+  const groundedOperator = ['+', '-', '*', '/'].includes(item.operator)
+    ? item.operator : detectedOperations.length === 1 ? detectedOperations[0] : null;
+  if (existing.aE && existing.bE && existing.opE && existing.qE &&
+      groundedOperator === item.operator) return item;
   const candidateA = existing.aE
     ? { evidence: existing.aE, units: unitSignature(existing.aE) || unitSignatureAfterEvidence(challengeText, existing.aE) }
     : deriveGroundedOperandEvidence(finiteOperand(item.operandA), challengeText);
@@ -684,11 +693,12 @@ function deriveGroundedEvidence(value, challengeText) {
     ? { evidence: existing.bE, units: unitSignature(existing.bE) || unitSignatureAfterEvidence(challengeText, existing.bE) }
     : deriveGroundedOperandEvidence(finiteOperand(item.operandB), challengeText);
   if (!candidateA || !candidateB || !candidateA.units || candidateA.units !== candidateB.units) return item;
-  const operation = existing.opE || OPERATION_CUES[item.operator]?.exec(source)?.[0] || null;
+  const operation = existing.opE || OPERATION_CUES[groundedOperator]?.exec(source)?.[0] || null;
   const question = existing.qE || deriveQuestionEvidence(source);
   if (!operation || !question) return item;
   return {
     ...item,
+    ...(groundedOperator ? { operator: groundedOperator } : {}),
     aE: existing.aE || candidateA.evidence,
     bE: existing.bE || candidateB.evidence,
     opE: operation,
