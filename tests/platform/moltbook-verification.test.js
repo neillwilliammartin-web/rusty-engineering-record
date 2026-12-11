@@ -510,6 +510,21 @@ test('recovers clear obfuscated Moltbook force and speed challenge patterns from
         aE: 'tHiRty TwO mEters per second', bE: 'EiGhT', opE: 'accelerates by', qE: 'new velocity' },
       answer: '40.00'
     },
+
+    {
+      name: 'force gain explicitly phrased as another claw adding newtons',
+      challenge: 'A] Lo.bSt-ErS^ ClAw] ExErTs- ThIrTy^ FiVe/ nEu-ToNs~ AnD| AnOtHeR{ ClAw} AdDs- TwElVe< nEu-ToNs, Um~ WhAt] Is^ ToTaL/ FoRcE?',
+      solution: { operandA: 35, operandB: 12, operator: '+', confidence: 0.99,
+        aE: 'ThIrTy^ FiVe/ nEu-ToNs', bE: 'TwElVe< nEu-ToNs', opE: 'AdDs-', qE: 'WhAt] Is^ ToTaL/ FoRcE?' },
+      answer: '47.00'
+    },
+    {
+      name: 'speed reduction inherits metres-per-minute units from the established speed',
+      challenge: 'A] lOoOoBsSsTeEr^ sW iMmSs/ aT- tWeNtY tHrEe] mEtErS^ pEr- mIiNuTe{ aNd~ sLoW sS bY^ sEvEn, UhM/ wHaT{s ThE- nEw^ vElOcItY?',
+      solution: { operandA: 23, operandB: 7, operator: '-', confidence: 0.99,
+        aE: 'tWeNtY tHrEe] mEtErS^ pEr- mIiNuTe', bE: 'sEvEn', opE: 'sLoW sS bY^', qE: 'nEw^ vElOcItY' },
+      answer: '16.00'
+    },
     {
       name: 'a noisy centimetres-per-second change retains the speed dimension',
       challenge: 'A] lO^bStEr SwImS| aT/ tW eNtY* tHrEe] CeMmEeNtS PeR^ SeCoNd~ BuT/ dUrInG {mOlT}iNg} iT LoS-eS| sEvEn< CeMmEnTs PeR^ SeCoNd, uM, wHaT\'S] tHe/ nEw~ VeLoOociTy?',
