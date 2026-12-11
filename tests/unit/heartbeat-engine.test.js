@@ -1184,7 +1184,7 @@ test('a continuing scheduled wake runs its own research profile after the previo
     workProfile: 'a',
     isContinuation: true,
     researchCycleRan: true,
-    researchProfilesCompleted: ['b'],
+    researchProfilesCompleted: ['a', 'b'],
     researchProfilesAttempted: [],
     jobs: [],
     heartbeatState: h.heartbeatState
