@@ -101,13 +101,23 @@ jobs:
           settings="$(curl --fail --silent --show-error \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-isolated-test-worker-20261209/settings")"
+          jq '{
+            success,
+            bindingChecks: {
+              isolatedD1: (.result.bindings | any(.type == "d1" and .name == "DB" and .database_id == "beef045c-1d5a-416d-b76b-0468a1065167")),
+              isolatedKv: (.result.bindings | any(.type == "kv_namespace" and .name == "TEST_KV" and .namespace_id == "f5d978ef948d4d09a92e8ef26c6a4c34")),
+              publicActionsDisabled: (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_PUBLIC_ACTIONS_ENABLED" and .text == "false")),
+              outboundNetworkBlocked: (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_ISOLATED_NO_NETWORK" and .text == "true")),
+              zeroUuidIdentity: (.result.bindings | any(.type == "plain_text" and .name == "MOLTBOOK_AGENT_ID" and .text == "00000000-0000-4000-8000-000000000000"))
+            }
+          }' <<< "$settings"
           jq -e '
             .success == true and
-            ([.result.bindings[] | select(.type == "d1" and .name == "DB" and .database_id == "beef045c-1d5a-416d-b76b-0468a1065167")] | length == 1) and
-            ([.result.bindings[] | select(.type == "kv_namespace" and .name == "TEST_KV" and .namespace_id == "f5d978ef948d4d09a92e8ef26c6a4c34")] | length == 1) and
-            ([.result.bindings[] | select(.type == "plain_text" and .name == "RUSTY_PUBLIC_ACTIONS_ENABLED" and .text == "false")] | length == 1) and
-            ([.result.bindings[] | select(.type == "plain_text" and .name == "RUSTY_ISOLATED_NO_NETWORK" and .text == "true")] | length == 1) and
-            ([.result.bindings[] | select(.type == "plain_text" and .name == "MOLTBOOK_AGENT_ID" and .text == "00000000-0000-4000-8000-000000000000")] | length == 1)
+            (.result.bindings | any(.type == "d1" and .name == "DB" and .database_id == "beef045c-1d5a-416d-b76b-0468a1065167")) and
+            (.result.bindings | any(.type == "kv_namespace" and .name == "TEST_KV" and .namespace_id == "f5d978ef948d4d09a92e8ef26c6a4c34")) and
+            (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_PUBLIC_ACTIONS_ENABLED" and .text == "false")) and
+            (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_ISOLATED_NO_NETWORK" and .text == "true")) and
+            (.result.bindings | any(.type == "plain_text" and .name == "MOLTBOOK_AGENT_ID" and .text == "00000000-0000-4000-8000-000000000000"))
           ' <<< "$settings" >/dev/null
           echo "Verified isolated D1, isolated KV, zero-UUID identity, public actions disabled, and network isolation enabled."
 
