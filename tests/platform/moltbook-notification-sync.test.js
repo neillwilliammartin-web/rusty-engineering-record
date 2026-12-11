@@ -41,6 +41,12 @@ function makeRepository() {
       notificationDraftPacing = structuredClone(value);
       return { ...structuredClone(notificationDraftPacing), reserved: true };
     },
+    async releaseNotificationDraftPacing(value) {
+      const lastDraftAt = typeof value === 'string' ? value : value?.lastDraftAt;
+      if (notificationDraftPacing?.lastDraftAt !== lastDraftAt) return false;
+      notificationDraftPacing = null;
+      return true;
+    },
     async listPendingNotifications(limit = 500) {
       return [...notifications.values()].filter(item => !item.acknowledgedAt).slice(0, limit).map(item => structuredClone(item));
     },
