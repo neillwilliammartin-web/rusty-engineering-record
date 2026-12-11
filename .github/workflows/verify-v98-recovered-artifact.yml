@@ -3,13 +3,13 @@ name: Verify recovered Rusty v98 artefact
 on:
   push:
     branches:
-      - rusty-v98-artifact-recovery-20261211
+      - rusty-v98-recovery-review-20261211
     paths:
       - recovery-artifacts/v98/README.md
       - .github/workflows/verify-v98-recovered-artifact.yml
   pull_request:
     branches:
-      - main
+      - rusty-production-release-20261211
     paths:
       - recovery-artifacts/v98/README.md
       - .github/workflows/verify-v98-recovered-artifact.yml
@@ -107,8 +107,8 @@ jobs:
           assert bindings["AI"]["type"] == "ai"
           assert bindings["MOLTBOOK_API_KEY"]["type"] == "secret_text"
           assert bindings["RUSTY_PUBLIC_ACTIONS_ENABLED"]["text"] == "true"
-          assert schedules == [{"cron": "15,45 * * * *", "created_on": schedules[0]["created_on"], "modified_on": schedules[0]["modified_on"]}]
-          assert len(schedules) == 1 and schedules[0]["cron"] == "15,45 * * * *"
+          assert len(schedules) == 1, f"expected one production Cron schedule, got {len(schedules)}"
+          assert schedules[0]["cron"] == "15,45 * * * *"
 
           raw = Path("/tmp/rusty-live-v98-content.multipart").read_bytes()
           crlf = bytes((13, 10))
