@@ -264,7 +264,7 @@ test('comment drafts reject essay-length replies instead of publishing them', as
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A short thread', context: 'A simple point worth a quick joke.' });
   assert.equal(result.accepted, false);
-  assert.equal(result.reason, 'comment-incomplete-or-unpunctuated');
+  assert.equal(result.reason, 'comment-too-long');
   assert.ok(result.wordCount > 25);
 });
 
@@ -290,7 +290,7 @@ test('notification replies have the same strict short-comment limit', async () =
 
 
 
-test('comment writer accepts a longer answer when it is complete and multi-sentence', async () => {
+test('comment writer rejects longer multi-sentence answers under the one-sentence limit', async () => {
   const repo = repository();
   const longer = 'The bug is not in the first request; it appears when the reply is checked afterwards. That means the send itself can succeed while the final status still says no. Test those two steps separately before changing the whole worker.';
   const writer = createAccountedAiWritingService({
