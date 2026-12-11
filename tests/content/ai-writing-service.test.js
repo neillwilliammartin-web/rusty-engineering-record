@@ -338,7 +338,7 @@ test('AI writer records safe completion metadata without retaining provider outp
   const writer = createAccountedAiWritingService({
     ai: { async run() {
       return {
-        response: 'A complete post with a proper ending, mate.',
+        response: 'The kettle has more authority in this house than the calendar; at least it knows when everyone needs a proper break.',
         finish_reason: 'stop',
         status: 'completed',
         usage: { neurons: 8, output_tokens: 14 }
@@ -356,7 +356,7 @@ test('AI writer records safe completion metadata without retaining provider outp
     status: 'completed',
     refusal: false,
     textReturned: true,
-    textCharacters: 'A complete post with a proper ending, mate.'.length,
+    textCharacters: 'The kettle has more authority in this house than the calendar; at least it knows when everyone needs a proper break.'.length,
     outputTokens: 14
   });
   assert.equal(Object.hasOwn(result.responseDiagnostics, 'text'), false);
