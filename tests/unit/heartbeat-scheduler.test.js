@@ -564,3 +564,29 @@ test('a continuing heartbeat completes the A and B research profiles once on sep
   });
   assert.equal(sameWake.action, 'continue-logical-heartbeat');
 });
+
+
+test('held notification completion preserves the profile outcome and emits a profile event', async () => {
+  const store = repository();
+  const result = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T04:15:05.000Z',
+    wakeAt: '2026-12-11T04:15:00.000Z',
+    runId: 'profile-a-held-notification',
+    runStep: async input => ({
+      researchProfileAttempted: 'a',
+      researchProfileCompleted: 'a',
+      researchProfileStatus: 'completed-with-warnings',
+      research: { feedItemsFound: 12, feedScans: [{ feedId: 'self' }], warnings: ['one feed unavailable'] },
+      heartbeatStatus: 'safe-work-pending',
+      reason: 'notification-reply-needs-a-safe-draft',
+      heartbeatReport: { status: 'completed-with-holds', finishedAt: '2026-12-11T04:15:12.000Z' }
+    })
+  });
+  assert.equal(result.ran, true);
+  assert.equal(store.state.activeLogicalHeartbeat, null);
+  assert.deepEqual(store.state.lastLogicalHeartbeat.completedResearchProfiles, ['a']);
+  assert.equal(store.state.lastLogicalHeartbeat.researchProfileRuns[0].status, 'completed-with-warnings');
+  assert.equal(store.state.lastLogicalHeartbeat.researchProfileRuns[0].summary.feedItemsFound, 12);
+  assert.equal(store.events.some(event => event.type === 'research-profile-completed' && event.details.profile === 'a'), true);
+});

@@ -293,6 +293,10 @@ export function createMoltbookNotificationSynchronizer({
       const seenNotificationKeys = new Set();
       const seenPageCursors = new Set();
       let pageCursor = null;
+      if (typeof repository.getNotificationPageCursor === 'function') {
+        try { pageCursor = await repository.getNotificationPageCursor(); }
+        catch { /* A missing cursor safely restarts at the first page. */ }
+      }
       let notificationPagesRead = 0;
       let notificationPagesRemaining = false;
       try {
@@ -313,7 +317,7 @@ export function createMoltbookNotificationSynchronizer({
             const post = item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? '';
             const comment = item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? '';
             const id = item?.id ?? item?.notification_id ?? item?.notificationId ?? '';
-            const key = String(id || (post + ':' + comment) || JSON.stringify(item));
+            const key = String(id || ((post || comment) ? post + ':' + comment : JSON.stringify(item)));
             if (seenNotificationKeys.has(key)) continue;
             seenNotificationKeys.add(key);
             notifications.push(item);
@@ -735,6 +739,10 @@ export function createMoltbookNotificationSynchronizer({
       if (orderedPostIds.length > maxPosts) {
         summary.warnings.push('More notification posts remain than this bounded check processed; the saved cursor will rotate the remaining posts through later wakes.');
         summary.pendingWork.push('Some post notifications remain to be checked on a later heartbeat.');
+      }
+      if (typeof repository.setNotificationPageCursor === 'function') {
+        try { await repository.setNotificationPageCursor(notificationPagesRemaining ? pageCursor : null); }
+        catch { summary.warnings.push('The notification page cursor could not be saved; a later heartbeat may repeat an already-safe page.'); }
       }
       return summary;
     }
