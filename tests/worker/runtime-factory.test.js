@@ -707,7 +707,7 @@ test('full scheduled heartbeat checks the inbox alongside a due post while outbo
   assert.equal(step.result.notificationSync.notificationsSeen, 0);
   assert.ok(aiCalls.length <= 1, 'the due scheduled post may draft at most once in this heartbeat step');
   const postPrompt = aiCalls.flatMap(call => call.input.messages.map(message => message.content)).join('\\n');
-  assert.match(postPrompt, /silently proofread the complete final draft/u);
+  assert.match(postPrompt, /Silently proofread: complete ending, punctuation, closed quotes/u);
   const outcomes = await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
   });
