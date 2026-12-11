@@ -245,6 +245,8 @@ export function decideWorkerSchedule(state, at, { logicalHeartbeatActive = false
       ...state,
       mode: 'normal',
       offUntil: null,
+      stoppedAt: null,
+      stopReason: null,
       // Keep the protected first :15 slot visible to the normal-mode guard.
       firstOfficialHeartbeatAt: state.firstOfficialHeartbeatAt,
       lastStartedSlot: null
