@@ -474,6 +474,33 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       else await insert('notification_page_cursor', 'singleton', value, { state: 'active', createdAt: timestamp, updatedAt: timestamp });
       return clone(value);
     },
+    async getNotificationCommentPageState(postId) {
+      return clone(await get('notification_comment_page_cursor', text(postId, 'postId')));
+    },
+    async setNotificationCommentPageState(postId, state) {
+      const id = text(postId, 'postId');
+      if (state !== null && (!state || typeof state !== 'object' || Array.isArray(state))) {
+        throw new TypeError('comment page state must be an object or null');
+      }
+      const cursor = state?.cursor ?? null;
+      if (cursor !== null && (typeof cursor !== 'string' || !cursor.trim())) {
+        throw new TypeError('comment page cursor must be null or a non-empty string');
+      }
+      const rawIds = Array.isArray(state?.processedCommentIds) ? state.processedCommentIds : [];
+      if (rawIds.some(value => typeof value !== 'string' || !value.trim())) {
+        throw new TypeError('processed comment IDs must be non-empty strings');
+      }
+      const timestamp = now();
+      const value = {
+        cursor: cursor === null ? null : cursor.trim(),
+        processedCommentIds: [...new Set(rawIds.map(value => value.trim()))].slice(-500),
+        updatedAt: timestamp
+      };
+      const existing = await get('notification_comment_page_cursor', id);
+      if (existing) await replace('notification_comment_page_cursor', id, value, { state: 'active', updatedAt: timestamp });
+      else await insert('notification_comment_page_cursor', id, value, { state: 'active', createdAt: timestamp, updatedAt: timestamp });
+      return clone(value);
+    },
     async linkNotificationReplyJob(notificationId, replyJobId) {
       const id = text(notificationId, 'notificationId');
       const reply = text(replyJobId, 'replyJobId');
