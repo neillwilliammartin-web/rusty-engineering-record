@@ -1,1 +1,2 @@
 Release authorization marker for the reviewed 2026-12-11 Rusty notification-starvation fix. The guarded workflow must pass the full offline suite and both Worker dry-runs before deploying production.
+Inbox-per-wake production correction reviewed: every scheduled wake now records one inbox check, including when an original post is due. Same-wake continuation steps reuse the saved result.
