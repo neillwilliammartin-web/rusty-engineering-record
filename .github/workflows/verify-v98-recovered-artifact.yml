@@ -35,6 +35,9 @@ jobs:
           expected_sha="2faf0c6e9d9b1a36aee6ff3d5c37efc085ca4f474e0b9e70a8890e1c7d6c07f9"
           expected_bytes="848320"
           actual_bytes="$(wc -c < "$bundle" | tr -d ' ')"
+          actual_sha="$(sha256sum "$bundle" | awk '{print $1}')"
+          echo "Recovered file size: $actual_bytes bytes"
+          echo "Recovered file SHA-256: $actual_sha"
           test "$actual_bytes" = "$expected_bytes"
           printf '%s  %s\n' "$expected_sha" "$bundle" | sha256sum --check -
 
