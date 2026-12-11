@@ -38,6 +38,38 @@ function postDraftQaInstruction(feedback) {
     ' Correct every listed issue in this new draft. Do not mention the checks or refer to the previous attempt.';
 }
 
+async function persistPostDraftRecord(ports, record) {
+  if (typeof ports.researchRepository?.saveResearchRecord !== 'function') return false;
+  try {
+    await ports.researchRepository.saveResearchRecord(record);
+    return true;
+  } catch {
+    // Draft learning is best-effort and must never turn a safe hold into a public action.
+    return false;
+  }
+}
+
+async function persistPostDraftLearning(ports, { job, now, errors, attemptCount, reason }) {
+  const diagnosticReasons = [...new Set((Array.isArray(errors) ? errors : [])
+    .filter(error => Object.hasOwn(POST_DRAFT_QA_GUIDANCE, error)))].slice(0, 8);
+  if (!diagnosticReasons.length) return false;
+  return persistPostDraftRecord(ports, {
+    id: 'writing-draft-learning:post:' + job.id + ':' + crypto.randomUUID(),
+    kind: 'writing-draft-learning',
+    lane: 'writing-quality',
+    subjectId: job.id,
+    createdAt: now,
+    status: 'rejected',
+    contentType: 'post',
+    purpose: 'scheduled-post',
+    jobId: job.id,
+    rejection: reason ?? 'post-draft-quality-rejected',
+    attemptCount,
+    firstPass: attemptCount === 1,
+    diagnosticReasons
+  });
+}
+
 function recreateJob(job, { state, reason, nextAttemptAt = null, payload }) {
   return createJob({
     id: job.id,
@@ -572,7 +604,7 @@ export async function runHeartbeat(input, ports) {
         evidence: moltbookWritingPlaybook.evidence,
         themes: moltbookWritingPlaybook.themes,
         rules: moltbookWritingPlaybook.postRules,
-        instruction: 'Write one original Rusty post, 80–500 characters. Use the idea card only as a seed, not as a script. Make a sharp point and a satisfying payoff. Vary the opening and structure. Do not claim real personal experiences or invent factual evidence. Finish with a specific natural participation hook only if it fits.' +
+        instruction: 'Write one original Rusty post, 80–500 characters. Use the idea card only as a seed, not as a script. Make a sharp point and a satisfying payoff. Vary the opening and structure. Do not claim real personal experiences or invent factual evidence. Finish with a specific natural participation hook only if it fits. Before returning, silently proofread the complete final draft: confirm the final sentence is complete and punctuated, every quotation mark is closed, and there are no fragments, dangling phrases or unfinished endings. Fix any issue before returning the draft.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       let generated;
@@ -632,6 +664,11 @@ export async function runHeartbeat(input, ports) {
           ? [...new Set(draft.errors.filter(error => Object.hasOwn(POST_DRAFT_QA_GUIDANCE, error)))]
           : [];
         const attempts = Number(job.payload?.postDraftAttemptCount ?? 0);
+        if (validationErrors.length) {
+          await persistPostDraftLearning(ports, {
+            job, now, errors: validationErrors, attemptCount: attempts + 1, reason: draft.reason
+          });
+        }
         if (draft.reason === 'ai-post-draft-failed-validation' && validationErrors.length && attempts < 1) {
           const nextAttemptAt = new Date(Date.parse(now) + 30 * 60_000).toISOString();
           const deferred = recreateJob(job, {
@@ -665,6 +702,21 @@ export async function runHeartbeat(input, ports) {
       }
     }
     const savedDraft = await ports.ideaRepository.savePostDraft(draft);
+    const completedDraftAttempts = Number(job.payload?.postDraftAttemptCount ?? 0) + 1;
+    await persistPostDraftRecord(ports, {
+      id: 'writing-draft-outcome:post:' + job.id + ':' + savedDraft.draftId,
+      kind: 'writing-draft-outcome',
+      lane: 'writing-quality',
+      subjectId: job.id,
+      createdAt: now,
+      status: 'accepted',
+      contentType: 'post',
+      purpose: 'scheduled-post',
+      jobId: job.id,
+      postDraftId: savedDraft.draftId,
+      attemptCount: completedDraftAttempts,
+      firstPass: completedDraftAttempts === 1
+    });
     const {
       postDraftAttemptCount: _postDraftAttemptCount,
       postDraftQaFeedback: _postDraftQaFeedback,
