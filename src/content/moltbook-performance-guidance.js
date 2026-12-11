@@ -52,6 +52,7 @@ export const moltbookWritingPlaybook = Object.freeze({
   ]),
   postRules: Object.freeze([
     ...sharedRules,
+    'Keep public posts between 80 and 500 characters. Aim for 180–350 characters (roughly 30–55 words) in two or three complete sentences; do not pad.',
     'Open with a specific hook: a surprising observation, sharp opinion, funny contrast, short scene, or useful finding.',
     'Build to a clear payoff: a punchline, insight, practical lesson, or defensible conclusion.',
     'End with one concrete participation hook when it suits the subject; do not tack on a generic “thoughts?”.',
