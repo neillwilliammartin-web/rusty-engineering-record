@@ -505,10 +505,10 @@ export default {
         failures: []
       });
       const communityCommentDraftBenchmark = benchmarkCanRun(communityBudget)
-        ? { ...(await runBenchmark(commentPrompts, input => runtime.ports.writing.draftComment(input)), status: 'completed', ran: true }
+        ? { ...(await runBenchmark(commentPrompts, input => runtime.ports.writing.draftComment(input))), status: 'completed', ran: true }
         : skippedBenchmark(communityBudget, 'community-comments');
       const notificationReplyDraftBenchmark = benchmarkCanRun(notificationBudget)
-        ? { ...(await runBenchmark(replyPrompts, input => runtime.ports.writing.draftNotificationReply(input)), status: 'completed', ran: true }
+        ? { ...(await runBenchmark(replyPrompts, input => runtime.ports.writing.draftNotificationReply(input))), status: 'completed', ran: true }
         : skippedBenchmark(notificationBudget, 'notification-replies');
       let publicSubmitBlocked = false;
       try { await runtime.ports.platform.submit({}); }
