@@ -149,7 +149,8 @@ test('failed AI request keeps the reservation charged rather than releasing unce
   const writer = createAccountedAiWritingService({ ai: { async run() { throw Object.assign(new Error('lost response'), { code: 'TIMEOUT' }); } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'comment', subject: 'A thread' });
   assert.equal(result.accepted, false);
-  assert.equal(result.reason, 'ai-request-failed');
+  assert.equal(result.reason, 'ai-provider-timeout');
+  assert.equal(result.responseDiagnostics.failureClass, 'provider-error');
   assert.equal(repo.calls[1][2], repo.calls[0][2]);
 });
 
@@ -330,4 +331,159 @@ test('private recommendations reject fragments and incomplete labels', async () 
   const result = await writer.draft({ kind: 'recommendation', subject: 'A possible Rusty improvement', context: 'A relevant source update.', writingBrief: { version: 'test', rules: ['Include IDEA, WHY IT MAY HELP, EVIDENCE, RISKS, COST and NEXT CHECK.'] } });
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'recommendation-incomplete');
+});
+
+test('AI writer records safe completion metadata without retaining provider output', async () => {
+  const repo = repository();
+  const writer = createAccountedAiWritingService({
+    ai: { async run() {
+      return {
+        response: 'The kettle has more authority in this house than the calendar; at least it knows when everyone needs a proper break.',
+        finish_reason: 'stop',
+        status: 'completed',
+        usage: { neurons: 8, output_tokens: 14 }
+      };
+    } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'post', subject: 'A harmless test topic' });
+  assert.equal(result.accepted, true);
+  assert.deepEqual(result.responseDiagnostics, {
+    responseShape: ['response'],
+    failureClass: 'content-candidate',
+    completionState: 'text-returned',
+    providerCode: null,
+    finishReason: 'stop',
+    incompleteReason: null,
+    status: 'completed',
+    refusal: false,
+    textReturned: true,
+    textCharacters: 'The kettle has more authority in this house than the calendar; at least it knows when everyone needs a proper break.'.length,
+    inputTokens: null,
+    outputTokens: 14
+  });
+  assert.equal(Object.hasOwn(result.responseDiagnostics, 'text'), false);
+});
+
+test('AI writer distinguishes empty or truncated provider responses in safe diagnostics', async () => {
+  const repo = repository();
+  const writer = createAccountedAiWritingService({
+    ai: { async run() {
+      return {
+        output: [],
+        status: 'incomplete',
+        incomplete_details: { reason: 'max_output_tokens' },
+        usage: { neurons: 6, output_tokens: 64 }
+      };
+    } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'post', subject: 'A harmless test topic' });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'ai-response-output-limited');
+  assert.equal(result.responseDiagnostics.completionState, 'incomplete');
+  assert.equal(result.responseDiagnostics.incompleteReason, 'max_output_tokens');
+  assert.equal(result.responseDiagnostics.outputTokens, 64);
+  assert.equal(Object.hasOwn(result.responseDiagnostics, 'text'), false);
+});
+
+
+test('AI response classifier separates refusal, output limit, malformed output and empty output', async () => {
+  const cases = [
+    { name: 'refusal', result: { refusal: 'cannot comply' }, reason: 'ai-response-refused', failureClass: 'refusal' },
+    { name: 'output limit', result: { response: 'This draft stops halfway', finish_reason: 'length' }, reason: 'ai-response-output-limited', failureClass: 'output-limit' },
+    { name: 'malformed', result: { output: [{ type: 'tool_call', id: 'x' }] }, reason: 'ai-response-malformed', failureClass: 'malformed-output' },
+    { name: 'empty', result: { response: '' }, reason: 'ai-response-empty', failureClass: 'empty-output' }
+  ];
+  for (const item of cases) {
+    const repo = repository();
+    const writer = createAccountedAiWritingService({
+      ai: { async run() { return { ...item.result, usage: { neurons: 3, input_tokens: 17, output_tokens: 9 } }; } },
+      repository: repo, clock
+    });
+    const result = await writer.draft({ kind: 'comment', subject: 'A real test thread' });
+    assert.equal(result.accepted, false, item.name);
+    assert.equal(result.reason, item.reason, item.name);
+    assert.equal(result.responseDiagnostics.failureClass, item.failureClass, item.name);
+    assert.equal(result.responseDiagnostics.inputTokens, 17, item.name);
+    assert.equal(result.responseDiagnostics.outputTokens, 9, item.name);
+    assert.equal(Object.hasOwn(result.responseDiagnostics, 'rawResponse'), false, item.name);
+    assert.equal(Object.hasOwn(result.responseDiagnostics, 'text'), false, item.name);
+  }
+});
+
+test('explicit provider error responses are not classified as empty or poor-quality text', async () => {
+  const repo = repository();
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { return { status: 'error', error: { code: 'UPSTREAM_UNAVAILABLE' } }; } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'comment', subject: 'A real test thread' });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'ai-provider-error');
+  assert.equal(result.responseDiagnostics.failureClass, 'provider-error');
+});
+
+test('successful response diagnostics retain provider usage metadata but never raw output', async () => {
+  const repo = repository();
+  const writer = createAccountedAiWritingService({
+    ai: { async run() {
+      return { response: 'A proper Cockney reply, mate.', finish_reason: 'stop',
+        usage: { neurons: 4, prompt_tokens: 12, completion_tokens: 8 } };
+    } }, repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'comment', subject: 'A real test thread' });
+  assert.equal(result.accepted, true);
+  assert.equal(result.responseDiagnostics.failureClass, 'content-candidate');
+  assert.equal(result.responseDiagnostics.finishReason, 'stop');
+  assert.equal(result.responseDiagnostics.inputTokens, 12);
+  assert.equal(result.responseDiagnostics.outputTokens, 8);
+  assert.equal(Object.hasOwn(result.responseDiagnostics, 'rawResponse'), false);
+});
+
+
+test('successful writing examples enter the model prompt only as bounded craft references', async () => {
+  const repo = repository();
+  let prompt = '';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      prompt = input.messages[0].content;
+      return { response: 'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?', usage: { neurons: 3 } };
+    } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({
+    kind: 'post', subject: 'A new idea',
+    writingBrief: {
+      successfulExamples: [
+        { tier: 'gold', text: 'A short Gold example with a sharp reversal.' },
+        { tier: 'silver', text: 'A useful Silver example with a concrete detail.' },
+        { tier: 'gold', text: 'Third bounded example.' },
+        { tier: 'gold', text: 'Fourth must be excluded.' }
+      ]
+    }
+  });
+  assert.equal(result.accepted, true);
+  assert.match(prompt, /A short Gold example/u);
+  assert.match(prompt, /A useful Silver example/u);
+  assert.match(prompt, /Study craft only; never copy wording/u);
+  assert.match(prompt, /Third bounded example/u);
+  assert.doesNotMatch(prompt, /Fourth must be excluded/u);
+});
+
+
+test('unrecognised provider labels are omitted rather than retained as possible credentials', async () => {
+  const repo = repository();
+  const suspicious = 'sk-proj-very-sensitive-provider-token-value';
+  const writer = createAccountedAiWritingService({
+    ai: { async run() {
+      return { status: suspicious, error: { code: suspicious } };
+    } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'comment', subject: 'A real test thread' });
+  assert.equal(result.responseDiagnostics.failureClass, 'provider-error');
+  assert.equal(result.responseDiagnostics.status, null);
+  assert.equal(result.responseDiagnostics.providerCode, null);
+  assert.equal(JSON.stringify(result.responseDiagnostics).includes(suspicious), false);
 });

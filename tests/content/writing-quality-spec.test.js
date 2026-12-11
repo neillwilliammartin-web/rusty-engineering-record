@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  EDITORIAL_SCORE_CATEGORIES, EDITORIAL_SCORE_RULES,
+  WRITING_LESSON_GUIDANCE, buildWritingLessonInstruction,
+  scoreMoltbookEditorialDraft
+} from '../../src/content/writing-quality-spec.js';
+import {
+  inspectMoltbookCommentDraft, inspectMoltbookNotificationReplyDraft,
+  inspectMoltbookWritingQuality
+} from '../../src/content/moltbook-comment-draft.js';
+import { POST_DRAFT_QA_GUIDANCE } from '../../src/application/heartbeat-engine.js';
+
+test('recovered editorial rubric enforces every category minimum and the 4/8 threshold', () => {
+  assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue']);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 4);
+  assert.equal(EDITORIAL_SCORE_RULES.rewriteLimit, 1);
+  const strong = scoreMoltbookEditorialDraft(
+    'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?'
+  );
+  assert.equal(strong.passed, true);
+  assert.equal(strong.tier, 'gold');
+  assert.equal(strong.total >= 7, true);
+  const weak = scoreMoltbookEditorialDraft('This is a thing. It is good.');
+  assert.equal(weak.passed, false);
+  assert.ok(weak.failedCategories.length > 0);
+  const repeated = scoreMoltbookEditorialDraft(
+    'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?',
+    { recentTexts: ['Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?'] }
+  );
+  assert.equal(repeated.scores.originality, 0);
+  assert.equal(repeated.passed, false);
+});
+
+test('all emitted writing QA categories have concrete prompt instructions', () => {
+  const files = [
+    'src/content/moltbook-comment-draft.js',
+    'src/content/post-writer.js'
+  ];
+  const emitted = new Set();
+  for (const path of files) {
+    const source = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+    for (const match of source.matchAll(/(?:reasons|errors)\.push\('([^']+)'\)/gu)) emitted.add(match[1]);
+  }
+  for (const reason of emitted) {
+    assert.equal(typeof WRITING_LESSON_GUIDANCE[reason], 'string', 'missing writing lesson map: ' + reason);
+    assert.ok(WRITING_LESSON_GUIDANCE[reason].length > 15, reason);
+  }
+  assert.deepEqual(Object.keys(POST_DRAFT_QA_GUIDANCE), Object.keys(WRITING_LESSON_GUIDANCE));
+  const instruction = buildWritingLessonInstruction(Object.keys(WRITING_LESSON_GUIDANCE));
+  for (const reason of Object.keys(WRITING_LESSON_GUIDANCE)) {
+    assert.ok(instruction.includes(WRITING_LESSON_GUIDANCE[reason]), reason);
+  }
+});
+
+test('comment and notification reply validators emit only mapped lesson categories', () => {
+  const outputs = [
+    inspectMoltbookCommentDraft('So now you are'),
+    inspectMoltbookNotificationReplyDraft('So now you are'),
+    inspectMoltbookWritingQuality('In today\'s fast-paced world, this is a game changer.')
+  ];
+  for (const output of outputs) {
+    for (const reason of output.reasons) {
+      assert.ok(WRITING_LESSON_GUIDANCE[reason], 'unmapped writing reason: ' + reason);
+    }
+  }
+});
