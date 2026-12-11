@@ -20,6 +20,13 @@ export const EDITORIAL_SCORE_RULES = Object.freeze({
 });
 
 export const WRITING_LESSON_GUIDANCE = Object.freeze({
+  'draft must be an object': 'Rebuild the draft object from trusted application data before asking the model to write.',
+  'card ID is missing': 'Use the approved idea card identity; never fabricate or omit provenance.',
+  'draft ID is missing': 'Create a fresh deterministic draft identifier from the approved slot and text.',
+  'post text must be trimmed text': 'Return only the finished, whitespace-normalised post text.',
+  'post has no approved idea seed': 'Ground the post in the approved idea seed or hold it.',
+  'post content hash does not match its text': 'Recompute the content hash after the final text has been normalised.',
+  'post claim type is not marked as satire or opinion': 'Mark the post as satire or opinion unless a separately supported factual claim is being made.',
   'generic-ai-or-cliche-language': 'Replace generic or clichéd wording with a fresh, specific observation.',
   'possible-secret-or-credential': 'Remove the suspected secret entirely; never quote, preserve or paraphrase it.',
   'repeated-opening': 'Choose a different opening from recent approved material.',
