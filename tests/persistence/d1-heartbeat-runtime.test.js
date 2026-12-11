@@ -65,7 +65,7 @@ test('scheduled heartbeat slots select the correct alternating research profile 
       }
     });
     const result = await runtime.runScheduledStep({ runId: `profile-${expectedProfile}`, scheduledTime: Date.parse(slot) });
-    assert.equal(result.ran, true);
+    assert.equal(result.ran, true, JSON.stringify(result));
     assert.equal(result.result.heartbeatReport.status, 'completed');
     assert.deepEqual(profiles, [{ now: new Date(Date.parse(slot) + 10_000).toISOString(), workProfile: expectedProfile }]);
     const report = await runtime.getHeartbeatReport(result.logicalHeartbeatId);
