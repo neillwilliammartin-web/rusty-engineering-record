@@ -928,3 +928,39 @@ The passing offline suite includes two different kinds of replay evidence, neith
 - **CPU milliseconds were not returned by the Worker handler or the GitHub job logs.** The 5,703 ms value is wall time, not CPU time. The previously measured 104 ms CPU result remains the release blocker; no CPU reduction or compliance is claimed. Obtaining the matching Cloudflare per-invocation CPU-ms field still requires the previously declined protected observability access path; do not retry it without renewed owner approval.
 - This run exercised the scheduled-handler workload with the isolated test adapters and no external network. It is not a production/Cron event and does not replace representative natural Cron sampling.
 - Live Rusty, production D1/KV, production schedule, secrets and Moltbook activity remain untouched. PR #1 remains draft and unmerged.
+
+
+## Vercel snapshot incident and Vercel-independent recovery path — 2026-12-11
+
+### What failed
+
+- The Vercel Hobby team hit its Sandbox Snapshot Storage quota. The v98 build sandbox stopped after its execution window; attempting to restore it returned HTTP 402 for snapshot storage. The stopped session's filesystem read endpoint now returns HTTP 410 (`sandbox_stopped`). No billing change or paid upgrade was made.
+- The source snapshot chain was left intact. No candidate or parent snapshot was deleted, because removing a parent before a verified recovery could destroy the only remaining recovery path.
+- The normal Rusty release process must not depend on Vercel sandboxes or persistent Vercel snapshots.
+
+### v98 artefact recovered from Cloudflare
+
+- The v98 candidate is independently present on the isolated Cloudflare Worker `rusty-isolated-test-worker-20261209`.
+- Cloudflare version: `852fbe4e-0f3b-491b-951e-216754e737d4`, version number 193; deployment `02861b23-7af3-408e-bab4-1e02b85ac654`, assigned 100% of the isolated Worker.
+- The version settings carry the exact source commit annotation `ee2262315d860d401932d92d9d2ab43258eaf85c` and build tag `ci-v98-fix-20261211`.
+- Read-only retrieval of the deployed module returned 848,320 bytes. Its SHA-256 is `2faf0c6e9d9b1a36aee6ff3d5c37efc085ca4f474e0b9e70a8890e1c7d6c07f9`, matching the recorded v98 candidate bundle hash exactly.
+- The deployed version's bindings are isolated D1 `beef045c-1d5a-416d-b76b-0468a1065167`, test KV `568b184b34f742d685f726cae6a36a1f), zero-UUID test identity, `RUSTY_PUBLIC_ACTIONS_ENABLED=false`, and `RUSTY_ISOLATED_NO_NETWORK=true`. No live Moltbook writes were possible through this candidate.
+- This recovers the exact compiled Worker artefact and proves its identity. It does **not** recover the original source tree or test files from the stopped Vercel session, and it is not a production deployment.
+
+### Replacement release path: GitHub Actions + Cloudflare
+
+- GitHub is the durable source and review record. GitHub Actions provides disposable hosted runners; Cloudflare Workers and D1 remain the runtime and state platform. No sandbox snapshot is required.
+- On exact commit `14ff992a60f6afe48970c9d4f3f3afc8f4a88eae`, source CI run [48859091493](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48859091493) passed: all 829 offline tests, production dry-run and isolated dry-run.
+- On that same commit, isolated validation run [48859080987](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48859080987) passed every step: full tests, isolated dry-run, isolated D1 migrations/index check, isolated-only deployment, configuration isolation guard, scheduled-handler self-test, writing/runtime self-test, outbound-network guard and D1 replay. The workflow deploy target is only `rusty-isolated-test-worker-20261209`.
+- A later branch head `fbd520b0f9006d99c80376863d6aaebda9a2daa3` has failing inbox pagination and 24-hour notification-reply regression tests (runs [48859996195](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48859996195) and [48859996059](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48859996059)). This is a source/test failure, not a Vercel issue. Do not deploy that head until fixed and all checks pass.
+- The replacement path is therefore proven operational on a passing commit, but every candidate still has to pass its own exact-head CI and isolated checks. Production promotion remains a separate release gate requiring explicit owner approval and exact version/configuration read-back.
+
+### Permanent operating rules
+
+1. No Vercel sandbox or snapshot is required for source changes, tests, builds or isolated deployment.
+2. Candidate changes are committed to GitHub first. The GitHub Actions workflow runs the full suite and builds on an ephemeral hosted runner, then deploys only the isolated Cloudflare Worker and verifies its isolation.
+3. Keep exact commit SHA, workflow run IDs, Worker version ID, deployed bundle hash, test results and binding read-back in the release record. Retain the exact build artefact in GitHub Actions artefacts or Cloudflare version history rather than keeping a mutable development VM alive.
+4. Production deploy is a distinct, explicitly approved operation; tests and candidate deployment must never target the production Worker, D1, secrets, schedules or Moltbook public actions.
+5. If Vercel is ever used for a one-off diagnostic again, create it as non-persistent. Any genuinely persistent sandbox must set snapshot retention to one snapshot with eviction deletion enabled. Vercel is no longer an operational dependency.
+
+**Current release position:** v98's exact isolated compiled artefact is recovered and hash-verified; its original Vercel source workspace is not. The permanent GitHub Actions replacement is available and has successful end-to-end evidence. The latest later branch head still has failing tests and remains blocked. Production remains unchanged.
