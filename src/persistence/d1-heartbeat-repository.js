@@ -461,6 +461,19 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       }
       return clone(value);
     },
+    async getNotificationPageCursor() {
+      const value = await get('notification_page_cursor', 'singleton');
+      return typeof value?.cursor === 'string' && value.cursor.trim() ? value.cursor : null;
+    },
+    async setNotificationPageCursor(cursor) {
+      if (cursor !== null && (typeof cursor !== 'string' || !cursor.trim())) throw new TypeError('page cursor must be null or a non-empty string');
+      const timestamp = now();
+      const value = { cursor, updatedAt: timestamp };
+      const existing = await get('notification_page_cursor', 'singleton');
+      if (existing) await replace('notification_page_cursor', 'singleton', value, { state: 'active', updatedAt: timestamp });
+      else await insert('notification_page_cursor', 'singleton', value, { state: 'active', createdAt: timestamp, updatedAt: timestamp });
+      return clone(value);
+    },
     async linkNotificationReplyJob(notificationId, replyJobId) {
       const id = text(notificationId, 'notificationId');
       const reply = text(replyJobId, 'replyJobId');

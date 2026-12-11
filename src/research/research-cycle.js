@@ -281,9 +281,10 @@ async function recordOneCarefulVote({ now, discussions, settings, sources, repos
   }
 }
 
-export async function runAutonomousResearchCycle({ now, settings, sources, repository, writing = null, ownAgentName = null }) {
+export async function runAutonomousResearchCycle({ now, settings, sources, repository, writing = null, ownAgentName = null, workProfile = 'all' }) {
   const observedAt = asIso(now);
   if (!settings || !sources || !repository) throw new TypeError('settings, sources and repository are required');
+  if (!['a', 'b', 'all'].includes(workProfile)) throw new TypeError('workProfile must be a, b or all');
   for (const method of ['saveResearchRecord', 'listResearchRecords', 'setSchedule', 'getSchedule']) {
     if (typeof repository[method] !== 'function') throw new TypeError(`research repository missing ${method}`);
   }
@@ -313,7 +314,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   };
   let aiBudgetUnavailable = false;
 
-  if (sources.listAgents && await due('agents')) {
+  if (workProfile !== 'b' && sources.listAgents && await due('agents')) {
     try {
       const agents = await sources.listAgents({ limit: settings.agentScanLimit ?? 50 });
       const followed = await repository.listResearchRecords({ kind: 'followed-agent', limit: 2000 });
@@ -348,7 +349,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   // Revisit discussions Rusty has already joined. These checks are read-only:
   // they preserve the thread's progress and flag new activity for the reply
   // planner without ever posting from a summary or stale snapshot.
-  if (typeof sources.getDiscussionThread === 'function') {
+  if (workProfile !== 'a' && typeof sources.getDiscussionThread === 'function') {
     try {
       const conversations = await repository.listResearchRecords({ kind: 'joined-conversation', limit: 2000 });
       for (const conversation of conversations) {
@@ -631,7 +632,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     } catch (error) { summary.warnings.push(`conversation-list:${error.message}`); }
   }
 
-  if (await due('follow-planning')) {
+  if (workProfile !== 'b' && await due('follow-planning')) {
     try {
       await planDiscoveredFollowJobs({ now: observedAt, settings: { ...settings, ownAgentName }, sources, repository, summary });
       await schedule('follow-planning', settings.followPlanningIntervalMs ?? 21600000);
@@ -796,7 +797,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       }
       summary.discussionsFound = ranked.length;
       try {
-        await recordOneCarefulVote({
+        if (workProfile !== 'b') await recordOneCarefulVote({
           now: observedAt,
           discussions: ranked,
           settings,
@@ -808,15 +809,20 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       } catch (error) {
         summary.warnings.push('vote-review:' + (error?.code ?? error?.name ?? 'Error'));
       }
-      await schedule('discussions', settings.discussionScanIntervalMs ?? 1800000);
+      await schedule('discussions', settings.discussionScanIntervalMs ?? 900000);
     } catch (error) { summary.warnings.push(`discussion-discovery:${error.message}`); }
   }
 
-  if (sources.readFeed && Array.isArray(settings.feeds) && await due('feeds')) {
+  const profileFeeds = !Array.isArray(settings.feeds) ? []
+    : workProfile === 'a' ? settings.feeds.filter(feed => feed.lane === 'rusty_self')
+      : workProfile === 'b' ? settings.feeds.filter(feed => feed.lane !== 'rusty_self')
+        : settings.feeds;
+  const feedScheduleKey = workProfile === 'all' ? 'feeds' : `feeds:${workProfile}`;
+  if (sources.readFeed && profileFeeds.length && await due(feedScheduleKey)) {
     try {
       const previous = await repository.listResearchRecords({ kind: 'rss-item', limit: 2000 });
       const seen = previous.map(x => x.sourceItemId);
-      for (const feed of settings.feeds.slice(0, 30)) {
+      for (const feed of profileFeeds.slice(0, 30)) {
         try {
           const raw = await sources.readFeed({ id: feed.id, url: feed.url, lane: feed.lane });
           const parsedItems = normaliseFeedItems(raw, { feedId: feed.id, seenItemIds: seen, maxItems: 50 });
@@ -880,13 +886,13 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           } catch { /* diagnostic writes must never stop the other feeds */ }
         }
       }
-      await schedule('feeds', settings.feedScanIntervalMs ?? 3600000);
+      await schedule(feedScheduleKey, settings.feedScanIntervalMs ?? 3600000);
     } catch (error) { summary.warnings.push(`feed-discovery:${error.message}`); }
   }
   // Recommendations are deliberately a low-priority research task. They run
   // only after the heartbeat's public work and only when the research cycle is
   // already allowed to run. Two small AI reviews per UTC day are the hard cap.
-  if (writing && typeof writing.draftRecommendation === 'function' && await due('recommendations')) {
+  if (workProfile !== 'a' && writing && typeof writing.draftRecommendation === 'function' && await due('recommendations')) {
     try {
       const [rssItems, discussionItems, observations, rustyPrior, ownerPrior] = await Promise.all([
         repository.listResearchRecords({ kind: 'rss-item', limit: 500 }),
@@ -1025,5 +1031,5 @@ export async function recordVerifiedLearning({ repository, postId, metrics, obse
 
 export function createResearchHeartbeatPort({ settings, sources, repository }) {
   if (!settings || !sources || !repository) throw new TypeError('settings, sources and repository are required');
-  return Object.freeze({ runCycle: ({ now }) => runAutonomousResearchCycle({ now, settings, sources, repository }) });
+  return Object.freeze({ runCycle: ({ now, workProfile = 'all' }) => runAutonomousResearchCycle({ now, workProfile, settings, sources, repository }) });
 }

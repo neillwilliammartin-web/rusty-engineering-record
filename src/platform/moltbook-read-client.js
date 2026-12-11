@@ -190,8 +190,8 @@ export function createMoltbookReadClient({
     getHome() {
       return get('/home');
     },
-    getNotifications() {
-      return get('/notifications');
+    getNotifications({ limit = 50, cursor } = {}) {
+      return get('/notifications', { limit: boundedInteger(limit, 50, 1, 100, 'limit'), cursor });
     },
     getAgentProfile(name) {
       return get('/agents/profile', { name: requiredText(name, 'agent name', 80) });

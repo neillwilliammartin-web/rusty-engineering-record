@@ -24,6 +24,7 @@ async function persist(repository, previous, next) {
 }
 
 const MAX_LOGICAL_HEARTBEAT_AGE_MS = 60 * 60_000;
+const MAX_SCHEDULED_WAKE_LAG_MS = 5 * 60_000;
 
 async function closeAgedLogicalHeartbeat(repository, previous, heartbeat, now, reason, ageMs = null) {
   const note = reason === 'logical-heartbeat-start-time-unknown'
@@ -112,7 +113,7 @@ async function recordObservationDeadline(repository, heartbeat, deadline, now) {
 }
 
 export async function runScheduledHeartbeatStep({
-  repository, runStep, at, runId = null, observationEvidence = null
+  repository, runStep, at, wakeAt = at, runId = null, observationEvidence = null
 }) {
   if (!repository || typeof repository.getOperationModeState !== 'function' ||
       typeof repository.saveOperationModeState !== 'function') {
@@ -120,6 +121,9 @@ export async function runScheduledHeartbeatStep({
   }
   if (typeof runStep !== 'function') throw new TypeError('one-step heartbeat runner is required');
   const now = iso(at, 'current time');
+  const wakeSlot = iso(wakeAt, 'scheduled wake time');
+  const wakeMinute = new Date(wakeSlot).getUTCMinutes();
+  const workProfile = wakeMinute === 15 ? 'a' : wakeMinute === 45 ? 'b' : 'all';
   let original = await repository.getOperationModeState();
   let active = original.activeLogicalHeartbeat ?? null;
   let logicalHeartbeatClosed = false;
@@ -149,7 +153,14 @@ export async function runScheduledHeartbeatStep({
       logicalHeartbeatClosed = true;
     }
   }
-  const decision = decideWorkerSchedule(original, now, {
+  // Cloudflare's scheduledTime is the authoritative slot even when the
+  // Worker starts a little late. Honour it for normal mode within a short
+  // delivery window; never replay a stale wake several minutes later.
+  const wakeLagMs = Date.parse(now) - Date.parse(wakeSlot);
+  const decisionAt = original.mode === 'normal' &&
+    wakeLagMs >= 0 && wakeLagMs <= MAX_SCHEDULED_WAKE_LAG_MS
+    ? wakeSlot : now;
+  const decision = decideWorkerSchedule(original, decisionAt, {
     logicalHeartbeatActive: active !== null
   });
   const observationClosed = active?.mode === 'observation' &&
@@ -189,7 +200,7 @@ export async function runScheduledHeartbeatStep({
     const latest = await repository.getOperationModeState();
     const activeNow = latest.activeLogicalHeartbeat ?? null;
     if (activeNow) {
-      const refreshed = decideWorkerSchedule(latest, now, { logicalHeartbeatActive: true });
+      const refreshed = decideWorkerSchedule(latest, decisionAt, { logicalHeartbeatActive: true });
       if (refreshed.state !== latest) {
         try {
           await persist(repository, latest, refreshed.state);
@@ -231,6 +242,9 @@ export async function runScheduledHeartbeatStep({
       scheduledSlot: heartbeat.scheduledSlot,
       operationMode: heartbeat.mode,
       isContinuation: decision.action === 'continue-logical-heartbeat',
+      wakeSlot,
+      workProfile,
+      researchProfilesCompleted: heartbeat.completedResearchProfiles ?? [],
       notificationSyncSummary: heartbeat.notificationSyncSummary ?? null,
       profileCheckSummary: heartbeat.profileCheckSummary ?? null
     });
@@ -251,10 +265,8 @@ export async function runScheduledHeartbeatStep({
   const status = result?.heartbeatReport?.status ?? 'in-progress';
   const stepStatus = result?.heartbeatStatus ?? result?.status;
   let latest = await repository.getOperationModeState();
-  // Remember whether the inbox read worked for this logical heartbeat. A
-  // heartbeat can span several Cron triggers and Worker restarts; without this
-  // saved result, its later steps mistake a missing in-memory result for an
-  // inbox failure and strand the notification replies already saved in D1.
+  // Persist the inbox result and its scheduled wake key. Repeated steps in one
+  // Cron delivery reuse it, while a later :15/:45 wake must check the inbox again.
   if (latest.activeLogicalHeartbeat?.id === heartbeat.id &&
       result?.profileCheck && typeof result.profileCheck.available === 'boolean') {
     latest = {
@@ -266,6 +278,35 @@ export async function runScheduledHeartbeatStep({
     };
   }
   if (latest.activeLogicalHeartbeat?.id === heartbeat.id &&
+      ['a', 'b'].includes(result?.researchProfileAttempted)) {
+    const profile = result.researchProfileAttempted;
+    const profileStatus = result.researchProfileStatus ??
+      (result.researchProfileCompleted === profile ? 'completed' : 'failed');
+    const previousRuns = latest.activeLogicalHeartbeat.researchProfileRuns ?? [];
+    const runKey = profile + ':' + wakeSlot;
+    const run = {
+      profile, wakeSlot, completedAt, status: profileStatus,
+      completed: result.researchProfileCompleted === profile,
+      summary: {
+        agentsFound: Number(result.research?.agentsFound ?? 0),
+        discussionsFound: Number(result.research?.discussionsFound ?? 0),
+        initialThreadsChecked: Number(result.research?.initialThreadsChecked ?? 0),
+        initialCommentsQueued: Number(result.research?.initialCommentsQueued ?? 0),
+        initialCommentsSkipped: Number(result.research?.initialCommentsSkipped ?? 0),
+        feedItemsFound: Number(result.research?.feedItemsFound ?? 0),
+        feedScans: Number(result.research?.feedScans?.length ?? 0),
+        warnings: Number(result.research?.warnings?.length ?? 0)
+      }
+    };
+    const researchProfileRuns = [...previousRuns.filter(item => profile + ':' + item.wakeSlot !== runKey), run].slice(-8);
+    const completedResearchProfiles = result.researchProfileCompleted === profile
+      ? [...new Set([...(latest.activeLogicalHeartbeat.completedResearchProfiles ?? []), profile])]
+      : [...(latest.activeLogicalHeartbeat.completedResearchProfiles ?? [])];
+    latest = { ...latest, activeLogicalHeartbeat: {
+      ...latest.activeLogicalHeartbeat, completedResearchProfiles, researchProfileRuns
+    } };
+  }
+  if (latest.activeLogicalHeartbeat?.id === heartbeat.id &&
       typeof result?.notificationSync?.available === 'boolean') {
     latest = {
       ...latest,
@@ -274,7 +315,8 @@ export async function runScheduledHeartbeatStep({
         notificationSyncSummary: {
           available: result.notificationSync.available,
           checkedAt: completedAt,
-          reason: result.notificationSync.reason ?? null
+          reason: result.notificationSync.reason ?? null,
+          wakeSlot: result.notificationSync.wakeSlot ?? wakeSlot
         }
       }
     };
@@ -287,7 +329,7 @@ export async function runScheduledHeartbeatStep({
       ...latest,
       activeLogicalHeartbeat: null,
       lastLogicalHeartbeat: {
-        ...heartbeat,
+        ...(latest.activeLogicalHeartbeat?.id === heartbeat.id ? latest.activeLogicalHeartbeat : heartbeat),
         status: 'completed-with-holds',
         finishedAt: completedAt,
         reason: result?.reason ?? result?.heartbeatReport?.problems?.[0] ?? stepStatus
@@ -303,7 +345,7 @@ export async function runScheduledHeartbeatStep({
       ...latest,
       activeLogicalHeartbeat: null,
       lastLogicalHeartbeat: {
-        ...heartbeat,
+        ...(latest.activeLogicalHeartbeat?.id === heartbeat.id ? latest.activeLogicalHeartbeat : heartbeat),
         status: 'completed-with-holds',
         finishedAt: completedAt,
         reason: 'three-comment-per-heartbeat-limit-reached'
@@ -314,7 +356,7 @@ export async function runScheduledHeartbeatStep({
       ...latest,
       activeLogicalHeartbeat: null,
       lastLogicalHeartbeat: {
-        ...heartbeat, status, finishedAt: completedAt,
+        ...(latest.activeLogicalHeartbeat?.id === heartbeat.id ? latest.activeLogicalHeartbeat : heartbeat), status, finishedAt: completedAt,
         reason: 'daily allowance exhausted'
       }
     };
@@ -323,7 +365,10 @@ export async function runScheduledHeartbeatStep({
     finalState = {
       ...latest,
       activeLogicalHeartbeat: null,
-      lastLogicalHeartbeat: { ...heartbeat, status, finishedAt: completedAt, reason: null }
+      lastLogicalHeartbeat: {
+        ...(latest.activeLogicalHeartbeat?.id === heartbeat.id ? latest.activeLogicalHeartbeat : heartbeat),
+        status, finishedAt: completedAt, reason: null
+      }
     };
     if (heartbeat.mode === 'observation' && finalState.mode === 'observation') {
       finalState = completeObservationHeartbeat(finalState, completedAt);
@@ -367,6 +412,23 @@ export async function runScheduledHeartbeatStep({
   }
 
   const savedState = await persist(repository, latest, finalState);
+  if (['a', 'b'].includes(result?.researchProfileAttempted) && typeof repository.recordHeartbeatEvent === 'function') {
+    const profile = result.researchProfileAttempted;
+    const completed = result.researchProfileCompleted === profile;
+    try {
+      await repository.recordHeartbeatEvent({
+        id: heartbeat.id + ':research-profile:' + profile + ':' + wakeSlot,
+        heartbeatId: heartbeat.id, at: completedAt,
+        type: completed ? 'research-profile-completed' : 'research-profile-failed',
+        description: 'Research Profile ' + profile.toUpperCase() + (completed ? ' completed' : ' did not complete') + ' for scheduled wake ' + wakeSlot + '.',
+        details: {
+          workerRunId, wakeSlot, profile,
+          status: result.researchProfileStatus ?? (completed ? 'completed' : 'failed'), completed,
+          summary: savedState.lastLogicalHeartbeat?.researchProfileRuns?.find(item => item.profile === profile && item.wakeSlot === wakeSlot)?.summary ?? null
+        }
+      });
+    } catch { /* Research telemetry must not stop the scheduled timetable. */ }
+  }
   return {
     action: decision.action,
     ran: true,

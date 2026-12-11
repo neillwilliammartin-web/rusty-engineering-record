@@ -489,3 +489,38 @@ test('unrecognised provider labels are omitted rather than retained as possible 
   assert.equal(result.responseDiagnostics.providerCode, null);
   assert.equal(JSON.stringify(result.responseDiagnostics).includes(suspicious), false);
 });
+
+
+test('comment QA gets exactly one accounted repair attempt before it is rejected', async () => {
+  const repo = repository();
+  const outputs = [
+    { response: 'That sounds useful. I would try it.', usage: { neurons: 8 } },
+    { response: 'That sounds useful, mate; I would give it a proper go.', usage: { neurons: 9 } }
+  ];
+  let calls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { calls += 1; return outputs.shift(); } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A specific point to answer' });
+  assert.equal(calls, 2);
+  assert.equal(result.accepted, true);
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.firstAttemptFailure, 'comment-incomplete-or-unpunctuated');
+  assert.match(result.text, /proper go/u);
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+});
+
+test('comment QA never performs more than one repair attempt', async () => {
+  const repo = repository();
+  let calls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { calls += 1; return { response: 'That sounds useful. I would try it.', usage: { neurons: 8 } }; } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'comment', subject: 'A real discussion' });
+  assert.equal(calls, 2);
+  assert.equal(result.accepted, false);
+  assert.equal(result.repairAttempts, 1);
+});

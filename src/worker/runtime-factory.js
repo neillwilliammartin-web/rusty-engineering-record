@@ -303,7 +303,8 @@ export function createRustyWorkerRuntime(env, {
     return drafted;
   };
   runtime.ports.research = {
-    runCycle: ({ now }) => runAutonomousResearchCycle({
+    runCycle: ({ now, workProfile = 'all' }) => runAutonomousResearchCycle({
+      workProfile,
       now,
       settings: researchSettings,
       sources: researchSources,
@@ -382,9 +383,10 @@ export function createRustyWorkerRuntime(env, {
     agentId,
     draftReply: createMoltbookCommentDraftAdapter(notificationWriter),
     clock,
-    // Keep one post's inbox slice per heartbeat so a large inbox cannot
-    // consume the entire Free-plan Cron CPU allowance in one invocation.
-    maxPosts: 1
+    // Process a small rotating batch. The persistent cursor carries the rest
+    // of a large inbox into later scheduled wakes without repeating replies.
+    maxPosts: 5,
+    maxCommentsPerPost: 50
   });
 
   const writing = aiWriting ? Object.freeze({

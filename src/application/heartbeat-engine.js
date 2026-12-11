@@ -159,7 +159,34 @@ async function parkDailyLimitedPosts(input, ports, now, nowMs) {
   }
 }
 
+async function runResearchCycleOnce(input, ports, now) {
+  if (input.researchCycleRan === true || input.researchCycleAllowed !== true ||
+      typeof ports.research?.runCycle !== 'function') return;
+  const slotMinute = Number.isFinite(Date.parse(input.scheduledSlot ?? ''))
+    ? new Date(input.scheduledSlot).getUTCMinutes() : null;
+  const workProfile = ['a', 'b', 'all'].includes(input.workProfile)
+    ? input.workProfile : slotMinute === 15 ? 'a' : slotMinute === 45 ? 'b' : 'all';
+  const completedProfiles = Array.isArray(input.researchProfilesCompleted)
+    ? input.researchProfilesCompleted : [];
+  if (completedProfiles.includes(workProfile) ||
+      (input.isContinuation === true && workProfile === 'all')) return;
+  input.researchProfileAttempted = workProfile;
+  try {
+    const summary = await ports.research.runCycle({ now, workProfile });
+    if (!summary || typeof summary !== 'object' || Array.isArray(summary)) throw new Error('research-cycle-returned-no-summary');
+    input.researchSummary = summary;
+    input.researchProfileStatus = summary.failed === true ? 'failed' :
+      Array.isArray(summary.warnings) && summary.warnings.length > 0 ? 'completed-with-warnings' : 'completed';
+  } catch (error) {
+    input.researchSummary = { warnings: ['research-cycle:' + (error?.message ?? 'unknown')] };
+    input.researchProfileStatus = 'failed';
+  }
+  input.researchCycleRan = true;
+  if (input.researchProfileStatus !== 'failed') input.researchProfileCompleted = workProfile;
+}
+
 async function finish(input, ports, now, status, details = {}) {
+  await runResearchCycleOnce(input, ports, now);
   const completionStatus = status === 'partial' ? 'partial'
     : status === 'failed' ? 'failed' : 'completed';
   if (typeof ports.storage.completeHeartbeat === 'function') {
@@ -179,7 +206,10 @@ async function finish(input, ports, now, status, details = {}) {
     publicWrites: details.publicWrites ?? 0,
     ordinaryCommentsSent: details.ordinaryCommentsSent ?? 0,
     research: input.researchSummary ?? null,
-    notificationSync: input.notificationSyncSummary ?? null,
+    researchProfileAttempted: input.researchProfileAttempted ?? null,
+    researchProfileCompleted: input.researchProfileCompleted ?? null,
+    researchProfileStatus: input.researchProfileStatus ?? null,
+    notificationSync: input.notificationSyncThisStep ?? null,
     profileCheck: input.profileCheckSummary ?? null,
     pendingNotificationWork: input.pendingNotificationWork ?? [],
     ...details
@@ -216,8 +246,13 @@ export async function runHeartbeat(input, ports) {
     throw new TypeError('heartbeat ports are incomplete');
   }
 
-  const now = timestamp(ports.clock.now());
-  const nowMs = Date.parse(now);
+  let now = timestamp(ports.clock.now());
+  let nowMs = Date.parse(now);
+  const refreshClock = () => {
+    const observed = timestamp(ports.clock.now());
+    if (Date.parse(observed) > nowMs) { now = observed; nowMs = Date.parse(observed); }
+    return now;
+  };
   const lease = typeof ports.storage.acquireHeartbeatLease === 'function'
     ? await ports.storage.acquireHeartbeatLease(input.runId, now, input.leaseMs)
     : acquireHeartbeatLease(input.heartbeatState, input.runId, now, input.leaseMs);
@@ -228,6 +263,7 @@ export async function runHeartbeat(input, ports) {
     input.heartbeatState.activeRun = { runId: input.runId, startedAt: now, leaseExpiresAt: lease.leaseExpiresAt };
     input.heartbeatState.recoveryAlarm = lease.leaseExpiresAt;
   }
+  input.researchCycleAllowed = true;
 
   const canReuseProfileCheck = input.isContinuation === true &&
     input.profileCheckSummary && typeof input.profileCheckSummary.available === 'boolean';
@@ -331,12 +367,14 @@ export async function runHeartbeat(input, ports) {
     }
   }
 
-  const scheduledPostDue = input.jobs.some(candidate =>
-    candidate.kind === 'post' && isPublicJobRunnable(candidate));
-
-  // Read the inbox on every cycle that does not have a legal original post due.
-  // Discussion comments must never keep the notification queue invisible.
-  if (typeof ports.notifications?.sync === 'function' && !scheduledPostDue && input.isContinuation !== true) {
+  // Read the inbox once per scheduled wake, even when an original post is due.
+  // Continuation steps in the same wake reuse the saved result; a later :15/:45
+  // wake performs a fresh scan so held replies cannot hide new notifications.
+  const inboxCheckedThisWake = typeof input.wakeSlot === 'string' &&
+    input.notificationSyncSummary?.wakeSlot === input.wakeSlot;
+  const shouldCheckInbox = typeof input.wakeSlot === 'string'
+    ? !inboxCheckedThisWake : input.isContinuation !== true;
+  if (typeof ports.notifications?.sync === 'function' && shouldCheckInbox) {
     let notificationSync;
     try {
       notificationSync = await ports.notifications.sync({ now });
@@ -351,7 +389,8 @@ export async function runHeartbeat(input, ports) {
         warnings: [`notification-inbox-check-failed:${errorCode}${errorMessage ? `:${errorMessage}` : ''}`]
       };
     }
-    input.notificationSyncSummary = notificationSync;
+    input.notificationSyncSummary = { ...notificationSync, wakeSlot: input.wakeSlot ?? null };
+    input.notificationSyncThisStep = input.notificationSyncSummary;
     if (notificationSync.available === true) {
       input.pendingNotificationWork = Array.isArray(notificationSync.pendingWork)
         ? notificationSync.pendingWork : [];
@@ -392,6 +431,9 @@ export async function runHeartbeat(input, ports) {
     // community comments in the public-action queue.
     return sortWorkByPriority(input.jobs.filter(isRunnableNow))[0] ?? null;
   };
+  // Inbox reads can take long enough for a retry to become due after the
+  // initial timestamp. Re-evaluate eligibility against the live clock.
+  refreshClock();
   let job = selectRunnableJob();
   if (!job) {
     // Pending notification replies are isolated work: an unsafe or held draft
@@ -399,23 +441,22 @@ export async function runHeartbeat(input, ports) {
     // Continue through the independent research lane before reporting the hold.
     // Inbox trouble only holds notification replies. It must never stop the
     // independent post, comment, RSS or discussion-discovery lanes.
-    if (typeof ports.research?.runCycle === 'function' && input.isContinuation !== true) {
-      try {
-        input.researchSummary = await ports.research.runCycle({ now });
-      } catch (error) {
-        input.researchSummary = { warnings: ['research-cycle:' + error.message] };
-      }
-    }
-    // Research can create new discussion/follow/recommendation jobs. Reload
-    // only when its summary confirms that it actually queued work.
+    await runResearchCycleOnce(input, ports, now);
     const researchJobsCreated = (input.researchSummary?.initialCommentsQueued ?? 0) +
       (input.researchSummary?.conversationRepliesQueued ?? 0) +
       (input.researchSummary?.ownerResearchQueued ?? 0);
     if (researchJobsCreated > 0 && typeof ports.storage.listOpenJobs === 'function') {
       const refreshed = await ports.storage.listOpenJobs(500);
       input.jobs.splice(0, input.jobs.length, ...refreshed);
-      job = selectRunnableJob();
     }
+    // A due retry gets one bounded opportunity even if it crossed nextAttemptAt
+    // while this scheduled invocation was reading the inbox or doing research.
+    refreshClock();
+    job = selectRunnableJob();
+  }
+  if (!job && input.pendingNotificationWork?.length) {
+    refreshClock();
+    job = selectRunnableJob();
   }
   if (!job && input.pendingNotificationWork?.length) {
     return finish(input, ports, now, 'safe-work-pending', {
@@ -636,7 +677,10 @@ export async function runHeartbeat(input, ports) {
       try {
         generated = await ports.writing.draftPost({
           purpose: 'scheduled-post',
-          maxOutputTokens: 160,
+          // A single technical output-limit retry gets a larger completion
+          // budget; retrying with the same truncated 160-token ceiling cannot
+          // recover a draft that was cut off at finish_reason=length.
+          maxOutputTokens: Number(job.payload?.postDraftTechnicalRetryCount ?? 0) > 0 ? 320 : 192,
           subject: `${postSlotName}: create an original Moltbook post`,
           context: JSON.stringify(compactCreativeContext),
           sharedCreativeContext: compactCreativeContext,
