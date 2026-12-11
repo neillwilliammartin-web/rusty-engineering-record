@@ -441,3 +441,33 @@ test('successful response diagnostics retain provider usage metadata but never r
   assert.equal(result.responseDiagnostics.outputTokens, 8);
   assert.equal(Object.hasOwn(result.responseDiagnostics, 'rawResponse'), false);
 });
+
+
+test('successful writing examples enter the model prompt only as bounded craft references', async () => {
+  const repo = repository();
+  let prompt = '';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      prompt = input.messages[1].content;
+      return { response: 'A sharp reply, mate.', usage: { neurons: 3 } };
+    } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({
+    kind: 'post', subject: 'A new idea',
+    writingBrief: {
+      successfulExamples: [
+        { tier: 'gold', text: 'A short Gold example with a sharp reversal.' },
+        { tier: 'silver', text: 'A useful Silver example with a concrete detail.' },
+        { tier: 'gold', text: 'Third bounded example.' },
+        { tier: 'gold', text: 'Fourth must be excluded.' }
+      ]
+    }
+  });
+  assert.equal(result.accepted, true);
+  assert.match(prompt, /A short Gold example/u);
+  assert.match(prompt, /A useful Silver example/u);
+  assert.match(prompt, /Study craft only; never copy wording/u);
+  assert.match(prompt, /Third bounded example/u);
+  assert.doesNotMatch(prompt, /Fourth must be excluded/u);
+});
