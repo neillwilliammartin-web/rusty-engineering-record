@@ -126,6 +126,49 @@ test('report recognises research-profile-execution aliases for Profile A and Pro
 });
 
 
+
+test('heartbeat report preserves nested summaries emitted by scheduled Profile A and B runs', () => {
+  const events = [
+    createHeartbeatEvent({
+      id: 'profile-a-nested-summary', heartbeatId: 'hb-nested-profiles',
+      at: '2026-12-11T23:15:10.000Z', type: 'research-profile-completed',
+      description: 'Research Profile A completed.',
+      details: {
+        profile: 'a', status: 'completed', completed: true, workerRunId: 'worker-a',
+        summary: { feedItemsFound: 1, discussionsFound: 2, initialCommentsQueued: 2, warnings: 0 }
+      }
+    }),
+    createHeartbeatEvent({
+      id: 'profile-b-nested-summary', heartbeatId: 'hb-nested-profiles',
+      at: '2026-12-11T23:45:10.000Z', type: 'research-profile-completed',
+      description: 'Research Profile B completed.',
+      details: {
+        profile: 'b', status: 'completed', completed: true, workerRunId: 'worker-b',
+        summary: { feedItemsFound: 0, discussionsFound: 2, initialCommentsQueued: 2, warnings: 1 }
+      }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-nested-profiles',
+    startedAt: '2026-12-11T23:15:00.000Z',
+    updatedAt: '2026-12-11T23:46:00.000Z',
+    status: 'completed-with-holds',
+    events
+  });
+  assert.equal(report.counts.researchProfilesAttempted, 2);
+  assert.equal(report.counts.researchProfilesCompleted, 2);
+  assert.deepEqual(report.proof.researchProfiles, [
+    {
+      profile: 'a', outcome: 'completed', workerRunId: 'worker-a',
+      feedItemsFound: 1, discussionsFound: 2, initialCommentsQueued: 2, warningCount: 0
+    },
+    {
+      profile: 'b', outcome: 'completed', workerRunId: 'worker-b',
+      feedItemsFound: 0, discussionsFound: 2, initialCommentsQueued: 2, warningCount: 1
+    }
+  ]);
+});
+
 test('heartbeat report exposes unread inbox backlog, durable continuation and reply-queue pressure', () => {
   const event = createHeartbeatEvent({
     id: 'notification-inbox-1', heartbeatId: 'hb-inbox-proof',
