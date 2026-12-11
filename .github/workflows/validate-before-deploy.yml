@@ -1,0 +1,39 @@
+name: Rusty pre-deployment validation
+
+on:
+  pull_request:
+    branches:
+      - main
+      - rusty-cpu-preflight-20261210
+  push:
+    branches:
+      - rusty-cpu-preflight-20261210
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rusty-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline-tests-and-isolated-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out candidate
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run complete offline test suite
+        run: npm test
+
+      - name: Validate isolated Worker build without deploying
+        run: npx wrangler deploy --config wrangler.isolated-test.jsonc --dry-run
