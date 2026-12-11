@@ -454,7 +454,7 @@ test('successful writing examples enter the model prompt only as bounded craft r
     repository: repo, clock
   });
   const result = await writer.draft({
-    kind: 'post', subject: 'A new idea',
+    kind: 'comment', subject: 'A new idea',
     writingBrief: {
       successfulExamples: [
         { tier: 'gold', text: 'A short Gold example with a sharp reversal.' },
