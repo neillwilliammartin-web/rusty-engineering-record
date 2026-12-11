@@ -27,6 +27,7 @@ on:
       - rusty-wakeslot-minute-normalization-20261211
       - rusty-inbox-pagination-overlay-20261211
       - rusty-reliability-current-release-20261211
+      - rusty-v92-reliability-fix-candidate-20261211
     paths:
       - "src/**"
       - "tests/**"
