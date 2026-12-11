@@ -248,6 +248,9 @@ export async function runScheduledHeartbeatStep({
       wakeSlot,
       workProfile,
       researchProfilesCompleted: heartbeat.completedResearchProfiles ?? [],
+      researchProfilesAttempted: (heartbeat.researchProfileRuns ?? [])
+        .filter(item => item.wakeSlot === wakeSlot && ['a', 'b'].includes(item.profile))
+        .map(item => item.profile),
       notificationSyncSummary: heartbeat.notificationSyncSummary ?? null,
       profileCheckSummary: heartbeat.profileCheckSummary ?? null
     });
@@ -280,19 +283,36 @@ export async function runScheduledHeartbeatStep({
       }
     };
   }
+  const researchProfileAttempted = result?.researchProfileAttempted ??
+    (['a', 'b'].includes(result?.researchProfileCompleted) ? result.researchProfileCompleted : null);
   if (latest.activeLogicalHeartbeat?.id === heartbeat.id &&
-      ['a', 'b'].includes(result?.researchProfileCompleted)) {
-    const completedResearchProfiles = [...new Set([
-      ...(latest.activeLogicalHeartbeat.completedResearchProfiles ?? []),
-      result.researchProfileCompleted
-    ])];
-    latest = {
-      ...latest,
-      activeLogicalHeartbeat: {
-        ...latest.activeLogicalHeartbeat,
-        completedResearchProfiles
+      ['a', 'b'].includes(researchProfileAttempted)) {
+    const profile = researchProfileAttempted;
+    const profileStatus = result.researchProfileStatus ??
+      (result.researchProfileCompleted === profile ? 'completed' : 'failed');
+    const previousRuns = latest.activeLogicalHeartbeat.researchProfileRuns ?? [];
+    const runKey = profile + ':' + wakeSlot;
+    const run = {
+      profile, wakeSlot, completedAt, status: profileStatus,
+      completed: result.researchProfileCompleted === profile,
+      summary: {
+        agentsFound: Number(result.research?.agentsFound ?? 0),
+        discussionsFound: Number(result.research?.discussionsFound ?? 0),
+        initialThreadsChecked: Number(result.research?.initialThreadsChecked ?? 0),
+        initialCommentsQueued: Number(result.research?.initialCommentsQueued ?? 0),
+        initialCommentsSkipped: Number(result.research?.initialCommentsSkipped ?? 0),
+        feedItemsFound: Number(result.research?.feedItemsFound ?? 0),
+        feedScans: Number(result.research?.feedScans?.length ?? 0),
+        warnings: Number(result.research?.warnings?.length ?? 0)
       }
     };
+    const researchProfileRuns = [...previousRuns.filter(item => profile + ':' + item.wakeSlot !== runKey), run].slice(-8);
+    const completedResearchProfiles = result.researchProfileCompleted === profile
+      ? [...new Set([...(latest.activeLogicalHeartbeat.completedResearchProfiles ?? []), profile])]
+      : [...(latest.activeLogicalHeartbeat.completedResearchProfiles ?? [])];
+    latest = { ...latest, activeLogicalHeartbeat: {
+      ...latest.activeLogicalHeartbeat, completedResearchProfiles, researchProfileRuns
+    } };
   }
   if (latest.activeLogicalHeartbeat?.id === heartbeat.id &&
       typeof result?.notificationSync?.available === 'boolean') {
@@ -316,7 +336,7 @@ export async function runScheduledHeartbeatStep({
       ...latest,
       activeLogicalHeartbeat: null,
       lastLogicalHeartbeat: {
-        ...heartbeat,
+        ...(latest.activeLogicalHeartbeat?.id === heartbeat.id ? latest.activeLogicalHeartbeat : heartbeat),
         status: 'completed-with-holds',
         finishedAt: completedAt,
         reason: result?.reason ?? result?.heartbeatReport?.problems?.[0] ?? stepStatus
@@ -332,7 +352,7 @@ export async function runScheduledHeartbeatStep({
       ...latest,
       activeLogicalHeartbeat: null,
       lastLogicalHeartbeat: {
-        ...heartbeat,
+        ...(latest.activeLogicalHeartbeat?.id === heartbeat.id ? latest.activeLogicalHeartbeat : heartbeat),
         status: 'completed-with-holds',
         finishedAt: completedAt,
         reason: 'three-comment-per-heartbeat-limit-reached'
@@ -343,7 +363,7 @@ export async function runScheduledHeartbeatStep({
       ...latest,
       activeLogicalHeartbeat: null,
       lastLogicalHeartbeat: {
-        ...heartbeat, status, finishedAt: completedAt,
+        ...(latest.activeLogicalHeartbeat?.id === heartbeat.id ? latest.activeLogicalHeartbeat : heartbeat), status, finishedAt: completedAt,
         reason: 'daily allowance exhausted'
       }
     };
@@ -352,7 +372,10 @@ export async function runScheduledHeartbeatStep({
     finalState = {
       ...latest,
       activeLogicalHeartbeat: null,
-      lastLogicalHeartbeat: { ...heartbeat, status, finishedAt: completedAt, reason: null }
+      lastLogicalHeartbeat: {
+        ...(latest.activeLogicalHeartbeat?.id === heartbeat.id ? latest.activeLogicalHeartbeat : heartbeat),
+        status, finishedAt: completedAt, reason: null
+      }
     };
     if (heartbeat.mode === 'observation' && finalState.mode === 'observation') {
       finalState = completeObservationHeartbeat(finalState, completedAt);
@@ -396,6 +419,26 @@ export async function runScheduledHeartbeatStep({
   }
 
   const savedState = await persist(repository, latest, finalState);
+  if (['a', 'b'].includes(researchProfileAttempted) && typeof repository.recordHeartbeatEvent === 'function') {
+    const profile = researchProfileAttempted;
+    const completed = result.researchProfileCompleted === profile;
+    try {
+      await repository.recordHeartbeatEvent({
+        id: heartbeat.id + ':research-profile:' + profile + ':' + wakeSlot,
+        heartbeatId: heartbeat.id, at: completedAt,
+        type: completed ? 'research-profile-completed' : 'research-profile-failed',
+        description: 'Research Profile ' + profile.toUpperCase() + (completed ? ' completed' : ' did not complete') + ' for scheduled wake ' + wakeSlot + '.',
+        details: {
+          workerRunId, wakeSlot, profile,
+          status: result.researchProfileStatus ?? (completed ? 'completed' : 'failed'), completed,
+          summary: (savedState.lastLogicalHeartbeat?.id === heartbeat.id
+            ? savedState.lastLogicalHeartbeat.researchProfileRuns
+            : savedState.activeLogicalHeartbeat?.id === heartbeat.id
+              ? savedState.activeLogicalHeartbeat.researchProfileRuns : [])?.find(item => item.profile === profile && item.wakeSlot === wakeSlot)?.summary ?? null
+        }
+      });
+    } catch { /* Research telemetry must not stop the scheduled timetable. */ }
+  }
   return {
     action: decision.action,
     ran: true,
