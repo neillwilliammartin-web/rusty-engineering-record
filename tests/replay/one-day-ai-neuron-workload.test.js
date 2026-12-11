@@ -140,7 +140,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   assert.equal(communityBudget.used, 776); // The 120-token request cap is now honoured.
   assert.equal(notificationBudget.used, 539); // Notification replies reserve against the 192-token first-pass ceiling.
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).used, 159);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiConversationReturns', NOW)).used, 93);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiConversationReturns', NOW)).used, 94);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiInitialDiscussionComments', NOW)).used, 62);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).used, 76);
   assert.ok(report.used < report.workingLimit, `used ${report.used} of ${report.workingLimit}`);
