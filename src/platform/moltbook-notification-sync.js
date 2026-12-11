@@ -86,6 +86,23 @@ function publicHomeActivity(response) {
   })).filter((row) => row.postId && row.newNotificationCount > 0);
 }
 
+function notificationPage(response) {
+  const responseRoot = object(response);
+  const data = responseRoot?.data;
+  const root = object(data) ?? responseRoot;
+  const items = Array.isArray(data) ? data
+    : Array.isArray(root?.notifications) ? root.notifications
+      : Array.isArray(root?.items) ? root.items
+        : Array.isArray(root?.results) ? root.results : null;
+  const pagination = object(root?.pagination) ?? object(responseRoot?.pagination) ?? {};
+  const nextCursor = root?.next_cursor ?? root?.nextCursor ??
+    pagination.next_cursor ?? pagination.nextCursor ??
+    root?.meta?.next_cursor ?? root?.meta?.nextCursor ?? null;
+  const hasMore = root?.has_more === true || root?.hasMore === true ||
+    pagination.has_more === true || pagination.hasMore === true || Boolean(nextCursor);
+  return { items, nextCursor: typeof nextCursor === 'string' && nextCursor.trim() ? nextCursor : null, hasMore };
+}
+
 function iso(value) {
   const ms = Date.parse(value ?? '');
   return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
@@ -238,7 +255,8 @@ export function createMoltbookNotificationSynchronizer({
   draftReply,
   clock,
   maxPosts = 20,
-  maxCommentsPerPost = 100
+  maxCommentsPerPost = 100,
+  maxDraftsPerSync = 5
 } = {}) {
   if (!readClient || typeof readClient.getNotifications !== 'function' ||
       typeof readClient.getPostComments !== 'function') {
@@ -256,6 +274,9 @@ export function createMoltbookNotificationSynchronizer({
   if (!Number.isInteger(maxCommentsPerPost) || maxCommentsPerPost < 1 || maxCommentsPerPost > 200) {
     throw new TypeError('maxCommentsPerPost must be from 1 to 200');
   }
+  if (!Number.isInteger(maxDraftsPerSync) || maxDraftsPerSync < 1 || maxDraftsPerSync > 20) {
+    throw new TypeError('maxDraftsPerSync must be from 1 to 20');
+  }
 
   return Object.freeze({
     async sync({ now = clock.now() } = {}) {
@@ -272,37 +293,48 @@ export function createMoltbookNotificationSynchronizer({
         }
       }
 
-      let notificationsResponse;
+      const notifications = [];
+      const seenNotificationKeys = new Set();
+      let pageCursor = null;
+      if (typeof repository.getNotificationPageCursor === 'function') {
+        try { pageCursor = await repository.getNotificationPageCursor(); }
+        catch { /* A missing cursor safely restarts at the first page. */ }
+      }
+      const pageCursorAtStart = pageCursor;
+      let nextPageCursor = null;
+      let notificationPagesRead = 0;
+      let notificationPagesRemaining = false;
+      let paginationCursorUnavailable = false;
       try {
-        notificationsResponse = await readClient.getNotifications();
+        // Read one bounded API page per wake. Do not advance its cursor until
+        // every post and every bounded draft opportunity in that page is done.
+        const pageResponse = await readClient.getNotifications({ limit: 50, cursor: pageCursor });
+        const page = notificationPage(pageResponse);
+        if (!Array.isArray(page.items)) return {
+          available: false, reason: 'moltbook-notifications-response-had-no-valid-list',
+          checkedAt, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: []
+        };
+        for (const item of page.items) {
+          const post = item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? '';
+          const comment = item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? '';
+          const id = item?.id ?? item?.notification_id ?? item?.notificationId ?? '';
+          const key = String(id || ((post || comment) ? post + ':' + comment : JSON.stringify(item)));
+          if (seenNotificationKeys.has(key)) continue;
+          seenNotificationKeys.add(key);
+          notifications.push(item);
+        }
+        notificationPagesRead = 1;
+        notificationPagesRemaining = page.hasMore;
+        nextPageCursor = page.nextCursor;
+        if (page.hasMore && (!nextPageCursor || nextPageCursor === pageCursorAtStart)) {
+          paginationCursorUnavailable = true;
+        }
       } catch (error) {
         return {
-          available: false,
-          reason: 'moltbook-notifications-read-failed',
+          available: false, reason: 'moltbook-notifications-read-failed',
           errorCode: error?.code ?? error?.name ?? 'unknown',
           errorMessage: typeof error?.message === 'string' && error.message ? error.message.slice(0, 180) : null,
-          checkedAt,
-          notificationsSeen: 0,
-          replyJobsCreated: 0,
-          pendingWork: []
-        };
-      }
-      const responseRoot = object(notificationsResponse);
-      const data = responseRoot?.data;
-      const root = object(data) ?? responseRoot;
-      const notifications = Array.isArray(data) ? data
-        : Array.isArray(root?.notifications) ? root.notifications
-          : Array.isArray(root?.items) ? root.items
-            : Array.isArray(root?.results) ? root.results
-              : null;
-      if (!Array.isArray(notifications)) {
-        return {
-          available: false,
-          reason: 'moltbook-notifications-response-had-no-valid-list',
-          checkedAt,
-          notificationsSeen: 0,
-          replyJobsCreated: 0,
-          pendingWork: []
+          checkedAt, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: []
         };
       }
 
@@ -310,10 +342,11 @@ export function createMoltbookNotificationSynchronizer({
       // Only the post/comment notification route is supported by this synchronizer.
       const publicNotifications = notifications.filter((item) => !isPrivateMessageNotification(item));
       const privateNotificationsIgnored = notifications.length - publicNotifications.length;
-      const postIds = [...new Set(publicNotifications.map((item) =>
-        item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null
-      ).filter((id) => typeof id === 'string' && id.trim()).map((id) => id.trim()))];
       const homeActivityPostIds = homeActivityRows.map((row) => row.postId);
+      const postIds = [...new Set([
+        ...publicNotifications.map((item) => item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null),
+        ...homeActivityPostIds
+      ].filter((id) => typeof id === 'string' && id.trim()).map((id) => id.trim()))];
       const homePriority = new Set(homeActivityPostIds);
       const orderedPostIds = postIds.slice().sort((a, b) =>
         Number(homePriority.has(b)) - Number(homePriority.has(a))
@@ -332,6 +365,16 @@ export function createMoltbookNotificationSynchronizer({
         available: true,
         checkedAt,
         unreadNotificationCount: publicNotifications.length,
+        notificationPagesRead,
+        notificationPagesRemaining,
+        homeActivityCommentsReported: homeActivityRows.reduce((total, row) => total + row.newNotificationCount, 0),
+        commentsRecoveredFromHomeActivity: 0,
+        draftAttempts: 0,
+        draftLimitReached: false,
+        postsRemainingInPage: false,
+        postScanBlocked: false,
+        postScanIncomplete: false,
+        paginationCursorUnavailable,
         privateNotificationsIgnored,
         homeReadStatus,
         homeActivityPostsSeen: homeActivityRows.length,
@@ -351,26 +394,35 @@ export function createMoltbookNotificationSynchronizer({
       if (homeReadStatus === 'failed') {
         summary.warnings.push('Moltbook /home could not be checked; public notifications will still be processed.');
       }
+      if (notificationPagesRemaining) {
+        summary.warnings.push('More notification pages remain; the current page will be completed before advancing the saved cursor.');
+        summary.pendingWork.push('Additional notification pages remain to be checked.');
+      }
+      if (paginationCursorUnavailable) {
+        summary.warnings.push('The notification API reported another page but did not provide a new cursor; the current page will be retried safely.');
+        summary.pendingWork.push('Notification pagination is waiting for a usable continuation cursor.');
+      }
       if (summary.homeActivityUnmatchedPostIds.length > 0) {
-        summary.pendingWork.push('Moltbook /home reports activity on Rusty posts that is not present in the public notifications list; it was recorded but not turned into a reply without an individual notification.');
+        summary.pendingWork.push('Moltbook /home reports unread activity on Rusty posts absent from the notification list; recent public comments will be checked against the reported unread count.');
       }
 
-      let scanOrder = orderedPostIds;
+      let lastPostId = null;
       if (typeof repository.getNotificationScanCursor === 'function') {
         try {
           const savedCursor = await repository.getNotificationScanCursor();
-          const lastPostId = typeof savedCursor === 'string' ? savedCursor : savedCursor?.postId;
-          const cursorIndex = orderedPostIds.indexOf(lastPostId);
-          if (cursorIndex >= 0 && orderedPostIds.length > 1) {
-            scanOrder = [...orderedPostIds.slice(cursorIndex + 1), ...orderedPostIds.slice(0, cursorIndex + 1)];
-          }
+          lastPostId = typeof savedCursor === 'string' ? savedCursor : savedCursor?.postId ?? null;
         } catch {
           summary.warnings.push('The notification scan cursor could not be read; the normal post order was used.');
         }
       }
-      const postsToCheck = scanOrder
-        .slice(0, maxPosts)
-        .map((id) => ({ post_id: id }));
+      // Work forward through the current API page. The page cursor advances
+      // only after this ordered post list has been fully processed.
+      const cursorIndex = orderedPostIds.indexOf(lastPostId);
+      const scanOrder = cursorIndex >= 0 ? orderedPostIds.slice(cursorIndex + 1) : orderedPostIds;
+      const postsToCheck = scanOrder.slice(0, maxPosts).map((id) => ({ post_id: id }));
+      summary.postsAvailableInPage = orderedPostIds.length;
+      summary.postsSelected = postsToCheck.length;
+      summary.postsRemainingInPage = scanOrder.length > postsToCheck.length;
 
       if (notifications.length > 0 && postsToCheck.length === 0) {
         summary.warnings.push('The notification list contained items without a usable post ID.');
@@ -379,13 +431,10 @@ export function createMoltbookNotificationSynchronizer({
 
       for (const activityRow of postsToCheck) {
         const currentPostId = postId(activityRow);
-        // Advance the round-robin cursor before attempting the read. A single
-        // unavailable post must not pin every later wake to the same item.
+        const previousPostCursor = lastPostId;
         if (typeof repository.setNotificationScanCursor === 'function') {
           try { await repository.setNotificationScanCursor(currentPostId); }
-          catch {
-            summary.warnings.push('The notification scan cursor could not be saved; a later heartbeat may recheck this post.');
-          }
+          catch { summary.warnings.push('The notification scan cursor could not be saved; a later heartbeat may recheck this post.'); }
         }
         let commentsResponse;
         try {
@@ -395,36 +444,52 @@ export function createMoltbookNotificationSynchronizer({
           });
         } catch (error) {
           summary.warnings.push(`Could not read comments for post ${currentPostId}: ${error?.code ?? error?.name ?? 'unknown'}`);
-          summary.pendingWork.push(`New replies on post ${currentPostId} could not be checked.`);
+          summary.pendingWork.push(`New replies on post ${currentPostId} could not be checked; the page cursor will remain here for retry.`);
+          summary.postScanBlocked = true;
+          lastPostId = currentPostId;
           continue;
         }
         const comments = dataRoot(commentsResponse)?.comments;
         if (!Array.isArray(comments)) {
           summary.warnings.push(`Comment list for post ${currentPostId} had an unexpected shape.`);
-          summary.pendingWork.push(`New replies on post ${currentPostId} need checking.`);
+          summary.pendingWork.push(`New replies on post ${currentPostId} need checking; the page cursor will remain here for retry.`);
+          summary.postScanBlocked = true;
+          lastPostId = currentPostId;
           continue;
         }
         summary.postsChecked += 1;
 
         const postNotifiedCommentIds = notifiedCommentIdsByPost.get(currentPostId) ?? new Set();
-        const matchedPostCommentIds = new Set();
-        const commentsToProcess = [];
-        for (const comment of flattenComments(comments)) {
-          // Notifications arrive newest-first. Once this post's inbox targets
-          // are found, scanning its older comments cannot create more reply work.
-          if (postNotifiedCommentIds.size > 0 &&
-              matchedPostCommentIds.size >= postNotifiedCommentIds.size) break;
-          summary.commentsChecked += 1;
-          const id = commentId(comment);
-          const author = authorName(comment);
-          const content = commentText(comment);
-          const receivedAt = iso(comment?.created_at ?? comment?.createdAt);
-          if (!id || !author || author === agentName || typeof content !== 'string' || !content.trim() || !receivedAt) {
-            continue;
+        const homeActivity = homeActivityRows.find(row => row.postId === currentPostId) ?? null;
+        const homeReportedCount = homeActivity?.newNotificationCount ?? 0;
+        const targetCommentCount = Math.min(maxCommentsPerPost, Math.max(postNotifiedCommentIds.size, homeReportedCount));
+        const flattenedComments = [...flattenComments(comments)];
+        summary.commentsChecked += flattenedComments.length;
+        const eligibleComments = flattenedComments.map(comment => ({
+          comment,
+          id: commentId(comment),
+          author: authorName(comment),
+          content: commentText(comment),
+          receivedAt: iso(comment?.created_at ?? comment?.createdAt)
+        })).filter(item => item.id && item.author && item.author !== agentName &&
+          typeof item.content === 'string' && item.content.trim() && item.receivedAt &&
+          (!homeActivity?.latestAt || Date.parse(item.receivedAt) <= Date.parse(homeActivity.latestAt)));
+        // /home reports the unread count even when /notifications exposes only
+        // one representative comment. Keep explicit IDs, then fill from the
+        // newest public comments until the reported count is covered.
+        const selectedComments = new Map();
+        for (const item of eligibleComments) if (postNotifiedCommentIds.has(item.id)) selectedComments.set(item.id, item);
+        if (homeReportedCount > selectedComments.size) {
+          for (const item of eligibleComments) {
+            if (selectedComments.size >= targetCommentCount) break;
+            if (!selectedComments.has(item.id)) selectedComments.set(item.id, item);
           }
-          if (postNotifiedCommentIds.size && !postNotifiedCommentIds.has(id)) continue;
-          if (postNotifiedCommentIds.size) matchedPostCommentIds.add(id);
-          commentsToProcess.push({ comment, id, author, content, receivedAt });
+        }
+        const commentsToProcess = [...selectedComments.values()];
+        summary.commentsRecoveredFromHomeActivity += Math.max(0, commentsToProcess.length - postNotifiedCommentIds.size);
+        if (commentsToProcess.length < targetCommentCount) {
+          summary.pendingWork.push('Only ' + commentsToProcess.length + ' of ' + targetCommentCount + ' reported unread comments were available on post ' + currentPostId + '; the saved cursor will retry it on a later wake.');
+          summary.postScanIncomplete = true;
         }
 
         let existingNotificationsById = null;
@@ -556,6 +621,12 @@ export function createMoltbookNotificationSynchronizer({
               }
             }
           }
+          if (summary.draftAttempts >= maxDraftsPerSync) {
+            summary.draftLimitReached = true;
+            summary.pendingWork.push('The per-wake notification draft limit was reached; remaining replies will resume from this page on a later wake.');
+            break;
+          }
+          summary.draftAttempts += 1;
           // Save the attempt and its one-hour back-off BEFORE calling AI. If
           // D1 cannot confirm this marker, no paid-for draft call is allowed.
           const draftRetryAttempt = rejectedDraftRetry
@@ -681,11 +752,32 @@ export function createMoltbookNotificationSynchronizer({
           summary.replyJobsCreated += 1;
           summary.replyJobIds.push(jobId);
         }
+        if (summary.draftLimitReached) {
+          if (typeof repository.setNotificationScanCursor === 'function') {
+            try { await repository.setNotificationScanCursor(previousPostCursor); }
+            catch { summary.warnings.push('The current post cursor could not be restored after the draft cap; a later wake may recheck it.'); }
+          }
+          break;
+        }
+        lastPostId = currentPostId;
+        if (summary.postScanIncomplete) break;
       }
 
-      if (postIds.length > maxPosts) {
-        summary.warnings.push('The notifications list contained more posts than this bounded check processed.');
-        summary.pendingWork.push('Some post notifications remain to be checked on a later heartbeat.');
+      const pageFullyProcessed = scanOrder.length <= postsToCheck.length &&
+        !summary.draftLimitReached && !summary.postScanBlocked &&
+        !summary.postScanIncomplete && !paginationCursorUnavailable;
+      summary.postsRemainingInPage = !pageFullyProcessed;
+      if (!pageFullyProcessed) {
+        summary.pendingWork.push('The current notification page remains queued for safe continuation.');
+      } else {
+        if (typeof repository.setNotificationPageCursor === 'function') {
+          try { await repository.setNotificationPageCursor(notificationPagesRemaining ? nextPageCursor : null); }
+          catch { summary.warnings.push('The notification page cursor could not be saved; a later heartbeat may repeat an already-safe page.'); }
+        }
+        if (typeof repository.setNotificationScanCursor === 'function') {
+          try { await repository.setNotificationScanCursor(null); }
+          catch { summary.warnings.push('The notification post cursor could not be reset after completing its page.'); }
+        }
       }
       return summary;
     }
