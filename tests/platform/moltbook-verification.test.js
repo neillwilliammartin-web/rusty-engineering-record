@@ -306,15 +306,16 @@ test('obfuscated scalar force gains are normalised, while ambiguous force totals
   const solution = { operandA: 35, operandB: 12, operator: null, confidence: 0.99,
     aE: 'ThIrTy FiVe NoOtOnS', bE: 'TwElVe', opE: '+', qE: 'WhAt Is ToTaL FoR-Ce?' };
   let submissions = 0;
+  let submittedAnswer = null;
   const handler = createMoltbookVerificationHandler({
     apiKey: 'k',
     clock: () => Date.parse('2026-12-08T01:59:00Z'),
     solveChallenge: async () => ({ ...solution }),
-    fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+    fetchImpl: async (_url, init) => { submissions += 1; submittedAnswer = JSON.parse(init.body).answer; return response({ success: true }); }
   });
   const out = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
   assert.equal(out.status, 'verified');
-  assert.equal(out.answerSubmitted, '47.00');
+  assert.equal(submittedAnswer, '47.00');
   assert.equal(submissions, 1);
 });
 
