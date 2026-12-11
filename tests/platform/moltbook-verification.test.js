@@ -314,7 +314,7 @@ test('obfuscated scalar force gains are normalised, while ambiguous force totals
     fetchImpl: async (_url, init) => { submissions += 1; submittedAnswer = JSON.parse(init.body).answer; return response({ success: true }); }
   });
   const out = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
-  assert.equal(out.status, 'verified');
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
   assert.equal(submittedAnswer, '47.00');
   assert.equal(submissions, 1);
 });
