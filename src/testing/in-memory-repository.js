@@ -386,6 +386,9 @@ export function createInMemoryRepository({ clock, limits } = {}) {
     },
     savePublicActionIntent,
     recordPublicOutcome,
+    getPublicActionIntent(actionId) {
+      return clone(intents.get(actionId)?.intent ?? null);
+    },
     getPublicOutcome(actionId) {
       return clone(outcomes.get(actionId) ?? null);
     },
