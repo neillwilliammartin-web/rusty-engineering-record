@@ -964,3 +964,14 @@ The passing offline suite includes two different kinds of replay evidence, neith
 5. If Vercel is ever used for a one-off diagnostic again, create it as non-persistent. Any genuinely persistent sandbox must set snapshot retention to one snapshot with eviction deletion enabled. Vercel is no longer an operational dependency.
 
 **Current release position:** v98's exact isolated compiled artefact is recovered and hash-verified; its original Vercel source workspace is not. The permanent GitHub Actions replacement is available and has successful end-to-end evidence. The latest later branch head still has failing tests and remains blocked. Production remains unchanged.
+
+
+### Recovery workflow completed — 2026-12-11
+
+- Recovery PR [#36](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/36) was merged to `main` as `d8cf8def676c71a1253d6f501adc21e82d60c61b`. It adds the v98 recovery provenance and read-only Cloudflare verification workflow only; it does not touch Rusty's production runtime.
+- GitHub Actions push run [48895341264](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48895341264) and pull-request run [48895348225](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48895348225) both passed all steps.
+- The workflow re-read Cloudflare version 193, its exact commit/tag annotations, the isolated D1/KV and safety bindings, and the 100% isolated deployment. It fetched the module through the Cloudflare read-only content endpoint and verified 848,320 bytes plus SHA-256 `2faf0c6e9d9b1a36aee6ff3d5c37efc085ca4f474e0b9e70a8890e1c7d6c07f9`.
+- GitHub Actions artefact `rusty-v98-compiled-isolated-worker` was created (artifact ID `16579094313`, 203,165-byte ZIP, expires 2027-01-10). The durable source of the compiled copy remains Cloudflare's isolated Worker version history; the Actions artefact provides a convenient verified recovery copy.
+- The first attempt to upload the full 848 KB text file through the GitHub Contents connector was caught by the checksum gate at 22,855 bytes. That incomplete copy was deleted. The final workflow avoids the connector size limit by retrieving the module directly on a GitHub-hosted runner and checking its hash before archiving it.
+
+**Vercel dependency removed from the recovery path:** source, test and build work can be carried out by the existing GitHub Actions workflows on ephemeral hosted runners. The exact v98 compiled artefact is preserved independently. Do not rely on Vercel snapshots to resume work; do not change Vercel billing. The original v98 source workspace itself remains unrecovered, so future source edits must start from a GitHub source branch and pass exact-head CI plus isolated validation before production consideration.
