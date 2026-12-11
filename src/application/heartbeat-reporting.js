@@ -78,12 +78,14 @@ export function buildHeartbeatReport({
     notificationsReplied: countEvents(normalizedEvents, (event) => event.type === 'notification-reply-confirmed'),
     notificationsAcknowledged: countEvents(normalizedEvents, (event) => event.type === 'notification-acknowledged'),
     researchItemsSaved: countEvents(normalizedEvents, (event) => event.type === 'research-item-saved'),
+    researchProfilesCompleted: countEvents(normalizedEvents, (event) => event.type === 'research-profile-completed' && event.details?.completed === true),
+    researchProfilesFailed: countEvents(normalizedEvents, (event) => event.type === 'research-profile-failed'),
     researchWarnings: countEvents(normalizedEvents, (event) => event.type === 'research-warning'),
     heldItems: countEvents(normalizedEvents, (event) => event.type === 'public-action-held' || event.type === 'work-item-held'),
     errors: countEvents(normalizedEvents, (event) => event.type === 'error-detected' || event.details?.error === true)
   };
   const descriptions = normalizedEvents
-    .filter((event) => ['worker-step-finished', 'public-action-confirmed', 'public-action-held', 'error-detected'].includes(event.type))
+    .filter((event) => ['worker-step-finished', 'public-action-confirmed', 'public-action-held', 'error-detected', 'research-profile-completed', 'research-profile-failed'].includes(event.type))
     .map((event) => event.description);
   const cleanPending = pendingWork.map(cleanLine).filter(Boolean);
   const cleanProblems = problems.map(cleanLine).filter(Boolean);
@@ -96,6 +98,16 @@ export function buildHeartbeatReport({
     workerRunIds: normalizedEvents.map((event) => event.details?.workerRunId).filter(Boolean),
     actionIds: normalizedEvents.map((event) => event.details?.actionId).filter(Boolean),
     jobIds: normalizedEvents.map((event) => event.details?.jobId).filter(Boolean),
+    researchProfileRuns: normalizedEvents.filter((event) => ['research-profile-completed', 'research-profile-failed'].includes(event.type)).map((event) => ({
+      profile: event.details?.profile ?? null,
+      status: event.details?.status ?? (event.type === 'research-profile-failed' ? 'failed' : 'completed'),
+      completed: event.details?.completed === true,
+      feedScans: Number(event.details?.feedScans ?? 0),
+      feedItemsFound: Number(event.details?.feedItemsFound ?? 0),
+      discussionsFound: Number(event.details?.discussionsFound ?? 0),
+      initialCommentsQueued: Number(event.details?.initialCommentsQueued ?? 0),
+      warnings: Array.isArray(event.details?.warnings) ? event.details.warnings.slice(0, 8) : []
+    })),
     ...(evidence && typeof evidence === 'object' ? structuredClone(evidence) : {})
   };
   const report = {
@@ -181,6 +193,10 @@ export function formatHeartbeatReport(report) {
   lines.push(`- Notifications seen: ${report.counts?.notificationsSeen ?? 0}`);
   lines.push(`- Notification replies confirmed: ${report.counts?.notificationsReplied ?? 0}`);
   lines.push(`- Notifications acknowledged: ${report.counts?.notificationsAcknowledged ?? 0}`);
+  lines.push(`- Research profiles completed: ${report.counts?.researchProfilesCompleted ?? 0}; failed: ${report.counts?.researchProfilesFailed ?? 0}`);
+  for (const run of report.proof?.researchProfileRuns ?? []) {
+    lines.push(`- Profile ${String(run.profile ?? 'unknown').toUpperCase()}: ${run.status}; ${run.feedScans} feed scans; ${run.feedItemsFound} feed items; ${run.discussionsFound} discussions; ${run.initialCommentsQueued} comments queued`);
+  }
   lines.push(`- Research items saved: ${report.counts?.researchItemsSaved ?? 0}`);
   lines.push(`- Event records: ${report.proof?.eventIds?.length ?? 0}`);
   lines.push(`- Worker runs: ${report.proof?.workerRunIds?.length ?? 0}`);
