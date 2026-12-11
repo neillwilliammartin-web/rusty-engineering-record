@@ -888,7 +888,7 @@ function summarizePlatformFeedback(body, statusCode) {
   };
 }
 
-const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
+export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'operand-or-question-evidence-not-grounded': 'Quote the complete operand phrases and the exact final question from the current challenge; never infer missing words.',
   'numeric-operand-evidence-mismatch': 'Parse each number as a whole phrase and prove its value against the source.',
   'unit-evidence-mismatch': 'Match both operands to the same explicit physical unit; never mix dimensions.',
@@ -901,6 +901,17 @@ const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'invalid-operands-operator-or-confidence': 'Return two finite numeric operands, one supported operator and confidence of at least 0.99.',
   'solver-output-not-object': 'Return the required JSON object only, with every required field complete.',
   'answer-out-of-range': 'Recalculate locally and keep the result finite and within the supported range.'
+});
+
+export const VERIFICATION_REASON_LESSON_GUIDANCE = Object.freeze({
+  'moltbook-rejected-verification': 'The platform rejected a previously checked answer. Re-read the complete current challenge from the beginning; re-check operands, units, operation and direction. Never reuse a prior answer or assume the earlier interpretation was correct.',
+  'operation-not-recognised': 'Use an operation explicitly supported by the current puzzle wording or the symbol between the selected operands; do not infer one from context.',
+  'challenge-solutions-do-not-agree': 'Independent parses disagreed. Re-read the complete question independently and do not submit unless both fresh parses agree exactly.',
+  'challenge-solver-failed': 'A solver pass failed. Recover the full challenge text, parse the whole number phrases and return complete JSON; do not fill gaps from the other pass.',
+  'challenge-expired': 'Expired challenges cannot be reused. Solve only the current fresh challenge and check its expiry immediately before submission.',
+  'challenge-expired-or-expiry-unknown': 'Expired or unknown-expiry challenges must remain quarantined; fetch a fresh challenge rather than reusing this one.',
+  'challenge-solution-failed-local-checks': 'A previous challenge was held because its interpretation was not proven. Use the current source text and local evidence checks. Do not guess an unclear operation.',
+  'unknown': 'A previous challenge was held without a recognised diagnostic. Use only current source evidence and keep the challenge quarantined if any operand, unit, operation or direction remains unclear.'
 });
 
 export function buildVerificationLearningGuidance(records = []) {
@@ -916,19 +927,12 @@ export function buildVerificationLearningGuidance(records = []) {
     const key = reason + ':' + mapped.sort().join(',');
     if (seen.has(key)) continue;
     seen.add(key);
+    const reasonAlias = VERIFICATION_REASON_LESSON_GUIDANCE[reason] ??
+      (reason.includes('expired') ? VERIFICATION_REASON_LESSON_GUIDANCE['challenge-expired'] :
+        VERIFICATION_REASON_LESSON_GUIDANCE.unknown);
     const guidance = mapped.length
       ? mapped.map(item => VERIFICATION_LESSON_GUIDANCE[item]).join(' ')
-      : reason === 'moltbook-rejected-verification'
-        ? 'The platform rejected a previously checked answer. Re-read the complete current challenge from the beginning; re-check operands, units, operation and direction. Never reuse a prior answer or assume the earlier interpretation was correct.'
-        : reason === 'operation-not-recognised'
-          ? 'Use an operation explicitly supported by the current puzzle wording or the symbol between the selected operands; do not infer one from context.'
-          : reason === 'challenge-solutions-do-not-agree'
-            ? 'Independent parses disagreed. Re-read the complete question independently and do not submit unless both fresh parses agree exactly.'
-            : reason === 'challenge-solver-failed'
-            ? 'A solver pass failed. Recover the full challenge text, parse the whole number phrases and return complete JSON; do not fill gaps from the other pass.'
-            : reason === 'challenge-expired' || reason.includes('expired')
-              ? 'Expired challenges cannot be reused. Solve only the current fresh challenge and check its expiry immediately before submission.'
-              : 'A previous challenge was held because its interpretation was not proven. Use the current source text and local evidence checks. Do not guess an unclear operation.';
+      : reasonAlias;
     failed.push(guidance);
     if (failed.length >= 2) break;
   }
