@@ -8,7 +8,7 @@
 
 ## The rule in one line
 
-Every scheduled **:15 wake runs Profile A** and every scheduled **:45 wake runs **Profile B**. This applies in every hour, across midnight. It is selected from the scheduled wake timestamp, not from the time the Worker happens to start and not from the original logical heartbeat's start slot.
+Every scheduled **:15 wake runs Profile A** and every scheduled **:45 wake runs Profile B**. This applies in every hour, across midnight. It is selected from the scheduled wake timestamp, not from the time the Worker happens to start and not from the original logical heartbeat's start slot.
 
 ## Every scheduled heartbeat
 
