@@ -640,8 +640,20 @@ export async function runHeartbeat(input, ports) {
           }),
           writingBrief
         });
-      } catch {
-        generated = { accepted: false, reason: 'ai-request-failed' };
+      } catch (error) {
+        const providerCode = /^[a-z0-9_.-]{1,48}$/iu.test(String(error?.code ?? error?.name ?? 'unknown'))
+          ? String(error?.code ?? error?.name ?? 'unknown').toLowerCase() : 'unknown';
+        generated = {
+          accepted: false,
+          reason: /timeout|timed.?out|abort|deadline|504/iu.test(providerCode)
+            ? 'ai-provider-timeout' : 'ai-provider-error',
+          responseDiagnostics: {
+            responseShape: 'none', failureClass: 'provider-error',
+            completionState: 'provider-error', providerCode,
+            textReturned: false, textCharacters: 0,
+            inputTokens: null, outputTokens: null
+          }
+        };
       }
       if (generated?.accepted !== true) {
         const reason = generated?.reason ?? 'ai-post-draft-not-accepted';
