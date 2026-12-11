@@ -124,3 +124,50 @@ test('report recognises research-profile-execution aliases for Profile A and Pro
   assert.deepEqual(report.proof.researchProfiles.map(item => item.profile), ['a', 'b']);
   assert.deepEqual(report.proof.researchProfiles.map(item => item.outcome), ['completed', 'failed']);
 });
+
+
+test('heartbeat report exposes unread inbox backlog, durable continuation and reply-queue pressure', () => {
+  const event = createHeartbeatEvent({
+    id: 'notification-inbox-1', heartbeatId: 'hb-inbox-proof',
+    at: '2026-12-11T19:15:58.000Z', type: 'notification-inbox-checked',
+    description: 'Rusty checked one post while unread notifications remain.',
+    details: {
+      wakeSlot: '2026-12-11T19:15:00.000Z',
+      unreadCount: 50, notificationPagesRead: 1, notificationPagesRemaining: true,
+      postsAvailableInPage: 29, postsSelected: 5, postsChecked: 1, postsRemainingInPage: true,
+      commentsChecked: 56, homeActivityCommentsReported: 35, commentsRecoveredFromHomeActivity: 0,
+      homeActivityPostDiagnostics: [{
+        postId: 'post-1', fetchedCommentCount: 56, matchedNotificationCommentCount: 0,
+        selectedCommentCount: 0, commentPageHasMore: true, commentPageCursorAvailable: true
+      }],
+      pendingNotificationRecordsLoaded: 4, pendingNotificationReplyJobs: 2,
+      notificationReplyDraftBudget: 0, draftingPausedByBacklog: true,
+      draftAttempts: 0, draftLimitReached: false, replyJobsCreated: 0,
+      alreadyHandled: 0, pendingWork: 4, warnings: 1
+    }
+  });
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-inbox-proof',
+    startedAt: '2026-12-11T19:15:48.000Z',
+    updatedAt: '2026-12-11T19:16:04.000Z',
+    finishedAt: '2026-12-11T19:16:04.000Z',
+    status: 'completed-with-holds',
+    events: [event]
+  });
+  assert.equal(report.counts.unreadNotificationsReported, 50);
+  assert.equal(report.counts.notificationPagesRead, 1);
+  assert.equal(report.counts.notificationPageContinuations, 1);
+  assert.equal(report.counts.notificationPostsAvailable, 29);
+  assert.equal(report.counts.notificationPostsChecked, 1);
+  assert.equal(report.counts.notificationPostContinuations, 1);
+  assert.equal(report.counts.notificationCommentsChecked, 56);
+  assert.equal(report.counts.notificationCommentsMatched, 0);
+  assert.equal(report.counts.notificationReplyJobsCreated, 0);
+  assert.equal(report.counts.notificationPendingWork, 4);
+  assert.equal(report.counts.notificationWarnings, 1);
+  assert.equal(report.proof.notificationInbox[0].pendingNotificationRecordsLoaded, 4);
+  assert.equal(report.proof.notificationInbox[0].draftingPausedByBacklog, true);
+  assert.equal(report.proof.notificationInbox[0].homeActivityPostDiagnostics[0].commentPageCursorAvailable, true);
+  assert.match(report.plainEnglish, /unread notifications reported: 50/);
+  assert.match(report.plainEnglish, /notification posts checked: 1/);
+});

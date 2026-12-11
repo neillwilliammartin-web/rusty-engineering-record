@@ -22,6 +22,29 @@ function countEvents(events, predicate) {
   return events.filter(predicate).length;
 }
 
+function sumEventDetail(events, type, key) {
+  return events.reduce((total, event) => {
+    if (event.type !== type) return total;
+    const value = Number(event.details?.[key]);
+    return total + (Number.isFinite(value) && value > 0 ? value : 0);
+  }, 0);
+}
+
+function countTrueEventDetail(events, type, key) {
+  return countEvents(events, event => event.type === type && event.details?.[key] === true);
+}
+
+function sumNotificationDiagnosticDetail(events, key) {
+  return events.reduce((total, event) => {
+    if (event.type !== 'notification-inbox-checked' ||
+        !Array.isArray(event.details?.homeActivityPostDiagnostics)) return total;
+    return total + event.details.homeActivityPostDiagnostics.reduce((sum, item) => {
+      const value = Number(item?.[key]);
+      return sum + (Number.isFinite(value) && value > 0 ? value : 0);
+    }, 0);
+  }, 0);
+}
+
 export function createHeartbeatEvent({ id, heartbeatId, at, type, description, details = {} }) {
   if (typeof id !== 'string' || !id.trim()) throw new TypeError('event id required');
   if (typeof heartbeatId !== 'string' || !heartbeatId.trim()) throw new TypeError('heartbeat id required');
@@ -77,6 +100,19 @@ export function buildHeartbeatReport({
     notificationsSeen: countEvents(normalizedEvents, (event) => event.type === 'notification-seen'),
     notificationsReplied: countEvents(normalizedEvents, (event) => event.type === 'notification-reply-confirmed'),
     notificationsAcknowledged: countEvents(normalizedEvents, (event) => event.type === 'notification-acknowledged'),
+    unreadNotificationsReported: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'unreadCount'),
+    notificationPagesRead: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'notificationPagesRead'),
+    notificationPageContinuations: countTrueEventDetail(normalizedEvents, 'notification-inbox-checked', 'notificationPagesRemaining'),
+    notificationPostsAvailable: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsAvailableInPage'),
+    notificationPostsSelected: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsSelected'),
+    notificationPostsChecked: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsChecked'),
+    notificationPostContinuations: countTrueEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsRemainingInPage'),
+    notificationCommentsChecked: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'commentsChecked'),
+    notificationCommentsMatched: sumNotificationDiagnosticDetail(normalizedEvents, 'matchedNotificationCommentCount'),
+    notificationDraftAttempts: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'draftAttempts'),
+    notificationReplyJobsCreated: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'replyJobsCreated'),
+    notificationPendingWork: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'pendingWork'),
+    notificationWarnings: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'warnings'),
     researchItemsSaved: countEvents(normalizedEvents, (event) => event.type === 'research-item-saved'),
     researchWarnings: countEvents(normalizedEvents, (event) => event.type === 'research-warning'),
     researchProfilesAttempted: countEvents(normalizedEvents, (event) => ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type)),
@@ -96,6 +132,32 @@ export function buildHeartbeatReport({
     eventIds: normalizedEvents.map((event) => event.id),
     notificationIds: normalizedEvents.map((event) => event.details?.notificationId).filter(Boolean),
     researchSourceIds: normalizedEvents.map((event) => event.details?.sourceId).filter(Boolean),
+    notificationInbox: normalizedEvents
+      .filter((event) => event.type === 'notification-inbox-checked')
+      .map((event) => ({
+        wakeSlot: event.details?.wakeSlot ?? null,
+        unreadCount: event.details?.unreadCount ?? null,
+        notificationPagesRead: event.details?.notificationPagesRead ?? 0,
+        notificationPagesRemaining: event.details?.notificationPagesRemaining === true,
+        postsAvailableInPage: event.details?.postsAvailableInPage ?? 0,
+        postsSelected: event.details?.postsSelected ?? 0,
+        postsChecked: event.details?.postsChecked ?? 0,
+        postsRemainingInPage: event.details?.postsRemainingInPage === true,
+        commentsChecked: event.details?.commentsChecked ?? 0,
+        homeActivityCommentsReported: event.details?.homeActivityCommentsReported ?? 0,
+        commentsRecoveredFromHomeActivity: event.details?.commentsRecoveredFromHomeActivity ?? 0,
+        homeActivityPostDiagnostics: structuredClone(event.details?.homeActivityPostDiagnostics ?? []),
+        pendingNotificationRecordsLoaded: event.details?.pendingNotificationRecordsLoaded ?? 0,
+        pendingNotificationReplyJobs: event.details?.pendingNotificationReplyJobs ?? 0,
+        notificationReplyDraftBudget: event.details?.notificationReplyDraftBudget ?? 0,
+        draftingPausedByBacklog: event.details?.draftingPausedByBacklog === true,
+        draftAttempts: event.details?.draftAttempts ?? 0,
+        draftLimitReached: event.details?.draftLimitReached === true,
+        replyJobsCreated: event.details?.replyJobsCreated ?? 0,
+        alreadyHandled: event.details?.alreadyHandled ?? 0,
+        pendingWork: event.details?.pendingWork ?? 0,
+        warnings: event.details?.warnings ?? 0
+      })),
     researchProfiles: normalizedEvents
       .filter((event) => ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type))
       .map((event) => ({
