@@ -641,10 +641,10 @@ const OPERATOR_INFERENCE_CUES = Object.freeze({
   '/': /(?:dividedby|quotient)/u
 });
 const OPERATOR_EVIDENCE_ALIASES = Object.freeze({
-  '+': ['add', 'addition', 'plus', 'sum', '+'],
-  '-': ['subtract', 'subtraction', 'minus', 'difference', '-'],
-  '*': ['multiply', 'multiplies', 'multiplication', 'times', 'triple', 'triples', 'tripled', 'product', '*'],
-  '/': ['divide', 'division', 'quotient', '/']
+  '+': ['add', 'addition', 'plus', 'sum', 'gain', 'gains', 'gained', 'increase', 'increases', 'increased', 'accelerate', 'accelerates', 'accelerated', 'boost', 'boosts', 'boosted', 'same direction', '+'],
+  '-': ['subtract', 'subtraction', 'minus', 'difference', 'lose', 'loses', 'lost', 'slow', 'slows', 'reduced', 'reduces', 'decreased', 'decreases', 'removed', '-'],
+  '*': ['multiply', 'multiplies', 'multiplied', 'multiplication', 'times', 'triple', 'triples', 'tripled', 'product', '*'],
+  '/': ['divide', 'divides', 'divided', 'division', 'quotient', 'over', '/']
 });
 
 function normalizeCueTokens(value) {
