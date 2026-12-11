@@ -631,6 +631,12 @@ const OPERATOR_INFERENCE_CUES = Object.freeze({
   '*': /(?:times|multipliedby|productof)/u,
   '/': /(?:dividedby|quotient)/u
 });
+const OPERATOR_EVIDENCE_ALIASES = Object.freeze({
+  '+': ['add', 'addition', 'plus', 'sum', '+'],
+  '-': ['subtract', 'subtraction', 'minus', 'difference', '-'],
+  '*': ['multiply', 'multiplication', 'times', 'product', '*'],
+  '/': ['divide', 'division', 'quotient', '/']
+});
 
 function operationCueMatches(pattern, value) {
   const normalized = normalizeEvidence(value);
@@ -690,6 +696,10 @@ function deriveGroundedEvidence(value, challengeText) {
   const existingOperationGrounded = Boolean(existing.opE &&
     (evidenceOccursInSource(source, normalizeEvidence(existing.opE)) ||
       operatorSymbolBetweenEvidence(challengeText, existing.aE, existing.bE, existing.opE)));
+  const operationAlias = Boolean(groundedOperator && existing.opE &&
+    OPERATOR_EVIDENCE_ALIASES[groundedOperator].includes(existing.opE.trim().toLocaleLowerCase('en-US')) ||
+    groundedOperator && existing.opE &&
+    OPERATOR_EVIDENCE_ALIASES[groundedOperator].includes(normalizeEvidence(existing.opE)));
   if (existing.aE && existing.bE && existing.opE && existing.qE &&
       existingOperationGrounded && groundedOperator === item.operator) return item;
   const candidateA = existing.aE
@@ -700,7 +710,9 @@ function deriveGroundedEvidence(value, challengeText) {
     : deriveGroundedOperandEvidence(finiteOperand(item.operandB), challengeText);
   if (!candidateA || !candidateB || !candidateA.units || candidateA.units !== candidateB.units) return item;
   const operation = existingOperationGrounded ? existing.opE :
-    OPERATOR_INFERENCE_CUES[groundedOperator]?.exec(source)?.[0] || null;
+    (!existing.opE || operationAlias)
+      ? OPERATOR_INFERENCE_CUES[groundedOperator]?.exec(source)?.[0] || null
+      : null;
   const question = existing.qE || deriveQuestionEvidence(source);
   if (!operation || !question) return item;
   return {
