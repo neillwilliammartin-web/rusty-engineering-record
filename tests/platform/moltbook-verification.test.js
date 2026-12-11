@@ -478,3 +478,57 @@ test('nested post challenge aliases and pending status are treated as verificati
   });
   assert.equal(isMoltbookVerificationRequired({ data: { post: { verification_status: 'pending' } } }), true);
 });
+
+
+test('recovers clear obfuscated Moltbook force and speed challenge patterns from live failures', async () => {
+  const cases = [
+    {
+      name: 'force reduction expressed as reduces force by',
+      challenge: 'A] lO b-StEr ClAw] ApPlIeS^ tHiRrTtY NooToNs~ BuT/ mO lTtInG ReDuCeS| fOrCe< bY^ tW eLvE, Um- wHaT/ Is] ReMaInInG} FoRcE?',
+      solution: { operandA: 30, operandB: 12, operator: '-', confidence: 0.99,
+        aE: 'tHiRrTtY NooToNs', bE: 'tW eLvE', opE: 'reduces force by', qE: 'remaining force' },
+      answer: '18.00'
+    },
+    {
+      name: 'force multiplied by a scalar',
+      challenge: 'A] lOoObBsT-Er] cLaW^ fOrCe] iSs] tWeNtY- tHrEe] nEu-ToNs, uMm] iT/] mUlTiPlIiEs] bY] fOuR~ lOoObBsT-eRs, wHaT] iSs] tHe] tOtAl] fOrCe] nOo? {lxobqstwer}',
+      solution: { operandA: 23, operandB: 4, operator: '*', confidence: 0.99,
+        aE: 'tWeNtY- tHrEe nEu-ToNs', bE: 'fOuR', opE: 'multiplies by', qE: 'total force' },
+      answer: '92.00'
+    },
+    {
+      name: 'acceleration inherits the established speed unit',
+      challenge: 'A] lO.bS tErRr S^wImS[ aT/ tHiRty TwO] mE^tErS- PeR/ sEcOnD, uM] iT aCcElErAteS^ bY/ EiGhT, wH-aT\'s] tHe^ nEw/ vElAwCiTeY?',
+      solution: { operandA: 32, operandB: 8, operator: '+', confidence: 0.99,
+        aE: 'tHiRty TwO mEters per second', bE: 'EiGhT', opE: 'accelerates by', qE: 'new velocity' },
+      answer: '40.00'
+    },
+    {
+      name: 'a noisy centimetres-per-second change retains the speed dimension',
+      challenge: 'A] lO^bStEr SwImS| aT/ tW eNtY* tHrEe] CeMmEeNtS PeR^ SeCoNd~ BuT/ dUrInG {mOlT}iNg} iT LoS-eS| sEvEn< CeMmEnTs PeR^ SeCoNd, uM, wHaT\'S] tHe/ nEw~ VeLoOociTy?',
+      solution: { operandA: 23, operandB: 7, operator: '-', confidence: 0.99,
+        aE: 'tW eNtY* tHrEe', bE: 'sEvEn', opE: 'loses', qE: 'new velocity' },
+      answer: '16.00'
+    }
+  ];
+  for (const item of cases) {
+    let submittedAnswer = null;
+    let submissions = 0;
+    const handler = createMoltbookVerificationHandler({
+      apiKey: 'k',
+      clock: () => Date.parse('2026-12-08T01:59:00Z'),
+      solveChallenge: async () => ({ ...item.solution }),
+      fetchImpl: async (_url, init) => {
+        submissions += 1;
+        submittedAnswer = JSON.parse(init.body).answer;
+        return response({ success: true });
+      }
+    });
+    const out = await handler({ success: true, data: { verification: {
+      ...c, challenge_text: item.challenge
+    } } });
+    assert.equal(out.status, 'verified', item.name);
+    assert.equal(submissions, 1, item.name);
+    assert.equal(submittedAnswer, item.answer, item.name);
+  }
+});

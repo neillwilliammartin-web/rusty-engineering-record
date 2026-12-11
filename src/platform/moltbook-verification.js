@@ -102,7 +102,7 @@ function normalizeEvidence(value) {
       .replace(/seveen|seeven/gu, 'seven')
       .replace(/meeters/gu, 'meters')
       .replace(/seecond/gu, 'second')
-      .replace(/veloo?city|velawcitee|v+e+l+o+c+i+t+y/gu, 'velocity')
+      .replace(/veloo?city|velawcitee|velawcitey|v+e+l+o+c+i+t+y/gu, 'velocity')
       .replace(/reduceespeedby/gu, 'reducespeedby')
       .replace(/aceleratesby/gu, 'acceleratesby')
     : '';
@@ -155,6 +155,7 @@ function normalizedTextWithOffsets(value) {
     { from: 'meeters', to: 'meters', kept: [0, 1, 3, 4, 5, 6] },
     { from: 'seecond', to: 'second', kept: [0, 1, 3, 4, 5, 6] },
     { from: 'veloocity', to: 'velocity', kept: [0, 1, 2, 3, 5, 6, 7, 8] },
+    { from: 'velawcitey', to: 'velocity', kept: [0, 1, 2, 3, 5, 6, 7, 9] },
     { from: 'reduceespeedby', to: 'reducespeedby', kept: [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13] }
   ];
   for (const correction of corrections) {
@@ -513,7 +514,9 @@ function unitSignature(value) {
 }
 
 function singleGroundedSpeedUnitSignature(value) {
-  const source = normalizeEvidence(value);
+  const source = normalizeEvidence(value)
+    .replace(/cem(?:e{1,2})nts?/gu, 'centimetres')
+    .replace(/seec/gu, 'second');
   const candidates = [
     [/centimet(?:re|er)s?perseconds?/u, '*centimetre|/second'],
     [/kilomet(?:re|er)s?perseconds?/u, '*kilometre|/second'],
@@ -622,20 +625,20 @@ function finiteOperand(value) {
 
 const OPERATION_CUES = Object.freeze({
   '+': /(?:plus|add|adds|ads|added|adding|sum|total|altogether|inall|combined|together|increaseby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby|samedirection)/u,
-  '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|reducespeedby|reducesspeedby|reducesspedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
-  '*': /(?:times|multipliedby|product(?:of)?|factorof)/u,
+  '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|reduces(?:the)?forceby|reduces|reducespeedby|reducesspeedby|reducesspedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
+  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|product(?:of)?|factorof|triple|triples|tripled|tripling)/u,
   '/': /(?:dividedby|quotient|over)/u
 });
 const OPERATOR_INFERENCE_CUES = Object.freeze({
   '+': /(?:plus|add|adds|added|adding|sum|gain|gains|gained|increaseby|increasedby|accelerateby|acceleratesby|acceleratedby|acceleratingby|boostsby|samedirection)/u,
-  '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|decreasedby|lose|loses|lost|losing|removed|oppositedirection)/u,
-  '*': /(?:times|multipliedby|productof|factorof)/u,
+  '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|reduces(?:the)?forceby|reduces|decreasedby|lose|loses|lost|losing|removed|oppositedirection)/u,
+  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|productof|factorof|triple|triples|tripled|tripling)/u,
   '/': /(?:dividedby|quotient)/u
 });
 const OPERATOR_EVIDENCE_ALIASES = Object.freeze({
   '+': ['add', 'addition', 'plus', 'sum', '+'],
   '-': ['subtract', 'subtraction', 'minus', 'difference', '-'],
-  '*': ['multiply', 'multiplication', 'times', 'product', '*'],
+  '*': ['multiply', 'multiplies', 'multiplication', 'times', 'triple', 'triples', 'tripled', 'product', '*'],
   '/': ['divide', 'division', 'quotient', '/']
 });
 
@@ -712,6 +715,14 @@ function deriveGroundedEvidence(value, challengeText) {
       operationCueMatches(OPERATION_CUES[groundedOperator], existing.opE)) {
     return { ...item, operator: groundedOperator, _evidenceDerivedFromSource: true };
   }
+  const sourceOperator = detectedOperations.length === 1 ? detectedOperations[0] : null;
+  const modelOperationAlias = Boolean(item.operator && existing.opE &&
+    OPERATOR_EVIDENCE_ALIASES[item.operator]?.includes(normalizeEvidence(existing.opE)));
+  if (existing.aE && existing.bE && existing.qE && sourceOperator &&
+      item.operator !== sourceOperator && modelOperationAlias && !existingOperationGrounded) {
+    const operation = OPERATOR_INFERENCE_CUES[sourceOperator]?.exec(source)?.[0] || null;
+    if (operation) return { ...item, operator: sourceOperator, opE: operation, _evidenceDerivedFromSource: true };
+  }
   if (existing.aE && existing.bE && existing.qE && groundedOperator && operationAlias) {
     const operation = OPERATOR_INFERENCE_CUES[groundedOperator]?.exec(source)?.[0] || null;
     if (operation) return { ...item, operator: groundedOperator, opE: operation, _evidenceDerivedFromSource: true };
@@ -772,7 +783,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const speedQuestionText = normalizeEvidence(evidence.question + source);
   const speedMagnitudeChange = (physicalDimension(challengeText) === 'speed' ||
     Boolean(singleGroundedSpeedUnitSignature(challengeText))) &&
-    /(?:accelerat\w*by|boost\w*by|slow\w*by|reduc\w*by|decreas\w*by|speed\w*by)/u.test(speedChangeText) &&
+    /(?:accelerat\w*by|boost\w*by|slow\w*by|reduc\w*by|decreas\w*by|speed\w*by|gain\w*by|lose\w*by|increase\w*by)/u.test(speedChangeText) &&
     (/(?:new|total)(?:speed|velocity)/u.test(speedQuestionText) ||
       containsNoisyTerm(evidence.question + source, ['speed', 'velocity']));
   const speedTimeProduct = value.operator === '*' &&
@@ -798,12 +809,15 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const asksForce = physicalDimension(challengeText) === 'force' || containsNoisyTerm(challengeText, ['force']);
   const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(dimension);
   const explicitForceReduction = value.operator === '-' &&
-    operationCueMatches(/(?:lose|loses|lost|losing|reducedby|decreasedby|removed)/u, evidence.operation + source) &&
+    operationCueMatches(/(?:lose|loses|lost|losing|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, evidence.operation + source) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal)/u.test(questionAndSource);
   const explicitForceIncrease = value.operator === '+' &&
     operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|adds?\\d+more|adds?\\w+more|ads?\\w+more)/u, evidence.operation + source) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
-  if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease) return fail('force-direction-ambiguous');
+  const explicitForceScale = value.operator === '*' &&
+    operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing))/u, evidence.operation + source) &&
+    /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
+  if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
   // If the model quotes only the final word of a compound number, recover the
   // missing tens word only when it is immediately adjacent in the actual puzzle
@@ -819,7 +833,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const inheritedSpeedUnit = speedMagnitudeChange && Boolean(groundedSpeedUnit) &&
     sourceUnits === groundedSpeedUnit;
   const forceDimension = physicalDimension(challengeText) === 'force';
-  const inheritedForceUnit = explicitForceIncrease && forceDimension &&
+  const inheritedForceUnit = (explicitForceIncrease || explicitForceReduction || explicitForceScale) && forceDimension &&
     ((!unitsA && unitsB === sourceUnits) || (!unitsB && unitsA === sourceUnits));
   const validSpeedTimeProduct = speedTimeProduct && Boolean(unitsA) && Boolean(unitsB);
   if (!inheritedSpeedUnit && !inheritedForceUnit && !validSpeedTimeProduct &&
