@@ -644,9 +644,23 @@ const OPERATOR_EVIDENCE_ALIASES = Object.freeze({
   '/': ['divide', 'division', 'quotient', '/']
 });
 
+function normalizeCueTokens(value) {
+  return (String(value ?? '').toLocaleLowerCase('en-US').match(/[a-z0-9]+/gu) ?? [])
+    .map(token => normalizeEvidence(token))
+    .filter(Boolean);
+}
+
 function operationCueMatches(pattern, value) {
-  const normalized = normalizeEvidence(value);
-  return pattern.test(normalized) || pattern.test(collapseRepeatedLetters(normalized));
+  const tokens = normalizeCueTokens(value);
+  const anchored = new RegExp('^(?:' + pattern.source + ')$', pattern.flags);
+  for (let start = 0; start < tokens.length; start += 1) {
+    let joined = '';
+    for (let size = 1; size <= 4 && start + size <= tokens.length; size += 1) {
+      joined += tokens[start + size - 1];
+      if (anchored.test(joined)) return true;
+    }
+  }
+  return false;
 }
 
 function deriveGroundedOperandEvidence(value, challengeText) {
@@ -695,7 +709,7 @@ function deriveGroundedEvidence(value, challengeText) {
   };
   const source = normalizeEvidence(challengeText);
   const detectedOperations = Object.entries(OPERATOR_INFERENCE_CUES)
-    .filter(([, pattern]) => operationCueMatches(pattern, source))
+    .filter(([, pattern]) => operationCueMatches(pattern, challengeText))
     .map(([operator]) => operator);
   const groundedOperator = ['+', '-', '*', '/'].includes(item.operator)
     ? item.operator : detectedOperations.length === 1 ? detectedOperations[0] : null;
@@ -794,10 +808,10 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     /(?:howfar|distance|travel)/u.test(evidence.question + source);
 
   const detectedOperations = Object.entries(OPERATION_CUES)
-    .filter(([, pattern]) => operationCueMatches(pattern, source)).map(([operator]) => operator);
+    .filter(([, pattern]) => operationCueMatches(pattern, challengeText)).map(([operator]) => operator);
   // A bare request for a total is a weak addition hint only when no explicit
   // operation is present. It must never override a clear multiply/subtract cue.
-  if (detectedOperations.length === 0 && value.operator === '+' && source.includes('total')) {
+  if (detectedOperations.length === 0 && value.operator === '+' && normalizeCueTokens(challengeText).includes('total')) {
     detectedOperations.push('+');
   }
   if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return fail('multiple-or-conflicting-operation-cues');
@@ -808,7 +822,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   if (evidence.operation.length >= 2 && !evidenceOccursInSource(source, evidence.operation)) {
     return fail('operation-evidence-not-grounded');
   }
-  if (!operationCueMatches(OPERATION_CUES[value.operator], evidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-evidence-not-recognised');
+  if (!operationCueMatches(OPERATION_CUES[value.operator], rawEvidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-evidence-not-recognised');
   if (evidence.operation.length < 2 && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-symbol-or-cue-not-grounded');
   if (dimensionA && dimensionB && dimensionA !== dimensionB && !speedTimeProduct) return fail('operand-dimensions-conflict');
   const dimension = source;
@@ -816,13 +830,13 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const asksForce = physicalDimension(challengeText) === 'force' || containsNoisyTerm(challengeText, ['force']);
   const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(dimension);
   const explicitForceReduction = value.operator === '-' &&
-    operationCueMatches(/(?:lose|loses|lost|losing|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, evidence.operation + source) &&
+    operationCueMatches(/(?:lose|loses|lost|losing|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal)/u.test(questionAndSource);
   const explicitForceIncrease = value.operator === '+' &&
-    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|adds?\\d+more|adds?\\w+more|ads?\\w+more)/u, evidence.operation + source) &&
+    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|adds?\\d+more|adds?\\w+more|ads?\\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
   const explicitForceScale = value.operator === '*' &&
-    operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing))/u, evidence.operation + source) &&
+    operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing))/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
   if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
