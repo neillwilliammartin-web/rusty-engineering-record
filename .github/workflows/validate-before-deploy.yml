@@ -7,6 +7,7 @@ on:
       - rusty-cpu-preflight-20261210
   push:
     branches:
+      - main
       - rusty-cpu-preflight-20261210
 
 permissions:
