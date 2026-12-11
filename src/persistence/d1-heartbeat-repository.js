@@ -450,9 +450,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       return clone(await get('notification_scan_cursor', 'singleton'));
     },
     async setNotificationScanCursor(postId) {
-      const id = text(postId, 'postId');
+      if (postId !== null && (typeof postId !== 'string' || !postId.trim())) throw new TypeError('postId must be null or a non-empty string');
       const timestamp = now();
-      const value = { postId: id, updatedAt: timestamp };
+      const value = { postId: postId === null ? null : postId.trim(), updatedAt: timestamp };
       const existing = await get('notification_scan_cursor', 'singleton');
       if (existing) {
         await replace('notification_scan_cursor', 'singleton', value, { state: 'active', updatedAt: timestamp });

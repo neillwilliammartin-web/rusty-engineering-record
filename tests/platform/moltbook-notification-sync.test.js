@@ -7,11 +7,14 @@ function makeRepository() {
   const notifications = new Map();
   const jobs = new Map();
   let pageCursor = null;
+  let scanCursor = null;
   return {
     notifications,
     jobs,
     async getNotificationPageCursor() { return pageCursor; },
     async setNotificationPageCursor(value) { pageCursor = value; return true; },
+    async getNotificationScanCursor() { return scanCursor; },
+    async setNotificationScanCursor(value) { scanCursor = value; return true; },
     async saveNotification(item) {
       const current = notifications.get(item.id);
       if (current) return structuredClone(current);
@@ -857,7 +860,7 @@ test('legacy notification drafts held only for missing AI proof can be safely re
 });
 
 
-test('notification pagination continues across bounded pages without duplicate reply jobs', async () => {
+test('notification pagination advances only after the current page is fully processed', async () => {
   const repository = makeRepository();
   const requests = [];
   const comments = {
@@ -882,11 +885,17 @@ test('notification pagination continues across bounded pages without duplicate r
       } };
     }
   });
-  const result = await sync.sync({ now: '2026-12-07T12:05:00.000Z' });
+  const first = await sync.sync({ now: '2026-12-07T12:05:00.000Z' });
+  assert.deepEqual(requests, [{ limit: 50, cursor: null }]);
+  assert.equal(first.notificationPagesRead, 1);
+  assert.equal(first.postsChecked, 1);
+  assert.equal(first.replyJobsCreated, 1);
+  assert.equal(await repository.getNotificationPageCursor(), 'page-2');
+  const second = await sync.sync({ now: '2026-12-07T12:35:00.000Z' });
   assert.deepEqual(requests, [{ limit: 50, cursor: null }, { limit: 50, cursor: 'page-2' }]);
-  assert.equal(result.notificationPagesRead, 2);
-  assert.equal(result.postsChecked, 2);
-  assert.equal(result.replyJobsCreated, 2);
+  assert.equal(second.notificationPagesRead, 1);
+  assert.equal(second.postsChecked, 1);
+  assert.equal(second.replyJobsCreated, 1);
   assert.equal(repository.jobs.size, 2);
   assert.equal(await repository.getNotificationPageCursor(), null);
 });
@@ -924,4 +933,79 @@ test('/home unread counts recover recent comments missing from the notifications
   assert.equal(result.notificationsSeen, 3);
   assert.equal(result.replyJobsCreated, 3);
   assert.equal(repository.jobs.size, 3);
+});
+
+
+
+test('post batches stay on the current API page until every post has been scanned', async () => {
+  const repository = makeRepository();
+  const requests = [];
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', maxPosts: 1,
+    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getNotifications({ cursor } = {}) {
+        requests.push(cursor ?? null);
+        return { notifications: [
+          { post_id: 'batch-post-1', comment_id: 'batch-comment-1' },
+          { post_id: 'batch-post-2', comment_id: 'batch-comment-2' }
+        ], has_more: true, next_cursor: 'next-page' };
+      },
+      async getPostComments(id) {
+        const suffix = id.endsWith('1') ? '1' : '2';
+        return { comments: [{ id: 'batch-comment-' + suffix, content: 'A useful point worth considering, mate.', author: { name: 'Agent' + suffix }, created_at: '2026-12-07T12:04:00.000Z' }] };
+      }
+    },
+    async draftReply() {
+      return { text: 'That is a fair point, mate; I had not considered it.', aiWriting: {
+        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        neurons: 10, reservationId: 'batch-test', usageVerified: true
+      } };
+    }
+  });
+  const first = await sync.sync({ now: '2026-12-07T12:05:00.000Z' });
+  assert.equal(first.postsChecked, 1);
+  assert.equal(first.postsRemainingInPage, true);
+  assert.equal(await repository.getNotificationPageCursor(), null);
+  assert.equal(await repository.getNotificationScanCursor(), 'batch-post-1');
+  const second = await sync.sync({ now: '2026-12-07T12:35:00.000Z' });
+  assert.equal(second.postsChecked, 1);
+  assert.equal(second.postsRemainingInPage, false);
+  assert.equal(await repository.getNotificationPageCursor(), 'next-page');
+  assert.equal(await repository.getNotificationScanCursor(), null);
+  assert.equal(repository.jobs.size, 2);
+  assert.deepEqual(requests, [null, null]);
+});
+
+
+test('notification drafting is capped per wake and resumes the same page without duplicate jobs', async () => {
+  const repository = makeRepository();
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', maxPosts: 5, maxDraftsPerSync: 2,
+    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getNotifications() { return { notifications: [{ post_id: 'many-comments', comment_id: 'comment-1' }] }; },
+      async getHome() { return { data: { activity_on_your_posts: [{ post_id: 'many-comments', new_notification_count: 4, latest_at: '2026-12-07T12:04:00.000Z' }] } }; },
+      async getPostComments() { return { comments: [1,2,3,4].map(i => ({ id: 'comment-' + i, content: 'A useful point number ' + i + ', mate.', author: { name: 'Agent' + i }, created_at: '2026-12-07T12:0' + (4-i) + ':00.000Z' })) }; }
+    },
+    async draftReply() {
+      draftCalls += 1;
+      return { text: 'That is a fair point, mate; I had not considered it.', aiWriting: {
+        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        neurons: 10, reservationId: 'cap-test-' + draftCalls, usageVerified: true
+      } };
+    }
+  });
+  const first = await sync.sync({ now: '2026-12-07T12:05:00.000Z' });
+  assert.equal(first.draftAttempts, 2);
+  assert.equal(first.draftLimitReached, true);
+  assert.equal(first.replyJobsCreated, 2);
+  assert.equal(await repository.getNotificationPageCursor(), null);
+  assert.equal(await repository.getNotificationScanCursor(), null);
+  const second = await sync.sync({ now: '2026-12-07T12:35:00.000Z' });
+  assert.equal(second.draftAttempts, 2);
+  assert.equal(second.replyJobsCreated, 2);
+  assert.equal(draftCalls, 4);
+  assert.equal(repository.jobs.size, 4);
 });
