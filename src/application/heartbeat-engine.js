@@ -160,7 +160,7 @@ async function parkDailyLimitedPosts(input, ports, now, nowMs) {
 }
 
 async function runResearchCycleOnce(input, ports, now) {
-  if (input.researchCycleRan === true || input.researchCycleAllowed !== true ||
+  if (input.researchCycleAllowed !== true ||
       typeof ports.research?.runCycle !== 'function') return;
   const slotMinute = Number.isFinite(Date.parse(input.scheduledSlot ?? ''))
     ? new Date(input.scheduledSlot).getUTCMinutes() : null;
@@ -168,14 +168,21 @@ async function runResearchCycleOnce(input, ports, now) {
     ? input.workProfile : slotMinute === 15 ? 'a' : slotMinute === 45 ? 'b' : 'all';
   const completedProfiles = Array.isArray(input.researchProfilesCompleted)
     ? input.researchProfilesCompleted : [];
-  if (completedProfiles.includes(workProfile) ||
+  const attemptedProfiles = [
+    ...(Array.isArray(input.researchProfilesAttempted) ? input.researchProfilesAttempted : []),
+    ...(typeof input.researchProfileAttempted === 'string' ? [input.researchProfileAttempted] : [])
+  ];
+  if (completedProfiles.includes(workProfile) || attemptedProfiles.includes(workProfile) ||
       (input.isContinuation === true && workProfile === 'all')) return;
+  input.researchProfileAttempted = workProfile;
   let researchCompleted = false;
   try {
-    input.researchSummary = await ports.research.runCycle({ now, workProfile });
-    researchCompleted = true;
+    const summary = await ports.research.runCycle({ now, workProfile });
+    if (!summary || typeof summary !== 'object' || Array.isArray(summary)) throw new Error('research-cycle-returned-no-summary');
+    input.researchSummary = summary;
+    researchCompleted = summary.failed !== true;
   } catch (error) {
-    input.researchSummary = { warnings: ['research-cycle:' + error.message] };
+    input.researchSummary = { warnings: ['research-cycle:' + (error?.message ?? 'unknown')] };
   }
   input.researchCycleRan = true;
   input.researchProfileStatus = researchCompleted
@@ -187,15 +194,16 @@ async function runResearchCycleOnce(input, ports, now) {
     const summary = input.researchSummary ?? {};
     try {
       await ports.storage.recordHeartbeatEvent({
-        id: input.runId + ':research-profile:' + workProfile,
+        id: input.logicalHeartbeatId + ':research-profile:' + workProfile + ':' + (input.wakeSlot ?? input.scheduledSlot ?? now),
         heartbeatId: input.logicalHeartbeatId,
         at: now,
-        type: researchCompleted ? 'research-profile-completed' : 'research-profile-failed',
+        type: researchCompleted ? 'research-profile-execution' : 'research-profile-execution-failed',
         description: researchCompleted
           ? 'Rusty completed research Profile ' + workProfile.toUpperCase() + (input.researchProfileStatus === 'completed-with-warnings' ? ' with warnings.' : '.')
           : 'Rusty attempted research Profile ' + workProfile.toUpperCase() + ' but the research cycle failed.',
         details: {
           workerRunId: input.runId,
+          wakeSlot: input.wakeSlot ?? null,
           workProfile,
           outcome: input.researchProfileStatus,
           agentsFound: Number(summary.agentsFound ?? 0),
@@ -234,6 +242,7 @@ async function finish(input, ports, now, status, details = {}) {
     publicWrites: details.publicWrites ?? 0,
     ordinaryCommentsSent: details.ordinaryCommentsSent ?? 0,
     research: input.researchSummary ?? null,
+    researchProfileAttempted: input.researchProfileAttempted ?? null,
     researchProfileCompleted: input.researchProfileCompleted ?? null,
     researchProfileStatus: input.researchProfileStatus ?? null,
     notificationSync: input.notificationSyncThisStep ?? null,
@@ -460,6 +469,14 @@ export async function runHeartbeat(input, ports) {
     // community comments in the public-action queue.
     return sortWorkByPriority(input.jobs.filter(candidate => isRunnableNow(candidate, selectionNowMs)))[0] ?? null;
   };
+  const refreshOpenJobs = async () => {
+    if (typeof ports.storage.listOpenJobs !== 'function') return;
+    const refreshed = await ports.storage.listOpenJobs(500);
+    input.jobs.splice(0, input.jobs.length, ...refreshed);
+  };
+  // Refresh durable jobs after inbox work: a deferred retry may become due
+  // during the read, and the initial in-memory queue may no longer be current.
+  await refreshOpenJobs();
   let job = selectRunnableJob();
   if (!job) {
     // Pending notification replies are isolated work: an unsafe or held draft
@@ -468,16 +485,14 @@ export async function runHeartbeat(input, ports) {
     // Inbox trouble only holds notification replies. It must never stop the
     // independent post, comment, RSS or discussion-discovery lanes.
     await runResearchCycleOnce(input, ports, now);
-    // Research can create new discussion/follow/recommendation jobs. Reload
-    // only when its summary confirms that it actually queued work.
-    const researchJobsCreated = (input.researchSummary?.initialCommentsQueued ?? 0) +
-      (input.researchSummary?.conversationRepliesQueued ?? 0) +
-      (input.researchSummary?.ownerResearchQueued ?? 0);
-    if (researchJobsCreated > 0 && typeof ports.storage.listOpenJobs === 'function') {
-      const refreshed = await ports.storage.listOpenJobs(500);
-      input.jobs.splice(0, input.jobs.length, ...refreshed);
-      job = selectRunnableJob();
-    }
+    // Reload unconditionally: research may create work and a retry may become
+    // due while the research cycle is running.
+    await refreshOpenJobs();
+    job = selectRunnableJob();
+  }
+  if (!job && input.pendingNotificationWork?.length) {
+    await refreshOpenJobs();
+    job = selectRunnableJob();
   }
   if (!job && input.pendingNotificationWork?.length) {
     return finish(input, ports, now, 'safe-work-pending', {
