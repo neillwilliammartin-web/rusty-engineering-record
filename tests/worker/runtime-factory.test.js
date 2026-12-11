@@ -706,7 +706,56 @@ test('full scheduled heartbeat checks the inbox alongside a due post while outbo
   assert.equal(step.result.notificationSync.available, true);
   assert.equal(step.result.notificationSync.notificationsSeen, 0);
   assert.ok(aiCalls.length <= 1, 'the due scheduled post may draft at most once in this heartbeat step');
+  const postPrompt = aiCalls.flatMap(call => call.input.messages.map(message => message.content)).join('\\n');
+  assert.match(postPrompt, /silently proofread the complete final draft/u);
+  const outcomes = await runtime.researchRepository.listResearchRecords({
+    kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
+  });
+  assert.equal(outcomes.length, 1);
+  assert.equal(outcomes[0].status, 'accepted');
+  assert.equal(outcomes[0].attemptCount, 1);
+  assert.equal(outcomes[0].firstPass, true);
   const report = await runtime.getHeartbeatReport(step.logicalHeartbeatId);
   assert.ok(report.events.some(event => event.type === 'notification-inbox-checked'));
   assert.equal(report.events.some(event => event.type === 'public-action-confirmed'), false);
+});
+
+test('a failed scheduled-post draft QA check is saved as durable learning with a repair count', async () => {
+  const now = '2026-12-11T09:15:00.000Z';
+  const invalidDraft = 'The office has automated the meeting room, the filing cabinet and the coffee machine, but nobody has managed to automate the person who keeps moving the kettle into the wrong kitchen “';
+  const runtime = createRustyWorkerRuntime(env({
+    RUSTY_PUBLIC_ACTIONS_ENABLED: 'false',
+    RUSTY_LIVE_STARTED_AT: '2026-12-10T00:00:00.000Z',
+    AI: {
+      async run() {
+        return { response: invalidDraft, usage: { neurons: 23 } };
+      }
+    }
+  }), {
+    clock: { now: () => now },
+    fetchImpl: async (url, options = {}) => {
+      assert.equal(options.method ?? 'GET', 'GET');
+      return new Response(JSON.stringify({
+        success: true,
+        data: { notifications: [], posts: [], comments: [] }
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+  });
+  runtime.ports.research = { async runCycle() { return { discussionsFound: 0, feedItemsFound: 0 }; } };
+
+  const step = await runtime.runScheduledStep({ runId: 'isolated-post-qa-rejection' });
+  const lessons = await runtime.researchRepository.listResearchRecords({
+    kind: 'writing-draft-learning', lane: 'writing-quality', limit: 10
+  });
+  assert.equal(lessons.length, 1);
+  assert.equal(lessons[0].status, 'rejected');
+  assert.equal(lessons[0].contentType, 'post');
+  assert.equal(lessons[0].purpose, 'scheduled-post');
+  assert.equal(lessons[0].jobId, 'scheduled-post:2026-12-11:participation');
+  assert.equal(lessons[0].attemptCount, 1);
+  assert.equal(lessons[0].firstPass, true);
+  assert.ok(lessons[0].diagnosticReasons.includes('post ending is incomplete or unpunctuated'));
+  assert.ok(lessons[0].diagnosticReasons.includes('post contains an unfinished quotation'));
+  assert.equal(step.result.job.state, 'deferred');
+  assert.equal(runtime.publicWritesEnabled, false);
 });
