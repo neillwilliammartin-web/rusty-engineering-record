@@ -657,6 +657,31 @@ export async function runHeartbeat(input, ports) {
       }
       if (generated?.accepted !== true) {
         const reason = generated?.reason ?? 'ai-post-draft-not-accepted';
+        const responseDiagnostics = generated?.responseDiagnostics && typeof generated.responseDiagnostics === 'object'
+          ? generated.responseDiagnostics : null;
+        if (responseDiagnostics && responseDiagnostics.failureClass !== 'content-candidate') {
+          await persistPostDraftRecord(ports, {
+            id: 'writing-draft-outcome:post:' + job.id + ':' + crypto.randomUUID(),
+            kind: 'writing-draft-outcome',
+            lane: 'writing-quality',
+            subjectId: job.id,
+            createdAt: now,
+            status: 'technical-failure',
+            reason,
+            failureClass: responseDiagnostics.failureClass ?? 'unknown',
+            responseDiagnostics: {
+              responseShape: responseDiagnostics.responseShape ?? null,
+              status: responseDiagnostics.status ?? null,
+              finishReason: responseDiagnostics.finishReason ?? null,
+              incompleteReason: responseDiagnostics.incompleteReason ?? null,
+              providerCode: responseDiagnostics.providerCode ?? null,
+              textCharacters: Number.isFinite(responseDiagnostics.textCharacters) ? responseDiagnostics.textCharacters : 0,
+              inputTokens: Number.isFinite(responseDiagnostics.inputTokens) ? responseDiagnostics.inputTokens : null,
+              outputTokens: Number.isFinite(responseDiagnostics.outputTokens) ? responseDiagnostics.outputTokens : null
+            },
+            attemptCount: Number(job.payload?.postDraftTechnicalRetryCount ?? 0) + 1
+          });
+        }
         const qualityErrors = Array.isArray(generated?.draftDiagnostics?.reasons)
           ? [...new Set(generated.draftDiagnostics.reasons.filter(error => Object.hasOwn(POST_DRAFT_QA_GUIDANCE, error)))]
           : [];
