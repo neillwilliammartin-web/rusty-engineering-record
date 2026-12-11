@@ -1031,3 +1031,58 @@ test('research runs once for a new logical heartbeat after a queued action, usin
   assert.equal(result.status, 'processed');
   assert.deepEqual(profiles, ['a']);
 });
+
+test('a new scheduled wake on an active heartbeat checks inbox and runs the other research profile once', async () => {
+  const now = '2026-12-11T03:45:00.000Z';
+  const h = createHarness({ now });
+  let inboxReads = 0;
+  const profiles = [];
+  h.ports.notifications = { async sync() {
+    inboxReads += 1;
+    return { available: true, pendingWork: [] };
+  } };
+  h.ports.research = { async runCycle(input) {
+    profiles.push(input.workProfile);
+    return { discussionsFound: 0 };
+  } };
+  const result = await engine.runHeartbeat({
+    runId: 'continued-heartbeat-wake-b',
+    leaseMs: 60_000,
+    isContinuation: true,
+    wakeSlot: now,
+    workProfile: 'b',
+    researchProfilesCompleted: ['a'],
+    notificationSyncSummary: { available: true, wakeSlot: '2026-12-11T03:15:00.000Z' },
+    jobs: [],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'idle');
+  assert.equal(inboxReads, 1);
+  assert.deepEqual(profiles, ['b']);
+  assert.equal(result.researchProfileCompleted, 'b');
+  assert.equal(result.notificationSync.wakeSlot, now);
+});
+
+test('a second step in the same scheduled wake does not repeat inbox or profile work', async () => {
+  const now = '2026-12-11T03:45:00.000Z';
+  const h = createHarness({ now });
+  let inboxReads = 0;
+  let researchReads = 0;
+  h.ports.notifications = { async sync() { inboxReads += 1; return { available: true, pendingWork: [] }; } };
+  h.ports.research = { async runCycle() { researchReads += 1; return {}; } };
+  const result = await engine.runHeartbeat({
+    runId: 'same-wake-second-step',
+    leaseMs: 60_000,
+    isContinuation: true,
+    wakeSlot: now,
+    workProfile: 'b',
+    researchProfilesCompleted: ['a', 'b'],
+    notificationSyncSummary: { available: true, wakeSlot: now },
+    jobs: [],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'idle');
+  assert.equal(inboxReads, 0);
+  assert.equal(researchReads, 0);
+  assert.equal(result.researchProfileCompleted, null);
+});
