@@ -687,8 +687,11 @@ function deriveGroundedEvidence(value, challengeText) {
     .map(([operator]) => operator);
   const groundedOperator = ['+', '-', '*', '/'].includes(item.operator)
     ? item.operator : detectedOperations.length === 1 ? detectedOperations[0] : null;
+  const existingOperationGrounded = Boolean(existing.opE &&
+    (evidenceOccursInSource(source, normalizeEvidence(existing.opE)) ||
+      operatorSymbolBetweenEvidence(challengeText, existing.aE, existing.bE, existing.opE)));
   if (existing.aE && existing.bE && existing.opE && existing.qE &&
-      groundedOperator === item.operator) return item;
+      existingOperationGrounded && groundedOperator === item.operator) return item;
   const candidateA = existing.aE
     ? { evidence: existing.aE, units: unitSignature(existing.aE) || unitSignatureAfterEvidence(challengeText, existing.aE) }
     : deriveGroundedOperandEvidence(finiteOperand(item.operandA), challengeText);
@@ -696,7 +699,8 @@ function deriveGroundedEvidence(value, challengeText) {
     ? { evidence: existing.bE, units: unitSignature(existing.bE) || unitSignatureAfterEvidence(challengeText, existing.bE) }
     : deriveGroundedOperandEvidence(finiteOperand(item.operandB), challengeText);
   if (!candidateA || !candidateB || !candidateA.units || candidateA.units !== candidateB.units) return item;
-  const operation = existing.opE || OPERATION_CUES[groundedOperator]?.exec(source)?.[0] || null;
+  const operation = existingOperationGrounded ? existing.opE :
+    OPERATOR_INFERENCE_CUES[groundedOperator]?.exec(source)?.[0] || null;
   const question = existing.qE || deriveQuestionEvidence(source);
   if (!operation || !question) return item;
   return {
