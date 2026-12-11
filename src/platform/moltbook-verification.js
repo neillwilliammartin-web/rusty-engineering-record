@@ -626,7 +626,7 @@ const OPERATION_CUES = Object.freeze({
   '/': /(?:dividedby|quotient|over)/u
 });
 const OPERATOR_INFERENCE_CUES = Object.freeze({
-  '+': /(?:plus|add|adds|added|adding|sum|gain|gains|gained|increaseby|increasedby|accelerateby|acceleratesby|acceleratedby|acceleratingby|boostsby|samedirection)/u,
+  '+': /(?:plus|add|adds|ads|added|adding|sum|gain|gains|gained|increaseby|increasedby|accelerateby|acceleratesby|acceleratedby|acceleratingby|boostsby|samedirection)/u,
   '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|decreasedby|lose|loses|lost|losing|removed|oppositedirection)/u,
   '*': /(?:times|multipliedby|productof)/u,
   '/': /(?:dividedby|quotient)/u
