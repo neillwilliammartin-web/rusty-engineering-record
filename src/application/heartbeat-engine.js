@@ -331,12 +331,9 @@ export async function runHeartbeat(input, ports) {
     }
   }
 
-  const scheduledPostDue = input.jobs.some(candidate =>
-    candidate.kind === 'post' && isPublicJobRunnable(candidate));
-
-  // Read the inbox on every cycle that does not have a legal original post due.
-  // Discussion comments must never keep the notification queue invisible.
-  if (typeof ports.notifications?.sync === 'function' && !scheduledPostDue && input.isContinuation !== true) {
+  // Every scheduled heartbeat checks the inbox, including a slot with a due
+  // original post. Continuation steps reuse the first step's durable inbox result.
+  if (typeof ports.notifications?.sync === 'function' && input.isContinuation !== true) {
     let notificationSync;
     try {
       notificationSync = await ports.notifications.sync({ now });
@@ -392,31 +389,30 @@ export async function runHeartbeat(input, ports) {
     // community comments in the public-action queue.
     return sortWorkByPriority(input.jobs.filter(isRunnableNow))[0] ?? null;
   };
-  let job = selectRunnableJob();
-  if (!job) {
-    // Pending notification replies are isolated work: an unsafe or held draft
-    // must never starve independent discovery, community comments or research.
-    // Continue through the independent research lane before reporting the hold.
-    // Inbox trouble only holds notification replies. It must never stop the
-    // independent post, comment, RSS or discussion-discovery lanes.
-    if (typeof ports.research?.runCycle === 'function' && input.isContinuation !== true) {
-      try {
-        input.researchSummary = await ports.research.runCycle({ now });
-      } catch (error) {
-        input.researchSummary = { warnings: ['research-cycle:' + error.message] };
-      }
+  // Run the core discovery cycle on every scheduled heartbeat, not only when
+  // the public-action queue happens to be empty. A busy queue must not stop Rusty
+  // discovering fresh discussions. Optional work is assigned by the saved slot.
+  if (typeof ports.research?.runCycle === 'function' && input.isContinuation !== true) {
+    const scheduledAt = Date.parse(input.scheduledSlot ?? now);
+    const slotMinute = new Date(Number.isFinite(scheduledAt) ? scheduledAt : nowMs).getUTCMinutes();
+    const researchProfile = slotMinute === 45 ? 'B' : 'A';
+    try {
+      input.researchSummary = await ports.research.runCycle({ now, profile: researchProfile });
+    } catch (error) {
+      input.researchSummary = { warnings: ['research-cycle:' + error.message] };
     }
-    // Research can create new discussion/follow/recommendation jobs. Reload
-    // only when its summary confirms that it actually queued work.
+    // Research can create initial comments, conversation replies, follows and
+    // owner-research tasks. Reload only when the summary confirms queued work.
     const researchJobsCreated = (input.researchSummary?.initialCommentsQueued ?? 0) +
       (input.researchSummary?.conversationRepliesQueued ?? 0) +
+      (input.researchSummary?.followJobsQueued ?? 0) +
       (input.researchSummary?.ownerResearchQueued ?? 0);
     if (researchJobsCreated > 0 && typeof ports.storage.listOpenJobs === 'function') {
       const refreshed = await ports.storage.listOpenJobs(500);
       input.jobs.splice(0, input.jobs.length, ...refreshed);
-      job = selectRunnableJob();
     }
   }
+  let job = selectRunnableJob();
   if (!job && input.pendingNotificationWork?.length) {
     return finish(input, ports, now, 'safe-work-pending', {
       reason: 'notification-reply-needs-a-safe-draft',
