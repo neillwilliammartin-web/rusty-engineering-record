@@ -930,7 +930,7 @@ export function buildVerificationLearningGuidance(records = []) {
               ? 'Expired challenges cannot be reused. Solve only the current fresh challenge and check its expiry immediately before submission.'
               : 'A previous challenge was held because its interpretation was not proven. Use the current source text and local evidence checks. Do not guess an unclear operation.';
     failed.push(guidance);
-    if (failed.length >= 1) break;
+    if (failed.length >= 2) break;
   }
   const verified = source.filter(record => record?.status === 'verified' && record.verifiedInterpretation &&
     typeof record.challengeText === 'string').slice(0, 1);
