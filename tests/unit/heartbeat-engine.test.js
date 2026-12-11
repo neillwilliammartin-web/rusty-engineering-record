@@ -828,3 +828,167 @@ test('environment-disabled public action performs no readback and is not counted
   assert.equal(h.heartbeatState.commentReplyAttemptsByUtcDate?.['2026-12-10'] ?? 0, 0);
   assert.equal(jobs[0].state, 'held');
 });
+
+
+test('heartbeat keeps output-limit failures technical, defers once and never attempts a public write', async () => {
+  const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
+  const { createLimitTable } = await import('../../src/domain/limits.js');
+  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const { ideaCards } = await import('../../src/content/idea-cards.js');
+  const now = '2026-12-11T09:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['post-output-limit'] });
+  let blockedPublicWrites = 0;
+  h.platform.submit = async () => {
+    blockedPublicWrites += 1;
+    throw Object.assign(new Error('public writes blocked in regression'), { notSent: true });
+  };
+  const slot = createDailyPostSlots('2026-12-11')[0];
+  const post = createJob({ id: 'post-output-limit', idempotencyKey: 'moltbook:output-limit', priority: 1,
+    reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
+  const limits = createLimitTable({
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 45 }
+  });
+  const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
+  const records = [];
+  const result = await engine.runHeartbeat({
+    runId: 'run-output-limit', leaseMs: 60_000, jobs: [post],
+    heartbeatState: h.heartbeatState, utcDateCount: 0
+  }, {
+    ...h.ports, ideaRepository, ideaCards,
+    writing: { async draftPost() {
+      return { accepted: false, reason: 'ai-response-output-limited',
+        responseDiagnostics: { failureClass: 'output-limit', finishReason: 'length', outputTokens: 240 } };
+    } },
+    researchRepository: {
+      async listResearchRecords() { return records; },
+      async saveResearchRecord(record) { records.push(record); return record; }
+    }
+  });
+  assert.equal(result.status, 'deferred');
+  assert.equal(result.job.payload.postDraftTechnicalRetryCount, 1);
+  assert.equal(result.job.payload.postDraftAttemptCount ?? 0, 0, 'technical failure must not consume editorial rewrite');
+  assert.equal(result.job.reason, 'ai-post-ai-response-output-limited');
+  assert.equal(h.storage.intents.length, 0);
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(blockedPublicWrites, 0);
+  assert.equal(records.some(record => record.kind === 'writing-draft-learning'), false);
+});
+
+test('heartbeat performs exactly one controlled editorial rewrite and stores an approved example', async () => {
+  const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
+  const { createLimitTable } = await import('../../src/domain/limits.js');
+  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const { ideaCards } = await import('../../src/content/idea-cards.js');
+  const now = '2026-12-11T09:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['post-editorial-rewrite'] });
+  const slot = createDailyPostSlots('2026-12-11')[0];
+  const post = createJob({ id: 'post-editorial-rewrite', idempotencyKey: 'moltbook:editorial-rewrite', priority: 1,
+    reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
+  const limits = createLimitTable({
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 45 }
+  });
+  const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
+  const records = [];
+  const calls = [];
+  const approvedText = 'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?';
+  const writing = { async draftPost(input) {
+    calls.push(input);
+    return { accepted: true, text: calls.length === 1
+      ? 'The kettle has more authority in this house than the calendar; at least it knows when everyone needs a proper break'
+      : approvedText };
+  } };
+  const researchRepository = {
+    async listResearchRecords() { return records; },
+    async saveResearchRecord(record) { records.push(record); return record; }
+  };
+  const first = await engine.runHeartbeat({
+    runId: 'run-editorial-rewrite-1', leaseMs: 60_000, jobs: [post],
+    heartbeatState: h.heartbeatState, utcDateCount: 0
+  }, { ...h.ports, ideaRepository, ideaCards, writing, researchRepository });
+  assert.equal(first.status, 'deferred');
+  assert.equal(first.job.payload.postDraftAttemptCount, 1);
+  assert.ok(first.job.payload.postDraftQaFeedback.errors.includes('post ending is incomplete or unpunctuated'));
+  assert.equal(h.platform.writes.length, 0);
+
+  h.clock.set('2026-12-11T09:31:00.000Z');
+  const second = await engine.runHeartbeat({
+    runId: 'run-editorial-rewrite-2', leaseMs: 60_000, jobs: [first.job],
+    heartbeatState: h.heartbeatState, utcDateCount: 0
+  }, { ...h.ports, ideaRepository, ideaCards, writing, researchRepository });
+  assert.equal(calls.length, 2, 'one original draft plus exactly one controlled rewrite');
+  assert.match(calls[1].writingBrief.instruction, /Finish the final sentence/u);
+  assert.equal(second.status, 'processed');
+  assert.equal(second.job.state, 'completed');
+  assert.equal(h.platform.writes.length, 1);
+  const examples = records.filter(record => record.kind === 'writing-quality-example');
+  assert.equal(examples.length, 1);
+  assert.equal(examples[0].status, 'approved');
+  assert.ok(['gold', 'silver'].includes(examples[0].tier));
+  assert.equal(examples[0].text, approvedText);
+});
+
+test('technical empty AI post response is persisted and deferred without editorial rewrite or public write', async () => {
+  const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
+  const { createLimitTable } = await import('../../src/domain/limits.js');
+  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const { ideaCards } = await import('../../src/content/idea-cards.js');
+  const now = '2026-12-11T03:00:00.000Z';
+  const h = createHarness({ now });
+  const slot = createDailyPostSlots('2026-12-11')[0];
+  const post = createJob({
+    id: 'post-empty-ai-simulation', idempotencyKey: 'post-empty-ai-simulation',
+    priority: 1, reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key },
+    scheduledAt: now, createdAt: now
+  });
+  const limits = createLimitTable({
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiCalls: { dailyLimit: null },
+    ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 45 }
+  });
+  const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
+  const records = [];
+  const result = await engine.runHeartbeat({
+    runId: 'blocked-write-empty-ai', leaseMs: 60_000, jobs: [post],
+    heartbeatState: h.heartbeatState, utcDateCount: 0
+  }, {
+    ...h.ports,
+    ideaRepository,
+    ideaCards,
+    writing: { async draftPost() {
+      return {
+        accepted: false,
+        reason: 'ai-response-empty',
+        responseDiagnostics: {
+          failureClass: 'empty-output', responseShape: ['response'],
+          status: 'completed', finishReason: 'stop', incompleteReason: null,
+          textCharacters: 0, inputTokens: 33, outputTokens: 0
+        }
+      };
+    } },
+    researchRepository: {
+      async listResearchRecords() { return []; },
+      async saveResearchRecord(record) { records.push(structuredClone(record)); return true; }
+    }
+  });
+  assert.equal(result.status, 'deferred');
+  assert.equal(result.reason, 'ai-post-ai-response-empty');
+  assert.equal(result.job.payload.postDraftTechnicalRetryCount, 1);
+  assert.equal(result.job.payload.postDraftAttemptCount ?? 0, 0, 'technical failure must not consume editorial rewrite budget');
+  assert.equal(h.platform.writes.length, 0, 'the blocked public-write simulation must make no Moltbook writes');
+  assert.equal(h.events.includes('save-intent'), false);
+  assert.equal(records.length, 1);
+  assert.equal(records[0].kind, 'writing-draft-outcome');
+  assert.equal(records[0].status, 'technical-failure');
+  assert.equal(records[0].responseDiagnostics.failureClass, 'empty-output');
+  assert.equal(records[0].responseDiagnostics.inputTokens, 33);
+  assert.equal(Object.hasOwn(records[0], 'text'), false);
+});
