@@ -2,7 +2,7 @@ import { isAiWritingProof } from '../content/ai-writing-proof.js';
 import { countMoltbookCommentWords as wordCount, isCompleteMoltbookNotificationReplyDraft as isCompleteShortReply } from '../content/moltbook-comment-draft.js';
 import { createJob, transitionJob } from '../domain/jobs.js';
 
-const NOTIFICATION_REPLY_DRAFT_COOLDOWN_MS = 55 * 60 * 1000;
+const NOTIFICATION_REPLY_DRAFT_COOLDOWN_MS = 20 * 60 * 1000;
 
 function object(value) {
   return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
@@ -858,6 +858,12 @@ export function createMoltbookNotificationSynchronizer({
             summary.notificationDraftCooldownActive = true;
             summary.notificationDraftCooldownUntil = nextDraftAt;
           } catch {
+            // If the pacing write/readback is ambiguous, release only this
+            // exact timestamp reservation. A newer heartbeat's reservation
+            // is protected by the repository's compare-and-delete check.
+            try {
+              await repository.releaseNotificationDraftPacing?.({ lastDraftAt: draftCheckedAt });
+            } catch { /* Fail closed: no AI call is made while the marker is uncertain. */ }
             summary.draftingPausedByCooldown = true;
             summary.notificationReplyDraftBudget = summary.draftAttempts;
             summary.warnings.push('The notification draft pacing marker could not be persisted; no AI draft call was made.');
@@ -884,11 +890,21 @@ export function createMoltbookNotificationSynchronizer({
                 diagnostics: rejectedDraftRetry.payload.draftFailureDiagnostics ?? null
               }
             : null;
-          const attemptMarker = await saveRejectedDraftMarker({
-            repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
-            notification, author, commentText: content.trim(), receivedAt, checkedAt: draftCheckedAt,
-            failureKind: 'transient', failureReason: 'draft-generation-in-progress'
-          });
+          let attemptMarker;
+          try {
+            attemptMarker = await saveRejectedDraftMarker({
+              repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
+              notification, author, commentText: content.trim(), receivedAt, checkedAt: draftCheckedAt,
+              failureKind: 'transient', failureReason: 'draft-generation-in-progress'
+            });
+          } catch (error) {
+            // A failed pre-AI marker write must not consume a pacing slot:
+            // no paid AI request has been made. Release only our own marker.
+            try {
+              await repository.releaseNotificationDraftPacing?.({ lastDraftAt: draftCheckedAt });
+            } catch { /* Preserve the original error and never call AI. */ }
+            throw error;
+          }
           rejectedDraftRetry = attemptMarker.job;
           let draft;
           try {
