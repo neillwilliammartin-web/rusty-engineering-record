@@ -45,6 +45,46 @@ function limits() {
   });
 }
 
+test('scheduled runtime checks and records the notification inbox once on each Cron wake', async () => {
+  const db = createD1();
+  const clock = createFakeClock('2026-12-11T03:15:05.000Z');
+  const scans = [];
+  const runtime = createD1HeartbeatRuntime({
+    db,
+    limits: limits(),
+    clock,
+    platform: createFakePlatform(),
+    notifications: {
+      async sync({ now }) {
+        scans.push(now);
+        return { available: true, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: [] };
+      }
+    }
+  });
+
+  const firstSlot = '2026-12-11T03:15:00.000Z';
+  const first = await runtime.runScheduledStep({
+    runId: 'scheduled-inbox-a',
+    scheduledTime: Date.parse(firstSlot)
+  });
+  assert.equal(first.ran, true);
+  assert.equal(first.result.notificationSync.wakeSlot, firstSlot);
+  const firstEvents = await runtime.repository.listHeartbeatEvents(first.logicalHeartbeatId);
+  assert.equal(firstEvents.filter(event => event.type === 'notification-inbox-checked').length, 1);
+
+  clock.advanceBy(30 * 60_000);
+  const secondSlot = '2026-12-11T03:45:00.000Z';
+  const second = await runtime.runScheduledStep({
+    runId: 'scheduled-inbox-b',
+    scheduledTime: Date.parse(secondSlot)
+  });
+  assert.equal(second.ran, true);
+  assert.equal(second.result.notificationSync.wakeSlot, secondSlot);
+  const secondEvents = await runtime.repository.listHeartbeatEvents(second.logicalHeartbeatId);
+  assert.equal(secondEvents.filter(event => event.type === 'notification-inbox-checked').length, 1);
+  assert.equal(scans.length, 2);
+});
+
 test('runtime uses persistent jobs, public intents, usage reservations and heartbeat state end to end', async () => {
   const clock = createFakeClock('2026-12-07T12:00:00.000Z');
   const platform = createFakePlatform();
