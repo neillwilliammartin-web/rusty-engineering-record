@@ -1085,4 +1085,5 @@ test('a second step in the same scheduled wake does not repeat inbox or profile 
   assert.equal(inboxReads, 0);
   assert.equal(researchReads, 0);
   assert.equal(result.researchProfileCompleted, null);
+  assert.equal(result.notificationSync, null, 'do not re-record a previous wake inbox result');
 });
