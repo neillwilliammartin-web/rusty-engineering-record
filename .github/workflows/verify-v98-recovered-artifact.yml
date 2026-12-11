@@ -64,7 +64,7 @@ jobs:
       PROD_VERSION_ID: "1db9729f-c919-42e4-96b5-a154e26d651b"
       PROD_DEPLOYMENT_ID: "04227c47-0996-4a36-94b1-d1aa31caf811"
       PROD_COMMIT: "ee2262315d860d401932d92d9d2ab43258eaf85c"
-      PROD_BYTES: "838261"
+      PROD_BYTES: "838362"
       PROD_SHA256: "3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1"
       PROD_D1_ID: "7d3e71bd-77c5-4840-9e72-f38686a900b6"
     steps:
@@ -120,7 +120,6 @@ jobs:
           module = module.removesuffix(crlf + b"--" + crlf)
           module = module.removesuffix(crlf + b"-" + crlf)
           module = module.removesuffix(crlf)
-          print(f"DEBUG boundary={boundary!r} raw_start={raw[:100]!r} raw_end={raw[-150:]!r} part_start={matches[0][:220]!r} module_start={module[:220]!r} part_end={matches[0][-150:]!r} module_end={module[-150:]!r} module_len={len(module)}")
           assert len(module) == int(os.environ["PROD_BYTES"]), f"production module size mismatch: {len(module)}"
           digest = hashlib.sha256(module).hexdigest()
           assert digest == os.environ["PROD_SHA256"], f"production module SHA-256 mismatch: {digest}"
