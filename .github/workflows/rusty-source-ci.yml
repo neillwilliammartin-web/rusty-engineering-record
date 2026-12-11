@@ -20,6 +20,7 @@ on:
       - rusty-source-integrated-20261210
       - rusty-reliability-port-20261211
       - rusty-heartbeat-starvation-fix-20261211
+      - rusty-heartbeat-split-20261211
     paths:
       - "src/**"
       - "tests/**"
