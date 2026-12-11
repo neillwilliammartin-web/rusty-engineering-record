@@ -666,3 +666,47 @@ test('first-run launch time survives heartbeats and a runtime restart so a misse
   const finalMode = await restartedRuntime.repository.getOperationModeState();
   assert.equal(finalMode.liveStartedAt, '2026-12-09T00:15:00.000Z');
 });
+
+test('full scheduled heartbeat checks the inbox alongside a due post while outbound writes are blocked', async () => {
+  const now = '2026-12-11T09:15:00.000Z';
+  const reads = [];
+  const aiCalls = [];
+  const runtime = createRustyWorkerRuntime(env({
+    RUSTY_PUBLIC_ACTIONS_ENABLED: 'false',
+    RUSTY_LIVE_STARTED_AT: '2026-12-10T00:00:00.000Z',
+    AI: {
+      async run(model, input) {
+        aiCalls.push({ model, input });
+        return {
+          response: 'The office can automate every spreadsheet in the building, but it still cannot find the person who borrowed the good stapler. What would you automate first?',
+          usage: { neurons: 23 }
+        };
+      }
+    }
+  }), {
+    clock: { now: () => now },
+    fetchImpl: async (url, options = {}) => {
+      const method = options.method ?? 'GET';
+      assert.equal(method, 'GET', 'the isolated heartbeat must never make an outbound write');
+      const target = new URL(url);
+      reads.push(target.pathname);
+      return new Response(JSON.stringify({
+        success: true,
+        data: { notifications: [], posts: [], comments: [] }
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+  });
+
+  runtime.ports.research = { async runCycle() { return { discussionsFound: 0, feedItemsFound: 0 }; } };
+  const step = await runtime.runScheduledStep({ runId: 'isolated-full-heartbeat-0915' });
+
+  assert.equal(runtime.publicWritesEnabled, false);
+  assert.equal(reads.some(path => path.endsWith('/notifications')), true,
+    'the real notification adapter must read the inbox during a due-post heartbeat');
+  assert.equal(step.result.notificationSync.available, true);
+  assert.equal(step.result.notificationSync.notificationsSeen, 0);
+  assert.ok(aiCalls.length <= 1, 'the due scheduled post may draft at most once in this heartbeat step');
+  const report = await runtime.getHeartbeatReport(step.logicalHeartbeatId);
+  assert.ok(report.events.some(event => event.type === 'notification-inbox-checked'));
+  assert.equal(report.events.some(event => event.type === 'public-action-confirmed'), false);
+});
