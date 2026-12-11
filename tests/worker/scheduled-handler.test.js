@@ -29,6 +29,7 @@ test('one Cron wake can run the bounded saved-step batch with a full 21-second g
   const result = await handler(tick(), {});
   assert.equal(calls.length, 4);
   assert.deepEqual(calls.map((call) => call.stepIndex), [0, 1, 2, 3]);
+  assert.deepEqual(calls.map((call) => call.scheduledTime), Array(4).fill(tick().scheduledTime));
   assert.equal(new Set(calls.map((call) => call.runId)).size, 4);
   assert.deepEqual(sleeps, [21_000, 21_000, 21_000]);
   assert.deepEqual(result.stepBatch, {

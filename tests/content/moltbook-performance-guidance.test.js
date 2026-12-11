@@ -42,3 +42,12 @@ test('notification reply adapter rejects multi-sentence output even when the gen
   assert.equal(result.reason, 'reply-format-check-failed');
   assert.equal(result.aiWriting.reservationId, 'format-check');
 });
+
+test('ordinary community comment guidance preserves the retired one-sentence 8–18-word target and 25-word ceiling', async () => {
+  const { getMoltbookWritingGuidance } = await import('../../src/content/moltbook-performance-guidance.js');
+  const rules = getMoltbookWritingGuidance('comment').join(' ');
+  assert.match(rules, /one complete, punchy sentence/u);
+  assert.match(rules, /8–18 words/u);
+  assert.match(rules, /never more than 25/u);
+  assert.doesNotMatch(rules, /26–70 words/u);
+});

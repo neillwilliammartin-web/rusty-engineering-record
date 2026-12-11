@@ -117,7 +117,8 @@ export function createScheduledHandler({
       if (waitBeforeNextStep) await sleep(publicWriteGapMs);
       const result = await runtime.runScheduledStep({
         runId: `rusty-worker-${scheduledTime}-${executionId}-step-${stepIndex + 1}`,
-        stepIndex
+        stepIndex,
+        scheduledTime
       });
       steps.push(result);
       if (isTerminalStep(result)) break;

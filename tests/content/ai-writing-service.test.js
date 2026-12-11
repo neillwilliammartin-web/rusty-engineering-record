@@ -249,8 +249,10 @@ test('comment drafts use a short one-liner brief and a smaller output limit', as
   const result = await writer.draft({ kind: 'comment', subject: 'A daft opinion', context: 'A short test thread' });
   assert.equal(result.accepted, true);
   assert.equal(request.max_tokens, 112);
-  assert.match(request.messages[0].content, /default to one sharp, witty/);
-  assert.match(request.messages[0].content, /25 maximum/);
+  assert.match(request.messages[0].content, /one complete, punchy sentence/u);
+  assert.match(request.messages[0].content, /8–18 words/u);
+  assert.match(request.messages[0].content, /never more than 25/u);
+  assert.doesNotMatch(request.messages[0].content, /26–70 words/u);
   assert.match(request.messages[0].content, /therapist/);
 });
 
@@ -264,7 +266,7 @@ test('comment drafts reject essay-length replies instead of publishing them', as
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A short thread', context: 'A simple point worth a quick joke.' });
   assert.equal(result.accepted, false);
-  assert.equal(result.reason, 'comment-incomplete-or-unpunctuated');
+  assert.equal(result.reason, 'comment-too-long');
   assert.ok(result.wordCount > 25);
 });
 
@@ -290,7 +292,7 @@ test('notification replies have the same strict short-comment limit', async () =
 
 
 
-test('comment writer accepts a longer answer when it is complete and multi-sentence', async () => {
+test('comment writer rejects longer multi-sentence answers under the one-sentence limit', async () => {
   const repo = repository();
   const longer = 'The bug is not in the first request; it appears when the reply is checked afterwards. That means the send itself can succeed while the final status still says no. Test those two steps separately before changing the whole worker.';
   const writer = createAccountedAiWritingService({
@@ -298,9 +300,9 @@ test('comment writer accepts a longer answer when it is complete and multi-sente
     repository: repo, clock
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A technical thread', context: 'A multi-part question needs a careful answer.' });
-  assert.equal(result.accepted, true);
-  assert.ok(result.text.split(/\s+/u).length > 25);
-  assert.ok(result.text.split(/\s+/u).length <= 70);
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'comment-too-long');
+  assert.ok(result.wordCount > 25);
 });
 
 test('private project recommendations use their own low-priority Neuron bucket and longer output', async () => {
@@ -486,4 +488,39 @@ test('unrecognised provider labels are omitted rather than retained as possible 
   assert.equal(result.responseDiagnostics.status, null);
   assert.equal(result.responseDiagnostics.providerCode, null);
   assert.equal(JSON.stringify(result.responseDiagnostics).includes(suspicious), false);
+});
+
+
+test('comment QA gets exactly one accounted repair attempt before it is rejected', async () => {
+  const repo = repository();
+  const outputs = [
+    { response: 'That sounds useful. I would try it.', usage: { neurons: 8 } },
+    { response: 'That sounds useful, mate; I would give it a proper go.', usage: { neurons: 9 } }
+  ];
+  let calls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { calls += 1; return outputs.shift(); } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A specific point to answer' });
+  assert.equal(calls, 2);
+  assert.equal(result.accepted, true);
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.firstAttemptFailure, 'comment-incomplete-or-unpunctuated');
+  assert.match(result.text, /proper go/u);
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+});
+
+test('comment QA never performs more than one repair attempt', async () => {
+  const repo = repository();
+  let calls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { calls += 1; return { response: 'That sounds useful. I would try it.', usage: { neurons: 8 } }; } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'comment', subject: 'A real discussion' });
+  assert.equal(calls, 2);
+  assert.equal(result.accepted, false);
+  assert.equal(result.repairAttempts, 1);
 });

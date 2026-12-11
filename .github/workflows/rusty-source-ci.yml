@@ -2,7 +2,7 @@ name: Rusty source CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, rusty-source-integrated-20261210]
     paths:
       - "src/**"
       - "tests/**"
@@ -13,11 +13,16 @@ on:
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/rusty-source-ci.yml"
+      - ".github/workflows/deploy-isolated.yml"
   push:
     branches:
       - rusty-cpu-preflight-20261210
       - rusty-source-integrated-20261210
       - rusty-reliability-port-20261211
+      - rusty-heartbeat-starvation-fix-20261211
+      - rusty-split-release-overlay-20261211
+      - rusty-heartbeat-split-20261211
+      - rusty-post-output-retry-20261211
     paths:
       - "src/**"
       - "tests/**"

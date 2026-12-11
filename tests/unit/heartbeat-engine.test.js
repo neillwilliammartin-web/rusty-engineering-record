@@ -31,7 +31,7 @@ test('prioritises a due original post and saves intent before submit and public 
   assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-07'], 1);
 });
 
-test('a due scheduled post is processed before autonomous research is allowed to run', async () => {
+test('a due scheduled post is processed first, then the independent research cycle still runs', async () => {
   const now = '2026-12-07T09:00:00.000Z';
   const h = createHarness({ now, visibleIds: ['post-priority-1'] });
   let researchCalls = 0;
@@ -45,11 +45,11 @@ test('a due scheduled post is processed before autonomous research is allowed to
   }, h.ports);
   assert.equal(result.status, 'processed');
   assert.equal(result.job.id, 'post-priority-1');
-  assert.equal(researchCalls, 0);
-  assert.equal(notificationSyncCalls, 0);
+  assert.equal(researchCalls, 1);
+  assert.equal(notificationSyncCalls, 1);
 });
 
-test('a due community comment is processed before notification drafting and discovery', async () => {
+test('a due community comment is processed first and discovery still runs afterwards', async () => {
   const now = '2026-12-07T09:02:00.000Z';
   const h = createHarness({ now, visibleIds: ['comment-before-notification'] });
   let researchCalls = 0;
@@ -64,7 +64,7 @@ test('a due community comment is processed before notification drafting and disc
   assert.equal(result.status, 'processed');
   assert.equal(result.job.id, 'comment-before-notification');
   assert.equal(notificationSyncCalls, 1);
-  assert.equal(researchCalls, 0);
+  assert.equal(researchCalls, 1);
 });
 
 test('an unverified inbox never sends an old notification reply but does not block an ordinary comment', async () => {
@@ -144,7 +144,7 @@ test('a notification inbox outage does not stop independent discussion discovery
   assert.equal(researchCalls, 1);
 });
 
-test('pending notification work is handled before autonomous research or discovery', async () => {
+test('held notification work does not starve independent research or discovery', async () => {
   const now = '2026-12-07T09:05:00.000Z';
   const h = createHarness({ now });
   let researchCalls = 0;
@@ -152,11 +152,32 @@ test('pending notification work is handled before autonomous research or discove
   h.ports.storage.listOpenJobs = async () => [];
   h.ports.research = { async runCycle() { researchCalls += 1; return { discussionsFound: 10 }; } };
   const result = await engine.runHeartbeat({
-    runId: 'notification-before-research', leaseMs: 60_000, jobs: [],
+    runId: 'notification-does-not-starve-research', leaseMs: 60_000, jobs: [],
     heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(result.status, 'safe-work-pending');
-  assert.equal(researchCalls, 0);
+  assert.equal(result.reason, 'notification-reply-needs-a-safe-draft');
+  assert.equal(researchCalls, 1, 'discovery must run even while a notification reply remains held');
+  assert.deepEqual(result.pendingNotificationWork, [{ id: 'notification-1' }]);
+});
+
+test('research-created community work can proceed while a notification reply remains held', async () => {
+  const now = '2026-12-07T09:06:00.000Z';
+  const h = createHarness({ now, visibleIds: ['discovered-comment'] });
+  const discovered = job('discovered-comment', 'ordinary-comment', 4, now);
+  h.ports.notifications = { async sync() { return { available: true, pendingWork: [{ id: 'held-notification' }] }; } };
+  h.ports.research = { async runCycle() {
+    return { initialCommentsQueued: 1, discussionsFound: 1 };
+  } };
+  h.ports.storage.listOpenJobs = async () => [discovered];
+  const result = await engine.runHeartbeat({
+    runId: 'community-work-with-held-notification', leaseMs: 60_000, jobs: [],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.id, 'discovered-comment');
+  assert.equal(h.platform.writes.length, 1);
+  assert.deepEqual(result.pendingNotificationWork, [{ id: 'held-notification' }]);
 });
 
 test('defers a write until 21 seconds after the last public attempt', async () => {
@@ -853,15 +874,18 @@ test('heartbeat keeps output-limit failures technical, defers once and never att
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   const records = [];
+  const requestedOutputTokens = [];
+  const writing = { async draftPost(input) {
+    requestedOutputTokens.push(input.maxOutputTokens);
+    return { accepted: false, reason: 'ai-response-output-limited',
+      responseDiagnostics: { failureClass: 'output-limit', finishReason: 'length', outputTokens: input.maxOutputTokens } };
+  } };
   const result = await engine.runHeartbeat({
     runId: 'run-output-limit', leaseMs: 60_000, jobs: [post],
     heartbeatState: h.heartbeatState, utcDateCount: 0
   }, {
     ...h.ports, ideaRepository, ideaCards,
-    writing: { async draftPost() {
-      return { accepted: false, reason: 'ai-response-output-limited',
-        responseDiagnostics: { failureClass: 'output-limit', finishReason: 'length', outputTokens: 240 } };
-    } },
+    writing,
     researchRepository: {
       async listResearchRecords() { return records; },
       async saveResearchRecord(record) { records.push(record); return record; }
@@ -871,6 +895,22 @@ test('heartbeat keeps output-limit failures technical, defers once and never att
   assert.equal(result.job.payload.postDraftTechnicalRetryCount, 1);
   assert.equal(result.job.payload.postDraftAttemptCount ?? 0, 0, 'technical failure must not consume editorial rewrite');
   assert.equal(result.job.reason, 'ai-post-ai-response-output-limited');
+  assert.deepEqual(requestedOutputTokens, [192], 'first attempt uses a modestly increased budget');
+
+  h.clock.advanceBy(31 * 60_000);
+  const retry = await engine.runHeartbeat({
+    runId: 'run-output-limit-technical-retry', leaseMs: 60_000, jobs: [result.job],
+    heartbeatState: h.heartbeatState, utcDateCount: 0
+  }, {
+    ...h.ports, ideaRepository, ideaCards, writing,
+    researchRepository: {
+      async listResearchRecords() { return records; },
+      async saveResearchRecord(record) { records.push(record); return record; }
+    }
+  });
+  assert.equal(retry.status, 'held', 'only one technical retry is allowed');
+  assert.deepEqual(requestedOutputTokens, [192, 320], 'technical retry must not reuse the truncated token ceiling');
+
   assert.equal(h.storage.intents.length, 0);
   assert.equal(h.platform.writes.length, 0);
   assert.equal(blockedPublicWrites, 0);
@@ -996,4 +1036,100 @@ test('technical empty AI post response is persisted and deferred without editori
   assert.equal(records[0].responseDiagnostics.failureClass, 'empty-output');
   assert.equal(records[0].responseDiagnostics.inputTokens, 33);
   assert.equal(Object.hasOwn(records[0], 'text'), false);
+});
+test('research runs once for a new logical heartbeat after a queued action, using its scheduled-slot profile', async () => {
+  const now = '2026-12-11T03:15:00.000Z';
+  const h = createHarness({ now, visibleIds: ['profiled-post'] });
+  const profiles = [];
+  h.ports.research = { async runCycle(input) { profiles.push(input.workProfile); return { discussionsFound: 0 }; } };
+  const result = await engine.runHeartbeat({
+    runId: 'profiled-post-run', scheduledSlot: now, leaseMs: 60_000,
+    jobs: [job('profiled-post', 'post', 1, now, now)],
+    heartbeatState: h.heartbeatState, utcDateCount: 0
+  }, h.ports);
+  assert.equal(result.status, 'processed');
+  assert.deepEqual(profiles, ['a']);
+});
+
+test('a new scheduled wake on an active heartbeat checks inbox and runs the other research profile once', async () => {
+  const now = '2026-12-11T03:45:00.000Z';
+  const h = createHarness({ now });
+  let inboxReads = 0;
+  const profiles = [];
+  h.ports.notifications = { async sync() {
+    inboxReads += 1;
+    return { available: true, pendingWork: [] };
+  } };
+  h.ports.research = { async runCycle(input) {
+    profiles.push(input.workProfile);
+    return { discussionsFound: 0 };
+  } };
+  const result = await engine.runHeartbeat({
+    runId: 'continued-heartbeat-wake-b',
+    leaseMs: 60_000,
+    isContinuation: true,
+    wakeSlot: now,
+    workProfile: 'b',
+    researchProfilesCompleted: ['a'],
+    notificationSyncSummary: { available: true, wakeSlot: '2026-12-11T03:15:00.000Z' },
+    jobs: [],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'idle');
+  assert.equal(inboxReads, 1);
+  assert.deepEqual(profiles, ['b']);
+  assert.equal(result.researchProfileCompleted, 'b');
+  assert.equal(result.notificationSync.wakeSlot, now);
+});
+
+test('a second step in the same scheduled wake does not repeat inbox or profile work', async () => {
+  const now = '2026-12-11T03:45:00.000Z';
+  const h = createHarness({ now });
+  let inboxReads = 0;
+  let researchReads = 0;
+  h.ports.notifications = { async sync() { inboxReads += 1; return { available: true, pendingWork: [] }; } };
+  h.ports.research = { async runCycle() { researchReads += 1; return {}; } };
+  const result = await engine.runHeartbeat({
+    runId: 'same-wake-second-step',
+    leaseMs: 60_000,
+    isContinuation: true,
+    wakeSlot: now,
+    workProfile: 'b',
+    researchProfilesCompleted: ['a', 'b'],
+    notificationSyncSummary: { available: true, wakeSlot: now },
+    jobs: [],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'idle');
+  assert.equal(inboxReads, 0);
+  assert.equal(researchReads, 0);
+  assert.equal(result.researchProfileCompleted, null);
+  assert.equal(result.notificationSync, null, 'do not re-record a previous wake inbox result');
+});
+
+
+test('a job that becomes due during inbox and research work is selected before the notification hold', async () => {
+  const start = '2026-12-07T12:00:47.000Z';
+  const dueAt = '2026-12-07T12:00:50.000Z';
+  const h = createHarness({ now: start, visibleIds: ['late-comment'] });
+  const late = createJob({
+    id: 'late-comment', idempotencyKey: 'moltbook:late-comment',
+    priority: 2, state: 'deferred', reason: 'one controlled retry',
+    nextAttemptAt: dueAt, kind: 'ordinary-comment', sourceId: 'late-comment',
+    payload: { text: 'A safe comment that was deferred until just after the wake began.' },
+    createdAt: start
+  });
+  h.ports.notifications = { async sync() { return { available: true, pendingWork: [{ id: 'held-notification' }] }; } };
+  h.ports.research = { async runCycle() {
+    h.clock.set('2026-12-07T12:00:59.000Z');
+    return { discussionsFound: 1 };
+  } };
+  const result = await engine.runHeartbeat({
+    runId: 'late-due-during-wake', leaseMs: 60_000,
+    jobs: [late], heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.id, 'late-comment');
+  assert.equal(h.platform.writes.length, 1);
+  assert.deepEqual(result.pendingNotificationWork, [{ id: 'held-notification' }]);
 });
