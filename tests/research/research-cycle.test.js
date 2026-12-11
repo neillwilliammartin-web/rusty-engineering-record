@@ -677,7 +677,7 @@ test('alternating profiles split optional research feeds while discussion discov
   assert.equal(b.discussionsFound, 0);
   assert.equal(discussionReads, 2, 'core discussion discovery must run in both profiles');
   assert.deepEqual(feedReads.sort(), ['owner-a', 'owner-b', 'self-a', 'self-b']);
-  assert.equal(await repository.getSchedule('feeds:a'), '2026-12-11T03:30:00.000Z');
+  assert.equal(await repository.getSchedule('feeds:a'), '2026-12-11T04:15:00.000Z');
   assert.equal(await repository.getSchedule('feeds:b'), '2026-12-11T04:45:00.000Z');
 });
 
