@@ -157,10 +157,11 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  const parsed=await solver(c.challenge_text,{pass:1});
  assert.equal(parsed.operandA,20);
  assert.match(prompt,/distractor/iu);
- assert.match(prompt,/same quantity and units/iu);
+ assert.match(prompt,/same physical quantity and dimension/iu);
+ assert.match(prompt,/speed change explicitly phrased as accelerates\/slows by X may inherit/iu);
  assert.match(prompt,/force\/speed totals/iu);
  assert.match(prompt,/Missing or conflicting cues/iu);
- assert.match(prompt,/Quote full number phrases and units exactly/iu);
+ assert.match(prompt,/Quote full number phrases and any explicit units exactly/iu);
  assert.match(prompt,/confidence below 0\.99/iu);
  assert.ok(prompt.length <= 1_200, `verification prompt was ${prompt.length} characters`);
 });
