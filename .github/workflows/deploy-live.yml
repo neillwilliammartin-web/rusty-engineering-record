@@ -1,16 +1,9 @@
 name: Rusty gated live deployment
-# Live release is restricted to an explicit marker commit on the reviewed candidate branch.
 
 on:
   push:
     branches:
       - rusty-cpu-preflight-20261210
-  workflow_dispatch:
-    inputs:
-      confirmation:
-        description: "Type DEPLOY-LIVE to deploy the reviewed candidate to the live Rusty Worker"
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -21,12 +14,7 @@ concurrency:
 
 jobs:
   validate-and-deploy-live:
-    if: >-
-      github.ref == 'refs/heads/rusty-cpu-preflight-20261210' &&
-      (
-        (github.event_name == 'push' && contains(github.event.head_commit.message, '[deploy-live]')) ||
-        (github.event_name == 'workflow_dispatch' && inputs.confirmation == 'DEPLOY-LIVE')
-      )
+    if: contains(github.event.head_commit.message, '[deploy-live]')
     runs-on: ubuntu-latest
     steps:
       - name: Check out the reviewed candidate
