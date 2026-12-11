@@ -788,6 +788,7 @@ export async function runHeartbeat(input, ports) {
     const {
       postDraftAttemptCount: _postDraftAttemptCount,
       postDraftQaFeedback: _postDraftQaFeedback,
+      postDraftTechnicalRetryCount: _postDraftTechnicalRetryCount,
       ...cleanJobPayload
     } = job.payload ?? {};
     const preparedPayload = structuredClone({
