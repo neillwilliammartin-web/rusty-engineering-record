@@ -31,7 +31,7 @@ test('prioritises a due original post and saves intent before submit and public 
   assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-07'], 1);
 });
 
-test('a due scheduled post is processed after the inbox has still been checked', async () => {
+test('a due scheduled post is processed first, then the independent research cycle still runs', async () => {
   const now = '2026-12-07T09:00:00.000Z';
   const h = createHarness({ now, visibleIds: ['post-priority-1'] });
   let researchCalls = 0;
@@ -45,11 +45,11 @@ test('a due scheduled post is processed after the inbox has still been checked',
   }, h.ports);
   assert.equal(result.status, 'processed');
   assert.equal(result.job.id, 'post-priority-1');
-  assert.equal(researchCalls, 0);
+  assert.equal(researchCalls, 1);
   assert.equal(notificationSyncCalls, 1);
 });
 
-test('a due community comment is processed before notification drafting and discovery', async () => {
+test('a due community comment is processed first and discovery still runs afterwards', async () => {
   const now = '2026-12-07T09:02:00.000Z';
   const h = createHarness({ now, visibleIds: ['comment-before-notification'] });
   let researchCalls = 0;
@@ -64,7 +64,7 @@ test('a due community comment is processed before notification drafting and disc
   assert.equal(result.status, 'processed');
   assert.equal(result.job.id, 'comment-before-notification');
   assert.equal(notificationSyncCalls, 1);
-  assert.equal(researchCalls, 0);
+  assert.equal(researchCalls, 1);
 });
 
 test('an unverified inbox never sends an old notification reply but does not block an ordinary comment', async () => {
@@ -1017,4 +1017,17 @@ test('technical empty AI post response is persisted and deferred without editori
   assert.equal(records[0].responseDiagnostics.failureClass, 'empty-output');
   assert.equal(records[0].responseDiagnostics.inputTokens, 33);
   assert.equal(Object.hasOwn(records[0], 'text'), false);
+});
+test('research runs once for a new logical heartbeat after a queued action, using its scheduled-slot profile', async () => {
+  const now = '2026-12-11T03:15:00.000Z';
+  const h = createHarness({ now, visibleIds: ['profiled-post'] });
+  const profiles = [];
+  h.ports.research = { async runCycle(input) { profiles.push(input.workProfile); return { discussionsFound: 0 }; } };
+  const result = await engine.runHeartbeat({
+    runId: 'profiled-post-run', scheduledSlot: now, leaseMs: 60_000,
+    jobs: [job('profiled-post', 'post', 1, now, now)],
+    heartbeatState: h.heartbeatState, utcDateCount: 0
+  }, h.ports);
+  assert.equal(result.status, 'processed');
+  assert.deepEqual(profiles, ['a']);
 });
