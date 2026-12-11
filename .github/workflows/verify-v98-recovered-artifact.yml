@@ -117,9 +117,10 @@ jobs:
           matches = [part for part in parts if b'name="index.js"' in part]
           assert len(matches) == 1, f"expected exactly one index.js part, got {len(matches)}"
           module = matches[0].split(b"\r\n\r\n", 1)[1]
-          if b"\\r\\n--" in module:
-              module = module.rsplit(b"\\r\\n--", 1)[0]
-          module = module.rstrip(b"\\r\\n")
+          crlf = bytes((13, 10))
+          if crlf + b"--" in module:
+              module = module.rsplit(crlf + b"--", 1)[0]
+          module = module.rstrip(crlf)
           assert len(module) == int(os.environ["PROD_BYTES"]), f"production module size mismatch: {len(module)}"
           digest = hashlib.sha256(module).hexdigest()
           assert digest == os.environ["PROD_SHA256"], f"production module SHA-256 mismatch: {digest}"
