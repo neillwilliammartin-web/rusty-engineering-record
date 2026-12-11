@@ -661,6 +661,20 @@ function normalizeCueTokens(value) {
     .filter(Boolean);
 }
 
+function findOperationCue(pattern, value) {
+  const tokens = normalizeCueTokens(value);
+  const anchored = new RegExp('^(?:' + pattern.source + ')$', pattern.flags);
+  for (let start = 0; start < tokens.length; start += 1) {
+    let joined = '';
+    for (let size = 1; size <= 4 && start + size <= tokens.length; size += 1) {
+      joined += tokens[start + size - 1];
+      const normalized = normalizeEvidence(joined);
+      if (anchored.test(normalized)) return normalized;
+    }
+  }
+  return null;
+}
+
 function operationCueMatches(pattern, value) {
   const tokens = normalizeCueTokens(value);
   const anchored = new RegExp('^(?:' + pattern.source + ')$', pattern.flags);
@@ -747,11 +761,11 @@ function deriveGroundedEvidence(value, challengeText) {
     OPERATOR_EVIDENCE_ALIASES[item.operator]?.includes(normalizeEvidence(existing.opE)));
   if (existing.aE && existing.bE && existing.qE && sourceOperator &&
       item.operator !== sourceOperator && modelOperationAlias && !existingOperationGrounded) {
-    const operation = OPERATOR_INFERENCE_CUES[sourceOperator]?.exec(source)?.[0] || null;
+    const operation = findOperationCue(OPERATOR_INFERENCE_CUES[sourceOperator], challengeText);
     if (operation) return { ...item, operator: sourceOperator, opE: operation, _evidenceDerivedFromSource: true };
   }
   if (existing.aE && existing.bE && existing.qE && groundedOperator && operationAlias) {
-    const operation = OPERATOR_INFERENCE_CUES[groundedOperator]?.exec(source)?.[0] || null;
+    const operation = findOperationCue(OPERATOR_INFERENCE_CUES[groundedOperator], challengeText);
     if (operation) return { ...item, operator: groundedOperator, opE: operation, _evidenceDerivedFromSource: true };
   }
   const candidateA = existing.aE
@@ -763,7 +777,7 @@ function deriveGroundedEvidence(value, challengeText) {
   if (!candidateA || !candidateB || !candidateA.units || candidateA.units !== candidateB.units) return item;
   const operation = existingOperationGrounded ? existing.opE :
     (!existing.opE || operationAlias)
-      ? OPERATOR_INFERENCE_CUES[groundedOperator]?.exec(source)?.[0] || null
+      ? findOperationCue(OPERATOR_INFERENCE_CUES[groundedOperator], challengeText)
       : null;
   const question = existing.qE || deriveQuestionEvidence(source);
   if (!operation || !question) return item;
