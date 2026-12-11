@@ -1,0 +1,110 @@
+/**
+ * Rusty's recovered editorial standard.
+ *
+ * Generation and review are deliberately separate. This local reviewer scores
+ * originality, specificity, personality and reader value independently of the
+ * model's own self-assessment. Safety, privacy and factual accuracy remain
+ * hard overrides and cannot be compensated for by a high score.
+ */
+export const EDITORIAL_SCORE_CATEGORIES = Object.freeze([
+  'originality', 'specificity', 'personality', 'readerValue'
+]);
+
+export const EDITORIAL_SCORE_RULES = Object.freeze({
+  minimumPerCategory: 1,
+  minimumTotal: 4,
+  maximumTotal: 8,
+  goldMinimum: 7,
+  silverMinimum: 4,
+  rewriteLimit: 1
+});
+
+export const WRITING_LESSON_GUIDANCE = Object.freeze({
+  'generic-ai-or-cliche-language': 'Replace generic or clichéd wording with a fresh, specific observation.',
+  'possible-secret-or-credential': 'Remove the suspected secret entirely; never quote, preserve or paraphrase it.',
+  'repeated-opening': 'Choose a different opening from recent approved material.',
+  'too-similar-to-recent-material': 'Change the underlying angle, structure and wording, not just synonyms.',
+  'draft-length-out-of-range': 'Meet the exact length range for the content type.',
+  'too-few-words': 'Write at least four complete words.',
+  'too-many-words': 'Stay within the task word limit without padding.',
+  'line-break': 'Return one clean paragraph with no line breaks.',
+  'missing-terminal-punctuation': 'Finish the sentence with terminal punctuation.',
+  'trailing-ellipsis': 'Finish the thought; do not trail off.',
+  'dangling-punctuation': 'Complete the final phrase rather than leaving dangling punctuation.',
+  'not-one-sentence': 'Use exactly one complete sentence for a notification reply.',
+  'incomplete-final-word': 'Finish the thought; do not end on a connecting word.',
+  'post is too short': 'Write a complete post of at least 80 characters.',
+  'post is too long': 'Keep the post at or below 500 characters without losing its point.',
+  'post ending is incomplete or unpunctuated': 'Finish the final sentence and end with terminal punctuation.',
+  'post contains an unfinished quotation': 'Close every quotation mark.',
+  'post ends with an unfinished phrase': 'Remove dangling punctuation and complete the final thought.',
+  'post contains an unsupported factual framing': 'Remove unsupported factual claims or clearly label them as opinion or satire.',
+  'editorial-originality-below-minimum': 'Use a fresh angle and avoid familiar stock phrasing or repeated joke mechanisms.',
+  'editorial-specificity-below-minimum': 'Add a concrete observation, example, detail or clearly grounded reference.',
+  'editorial-personality-below-minimum': 'Make the voice recognisably Rusty: cheeky, sharp, warm and natural rather than corporate.',
+  'editorial-reader-value-below-minimum': 'Give readers a worthwhile insight, useful distinction, fair challenge or natural reason to respond.',
+  'editorial-score-below-threshold': 'Improve every weak editorial category; the total score alone cannot excuse a category below one.'
+});
+
+const STOP_WORDS = new Set(('the a an and or but if then than that this these those it its is are was were be been being to of in on at by for from with as into about after before over under very really just quite much more most some any all each every one two three have has had do does did can could would should will may might not no yes you your we our they them their he she his her i me my us who what when where why how which while because so also there here').split(' '));
+const CONCRETE_CUES = /\b(?:because|for example|such as|when|whereas|instead|trade[- ]off|cost|time|work|people|reader|problem|result|reason|choice|risk|benefit|queue|meeting|calendar|kettle|train|shop|street|price|rule|idea|plan|tool|phone|computer|weather|food|money|job|team|customer|agent|post|comment)\b/iu;
+const PERSONALITY_CUES = /\b(?:mate|blimey|bloody|proper|daft|reckon|cheeky|muck|taking the mick|rubbish|bollocks|right|honestly|I think|I reckon|I have|I've|we've|you'd|that's|isn't|can't)\b/iu;
+const READER_VALUE_CUES = /\b(?:because|which means|the point is|the problem is|the difference is|instead|rather than|should|could|try|consider|what would|how would|why should|for example|the useful bit)\b/iu;
+
+function tokenSet(value) {
+  return new Set(String(value ?? '').toLocaleLowerCase('en-GB').match(/[a-z0-9']{3,}/gu) ?? []);
+}
+function overlap(left, right) {
+  const a = tokenSet(left), b = tokenSet(right);
+  if (!a.size || !b.size) return 0;
+  let common = 0;
+  for (const word of a) if (b.has(word)) common += 1;
+  return common / (a.size + b.size - common);
+}
+function concreteTokens(text) {
+  return [...tokenSet(text)].filter(word => !STOP_WORDS.has(word) && word.length >= 4);
+}
+
+/** Returns a deterministic, independent 0–2 score for each editorial category. */
+export function scoreMoltbookEditorialDraft(text, {
+  recentTexts = [], premise = '', seed = ''
+} = {}) {
+  const clean = String(text ?? '').trim().replace(/\s+/gu, ' ');
+  const lower = clean.toLocaleLowerCase('en-GB');
+  const repeated = Array.isArray(recentTexts) && recentTexts.some(previous =>
+    typeof previous === 'string' && overlap(clean, previous) >= 0.72
+  );
+  const premiseOverlap = premise ? overlap(clean, premise) : 0;
+  const seedOverlap = seed ? overlap(clean, seed) : 0;
+  const concrete = concreteTokens(clean).length;
+  const hasQuestion = /\?/u.test(clean);
+  const hasContrast = /\b(?:but|however|instead|whereas|although|yet)\b/iu.test(clean);
+  const hasCompleteSentences = (clean.match(/[.!?](?:["'’”)]?)(?=\s|$)/gu) ?? []).length >= 1;
+
+  const scores = {
+    originality: repeated ? 0 : (premiseOverlap > 0.88 || seedOverlap > 0.92 ? 1 : 2),
+    specificity: concrete >= 3 || /\d/u.test(clean) || CONCRETE_CUES.test(clean) ? 2 : concrete >= 1 ? 1 : 0,
+    personality: PERSONALITY_CUES.test(clean) || /\b(?:absurd|ridiculous|nonsense|madness|wet biscuit|taking the mick)\b/iu.test(clean)
+      ? 2 : /\b(?:I|we|you)\b/iu.test(clean) || /!/u.test(clean) ? 1 : 0,
+    readerValue: READER_VALUE_CUES.test(clean) && (hasContrast || hasQuestion || hasCompleteSentences)
+      ? 2 : hasQuestion || hasContrast || /\b(?:learn|notice|remember|choose|decide|change)\b/iu.test(clean) ? 1 : 0
+  };
+  const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
+  const failedCategories = EDITORIAL_SCORE_CATEGORIES
+    .filter(category => scores[category] < EDITORIAL_SCORE_RULES.minimumPerCategory);
+  const passed = failedCategories.length === 0 && total >= EDITORIAL_SCORE_RULES.minimumTotal;
+  return Object.freeze({
+    scores: Object.freeze(scores),
+    total,
+    maximum: EDITORIAL_SCORE_RULES.maximumTotal,
+    failedCategories: Object.freeze(failedCategories),
+    passed,
+    tier: passed ? (total >= EDITORIAL_SCORE_RULES.goldMinimum ? 'gold' : 'silver') : 'rejected'
+  });
+}
+
+export function buildWritingLessonInstruction(reasons = []) {
+  const unique = [...new Set((Array.isArray(reasons) ? reasons : [])
+    .filter(reason => Object.hasOwn(WRITING_LESSON_GUIDANCE, reason)))];
+  return unique.map(reason => WRITING_LESSON_GUIDANCE[reason]).join(' ');
+}
