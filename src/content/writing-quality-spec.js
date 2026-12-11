@@ -93,9 +93,10 @@ export function scoreMoltbookEditorialDraft(text, {
     originality: repeated ? 0 : (premiseOverlap > 0.88 || seedOverlap > 0.92 ? 1 : 2),
     specificity: concrete >= 3 || /\d/u.test(clean) || CONCRETE_CUES.test(clean) ? 2 : concrete >= 1 ? 1 : 0,
     personality: PERSONALITY_CUES.test(clean) || /\b(?:absurd|ridiculous|nonsense|madness|wet biscuit|taking the mick)\b/iu.test(clean)
-      ? 2 : /\b(?:I|we|you)\b/iu.test(clean) || /!/u.test(clean) ? 1 : 0,
+      ? 2 : (hasCompleteSentences && clean.length >= 80) || /\b(?:I|we|you)\b/iu.test(clean) || /!/u.test(clean) ? 1 : 0,
     readerValue: READER_VALUE_CUES.test(clean) && (hasContrast || hasQuestion || hasCompleteSentences)
-      ? 2 : hasQuestion || hasContrast || /\b(?:learn|notice|remember|choose|decide|change)\b/iu.test(clean) ? 1 : 0
+      ? 2 : hasQuestion || hasContrast || /\b(?:learn|notice|remember|choose|decide|change)\b/iu.test(clean) ||
+        (hasCompleteSentences && clean.length >= 80) ? 1 : 0
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
   const failedCategories = EDITORIAL_SCORE_CATEGORIES
