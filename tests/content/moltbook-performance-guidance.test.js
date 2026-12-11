@@ -13,7 +13,9 @@ test('notification reply writing brief enforces one complete sentence of no more
   assert.equal(received.maxOutputTokens, 80);
   assert.equal(received.writingBrief.maxWords, 25);
   assert.equal(received.writingBrief.preferredWords, '8–20 words');
-  assert.match(received.writingBrief.instruction, /one complete sentence of 4–25 words/u);
+  assert.match(received.writingBrief.instruction, /One complete sentence, 8–20 words/u);
+  assert.match(received.writingBrief.instruction, /No second sentence/u);
+  assert.ok(received.writingBrief.instruction.length <= 180);
 });
 
 
@@ -28,7 +30,9 @@ test('notification reply adapter uses a shorter repair brief on its one retry', 
   assert.equal(received.maxOutputTokens, 56);
   assert.equal(received.retryAttempt, 1);
   assert.equal(received.writingBrief.preferredWords, '6–14 words');
-  assert.match(received.writingBrief.instruction, /format-repair attempt/u);
+  assert.match(received.writingBrief.instruction, /Format repair: one complete sentence, 6–14 words/u);
+  assert.match(received.writingBrief.instruction, /End with punctuation/u);
+  assert.ok(received.writingBrief.instruction.length <= 180);
 });
 
 test('notification reply adapter rejects multi-sentence output even when the general comment writer accepts it', async () => {
