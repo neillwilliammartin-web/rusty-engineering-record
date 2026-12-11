@@ -103,7 +103,7 @@ test('a missing model operator is recovered only from one explicit source operat
         operandA: 23, operandB: 5, operator: null, confidence: 1,
         aE: 'twenty three metres per second',
         bE: 'five metres per second',
-        opE: 'gains',
+        opE: pass === 1 ? 'add' : '+',
         qE: 'what is the new velocity',
         pass
       };
