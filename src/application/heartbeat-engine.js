@@ -354,8 +354,9 @@ export async function runHeartbeat(input, ports) {
     }
   }
 
-  // Read the inbox on every cycle that does not have a legal original post due.
-  // Discussion comments must never keep the notification queue invisible.
+  // Read the inbox once per scheduled wake, even when an original post is due.
+  // Continuation steps in the same wake reuse the saved result; a later :15/:45
+  // wake performs a fresh scan so held replies cannot hide new notifications.
   const inboxCheckedThisWake = typeof input.wakeSlot === 'string' &&
     input.notificationSyncSummary?.wakeSlot === input.wakeSlot;
   const shouldCheckInbox = typeof input.wakeSlot === 'string'
