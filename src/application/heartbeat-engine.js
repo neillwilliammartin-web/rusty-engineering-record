@@ -343,7 +343,7 @@ export async function runHeartbeat(input, ports) {
       notificationSync = await ports.notifications.sync({ now });
     } catch (error) {
       const errorCode = error?.code ?? error?.name ?? 'unknown';
-      const errorMessage = String(error?.message ?? '').replace(/Bearer\\s+\\S+/giu, 'Bearer [redacted]').slice(0, 180);
+      const errorMessage = String(error?.message ?? '').replace(/Bearer\s+\\S+/giu, 'Bearer [redacted]').slice(0, 180);
       notificationSync = {
         available: false,
         reason: 'notification-inbox-check-failed',
