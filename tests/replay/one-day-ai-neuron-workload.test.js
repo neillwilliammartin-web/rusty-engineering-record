@@ -176,19 +176,19 @@ test('community work cannot consume the protected notification reserve and each 
   let report = await runtime.repository.getAiUsageReport(now);
   const communityUsed = calls.reduce((sum, call) => sum + measuredNeurons(call.input), 0);
   assert.equal(report.used, communityUsed);
-  assert.equal(report.workingLimit, 8_281);
+  assert.equal(report.workingLimit, 9_310);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 1_719);
+  assert.equal(report.protectedReserve, 690);
   assert.equal(report.pending, 0);
 
   let communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
   let notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
-  assert.equal(communityBudget.dailyLimit, 1_500);
+  assert.equal(communityBudget.dailyLimit, 1_988);
   assert.ok(communityBudget.used > 0);
   assert.ok(communityBudget.remaining < communityBudget.dailyLimit);
-  assert.equal(notificationBudget.dailyLimit, 2_205);
+  assert.equal(notificationBudget.dailyLimit, 2_686);
   assert.equal(notificationBudget.used, 0);
-  assert.equal(notificationBudget.remaining, 2_205);
+  assert.equal(notificationBudget.remaining, 2_686);
 
   const notification = await runtime.writing.draftComment({
     purpose: 'notification-reply', subject: 'A direct notification reply',
@@ -214,7 +214,7 @@ test('community work cannot consume the protected notification reserve and each 
   report = await runtime.repository.getAiUsageReport(now);
   const nextDayUsage = measuredNeurons(calls[calls.length - 1].input);
   assert.equal(report.used, nextDayUsage);
-  assert.equal(report.remaining, 8_281 - nextDayUsage);
+  assert.equal(report.remaining, 9_310 - nextDayUsage);
   communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
   notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
   const postBudget = await runtime.repository.getBudgetSnapshot('aiScheduledPosts', now);
