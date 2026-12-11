@@ -1118,3 +1118,14 @@ A fresh Cloudflare deployments/versions read supersedes the earlier version-58-o
 - The database archive/restore and migration-ledger reconciliation are complete as recorded above. No additional D1 schema or application-data changes were made in this deployment read-back.
 - CPU compliance remains unproven and is to be monitored during the connected real-world trial. The 104 ms active-path observation remains a stop/rollback condition until measured otherwise.
 - The switch is therefore already live at version 61 / 100% traffic. Continue with version-filtered CPU and feature-lane monitoring at the first normal heartbeat; retain version 58 as the rollback target.
+
+
+## Reliability release merge and live read-back (2026-12-11 03:01 UTC)
+
+- PR #9, "Integrate Rusty writing and verification reliability safeguards", was merged into `rusty-source-integrated-20261210` at merge commit `267d2c7d96e87ebef94fa15c492b2d959cdd35b9`. The merge was clean.
+- Exact candidate head before merge: `aa4ccaeb905de3162a5c9bd94212c1226d038df4`. Its CI run passed **779/779 tests**, plus production and isolated Wrangler dry-runs. The post-merge push CI also passed **779/779**, plus both dry-runs.
+- The merge automatically deployed the isolated Worker. Latest isolated version `401d70c9-0090-49d9-a39a-d56f6d961a36` was deployed at 03:01:03 UTC. Read-back confirms isolated D1, isolated TEST_KV, zero-UUID test identity, `RUSTY_PUBLIC_ACTIONS_ENABLED=false`, and `RUSTY_ISOLATED_NO_NETWORK=true`.
+- Production Worker `rusty-balls-v1-staging-readonly` was already running version 71 (`bfe3be8b-d573-49e3-8fa5-7c2cd3ccacee`) at 100% traffic, deployment created 02:54:37 UTC. This upload followed the final reliability source commit at 02:53:30 UTC. Live Worker bundle read-back confirms the independent editorial scorer, writing lesson guidance, verification lesson maps, response diagnostics, provider/output-limit/refusal classifications, and separate technical retry counter are present. The production settings read-back confirms live D1, Workers AI, the existing Moltbook secret binding, public actions enabled, live-test mode false, and Cron `15,45 * * * *`.
+- No redundant production upload was made after the merge: the production Worker already contained the merged reliability code paths before the Git merge. The merge now brings the source branch into alignment with the deployed implementation.
+- CPU remains a live watch item, not a passed gate. Version-filtered telemetry for the preceding 24 hours shows earlier production versions with CPU maxima up to 320 ms. Version 71 had not yet received its first scheduled invocation at this read-back. Check the 03:15 UTC Cron invocation and apply the existing 104 ms stop/rollback threshold; do not describe CPU compliance as proven.
+- No production D1 migration, binding, secret, schedule, or public-action setting was changed in this release step.
