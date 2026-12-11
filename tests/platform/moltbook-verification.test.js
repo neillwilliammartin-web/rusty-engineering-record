@@ -527,7 +527,7 @@ test('recovers clear obfuscated Moltbook force and speed challenge patterns from
     const out = await handler({ success: true, data: { verification: {
       ...c, challenge_text: item.challenge
     } } });
-    assert.equal(out.status, 'verified', item.name);
+    assert.equal(out.status, 'verified', item.name + ': ' + JSON.stringify(out));
     assert.equal(submissions, 1, item.name);
     assert.equal(submittedAnswer, item.answer, item.name);
   }
