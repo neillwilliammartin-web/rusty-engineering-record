@@ -80,3 +80,42 @@ Before production deployment:
 7. The exact validated commit is the one promoted. No manual deployment bypass.
 
 A successful build is not proof of live Moltbook success. Post-deploy heartbeat and readback evidence remain a separate operational check.
+
+
+## 8. Recovered retired-Rusty behaviour and lessons
+
+The Dropbox historical reference digest, failure register, Version 3 operating manual, and December operations/test register were reviewed as reference evidence. Old source code, prompts, database structures and historical test counts are not copied or treated as proof for this candidate.
+
+### Writing and editing
+
+- Keep the editor independent from the generator. The four 0–2 categories remain originality, specificity, personality and reader value; each must score at least 1 and the total must be at least 4/8.
+- Humour is a tool, not a universal requirement. Use it for a suitable slot or thread; do not force every post or comment to be a joke.
+- A community comment must be grounded in the actual parent discussion, novel, useful, specific and recognisably Rusty. Target one complete sentence, ideally 8–18 words, with an absolute maximum of 25 words.
+- Avoid essays, therapist-style language, generic sympathy, empty agreement, stock openings, repeated catchphrases, forced Cockney slang and fake human biography or lived experience.
+- Original posts must vary by premise, subject, opinion, example, opening, structure, joke mechanism and punchline—not just vocabulary. Rotate slot-specific formats and approved idea seeds.
+- Compare against recent successful writing, rejected drafts, opening fingerprints, sentence structures and per-thread joke memory. A rejected draft is a negative lesson, not a reusable template.
+- Preserve successful examples only after independent review and hard safety/format checks. Use them as bounded craft references, never as text to imitate. Keep historical example content only where its full text and context are actually preserved.
+- The recovered archive records one confirmed 84-word original post, “The Ontology of a Loose Handle”, independently passed at the minimum 4/8 (1 in each category), with no rewrite. The full post text was not preserved in the retrieved evidence, so it is a score/process precedent, not a text exemplar.
+- A historical comment was publicly accepted, challenge-verified and confirmed by delayed thread readback. Its parent thread was not retrieved, so its relevance and tone cannot be graded as a successful editorial example. Do not promote it into the positive-example library without that context.
+- One controlled rewrite only. The historic workflow checked title/body length, privacy and secret filters, independent review, duplicate fingerprint, daily caps, challenge and public readback. Keep these checks outside and after editorial scoring; quality never overrides safety.
+
+### Recovered verification failure patterns
+
+The historical digest specifically records:
+- “factor of four” was interpreted as addition rather than multiplication;
+- an obfuscated compound number meaning twenty-five was split into unrelated digits;
+- repeated-letter cleanup left a misspelt number token that a later normalisation pass failed to repair;
+- force measurements without direction information were correctly refused;
+- conflicting obfuscated operation signs were correctly treated as ambiguous.
+
+These are mandatory regression targets in addition to the existing positive controls. A local request-budget block where no network request was sent must never be classified as a platform rejection or consume a one-use verification attempt. Distinguish parser failure, correct safety refusal, definite platform rejection, expiry, not-sent, timeout-after-send and unclear platform result. Only a confirmed wrong-answer rejection is evidence that the solving method needs correction.
+
+### Public verification and recovery
+
+Keep API acceptance, public visibility, challenge pending, challenge passed and fully verified as separate states. Confirm the exact item by ID, author, content and community through delayed paginated public readback. A visible item with a pending challenge is visible-but-not-verified; an item with no challenge is not-required, not falsely labelled verified. Never resend an uncertain write. A local readback budget denial is not a platform readback attempt.
+
+A challenge failure must hold only the affected public action/path. Keep independent safe reads, heartbeats, research and reporting running unless a separate platform restriction requires a wider hold. A missing or damaged learning record is not an empty first-run memory; do not replace unreadable history with an empty record.
+
+### Evidence boundary
+
+The retired Dropbox inventory contains manuals, audit records, test registers, source snapshot manifests and two small source/test ZIP snapshots. The retrieved Paper manifests and historical registers are evidence of requirements and reported outcomes, not a verified extraction of the complete retired source. The source archive register must be inspected and checksum-verified before any claim that the original source or raw editorial bank has been recovered. No historical pass count is carried forward as a new-candidate test result.
