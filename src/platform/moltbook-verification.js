@@ -708,12 +708,19 @@ function deriveGroundedEvidence(value, challengeText) {
   const candidateB = existing.bE
     ? { evidence: existing.bE, units: unitSignature(existing.bE) || unitSignatureAfterEvidence(challengeText, existing.bE) }
     : deriveGroundedOperandEvidence(finiteOperand(item.operandB), challengeText);
-  if (!candidateA || !candidateB || !candidateA.units || candidateA.units !== candidateB.units) return item;
   const operation = existingOperationGrounded ? existing.opE :
     (!existing.opE || operationAlias)
       ? OPERATOR_INFERENCE_CUES[groundedOperator]?.exec(source)?.[0] || null
       : null;
   const question = existing.qE || deriveQuestionEvidence(source);
+  if (!candidateA || !candidateB || !candidateA.units || candidateA.units !== candidateB.units) {
+    // Operation and question evidence are independent of unit extraction.
+    // Preserve a uniquely grounded operator so the local checker can report
+    // the more specific force/dimension ambiguity instead of hiding it behind
+    // a missing-symbol error. No answer can pass without the later unit checks.
+    if (groundedOperator && operation) return { ...item, operator: groundedOperator, opE: operation };
+    return item;
+  }
   if (!operation || !question) return item;
   return {
     ...item,
