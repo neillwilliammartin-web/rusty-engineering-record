@@ -393,13 +393,10 @@ export async function runHeartbeat(input, ports) {
     return sortWorkByPriority(input.jobs.filter(isRunnableNow))[0] ?? null;
   };
   let job = selectRunnableJob();
-  if (!job && input.pendingNotificationWork?.length) {
-    return finish(input, ports, now, 'safe-work-pending', {
-      reason: 'notification-reply-needs-a-safe-draft',
-      safeWorkAllowed: true
-    });
-  }
   if (!job) {
+    // Pending notification replies are isolated work: an unsafe or held draft
+    // must never starve independent discovery, community comments or research.
+    // Continue through the independent research lane before reporting the hold.
     // Inbox trouble only holds notification replies. It must never stop the
     // independent post, comment, RSS or discussion-discovery lanes.
     if (typeof ports.research?.runCycle === 'function' && input.isContinuation !== true) {
@@ -419,6 +416,12 @@ export async function runHeartbeat(input, ports) {
       input.jobs.splice(0, input.jobs.length, ...refreshed);
       job = selectRunnableJob();
     }
+  }
+  if (!job && input.pendingNotificationWork?.length) {
+    return finish(input, ports, now, 'safe-work-pending', {
+      reason: 'notification-reply-needs-a-safe-draft',
+      safeWorkAllowed: true
+    });
   }
   if (!job && input.notificationSyncSummary?.available === false) {
     return finish(input, ports, now, 'safe-work-pending', {
