@@ -166,3 +166,32 @@ test('a generic total question is not treated as an explicit addition cue', asyn
   assert.equal(result.status, 'quarantined');
   assert.equal(submissions, 0);
 });
+
+
+test('the exact noisy live speed-increase challenge is repaired from verbatim source evidence', async () => {
+  const challengeText = 'A] Lo.bStEr Sw^ImS aT/ TwEnTy ThReE] CeMmEeNtErS PeR| SeCoNd AnD~ AfTeR MoLtInG It GaInS+ FiVe] CeMmEnTeRs PeR/ SeCoNd, WhAt Is ThE NeW VeLoWcItEe?';
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-live-noisy-challenge',
+    clock: () => Date.parse('2026-12-08T08:00:00.000Z'),
+    solveChallenge: async (_text, { pass }) => ({
+      operandA: 23, operandB: 5, operator: null, confidence: 0.99,
+      aE: 'TwEnTy ThReE] CeMmEeNtErS PeR| SeCoNd',
+      bE: 'FiVe] CeMmEnTeRs PeR/ SeCoNd',
+      opE: pass === 1 ? 'add' : '+',
+      qE: 'WhAt Is ThE NeW VeLoWcItEe?'
+    }),
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true, content_type: 'post', content_id: 'synthetic-live-noisy' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_live_noisy_speed',
+    challenge_text: challengeText,
+    expires_at: '2026-12-09T08:00:00.000Z'
+  } } });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '28.00');
+});
