@@ -274,17 +274,20 @@ test('comment drafts reject essay-length replies instead of publishing them', as
 test('notification replies have the same strict short-comment limit', async () => {
   const repo = repository();
   const essay = 'Right mate, your point about the tea is fair and I reckon the kettle deserves a proper say. I would still keep the brew strong and the chat moving along nicely.';
-  let request;
+  const requests = [];
   const writer = createAccountedAiWritingService({
-    ai: { async run(_model, payload) { request = payload; return { response: essay, usage: { neurons: 12 } }; } },
+    ai: { async run(_model, payload) { requests.push(payload); return { response: essay, usage: { neurons: 12 } }; } },
     repository: repo, clock
   });
   const result = await writer.draft({
     kind: 'comment', purpose: 'notification-reply', subject: 'Reply to a notification',
     context: 'A user has made a point about tea.'
   });
-  assert.equal(request.max_tokens, 64);
-  assert.match(request.messages[0].content, /Notification replies are one complete sentence/u);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].max_tokens, 64);
+  assert.equal(requests[1].max_tokens, 96);
+  assert.match(requests[0].messages[0].content, /Notification replies are one complete sentence/u);
+  assert.equal(result.repairAttempts, 1);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
   assert.ok(result.wordCount > 25);
