@@ -277,7 +277,7 @@ export function createMoltbookNotificationSynchronizer({
   maxPosts = 20,
   maxCommentsPerPost = 100,
   maxDraftsPerSync = 5,
-  maxPendingReplyJobs = 2
+  maxPendingReplyJobs = 100
 } = {}) {
   if (!readClient || typeof readClient.getNotifications !== 'function' ||
       typeof readClient.getPostComments !== 'function') {
