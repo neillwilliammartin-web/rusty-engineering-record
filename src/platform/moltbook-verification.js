@@ -941,6 +941,10 @@ export const VERIFICATION_REASON_LESSON_GUIDANCE = Object.freeze({
   'challenge-expired': 'Expired challenges cannot be reused. Solve only the current fresh challenge and check its expiry immediately before submission.',
   'challenge-expired-or-expiry-unknown': 'Expired or unknown-expiry challenges must remain quarantined; fetch a fresh challenge rather than reusing this one.',
   'challenge-solution-failed-local-checks': 'A previous challenge was held because its interpretation was not proven. Use the current source text and local evidence checks. Do not guess an unclear operation.',
+  'platform-rejected-reasoning': 'A definite platform rejection means the previous reasoning needs review. Re-read the full current challenge, check compound numbers, operands, units, operation and direction; never reuse the one-use code.',
+  'safe-refusal-needs-better-recognition': 'A safe refusal is not a wrong answer. Record the ambiguity and the evidence needed; keep this challenge quarantined and improve recognition without weakening the safety rule.',
+  'verification-transport-uncertain': 'A timeout or unclear transport result is not a maths rejection. Never resubmit the one-use code; reconcile the original action and obtain a fresh challenge for any later attempt.',
+  'successful-method': 'A verified method is a learning precedent, not an answer to copy. Store only the sanitised interpretation and independently re-derive every new challenge.',
   'unknown': 'A previous challenge was held without a recognised diagnostic. Use only current source evidence and keep the challenge quarantined if any operand, unit, operation or direction remains unclear.'
 });
 
