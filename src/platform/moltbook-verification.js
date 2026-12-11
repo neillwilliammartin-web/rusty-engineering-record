@@ -622,13 +622,13 @@ function finiteOperand(value) {
 const OPERATION_CUES = Object.freeze({
   '+': /(?:plus|add|adds|ads|added|adding|sum|total|altogether|inall|combined|together|increaseby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby|samedirection)/u,
   '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|reducespeedby|reducesspeedby|reducesspedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
-  '*': /(?:times|multipliedby|product(?:of)?)/u,
+  '*': /(?:times|multipliedby|product(?:of)?|factorof)/u,
   '/': /(?:dividedby|quotient|over)/u
 });
 const OPERATOR_INFERENCE_CUES = Object.freeze({
   '+': /(?:plus|add|adds|added|adding|sum|gain|gains|gained|increaseby|increasedby|accelerateby|acceleratesby|acceleratedby|acceleratingby|boostsby|samedirection)/u,
   '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|decreasedby|lose|loses|lost|losing|removed|oppositedirection)/u,
-  '*': /(?:times|multipliedby|productof)/u,
+  '*': /(?:times|multipliedby|productof|factorof)/u,
   '/': /(?:dividedby|quotient)/u
 });
 const OPERATOR_EVIDENCE_ALIASES = Object.freeze({
