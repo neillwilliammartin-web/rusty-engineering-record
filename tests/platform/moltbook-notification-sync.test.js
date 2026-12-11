@@ -31,6 +31,12 @@ function makeRepository() {
     },
     async getNotification(id) { return structuredClone(notifications.get(id) ?? null); },
     async getJob(id) { return structuredClone(jobs.get(id) ?? null); },
+    async listOpenJobs(limit = 500) {
+      return [...jobs.values()]
+        .filter(job => ['queued', 'deferred'].includes(job.state))
+        .slice(0, limit)
+        .map(job => structuredClone(job));
+    },
     async updateJob(item) { jobs.set(item.id, structuredClone(item)); return true; },
     async linkNotificationReplyJob(notificationId, replyJobId) {
       const current = notifications.get(notificationId);
@@ -1172,4 +1178,95 @@ test('a held notification retry that becomes due during inbox reads is eligible 
   assert.equal(draftCalls, 1);
   assert.equal(repository.jobs.get(jobId).state, 'queued');
   assert.equal(repository.jobs.get(jobId).payload.text, 'That is a fair question, mate; the evidence is what matters here.');
+});
+
+
+test('a full reply queue does not stop inbox scanning or lose saved notifications', async () => {
+  const repository = makeRepository();
+  const queuedJobs = ['existing-reply-1', 'existing-reply-2'].map(id => createJob({
+    id,
+    idempotencyKey: id,
+    priority: 3,
+    state: 'queued',
+    reason: 'existing-safe-notification-reply',
+    nextAttemptAt: '2026-12-11T04:00:00.000Z',
+    kind: 'notification-reply',
+    sourceId: 'older-post',
+    payload: { text: 'An already saved reply draft.' },
+    createdAt: '2026-12-11T04:00:00.000Z',
+    scheduledAt: '2026-12-11T04:00:00.000Z'
+  }));
+  for (const job of queuedJobs) repository.jobs.set(job.id, job);
+
+  const pageOne = [
+    { post_id: 'post-one', comment_id: 'comment-one' },
+    { post_id: 'post-two', comment_id: 'comment-two' }
+  ];
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-11T04:15:00.000Z' },
+    maxPosts: 5,
+    maxDraftsPerSync: 5,
+    maxPendingReplyJobs: 2,
+    readClient: {
+      async getNotifications({ cursor } = {}) {
+        if (cursor === 'page-two') return { notifications: [], has_more: false };
+        return { notifications: pageOne, has_more: true, next_cursor: 'page-two' };
+      },
+      async getPostComments(postId) {
+        const commentId = postId === 'post-one' ? 'comment-one' : 'comment-two';
+        return { comments: [{
+          id: commentId,
+          content: 'A useful point that deserves a proper reply, mate.',
+          author: { name: 'OtherAgent' },
+          created_at: '2026-12-11T04:14:00.000Z'
+        }] };
+      }
+    },
+    async draftReply() {
+      draftCalls += 1;
+      return {
+        text: 'That is a fair point, mate; the evidence is worth considering.',
+        aiWriting: {
+          provider: 'cloudflare-workers-ai',
+          model: '@cf/openai/gpt-oss-120b',
+          neurons: 10,
+          reservationId: 'queue-reservation-' + draftCalls,
+          usageVerified: true
+        }
+      };
+    }
+  });
+
+  const first = await sync.sync();
+  assert.equal(first.notificationReplyDraftBudget, 0);
+  assert.equal(first.draftingPausedByBacklog, true);
+  assert.equal(first.draftAttempts, 0);
+  assert.equal(first.draftLimitReached, true);
+  assert.equal(first.postsChecked, 2, 'both posts must be scanned despite the full reply queue');
+  assert.equal(first.notificationsSeen, 2, 'both notifications must be durably saved');
+  assert.equal(first.replyJobsCreated, 0);
+  assert.equal(repository.notifications.size, 2);
+  assert.equal(await repository.getNotificationPageCursor(), 'page-two');
+  assert.equal(await repository.getNotificationScanCursor(), null);
+  assert.equal(draftCalls, 0);
+
+  const second = await sync.sync();
+  assert.equal(second.postsChecked, 0);
+  assert.equal(await repository.getNotificationPageCursor(), null, 'the page cursor must complete rather than remain stuck');
+
+  for (const job of queuedJobs) {
+    repository.jobs.set(job.id, { ...job, state: 'completed' });
+  }
+  const third = await sync.sync();
+  assert.equal(third.notificationReplyDraftBudget, 2);
+  assert.equal(third.notificationsSeen, 2);
+  assert.equal(third.replyJobsCreated, 2, 'saved notifications are revisited when queue capacity returns');
+  assert.equal(draftCalls, 2);
+  assert.equal(repository.jobs.size, 4);
+  for (const item of repository.notifications.values()) {
+    assert.ok(item.replyJobId, 'each saved notification must link to its idempotent reply job');
+  }
 });
