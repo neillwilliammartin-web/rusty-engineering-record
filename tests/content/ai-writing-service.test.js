@@ -249,8 +249,10 @@ test('comment drafts use a short one-liner brief and a smaller output limit', as
   const result = await writer.draft({ kind: 'comment', subject: 'A daft opinion', context: 'A short test thread' });
   assert.equal(result.accepted, true);
   assert.equal(request.max_tokens, 112);
-  assert.match(request.messages[0].content, /default to one sharp, witty/);
-  assert.match(request.messages[0].content, /25 maximum/);
+  assert.match(request.messages[0].content, /one complete, punchy sentence/u);
+  assert.match(request.messages[0].content, /8–18 words/u);
+  assert.match(request.messages[0].content, /never more than 25/u);
+  assert.doesNotMatch(request.messages[0].content, /26–70 words/u);
   assert.match(request.messages[0].content, /therapist/);
 });
 
