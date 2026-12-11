@@ -45,6 +45,34 @@ function limits() {
   });
 }
 
+test('scheduled heartbeat slots select the correct alternating research profile end to end', async () => {
+  for (const [slot, expectedProfile] of [
+    ['2026-12-11T03:15:00.000Z', 'a'],
+    ['2026-12-11T03:45:00.000Z', 'b']
+  ]) {
+    const clock = createFakeClock(slot);
+    const profiles = [];
+    const runtime = createD1HeartbeatRuntime({
+      db: createD1(),
+      limits: limits(),
+      clock,
+      platform: createFakePlatform(),
+      research: {
+        async runCycle({ now, workProfile }) {
+          profiles.push({ now, workProfile });
+          return { discussionsFound: 0, warnings: [] };
+        }
+      }
+    });
+    const result = await runtime.runScheduledStep({ runId: `profile-${expectedProfile}` });
+    assert.equal(result.ran, true);
+    assert.equal(result.heartbeatReport.status, 'completed');
+    assert.deepEqual(profiles, [{ now: slot, workProfile: expectedProfile }]);
+    const report = await runtime.getHeartbeatReport(result.logicalHeartbeatId);
+    assert.equal(report.report.scheduledSlot, slot);
+  }
+});
+
 test('runtime uses persistent jobs, public intents, usage reservations and heartbeat state end to end', async () => {
   const clock = createFakeClock('2026-12-07T12:00:00.000Z');
   const platform = createFakePlatform();
