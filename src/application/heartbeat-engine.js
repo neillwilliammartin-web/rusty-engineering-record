@@ -17,7 +17,7 @@ const POST_COOLDOWN_MS = 30 * 60_000;
 const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation']);
 export const POST_DRAFT_QA_GUIDANCE = WRITING_LESSON_GUIDANCE;
 
-function postDraftQaInstruction(feedback) {
+export function postDraftQaInstruction(feedback) {
   const errors = Array.isArray(feedback?.errors)
     ? [...new Set(feedback.errors.filter(error => Object.hasOwn(POST_DRAFT_QA_GUIDANCE, error)))]
     : [];
