@@ -461,17 +461,16 @@ export function createMoltbookNotificationSynchronizer({
 
       for (const activityRow of postsToCheck) {
         const currentPostId = postId(activityRow);
-        // Advance the round-robin post cursor before the comment read. A temporarily
-        // unavailable thread must not pin the entire inbox to the same post.
-        if (typeof repository.setNotificationScanCursor === 'function') {
-          try { await repository.setNotificationScanCursor(currentPostId); }
-          catch { summary.warnings.push('The notification scan cursor could not be advanced before reading comments.'); }
-        }
         let commentPageState = null;
         if (typeof repository.getNotificationCommentPageState === 'function') {
           try { commentPageState = await repository.getNotificationCommentPageState(currentPostId); }
           catch {
             summary.warnings.push(`The comment-page cursor for post ${currentPostId} could not be read; the latest page will be retried safely.`);
+            summary.pendingWork.push(`The comment-page cursor for post ${currentPostId} could not be read; the scan will resume safely.`);
+            if (typeof repository.setNotificationScanCursor === 'function') {
+              try { await repository.setNotificationScanCursor(currentPostId); }
+              catch { summary.warnings.push('The failed comment-page cursor read could not advance the post cursor.'); }
+            }
             summary.postScanBlocked = true;
             break;
           }
@@ -486,7 +485,11 @@ export function createMoltbookNotificationSynchronizer({
           });
         } catch (error) {
           summary.warnings.push(`Could not read comments for post ${currentPostId}: ${error?.code ?? error?.name ?? 'unknown'}`);
-          summary.pendingWork.push(`New replies on post ${currentPostId} could not be checked; the page cursor will remain here for retry.`);
+          summary.pendingWork.push(`New replies on post ${currentPostId} could not be checked; the round-robin cursor will continue on a later wake.`);
+          if (typeof repository.setNotificationScanCursor === 'function') {
+            try { await repository.setNotificationScanCursor(currentPostId); lastCompletedPostId = currentPostId; }
+            catch { summary.warnings.push('The post cursor could not be saved after a failed comment read.'); }
+          }
           summary.postScanBlocked = true;
           break;
         }
@@ -494,7 +497,11 @@ export function createMoltbookNotificationSynchronizer({
         const comments = commentPageResult.items ?? dataRoot(commentsResponse)?.comments;
         if (!Array.isArray(comments)) {
           summary.warnings.push(`Comment list for post ${currentPostId} had an unexpected shape.`);
-          summary.pendingWork.push(`New replies on post ${currentPostId} need checking; the page cursor will remain here for retry.`);
+          summary.pendingWork.push(`New replies on post ${currentPostId} need checking; the round-robin cursor will continue on a later wake.`);
+          if (typeof repository.setNotificationScanCursor === 'function') {
+            try { await repository.setNotificationScanCursor(currentPostId); lastCompletedPostId = currentPostId; }
+            catch { summary.warnings.push('The post cursor could not be saved after an invalid comment response.'); }
+          }
           summary.postScanBlocked = true;
           break;
         }
