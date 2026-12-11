@@ -351,13 +351,16 @@ test('AI writer records safe completion metadata without retaining provider outp
   assert.equal(result.accepted, true);
   assert.deepEqual(result.responseDiagnostics, {
     responseShape: ['response'],
+    failureClass: 'content-candidate',
     completionState: 'text-returned',
+    providerCode: null,
     finishReason: 'stop',
     incompleteReason: null,
     status: 'completed',
     refusal: false,
     textReturned: true,
     textCharacters: 'The kettle has more authority in this house than the calendar; at least it knows when everyone needs a proper break.'.length,
+    inputTokens: null,
     outputTokens: 14
   });
   assert.equal(Object.hasOwn(result.responseDiagnostics, 'text'), false);
@@ -378,7 +381,7 @@ test('AI writer distinguishes empty or truncated provider responses in safe diag
   });
   const result = await writer.draft({ kind: 'post', subject: 'A harmless test topic' });
   assert.equal(result.accepted, false);
-  assert.equal(result.reason, 'ai-response-empty');
+  assert.equal(result.reason, 'ai-response-output-limited');
   assert.equal(result.responseDiagnostics.completionState, 'incomplete');
   assert.equal(result.responseDiagnostics.incompleteReason, 'max_output_tokens');
   assert.equal(result.responseDiagnostics.outputTokens, 64);
