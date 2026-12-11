@@ -628,3 +628,50 @@ test('held notification completion preserves the profile outcome and emits a pro
   assert.equal(store.state.activeLogicalHeartbeat.researchProfileRuns[0].summary.feedItemsFound, 12);
   assert.equal(store.events.some(event => event.type === 'research-profile-completed' && event.details.profile === 'a'), true);
 });
+
+
+test('an expired logical heartbeat is closed during pause without starting public work', async () => {
+  const oldHeartbeat = {
+    id: 'rusty-normal-20261211084500000',
+    scheduledSlot: '2026-12-11T08:45:00.000Z',
+    startedAt: '2026-12-11T08:45:50.000Z',
+    mode: 'normal'
+  };
+  const initial = createOperationModeState();
+  initial.mode = 'paused';
+  initial.pauseReason = 'manual-maintenance';
+  initial.activeLogicalHeartbeat = oldHeartbeat;
+  initial.lastStartedSlot = oldHeartbeat.scheduledSlot;
+  const oldReport = {
+    heartbeatId: oldHeartbeat.id,
+    status: 'in-progress',
+    startedAt: oldHeartbeat.startedAt,
+    updatedAt: '2026-12-11T09:30:00.000Z',
+    finishedAt: null,
+    problems: [],
+    whatHappened: 'Work was paused while this heartbeat remained open.'
+  };
+  const store = repository(initial, [oldReport]);
+  let runStepCalls = 0;
+
+  const result = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T09:45:01.000Z',
+    runId: 'worker-paused-expiry-housekeeping',
+    runStep: async () => {
+      runStepCalls += 1;
+      throw new Error('paused housekeeping must not execute normal work');
+    }
+  });
+
+  assert.equal(result.action, 'stay-off');
+  assert.equal(result.ran, false);
+  assert.equal(result.logicalHeartbeatClosed, true);
+  assert.equal(result.operationMode, 'paused');
+  assert.equal(runStepCalls, 0);
+  assert.equal(store.state.mode, 'paused');
+  assert.equal(store.state.activeLogicalHeartbeat, null);
+  const closed = store.reports.find(report => report.heartbeatId === oldHeartbeat.id);
+  assert.equal(closed.status, 'completed-with-holds');
+  assert.ok(closed.problems.includes('logical-heartbeat-time-limit-reached'));
+});
