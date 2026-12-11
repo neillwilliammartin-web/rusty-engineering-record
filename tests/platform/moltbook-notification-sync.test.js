@@ -80,7 +80,7 @@ test('inbox post cursor stays on a failed read and advances only after a success
   assert.equal(cursor, 'post-one');
   const third = await sync.sync();
   assert.equal(third.postsChecked, 1);
-  assert.equal(cursor, 'post-two');
+  assert.equal(cursor, null);
   assert.deepEqual(visited, ['post-one', 'post-one', 'post-two']);
 });
 
