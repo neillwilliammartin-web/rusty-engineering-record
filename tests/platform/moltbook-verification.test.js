@@ -497,6 +497,13 @@ test('recovers clear obfuscated Moltbook force and speed challenge patterns from
       answer: '92.00'
     },
     {
+      name: 'explicit multiply-by scalar overrides a model sum guess and duplicated operand evidence',
+      challenge: 'ThE] lOo[bS-tEr sW^iMmS um aNd^ tHe ClAw] eX-erTs tWeN-ty tWo] nEeWoToNs umm aNd^ tHe ReEaL lOoOobssstt errr cLaW mUlTiPlIiEs bY tHrEe, wH-aT] iS tHe ToTaL fOrCe?',
+      solution: { operandA: 22, operandB: 66, operator: '+', confidence: 0.99,
+        aE: 'tWeN-ty tWo nEeWoToNs', bE: 'tWeN-ty tWo nEeWoToNs', opE: 'sum', qE: 'wH-aT] iS tHe ToTaL fOrCe?' },
+      answer: '66.00'
+    },
+    {
       name: 'acceleration inherits the established speed unit',
       challenge: 'A] lO.bS tErRr S^wImS[ aT/ tHiRty TwO] mE^tErS- PeR/ sEcOnD, uM] iT aCcElErAteS^ bY/ EiGhT, wH-aT\'s] tHe^ nEw/ vElAwCiTeY?',
       solution: { operandA: 32, operandB: 8, operator: '+', confidence: 0.99,

@@ -692,6 +692,23 @@ function operationCueMatches(pattern, value) {
   return false;
 }
 
+function deriveExplicitScalarMultiplier(challengeText) {
+  const tokens = normalizeCueTokens(challengeText);
+  for (let index = 0; index < tokens.length - 2; index += 1) {
+    if (!['multiply', 'multiplies', 'multiplied'].includes(tokens[index]) || tokens[index + 1] !== 'by') continue;
+    const numberIndex = index + 2;
+    const match = numberWordMatch(tokens, numberIndex);
+    if (match?.ambiguous) return null;
+    const size = match?.size ?? (/^-?\\d+(?:\\.\\d+)?$/u.test(tokens[numberIndex] ?? '') ? 1 : 0);
+    if (!size) return null;
+    const evidence = tokens.slice(numberIndex, numberIndex + size).join(' ');
+    const value = parseLeadingNumberEvidence(evidence);
+    if (Number.isFinite(value) && value >= 0) return { value, evidence };
+    return null;
+  }
+  return null;
+}
+
 function deriveGroundedOperandEvidence(value, challengeText) {
   if (!Number.isFinite(value)) return null;
   const source = normalizeEvidence(challengeText);
@@ -728,7 +745,7 @@ function deriveQuestionEvidence(source) {
 }
 
 function deriveGroundedEvidence(value, challengeText) {
-  const item = obj(value);
+  let item = obj(value);
   if (!item) return value;
   const existing = {
     aE: cleanEvidenceText(item.aE ?? item.operandAEvidence, 100),
@@ -740,6 +757,16 @@ function deriveGroundedEvidence(value, challengeText) {
   const detectedOperations = Object.entries(OPERATOR_INFERENCE_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText))
     .map(([operator]) => operator);
+  if (detectedOperations.length === 1 && detectedOperations[0] === '*') {
+    const scalar = deriveExplicitScalarMultiplier(challengeText);
+    const duplicateOperandEvidence = existing.aE && existing.bE &&
+      normalizeEvidence(existing.aE) === normalizeEvidence(existing.bE);
+    const existingBIsGrounded = existing.bE && evidenceOccursInSource(challengeText, existing.bE);
+    if (scalar && (finiteOperand(item.operandB) !== scalar.value || duplicateOperandEvidence || !existingBIsGrounded)) {
+      item = { ...item, operandB: scalar.value, bE: scalar.evidence };
+      existing.bE = scalar.evidence;
+    }
+  }
   const groundedOperator = ['+', '-', '*', '/'].includes(item.operator)
     ? item.operator : detectedOperations.length === 1 ? detectedOperations[0] : null;
   const existingOperationGrounded = Boolean(existing.opE &&
