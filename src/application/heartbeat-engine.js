@@ -660,8 +660,8 @@ export async function runHeartbeat(input, ports) {
             job: deferred, reason: deferred.reason, nextAttemptAt, validationErrors: qualityErrors
           });
         }
-        const attempts = Number(job.payload?.postDraftAttemptCount ?? 0);
-        const retryEmptyOnce = reason === 'ai-response-empty' && attempts < 1;
+        const emptyResponseRetries = Number(job.payload?.postDraftEmptyResponseRetryCount ?? 0);
+        const retryEmptyOnce = reason === 'ai-response-empty' && emptyResponseRetries < 1;
         const nextAttemptAt = ['neuron-budget-reservation-denied', 'exhausted'].includes(reason)
           ? new Date(Math.floor(Date.parse(now) / 86_400_000) * 86_400_000 + 86_400_000).toISOString()
           : reason === 'ai-request-failed' || retryEmptyOnce
@@ -669,7 +669,7 @@ export async function runHeartbeat(input, ports) {
         const updated = nextAttemptAt
           ? recreateJob(job, {
               state: 'deferred', reason: `ai-post-${reason}`, nextAttemptAt,
-              payload: { ...job.payload, ...(retryEmptyOnce ? { postDraftAttemptCount: attempts + 1 } : {}) }
+              payload: { ...job.payload, ...(retryEmptyOnce ? { postDraftEmptyResponseRetryCount: emptyResponseRetries + 1 } : {}) }
             })
           : transitionJob(job, 'held', { reason: `ai-post-${reason}` });
         await replaceAndSave(input, ports, job, updated);
