@@ -659,7 +659,7 @@ export async function runHeartbeat(input, ports) {
         const reason = generated?.reason ?? 'ai-post-draft-not-accepted';
         const responseDiagnostics = generated?.responseDiagnostics && typeof generated.responseDiagnostics === 'object'
           ? generated.responseDiagnostics : null;
-        if (responseDiagnostics && responseDiagnostics.failureClass !== 'content-candidate') {
+        if (responseDiagnostics && !['content-candidate', 'content-rejected'].includes(responseDiagnostics.failureClass)) {
           await persistPostDraftRecord(ports, {
             id: 'writing-draft-outcome:post:' + job.id + ':' + crypto.randomUUID(),
             kind: 'writing-draft-outcome',
