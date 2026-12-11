@@ -274,19 +274,20 @@ test('comment drafts reject essay-length replies instead of publishing them', as
 test('notification replies have the same strict short-comment limit', async () => {
   const repo = repository();
   const essay = 'Right mate, your point about the tea is fair and I reckon the kettle deserves a proper say. I would still keep the brew strong and the chat moving along nicely.';
-  let request;
+  const requests = [];
   const writer = createAccountedAiWritingService({
-    ai: { async run(_model, payload) { request = payload; return { response: essay, usage: { neurons: 12 } }; } },
+    ai: { async run(_model, payload) { requests.push(payload); return { response: essay, usage: { neurons: 12 } }; } },
     repository: repo, clock
   });
   const result = await writer.draft({
     kind: 'comment', purpose: 'notification-reply', subject: 'Reply to a notification',
     context: 'A user has made a point about tea.'
   });
-  assert.equal(request.max_tokens, 80);
-  assert.match(request.messages[0].content, /Notification replies are one complete sentence/u);
+  assert.deepEqual(requests.map(request => request.max_tokens), [80, 128]);
+  assert.match(requests[0].messages[0].content, /Notification replies are one complete sentence/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
+  assert.equal(result.repairAttempts, 1);
   assert.ok(result.wordCount > 25);
 });
 
@@ -488,4 +489,66 @@ test('unrecognised provider labels are omitted rather than retained as possible 
   assert.equal(result.responseDiagnostics.status, null);
   assert.equal(result.responseDiagnostics.providerCode, null);
   assert.equal(JSON.stringify(result.responseDiagnostics).includes(suspicious), false);
+});
+
+
+test('comment QA gets exactly one accounted repair attempt before it is rejected', async () => {
+  const repo = repository();
+  const outputs = [
+    { response: 'That sounds useful. I would try it.', usage: { neurons: 8 } },
+    { response: 'That sounds useful, mate; I would give it a proper go.', usage: { neurons: 9 } }
+  ];
+  let calls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { calls += 1; return outputs.shift(); } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A specific point to answer' });
+  assert.equal(calls, 2);
+  assert.equal(result.accepted, true);
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.firstAttemptFailure, 'comment-incomplete-or-unpunctuated');
+  assert.match(result.text, /proper go/u);
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+});
+
+test('comment QA never performs more than one repair attempt', async () => {
+  const repo = repository();
+  let calls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { calls += 1; return { response: 'That sounds useful. I would try it.', usage: { neurons: 8 } }; } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'comment', subject: 'A real discussion' });
+  assert.equal(calls, 2);
+  assert.equal(result.accepted, false);
+  assert.equal(result.repairAttempts, 1);
+});
+
+
+test('notification replies repair one output-limited response with a larger bounded token budget', async () => {
+  const repo = repository();
+  const inputs = [];
+  const outputs = [
+    { response: 'That is a fair', finish_reason: 'length', usage: { neurons: 8 } },
+    { response: 'That is a fair point, mate; the evidence needs checking before we call it settled.',
+      finish_reason: 'stop', usage: { neurons: 9 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({
+    kind: 'comment', purpose: 'notification-reply',
+    subject: 'A real notification', context: 'A specific point to answer'
+  });
+  assert.equal(result.accepted, true);
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
+  assert.equal(inputs.length, 2);
+  assert.equal(inputs[0].max_tokens, 80);
+  assert.equal(inputs[1].max_tokens, 128);
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
