@@ -979,7 +979,7 @@ test('heartbeat persists discussion discoveries and RSS research tasks on separa
   assert.ok(researchTasks.every(task => task.status === 'queued' && task.taskType === 'review-source'));
   assert.ok(researchTasks.every(task => task.sourceRecordId && task.sourceUrl.startsWith('https://')));
   assert.equal(await runtime.researchRepository.getSchedule('discussions'),
-    '2026-12-07T22:30:00.000Z');
+    '2026-12-07T22:15:00.000Z');
   assert.equal(await runtime.researchRepository.getSchedule('feeds'),
     '2026-12-07T23:00:00.000Z');
 
