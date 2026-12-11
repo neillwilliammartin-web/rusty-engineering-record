@@ -519,7 +519,9 @@ test('a continuing heartbeat completes the A and B research profiles once on sep
     runStep: async input => {
       assert.equal(input.workProfile, 'a');
       assert.deepEqual(input.researchProfilesCompleted, []);
+      assert.deepEqual(input.researchProfilesAttempted, []);
       return {
+        researchProfileAttempted: 'a',
         researchProfileCompleted: 'a',
         notificationSync: { available: true, wakeSlot: input.wakeSlot },
         heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:15:10.000Z' }
@@ -539,8 +541,10 @@ test('a continuing heartbeat completes the A and B research profiles once on sep
       assert.equal(input.isContinuation, true);
       assert.equal(input.workProfile, 'b');
       assert.deepEqual(input.researchProfilesCompleted, ['a']);
+      assert.deepEqual(input.researchProfilesAttempted, []);
       assert.equal(input.notificationSyncSummary.wakeSlot, '2026-12-11T03:15:00.000Z');
       return {
+        researchProfileAttempted: 'b',
         researchProfileCompleted: 'b',
         notificationSync: { available: true, wakeSlot: input.wakeSlot },
         heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:45:10.000Z' }
@@ -558,6 +562,7 @@ test('a continuing heartbeat completes the A and B research profiles once on sep
     runId: 'wake-b-step-2',
     runStep: async input => {
       assert.deepEqual(input.researchProfilesCompleted, ['a', 'b']);
+      assert.deepEqual(input.researchProfilesAttempted, ['b']);
       assert.equal(input.workProfile, 'b');
       return { heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:45:30.000Z' } };
     }
