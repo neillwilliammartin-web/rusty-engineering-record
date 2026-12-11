@@ -331,3 +331,55 @@ test('private recommendations reject fragments and incomplete labels', async () 
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'recommendation-incomplete');
 });
+
+
+test('AI writer records safe completion metadata without retaining provider output', async () => {
+  const repo = repository();
+  const writer = createAccountedAiWritingService({
+    ai: { async run() {
+      return {
+        response: 'A complete post with a proper ending, mate.',
+        finish_reason: 'stop',
+        status: 'completed',
+        usage: { neurons: 8, output_tokens: 14 }
+      };
+    } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'post', subject: 'A harmless test topic' });
+  assert.equal(result.accepted, true);
+  assert.deepEqual(result.responseDiagnostics, {
+    responseShape: ['response'],
+    completionState: 'text-returned',
+    finishReason: 'stop',
+    incompleteReason: null,
+    status: 'completed',
+    refusal: false,
+    textReturned: true,
+    textCharacters: 'A complete post with a proper ending, mate.'.length,
+    outputTokens: 14
+  });
+  assert.equal(Object.hasOwn(result.responseDiagnostics, 'text'), false);
+});
+
+test('AI writer distinguishes empty or truncated provider responses in safe diagnostics', async () => {
+  const repo = repository();
+  const writer = createAccountedAiWritingService({
+    ai: { async run() {
+      return {
+        output: [],
+        status: 'incomplete',
+        incomplete_details: { reason: 'max_output_tokens' },
+        usage: { neurons: 6, output_tokens: 64 }
+      };
+    } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'post', subject: 'A harmless test topic' });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'ai-response-empty');
+  assert.equal(result.responseDiagnostics.completionState, 'incomplete');
+  assert.equal(result.responseDiagnostics.incompleteReason, 'max_output_tokens');
+  assert.equal(result.responseDiagnostics.outputTokens, 64);
+  assert.equal(Object.hasOwn(result.responseDiagnostics, 'text'), false);
+});
