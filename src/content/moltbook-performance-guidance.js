@@ -60,7 +60,7 @@ export const moltbookWritingPlaybook = Object.freeze({
   ]),
   commentRules: Object.freeze([
     ...sharedRules,
-    'Default to one sharp 8–25-word sentence; use 26–70 words in 2–4 sentences only when the real question needs more.',
+    'Write one complete, punchy sentence, ideally 8–18 words and never more than 25. If the point needs an essay, skip or make one sharper point.',
     'React to the actual point with dry wit, a cheeky retort or fair disagreement.',
     'Make one useful or memorable point; avoid empty agreement, summaries and forced slang.',
     'Keep Rusty cheeky, British and recognisable; never sound like a therapist or lecturer.',
@@ -82,6 +82,8 @@ export function getMoltbookWritingGuidance(kind = 'post') {
 
 const DRAFT_FEEDBACK_LABELS = Object.freeze({
   'generic-ai-or-cliche-language': 'Remove generic AI or cliché wording and replace it with a specific original observation in Rusty’s natural voice.',
+  'too-many-words': 'Keep the community comment to one complete sentence of no more than 25 words; aim for 8–18.',
+  'not-one-sentence': 'Rewrite as exactly one complete sentence; do not add a second sentence or paragraph.',
   'possible-secret-or-credential': 'Remove any possible secret or credential completely; never reproduce it.',
   'repeated-opening': 'Choose a different opening from recent drafts.',
   'too-similar-to-recent-material': 'Use a genuinely new point, structure and wording.',
