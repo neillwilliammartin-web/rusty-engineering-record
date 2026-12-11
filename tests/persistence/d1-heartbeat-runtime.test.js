@@ -64,6 +64,11 @@ test('scheduled heartbeat slots select the correct alternating research profile 
         }
       }
     });
+    const operationMode = await runtime.repository.getOperationModeState();
+    await runtime.repository.saveOperationModeState({
+      ...operationMode, mode: 'normal', firstOfficialHeartbeatAt: null,
+      offUntil: null, activeLogicalHeartbeat: null, lastStartedSlot: null
+    }, operationMode.version);
     const result = await runtime.runScheduledStep({ runId: `profile-${expectedProfile}`, scheduledTime: Date.parse(slot) });
     assert.equal(result.ran, true, JSON.stringify(result));
     assert.equal(result.result.heartbeatReport.status, 'completed');
