@@ -137,7 +137,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   assert.equal(notificationBudget.dailyLimit, 2_205);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 1_640);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 1_620);
-  assert.equal(communityBudget.used, 772); // Shorter one-sentence comment prompt lowers the measured shared context cost.
+  assert.equal(communityBudget.used, 776); // The bounded 120-token comment output ceiling is charged at measured usage.
   assert.equal(notificationBudget.used, 522); // Notification replies now reserve against the strict 64-token ceiling.
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).used, 159);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiConversationReturns', NOW)).used, 93);
