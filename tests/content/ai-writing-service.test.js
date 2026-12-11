@@ -298,9 +298,9 @@ test('comment writer rejects longer multi-sentence answers under the one-sentenc
     repository: repo, clock
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A technical thread', context: 'A multi-part question needs a careful answer.' });
-  assert.equal(result.accepted, true);
-  assert.ok(result.text.split(/\s+/u).length > 25);
-  assert.ok(result.text.split(/\s+/u).length <= 70);
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'comment-too-long');
+  assert.ok(result.wordCount > 25);
 });
 
 test('private project recommendations use their own low-priority Neuron bucket and longer output', async () => {
