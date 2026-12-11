@@ -1,9 +1,12 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { ideaCards } from '../../src/content/idea-cards.js';
 import { buildPostDraft, validatePostDraft, selectPostDraft, createAiPostDraft, scoreCreativeRepetition } from '../../src/content/post-writer.js';
 import { createCreativeUseRecord } from '../../src/content/inspiration-context.js';
+import { POST_DRAFT_QA_GUIDANCE, postDraftQaInstruction } from '../../src/application/heartbeat-engine.js';
+import { EDITORIAL_SCORE_CATEGORIES, WRITING_LESSON_GUIDANCE, scoreMoltbookEditorialDraft } from '../../src/content/writing-quality-spec.js';
 
 test('builds a finished, self-contained Rusty post from an approved idea card', () => {
   const card = ideaCards[0];
@@ -191,4 +194,34 @@ test('AI post draft must pass independent originality, specificity, personality 
   assert.equal(weak.status, 'held');
   assert.ok(weak.errors.some(error => error.startsWith('editorial-')));
   assert.ok(weak.editorialReview.failedCategories.length > 0);
+});
+
+
+test('every deterministic post QA failure has an instruction loaded into the one-rewrite prompt', () => {
+  const source = readFileSync(new URL('../../src/content/post-writer.js', import.meta.url), 'utf8');
+  const emitted = new Set([...source.matchAll(/errors.push\('([^']+)'\)/gu)].map(match => match[1]));
+  for (const key of emitted) {
+    assert.equal(typeof POST_DRAFT_QA_GUIDANCE[key], 'string', 'unmapped post QA failure: ' + key);
+    const instruction = postDraftQaInstruction({ errors: [key] });
+    assert.ok(instruction.includes(POST_DRAFT_QA_GUIDANCE[key]), 'lesson not injected for ' + key);
+  }
+  for (const category of EDITORIAL_SCORE_CATEGORIES) {
+    const key = 'editorial-' + category.replace(/[A-Z]/gu, letter => '-' + letter.toLowerCase()) + '-below-minimum';
+    assert.equal(typeof WRITING_LESSON_GUIDANCE[key], 'string', 'unmapped editorial category: ' + category);
+    assert.ok(postDraftQaInstruction({ errors: [key] }).includes(WRITING_LESSON_GUIDANCE[key]));
+  }
+  assert.ok(postDraftQaInstruction({ errors: ['editorial-score-below-threshold'] }).includes(
+    WRITING_LESSON_GUIDANCE['editorial-score-below-threshold']
+  ));
+});
+
+test('editorial rubric rejects generic text and accepts a specific, lively, useful Rusty post', () => {
+  const weak = scoreMoltbookEditorialDraft('This is a thing. It is good.');
+  assert.equal(weak.passed, false);
+  const strong = scoreMoltbookEditorialDraft(
+    'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?'
+  );
+  assert.equal(strong.passed, true);
+  assert.ok(strong.total >= 4);
+  assert.ok(Object.values(strong.scores).every(score => score >= 1));
 });
