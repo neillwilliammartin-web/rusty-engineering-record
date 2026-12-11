@@ -272,6 +272,39 @@ export function createRustyWorkerRuntime(env, {
     try { await runtime.researchRepository.saveResearchRecord(record); } catch { /* Learning storage must not turn a safe draft rejection into a public action. */ }
   };
 
+  const recordWritingDraftOutcome = async (input, result, kind, lane) => {
+    if (kind !== 'comment' || typeof runtime.researchRepository?.saveResearchRecord !== 'function') return;
+    const reasons = [
+      ...(Array.isArray(result?.draftDiagnostics?.reasons) ? result.draftDiagnostics.reasons : []),
+      ...(Array.isArray(result?.firstAttemptDiagnostics?.reasons) ? result.firstAttemptDiagnostics.reasons : [])
+    ];
+    const allowed = Object.keys(NOTIFICATION_QUALITY_FEEDBACK_RULES);
+    const diagnosticReasons = [...new Set(reasons.filter(reason => allowed.includes(reason)))].slice(0, 8);
+    const repairAttempts = Number.isInteger(result?.repairAttempts) ? Math.max(0, Math.min(1, result.repairAttempts)) : 0;
+    const createdAt = clock.now();
+    const record = {
+      id: 'writing-draft-outcome:comment:' + crypto.randomUUID(),
+      kind: 'writing-draft-outcome', lane: 'writing-quality', subjectId: null,
+      createdAt, status: result?.accepted === true ? 'accepted' : 'rejected',
+      contentType: 'comment', purpose: input.purpose ?? lane,
+      attemptCount: repairAttempts + 1,
+      firstPass: result?.accepted === true && repairAttempts === 0,
+      repairAttempted: repairAttempts > 0,
+      firstAttemptFailure: typeof result?.firstAttemptFailure === 'string' ? result.firstAttemptFailure.slice(0, 100) : null,
+      rejection: result?.accepted === true ? null : String(result?.reason ?? 'draft-not-accepted').slice(0, 100),
+      diagnosticReasons,
+      responseDiagnostics: result?.responseDiagnostics ? {
+        failureClass: result.responseDiagnostics.failureClass ?? null,
+        completionState: result.responseDiagnostics.completionState ?? null,
+        finishReason: result.responseDiagnostics.finishReason ?? null,
+        textCharacters: Number.isFinite(result.responseDiagnostics.textCharacters) ? result.responseDiagnostics.textCharacters : null,
+        inputTokens: Number.isFinite(result.responseDiagnostics.inputTokens) ? result.responseDiagnostics.inputTokens : null,
+        outputTokens: Number.isFinite(result.responseDiagnostics.outputTokens) ? result.responseDiagnostics.outputTokens : null
+      } : null
+    };
+    try { await runtime.researchRepository.saveResearchRecord(record); } catch { /* Metrics must never block a safe draft or public-action checks. */ }
+  };
+
   const draftWithSharedWritingMaterials = async (input = {}, kind, lane) => {
     const { sharedCreativeContext: precomputedContext, ...draftInput } = input;
     const sharedCreativeContext = precomputedContext && typeof precomputedContext === 'object'
@@ -300,6 +333,7 @@ export function createRustyWorkerRuntime(env, {
       maxOutputTokens: input.maxOutputTokens ?? (kind === 'post' ? 160 : 120)
     });
     if (drafted?.accepted !== true) await recordWritingDraftFeedback(input, drafted, kind, lane);
+    await recordWritingDraftOutcome(input, drafted, kind, lane);
     return drafted;
   };
   runtime.ports.research = {
@@ -359,8 +393,10 @@ export function createRustyWorkerRuntime(env, {
     // Persist sanitised QA lessons so later notification and ordinary writing routes improve too.
     if (!drafted || drafted.accepted !== true) {
       await recordWritingDraftFeedback(input, drafted, 'comment', 'notification-reply');
+      await recordWritingDraftOutcome(input, drafted, 'comment', 'notification-reply');
       return drafted;
     }
+    await recordWritingDraftOutcome(input, drafted, 'comment', 'notification-reply');
     return {
       ...drafted,
       creativeContext: {
@@ -386,7 +422,8 @@ export function createRustyWorkerRuntime(env, {
     // Process a small rotating batch. The persistent cursor carries the rest
     // of a large inbox into later scheduled wakes without repeating replies.
     maxPosts: 5,
-    maxCommentsPerPost: 50
+    maxCommentsPerPost: 50,
+    maxDraftsPerSync: 5
   });
 
   const writing = aiWriting ? Object.freeze({

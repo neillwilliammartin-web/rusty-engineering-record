@@ -412,6 +412,38 @@ export async function runScheduledHeartbeatStep({
   }
 
   const savedState = await persist(repository, latest, finalState);
+  if (result?.notificationSync && typeof repository.recordHeartbeatEvent === 'function') {
+    const sync = result.notificationSync;
+    try {
+      await repository.recordHeartbeatEvent({
+        id: heartbeat.id + ':notification-inbox:' + wakeSlot,
+        heartbeatId: heartbeat.id, at: completedAt,
+        type: sync.available === true ? 'notification-inbox-checked' : 'notification-inbox-unavailable',
+        description: sync.available === true
+          ? 'Rusty checked a bounded, resumable slice of the public notification inbox.'
+          : 'Rusty could not complete the public notification inbox check.',
+        details: {
+          workerRunId, wakeSlot, available: sync.available === true,
+          unreadNotificationCount: Number(sync.unreadNotificationCount ?? 0),
+          notificationPagesRead: Number(sync.notificationPagesRead ?? 0),
+          notificationPagesRemaining: sync.notificationPagesRemaining === true,
+          postsChecked: Number(sync.postsChecked ?? 0),
+          postsRemainingInPage: sync.postsRemainingInPage === true,
+          commentsChecked: Number(sync.commentsChecked ?? 0),
+          homeActivityCommentsReported: Number(sync.homeActivityCommentsReported ?? 0),
+          commentsRecoveredFromHomeActivity: Number(sync.commentsRecoveredFromHomeActivity ?? 0),
+          draftAttempts: Number(sync.draftAttempts ?? 0),
+          draftLimitReached: sync.draftLimitReached === true,
+          notificationsSeen: Number(sync.notificationsSeen ?? 0),
+          replyJobsCreated: Number(sync.replyJobsCreated ?? 0),
+          alreadyHandled: Number(sync.alreadyHandled ?? 0),
+          pendingWork: Array.isArray(sync.pendingWork) ? sync.pendingWork.length : 0,
+          warnings: Array.isArray(sync.warnings) ? sync.warnings.length : 0,
+          reason: sync.reason ?? null
+        }
+      });
+    } catch { /* Inbox telemetry must not stop the scheduled timetable. */ }
+  }
   if (['a', 'b'].includes(result?.researchProfileAttempted) && typeof repository.recordHeartbeatEvent === 'function') {
     const profile = result.researchProfileAttempted;
     const completed = result.researchProfileCompleted === profile;
