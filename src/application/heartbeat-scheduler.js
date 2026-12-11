@@ -24,6 +24,7 @@ async function persist(repository, previous, next) {
 }
 
 const MAX_LOGICAL_HEARTBEAT_AGE_MS = 60 * 60_000;
+const MAX_SCHEDULED_WAKE_LAG_MS = 5 * 60_000;
 
 async function closeAgedLogicalHeartbeat(repository, previous, heartbeat, now, reason, ageMs = null) {
   const note = reason === 'logical-heartbeat-start-time-unknown'
@@ -152,7 +153,14 @@ export async function runScheduledHeartbeatStep({
       logicalHeartbeatClosed = true;
     }
   }
-  const decision = decideWorkerSchedule(original, now, {
+  // Cloudflare's scheduledTime is the authoritative slot even when the
+  // Worker starts a little late. Honour it for normal mode within a short
+  // delivery window; never replay a stale wake several minutes later.
+  const wakeLagMs = Date.parse(now) - Date.parse(wakeSlot);
+  const decisionAt = original.mode === 'normal' &&
+    wakeLagMs >= 0 && wakeLagMs <= MAX_SCHEDULED_WAKE_LAG_MS
+    ? wakeSlot : now;
+  const decision = decideWorkerSchedule(original, decisionAt, {
     logicalHeartbeatActive: active !== null
   });
   const observationClosed = active?.mode === 'observation' &&
@@ -192,7 +200,7 @@ export async function runScheduledHeartbeatStep({
     const latest = await repository.getOperationModeState();
     const activeNow = latest.activeLogicalHeartbeat ?? null;
     if (activeNow) {
-      const refreshed = decideWorkerSchedule(latest, now, { logicalHeartbeatActive: true });
+      const refreshed = decideWorkerSchedule(latest, decisionAt, { logicalHeartbeatActive: true });
       if (refreshed.state !== latest) {
         try {
           await persist(repository, latest, refreshed.state);
