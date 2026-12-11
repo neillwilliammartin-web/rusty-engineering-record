@@ -1,0 +1,1 @@
+Production release authorization marker for the fully tested alternating :15/:45 heartbeat split and per-wake inbox checks. The guarded workflow must pass the complete offline suite, both Worker dry-runs, and production binding verification before deployment.
