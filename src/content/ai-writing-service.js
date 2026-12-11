@@ -290,8 +290,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const requestedLimit = Number.isFinite(requestedOutputTokens)
       ? Math.min(maxOutputTokens, Math.max(1, Math.floor(requestedOutputTokens)))
       : maxOutputTokens;
+    const baseCommentOutputLimit = purpose === 'notification-reply' ? 64 : 112;
+    const repairedCommentOutputLimit = purpose === 'notification-reply' ? 96 : 160;
     const outputTokenLimit = kind === 'comment'
-      ? Math.min(purpose === 'notification-reply' ? 64 : 112, requestedLimit)
+      ? Math.min(repairAttempt > 0 ? repairedCommentOutputLimit : baseCommentOutputLimit, requestedLimit)
       : requestedLimit;
     if (!cleanSubject && !cleanContext && !cleanSource) throw new TypeError('real discussion or subject context is required');
     const rawBrief = writingBrief && typeof writingBrief === 'object' ? writingBrief : {
@@ -322,13 +324,13 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : ''
     };
     const brief = compactWritingBrief(sanitizeWritingBriefValue(rawBrief), kind);
-    const retryCommentOnce = async (diagnostics, failureReason) => {
+    const retryCommentOnce = async (diagnostics, failureReason, repairOutputTokens = outputTokenLimit) => {
       if (kind !== 'comment' || repairAttempt >= 1 || diagnostics?.reasons?.includes('possible-secret-or-credential')) return null;
       const reasons = Array.isArray(diagnostics?.reasons) ? diagnostics.reasons.slice(0, 8) : [];
       const repairInstruction = 'This is one controlled repair attempt. Return one natural complete sentence of 8–18 words, never more than 25. Use one clean paragraph, finish with normal punctuation, and correct these checks: ' + (reasons.join(', ') || failureReason) + '. Keep the original point and voice; do not mention the checks.';
       const repaired = await draft({ kind, purpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
         writingBrief: { ...brief, instruction: [brief.instruction, repairInstruction].filter(Boolean).join(' ') },
-        maxOutputTokens: outputTokenLimit, repairAttempt: repairAttempt + 1 });
+        maxOutputTokens: repairOutputTokens, repairAttempt: repairAttempt + 1 });
       return { ...repaired, repairAttempts: repairAttempt + 1, firstAttemptFailure: failureReason, firstAttemptDiagnostics: { reasons } };
     };
     const commentVoiceExamples = kind === 'comment' ? `Style example: “That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.” Keep it original.` : '';
@@ -389,9 +391,15 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     if (responseDiagnostics.failureClass === 'refusal') return {
       accepted: false, reason: 'ai-response-refused', neurons: settled, responseDiagnostics
     };
-    if (responseDiagnostics.failureClass === 'output-limit') return {
-      accepted: false, reason: 'ai-response-output-limited', neurons: settled, responseDiagnostics
-    };
+    if (responseDiagnostics.failureClass === 'output-limit') {
+      const repairOutputTokens = Math.min(maxOutputTokens, repairedCommentOutputLimit);
+      const repaired = kind === 'comment' && !(text && containsMoltbookSecret(text))
+        ? await retryCommentOnce({ reasons: ['output-limit'] }, 'ai-response-output-limited', repairOutputTokens)
+        : null;
+      if (repaired) return repaired;
+      return { accepted: false, reason: 'ai-response-output-limited', neurons: settled,
+        responseDiagnostics, repairAttempts: repairAttempt };
+    }
     if (responseDiagnostics.failureClass === 'malformed-output') return {
       accepted: false, reason: 'ai-response-malformed', neurons: settled, responseDiagnostics
     };
@@ -407,7 +415,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       if (!draftDiagnostics.valid) {
         const reason = purpose === 'notification-reply' ? 'notification-reply-incomplete-or-too-long'
           : draftDiagnostics.reasons.includes('too-many-words') ? 'comment-too-long' : 'comment-incomplete-or-unpunctuated';
-        const repaired = await retryCommentOnce(draftDiagnostics, reason);
+        const repairOutputTokens = Math.min(maxOutputTokens, repairedCommentOutputLimit);
+        const repaired = await retryCommentOnce(draftDiagnostics, reason, repairOutputTokens);
         if (repaired) return repaired;
         return { accepted: false, reason, neurons: settled, wordCount, draftDiagnostics,
           responseDiagnostics: markContentRejected(responseDiagnostics), repairAttempts: repairAttempt };
