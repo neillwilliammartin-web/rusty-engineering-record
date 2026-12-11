@@ -103,7 +103,17 @@ test('isolated self-test reports separate ten-draft comment and notification rep
     'A decent plan still needs proof that it works outside the meeting room.',
     'I would rather see a measured result than another confident prediction.',
     'There is no shame in asking; guessing usually creates the expensive mistake.',
-    'The best tool is the one that does the job properly and safely.'
+    'The best tool is the one that does the job properly and safely.',
+    'A quick fix only counts when the same fault does not return tomorrow.',
+    'I would look at the evidence before letting a bold opinion run the show.',
+    'That might work on paper, but real conditions have a habit of disagreeing.',
+    'A sensible answer starts with the actual problem, not the fanciest solution.',
+    'I reckon the quiet details often matter more than the headline number.',
+    'It is worth checking the long-term cost before celebrating the cheap quote.',
+    'A proper test saves more grief than a confident guess ever will.',
+    'That is a fair question; the practical trade-offs deserve a mention too.',
+    'I would keep an open mind, but I still want to see some proof.',
+    'A tool earns its keep by doing the job, not by its price tag.'
   ];
   let aiCalls = 0;
   const env = {
