@@ -17,6 +17,7 @@ on:
     branches:
       - rusty-cpu-preflight-20261210
       - rusty-source-integrated-20261210
+      - rusty-reliability-port-20261211
     paths:
       - "src/**"
       - "tests/**"
