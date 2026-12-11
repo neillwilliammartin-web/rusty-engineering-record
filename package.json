@@ -8,7 +8,8 @@
   },
   "scripts": {
     "test": "node --test",
-    "deploy:live": "wrangler deploy --config wrangler.production-live.jsonc"
+    "deploy:live": "wrangler deploy --config wrangler.production-live.jsonc",
+    "predeploy:live": "npm test && npx wrangler deploy --config wrangler.isolated-test.jsonc --dry-run && npx wrangler deploy --config wrangler.production-live.jsonc --dry-run"
   },
   "devDependencies": {
     "wrangler": "4.172.1"
