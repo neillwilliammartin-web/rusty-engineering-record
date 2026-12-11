@@ -31,7 +31,7 @@ test('prioritises a due original post and saves intent before submit and public 
   assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-07'], 1);
 });
 
-test('a due scheduled post is processed before autonomous research is allowed to run', async () => {
+test('a due scheduled post is processed first, then the independent research cycle still runs', async () => {
   const now = '2026-12-07T09:00:00.000Z';
   const h = createHarness({ now, visibleIds: ['post-priority-1'] });
   let researchCalls = 0;
@@ -45,11 +45,11 @@ test('a due scheduled post is processed before autonomous research is allowed to
   }, h.ports);
   assert.equal(result.status, 'processed');
   assert.equal(result.job.id, 'post-priority-1');
-  assert.equal(researchCalls, 0);
-  assert.equal(notificationSyncCalls, 0);
+  assert.equal(researchCalls, 1);
+  assert.equal(notificationSyncCalls, 1);
 });
 
-test('a due community comment is processed before notification drafting and discovery', async () => {
+test('a due community comment is processed first and discovery still runs afterwards', async () => {
   const now = '2026-12-07T09:02:00.000Z';
   const h = createHarness({ now, visibleIds: ['comment-before-notification'] });
   let researchCalls = 0;
@@ -64,7 +64,7 @@ test('a due community comment is processed before notification drafting and disc
   assert.equal(result.status, 'processed');
   assert.equal(result.job.id, 'comment-before-notification');
   assert.equal(notificationSyncCalls, 1);
-  assert.equal(researchCalls, 0);
+  assert.equal(researchCalls, 1);
 });
 
 test('an unverified inbox never sends an old notification reply but does not block an ordinary comment', async () => {
@@ -1017,4 +1017,73 @@ test('technical empty AI post response is persisted and deferred without editori
   assert.equal(records[0].responseDiagnostics.failureClass, 'empty-output');
   assert.equal(records[0].responseDiagnostics.inputTokens, 33);
   assert.equal(Object.hasOwn(records[0], 'text'), false);
+});
+test('research runs once for a new logical heartbeat after a queued action, using its scheduled-slot profile', async () => {
+  const now = '2026-12-11T03:15:00.000Z';
+  const h = createHarness({ now, visibleIds: ['profiled-post'] });
+  const profiles = [];
+  h.ports.research = { async runCycle(input) { profiles.push(input.workProfile); return { discussionsFound: 0 }; } };
+  const result = await engine.runHeartbeat({
+    runId: 'profiled-post-run', scheduledSlot: now, leaseMs: 60_000,
+    jobs: [job('profiled-post', 'post', 1, now, now)],
+    heartbeatState: h.heartbeatState, utcDateCount: 0
+  }, h.ports);
+  assert.equal(result.status, 'processed');
+  assert.deepEqual(profiles, ['a']);
+});
+
+test('a new scheduled wake on an active heartbeat checks inbox and runs the other research profile once', async () => {
+  const now = '2026-12-11T03:45:00.000Z';
+  const h = createHarness({ now });
+  let inboxReads = 0;
+  const profiles = [];
+  h.ports.notifications = { async sync() {
+    inboxReads += 1;
+    return { available: true, pendingWork: [] };
+  } };
+  h.ports.research = { async runCycle(input) {
+    profiles.push(input.workProfile);
+    return { discussionsFound: 0 };
+  } };
+  const result = await engine.runHeartbeat({
+    runId: 'continued-heartbeat-wake-b',
+    leaseMs: 60_000,
+    isContinuation: true,
+    wakeSlot: now,
+    workProfile: 'b',
+    researchProfilesCompleted: ['a'],
+    notificationSyncSummary: { available: true, wakeSlot: '2026-12-11T03:15:00.000Z' },
+    jobs: [],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'idle');
+  assert.equal(inboxReads, 1);
+  assert.deepEqual(profiles, ['b']);
+  assert.equal(result.researchProfileCompleted, 'b');
+  assert.equal(result.notificationSync.wakeSlot, now);
+});
+
+test('a second step in the same scheduled wake does not repeat inbox or profile work', async () => {
+  const now = '2026-12-11T03:45:00.000Z';
+  const h = createHarness({ now });
+  let inboxReads = 0;
+  let researchReads = 0;
+  h.ports.notifications = { async sync() { inboxReads += 1; return { available: true, pendingWork: [] }; } };
+  h.ports.research = { async runCycle() { researchReads += 1; return {}; } };
+  const result = await engine.runHeartbeat({
+    runId: 'same-wake-second-step',
+    leaseMs: 60_000,
+    isContinuation: true,
+    wakeSlot: now,
+    workProfile: 'b',
+    researchProfilesCompleted: ['a', 'b'],
+    notificationSyncSummary: { available: true, wakeSlot: now },
+    jobs: [],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.status, 'idle');
+  assert.equal(inboxReads, 0);
+  assert.equal(researchReads, 0);
+  assert.equal(result.researchProfileCompleted, null);
+  assert.equal(result.notificationSync, null, 'do not re-record a previous wake inbox result');
 });

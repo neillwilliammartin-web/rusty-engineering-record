@@ -159,7 +159,28 @@ async function parkDailyLimitedPosts(input, ports, now, nowMs) {
   }
 }
 
+async function runResearchCycleOnce(input, ports, now) {
+  if (input.researchCycleRan === true || input.researchCycleAllowed !== true ||
+      typeof ports.research?.runCycle !== 'function') return;
+  const slotMinute = Number.isFinite(Date.parse(input.scheduledSlot ?? ''))
+    ? new Date(input.scheduledSlot).getUTCMinutes() : null;
+  const workProfile = ['a', 'b', 'all'].includes(input.workProfile)
+    ? input.workProfile : slotMinute === 15 ? 'a' : slotMinute === 45 ? 'b' : 'all';
+  const completedProfiles = Array.isArray(input.researchProfilesCompleted)
+    ? input.researchProfilesCompleted : [];
+  if (completedProfiles.includes(workProfile) ||
+      (input.isContinuation === true && workProfile === 'all')) return;
+  try {
+    input.researchSummary = await ports.research.runCycle({ now, workProfile });
+  } catch (error) {
+    input.researchSummary = { warnings: ['research-cycle:' + error.message] };
+  }
+  input.researchCycleRan = true;
+  input.researchProfileCompleted = workProfile;
+}
+
 async function finish(input, ports, now, status, details = {}) {
+  await runResearchCycleOnce(input, ports, now);
   const completionStatus = status === 'partial' ? 'partial'
     : status === 'failed' ? 'failed' : 'completed';
   if (typeof ports.storage.completeHeartbeat === 'function') {
@@ -179,7 +200,8 @@ async function finish(input, ports, now, status, details = {}) {
     publicWrites: details.publicWrites ?? 0,
     ordinaryCommentsSent: details.ordinaryCommentsSent ?? 0,
     research: input.researchSummary ?? null,
-    notificationSync: input.notificationSyncSummary ?? null,
+    researchProfileCompleted: input.researchProfileCompleted ?? null,
+    notificationSync: input.notificationSyncThisStep ?? null,
     profileCheck: input.profileCheckSummary ?? null,
     pendingNotificationWork: input.pendingNotificationWork ?? [],
     ...details
@@ -228,6 +250,7 @@ export async function runHeartbeat(input, ports) {
     input.heartbeatState.activeRun = { runId: input.runId, startedAt: now, leaseExpiresAt: lease.leaseExpiresAt };
     input.heartbeatState.recoveryAlarm = lease.leaseExpiresAt;
   }
+  input.researchCycleAllowed = true;
 
   const canReuseProfileCheck = input.isContinuation === true &&
     input.profileCheckSummary && typeof input.profileCheckSummary.available === 'boolean';
@@ -331,12 +354,14 @@ export async function runHeartbeat(input, ports) {
     }
   }
 
-  const scheduledPostDue = input.jobs.some(candidate =>
-    candidate.kind === 'post' && isPublicJobRunnable(candidate));
-
-  // Read the inbox on every cycle that does not have a legal original post due.
-  // Discussion comments must never keep the notification queue invisible.
-  if (typeof ports.notifications?.sync === 'function' && !scheduledPostDue && input.isContinuation !== true) {
+  // Read the inbox once per scheduled wake, even when an original post is due.
+  // Continuation steps in the same wake reuse the saved result; a later :15/:45
+  // wake performs a fresh scan so held replies cannot hide new notifications.
+  const inboxCheckedThisWake = typeof input.wakeSlot === 'string' &&
+    input.notificationSyncSummary?.wakeSlot === input.wakeSlot;
+  const shouldCheckInbox = typeof input.wakeSlot === 'string'
+    ? !inboxCheckedThisWake : input.isContinuation !== true;
+  if (typeof ports.notifications?.sync === 'function' && shouldCheckInbox) {
     let notificationSync;
     try {
       notificationSync = await ports.notifications.sync({ now });
@@ -351,7 +376,8 @@ export async function runHeartbeat(input, ports) {
         warnings: [`notification-inbox-check-failed:${errorCode}${errorMessage ? `:${errorMessage}` : ''}`]
       };
     }
-    input.notificationSyncSummary = notificationSync;
+    input.notificationSyncSummary = { ...notificationSync, wakeSlot: input.wakeSlot ?? null };
+    input.notificationSyncThisStep = input.notificationSyncSummary;
     if (notificationSync.available === true) {
       input.pendingNotificationWork = Array.isArray(notificationSync.pendingWork)
         ? notificationSync.pendingWork : [];
@@ -399,13 +425,7 @@ export async function runHeartbeat(input, ports) {
     // Continue through the independent research lane before reporting the hold.
     // Inbox trouble only holds notification replies. It must never stop the
     // independent post, comment, RSS or discussion-discovery lanes.
-    if (typeof ports.research?.runCycle === 'function' && input.isContinuation !== true) {
-      try {
-        input.researchSummary = await ports.research.runCycle({ now });
-      } catch (error) {
-        input.researchSummary = { warnings: ['research-cycle:' + error.message] };
-      }
-    }
+    await runResearchCycleOnce(input, ports, now);
     // Research can create new discussion/follow/recommendation jobs. Reload
     // only when its summary confirms that it actually queued work.
     const researchJobsCreated = (input.researchSummary?.initialCommentsQueued ?? 0) +
