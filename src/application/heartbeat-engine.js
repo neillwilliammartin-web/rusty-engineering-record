@@ -331,9 +331,6 @@ export async function runHeartbeat(input, ports) {
     }
   }
 
-  const scheduledPostDue = input.jobs.some(candidate =>
-    candidate.kind === 'post' && isPublicJobRunnable(candidate));
-
   // Read the inbox on every cycle that does not have a legal original post due.
   // Discussion comments must never keep the notification queue invisible.
   if (typeof ports.notifications?.sync === 'function' && input.isContinuation !== true) {
