@@ -432,10 +432,6 @@ export function createMoltbookNotificationSynchronizer({
       for (const activityRow of postsToCheck) {
         const currentPostId = postId(activityRow);
         const previousPostCursor = lastPostId;
-        if (typeof repository.setNotificationScanCursor === 'function') {
-          try { await repository.setNotificationScanCursor(currentPostId); }
-          catch { summary.warnings.push('The notification scan cursor could not be saved; a later heartbeat may recheck this post.'); }
-        }
         let commentsResponse;
         try {
           commentsResponse = await readClient.getPostComments(currentPostId, {
@@ -444,17 +440,21 @@ export function createMoltbookNotificationSynchronizer({
           });
         } catch (error) {
           summary.warnings.push(`Could not read comments for post ${currentPostId}: ${error?.code ?? error?.name ?? 'unknown'}`);
-          summary.pendingWork.push(`New replies on post ${currentPostId} could not be checked; the page cursor will remain here for retry.`);
-          summary.postScanBlocked = true;
-          lastPostId = currentPostId;
+          summary.pendingWork.push(`New replies on post ${currentPostId} could not be checked; the post cursor will move on and /home will surface any still-unread replies again.`);
+          if (typeof repository.setNotificationScanCursor === 'function') {
+            try { await repository.setNotificationScanCursor(currentPostId); lastPostId = currentPostId; }
+            catch { summary.postScanBlocked = true; break; }
+          } else lastPostId = currentPostId;
           continue;
         }
         const comments = dataRoot(commentsResponse)?.comments;
         if (!Array.isArray(comments)) {
           summary.warnings.push(`Comment list for post ${currentPostId} had an unexpected shape.`);
-          summary.pendingWork.push(`New replies on post ${currentPostId} need checking; the page cursor will remain here for retry.`);
-          summary.postScanBlocked = true;
-          lastPostId = currentPostId;
+          summary.pendingWork.push(`New replies on post ${currentPostId} need checking; the post cursor will move on and /home will surface any still-unread replies again.`);
+          if (typeof repository.setNotificationScanCursor === 'function') {
+            try { await repository.setNotificationScanCursor(currentPostId); lastPostId = currentPostId; }
+            catch { summary.postScanBlocked = true; break; }
+          } else lastPostId = currentPostId;
           continue;
         }
         summary.postsChecked += 1;
@@ -752,12 +752,14 @@ export function createMoltbookNotificationSynchronizer({
           summary.replyJobsCreated += 1;
           summary.replyJobIds.push(jobId);
         }
-        if (summary.draftLimitReached) {
-          if (typeof repository.setNotificationScanCursor === 'function') {
-            try { await repository.setNotificationScanCursor(previousPostCursor); }
-            catch { summary.warnings.push('The current post cursor could not be restored after the draft cap; a later wake may recheck it.'); }
+        if (summary.draftLimitReached) break;
+        if (typeof repository.setNotificationScanCursor === 'function') {
+          try { await repository.setNotificationScanCursor(currentPostId); }
+          catch {
+            summary.warnings.push('The notification scan cursor could not be saved; a later heartbeat may recheck this post.');
+            summary.postScanBlocked = true;
+            break;
           }
-          break;
         }
         lastPostId = currentPostId;
         if (summary.postScanIncomplete) break;
