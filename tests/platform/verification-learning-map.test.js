@@ -9,7 +9,7 @@ import {
 
 test('every verification local-check failure maps to a prompt instruction', () => {
   const source = readFileSync(new URL('../../src/platform/moltbook-verification.js', import.meta.url), 'utf8');
-  const emitted = new Set([...source.matchAll(/fail\\('([^']+)'\\)/gu)].map(match => match[1]));
+  const emitted = new Set([...source.matchAll(/fail\('([^']+)'\)/gu)].map(match => match[1]));
   assert.ok(emitted.size >= 12);
   for (const key of emitted) {
     const instruction = VERIFICATION_LESSON_GUIDANCE[key];
