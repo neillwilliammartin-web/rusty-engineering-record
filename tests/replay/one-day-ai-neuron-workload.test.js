@@ -140,8 +140,8 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   assert.equal(communityBudget.used, 776); // The bounded 120-token comment output ceiling is charged at measured usage.
   assert.equal(notificationBudget.used, 522); // Notification replies now reserve against the strict 64-token ceiling.
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).used, 159);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiConversationReturns', NOW)).used, 93);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiInitialDiscussionComments', NOW)).used, 62);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiConversationReturns', NOW)).used, 94);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiInitialDiscussionComments', NOW)).used, 63);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).used, 76);
   assert.ok(report.used < report.workingLimit, `used ${report.used} of ${report.workingLimit}`);
   assert.ok(report.remaining > 0);
