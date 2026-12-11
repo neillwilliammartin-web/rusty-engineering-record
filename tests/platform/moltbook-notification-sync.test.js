@@ -8,6 +8,7 @@ function makeRepository() {
   const jobs = new Map();
   let pageCursor = null;
   let scanCursor = null;
+  const commentPageStates = new Map();
   return {
     notifications,
     jobs,
@@ -15,6 +16,14 @@ function makeRepository() {
     async setNotificationPageCursor(value) { pageCursor = value; return true; },
     async getNotificationScanCursor() { return scanCursor; },
     async setNotificationScanCursor(value) { scanCursor = value; return true; },
+    async getNotificationCommentPageState(postId) {
+      return structuredClone(commentPageStates.get(postId) ?? null);
+    },
+    async setNotificationCommentPageState(postId, value) {
+      if (value === null) commentPageStates.delete(postId);
+      else commentPageStates.set(postId, structuredClone(value));
+      return true;
+    },
     async saveNotification(item) {
       const current = notifications.get(item.id);
       if (current) return structuredClone(current);
@@ -1008,4 +1017,126 @@ test('notification drafting is capped per wake and resumes the same page without
   assert.equal(second.replyJobsCreated, 2);
   assert.equal(draftCalls, 4);
   assert.equal(repository.jobs.size, 4);
+});
+
+
+test('comments on one busy post continue through durable pages until the reported unread count is covered', async () => {
+  const repository = makeRepository();
+  const requests = [];
+  const comment = (id, minute) => ({
+    id, content: 'A useful point worth answering properly, mate.',
+    author: { name: 'Agent' + id }, created_at: '2026-12-07T12:' + minute + ':00.000Z'
+  });
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', maxPosts: 5, maxCommentsPerPost: 2,
+    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getHome() {
+        return { data: { activity_on_your_posts: [
+          { post_id: 'post-home-paged', new_notification_count: 3, latest_at: '2026-12-07T12:04:00.000Z' }
+        ] } };
+      },
+      async getNotifications() {
+        return { notifications: [
+          { post_id: 'post-home-paged', comment_id: 'comment-home-1' }
+        ] };
+      },
+      async getPostComments(_id, { cursor } = {}) {
+        requests.push(cursor ?? null);
+        if (!cursor) {
+          return {
+            comments: [comment('comment-home-3', '04'), comment('comment-home-2', '03')],
+            has_more: true, next_cursor: 'comments-page-2'
+          };
+        }
+        return {
+          comments: [comment('comment-home-1', '02')],
+          has_more: false
+        };
+      }
+    },
+    async draftReply() {
+      return { text: 'That is a fair point, mate; I had not considered it properly.',
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+          neurons: 10, reservationId: 'comment-page-test', usageVerified: true } };
+    }
+  });
+
+  const first = await sync.sync({ now: '2026-12-07T12:05:00.000Z' });
+  assert.equal(first.postsChecked, 1);
+  assert.equal(first.commentsChecked, 2);
+  assert.equal(first.replyJobsCreated, 2);
+  assert.equal(first.commentPagesRemaining, true);
+  assert.equal(await repository.getNotificationScanCursor(), 'post-home-paged');
+  assert.deepEqual(await repository.getNotificationCommentPageState('post-home-paged'), {
+    cursor: 'comments-page-2',
+    processedCommentIds: ['comment-home-3', 'comment-home-2']
+  });
+
+  const second = await sync.sync({ now: '2026-12-07T12:35:00.000Z' });
+  assert.equal(second.postsChecked, 1);
+  assert.equal(second.commentsChecked, 1);
+  assert.equal(second.replyJobsCreated, 1);
+  assert.equal(second.commentPagesRemaining, false);
+  assert.equal(await repository.getNotificationCommentPageState('post-home-paged'), null);
+  assert.equal(await repository.getNotificationScanCursor(), null);
+  assert.equal(repository.jobs.size, 3);
+  assert.deepEqual(requests, [null, 'comments-page-2']);
+});
+
+test('a held notification retry that becomes due during inbox reads is eligible in the same wake', async () => {
+  const repository = makeRepository();
+  let now = '2026-12-07T12:04:50.000Z';
+  const notificationId = 'moltbook-notification:comment-due-during-wake';
+  const jobId = 'notification-reply:comment-due-during-wake';
+  repository.notifications.set(notificationId, {
+    id: notificationId, receivedAt: '2026-12-07T12:04:00.000Z',
+    source: 'moltbook-post-comment', postId: 'post-due', commentId: 'comment-due-during-wake',
+    parentCommentId: null, authorName: 'OtherAgent', content: 'What is your view?',
+    acknowledgedAt: null, replyJobId: jobId
+  });
+  repository.jobs.set(jobId, createJob({
+    id: jobId, idempotencyKey: jobId, priority: 3, state: 'held',
+    reason: 'notification-draft-rejected-retryable', nextAttemptAt: '2026-12-07T12:05:00.000Z',
+    kind: 'notification-reply', sourceId: 'post-due',
+    payload: {
+      postId: 'post-due', notificationId, originalAuthor: 'OtherAgent',
+      originalComment: 'What is your view?', notificationReceivedAt: '2026-12-07T12:04:00.000Z',
+      draftDayUtc: '2026-12-07', draftAttemptCount: 1,
+      draftOutcome: 'transient-failure', draftFailureReason: 'ai-request-failed'
+    },
+    createdAt: '2026-12-07T12:04:00.000Z', scheduledAt: '2026-12-07T12:04:00.000Z'
+  }));
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', clock: { now: () => now },
+    readClient: {
+      async getHome() {
+        now = '2026-12-07T12:05:10.000Z';
+        return { data: { activity_on_your_posts: [
+          { post_id: 'post-due', new_notification_count: 1, latest_at: '2026-12-07T12:04:30.000Z' }
+        ] } };
+      },
+      async getNotifications() {
+        return { notifications: [{ post_id: 'post-due', comment_id: 'comment-due-during-wake' }] };
+      },
+      async getPostComments() {
+        return { comments: [{
+          id: 'comment-due-during-wake', content: 'What is your view?',
+          author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z'
+        }] };
+      }
+    },
+    async draftReply() {
+      draftCalls += 1;
+      return { accepted: true, text: 'That is a fair question, mate; the evidence is what matters here.',
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+          neurons: 10, reservationId: 'due-during-wake', usageVerified: true } };
+    }
+  });
+  const result = await sync.sync();
+  assert.equal(result.replyJobsCreated, 1);
+  assert.equal(draftCalls, 1);
+  assert.equal(repository.jobs.get(jobId).state, 'queued');
+  assert.equal(repository.jobs.get(jobId).payload.text, 'That is a fair question, mate; the evidence is what matters here.');
 });
