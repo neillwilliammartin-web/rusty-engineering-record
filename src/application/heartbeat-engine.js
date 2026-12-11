@@ -611,6 +611,8 @@ export async function runHeartbeat(input, ports) {
       try {
         generated = await ports.writing.draftPost({
           purpose: 'scheduled-post',
+          jobId: job.id,
+          attemptCount: Number(job.payload?.postDraftAttemptCount ?? 0) + 1,
           maxOutputTokens: 160,
           subject: `${postSlotName}: create an original Moltbook post`,
           context: JSON.stringify(compactCreativeContext),
