@@ -590,3 +590,33 @@ test('notification comment-page cursors survive repository recreation and clear 
   await reopened.setNotificationCommentPageState('post-comment-pages', null);
   assert.equal(await reopened.getNotificationCommentPageState('post-comment-pages'), null);
 });
+
+
+test('notification draft pacing persists across D1 repository recreation and never moves backwards', async () => {
+  const f = fixture();
+  assert.equal(await f.repository.getNotificationDraftPacing(), null);
+  const first = await f.repository.setNotificationDraftPacing({
+    lastDraftAt: '2026-12-07T12:00:00.000Z',
+    nextDraftAt: '2026-12-07T12:55:00.000Z'
+  });
+  assert.equal(first.reserved, true);
+  assert.equal(first.lastDraftAt, '2026-12-07T12:00:00.000Z');
+  const reopened = createD1HeartbeatRepository(f, { limits: f.limits, clock: () => '2026-12-07T12:10:00.000Z' });
+  assert.deepEqual(await reopened.getNotificationDraftPacing(), {
+    lastDraftAt: '2026-12-07T12:00:00.000Z',
+    nextDraftAt: '2026-12-07T12:55:00.000Z',
+    updatedAt: '2026-12-07T12:00:00.000Z'
+  });
+  const stale = await reopened.setNotificationDraftPacing({
+    lastDraftAt: '2026-12-07T11:59:00.000Z',
+    nextDraftAt: '2026-12-07T12:54:00.000Z'
+  });
+  assert.equal(stale.reserved, false);
+  assert.equal(stale.lastDraftAt, '2026-12-07T12:00:00.000Z');
+  const next = await reopened.setNotificationDraftPacing({
+    lastDraftAt: '2026-12-07T13:00:00.000Z',
+    nextDraftAt: '2026-12-07T13:55:00.000Z'
+  });
+  assert.equal(next.reserved, true);
+  assert.equal((await reopened.getNotificationDraftPacing()).nextDraftAt, '2026-12-07T13:55:00.000Z');
+});
