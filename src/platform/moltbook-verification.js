@@ -945,7 +945,7 @@ export function buildVerificationLearningGuidance(records = []) {
       '; operation=' + JSON.stringify(example.operator) + '. Re-derive independently.';
   });
   const negative = failed.slice(0, positive.length ? 1 : 2)
-    .map((lesson, index) => 'Learning from failed attempt ' + (index + 1) + ': ' + lesson.slice(0, 150));
+    .map((lesson, index) => 'Learning from failed attempt ' + (index + 1) + ': ' + lesson);
   return [...negative, ...positive].join('\n').slice(0, 420);
 }
 
