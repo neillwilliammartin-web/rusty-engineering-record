@@ -257,10 +257,8 @@ export async function runScheduledHeartbeatStep({
   const status = result?.heartbeatReport?.status ?? 'in-progress';
   const stepStatus = result?.heartbeatStatus ?? result?.status;
   let latest = await repository.getOperationModeState();
-  // Remember whether the inbox read worked for this logical heartbeat. A
-  // heartbeat can span several Cron triggers and Worker restarts; without this
-  // saved result, its later steps mistake a missing in-memory result for an
-  // inbox failure and strand the notification replies already saved in D1.
+  // Persist the inbox result and its scheduled wake key. Repeated steps in one
+  // Cron delivery reuse it, while a later :15/:45 wake must check the inbox again.
   if (latest.activeLogicalHeartbeat?.id === heartbeat.id &&
       result?.profileCheck && typeof result.profileCheck.available === 'boolean') {
     latest = {
