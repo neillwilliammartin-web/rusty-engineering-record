@@ -24,6 +24,7 @@ async function persist(repository, previous, next) {
 }
 
 const MAX_LOGICAL_HEARTBEAT_AGE_MS = 60 * 60_000;
+const MAX_SCHEDULED_WAKE_LAG_MS = 5 * 60_000;
 
 async function closeAgedLogicalHeartbeat(repository, previous, heartbeat, now, reason, ageMs = null) {
   const note = reason === 'logical-heartbeat-start-time-unknown'
@@ -121,6 +122,8 @@ export async function runScheduledHeartbeatStep({
   if (typeof runStep !== 'function') throw new TypeError('one-step heartbeat runner is required');
   const now = iso(at, 'current time');
   const wakeSlot = iso(wakeAt, 'scheduled wake time');
+  const wakeMinute = new Date(wakeSlot).getUTCMinutes();
+  const workProfile = wakeMinute === 15 ? 'a' : wakeMinute === 45 ? 'b' : 'all';
   let original = await repository.getOperationModeState();
   let active = original.activeLogicalHeartbeat ?? null;
   let logicalHeartbeatClosed = false;
@@ -150,7 +153,14 @@ export async function runScheduledHeartbeatStep({
       logicalHeartbeatClosed = true;
     }
   }
-  const decision = decideWorkerSchedule(original, now, {
+  // Cloudflare's scheduledTime is the authoritative slot even when the
+  // Worker starts a little late. Honour it for normal mode within a short
+  // delivery window; never replay a stale wake several minutes later.
+  const wakeLagMs = Date.parse(now) - Date.parse(wakeSlot);
+  const decisionAt = original.mode === 'normal' &&
+    wakeLagMs >= 0 && wakeLagMs <= MAX_SCHEDULED_WAKE_LAG_MS
+    ? wakeSlot : now;
+  const decision = decideWorkerSchedule(original, decisionAt, {
     logicalHeartbeatActive: active !== null
   });
   const observationClosed = active?.mode === 'observation' &&
@@ -190,7 +200,7 @@ export async function runScheduledHeartbeatStep({
     const latest = await repository.getOperationModeState();
     const activeNow = latest.activeLogicalHeartbeat ?? null;
     if (activeNow) {
-      const refreshed = decideWorkerSchedule(latest, now, { logicalHeartbeatActive: true });
+      const refreshed = decideWorkerSchedule(latest, decisionAt, { logicalHeartbeatActive: true });
       if (refreshed.state !== latest) {
         try {
           await persist(repository, latest, refreshed.state);
@@ -233,6 +243,8 @@ export async function runScheduledHeartbeatStep({
       operationMode: heartbeat.mode,
       isContinuation: decision.action === 'continue-logical-heartbeat',
       wakeSlot,
+      workProfile,
+      researchProfilesCompleted: heartbeat.completedResearchProfiles ?? [],
       notificationSyncSummary: heartbeat.notificationSyncSummary ?? null,
       profileCheckSummary: heartbeat.profileCheckSummary ?? null
     });
@@ -253,10 +265,8 @@ export async function runScheduledHeartbeatStep({
   const status = result?.heartbeatReport?.status ?? 'in-progress';
   const stepStatus = result?.heartbeatStatus ?? result?.status;
   let latest = await repository.getOperationModeState();
-  // Remember whether the inbox read worked for this logical heartbeat. A
-  // heartbeat can span several Cron triggers and Worker restarts; without this
-  // saved result, its later steps mistake a missing in-memory result for an
-  // inbox failure and strand the notification replies already saved in D1.
+  // Persist the inbox result and its scheduled wake key. Repeated steps in one
+  // Cron delivery reuse it, while a later :15/:45 wake must check the inbox again.
   if (latest.activeLogicalHeartbeat?.id === heartbeat.id &&
       result?.profileCheck && typeof result.profileCheck.available === 'boolean') {
     latest = {
@@ -264,6 +274,20 @@ export async function runScheduledHeartbeatStep({
       activeLogicalHeartbeat: {
         ...latest.activeLogicalHeartbeat,
         profileCheckSummary: result.profileCheck
+      }
+    };
+  }
+  if (latest.activeLogicalHeartbeat?.id === heartbeat.id &&
+      ['a', 'b'].includes(result?.researchProfileCompleted)) {
+    const completedResearchProfiles = [...new Set([
+      ...(latest.activeLogicalHeartbeat.completedResearchProfiles ?? []),
+      result.researchProfileCompleted
+    ])];
+    latest = {
+      ...latest,
+      activeLogicalHeartbeat: {
+        ...latest.activeLogicalHeartbeat,
+        completedResearchProfiles
       }
     };
   }
