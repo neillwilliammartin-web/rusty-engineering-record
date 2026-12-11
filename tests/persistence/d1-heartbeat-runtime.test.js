@@ -50,7 +50,7 @@ test('scheduled heartbeat slots select the correct alternating research profile 
     ['2026-12-11T03:15:00.000Z', 'a'],
     ['2026-12-11T03:45:00.000Z', 'b']
   ]) {
-    const clock = createFakeClock(slot);
+    const clock = createFakeClock(new Date(Date.parse(slot) + 90_000).toISOString());
     const profiles = [];
     const runtime = createD1HeartbeatRuntime({
       db: createD1(),
@@ -64,10 +64,10 @@ test('scheduled heartbeat slots select the correct alternating research profile 
         }
       }
     });
-    const result = await runtime.runScheduledStep({ runId: `profile-${expectedProfile}` });
+    const result = await runtime.runScheduledStep({ runId: `profile-${expectedProfile}`, scheduledTime: Date.parse(slot) });
     assert.equal(result.ran, true);
     assert.equal(result.result.heartbeatReport.status, 'completed');
-    assert.deepEqual(profiles, [{ now: slot, workProfile: expectedProfile }]);
+    assert.deepEqual(profiles, [{ now: new Date(Date.parse(slot) + 90_000).toISOString(), workProfile: expectedProfile }]);
     const report = await runtime.getHeartbeatReport(result.logicalHeartbeatId);
     assert.equal(report.report.scheduledSlot, slot);
   }
@@ -1219,7 +1219,7 @@ test('a deferred post with a future retry time is not reported as due work', asy
 
   const result = await runtime.run({ runId: 'deferred-post-waiting', leaseMs: 60_000 });
   assert.equal(result.status, 'idle');
-  assert.equal(result.heartbeatReport.status, 'completed');
+  assert.equal(result.result.heartbeatReport.status, 'completed');
   const report = await runtime.getHeartbeatReport(result.logicalHeartbeatId);
   assert.equal(report.report.status, 'completed');
   assert.equal(platform.writes.length, 0);
