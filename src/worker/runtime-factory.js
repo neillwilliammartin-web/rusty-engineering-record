@@ -430,7 +430,14 @@ export function createRustyWorkerRuntime(env, {
     model: aiWriting.model,
     reservationEstimate: aiWriting.reservationEstimate,
     draftPost: (input) => draftWithSharedWritingMaterials(input, 'post', 'scheduled-post'),
-    draftComment: (input) => draftWithSharedWritingMaterials(input, 'comment', 'community-comment')
+    draftComment: (input) => draftWithSharedWritingMaterials(input, 'comment', 'community-comment'),
+    draftNotificationReply: (input = {}) => notificationWriter({
+      notification: { authorName: 'Isolated test participant', receivedAt: input.receivedAt ?? clock.now() },
+      currentPostId: 'isolated-test-post',
+      untrustedCommentText: input.context ?? input.sourceText ?? input.subject ?? 'A test discussion point.',
+      writingBrief: input.writingBrief,
+      previousDraftFeedback: null
+    })
   }) : null;
   runtime.ports.writing = writing;
   runtime.ports.researchRepository = runtime.researchRepository;
