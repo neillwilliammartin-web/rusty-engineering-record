@@ -529,19 +529,21 @@ test('normalizes second-level scheduled timestamps to one minute-stable inbox wa
   assert.equal(first.ran, true);
   assert.equal(store.state.activeLogicalHeartbeat.notificationSyncSummary.wakeSlot, '2026-12-11T04:45:00.000Z');
 
+  let secondInput = null;
   const second = await runScheduledHeartbeatStep({
     repository: store,
     at: '2026-12-11T04:45:58.000Z',
     wakeAt: '2026-12-11T04:45:54.000Z',
     runId: 'wake-minute-continuation',
     runStep: async input => {
-      assert.equal(input.isContinuation, true);
-      assert.equal(input.wakeSlot, '2026-12-11T04:45:00.000Z');
-      assert.equal(input.notificationSyncSummary.wakeSlot, '2026-12-11T04:45:00.000Z');
+      secondInput = input;
       return { heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T04:46:00.000Z' } };
     }
   });
   assert.equal(second.action, 'continue-logical-heartbeat');
+  assert.equal(secondInput.isContinuation, true);
+  assert.equal(secondInput.wakeSlot, '2026-12-11T04:45:00.000Z');
+  assert.equal(secondInput.notificationSyncSummary.wakeSlot, '2026-12-11T04:45:00.000Z');
 });
 
 test('a continuing heartbeat completes the A and B research profiles once on separate scheduled wakes', async () => {
