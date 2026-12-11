@@ -118,9 +118,9 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   assert.equal(report.estimated, 0);
   assert.equal(report.unverified, 0);
   assert.equal(report.pending, 0);
-  assert.equal(report.workingLimit, 8_281);
+  assert.equal(report.workingLimit, 9_310);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 1_719);
+  assert.equal(report.protectedReserve, 690);
   const sharedParentBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', NOW);
   assert.ok(sharedParentBudget.used >= 1_000,
     'the shared parent budget must include the simulated other-Worker baseline');
@@ -133,12 +133,12 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   for (const lane of laneNames) laneUsage[lane] = await runtime.repository.getBudgetSnapshot(lane, NOW);
   const communityBudget = laneUsage.aiCommunityComments;
   const notificationBudget = laneUsage.aiNotificationReplies;
-  assert.equal(communityBudget.dailyLimit, 1_500);
-  assert.equal(notificationBudget.dailyLimit, 2_205);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 1_640);
+  assert.equal(communityBudget.dailyLimit, 1_988);
+  assert.equal(notificationBudget.dailyLimit, 2_686);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 1_700);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 1_620);
-  assert.equal(communityBudget.used, 772); // Shorter one-sentence comment prompt lowers the measured shared context cost.
-  assert.equal(notificationBudget.used, 522); // Notification replies now reserve against the strict 64-token ceiling.
+  assert.equal(communityBudget.used, 786); // The 120-token request cap is now honoured.
+  assert.equal(notificationBudget.used, 653); // Notification replies reserve against the 192-token first-pass ceiling.
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).used, 159);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiConversationReturns', NOW)).used, 93);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiInitialDiscussionComments', NOW)).used, 62);
