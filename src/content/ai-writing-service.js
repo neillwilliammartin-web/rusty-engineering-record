@@ -95,12 +95,23 @@ function summarizeAiResponse(result, text) {
           : typeof text === 'string' && text.length ? 'content-candidate'
             : hasUnsupportedPayload ? 'malformed-output'
               : 'empty-output';
+  const completionState = failureClass === 'provider-error' ? 'provider-error'
+    : failureClass === 'refusal' ? 'refused'
+      : failureClass === 'output-limit' ? 'incomplete'
+        : failureClass === 'content-candidate' ? 'text-returned'
+          : failureClass === 'skip' ? 'skip'
+            : failureClass === 'malformed-output' ? 'malformed' : 'empty';
+  const providerCodeRaw = result?.error?.code ?? result?.result?.error?.code;
+  const providerCode = typeof providerCodeRaw === 'string' && /^[a-z0-9_.-]{1,48}$/iu.test(providerCodeRaw)
+    ? providerCodeRaw.toLowerCase() : null;
   return {
     responseShape: typeof result === 'string' ? 'string' :
       result && typeof result === 'object'
         ? ['response', 'output', 'output_text', 'choices', 'result'].filter(key => key in result)
         : 'unknown',
     failureClass,
+    completionState,
+    providerCode,
     finishReason,
     incompleteReason,
     status,
