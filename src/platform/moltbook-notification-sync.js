@@ -156,6 +156,9 @@ function sanitizeDraftDiagnostics(value) {
     ...(value.responseDiagnostics && typeof value.responseDiagnostics === 'object' ? {
       responseDiagnostics: {
         failureClass: typeof value.responseDiagnostics.failureClass === 'string' ? value.responseDiagnostics.failureClass.slice(0, 32) : null,
+        completionState: typeof value.responseDiagnostics.completionState === 'string' ? value.responseDiagnostics.completionState.slice(0, 32) : null,
+        refusal: value.responseDiagnostics.refusal === true,
+        textReturned: value.responseDiagnostics.textReturned === true,
         responseShape: Array.isArray(value.responseDiagnostics.responseShape)
           ? value.responseDiagnostics.responseShape.slice(0, 5).map(item => String(item).slice(0, 24))
           : typeof value.responseDiagnostics.responseShape === 'string' ? value.responseDiagnostics.responseShape.slice(0, 24) : null,
