@@ -633,3 +633,55 @@ test('held notification completion preserves the profile outcome and emits a pro
   assert.equal(store.state.lastLogicalHeartbeat, null);
   assert.equal(store.events.some(event => event.type === 'research-profile-completed' && event.details.profile === 'a'), true);
 });
+
+
+test('a failed profile is attempted once per wake and the next Cron wake receives the alternate profile', async () => {
+  const store = repository();
+  const first = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T03:45:05.000Z',
+    wakeAt: '2026-12-11T03:45:00.000Z',
+    runId: 'profile-b-failed',
+    runStep: async input => {
+      assert.equal(input.workProfile, 'b');
+      assert.deepEqual(input.researchProfilesAttempted, []);
+      return {
+        researchProfileAttempted: 'b',
+        researchProfileStatus: 'failed',
+        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:45:12.000Z' }
+      };
+    }
+  });
+  assert.equal(first.ran, true);
+
+  const sameWake = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T03:45:20.000Z',
+    wakeAt: '2026-12-11T03:45:00.000Z',
+    runId: 'profile-b-same-wake-continuation',
+    runStep: async input => {
+      assert.equal(input.workProfile, 'b');
+      assert.deepEqual(input.researchProfilesAttempted, ['b']);
+      return { heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:45:22.000Z' } };
+    }
+  });
+  assert.equal(sameWake.ran, true);
+
+  const nextWake = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T04:15:05.000Z',
+    wakeAt: '2026-12-11T04:15:00.000Z',
+    runId: 'profile-a-next-wake',
+    runStep: async input => {
+      assert.equal(input.workProfile, 'a');
+      assert.deepEqual(input.researchProfilesAttempted, []);
+      return {
+        researchProfileAttempted: 'a',
+        researchProfileCompleted: 'a',
+        researchProfileStatus: 'completed',
+        heartbeatReport: { status: 'completed', finishedAt: '2026-12-11T04:15:12.000Z' }
+      };
+    }
+  });
+  assert.equal(nextWake.ran, true);
+});
