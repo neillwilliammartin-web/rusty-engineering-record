@@ -620,3 +620,32 @@ test('notification draft pacing persists across D1 repository recreation and nev
   assert.equal(next.reserved, true);
   assert.equal((await reopened.getNotificationDraftPacing()).nextDraftAt, '2026-12-07T13:55:00.000Z');
 });
+
+
+test('notification draft pacing rollback deletes only the reservation owned by the failed attempt', async () => {
+  const f = fixture();
+  const first = {
+    lastDraftAt: '2026-12-07T12:00:00.000Z',
+    nextDraftAt: '2026-12-07T12:20:00.000Z'
+  };
+  await f.repository.setNotificationDraftPacing(first);
+
+  assert.equal(await f.repository.releaseNotificationDraftPacing({
+    lastDraftAt: '2026-12-07T11:59:00.000Z'
+  }), false, 'an older failed wake must not release another wake\'s reservation');
+  assert.equal((await f.repository.getNotificationDraftPacing()).lastDraftAt, first.lastDraftAt);
+
+  assert.equal(await f.repository.releaseNotificationDraftPacing(first), true);
+  assert.equal(await f.repository.getNotificationDraftPacing(), null);
+
+  const newer = {
+    lastDraftAt: '2026-12-07T12:30:00.000Z',
+    nextDraftAt: '2026-12-07T12:50:00.000Z'
+  };
+  await f.repository.setNotificationDraftPacing(newer);
+  assert.equal(await f.repository.releaseNotificationDraftPacing(first), false,
+    'a stale rollback cannot delete a newer heartbeat reservation');
+  assert.equal((await f.repository.getNotificationDraftPacing()).lastDraftAt, newer.lastDraftAt);
+  assert.equal(await f.repository.releaseNotificationDraftPacing(newer), true);
+  assert.equal(await f.repository.getNotificationDraftPacing(), null);
+});
