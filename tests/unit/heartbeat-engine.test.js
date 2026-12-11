@@ -1146,6 +1146,7 @@ test('a continuing scheduled wake runs its own research profile after the previo
   } };
   const result = await engine.runHeartbeat({
     runId: 'continued-profile-a',
+    leaseMs: 60_000,
     logicalHeartbeatId: 'rusty-normal-20261211034500000',
     scheduledSlot: '2026-12-11T03:45:00.000Z',
     wakeSlot: '2026-12-11T04:15:00.000Z',
