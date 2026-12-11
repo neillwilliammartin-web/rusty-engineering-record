@@ -49,9 +49,17 @@ function responseText(result) {
   return typeof text === 'string' ? text.trim() : null;
 }
 
-function safeResponseLabel(value) {
-  return typeof value === 'string' && /^[a-z0-9_-]{1,48}$/iu.test(value)
-    ? value.toLowerCase() : null;
+const SAFE_RESPONSE_LABELS = Object.freeze({
+  status: new Set(['completed', 'incomplete', 'error', 'failed', 'success', 'ok', 'cancelled']),
+  finish: new Set(['stop', 'length', 'max_tokens', 'max_output_tokens', 'token_limit', 'content_filter', 'tool_calls', 'function_call']),
+  incomplete: new Set(['max_output_tokens', 'max_tokens', 'content_filter', 'tool_calls']),
+  provider: new Set(['upstream_unavailable', 'rate_limit_exceeded', 'timeout', 'deadline_exceeded', 'internal_error', 'server_error', 'invalid_request_error', 'authentication_error'])
+});
+
+function safeResponseLabel(value, kind) {
+  if (typeof value !== 'string') return null;
+  const label = value.toLowerCase();
+  return SAFE_RESPONSE_LABELS[kind]?.has(label) ? label : null;
 }
 
 // Keep provider diagnostics useful without retaining prompts, raw output or secrets.
@@ -66,12 +74,12 @@ function summarizeAiResponse(result, text) {
       item.content.some(part => part?.type === 'refusal')));
   const finishReason = safeResponseLabel(
     result?.finish_reason ?? result?.stop_reason ?? result?.stopReason ??
-    choice?.finish_reason ?? result?.result?.finish_reason
+    choice?.finish_reason ?? result?.result?.finish_reason, 'finish'
   );
   const incompleteReason = safeResponseLabel(
-    result?.incomplete_details?.reason ?? result?.result?.incomplete_details?.reason
+    result?.incomplete_details?.reason ?? result?.result?.incomplete_details?.reason, 'incomplete'
   );
-  const status = safeResponseLabel(result?.status ?? result?.result?.status);
+  const status = safeResponseLabel(result?.status ?? result?.result?.status, 'status');
   const inputTokensRaw = usage.input_tokens ?? usage.prompt_tokens;
   const outputTokensRaw = usage.output_tokens ?? usage.completion_tokens;
   const safeTokens = raw => raw !== null && raw !== undefined && Number.isFinite(Number(raw))
@@ -102,8 +110,7 @@ function summarizeAiResponse(result, text) {
           : failureClass === 'skip' ? 'skip'
             : failureClass === 'malformed-output' ? 'malformed' : 'empty';
   const providerCodeRaw = result?.error?.code ?? result?.result?.error?.code;
-  const providerCode = typeof providerCodeRaw === 'string' && /^[a-z0-9_.-]{1,48}$/iu.test(providerCodeRaw)
-    ? providerCodeRaw.toLowerCase() : null;
+  const providerCode = safeResponseLabel(providerCodeRaw, 'provider');
   return {
     responseShape: typeof result === 'string' ? 'string' :
       result && typeof result === 'object'
@@ -129,8 +136,8 @@ function markContentRejected(diagnostics) {
 
 function classifyProviderError(error) {
   const raw = String(error?.code ?? error?.name ?? 'unknown').toLowerCase();
-  const code = /^[a-z0-9_.-]{1,48}$/u.test(raw) ? raw : 'unknown';
   const timeout = /timeout|timed.?out|abort|deadline|504/u.test(raw);
+  const code = timeout ? 'timeout' : safeResponseLabel(raw, 'provider');
   return {
     reason: timeout ? 'ai-provider-timeout' : 'ai-provider-error',
     responseDiagnostics: {
