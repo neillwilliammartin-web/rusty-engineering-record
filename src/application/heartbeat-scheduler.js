@@ -245,6 +245,9 @@ export async function runScheduledHeartbeatStep({
       wakeSlot,
       workProfile,
       researchProfilesCompleted: heartbeat.completedResearchProfiles ?? [],
+      researchProfilesAttempted: (heartbeat.researchProfileRuns ?? [])
+        .filter(item => item.wakeSlot === wakeSlot && ['a', 'b'].includes(item.profile))
+        .map(item => item.profile),
       notificationSyncSummary: heartbeat.notificationSyncSummary ?? null,
       profileCheckSummary: heartbeat.profileCheckSummary ?? null
     });
