@@ -59,8 +59,8 @@ test('inbox post cursor stays on a failed read and advances only after a success
     readClient: {
       async getNotifications() {
         return { notifications: [
-          { post_id: 'post-one', comment_id: 'comment-one' },
-          { post_id: 'post-two', comment_id: 'comment-two' }
+          { post_id: 'post-one' },
+          { post_id: 'post-two' }
         ] };
       },
       async getPostComments(postId) {
