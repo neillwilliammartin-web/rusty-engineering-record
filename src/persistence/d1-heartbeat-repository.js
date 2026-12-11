@@ -483,6 +483,19 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       }
       return { ...clone(saved), reserved: true };
     },
+    async releaseNotificationDraftPacing(value) {
+      const lastDraftAt = iso(
+        typeof value === 'string' ? value : value?.lastDraftAt,
+        'lastDraftAt'
+      );
+      // Compare-and-delete makes rollback safe under overlapping heartbeats:
+      // a newer reservation cannot be removed by an older failed attempt.
+      const result = await run(
+        "DELETE FROM rusty_runtime_records WHERE record_type=? AND record_id=? AND json_extract(payload_json, '$.lastDraftAt')=?",
+        'notification_draft_pacing', 'singleton', lastDraftAt
+      );
+      return (result.meta?.changes ?? result.changes ?? 0) === 1;
+    },
     async getNotificationPageCursor() {
       const value = await get('notification_page_cursor', 'singleton');
       return typeof value?.cursor === 'string' && value.cursor.trim() ? value.cursor : null;
