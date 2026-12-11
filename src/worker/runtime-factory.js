@@ -383,8 +383,8 @@ export function createRustyWorkerRuntime(env, {
     agentId,
     draftReply: createMoltbookCommentDraftAdapter(notificationWriter),
     clock,
-    // Keep one post's inbox slice per heartbeat so a large inbox cannot
-    // consume the entire Free-plan Cron CPU allowance in one invocation.
+    // Keep one post's inbox slice per scheduled wake so a large inbox cannot
+    // consume the entire Cron CPU allowance in one invocation.
     maxPosts: 1
   });
 
