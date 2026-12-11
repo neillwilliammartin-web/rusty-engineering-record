@@ -129,10 +129,10 @@ jobs:
             .eventType == "fetch-triggered-scheduled-handler" and
             .publicWritesEnabled == false and
             .outboundNetwork == "blocked" and
-            .result.ran == true and
-            (.result.heartbeatStatus == "completed" or .result.heartbeatStatus == "completed-with-holds") and
-            .result.publicWrites == 0 and
-            (.result.result.heartbeatReport.text | contains("- errors: 0")) and
+            (.result.stepBatch.stepCount >= 1) and
+            ([.result.steps[] | select(.ran == true)] | length) >= 1 and
+            ([.result.steps[] | select(.ran == true) | select(.heartbeatStatus == "completed" or .heartbeatStatus == "completed-with-holds") | select(.publicWrites == 0) | select(.result.heartbeatReport.text | contains("- errors: 0"))] | length) >= 1 and
+            (.result.stepBatch.publicWrites == 0) and
             (.logs | length) == 1 and
             (.logs[0].phaseTimings | any(.phase == "scheduled-step-0"))
           ' <<< "$response" >/dev/null
