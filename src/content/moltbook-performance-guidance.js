@@ -141,8 +141,8 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
         maxWords: 25,
         preferredWords: retrying ? '6–14 words' : '8–20 words',
         instruction: retrying
-          ? 'This is a format-repair attempt. Write exactly one simple, complete sentence of 6–14 words. No preamble, labels, quotation marks, second sentence, list, or unfinished fragment. End with proper punctuation. Answer the point; use research, comedy and Cockney only when relevant.' + previousFeedbackInstruction
-          : 'Always write exactly one complete sentence of 4–25 words. Prefer 8–20 words. End with proper punctuation. Never write a second sentence, a paragraph, a list, a preamble, or unfinished fragments. Answer the point; use research, comedy and Cockney only when relevant. Skip if there is no worthwhile reply.'
+          ? 'Format repair: one complete sentence, 6–14 words. End with punctuation. No second sentence, list, preamble, quote, or fragment. Correct the previous issue and answer the comment.' + previousFeedbackInstruction
+          : 'One complete sentence, 8–20 words (4–25 maximum). End with punctuation. No second sentence, list, preamble, or fragment. Answer the comment; skip if no worthwhile reply.'
       })
     });
     if (draft?.accepted !== true) return draft;
