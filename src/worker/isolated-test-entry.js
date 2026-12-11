@@ -454,7 +454,10 @@ export default {
             const result = await draft({ subject, context });
             results.push({
               accepted: result?.accepted === true && result?.usageVerified === true,
-              reason: result?.accepted === true ? null : String(result?.reason ?? 'draft-not-accepted').slice(0, 80)
+              reason: result?.accepted === true ? null : String(result?.reason ?? 'draft-not-accepted').slice(0, 80),
+              responseDiagnostics: result?.responseDiagnostics ?? null,
+              repairAttempts: Number(result?.repairAttempts ?? 0),
+              neurons: Number.isFinite(Number(result?.neurons)) ? Number(result.neurons) : null
             });
           } catch (error) {
             results.push({ accepted: false, reason: String(error?.code ?? error?.name ?? 'draft-error').slice(0, 80) });
@@ -466,7 +469,7 @@ export default {
           passRate: results.length ? passed / results.length : 0,
           minimumRequired: Math.ceil(results.length * 0.9),
           meetsTarget: results.length === 10 && passed >= 9,
-          failures: results.filter(result => !result.accepted).map(result => result.reason)
+          failures: results.filter(result => !result.accepted).map(result => ({ reason: result.reason, responseDiagnostics: result.responseDiagnostics, repairAttempts: result.repairAttempts, neurons: result.neurons }))
         };
       };
       const communityCommentDraftBenchmark = await runBenchmark(
@@ -499,6 +502,7 @@ export default {
         writingTestText: writingResult?.text ?? null,
         writingTestReason: writingResult?.reason ?? null,
         writingTestDiagnostics: writingResult?.draftDiagnostics?.reasons ?? [],
+        writingTestResponseDiagnostics: writingResult?.responseDiagnostics ?? null,
         writingTestNeurons: writingResult?.neurons ?? null,
         communityCommentDraftBenchmark,
         notificationReplyDraftBenchmark,

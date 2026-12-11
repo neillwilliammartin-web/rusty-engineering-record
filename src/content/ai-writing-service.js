@@ -290,8 +290,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const requestedLimit = Number.isFinite(requestedOutputTokens)
       ? Math.min(maxOutputTokens, Math.max(1, Math.floor(requestedOutputTokens)))
       : maxOutputTokens;
-    const baseCommentOutputLimit = purpose === 'notification-reply' ? 64 : 112;
-    const repairedCommentOutputLimit = purpose === 'notification-reply' ? 96 : 160;
+    const baseCommentOutputLimit = 192;
+    const repairedCommentOutputLimit = 320;
     const outputTokenLimit = kind === 'comment'
       ? Math.min(repairAttempt > 0 ? repairedCommentOutputLimit : baseCommentOutputLimit, requestedLimit)
       : requestedLimit;
