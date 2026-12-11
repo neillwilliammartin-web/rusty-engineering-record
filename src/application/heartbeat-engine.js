@@ -166,13 +166,14 @@ async function runResearchCycleOnce(input, ports, now) {
     ? new Date(input.scheduledSlot).getUTCMinutes() : null;
   const workProfile = ['a', 'b', 'all'].includes(input.workProfile)
     ? input.workProfile : slotMinute === 15 ? 'a' : slotMinute === 45 ? 'b' : 'all';
-  const completedProfiles = Array.isArray(input.researchProfilesCompleted)
-    ? input.researchProfilesCompleted : [];
   const attemptedProfiles = [
     ...(Array.isArray(input.researchProfilesAttempted) ? input.researchProfilesAttempted : []),
     ...(typeof input.researchProfileAttempted === 'string' ? [input.researchProfileAttempted] : [])
   ];
-  if (completedProfiles.includes(workProfile) || attemptedProfiles.includes(workProfile) ||
+  // Completion is tracked for the logical heartbeat's report, but profiles
+  // run once per scheduled wake. A previous A/B completion must not suppress
+  // the next occurrence of that profile in a continuing logical heartbeat.
+  if (attemptedProfiles.includes(workProfile) ||
       (input.isContinuation === true && workProfile === 'all')) return;
   input.researchProfileAttempted = workProfile;
   let researchCompleted = false;
