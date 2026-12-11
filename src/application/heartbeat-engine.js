@@ -433,9 +433,15 @@ export async function runHeartbeat(input, ports) {
     // community comments in the public-action queue.
     return sortWorkByPriority(input.jobs.filter(isRunnableNow))[0] ?? null;
   };
-  // Inbox reads can take long enough for a retry to become due after the
-  // initial timestamp. Re-evaluate eligibility against the live clock.
-  refreshClock();
+  const refreshOpenJobs = async () => {
+    if (typeof ports.storage.listOpenJobs !== 'function') return;
+    const refreshed = await ports.storage.listOpenJobs(500);
+    input.jobs.splice(0, input.jobs.length, ...refreshed);
+  };
+  // Re-read durable jobs after the inbox await. A retry can become due during
+  // that read, and the in-memory snapshot may also be stale after a continuation.
+  await refreshOpenJobs();
+  now = refreshClock();
   let job = selectRunnableJob();
   if (!job) {
     // Pending notification replies are isolated work: an unsafe or held draft
@@ -444,20 +450,15 @@ export async function runHeartbeat(input, ports) {
     // Inbox trouble only holds notification replies. It must never stop the
     // independent post, comment, RSS or discussion-discovery lanes.
     await runResearchCycleOnce(input, ports, now);
-    const researchJobsCreated = (input.researchSummary?.initialCommentsQueued ?? 0) +
-      (input.researchSummary?.conversationRepliesQueued ?? 0) +
-      (input.researchSummary?.ownerResearchQueued ?? 0);
-    if (researchJobsCreated > 0 && typeof ports.storage.listOpenJobs === 'function') {
-      const refreshed = await ports.storage.listOpenJobs(500);
-      input.jobs.splice(0, input.jobs.length, ...refreshed);
-    }
-    // A due retry gets one bounded opportunity even if it crossed nextAttemptAt
-    // while this scheduled invocation was reading the inbox or doing research.
-    refreshClock();
+    // Reload unconditionally: research may have queued work, and a previously
+    // deferred job may have crossed its due time while the cycle was running.
+    await refreshOpenJobs();
+    now = refreshClock();
     job = selectRunnableJob();
   }
   if (!job && input.pendingNotificationWork?.length) {
-    refreshClock();
+    await refreshOpenJobs();
+    now = refreshClock();
     job = selectRunnableJob();
   }
   if (!job && input.pendingNotificationWork?.length) {
