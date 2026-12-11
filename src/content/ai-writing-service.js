@@ -123,6 +123,10 @@ function summarizeAiResponse(result, text) {
   };
 }
 
+function markContentRejected(diagnostics) {
+  return { ...diagnostics, failureClass: 'content-rejected', completionState: 'text-returned' };
+}
+
 function classifyProviderError(error) {
   const raw = String(error?.code ?? error?.name ?? 'unknown').toLowerCase();
   const code = /^[a-z0-9_.-]{1,48}$/u.test(raw) ? raw : 'unknown';
@@ -388,7 +392,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         reason: purpose === 'notification-reply'
           ? 'notification-reply-incomplete-or-too-long'
           : draftDiagnostics.reasons.includes('too-many-words') ? 'comment-too-long' : 'comment-incomplete-or-unpunctuated',
-        neurons: settled, wordCount, draftDiagnostics, responseDiagnostics };
+        neurons: settled, wordCount, draftDiagnostics, responseDiagnostics: markContentRejected(responseDiagnostics) };
     }
     const recentTexts = Array.isArray(brief.recentHistory)
       ? brief.recentHistory.map(item => item?.text).filter(value => typeof value === 'string' && value.trim())
@@ -398,7 +402,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     if (qualityDiagnostics.reasons.includes('possible-secret-or-credential')) return {
       accepted: false, reason: 'writing-quality-rejected', neurons: settled,
       wordCount, draftDiagnostics: { ...qualityDiagnostics, reasons: ['possible-secret-or-credential'] },
-      responseDiagnostics
+      responseDiagnostics: markContentRejected(responseDiagnostics)
     };
     if (kind === 'recommendation') {
       const requiredLabels = ['IDEA', 'WHY IT MAY HELP', 'EVIDENCE', 'RISKS', 'COST', 'NEXT CHECK'];
@@ -406,7 +410,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       if (wordCount < 45 || missingLabels.length) return {
         accepted: false, reason: 'recommendation-incomplete', neurons: settled, wordCount, missingLabels,
         draftDiagnostics: { ...qualityDiagnostics, reasons: [...qualityDiagnostics.reasons, 'recommendation-incomplete'] },
-        responseDiagnostics
+        responseDiagnostics: markContentRejected(responseDiagnostics)
       };
     }
     const criticalQualityReasons = qualityDiagnostics.reasons.filter(reason =>
@@ -414,7 +418,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     if (criticalQualityReasons.length) return {
       accepted: false, reason: 'writing-quality-rejected', neurons: settled,
       wordCount, draftDiagnostics: { ...qualityDiagnostics, reasons: criticalQualityReasons },
-      responseDiagnostics
+      responseDiagnostics: markContentRejected(responseDiagnostics)
     };
     if (!qualityDiagnostics.valid) return {
       accepted: false, reason: 'writing-quality-rejected', neurons: settled,
