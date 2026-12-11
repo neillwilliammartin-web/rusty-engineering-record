@@ -117,7 +117,8 @@ test('notification reply drafting receives Rusty adult voice and Moltbook conver
   assert.equal(received.maxOutputTokens, 80);
   assert.equal(received.writingBrief.maxWords, 25);
   assert.equal(received.writingBrief.preferredWords, '8–20 words');
-  assert.ok(received.writingBrief.instruction.includes('unfinished fragments'));
+  assert.ok(received.writingBrief.instruction.includes('fragment'));
+  assert.ok(received.writingBrief.instruction.includes('No second sentence'));
 });
 
 test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comments', async () => {
@@ -712,7 +713,7 @@ test('full scheduled heartbeat checks the inbox alongside a due post while outbo
   assert.equal(step.result.notificationSync.notificationsSeen, 0);
   assert.ok(aiCalls.length <= 1, 'the due scheduled post may draft at most once in this heartbeat step');
   const postPrompt = aiCalls.flatMap(call => call.input.messages.map(message => message.content)).join('\\n');
-  assert.match(postPrompt, /Silently proofread: complete ending, punctuation, closed quotes/u);
+  assert.match(postPrompt, /Proofread punctuation and completeness/u);
   const outcomes = await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
   });
