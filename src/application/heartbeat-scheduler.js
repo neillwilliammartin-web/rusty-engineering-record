@@ -121,7 +121,10 @@ export async function runScheduledHeartbeatStep({
   }
   if (typeof runStep !== 'function') throw new TypeError('one-step heartbeat runner is required');
   const now = iso(at, 'current time');
-  const wakeSlot = iso(wakeAt, 'scheduled wake time');
+  const wakeTime = iso(wakeAt, 'scheduled wake time');
+  // Cloudflare scheduledTime can differ by seconds across retries/continuations.
+  // Use the minute-level Cron wake as the stable inbox idempotency key.
+  const wakeSlot = new Date(Math.floor(Date.parse(wakeTime) / 60_000) * 60_000).toISOString();
   const wakeMinute = new Date(wakeSlot).getUTCMinutes();
   const workProfile = wakeMinute === 15 ? 'a' : wakeMinute === 45 ? 'b' : 'all';
   let original = await repository.getOperationModeState();

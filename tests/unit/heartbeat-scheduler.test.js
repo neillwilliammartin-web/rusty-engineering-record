@@ -510,6 +510,41 @@ test('safe-work-pending keeps the logical heartbeat open so another bounded step
   assert.deepEqual(store.state.activeLogicalHeartbeat.completedResearchProfiles, ['a']);
 });
 
+test('normalizes second-level scheduled timestamps to one minute-stable inbox wake key', async () => {
+  const store = repository();
+  const first = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T04:45:50.000Z',
+    wakeAt: '2026-12-11T04:45:46.000Z',
+    runId: 'wake-minute-first',
+    runStep: async input => {
+      assert.equal(input.workProfile, 'b');
+      assert.equal(input.wakeSlot, '2026-12-11T04:45:00.000Z');
+      return {
+        notificationSync: { available: true, wakeSlot: input.wakeSlot },
+        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T04:45:52.000Z' }
+      };
+    }
+  });
+  assert.equal(first.ran, true);
+  assert.equal(store.state.activeLogicalHeartbeat.notificationSyncSummary.wakeSlot, '2026-12-11T04:45:00.000Z');
+
+  const second = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T04:45:58.000Z',
+    wakeAt: '2026-12-11T04:45:54.000Z',
+    runId: 'wake-minute-continuation',
+    runStep: async input => {
+      assert.equal(input.isContinuation, true);
+      assert.equal(input.wakeSlot, '2026-12-11T04:45:00.000Z');
+      assert.equal(input.notificationSyncSummary.wakeSlot, '2026-12-11T04:45:00.000Z');
+      assert.equal(input.inboxCheckedThisWake, true);
+      return { heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T04:46:00.000Z' } };
+    }
+  });
+  assert.equal(second.action, 'continue-logical-heartbeat');
+});
+
 test('a continuing heartbeat completes the A and B research profiles once on separate scheduled wakes', async () => {
   const store = repository();
   const first = await runScheduledHeartbeatStep({
