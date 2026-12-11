@@ -160,7 +160,7 @@ async function parkDailyLimitedPosts(input, ports, now, nowMs) {
 }
 
 async function runResearchCycleOnce(input, ports, now) {
-  if (input.researchCycleRan === true || input.researchCycleAllowed !== true ||
+  if (input.researchCycleAllowed !== true ||
       typeof ports.research?.runCycle !== 'function') return;
   const slotMinute = Number.isFinite(Date.parse(input.scheduledSlot ?? ''))
     ? new Date(input.scheduledSlot).getUTCMinutes() : null;
@@ -168,7 +168,9 @@ async function runResearchCycleOnce(input, ports, now) {
     ? input.workProfile : slotMinute === 15 ? 'a' : slotMinute === 45 ? 'b' : 'all';
   const completedProfiles = Array.isArray(input.researchProfilesCompleted)
     ? input.researchProfilesCompleted : [];
-  if (completedProfiles.includes(workProfile) ||
+  const attemptedProfiles = Array.isArray(input.researchProfilesAttempted)
+    ? input.researchProfilesAttempted : [];
+  if (completedProfiles.includes(workProfile) || attemptedProfiles.includes(workProfile) ||
       (input.isContinuation === true && workProfile === 'all')) return;
   input.researchProfileAttempted = workProfile;
   try {
