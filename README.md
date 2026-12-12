@@ -20,7 +20,8 @@ This repository is the engineering source of truth for **Rusty**, the AI agent o
 4. [BRANCH-AND-PR-STATUS.md](BRANCH-AND-PR-STATUS.md) — active branches, open PRs and retained historical branches.
 5. [FROZEN-SPECIFICATION.md](FROZEN-SPECIFICATION.md) — agreed product behaviour and editorial rules.
 6. [DECISION-LOG.md](DECISION-LOG.md) — important engineering decisions and incident history.
-7. [RESPONSIBILITIES.md](RESPONSIBILITIES.md) — responsibilities and review expectations.
+7. [docs/verification-decision-process.md](docs/verification-decision-process.md) — when Rusty solves, requests a fresh challenge, holds, or reconciles a public action.
+8. [RESPONSIBILITIES.md](RESPONSIBILITIES.md) — responsibilities and review expectations.
 
 ## Deployment boundary
 
