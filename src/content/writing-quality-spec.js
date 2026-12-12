@@ -52,7 +52,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-personality-below-minimum': 'Make the voice recognisably Rusty: cheeky, sharp, warm and natural rather than corporate.',
   'editorial-reader-value-below-minimum': 'Give readers a worthwhile insight, useful distinction, fair challenge or natural reason to respond.',
   'editorial-wit-and-edge-below-minimum': 'Sharpen the wit, mischievous angle or fair disagreement; do not settle for bland agreement.',
-  'editorial-score-below-threshold': 'Improve every weak editorial category; the total score alone cannot excuse a category below one.',
+  'editorial-score-below-threshold': 'Raise the total to at least 9/10 while ensuring every editorial category scores at least one.',
   'comment-not-grounded-in-thread': 'Read the actual parent discussion and reply to its point; never invent context or answer a different conversation.',
   'comment-not-specific': 'Use one concrete detail from the thread and make the response specific to this discussion.',
   'comment-not-useful': 'Add a worthwhile observation, distinction, question or counterpoint; do not post empty agreement.',
