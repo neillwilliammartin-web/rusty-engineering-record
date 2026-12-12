@@ -1,0 +1,113 @@
+name: Rusty isolated runtime deployment
+
+on:
+  workflow_run:
+    workflows: ["Rusty source CI"]
+    types: [completed]
+    branches: [rusty-production-release-20261211]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rusty-isolated-runtime-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy-isolated-runtime:
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'rusty-production-release-20261211' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the exact source-CI commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Reject a superseded candidate
+        shell: bash
+        env:
+          EXPECTED_SOURCE_COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin rusty-production-release-20261211
+          current_head="$(git rev-parse FETCH_HEAD)"
+          if [[ "$current_head" != "$EXPECTED_SOURCE_COMMIT" ]]; then
+            echo "::error::Isolated deployment candidate has been superseded."
+            exit 1
+          fi
+          echo "Isolated deployment pinned to $EXPECTED_SOURCE_COMMIT."
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Verify isolated-only bindings and safety switches
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const c = JSON.parse(fs.readFileSync('wrangler.isolated-runtime.jsonc', 'utf8'));
+          const d1 = c.d1_databases ?? [];
+          const kv = c.kv_namespaces ?? [];
+          const vars = c.vars ?? {};
+          const failures = [];
+          if (c.name !== 'rusty-isolated-test-worker-20261209') failures.push('wrong Worker name');
+          if (c.main !== 'src/worker/isolated-test-entry.js') failures.push('wrong entrypoint');
+          if (c.workers_dev !== false || c.preview_urls !== false) failures.push('public hostname or preview enabled');
+          if (c.ai || (c.triggers?.crons ?? []).length) failures.push('AI or Cron binding present');
+          if (d1.length !== 1 || d1[0].binding !== 'DB' || d1[0].database_id !== 'beef045c-1d5a-416d-b76b-0468a1065167') failures.push('D1 is not the isolated database');
+          if (kv.length !== 1 || kv[0].binding !== 'TEST_KV' || kv[0].id !== 'f5d978ef948d4d09a92e8ef26c6a4c34') failures.push('KV is not the isolated namespace');
+          if (vars.RUSTY_PUBLIC_ACTIONS_ENABLED !== 'false') failures.push('public actions not disabled');
+          if (vars.RUSTY_ISOLATED_NO_NETWORK !== 'true') failures.push('network guard not enabled');
+          if (vars.MOLTBOOK_AGENT_ID !== '00000000-0000-4000-8000-000000000000') failures.push('non-test identity configured');
+          if (failures.length) throw new Error(failures.join('; '));
+          console.log('Isolated Worker configuration passed all deployment safety checks.');
+          NODE
+
+      - name: Build exact isolated Worker without production bindings
+        run: npx wrangler deploy --config wrangler.isolated-runtime.jsonc --dry-run
+
+      - name: Deploy exact validated source to the isolated test Worker only
+        run: npx wrangler deploy --config wrangler.isolated-runtime.jsonc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+
+      - name: Verify deployed isolated bindings and absence of Cron or public hostname
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+        run: |
+          set -euo pipefail
+          root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-isolated-test-worker-20261209"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          curl -fsS -H "$auth" "$root/settings" > "$RUNNER_TEMP/isolated-settings.json"
+          curl -fsS -H "$auth" "$root/schedules" > "$RUNNER_TEMP/isolated-schedules.json"
+          curl -fsS -H "$auth" "$root/subdomain" > "$RUNNER_TEMP/isolated-subdomain.json"
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const root = process.env.RUNNER_TEMP;
+          const settings = JSON.parse(fs.readFileSync(root + '/isolated-settings.json', 'utf8')).result;
+          const schedules = JSON.parse(fs.readFileSync(root + '/isolated-schedules.json', 'utf8')).result;
+          const subdomain = JSON.parse(fs.readFileSync(root + '/isolated-subdomain.json', 'utf8')).result;
+          const b = settings.bindings ?? [];
+          const d1 = b.filter(x => x.type === 'd1');
+          const kv = b.filter(x => x.type === 'kv_namespace');
+          const vars = Object.fromEntries(b.filter(x => x.type === 'plain_text').map(x => [x.name, x.text]));
+          const failures = [];
+          if (d1.length !== 1 || d1[0].id !== 'beef045c-1d5a-416d-b76b-0468a1065167') failures.push('deployed D1 mismatch');
+          if (kv.length !== 1 || kv[0].namespace_id !== 'f5d978ef948d4d09a92e8ef26c6a4c34') failures.push('deployed KV mismatch');
+          if (b.some(x => x.type === 'ai')) failures.push('unexpected AI binding');
+          if (vars.RUSTY_PUBLIC_ACTIONS_ENABLED !== 'false' || vars.RUSTY_ISOLATED_NO_NETWORK !== 'true') failures.push('safety variables mismatch');
+          if ((schedules.schedules ?? []).length) failures.push('Cron schedule unexpectedly present');
+          if (subdomain.enabled !== false || subdomain.previews_enabled !== false) failures.push('public hostname unexpectedly enabled');
+          if (failures.length) throw new Error(failures.join('; '));
+          console.log('Cloudflare confirms isolated D1/KV, no AI, no Cron, public actions off, outbound network guard on, and no public hostname.');
+          NODE
