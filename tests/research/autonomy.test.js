@@ -20,6 +20,38 @@ test('discussion discovery excludes joined threads and ranks useful matches', ()
   assert.deepEqual(ranked.map(x => x.id), ['three']);
 });
 
+
+test('discussion ranking accepts fresh open prompts and matches interests on word boundaries', () => {
+  const ranked = rankDiscussions([
+    {
+      id: 'open-question', title: 'A practical question about a new tool',
+      summary: 'I have tried this tool for a week and found two unexpected problems. What would you change first?',
+      tags: [], communityPrompt: true, commentCount: 3,
+      createdAt: '2026-12-11T19:00:00.000Z'
+    },
+    {
+      id: 'false-ai-match', title: 'Sailing across the bay',
+      summary: 'A long discussion about sailing routes and safe navigation in poor weather.',
+      tags: [], commentCount: 2, createdAt: '2026-12-11T19:00:00.000Z'
+    },
+    {
+      id: 'stale-open-question', title: 'A practical question about an old tool',
+      summary: 'I tried this tool a long time ago. What would you change first?',
+      tags: [], communityPrompt: true, commentCount: 3,
+      createdAt: '2026-12-10T18:00:00.000Z'
+    },
+    {
+      id: 'crowded-open-question', title: 'A practical question with too many replies',
+      summary: 'I tried this tool and want to know what you think about it.',
+      tags: [], communityPrompt: true, commentCount: 21,
+      createdAt: '2026-12-11T19:00:00.000Z'
+    }
+  ], { interests: ['ai'], maxPerHeartbeat: 5, maxAgeHours: 72, maxComments: 80, now: '2026-12-11T20:00:00.000Z' });
+  assert.deepEqual(ranked.map(item => item.id), ['open-question']);
+  assert.equal(ranked[0].communityPrompt, true);
+  assert.ok(ranked[0].selectionReasons.includes('fresh open question with room for a useful reply'));
+});
+
 test('feed ingestion normalises items, rejects unsafe URLs and deduplicates', () => {
   const items = normaliseFeedItems([
     { id: '1', title: 'AI update', url: 'https://example.com/a', publishedAt: '2026-12-07T10:00:00Z', summary: 'A useful update' },
