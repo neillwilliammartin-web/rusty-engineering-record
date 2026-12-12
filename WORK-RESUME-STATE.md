@@ -42,7 +42,7 @@ This is the newest verified handover and supersedes the older 22:56 checkpoint b
 ## Next safe actions
 
 1. After 00:00 UTC on 13 December, read fresh account-wide Workers AI analytics and production D1 usage/lock state only. Do not send an inference as a quota test.
-2. Keep production paused until the account-level usage gap, the 11 uncertain post outcomes, and the drafting/verification holds are resolved.
+2. Keep production paused until the account-level usage gap, the three remaining uncertain actions, and the drafting/verification holds are resolved.
 3. Continue read-only public reconciliation; never retry an uncertain public action.
 4. Only when the safety gates pass, run exact-source tests on the exact candidate SHA, then the isolated restart proof and controlled release/resume checks.
 5. If a gate fails, repair the candidate and keep production unchanged.
