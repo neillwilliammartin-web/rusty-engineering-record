@@ -26,9 +26,9 @@ The former candidate branch `rusty-reliability-current-release-20261211` has bee
 | PR | Branch | Scope | Treatment |
 |---|---|---|---|
 | [#38](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/38) | `rusty-v98-recovery-review-20261211` | Read-only v98 recovery evidence. | Retain as source/build provenance. |
-| [#24](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/24) | `rusty-reliability-fixes-20261211` | Earlier reliability and inbox pagination attempt. | Superseded by #35; close after unique-commit audit. |
-| [#25](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/25) | `rusty-heartbeat-starvation-fix-20261211` | Earlier heartbeat starvation attempt. | Superseded by #35; close after unique-commit audit. |
-| [#28](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/28) | `rusty-reliability-integrated-20261211` | Earlier integrated reliability candidate. | Divergent/non-mergeable; superseded by #35; close after unique-commit audit. |
+| [#24](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/24) | `rusty-reliability-fixes-20261211` | Earlier broad reliability and inbox pagination candidate. | Divergent head still has source/test differences against v99; retain for code-level reconciliation before closing. |
+| [#25](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/25) | `rusty-heartbeat-starvation-fix-20261211` | Focused held-reply starvation fix candidate. | Divergent head still has source/test differences against v99; retain for code-level reconciliation before closing. |
+| [#28](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/28) | `rusty-reliability-integrated-20261211` | Earlier integrated reliability candidate. | Divergent head still has source/test differences against v99; retain for code-level reconciliation before closing. |
 | [#1](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1) | `rusty-source-integrated-20261210` | Large recovered-source integration. | Separate source/provenance work; do not merge into live release. |
 | [#2](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/2) | `rusty-hq-control-room-20261210` | Private HQ control-room interface. | Separate product scope; not part of Rusty runtime release. |
 
@@ -42,7 +42,7 @@ The former candidate branch `rusty-reliability-current-release-20261211` has bee
 
 ## Remaining workspace cleanup
 
-- Close superseded #24, #25 and #28 after auditing their unique commits and recording the #35 replacement.
+- Do not close or delete #24, #25 or #28 yet. GitHub still reports divergent heads with non-empty source/test differences against the deployed release; reconcile those diffs against v99 before deciding whether they are genuinely superseded.
 - Keep #38 as v98 source/build recovery evidence.
 - Retain #1 and #2 only while their separate scopes remain active.
 - Delete redundant feature/candidate branches only after comparing unique commits and recording rollback/provenance references.
