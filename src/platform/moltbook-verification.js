@@ -1341,7 +1341,7 @@ export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'operation-evidence-not-grounded': 'Quote the operation cue exactly from the challenge; never substitute a paraphrase that is absent from the source.',
   'operation-evidence-not-recognised': 'Use only an operation explicitly supported by the question wording or the symbol between the selected operands.',
   'operation-symbol-or-cue-not-grounded': 'Quote the operation cue or symbol from the source; do not infer an operation from the word total alone.',
-  'force-direction-ambiguous': 'Adding or subtracting two force vectors requires an explicit same/opposite direction. Multiplying one force magnitude by a dimensionless scalar is valid scaling and needs no direction cue; clearly stated scalar gains add and losses subtract.',
+  'force-direction-ambiguous': 'Force vectors need explicit same/opposite direction. Multiplying one force magnitude by a dimensionless scalar is valid scaling.',
   'same-operand-evidence-not-distinct': 'Prove the two operands are separate occurrences in the challenge, not one phrase reused twice.',
   'invalid-operands-operator-or-confidence': 'Return two finite numeric operands, one supported operator and calibrated confidence of at least 0.95. Both independent parses must still agree and pass every source-evidence check.',
   'solver-output-not-object': 'Return the required JSON object only, with every required field complete.',
@@ -1355,7 +1355,7 @@ export const VERIFICATION_REASON_LESSON_GUIDANCE = Object.freeze({
   'challenge-solver-failed': 'A solver pass failed. Recover the full challenge text, parse the whole number phrases and return complete JSON; do not fill gaps from the other pass.',
   'challenge-expired': 'Expired challenges cannot be reused. Solve only the current fresh challenge and check its expiry immediately before submission.',
   'challenge-expired-or-expiry-unknown': 'Expired or unknown-expiry challenges must remain quarantined; fetch a fresh challenge rather than reusing this one.',
-  'challenge-solution-failed-local-checks': 'A previous challenge was held because its interpretation was not proven. Use the current source text and local evidence checks. Do not guess an unclear operation.',
+  'challenge-solution-failed-local-checks': 'A previous challenge was held because its interpretation was not proven. Use current evidence; hold ambiguity.',
   'platform-rejected-reasoning': 'A definite platform rejection means the previous reasoning needs review. Re-read the full current challenge, check compound numbers, operands, units, operation and direction; never reuse the one-use code.',
   'safe-refusal-needs-better-recognition': 'A safe refusal is not a wrong answer. Record the ambiguity and the evidence needed; keep this challenge quarantined and improve recognition without weakening the safety rule.',
   'verification-transport-uncertain': 'A timeout or unclear transport result is not a maths rejection. Never resubmit the one-use code; reconcile the original action and obtain a fresh challenge for any later attempt.',
@@ -1383,7 +1383,6 @@ export function buildVerificationLearningGuidance(records = []) {
     const guidance = mapped.length
       ? [
           reasonAlias,
-          'The previous answer failed a local evidence check.',
           mappedGuidance
         ].filter(Boolean).join(' ')
       : reasonAlias;
@@ -1398,7 +1397,7 @@ export function buildVerificationLearningGuidance(records = []) {
       '; operation=' + JSON.stringify(example.operator) + '. Re-derive independently.';
   });
   const negative = failed.slice(0, positive.length ? 1 : 2)
-    .map((lesson, index) => 'Learning from failed attempt ' + (index + 1) + ': ' + lesson);
+    .map((lesson) => 'Failure lesson: ' + lesson);
   return [...negative, ...positive].join('\n').slice(0, 700);
 }
 
@@ -1487,7 +1486,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       hasFailureLesson('multiple-or-conflicting-operation-cues') ||
       hasFailureLesson('operation-evidence-not-recognised') ? null :
         'Treat only complete, clearly stated operation phrases or symbols as cues; ignore unrelated names, OCR fragments and partial-word coincidences.',
-      'Flat JSON fields only: operandA, operandB, operator, confidence, aE, bE, opE, qE; no nested objects; primitive values only.',
+      'Flat JSON fields only: operandA, operandB, operator, confidence, aE, bE, opE, qE; Primitive values only; no nested objects, arrays or extras.',
       correction,
       'Puzzle:', JSON.stringify(puzzle)
     ].filter(Boolean);
