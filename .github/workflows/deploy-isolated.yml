@@ -2,6 +2,9 @@
 name: Rusty isolated validation and deploy
 
 on:
+  push:
+    branches:
+      - rusty-production-release-20261211
   workflow_dispatch:
     inputs:
       source_branch:
@@ -26,7 +29,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: rusty-isolated-worker-deploy-${{ github.event.workflow_run.head_sha || inputs.source_branch }}
+  group: rusty-isolated-worker-deploy-${{ github.event_name == 'push' && github.sha || github.event.workflow_run.head_sha || inputs.source_branch }}
   cancel-in-progress: false
 
 jobs:
@@ -43,7 +46,7 @@ jobs:
       - name: Pin the exact source commit under test
         shell: bash
         env:
-          EXPECTED_SOURCE_COMMIT: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || '' }}
+          EXPECTED_SOURCE_COMMIT: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.event_name == 'push' && github.sha || '' }}
         run: |
           set -euo pipefail
           candidate_source_commit="$(git rev-parse HEAD)"
