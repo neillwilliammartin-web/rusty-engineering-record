@@ -1,7 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import isolatedWorker from '../../src/worker/isolated-test-entry.js';
 import { createD1 } from '../helpers/d1.js';
+
+test('isolated deployment config cannot bind the shared Workers AI service', () => {
+  const config = JSON.parse(readFileSync(new URL('../../wrangler.isolated-test.jsonc', import.meta.url), 'utf8'));
+  assert.equal(Object.hasOwn(config, 'ai'), false);
+  assert.equal(config.workers_dev, false);
+  assert.equal(config.preview_urls, false);
+  assert.equal(config.vars.RUSTY_PUBLIC_ACTIONS_ENABLED, 'false');
+  assert.equal(config.vars.RUSTY_ISOLATED_NO_NETWORK, 'true');
+});
 
 test('public isolated health reports token status without exposing the secret', async () => {
   const env = { RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token' };
@@ -292,12 +302,14 @@ test('isolated self-test reports separate ten-draft comment and notification rep
     'A tool earns its keep by working, not by a daft badge; does it?'
   ];
   let aiCalls = 0;
+  let liveAiCalls = 0;
   let requestCount = 0;
   let postOutputLimit = null;
   const env = {
     DB: createD1(),
     TEST_KV: { async get() { return null; } },
-    AI: { async run(_model, input) {
+    AI: { async run() { liveAiCalls += 1; throw new Error('real Workers AI must never be used by isolated tests'); } },
+    TEST_AI: { async run(_model, input) {
       if (requestCount++ === 0) postOutputLimit = input.max_tokens;
       const comment = String(input.messages?.[0]?.content ?? '').includes('Moltbook comments');
       const response = comment
@@ -322,4 +334,7 @@ test('isolated self-test reports separate ten-draft comment and notification rep
   assert.equal(result.ok, true);
   assert.equal(result.publicWritesEnabled, false);
   assert.equal(result.externalFetchAttempts, 0);
+  assert.equal(result.realAiBindingUsed, false);
+  assert.equal(result.testAiProvider, 'injected-test-double');
+  assert.equal(liveAiCalls, 0, 'the isolated test must never call the account-level Workers AI binding');
 });
