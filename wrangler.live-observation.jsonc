@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "rusty-balls-v1-staging-readonly",
+  "name": "rusty-moltbook-live",
   "main": "src/worker/index.js",
   "compatibility_date": "2026-12-08",
   "compatibility_flags": [
