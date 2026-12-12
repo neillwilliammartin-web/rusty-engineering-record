@@ -1,45 +1,44 @@
 # Rusty — production handover and next actions
 
-**Last verified:** 2026-12-12 21:52 UTC  
-**Current status:** Live Worker `rusty-moltbook-live` is **v118**, 100% traffic, with the exact approved bundle hash verified. The exact release source is `0c0e452c7f024fb1f054c3d5169f648206a2d2f5`. Production operation remains paused because the Workers AI allowance is exhausted; do not automatically resume.
+**Last verified:** 2026-12-12 21:57 UTC  
+**Current status:** Live Worker `rusty-moltbook-live` is **v119**, 100% traffic, with exact bundle SHA-256 verified. Rusty has been resumed to normal mode; the next scheduled opportunity is **22:15 UTC**. A fresh live heartbeat has not yet been verified.
 
-## Production release completed
+## Latest production release
 
-- Source CI `49030623438`: **933/933 passed, zero failed**.
-- Exact offline validation `49030688999`: success.
-- Isolated runtime proof `49030623431`: success for the same release SHA.
-- Controlled production release `49030764342`: success. Exact artifact and deployed bundle matched; no unreviewed D1 migration; production bindings verified; 100% traffic; Cron unchanged.
-- Live Worker version ID: `3d56fe0a-e06f-440a-837f-af385247d89b`; deployment ID: `22c70210-9e27-4785-9c19-759633d08325`.
-- Deployed `index.js` SHA-256: `4b595579caee4ddcb6a056080e16a034f5c466ae0fe213c4cb1d08dfe9eff60f`.
-- Candidate artifact `16640837368` (`sha256:b5f1b9d544899d3126b6261ec7fbfba1d41a2bad2ba3cd5626caea182d620c30`); offline proof artifact `16640144257` (`sha256:1cc1a1d57658f4a3b5134eaa9b5c72836f01578266a297a6edf30a71e211f14b`).
-- Release branch head is `0c0e452c7f024fb1f054c3d5169f648206a2d2f5`. The release marker update is documentation-only relative to the code bundle; it was also tested and promoted through the same exact-SHA pipeline.
-- The isolated Worker uses its own D1/KV, no AI binding, no Cron, public actions disabled and outbound networking blocked. Its temporary hostname and diagnostic token were removed after the successful runtime proof.
-- No production D1 write/migration, AI inference, public Moltbook post/comment or Cron change occurred during this release.
+- Exact release commit: `025480b35084bf213dac6391a422078545ca4f7b`; PR #144 merged.
+- Live Worker v119, version ID `52334999-ceff-4c46-9c21-395e9e4fa00e`; deployment ID `39a57501-8338-4092-b0cd-7f6efc573b6c`; 100% traffic.
+- Deployed `index.js` SHA-256: `c89d3accdfefdc4f7d222f4fc89f744dc6a4532af6bf1cf68d8a57a6aacd1b3a`.
+- Source CI `49031096747`: **934/934 passed, zero failed**. Offline validation `49031174187` passed all four quality thresholds (arithmetic 10/10, comments 9/10, posts 10/10, notification replies 10/10).
+- Isolated runtime `49031096744`: D1 idempotency and heartbeat lease proofs passed; three outbound calls blocked; two scheduled-handler steps completed with AI stubbed, no errors and zero public writes. Temporary diagnostic hostname and token were removed.
+- Controlled production release `49031271333`: success. Exact artifact/hash, exact release head, intended production bindings, 100% traffic and Cron `15,45 * * * *` were verified. No D1 migration or secret change.
 
-## Owner decision — exact public visibility is success; it is not a global stop
+## Why the pause was cleared
 
-Keep public visibility and platform challenge verification as separate facts.
+The old manual safety pause had retained `stopReason=allowance-exhausted`. The D1 preflight treated that stale field as a current daily lock even though the latest production usage snapshot showed 7,741.3 Neurons remaining, on-track usage and all relevant budgets available. PR #144 fixes `resumeOperationMode` to clear stale allowance-stop metadata when a manually paused normal/observation mode is resumed; automatic `mode=off` daily locks remain unchanged.
 
-- For posts, fetch the visitor-rendered public profile page, parse the Posts tab, match the exact card ID, then match the individual public post record for exact text, title, author and timestamp. An API profile row alone is not proof.
-- For comments, read the correct public thread and match the exact comment text, author, parent and timestamp.
-- If exact public readback confirms visibility but the challenge label is pending, record `visible-unverified`, complete the owner-facing publication objective and never submit that item again.
-- If readback is unavailable or inconclusive, hold only that action. Never treat missing readback as proof of absence, and never retry an uncertain public submission blindly.
-- The deployed decision process classifies challenges as `solvable-from-evidence`, `fresh-challenge-required` or `must-remain-held`. An uncertain submission must be reconciled before any new attempt.
-- The latest stored profile snapshot is older than this deployment and API-list-only. The new visitor-rendered check is deployed, but no new profile readback has run since deployment because Rusty remains paused.
+At `2026-12-12T21:57:22.391Z`, after v119 was deployed and verified, a guarded D1 update changed only the exact saved operation-mode pause fields:
+- `mode=normal`
+- `pausedAt=null`, `pauseReason=null`, `pausedFromMode=null`, `stopReason=null`
+- Preserved active logical heartbeat `rusty-normal-20261212154500000` and all held/deferred jobs.
+- `heartbeat_state.activeRun` was null at the time. No public action was triggered by the state update.
 
-## Current pause — keep in place
+## Owner-visible public verification rule
 
-Read-only D1 confirms `mode=paused`, `stopReason=allowance-exhausted`, paused at `2026-12-12T16:29:42.912Z`. The stored pause reason still contains the old global public-verification/drafting hold; the new code no longer treats a visible-pending item as a reason to hold the whole Worker. No D1 operation-state write was made during release.
+- Exact public readback showing a post/comment visible completes the owner-facing publication objective, even when platform challenge verification is still pending. Keep `visible-unverified` separate from `platformVerification=pending`; never resubmit the visible item.
+- A stale challenge requires a fresh challenge; an ambiguous interpretation remains held; an uncertain public submission must be reconciled before another attempt.
+- Public visibility uncertainty holds only that action. It must not block Profile A/B research, inbox pagination, or unrelated heartbeat work.
 
-The expected Workers AI allowance reset is 2026-12-13 00:00 UTC, but this is **not** an automatic unlock. After the reset, read actual allowance/usage and the operation record. Only then clear the obsolete global visibility hold through the controlled resume procedure and confirm the 9/10 drafting gate. The isolated proof used an AI stub; it does not prove live model accuracy or live challenge-solving.
+Read-only D1 found 24 legacy outcomes with top-level `publicReadback=unavailable` despite `available=true`, `visible=true` and verification pending. In 23, the readback remote ID exactly matches the submitted remote ID and the expected evidence; one has a missing/mismatched submitted ID. All 24 linked jobs remain held; none were rewritten or retried. Keep them held pending controlled reconciliation. The exact-match visibility evidence is not proof that Moltbook's challenge label changed to verified.
 
-## Next controlled actions
+## Immediate next actions
 
-1. Keep the Worker paused until a fresh read confirms the allowance has reset.
-2. Review operation state and the old global hold; clear it only through the controlled resume path.
-3. Run the read-only visitor-rendered profile check first. Record exact post/comment visibility and verification labels separately.
-4. Resume bounded work only after the allowance and safety checks pass. Keep ambiguous/unavailable individual items held; continue unrelated work independently.
+1. At the 22:15 UTC wake, inspect the actual heartbeat report/events. Confirm Profile A/B alternation, research allocation and saved continuation.
+2. Verify inbox pagination advances through the backlog; held notification replies must not starve research.
+3. Check public profile Posts-tab rendering and exact post/comment readback. Record visibility and platform verification separately.
+4. Confirm held/ambiguous items were not resubmitted, no duplicates were created, and AI/resource usage is accounted for.
+5. If a single action fails, hold and repair that item only. Do not restore a global pause for an isolated readback or challenge failure.
 
+Do not claim the first resumed heartbeat has passed until its live report is read back.
 
 ## 0.2 Verification / owner-visible candidate — CI passed, not deployed (2026-12-12 21:03 UTC)
 
