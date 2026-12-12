@@ -284,6 +284,13 @@ export default {
         return new Response('Not found', { status: 404 });
       }
     }
+    // A token-protected, no-side-effect probe lets CI confirm that the
+    // version carrying its one-run secret has reached the request path.
+    // Older versions return 404 here and cannot accidentally run a heartbeat.
+    if (url.pathname === '/version-probe') {
+      if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+      return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
+    }
     if (url.pathname === '/run-scheduled-now') {
       if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
       if (Date.now() - lastScheduledDiagnosticAt < 60_000) {
@@ -322,14 +329,16 @@ export default {
         // real Workers AI daily budget. The separate /self-test route below
         // still uses the bound AI service for genuine post/comment/reply drafts.
         const scheduledAiStub = {
-          async run(_model, input) {
-            const prompt = typeof input === 'string' ? input : JSON.stringify(input ?? {});
-            const compactPrompt = prompt.toLowerCase();
-            const isShortReply = /notification|reply|comment/.test(compactPrompt);
-            const response = isShortReply
-              ? 'Fair point, mate; checking the evidence first saves a world of bother.'
-              : 'A proper bit of maintenance starts with checking the basics before swapping parts. Look at airflow, filters and pressure readings, then follow the evidence rather than guessing. It saves time, avoids repeat visits and keeps the kit working as it should. A tidy diagnosis beats a heroic parts cannon every day of the week.';
-            const completionTokens = isShortReply ? 14 : 52;
+          async run(_model, input = {}) {
+            const systemPrompt = Array.isArray(input.messages)
+              ? String(input.messages.find(message => message?.role === 'system')?.content ?? '')
+              : typeof input === 'string' ? input : '';
+            const isPost = /You write original Moltbook posts as Rusty/i.test(systemPrompt) ||
+              /public posts between 80 and 500 characters/i.test(systemPrompt);
+            const response = isPost
+              ? 'A blocked filter can make a healthy compressor look like the culprit. Check airflow and pressure drop before pricing replacement parts; those readings can narrow the search considerably. A measured diagnosis beats changing a component on a hunch.'
+              : 'Fair point, mate; checking the evidence first saves a world of bother.';
+            const completionTokens = isPost ? 52 : 14;
             return {
               response,
               finish_reason: 'stop',
@@ -352,6 +361,41 @@ export default {
           cron: '15,45 * * * *',
           scheduledTime
         }, scheduledEnv);
+        // Read the saved report for every executed step. The release gate
+        // consumes structured D1 proof instead of parsing rendered report text.
+        const scheduledProofSteps = [];
+        for (const step of Array.isArray(result?.steps) ? result.steps : []) {
+          const heartbeatId = step?.logicalHeartbeatId ?? step?.result?.heartbeatReport?.id ?? null;
+          let savedReport = null;
+          if (typeof heartbeatId === 'string' && heartbeatId) {
+            const row = await env.DB.prepare(
+              'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?'
+            ).bind('heartbeat_report', heartbeatId).first();
+            try { savedReport = row?.payload_json ? JSON.parse(row.payload_json) : null; }
+            catch { savedReport = null; }
+          }
+          scheduledProofSteps.push({
+            ran: step?.ran === true,
+            reportFound: Boolean(savedReport),
+            heartbeatId,
+            reportStatus: savedReport?.status ?? step?.heartbeatStatus ?? null,
+            errorCount: Number.isSafeInteger(savedReport?.counts?.errors) ? savedReport.counts.errors : null,
+            publicWrites: Number.isFinite(Number(step?.publicWrites)) ? Number(step.publicWrites) : 0
+          });
+        }
+        const scheduledProof = {
+          stepCount: Number(result?.stepBatch?.stepCount ?? 0),
+          ranSteps: scheduledProofSteps.filter(item => item.ran).length,
+          safeCompletedSteps: scheduledProofSteps.filter(item =>
+            item.ran && item.reportFound &&
+            ['completed', 'completed-with-holds'].includes(item.reportStatus) &&
+            item.errorCount === 0 && item.publicWrites === 0
+          ).length,
+          allSavedReportsErrorFree: scheduledProofSteps.length > 0 &&
+            scheduledProofSteps.every(item => item.reportFound && item.errorCount === 0),
+          publicWrites: Number(result?.stepBatch?.publicWrites ?? 0),
+          steps: scheduledProofSteps
+        };
         return Response.json({
           ok: true,
           mode: 'on-demand-isolated-scheduled-handler',
@@ -359,6 +403,7 @@ export default {
           scheduledHandlerExecuted: true,
           scheduledAiStubbed: true,
           scheduledSlot: scheduledSlot.toISOString(),
+          scheduledProof,
           publicWritesEnabled: false,
           outboundNetwork: 'blocked',
           result,
