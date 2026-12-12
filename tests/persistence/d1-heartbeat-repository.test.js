@@ -728,3 +728,29 @@ test('stale recovery batches action-intent lookups for more than 100 running job
   assert.equal(inspection.safeToReleaseLease, false,
     'unresolved public intents must remain protected after batched lookup');
 });
+
+test('daily AI quota lock persists across repository recreation and is immutable for that UTC day', async () => {
+  const f = fixture();
+  const lock = {
+    dayUtc: '2026-12-12',
+    lockedAt: '2026-12-12T16:17:00.000Z',
+    resetAt: '2026-12-13T00:00:00.000Z',
+    reason: 'cloudflare-daily-neuron-quota-exhausted',
+    model: '@cf/google/gemma-4-26b-a4b-it'
+  };
+  const first = await f.repository.saveAiQuotaLock(lock);
+  assert.equal(first.saved, true);
+  assert.equal(first.duplicate, false);
+  assert.deepEqual(await f.repository.getAiQuotaLock('2026-12-12'), lock);
+
+  const reopened = createD1HeartbeatRepository(f.db, {
+    limits: f.limits,
+    clock: () => '2026-12-12T17:00:00.000Z'
+  });
+  assert.deepEqual(await reopened.getAiQuotaLock('2026-12-12'), lock);
+  const duplicate = await reopened.saveAiQuotaLock({ ...lock, model: '@cf/openai/gpt-oss-120b' });
+  assert.equal(duplicate.duplicate, true);
+  assert.deepEqual(duplicate.lock, lock, 'the first confirmed quota lock remains authoritative');
+  assert.equal(await reopened.getAiQuotaLock('2026-12-13'), null);
+});
+

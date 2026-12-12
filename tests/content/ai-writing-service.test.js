@@ -5,9 +5,17 @@ import { createAccountedAiRunner, createAccountedAiWritingService, estimateWriti
 const clock = { now: () => '2026-12-08T02:00:00.000Z' };
 function repository({ reservation = { ok: true, reservation: { id: 'r1', status: 'pending' } } } = {}) {
   const calls = [];
+  const aiQuotaLocks = new Map();
   return { calls,
     async reserveUsage(...args) { calls.push(['reserve', ...args]); return reservation; },
-    async settleUsage(...args) { calls.push(['settle', ...args]); return true; }
+    async settleUsage(...args) { calls.push(['settle', ...args]); return true; },
+    async getAiQuotaLock(dayUtc) { return aiQuotaLocks.get(dayUtc) ?? null; },
+    async saveAiQuotaLock(lock) {
+      const existing = aiQuotaLocks.get(lock.dayUtc);
+      if (existing) return { saved: true, duplicate: true, lock: existing };
+      aiQuotaLocks.set(lock.dayUtc, structuredClone(lock));
+      return { saved: true, duplicate: false, lock: structuredClone(lock) };
+    }
   };
 }
 
@@ -167,6 +175,7 @@ test('daily Workers AI free-quota exhaustion is diagnosed without retaining prov
   assert.equal(result.reason, 'ai-daily-neuron-quota-exhausted');
   assert.equal(result.responseDiagnostics.failureClass, 'provider-error');
   assert.equal(result.responseDiagnostics.providerCode, 'daily-neuron-quota-exhausted');
+  assert.equal((await repo.getAiQuotaLock('2026-12-08'))?.reason, 'cloudflare-daily-neuron-quota-exhausted');
   assert.equal(JSON.stringify(result.responseDiagnostics).includes('10,000'), false);
   assert.equal(repo.calls[1][2], repo.calls[0][2]);
 });
@@ -187,8 +196,75 @@ test('Cloudflare Workers AI error 4006 is recognised as daily quota exhaustion',
     assert.equal(result.accepted, false, item.name);
     assert.equal(result.reason, 'ai-daily-neuron-quota-exhausted', item.name);
     assert.equal(result.responseDiagnostics.providerCode, 'daily-neuron-quota-exhausted', item.name);
+    assert.equal((await repo.getAiQuotaLock('2026-12-08'))?.reason, 'cloudflare-daily-neuron-quota-exhausted', item.name);
     assert.equal(JSON.stringify(result.responseDiagnostics).includes('4006'), false, item.name);
   }
+});
+
+test('daily AI quota exhaustion is persisted once and blocks further writer inference until the next UTC day', async () => {
+  const repo = repository();
+  let now = '2026-12-08T02:00:00.000Z';
+  const testClock = { now: () => now };
+  let calls = 0;
+  const exhaustedWriter = createAccountedAiWritingService({
+    ai: { async run() {
+      calls += 1;
+      return { status: 'error', error: { code: 4006 } };
+    } },
+    repository: repo, clock: testClock
+  });
+
+  const first = await exhaustedWriter.draft({ kind: 'comment', subject: 'A thread' });
+  assert.equal(first.accepted, false);
+  assert.equal(first.reason, 'ai-daily-neuron-quota-exhausted');
+  assert.equal(calls, 1);
+  assert.deepEqual(await repo.getAiQuotaLock('2026-12-08'), {
+    dayUtc: '2026-12-08',
+    lockedAt: now,
+    resetAt: '2026-12-09T00:00:00.000Z',
+    reason: 'cloudflare-daily-neuron-quota-exhausted',
+    model: '@cf/google/gemma-4-26b-a4b-it'
+  });
+
+  const blocked = await exhaustedWriter.draft({ kind: 'comment', subject: 'Another thread' });
+  assert.equal(blocked.accepted, false);
+  assert.equal(blocked.reason, 'ai-daily-neuron-quota-exhausted');
+  assert.equal(calls, 1, 'the durable daily lock prevents another provider request');
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 1,
+    'a blocked call does not create a misleading Neuron reservation');
+
+  now = '2026-12-09T00:15:00.000Z';
+  const nextDayWriter = createAccountedAiWritingService({
+    ai: { async run() {
+      calls += 1;
+      return { response: 'That queue needs a clock, not another meeting about the clock, mate.', usage: { neurons: 8 } };
+    } },
+    repository: repo, clock: testClock
+  });
+  const nextDay = await nextDayWriter.draft({ kind: 'comment', subject: 'A thread' });
+  assert.equal(nextDay.accepted, true);
+  assert.equal(calls, 2, 'the previous UTC day lock does not block a new day');
+});
+
+test('the shared challenge AI runner also persists and honours the daily quota lock', async () => {
+  const repo = repository();
+  let calls = 0;
+  const runner = createAccountedAiRunner({
+    ai: { async run() {
+      calls += 1;
+      return { status: 'error', error: { code: 4006 } };
+    } },
+    repository: repo, clock, purpose: 'verification'
+  });
+  const input = { messages: [{ role: 'user', content: 'Solve 1 plus 1.' }], max_tokens: 192 };
+  const first = await runner.run('@cf/google/gemma-4-26b-a4b-it', input);
+  assert.equal(first.error.code, 4006);
+  assert.equal((await repo.getAiQuotaLock('2026-12-08'))?.reason, 'cloudflare-daily-neuron-quota-exhausted');
+  await assert.rejects(runner.run('@cf/google/gemma-4-26b-a4b-it', input), error =>
+    error.code === 4006 && error.notSent === true
+  );
+  assert.equal(calls, 1);
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 1);
 });
 
 test('provider failures retain only a safe status category for isolated diagnosis', async () => {

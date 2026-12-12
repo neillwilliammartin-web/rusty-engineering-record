@@ -310,6 +310,61 @@ function positiveNeuronUsage(result) {
   return Number.isFinite(value) && value >= 0 ? value : null;
 }
 
+function utcDay(value) {
+  const milliseconds = Date.parse(value);
+  if (!Number.isFinite(milliseconds)) throw new TypeError('AI quota lock time must be valid');
+  return new Date(milliseconds).toISOString().slice(0, 10);
+}
+
+function nextUtcMidnight(value) {
+  const date = new Date(Date.parse(value));
+  if (!Number.isFinite(date.getTime())) throw new TypeError('AI quota lock time must be valid');
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 1)).toISOString();
+}
+
+async function hasDailyAiQuotaLock(repository, at) {
+  if (typeof repository.getAiQuotaLock !== 'function') return false;
+  return Boolean(await repository.getAiQuotaLock(utcDay(at)));
+}
+
+async function persistDailyAiQuotaLock(repository, at, model) {
+  if (typeof repository.saveAiQuotaLock !== 'function') return false;
+  const lockedAt = new Date(Date.parse(at)).toISOString();
+  const saved = await repository.saveAiQuotaLock({
+    dayUtc: utcDay(lockedAt),
+    lockedAt,
+    resetAt: nextUtcMidnight(lockedAt),
+    reason: 'cloudflare-daily-neuron-quota-exhausted',
+    model: typeof model === 'string' ? model.slice(0, 120) : null
+  });
+  if (saved?.saved !== true) throw new Error('AI daily quota lock save was not confirmed');
+  return true;
+}
+
+function dailyAiQuotaBlockedResult() {
+  return {
+    accepted: false,
+    reason: 'ai-daily-neuron-quota-exhausted',
+    responseDiagnostics: {
+      responseShape: 'none',
+      failureClass: 'provider-error',
+      completionState: 'provider-error',
+      providerCode: 'daily-neuron-quota-exhausted',
+      textReturned: false,
+      textCharacters: 0,
+      inputTokens: null,
+      outputTokens: null
+    }
+  };
+}
+
+function dailyAiQuotaBlockedError() {
+  const error = new Error('ai-daily-neuron-quota-exhausted');
+  error.code = 4006;
+  error.notSent = true;
+  return error;
+}
+
 function safeContext(value, maxChars) {
   if (typeof value !== 'string') return '';
   const clean = value.trim();
@@ -356,6 +411,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
   async function draft({ kind, purpose = kind === 'post' ? 'scheduled-post' : kind === 'recommendation' ? 'research-recommendation' : 'community-comment', subject, context = '', writingBrief = null, sourceText = '', maxOutputTokens: requestedOutputTokens, maxInputChars: requestedInputChars, compactPrompt = false, repairAttempt = 0 } = {}) {
     if (!['post', 'comment', 'recommendation'].includes(kind)) throw new TypeError('writing kind must be post, comment or recommendation');
     if (typeof purpose !== 'string' || !/^[a-z0-9-]{2,40}$/u.test(purpose)) throw new TypeError('writing purpose is invalid');
+    if (await hasDailyAiQuotaLock(repository, clock.now())) return dailyAiQuotaBlockedResult();
     const inputLimit = Number.isInteger(requestedInputChars)
       ? Math.min(maxInputChars, Math.max(1, requestedInputChars)) : maxInputChars;
     const compactNotificationPrompt = compactPrompt === true;
@@ -572,16 +628,22 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         chat_template_kwargs: { enable_thinking: false }
       });
     } catch (error) {
+      const classified = classifyProviderError(error);
+      if (classified.responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted') {
+        await persistDailyAiQuotaLock(repository, clock.now(), model);
+      }
       // The request may have consumed compute even if the response was lost.
       await repository.settleUsage(reserved.id, callReservationEstimate, { usageSource: 'estimated' });
-      const classified = classifyProviderError(error);
       return { accepted: false, ...classified };
     }
     const measured = positiveNeuronUsage(result);
     const settled = measured === null ? callReservationEstimate : measured;
-    await repository.settleUsage(reserved.id, settled, { usageSource: measured === null ? 'estimated' : 'measured' });
     const text = responseText(result);
     const responseDiagnostics = summarizeAiResponse(result, text);
+    if (responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted') {
+      await persistDailyAiQuotaLock(repository, clock.now(), model);
+    }
+    await repository.settleUsage(reserved.id, settled, { usageSource: measured === null ? 'estimated' : 'measured' });
     if (responseDiagnostics.failureClass === 'provider-error') return {
       accepted: false,
       reason: responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted'
@@ -701,6 +763,7 @@ export function createAccountedAiRunner({ ai, repository, clock, purpose = 'othe
 
   return Object.freeze({
     async run(requestedModel, input = {}) {
+      if (await hasDailyAiQuotaLock(repository, clock.now())) throw dailyAiQuotaBlockedError();
       const messages = Array.isArray(input.messages) ? input.messages : [];
       const inputChars = messages.reduce((total, message) => total +
         (typeof message?.content === 'string' ? message.content.length : 0), 0);
@@ -719,9 +782,16 @@ export function createAccountedAiRunner({ ai, repository, clock, purpose = 'othe
       try {
         result = await ai.run(requestedModel || model, input);
       } catch (error) {
+        if (classifyProviderError(error).responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted') {
+          await persistDailyAiQuotaLock(repository, clock.now(), requestedModel || model);
+        }
         // The provider may have used compute even when the response was lost.
         await repository.settleUsage(held.id, estimate, { usageSource: 'estimated' });
         throw error;
+      }
+      const responseDiagnostics = summarizeAiResponse(result, responseText(result));
+      if (responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted') {
+        await persistDailyAiQuotaLock(repository, clock.now(), requestedModel || model);
       }
       const measured = positiveNeuronUsage(result);
       await repository.settleUsage(held.id, measured === null ? estimate : measured, { usageSource: measured === null ? 'estimated' : 'measured' });

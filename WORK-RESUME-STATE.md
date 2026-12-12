@@ -37,6 +37,8 @@ The last saved usage snapshot (16:17 UTC) reported 1,935.7/10,000 Neurons used a
 
 A separate read-only Cloudflare GraphQL account-analytics query for 2026-12-12, made at approximately 22:00 UTC, reports **11,407.7 Neurons** (10,675.5 from `@cf/openai/gpt-oss-120b`, 732.2 from `@cf/google/gemma-4-26b-a4b-it`; the other 13 requests reported zero). This exceeds the 10,000 daily free allowance and corroborates the exhausted pause. Attribution is not available: 647 requests are `requestSource=unknown`, 4 are `rest api`, and all have a blank `tag`; the dataset exposes no Worker/script identity. Do not claim this usage was all caused by Rusty. Re-read after 00:00 UTC without sending an inference request.
 
+The error-code breakdown is **514 successful inference records** (390 GPT-OSS, 124 Gemma) plus **137 quota-rejected `4006` records** with zero Neurons. The last D1 heartbeat report at 16:17 recorded only **84 accounted AI calls / 1,935.7 Neurons** (1,219.7 measured, 716 estimated); the 9,472.0-Neuron difference is unresolved. The account has 30 Worker scripts and 3 AI-bound Workers. Only `rusty-moltbook-live` has the scheduled trigger and appears among today's Worker invocations (43 requests); the other two AI-bound Workers have no Cron and no invocation rows. Rusty is the leading suspect, but the AI analytics cannot prove per-Worker attribution. Earlier D1 action/job payloads identify GPT-OSS; deployed v119 now defaults writing and verification to Gemma with a 4,058-Neuron working limit and 5,942-Neuron reserve. That change reached production only at 21:56, after the earlier usage. Do not treat the D1 84-call counter as complete until the mismatch is explained.
+
 The old 16:17 D1 report's `workingLimit=9,677` predates v119. The deployed v119 source now uses Gemma for writing and verification and a 4,058-Neuron Rusty working limit, protecting 5,942 Neurons for other account usage. The model/budget change was committed at 15:29 but did not reach production until 21:56; it did not protect the earlier usage spike.
 
 The v119 code clears stale allowance-stop metadata only when a manually paused normal/observation mode is deliberately resumed. Genuine automatic daily locks use `mode=off` and remain locked until their UTC reset. The v119 deployment did not change the live D1 operation state.
@@ -45,12 +47,15 @@ The active logical heartbeat still points to `rusty-normal-20261212154500000`; i
 
 The four deterministic offline 10-case benchmarks met their 9/10 thresholds (arithmetic 10/10, comments 9/10, posts 10/10, notification replies 10/10). These are fixture/parser/editorial results, not measured live-model accuracy. No live AI challenge-solving test was run during release.
 
+Candidate PR #150 (`Latch daily Workers AI quota exhaustion without stopping read-only work`) adds a durable D1 `ai_quota_lock` per UTC day. The first 4006 response/exception blocks further writer and verification inference until the next UTC date; global operation mode is unchanged so non-AI readbacks and research can continue; post jobs defer until midnight without spending the technical retry. Exact PR-head CI `49033699334` passed **942/942 tests**, with exact acceptance proof, repeatable build, artifact hash/upload and production/isolated dry-runs. It is not merged or deployed. This guard stops repeated 4006 attempts but does not solve the earlier 84-vs-514 usage discrepancy.
+
 ## Next controlled actions
 
-1. Keep the pause through the 00:00 UTC reset. After midnight, query account-wide Workers AI GraphQL usage for the new UTC date and read D1 usage reservations/operation mode. Do not probe with inference; do not resume on the clock alone.
-2. Reconcile the 29 uncertain actions using fresh, authoritative public evidence. Keep 27 held and 2 deferred unless exact item readback resolves them; never retry an accepted/unknown submission blindly.
-3. Confirm the old logical heartbeat can safely continue without duplicate public actions.
-4. Only after allowance and verification/drafting gates clear, use the controlled resume path. On the first scheduled run, record the visitor-rendered profile Posts tab and exact item readbacks before any new public write.
+1. Keep the pause through the 00:00 UTC reset. After midnight, query account-wide Workers AI GraphQL usage for the new UTC date and read D1 usage/AI-lock records. Do not probe with inference; do not resume on the clock alone.
+2. Resolve the 84-call D1 versus 514-successful-inference discrepancy. Review PR #150's durable AI-only quota lock; it has passed CI but is not merged or deployed. Release it only through the controlled exact-SHA pipeline. It mitigates repeat 4006 calls but does not explain the earlier overrun.
+3. Reconcile the 29 uncertain actions using fresh, authoritative public evidence. Keep 27 held and 2 deferred unless exact item readback resolves them; never retry an accepted/unknown submission blindly.
+4. Confirm the old logical heartbeat can safely continue without duplicate public actions.
+5. Only after allowance, accounting and verification/drafting gates clear, use the controlled resume path. On the first scheduled run, record the visitor-rendered profile Posts tab and exact item readbacks before any new public write.
 
 
 ## 0.2 Verification / owner-visible candidate — CI passed, not deployed (2026-12-12 21:03 UTC)
