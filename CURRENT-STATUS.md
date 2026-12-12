@@ -1,58 +1,47 @@
 # Rusty Current Engineering Status
 
-> **Authoritative snapshot — 2026-12-12 03:03 UTC.** This section supersedes older status statements below. Historical notes remain for audit; use [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) for the current procedure.
+> **Authoritative snapshot — 2026-12-12 03:10 UTC.** Historical notes below are retained for audit; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the canonical operating procedure.
 
-## Production — verified unchanged
+## Production — deliberately unchanged
 
-- Cloudflare Worker: `rusty-balls-v1-staging-readonly` (the confirmed live Rusty).
-- Active version: **v98**, ID `1db9729f-c919-42e4-96b5-a154e26d651b`; deployment `04227c47-0996-4a36-94b1-d1aa31caf811`; **100% traffic**.
-- Cron: `15,45 * * * *`.
+- Live Cloudflare Worker: `rusty-balls-v1-staging-readonly`.
+- Active production version: **v98**, ID `1db9729f-c919-42e4-96b5-a154e26d651b`; deployment `04227c47-0996-4a36-94b1-d1aa31caf811`; **100% traffic**.
+- Cron remains `15,45 * * * *`.
 - Live `index.js`: 838,362 bytes; SHA-256 `3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1`.
-- No production Worker, D1, KV, secret, Cron or traffic mutation has been performed.
+- Production Worker, D1, KV, secrets, Cron and traffic have not been changed during this release work.
 
 ## Original v98 source — recovered and build-verified
 
-- Original annotated source commit: `ee2262315d860d401932d92d9d2ab43258eaf85c`; original tree: `dcd6ea2fff1936d95cde2e4c47836ca619d01ae7`.
-- The exact commit object exists in the authoritative Vercel offline source workspace `rusty-final-v1-build-20261208-b`, drive `rusty-final-v1-source-20261207-a`, snapshot `snap_bPzkun17E1oSKykgI1QIhaJpJQbM`. It is not in GitHub history.
-- A clean `git archive` of the exact commit (232 tracked files, 2,188,449 bytes; no dirty workspace files) passed **732 tests, 0 failures, 0 skipped** on Node 24.23.0 / Wrangler 4.172.1.
-- Production Wrangler dry-run succeeded without deployment. Built `index.js` was 838,362 bytes with SHA-256 `3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1` — an exact byte-for-byte match to live v98.
-- Source/build attestation is versioned at [RECOVERED-SOURCE-TREE.json](recovery-artifacts/v98/RECOVERED-SOURCE-TREE.json) on main and candidate. Git blob SHA on main: `497bee52c27905c65bdc75c0e2a11a537aeea19f`.
-- The Vercel workspace's 12 uncommitted changes were explicitly excluded from the clean-archive test/build. Vercel was used only to recover and verify the offline source baseline; it is not a runtime or deployment host. The inspection session has been stopped and the redundant temporary snapshot removed.
+- Original annotated source commit: `ee2262315d860d401932d92d9d2ab43258eaf85c`; tree: `dcd6ea2fff1936d95cde2e4c47836ca619d01ae7`.
+- A clean archive of that exact commit passed **732 tests, 0 failures, 0 skipped**.
+- The production dry-run generated an 838,362-byte `index.js` with SHA-256 `3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1`, an exact match to the live v98 bundle.
+- The attestation is versioned at [RECOVERED-SOURCE-TREE.json](recovery-artifacts/v98/RECOVERED-SOURCE-TREE.json). The original commit object remains in the authoritative offline recovery workspace rather than GitHub history.
 
-## Isolated environment — verified
+## Reliability candidate — merged and validated in isolation
 
-- Worker: `rusty-isolated-test-worker-20261209`; separate D1 `beef045c-1d5a-416d-b76b-0468a1065167`; separate KV `f5d978ef948d4d09a92e8ef26c6a4c34`.
-- Zero-UUID identity; public actions disabled; `RUSTY_ISOLATED_NO_NETWORK=true`; no Cron.
-- Latest observed isolated deployment: version #281, ID `96805a11-b2c3-42cf-8bb0-3bd095a269e4`; 100% isolated traffic. Settings show no `RUSTY_ISOLATED_TEST_TOKEN` secret binding.
-- One-shot run [48918895893](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48918895893) deployed older candidate code only to isolation. Offline tests, D1 migrations/index, safety checks and scheduled-handler invocation passed. Workers AI returned `ai-daily-neuron-quota-exhausted` before the verification challenge ran. Rusty correctly classified a provider error; this was not a solver failure and no proof artifact was issued.
-- The permanent isolated workflow is challenge-first, no-Cron, separate-D1/KV, public-actions-off, and removes its per-run diagnostic token exactly once with a settings read-back. It automatically runs after a successful source-CI **push** on the production-release branch, pinned to that run's exact SHA. It also retains manual dispatch for controlled diagnostics. No automatic challenge retry loop exists.
+- PR [#35](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/35) was squash-merged into `rusty-production-release-20261211` at `4b97d313fad1f565e3890fae98d0a7e04cbe18cd`.
+- The release branch now points to exact SHA **`6b558da626f85ef3146e6e49fc562c3480d446a8`**. The follow-up commit fixes a JSON newline in the isolated challenge test harness; it does not change Rusty's runtime logic.
+- Exact-SHA source-CI push run [48923347349](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48923347349) succeeded: **865 passed, 0 failed**; workflow validation, production and isolated dry-runs, reproducible build/archive and live-v98 drift check all passed.
+- Exact source-CI artifact: ID `16594583012`, name `rusty-production-candidate-6b558da626f85ef3146e6e49fc562c3480d446a8`, digest `sha256:24b665f0d6899058018a997cdb63c2783cab46c71010e917d6959e68c819f8c0`.
+- Exact-SHA isolated validation run [48923410300](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48923410300) completed successfully. Proof artifact ID `16594339074`, name `rusty-isolated-validation-6b558da626f85ef3146e6e49fc562c3480d446a8`, digest `sha256:4c31a6075e54446e2bc68f2a388618692377ae521e4632b3ff70a7ee9510d033`.
+- Rusty solved the real Workers AI verification challenge: `challengePassed=true`, `verificationStatus=verified`, four AI calls, four bounded attempts, independent parses accepted and learning record saved. The isolated writing smoke also passed.
+- Scheduled handler, isolated D1 replay, network blocking and zero-public-write checks passed. The one-run diagnostic secret was revoked and its binding was read back as absent.
+- Final isolated read-back: separate D1/KV, public actions disabled, outbound network blocked, no Cron and no diagnostic-token binding. Candidate runtime was exercised on isolated Worker version #285 (`ed871140-5120-468b-a6ef-f86a2263e29a)); after diagnostic-secret cleanup, Cloudflare reports latest isolated version #287 (`d9f547ff-b0cb-422f-9bef-97cf10f5e689`).
 
-## Current candidate — not production
+## Release authorization and remaining action
 
-- PR [#35](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/35), branch `rusty-reliability-current-release-20261211`. The code/workflow head `f3442ca725e1a5a9dc314b19798a8f82f084ea23` is the latest fully tested runtime/workflow revision; subsequent commits are documentation-only. Read the live branch ref before any release operation.
-- Main canonical source-CI run [48922655678](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48922655678), candidate push run [48922644046](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48922644046), and PR integration run [48922648456](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48922648456) all succeeded on unified workflow/code SHA `f3442ca725e1a5a9dc314b19798a8f82f084ea23`: **865 passed, 0 failed**. Workflow YAML/policy, challenge-first ordering, recovered-source attestation, main/candidate workflow equality, production and isolated dry-runs, reproducible build/archive, live-v98 drift check and exact prebuilt dry-run all passed.
-- Exact candidate push artifact ID `16593467737`, name `rusty-production-candidate-f3442ca725e1a5a9dc314b19798a8f82f084ea23`, digest `sha256:0077e5832960fc95ad33101ff4d47a51c6bdff98776d8702ba83c410913ba94b`. It is candidate-branch evidence, not the production release artifact. After merge, the release-branch push run must build and upload the exact release SHA.
-- The PR is mergeable but has **no submitted reviews**. Runtime changes remain candidate-only: held replies cannot starve Profile A/B research; retries are bounded and idempotent; inbox pagination/continuation is safe; profile execution is recorded; draft output-limit repair is bounded; verification solving is autonomous and records learning. None of these changes are live behaviour yet.
-
-## Release decision — HOLD
-
-Production remains **v98**. No candidate code has been deployed.
-
-1. **Real-AI challenge proof:** after merge, the automatic isolated run must execute Rusty's real Workers AI verification challenge successfully, save the learning record, and pass network-block, zero-public-write and D1 replay checks on the exact release SHA. The earlier quota-blocked run is not a pass.
-2. **Owner-authorised release:** the repository owner (`neillwilliammartin-web`) dispatches the production workflow from the release branch, supplies the exact 40-character release SHA and confirms `DEPLOY-<exact SHA>`. No additional human reviewers are required.
-3. **Exact artifact and proof:** the workflow verifies the recovered-v98 attestation, exact-SHA source-CI artifact, deterministic asset checksums, exact-SHA isolated proof and production read-back. The owner-only dispatch and SHA confirmation are the release authorization.
-4. **Exact release artifact and proof:** the controlled production workflow requires successful source CI and the automatic isolated proof artifact for that same exact release SHA. It deploys the prebuilt bundle without re-bundling and then reads back Worker version, bundle hash, bindings, 100% traffic and Cron.
-
-The production workflow accepts either the exact original source commit as an ancestor or the verified exact-tree/build-match attestation above. The attestation is pinned; this is not a general reconstruction bypass. Only the repository owner can dispatch the production workflow, and the exact release SHA must be confirmed.
+- The redundant two-reviewer gate has been removed. The controlled production workflow is manual-only and owner-only: `neillwilliammartin-web` must dispatch it from `rusty-production-release-20261211`, supply the exact current SHA and confirm `DEPLOY-<exact SHA>`.
+- The workflow verifies the recovered-v98 attestation, source-CI artifact and checksums, exact-SHA isolated proof, production bindings, 100% traffic and unchanged Cron after deployment.
+- **Production remains v98 until that manual dispatch completes.** No candidate code has been deployed to the live Worker.
+- After successful production read-back, reconcile obsolete reliability PRs/branches, retain PR #38 as the separate v98 recovery evidence, and archive only branches whose unique commits have been checked.
 
 ## Repository organization
 
 - [README.md](README.md) is the entry point.
-- This file is the single current status snapshot; older notes below are retained as historical audit.
-- [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the canonical source → CI → automatic isolated proof → review → production release procedure.
-- [BRANCH-AND-PR-STATUS.md](BRANCH-AND-PR-STATUS.md) is the active branch and PR register.
-- Cloudflare Workers is the runtime. GitHub is the source/test/release system. Vercel is only the offline v98 provenance archive. Floot is not production.
-- Historical branches remain for audit. After release, consolidate to one production branch and archive superseded branches only after verifying every required commit, tag, artifact and rollback reference.
+- This file is the single current status snapshot.
+- [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the canonical release procedure.
+- [BRANCH-AND-PR-STATUS.md](BRANCH-AND-PR-STATUS.md) is the branch and PR register.
+- Cloudflare Workers is the runtime; GitHub is the source/test/release system. Vercel was used only for offline v98 source recovery. Floot is not production.
 
 ---
 
