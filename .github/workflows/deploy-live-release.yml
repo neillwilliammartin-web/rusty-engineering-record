@@ -258,6 +258,7 @@ jobs:
             proof="artifacts/isolated-validation/isolated-validation-proof.json"
             jq -e --arg sha "$CANDIDATE_COMMIT" '
               .candidateSourceCommit == $sha and .realAiVerification == true and
+              .realAiWritingSmoke == "passed" and
               .diagnosticTokenRevoked == true and .outboundNetworkBlocked == true and
               .publicWrites == 0 and .scheduledHandlerPassed == true and
               .d1ReplayPassed == true and (.isolatedWorkerVersionId | length > 0)
