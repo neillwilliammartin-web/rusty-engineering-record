@@ -59,3 +59,41 @@ test('offline solver prompt explicitly teaches the recovered number and factor f
   assert.match(capturedPrompt, /Factor of N means multiply/u);
   assert.match(capturedPrompt, /After rejection, re-parse/u);
 });
+
+
+test('learning guidance keeps distinct failure classes instead of repeating the same recent record', () => {
+  const keys = [
+    'invalid-operands-operator-or-confidence',
+    'force-direction-ambiguous',
+    'unit-evidence-mismatch',
+    'operation-evidence-not-grounded'
+  ];
+  const records = [
+    ...Array.from({ length: 8 }, () => ({
+      status: 'failed',
+      reason: 'challenge-solution-failed-local-checks',
+      solverAttempts: [{ localCheckFailures: [keys[0]] }]
+    })),
+    ...keys.slice(1).map(key => ({
+      status: 'quarantined',
+      reason: 'challenge-solution-failed-local-checks',
+      solverAttempts: [{ localCheckFailures: [key] }]
+    }))
+  ];
+  const prompt = buildVerificationLearningGuidance(records);
+  assert.match(prompt, /finite numeric operands/u);
+  assert.match(prompt, /Force vectors need explicit same\/opposite direction/u);
+  assert.match(prompt, /Match both operands to the same physical unit/u);
+  assert.ok(prompt.length <= 700);
+});
+
+test('learning guidance still teaches factor wording when the recent failure was about operation evidence', () => {
+  const prompt = buildVerificationLearningGuidance([{
+    status: 'quarantined',
+    reason: 'challenge-solution-failed-local-checks',
+    solverAttempts: [{ localCheckFailures: ['operation-evidence-not-grounded'] }]
+  }]);
+  assert.match(prompt, /Factor of N means multiply/u);
+  assert.match(prompt, /total alone proves no operation/u);
+  assert.match(prompt, /After any definite rejection, re-parse/u);
+});
