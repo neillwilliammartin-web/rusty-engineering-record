@@ -8,7 +8,7 @@
 |---|---|---|
 | Live Rusty | Cloudflare Worker `rusty-balls-v1-staging-readonly` | User-confirmed production Worker; currently v98, 100% traffic |
 | Production schedule | Live Worker's Cron | `15,45 * * * *`; do not alter during ordinary code releases |
-| Isolated validation | Cloudflare Worker `rusty-isolated-test-worker-20261209` | Separate D1 and KV, zero-UUID identity, public actions disabled, outbound network blocked, no Cron |
+| Isolated validation | Cloudflare Worker `rusty-isolated-test-worker-20261209` | Separate D1 and KV, zero-UUID identity, public actions disabled, outbound network blocked, no Cron; automatically triggered by successful source CI push on the release branch |
 | Source and evidence | GitHub repository `neillwilliammartin-web/rusty-engineering-record` | Commits, reviews, CI, artifacts, release evidence |
 
 The Worker name contains the historical words `staging-readonly`; it is nevertheless the production Worker. Never infer environment from a Worker name alone. Never use a staging/isolated Worker as evidence of production deployment.
@@ -46,11 +46,37 @@ The Worker name contains the historical words `staging-readonly`; it is neverthe
 8. **Remove test credentials.** On every exit path, delete the per-run `RUSTY_ISOLATED_TEST_TOKEN` secret and read back Worker settings to prove the binding is absent. Never leave a diagnostic credential deployed between runs.
 9. **Rollback on mismatch.** Stop promotion if the live hash, source SHA, version or traffic is not the expected value. Keep the previous known-good production version available for rollback; do not overwrite or delete it.
 
-## 3. Original v98 provenance gate
+## 3. Original v98 provenance and exact-tree recovery
 
-The original v98 annotation references commit `ee2262315d860d401932d92d9d2ab43258eaf85c`, which is not present in the inspected repository. The original editable source and source map have not been recovered. A compiled bundle or partial reconstruction is not a source-continuous baseline.
+The live v98 annotation identifies original source commit `ee2262315d860d401932d92d9d2ab43258eaf85c`, with source tree `dcd6ea2fff1936d95cde2e4c47836ca619d01ae7`. The exact commit object is present in the authoritative Vercel source workspace `rusty-final-v1-build-20261208-b`, mounted from drive `rusty-final-v1-source-20261207-a`, snapshot `snap_bPzkun17E1oSKykgI1QIhaJpJQbM`. The commit object is not currently in the GitHub repository, so the exact original commit-ancestor path cannot be used there.
 
-The current production-release workflow blocks until the exact annotated source commit is restored as a Git commit object in repository history and is an ancestor of the requested release SHA. A reconstructed-baseline approval file does **not** waive this current gate. Never fabricate provenance, reviewers or an ancestor relationship, and never edit the release gate merely to make deployment pass.
+The recovered source was verified from a clean `git archive` of that exact commit, not from the dirty workspace. The archive contained 232 tracked files (2,188,449 bytes). On Node 24.23.0 and Wrangler 4.172.1:
+
+- Offline tests: **732 passed, 0 failed, 0 skipped**.
+- Production Wrangler dry-run succeeded without deployment.
+- Built `index.js`: 838,362 bytes, SHA-256 `3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1`.
+- Live v98 `index.js`: 838,362 bytes, the same SHA-256.
+- The source-tree and build evidence is recorded in [RECOVERED-SOURCE-TREE.json](recovery-artifacts/v98/RECOVERED-SOURCE-TREE.json). Twelve unrelated uncommitted workspace changes were explicitly excluded from the clean-archive validation.
+
+The production workflow supports two provenance modes:
+
+1. Exact original commit object present in GitHub history and an ancestor of the release SHA; or
+2. The exact-tree/build-match attestation above, pinned to its Git blob SHA, plus an independently approved release record.
+
+For the recovery mode, `recovery-artifacts/v98/RECONSTRUCTION-RELEASE-APPROVAL.txt` must be stored on **main** and contain:
+
+- `DECISION=APPROVE`
+- `SOURCE_RECOVERY_MODE=EXACT_TREE_AND_BUILD_MATCH`
+- `RECOVERED_SOURCE_COMMIT_SHA=ee2262315d860d401932d92d9d2ab43258eaf85c`
+- `RECOVERED_SOURCE_TREE_SHA=dcd6ea2fff1936d95cde2e4c47836ca619d01ae7`
+- `RECOVERED_SOURCE_BUILD_INDEX_SHA256=3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1`
+- `RECOVERED_SOURCE_ATTESTATION_BLOB_SHA=<exact Git blob SHA of RECOVERED-SOURCE-TREE.json on main>`
+- `LIVE_V98_BUNDLE_SHA256=3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1`
+- `REVIEWED_CANDIDATE_COMMIT=<exact release-branch head SHA>`
+- `CANDIDATE_INDEX_SHA256`, `CANDIDATE_SOURCE_MAP_SHA256`, and `CANDIDATE_BUNDLE_SHA256`
+- `REVIEWER_1` and `REVIEWER_2`, two distinct GitHub logins with current APPROVED reviews on the PR associated with the exact release commit.
+
+The release workflow reads the approval record from main so adding it does not change the release-branch SHA it approves. It checks the two reviewer logins against actual GitHub PR review states. Never invent reviewers, hashes, or approval. The exact-tree fallback is not a general reconstruction bypass: only the pinned original source tree and the byte-identical live v98 build qualify.
 
 ## 4. Reliability acceptance criteria
 
@@ -78,7 +104,7 @@ A release candidate is not accepted until tests and isolated evidence cover all 
 - README links here and to the status snapshot. Do not create multiple competing "current" documents.
 - Keep each release's source SHA, workflow IDs, artifact digest/hashes, isolated proof, Cloudflare version and post-deploy verification together.
 - The GitHub workflow files are the executable release policy. Documentation must describe those files; do not create a parallel manual deployment route.
-- Cloudflare Workers is the runtime; GitHub Actions is the source/test/release system. Floot is not production. Vercel is not an operational dependency.
+- Cloudflare Workers is the runtime; GitHub is the source/test/release system. Floot is not production. Vercel is not a runtime or deployment host; its persistent source snapshot is retained only as the offline v98 provenance archive.
 
 
 ### Isolated diagnostic credential lifecycle
