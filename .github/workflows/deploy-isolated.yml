@@ -2,14 +2,6 @@
 name: Rusty isolated validation and deploy
 
 on:
-  workflow_run:
-    workflows:
-      - Rusty source CI
-    types:
-      - completed
-    branches:
-      - rusty-reliability-current-release-20261211
-      - rusty-production-release-20261211
   workflow_dispatch:
     inputs:
       source_branch:
@@ -43,13 +35,13 @@ concurrency:
 jobs:
   validate-and-deploy:
     timeout-minutes: 39
-    if: ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && contains(fromJSON('["rusty-source-integrated-20261210","rusty-heartbeat-starvation-fix-20261211","rusty-heartbeat-split-20261211","rusty-post-output-retry-20261211","rusty-split-release-overlay-20261211","rusty-heartbeat-reliability-fixes-20261211","rusty-wakeslot-minute-normalization-20261211","rusty-inbox-pagination-overlay-20261211","rusty-reliability-current-release-20261211","rusty-production-release-20261211"]'), inputs.source_branch) && inputs.confirmation == 'DEPLOY-ISOLATED') || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && contains(fromJSON('["rusty-reliability-current-release-20261211","rusty-production-release-20261211"]'), github.event.workflow_run.head_branch) && contains(github.event.workflow_run.head_commit.message, '[VALIDATE-ISOLATED-NOW]')) }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && contains(fromJSON('["rusty-source-integrated-20261210","rusty-heartbeat-starvation-fix-20261211","rusty-heartbeat-split-20261211","rusty-post-output-retry-20261211","rusty-split-release-overlay-20261211","rusty-heartbeat-reliability-fixes-20261211","rusty-wakeslot-minute-normalization-20261211","rusty-inbox-pagination-overlay-20261211","rusty-reliability-current-release-20261211","rusty-production-release-20261211"]'), inputs.source_branch) && inputs.confirmation == 'DEPLOY-ISOLATED' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out the isolated candidate source
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.source_branch || github.event.workflow_run.head_sha }}
+          ref: ${{ inputs.source_branch }}
  
       - name: Pin the exact source commit under test
         shell: bash
