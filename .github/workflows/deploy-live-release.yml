@@ -241,7 +241,7 @@ jobs:
           jq -e --arg sha "$CANDIDATE_COMMIT" '
             .status == "completed" and
             .conclusion == "success" and
-            .event == "workflow_dispatch" and
+            (.event == "workflow_dispatch" or .event == "workflow_run") and
             .name == "Rusty isolated validation and deploy"
           ' <<< "$isolated_run" >/dev/null
           mkdir -p artifacts/isolated-validation
@@ -257,7 +257,7 @@ jobs:
             .d1ReplayPassed == true and
             (.isolatedWorkerVersionId | length > 0)
           ' "$proof" >/dev/null
-          echo "Verified completed manual isolated validation and real-AI proof for exact release commit $CANDIDATE_COMMIT (run $isolated_run_id)."
+          echo "Verified completed isolated validation and real-AI proof for exact release commit $CANDIDATE_COMMIT (run $isolated_run_id)."
 
       - name: Run the complete offline test suite
         run: npm test
