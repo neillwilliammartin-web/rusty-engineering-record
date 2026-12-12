@@ -9,6 +9,8 @@
 - Production release branch: `rusty-production-release-20261211`.
 - Current production release branch: `rusty-production-release-20261211` (read the live ref before any write or deployment; current deployed runtime source is the commit below).
 - Deployed release source commit: `bd11005987212e41a5942590f51dfa240cd16dcc` (PR #119 merge; includes PR #112 resource-lock reporting, PRs #113–#114 verification regressions and PR #116 nested-solver recovery).
+- Latest exact-commit Source CI: run 49016743463, **918/918 passed**. Exact-SHA offline validation: run 49016801151, success; proof artifact ID 16635265020, digest sha256:94ed86db2c1200968da2c0681f21cd568f906af1aebaef2a6888ba336b0e04d7.
+- Latest controlled production release: run 49016743460, success at 19:34:15 UTC. Candidate artifact ID 16635041152; deployed bundle hash c9c3f3a43541388c94c657aa19094fef91328ef01514e5935c773b19311404ea.
 - Candidate PR #111, “Consolidate Rusty into one offline-tested, free-quota-safe release candidate”, merged at 18:21:39 UTC. Candidate source head: `6ab8919152eb0d1300c6f69113422c80b3dc27eb`.
 - Source CI on the merge commit: run `49009437620`, completed success.
 - Exact-SHA offline validation: run `49009519556`, completed success. Proof artifact `rusty-offline-validation-e775d3210bbd795b3fbeb928c31edf87ce62cce5`, artifact ID `16631767463`, digest `sha256:179d2c62b1e43f6aa15b74b4499ba9cf0c64c9d17835f678a65c7abaa791efdb`.
@@ -221,7 +223,7 @@ Post-deployment read of production D1 confirms:
 - The budget now includes two private research recommendations at 264 Neurons each. Recommendation bucket cap 528; core work remains 7,926; complete working limit 8,454; protected reserve 1,546 from the 10,000 daily allowance. All seven core lane caps are unchanged. This removes the risk that optional recommendations consume capacity already promised to core work.
 - Tests remain offline-only. No Workers AI inference, live D1/KV writes, Moltbook requests or public writes were used. No D1 migration was deployed.
 - Re-read production D1 after deployment: operation mode remains paused, stopReason allowance-exhausted, separate public-verification safety hold unchanged, operation version 622, active logical heartbeat rusty-normal-20261212154500000. Deployment did not resume Rusty.
-- The simple heartbeat lock report remains: locked until 00:00 UTC because the current-day Workers AI Neuron allowance is exhausted; next scheduled Cron is 00:15 UTC only if the separate safety hold has cleared. Do not promise automatic resume at midnight.
+- The simple heartbeat lock report remains: locked until 00:00 UTC because the current-day Workers AI Neuron allowance is exhausted; next scheduled Cron is 00:15 UTC only if the separate safety hold has cleared. At 19:34:15 UTC, the allowance reset was 4 hours, 25 minutes, 45 seconds away. Do not promise automatic resume at midnight.
 - Workspace recheck: PR #119 merged; open PRs 0; open issues 0. PR #115, #117 and #118 remain closed unmerged. The production release branch is the sole active source. Preserve 100+ historical refs pending unique-commit/rollback review; no bulk deletion was attempted.
 - Resume only after 00:00 UTC telemetry and read-only reconciliation of uncertain public outcomes. Never probe the reset with an AI inference call. Do not clear the independent safety hold until verification and drafting genuinely satisfy the 9/10 gate.
 - On network failure, reread this file first, then CURRENT-STATUS.md and BRANCH-AND-PR-STATUS.md. Read the live release branch ref before any future write or deploy.
