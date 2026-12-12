@@ -211,16 +211,17 @@ test('failed answer is not retried',async()=>{
 });
 
 
-test('requires both independent parses to ground the selected operands, operation and question in the challenge text', async () => {
+test('repairs one ungrounded operation phrase from the unique explicit source cue', async () => {
  const calls=[];
  const unsupported={...s,opE:'some unrelated wording'};
  const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:59:00Z'),
    solveChallenge:async(_text,{pass})=>pass===1?s:unsupported,
    fetchImpl:async(_url)=>{calls.push('submit');return response({success:true});}});
  const out=await h({success:true,data:{verification:c}});
- assert.equal(out.status,'quarantined');
- assert.equal(out.reason,'challenge-solution-failed-local-checks');
- assert.equal(calls.length,0);
+ assert.equal(out.status,'verified',JSON.stringify(out.verificationAttempts));
+ assert.equal(calls.length,1);
+ assert.ok(out.verificationAttempts.every(attempt=>attempt.acceptedByLocalChecks));
+ assert.ok(out.verificationAttempts[1].evidenceDerivedFromSource);
 });
 
 test('rejects evidence phrases that are not present in the actual puzzle', async () => {
