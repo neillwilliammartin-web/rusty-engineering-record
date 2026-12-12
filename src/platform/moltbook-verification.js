@@ -1215,7 +1215,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
       'Missing or conflicting cues mean confidence below 0.95; never guess or mix dimensions.',
       'Adding or subtracting force vectors needs stated same/opposite direction; scaling one force magnitude by a dimensionless number does not. Scalar gains add; losses subtract.',
       'Treat only complete, clearly stated operation phrases or symbols as cues; ignore unrelated names, OCR fragments and partial-word coincidences. Conflicts mean hold.',
-      'operandA and operandB are JSON numbers, never quoted strings. Return JSON only with numeric confidence and non-empty verbatim aE,bE,opE,qE evidence.',
+      'operandA and operandB must be primitive JSON numbers (for example 50 and 25), never null, empty objects, nested objects, arrays or quoted numeric strings. confidence must be a primitive JSON number from 0.95 to 1. Return JSON only with non-empty verbatim aE,bE,opE,qE evidence.',
       correction,
       lessons,
       'Puzzle:', JSON.stringify(puzzle)
@@ -1296,6 +1296,7 @@ export function createMoltbookVerificationHandler({
       ? (content.id ?? content.content_id) : null;
     const actionId = typeof context.actionId === 'string' ? context.actionId.slice(0, 128) : null;
     const attempts = [];
+    const repairSkippedReasons = [];
     let answerSubmitted = null;
     let platformFeedback = null;
     let verifiedInterpretation = null;
@@ -1333,6 +1334,7 @@ export function createMoltbookVerificationHandler({
         verificationRequired: true,
         verificationAttemptCount: verificationAttempts.length,
         verificationAttempts,
+        ...(repairSkippedReasons.length ? { repairSkippedReasons } : {}),
         ...(platformFeedback ? { verificationFeedback: platformFeedback } : {}),
         learningRecordSaved
       };
@@ -1388,9 +1390,20 @@ export function createMoltbookVerificationHandler({
     // Provider-call failures are not retried here, and this loop cannot repeat.
     for (const index of [0, 1]) {
       const current = index === 0 ? first : second;
-      if (current || settled[index].status !== 'fulfilled' || expiry <= clock() + 5000) continue;
-      const failedAttempt = attempts[index];
       const repairPass = index === 0 ? 3 : 4;
+      if (current) {
+        repairSkippedReasons.push({ pass: repairPass, reason: 'initial-parse-already-valid' });
+        continue;
+      }
+      if (settled[index].status !== 'fulfilled') {
+        repairSkippedReasons.push({ pass: repairPass, reason: 'initial-provider-call-failed' });
+        continue;
+      }
+      if (expiry <= clock() + 5000) {
+        repairSkippedReasons.push({ pass: repairPass, reason: 'challenge-near-expiry-before-repair' });
+        continue;
+      }
+      const failedAttempt = attempts[index];
       const repairLearning = [{
         status: 'failed',
         reason: 'challenge-solution-failed-local-checks',
