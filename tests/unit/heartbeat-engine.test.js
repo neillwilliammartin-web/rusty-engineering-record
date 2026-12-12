@@ -1190,6 +1190,72 @@ test('heartbeat performs exactly one controlled editorial rewrite and stores an 
   assert.equal(examples[0].text, approvedText);
 });
 
+test('a due deferred post can be retried and deferred again without an invalid state transition', async () => {
+  const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
+  const { createLimitTable } = await import('../../src/domain/limits.js');
+  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const { ideaCards } = await import('../../src/content/idea-cards.js');
+  const now = '2026-12-13T12:45:00.000Z';
+  const h = createHarness({ now });
+  const slot = createDailyPostSlots('2026-12-13').find(item => item.name === 'provocative-opinion');
+  const post = createJob({
+    id: 'post-due-deferred-retry',
+    idempotencyKey: 'moltbook:post-due-deferred-retry',
+    priority: 1,
+    reason: 'ai-post-writing-quality-repair-retry',
+    state: 'deferred',
+    nextAttemptAt: now,
+    kind: 'post',
+    sourceId: slot.key,
+    payload: {
+      postSlotName: slot.name,
+      postSlotKey: slot.key,
+      postDraftAttemptCount: 1
+    },
+    scheduledAt: '2026-12-13T12:00:00.000Z',
+    createdAt: '2026-12-13T12:00:00.000Z'
+  });
+  const limits = createLimitTable({
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 4_058, emergencyReserve: 5_942 },
+    aiCalls: { dailyLimit: null },
+    ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 45 }
+  });
+  const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
+  const records = [];
+  const writing = { async draftPost() {
+    return {
+      accepted: false,
+      reason: 'ai-request-failed',
+      responseDiagnostics: { failureClass: null, providerCode: null }
+    };
+  } };
+
+  const result = await engine.runHeartbeat({
+    runId: 'run-due-deferred-post-retry',
+    leaseMs: 60_000,
+    jobs: [post],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, {
+    ...h.ports,
+    ideaRepository,
+    ideaCards,
+    writing,
+    researchRepository: {
+      async listResearchRecords() { return records; },
+      async saveResearchRecord(record) { records.push(record); return record; }
+    }
+  });
+
+  assert.equal(result.status, 'deferred');
+  assert.equal(result.job.state, 'deferred');
+  assert.equal(result.job.reason, 'ai-post-ai-request-failed');
+  assert.equal(result.job.nextAttemptAt, '2026-12-13T13:15:00.000Z');
+  assert.equal(h.platform.writes.length, 0);
+});
+
 test('technical empty AI post response is persisted and deferred without editorial rewrite or public write', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
