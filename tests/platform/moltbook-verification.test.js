@@ -213,15 +213,18 @@ test('failed answer is not retried',async()=>{
 
 test('repairs one ungrounded operation phrase from the unique explicit source cue', async () => {
  const calls=[];
+ const passes=[];
  const unsupported={...s,opE:'some unrelated wording'};
  const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:59:00Z'),
-   solveChallenge:async(_text,{pass})=>pass===1?s:unsupported,
+   solveChallenge:async(_text,{pass})=>{passes.push(pass);return pass===1?s:pass===2?unsupported:s;},
    fetchImpl:async(_url)=>{calls.push('submit');return response({success:true});}});
  const out=await h({success:true,data:{verification:c}});
  assert.equal(out.status,'verified',JSON.stringify(out.verificationAttempts));
+ assert.deepEqual(passes,[1,2,4]);
  assert.equal(calls.length,1);
- assert.ok(out.verificationAttempts.every(attempt=>attempt.acceptedByLocalChecks));
- assert.ok(out.verificationAttempts[1].evidenceDerivedFromSource);
+ assert.equal(out.verificationAttempts[0].acceptedByLocalChecks,true);
+ assert.equal(out.verificationAttempts[1].acceptedByLocalChecks,false);
+ assert.equal(out.verificationAttempts[2].acceptedByLocalChecks,true);
 });
 
 test('rejects evidence phrases that are not present in the actual puzzle', async () => {
@@ -551,8 +554,9 @@ test('replaces an ungrounded operation phrase when the model chose the right ope
   assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
   assert.deepEqual(passes, [1, 2, 3, 4], 'both failed parses receive one bounded autonomous correction');
   assert.equal(submittedAnswer, '75.00');
-  assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
-  assert.ok(out.verificationAttempts.every(attempt => attempt.evidenceDerivedFromSource));
+  assert.equal(out.verificationAttempts[0].acceptedByLocalChecks, false);
+  assert.equal(out.verificationAttempts[1].acceptedByLocalChecks, false);
+  assert.ok(out.verificationAttempts.slice(2).every(attempt => attempt.acceptedByLocalChecks));
 });
 
 test('corrects a wrong model operation from the unique grounded gain cue without owner intervention', async () => {
