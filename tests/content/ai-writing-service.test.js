@@ -171,6 +171,26 @@ test('daily Workers AI free-quota exhaustion is diagnosed without retaining prov
   assert.equal(repo.calls[1][2], repo.calls[0][2]);
 });
 
+test('Cloudflare Workers AI error 4006 is recognised as daily quota exhaustion', async () => {
+  const providers = [
+    { name: 'thrown error', ai: { async run() {
+      throw Object.assign(new Error('Workers AI request failed'), { code: 4006 });
+    } } },
+    { name: 'error response', ai: { async run() {
+      return { status: 'error', error: { code: 4006 } };
+    } } }
+  ];
+  for (const item of providers) {
+    const repo = repository();
+    const writer = createAccountedAiWritingService({ ai: item.ai, repository: repo, clock });
+    const result = await writer.draft({ kind: 'comment', subject: 'A thread' });
+    assert.equal(result.accepted, false, item.name);
+    assert.equal(result.reason, 'ai-daily-neuron-quota-exhausted', item.name);
+    assert.equal(result.responseDiagnostics.providerCode, 'daily-neuron-quota-exhausted', item.name);
+    assert.equal(JSON.stringify(result.responseDiagnostics).includes('4006'), false, item.name);
+  }
+});
+
 test('provider failures retain only a safe status category for isolated diagnosis', async () => {
   const cases = [
     { status: 400, message: 'Unexpected parameter chat_template_kwargs', code: 'invalid-request' },
