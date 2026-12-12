@@ -71,7 +71,7 @@ jobs:
           }
           echo "Exact v98 source provenance is present and is an ancestor of the requested release."
 
-      - name: Require successful source CI and isolated deployment for this exact SHA
+      - name: Require successful source CI and exact-commit isolated proof
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -80,10 +80,39 @@ jobs:
           set -euo pipefail
           runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$RELEASE_SHA&per_page=100")"
           source_count="$(jq --arg sha "$RELEASE_SHA" '[.workflow_runs[] | select(.head_sha == $sha and .event == "push" and .name == "Rusty source CI" and .conclusion == "success")] | length' <<< "$runs")"
-          isolated_count="$(jq --arg sha "$RELEASE_SHA" '[.workflow_runs[] | select(.head_sha == $sha and .event == "push" and .name == "Rusty isolated validation and deploy" and .conclusion == "success")] | length' <<< "$runs")"
-          [[ "$source_count" -ge 1 ]] || { echo "No successful source CI run exists for $RELEASE_SHA."; exit 1; }
-          [[ "$isolated_count" -ge 1 ]] || { echo "No successful isolated deployment/replay run exists for $RELEASE_SHA."; exit 1; }
-          echo "Exact-SHA source CI and isolated Cloudflare validation both succeeded."
+          [[ "$source_count" -ge 1 ]] || { echo "No successful source CI push run exists for exact release SHA $RELEASE_SHA."; exit 1; }
+
+          artifact_name="rusty-isolated-validation-$RELEASE_SHA"
+          artifacts="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artifact_name&per_page=100")"
+          artifact="$(jq -c '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last // empty' <<< "$artifacts")"
+          if [[ -z "$artifact" ]]; then
+            echo "::error::No unexpired isolated validation proof artifact exists for exact release SHA $RELEASE_SHA."
+            exit 1
+          fi
+          isolated_run_id="$(jq -r '.workflow_run.id // empty' <<< "$artifact")"
+          test -n "$isolated_run_id"
+          isolated_run="$(gh run view "$isolated_run_id" --json status,conclusion,event,name)"
+          jq -e '
+            .status == "completed" and
+            .conclusion == "success" and
+            .event == "workflow_dispatch" and
+            .name == "Rusty isolated validation and deploy"
+          ' <<< "$isolated_run" >/dev/null
+
+          mkdir -p artifacts/isolated-validation
+          gh run download "$isolated_run_id" --name "$artifact_name" --dir artifacts/isolated-validation
+          proof="artifacts/isolated-validation/isolated-validation-proof.json"
+          jq -e --arg sha "$RELEASE_SHA" '
+            .candidateSourceCommit == $sha and
+            .realAiVerification == true and
+            .diagnosticTokenRevoked == true and
+            .outboundNetworkBlocked == true and
+            .publicWrites == 0 and
+            .scheduledHandlerPassed == true and
+            .d1ReplayPassed == true and
+            (.isolatedWorkerVersionId | length > 0)
+          ' "$proof" >/dev/null
+          echo "Verified successful source CI and exact-SHA isolated challenge/safety proof (run $isolated_run_id)."
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
