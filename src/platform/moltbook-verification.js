@@ -1218,8 +1218,10 @@ export function classifyVerificationDecision({
   now = Date.now(),
   submissionState = 'not-submitted'
 } = {}) {
+  const state = String(submissionState).toLowerCase();
   const uncertainSubmission = ['accepted', 'timeout', 'unknown', 'uncertain', 'response-unreadable']
-    .includes(String(submissionState).toLowerCase());
+    .includes(state);
+  const previouslySubmitted = !['', 'not-submitted', 'not-sent'].includes(state);
   const hasRecoverableEvidence = Boolean(solution &&
     Number.isFinite(solution.a) && Number.isFinite(solution.b) &&
     ['+', '-', '*', '/'].includes(solution.op) &&
@@ -1232,6 +1234,14 @@ export function classifyVerificationDecision({
       submitAllowed: false,
       reconciliationRequired: true,
       reason: 'uncertain-submission-must-be-reconciled-before-any-new-attempt'
+    };
+  }
+  if (previouslySubmitted && !uncertainSubmission) {
+    return {
+      decision: state === 'rejected' ? 'fresh-challenge-required' : 'must-remain-held',
+      submitAllowed: false,
+      reconciliationRequired: false,
+      reason: state === 'rejected' ? 'definite-rejection-requires-a-fresh-challenge' : 'prior-submission-state-is-not-retryable'
     };
   }
   if (!hasRecoverableEvidence) {
