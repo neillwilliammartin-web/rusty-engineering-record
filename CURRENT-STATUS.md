@@ -1,6 +1,6 @@
 # Rusty Current Engineering Status
 
-> **Authoritative snapshot — 2026-12-12 03:00 UTC.** This section supersedes older status statements below. Historical notes remain for audit; use [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) for the current procedure.
+> **Authoritative snapshot — 2026-12-12 03:03 UTC.** This section supersedes older status statements below. Historical notes remain for audit; use [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) for the current procedure.
 
 ## Production — verified unchanged
 
@@ -29,9 +29,9 @@
 
 ## Current candidate — not production
 
-- PR [#35](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/35), branch `rusty-reliability-current-release-20261211`. The code/workflow head `51f3692b413e61dc128c1ee0e5b3c9bbe049f3ca` is the latest fully tested runtime/workflow revision; subsequent commits are documentation-only. Read the live branch ref before any release operation.
-- Push CI run [48922156259](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48922156259) and PR integration run [48922160836](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48922160836) both succeeded on that code/workflow SHA: **865 passed, 0 failed**. Workflow YAML/policy, challenge-first ordering, recovered-source attestation, main/candidate workflow equality, production and isolated dry-runs, reproducible build/archive, live-v98 drift check and exact prebuilt dry-run all passed.
-- Exact candidate push artifact ID `16594042608`, name `rusty-production-candidate-51f3692b413e61dc128c1ee0e5b3c9bbe049f3ca`, digest `sha256:8f2ea656d767e41f91b7be4b6ff67c84d4019e043c16a5e9de9cf1f6d356771b`. It is candidate-branch evidence, not the production release artifact. After merge, the release-branch push run must build and upload the exact release SHA.
+- PR [#35](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/35), branch `rusty-reliability-current-release-20261211`. The code/workflow head `f3442ca725e1a5a9dc314b19798a8f82f084ea23` is the latest fully tested runtime/workflow revision; subsequent commits are documentation-only. Read the live branch ref before any release operation.
+- Push CI run [48922644046](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48922156259) and PR integration run [48922648456](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48922160836) both succeeded on that code/workflow SHA: **865 passed, 0 failed**. Workflow YAML/policy, challenge-first ordering, recovered-source attestation, main/candidate workflow equality, production and isolated dry-runs, reproducible build/archive, live-v98 drift check and exact prebuilt dry-run all passed.
+- Exact candidate push artifact ID `16593467737`, name `rusty-production-candidate-f3442ca725e1a5a9dc314b19798a8f82f084ea23`, digest `sha256:0077e5832960fc95ad33101ff4d47a51c6bdff98776d8702ba83c410913ba94b`. It is candidate-branch evidence, not the production release artifact. After merge, the release-branch push run must build and upload the exact release SHA.
 - The PR is mergeable but has **no submitted reviews**. Runtime changes remain candidate-only: held replies cannot starve Profile A/B research; retries are bounded and idempotent; inbox pagination/continuation is safe; profile execution is recorded; draft output-limit repair is bounded; verification solving is autonomous and records learning. None of these changes are live behaviour yet.
 
 ## Release decision — HOLD
