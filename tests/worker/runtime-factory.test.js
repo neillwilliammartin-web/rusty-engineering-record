@@ -165,6 +165,38 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.equal(usage.measured, 37);
 });
 
+test('live community route uses 192 tokens initially and its reserved 512-token repair only once', async () => {
+  const inputs = [];
+  let attempt = 0;
+  const ai = {
+    async run(_model, input) {
+      inputs.push(input);
+      return attempt++ === 0
+        ? { response: 'That is a fair', finish_reason: 'length', usage: { neurons: 8 } }
+        : { response: 'Fair point, mate; test the claim before calling it settled.', finish_reason: 'stop', usage: { neurons: 12 } };
+    }
+  };
+  const runtime = createRustyWorkerRuntime(env({ AI: ai }), {
+    fetchImpl: async () => { throw new Error('no network expected'); },
+    clock: { now: () => '2026-12-12T09:00:00.000Z' }
+  });
+  const result = await runtime.ports.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'A real community discussion',
+    context: 'A specific claim needs a direct, useful response.'
+  });
+
+  assert.equal(result.accepted, true);
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
+  assert.equal(inputs.length, 2);
+  assert.equal(inputs[0].max_tokens, 192);
+  assert.equal(inputs[1].max_tokens, 512);
+  assert.equal(inputs[1].temperature, 0.2);
+  assert.match(inputs[1].messages[0].content, /do not reconsider whether to skip or return \\[SKIP\\]/u);
+  assert.match(inputs[1].messages[1].content, /A specific claim needs a direct, useful response/u);
+});
+
 test('full runtime factory parses GPT-OSS Responses API output and settles the real D1 repository', async () => {
   const clock = { now: () => '2026-12-08T02:00:00.000Z' };
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
