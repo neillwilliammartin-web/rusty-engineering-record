@@ -124,6 +124,7 @@ jobs:
           # Replace both maps with the same canonical bytes before archive comparison.
           cp "$RUNNER_TEMP/rusty-map-first.normalized.json" "$bundle_dir/index.js.map"
           cp "$RUNNER_TEMP/rusty-map-second.normalized.json" "$rebuild_dir/index.js.map"
+          chmod 0644 "$bundle_dir/index.js" "$bundle_dir/index.js.map" "$rebuild_dir/index.js" "$rebuild_dir/index.js.map"
 
           : > "$bundle_dir/SHA256SUMS"
           for name in index.js index.js.map; do
