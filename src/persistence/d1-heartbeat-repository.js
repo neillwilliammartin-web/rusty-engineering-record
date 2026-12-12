@@ -978,17 +978,18 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async getAiQuotaLock(dayUtc) {
       const day = text(dayUtc, 'dayUtc');
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/u.test(day)) throw new TypeError('dayUtc must be a UTC calendar date');
+      if (!/^\d{4}-\d{2}-\d{2}$/u.test(day)) throw new TypeError('dayUtc must be a UTC calendar date');
       return clone(await get('ai_quota_lock', day));
     },
     async saveAiQuotaLock(lock) {
       if (!lock || typeof lock !== 'object') throw new TypeError('AI quota lock is required');
       const dayUtc = text(lock.dayUtc, 'lock.dayUtc');
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/u.test(dayUtc)) throw new TypeError('lock.dayUtc must be a UTC calendar date');
+      if (!/^\d{4}-\d{2}-\d{2}$/u.test(dayUtc)) throw new TypeError('lock.dayUtc must be a UTC calendar date');
       const lockedAt = iso(lock.lockedAt, 'lock.lockedAt');
       const resetAt = iso(lock.resetAt, 'lock.resetAt');
       const dayStart = new Date(dayUtc + 'T00:00:00.000Z');
-      if (!Number.isFinite(dayStart.getTime()) ||
+      if (!Number.isFinite(dayStart.getTime()) || dayStart.toISOString().slice(0, 10) !== dayUtc ||
+          lockedAt.slice(0, 10) !== dayUtc ||
           new Date(Date.UTC(dayStart.getUTCFullYear(), dayStart.getUTCMonth(), dayStart.getUTCDate() + 1)).toISOString() !== resetAt) {
         throw new TypeError('AI quota lock must reset at the next UTC midnight');
       }
