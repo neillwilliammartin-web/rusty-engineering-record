@@ -603,14 +603,6 @@ test('explicit force totals pass when the same direction is stated', async () =>
         aE: 'thirty two newtons', bE: 'fourteen newtons', opE: 'total', qE: 'What is total force?' },
       expected: 'verified'
     }
-    {
-      name: 'live replay with repeated-letter centimetre-per-second evidence',
-      challenge: 'A] lOoObSsTtEeRr S^wImS[ aT/ tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD, aCcElErAtEs- bY^ sEvEn {cMmEeTtEeRrS}/pEr SeCoNd, wHaT<s> iS- tHe^ nEw- vElAwCiTy?',
-      solution: { operandA: 23, operandB: 7, operator: '+', confidence: 0.98,
-        aE: 'tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD',
-        bE: 'sEvEn {cMmEeTtEeRrS}/pEr SeCoNd', opE: 'aCcElErAtEs- bY^', qE: 'tHe^ nEw- vElAwCiTy?' },
-      answer: '30.00'
-    },
   ];
   for (const item of cases) {
     let submissions = 0;
@@ -1447,4 +1439,34 @@ test('bounded nested-value recovery rejects wrappers that exceed traversal limit
     assert.equal(result.verificationAttempts.every(attempt => attempt.operandA === null), true);
     assert.equal(submissions, 0);
   }
+});
+
+
+test('replays the exact quarantined repeated-letter centimetre-per-second challenge offline', async () => {
+  const challenge = 'A] lOoObSsTtEeRr S^wImS[ aT/ tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD, aCcElErAtEs- bY^ sEvEn {cMmEeTtEeRrS}/pEr SeCoNd, wHaT<s> iS- tHe^ nEw- vElAwCiTy?';
+  const solution = {
+    operandA: 23, operandB: 7, operator: '+', confidence: 0.98,
+    aE: 'tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD',
+    bE: 'sEvEn {cMmEeTtEeRrS}/pEr SeCoNd',
+    opE: 'aCcElErAtEs- bY^',
+    qE: 'tHe^ nEw- vElAwCiTy?'
+  };
+  let submissions = 0;
+  let submittedAnswer = null;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-test-key',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async () => ({ ...solution }),
+    fetchImpl: async (_url, init) => {
+      submissions += 1;
+      submittedAnswer = JSON.parse(init.body).answer;
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    ...c, challenge_text: challenge
+  } } });
+  assert.equal(out.status, 'verified', JSON.stringify(out));
+  assert.equal(submissions, 1);
+  assert.equal(submittedAnswer, '30.00');
 });
