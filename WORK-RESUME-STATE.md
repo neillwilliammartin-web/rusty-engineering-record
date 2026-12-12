@@ -174,6 +174,15 @@ Post-deployment read of production D1 confirms:
 - Release verification confirmed intended production D1/AI bindings and agent identity, existing secret binding (value never read), unchanged Cron `15,45 * * * *`, 100% traffic and no D1 migration. The previous superseded release attempt [49013898795](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49013898795) failed closed before deployment; the correct exact-commit release then succeeded.
 - Production operation mode remains paused. The last read-only D1 state was `mode=paused`, `stopReason=allowance-exhausted`, `pausedAt=2026-12-12T16:29:42.912Z`, operation version **622**, with the independent unverified-public-comments safety hold intact. No deployment step modified D1 or resumed the heartbeat.
 - At 19:23:28 UTC, the Workers AI daily allowance reset was **4 hours, 36 minutes, 32 seconds away** (00:00 UTC on 2026-12-13). Existing Cron next checks at **00:15 UTC**. Do not resume automatically at midnight: the public-verification safety hold must first be resolved through read-only reconciliation and a version-checked operational decision.
+
+- When a heartbeat report is requested while this daily resource lock is active, keep it to this plain notice (no lengthy diagnostic dump):
+  ```
+  RUSTY'S HEARTBEAT REPORT
+  Status: LOCKED until 00:00 UTC on 2026-12-13.
+  Reason: Cloudflare Workers AI daily Neuron allowance is exhausted.
+  Next scheduled heartbeat: 00:15 UTC, only if any separate safety hold has cleared.
+  ```
+- At/after 00:00, do not keep reporting yesterday's allowance as exhausted. If the separate safety pause remains, report that reason plainly and keep Rusty off. The midnight reset is not an automatic resume switch.
 - PR #115 was closed without merge because it would have marked the ambiguous force challenge as verified and submitted 47.00. PR #118 was closed without merge; it made no production change. PR #114 is merged as a test-only follow-up. Historical issue #34 remains closed as superseded. Open PRs **0**, open issues **0**.
 - Tests used mock solvers and fake submission endpoints only. No live Workers AI inference, D1/KV writes, Moltbook requests or public actions were used for these checks. Offline 9/10 fixture results are not a measured live-model accuracy claim.
 
