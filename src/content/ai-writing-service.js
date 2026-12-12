@@ -305,7 +305,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       ? Math.min(maxOutputTokens, Math.max(1, Math.floor(requestedOutputTokens)))
       : maxOutputTokens;
     const baseCommentOutputLimit = 192;
-    const repairedCommentOutputLimit = 320;
+    const repairedCommentOutputLimit = 512;
     const outputTokenLimit = kind === 'comment'
       ? Math.min(repairAttempt > 0 ? repairedCommentOutputLimit : baseCommentOutputLimit, requestedLimit)
       : requestedLimit;
@@ -368,13 +368,20 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : ''
     };
     const brief = compactWritingBrief(sanitizeWritingBriefValue(rawBrief), kind, { compactNotificationPrompt, compactDiscussionPrompt });
-   const retryCommentOnce = async (diagnostics, failureReason, repairOutputTokens = outputTokenLimit) => {
+   const retryCommentOnce = async (diagnostics, failureReason, repairOutputTokens = Math.min(maxOutputTokens, repairedCommentOutputLimit)) => {
       if (kind !== 'comment' || repairAttempt >= 1 || diagnostics?.reasons?.includes('possible-secret-or-credential')) return null;
       const reasons = Array.isArray(diagnostics?.reasons) ? diagnostics.reasons.slice(0, 8) : [];
+      const communityRepair = purpose === 'community-comment';
+      const repairPurpose = communityRepair ? 'community-comment-repair' : purpose;
+      // Community repairs have their own tightly capped daily lane. Other
+      // comment types never borrow that allocation or enlarge their own cap.
+      const boundedRepairTokens = communityRepair
+        ? Math.min(maxOutputTokens, repairedCommentOutputLimit)
+        : Math.min(requestedLimit, repairedCommentOutputLimit);
       const repairInstruction = 'Fix: ' + (reasons.join(', ') || failureReason) + '. Repair once: one complete 8–18-word sentence; no preamble or second sentence; finish with punctuation.';
-      const repaired = await draft({ kind, purpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
+      const repaired = await draft({ kind, purpose: repairPurpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
         writingBrief: { ...brief, instruction: repairInstruction },
-        maxOutputTokens: repairOutputTokens, maxInputChars: inputLimit, compactPrompt,
+        maxOutputTokens: Math.min(repairOutputTokens, boundedRepairTokens), maxInputChars: inputLimit, compactPrompt,
         repairAttempt: repairAttempt + 1 });
       return { ...repaired, repairAttempts: repairAttempt + 1, firstAttemptFailure: failureReason, firstAttemptDiagnostics: { reasons } };
     };
@@ -428,6 +435,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const neuronBuckets = {
       'scheduled-post': 'aiScheduledPosts',
       'community-comment': 'aiCommunityComments',
+      'community-comment-repair': 'aiCommunityCommentRepairs',
       'conversation-follow-up': 'aiConversationReturns',
       'initial-discussion-comment': 'aiInitialDiscussionComments',
       'notification-reply': 'aiNotificationReplies',
