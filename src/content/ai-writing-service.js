@@ -305,7 +305,7 @@ export function estimateWritingReservation({ model = DEFAULT_WRITING_MODEL, maxI
 
 export function createAccountedAiWritingService({ ai, repository, clock,
   model = DEFAULT_WRITING_MODEL, maxInputChars = DEFAULT_WRITING_MAX_INPUT_CHARS,
-  maxOutputTokens = DEFAULT_WRITING_MAX_OUTPUT_TOKENS } = {}) {
+  maxOutputTokens = DEFAULT_WRITING_MAX_OUTPUT_TOKENS, enforceEditorialScore = false } = {}) {
   if (!ai || typeof ai.run !== 'function') throw new TypeError('Workers AI binding is required');
   if (!repository || typeof repository.reserveUsage !== 'function' || typeof repository.settleUsage !== 'function') {
     throw new TypeError('durable Neuron reservation and settlement are required');
