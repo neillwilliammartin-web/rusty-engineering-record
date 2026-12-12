@@ -134,7 +134,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   const communityBudget = laneUsage.aiCommunityComments;
   const notificationBudget = laneUsage.aiNotificationReplies;
   assert.equal(communityBudget.dailyLimit, 1_200);
-  assert.equal(notificationBudget.dailyLimit, 3_575);
+  assert.equal(notificationBudget.dailyLimit, 2_781);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 1_700);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 1_620);
   assert.equal(communityBudget.used, 620);
@@ -186,9 +186,9 @@ test('community work cannot consume the protected notification reserve and each 
   assert.equal(communityBudget.dailyLimit, 1_200);
   assert.ok(communityBudget.used > 0);
   assert.ok(communityBudget.remaining < communityBudget.dailyLimit);
-  assert.equal(notificationBudget.dailyLimit, 3_575);
+  assert.equal(notificationBudget.dailyLimit, 2_781);
   assert.equal(notificationBudget.used, 0);
-  assert.equal(notificationBudget.remaining, 3_575);
+  assert.equal(notificationBudget.remaining, 2_781);
 
   const notification = await runtime.writing.draftComment({
     purpose: 'notification-reply', subject: 'A direct notification reply',
