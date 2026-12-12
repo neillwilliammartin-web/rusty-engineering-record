@@ -12,6 +12,8 @@ test('isolated network proof endpoint exercises profile, notification and resear
   };
   const url = 'https://isolated.test/network-self-test';
   const headers = { 'x-rusty-isolated-test-token': 'test-only-token' };
+  const unauthorised = await isolatedWorker.fetch(new Request(url), env);
+  assert.equal(unauthorised.status, 404);
   const methodRejected = await isolatedWorker.fetch(new Request(url, { method: 'POST', headers }), env);
   assert.equal(methodRejected.status, 405);
   const response = await isolatedWorker.fetch(new Request(url, { headers }), env);
@@ -72,6 +74,8 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
   };
   const url = 'https://isolated.test/run-scheduled-now';
   const headers = { 'x-rusty-isolated-test-token': 'test-only-token' };
+  const unauthorised = await isolatedWorker.fetch(new Request(url, { method: 'POST' }), env);
+  assert.equal(unauthorised.status, 404);
   const getRejected = await isolatedWorker.fetch(new Request(url, { headers }), env);
   assert.equal(getRejected.status, 405);
   const response = await isolatedWorker.fetch(new Request(url, { method: 'POST', headers }), env);
