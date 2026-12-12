@@ -446,23 +446,31 @@ test('replays the exact quarantined scalar-force challenge without owner interve
   assert.equal(submittedAnswer, '45.00');
 });
 
-test('quarantines the noisy lobster force puzzle when its model parse invents conflicting operations', async () => {
-  const challenge = 'A] lOoObSsT Errr FiFfFtY NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?';
+test('corrects a wrong model operation from the unique grounded gain cue without owner intervention', async () => {
+  const challenge = 'A] lOoBsT Errr FiFfFtY NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?';
   const wrong = {
     operandA: 50, operandB: 25, operator: '-', confidence: 0.99,
     aE: 'FiFfFtY NooToNs', bE: 'TwEnTtY FiV e',
     opE: 'Lo.bSsT Errr ... gAiNs', qE: 'WhAt Is ThE ToTaL FoRcE?'
   };
   let submissions = 0;
+  let submittedAnswer = null;
   const handler = createMoltbookVerificationHandler({
     apiKey: 'k',
     clock: () => Date.parse('2026-12-08T01:59:00Z'),
     solveChallenge: async () => ({ ...wrong }),
-    fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+    fetchImpl: async (_url, init) => {
+      submissions += 1;
+      submittedAnswer = JSON.parse(init.body).answer;
+      return response({ success: true });
+    }
   });
   const out = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
-  assert.equal(out.status, 'quarantined');
-  assert.equal(submissions, 0, 'Rusty must never submit an answer that fails its own checks');
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.equal(submissions, 1);
+  assert.equal(submittedAnswer, '75.00');
+  assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+  assert.ok(out.verificationAttempts.every(attempt => attempt.evidenceDerivedFromSource));
 });
 
 test('verification AI output has enough room for complete JSON and requests numeric JSON operands', async () => {
@@ -479,7 +487,7 @@ test('verification AI output has enough room for complete JSON and requests nume
  assert.equal(result.operator, s.operator);
  assert.equal(result.confidence, s.confidence);
  assert.ok(result._rawResponse.includes('operandA'));
-  assert.equal(captured.input.max_tokens, 192);
+  assert.equal(captured.input.max_tokens, 320);
   assert.match(captured.input.messages[0].content, /operandA and operandB are JSON numbers, never quoted strings/u);
 });
 
@@ -607,4 +615,53 @@ test('recovers clear obfuscated Moltbook force and speed challenge patterns from
     assert.equal(submissions, 1, item.name);
     assert.equal(submittedAnswer, item.answer, item.name);
   }
+});
+
+test('Rusty gets one bounded correction pass using its own failed local-check lesson', async () => {
+  const solverPasses = [];
+  let saved = null;
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    saveAttempt: async record => { saved = record; return true; },
+    solveChallenge: async (_challenge, context) => {
+      solverPasses.push(context);
+      return context.pass === 1 ? { ...s, operandA: 21 } : { ...s };
+    },
+    fetchImpl: async () => {
+      submissions += 1;
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: c } });
+  assert.equal(out.status, 'verified');
+  assert.deepEqual(solverPasses.map(item => item.pass), [1, 2, 3]);
+  assert.equal(solverPasses[2].repairAttempt, 1);
+  assert.ok(solverPasses[2].previousFailures[0].solverAttempts[0].localCheckFailures.includes('numeric-operand-evidence-mismatch'));
+  assert.equal(out.verificationAttemptCount, 3);
+  assert.equal(saved.solverAttempts.length, 3);
+  assert.equal(submissions, 1);
+});
+
+test('Rusty never exceeds one correction pass per independent parse', async () => {
+  const solverPasses = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async (_challenge, context) => {
+      solverPasses.push(context.pass);
+      return { ...s, operandA: 21 };
+    },
+    fetchImpl: async () => {
+      submissions += 1;
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: c } });
+  assert.equal(out.status, 'quarantined');
+  assert.deepEqual(solverPasses, [1, 2, 3, 4]);
+  assert.equal(out.verificationAttemptCount, 4);
+  assert.equal(submissions, 0);
 });
