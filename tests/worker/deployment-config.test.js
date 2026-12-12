@@ -77,25 +77,20 @@ test('live V1 release uses the deployed twice-hourly schedule and ends observati
 
 const isolatedConfig = JSON.parse(readFileSync(new URL('../../wrangler.isolated-test.jsonc', import.meta.url), 'utf8'));
 
-test('isolated Worker config keeps all state isolated and public actions disabled', () => {
-  assert.equal(isolatedConfig.name, 'rusty-isolated-test-worker-20261209');
+test('offline test harness config has no Cloudflare AI, database, storage or public Worker bindings', () => {
+  assert.equal(isolatedConfig.name, 'rusty-offline-test-harness');
   assert.equal(isolatedConfig.main, 'src/worker/isolated-test-entry.js');
-  assert.equal(isolatedConfig.triggers, undefined, 'isolated tests are invoked on demand and must never leave a recurring AI-consuming Cron');
-  assert.equal(isolatedConfig.d1_databases[0].database_id, 'beef045c-1d5a-416d-b76b-0468a1065167');
-  assert.equal(isolatedConfig.kv_namespaces[0].binding, 'TEST_KV');
-  assert.equal(isolatedConfig.kv_namespaces[0].id, 'f5d978ef948d4d09a92e8ef26c6a4c34');
-  assert.equal(isolatedConfig.ai.binding, 'AI', 'the isolated Worker must use the real Workers AI binding for draft smoke tests');
+  assert.equal(isolatedConfig.triggers, undefined);
+  assert.equal(isolatedConfig.ai, undefined, 'offline tests must never bind real Workers AI');
+  assert.equal(isolatedConfig.d1_databases, undefined, 'offline tests must never bind Cloudflare D1');
+  assert.equal(isolatedConfig.kv_namespaces, undefined, 'offline tests must never bind Cloudflare KV');
+  assert.equal(isolatedConfig.r2_buckets, undefined);
+  assert.equal(isolatedConfig.durable_objects, undefined);
+  assert.equal(isolatedConfig.workers_dev, false, 'the offline harness must not expose a public Worker URL');
+  assert.equal(isolatedConfig.preview_urls, false);
   assert.equal(isolatedConfig.vars.RUSTY_PUBLIC_ACTIONS_ENABLED, 'false');
   assert.equal(isolatedConfig.vars.RUSTY_ISOLATED_NO_NETWORK, 'true');
   assert.equal(isolatedConfig.vars.MOLTBOOK_API_KEY, undefined);
-  assert.deepEqual(isolatedConfig.observability, {
-    enabled: true,
-    head_sampling_rate: 1,
-    redact_query_string: true,
-    logs: { enabled: true, head_sampling_rate: 1, invocation_logs: true, persist: true },
-    traces: { enabled: true, head_sampling_rate: 1, persist: true },
-    issues: { enabled: true }
-  });
 });
 
 

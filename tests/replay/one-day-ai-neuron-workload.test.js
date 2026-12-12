@@ -64,8 +64,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
     }));
   }
 
-  // Thirty ordinary community comments, including conversation returns and
-  // newly joined discussions. All use the same accounted comment writer.
+  // Twenty ordinary community comments plus three separate conversation returns.
   for (let index = 0; index < 20; index += 1) {
     accepted.push(await runtime.writing.draftComment({
       purpose: 'community-comment', maxOutputTokens: 120,
@@ -98,7 +97,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
     }));
   }
 
-  // Two verification challenges, each parsed independently twice.
+  // Twenty daily challenge slots, each parsed independently twice.
   const challengeAi = createAccountedAiRunner({
     ai, repository: runtime.repository, clock: { now: () => NOW },
     purpose: 'verification', maxInputChars: 2_500, maxOutputTokens: 512
