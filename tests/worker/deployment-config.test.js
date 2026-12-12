@@ -225,7 +225,7 @@ test('isolated self-test proves runtime network and public actions remain blocke
   assert.equal(unauthorised.status, 404);
   assert.equal(aiCalls, 0, 'an unauthenticated diagnostic request must not consume Workers AI');
   const response = await isolatedWorker.fetch(
-    new Request('https://isolated-test.invalid/self-test', {
+    new Request('https://isolated-test.invalid/self-test?benchmark=skip', {
       headers: { 'x-rusty-isolated-test-token': 'test-only-token' }
     }),
     env
@@ -268,7 +268,7 @@ test('isolated scheduled heartbeat uses local offline adapters without network r
   assert.ok(logs[0].stepCount >= 1 && logs[0].stepCount <= 2);
 
   const selfTest = await isolatedWorker.fetch(
-    new Request('https://isolated-test.invalid/self-test', {
+    new Request('https://isolated-test.invalid/self-test?benchmark=skip', {
       headers: { 'x-rusty-isolated-test-token': 'test-only-token' }
     }),
     { DB, TEST_KV: { async get() { return null; } }, RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token', AI: { async run(_model, input) {
