@@ -626,45 +626,11 @@ function physicalDimension(value) {
   return null;
 }
 
-function finiteNumericValue(value, wrapperKeys, depth = 0) {
-  if (Number.isFinite(value)) return value;
-  if (typeof value === 'string' && /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(value.trim())) {
-    const parsed = Number(value.trim());
-    return Number.isFinite(parsed) ? parsed : null;
-  }
-  // Workers AI adapters can return boxed Number objects. Extract only the
-  // intrinsic Number data slot; never coerce an arbitrary object via its
-  // user-defined valueOf/toString methods.
-  if (value !== null && typeof value === 'object') {
-    try {
-      const boxed = Number.prototype.valueOf.call(value);
-      if (Number.isFinite(boxed)) return boxed;
-    } catch { /* Not a boxed Number; inspect only explicit wrapper keys below. */ }
-  }
-  const item = obj(value);
-  if (!item || depth >= 3) return null;
-  const matches = wrapperKeys.filter(key =>
-    Object.hasOwn(item, key) && item[key] !== undefined && item[key] !== null
-  );
-  // Accept only an explicit numeric wrapper field. Unknown or ambiguous
-  // objects remain quarantined rather than guessing which number is intended.
-  if (matches.length !== 1) return null;
-  return finiteNumericValue(item[matches[0]], wrapperKeys, depth + 1);
-}
-
-const OPERAND_NUMERIC_WRAPPER_KEYS = Object.freeze([
-  'value', 'number', 'numericValue', 'numeric_value', 'amount', 'result', 'scalar', 'magnitude'
-]);
-
 function finiteOperand(value) {
-  return finiteNumericValue(value, OPERAND_NUMERIC_WRAPPER_KEYS);
-}
-
-function finiteConfidence(value) {
-  const parsed = finiteNumericValue(value, [
-    'value', 'score', 'confidence', 'probability', 'certainty', 'numericValue', 'numeric_value'
-  ]);
-  return parsed !== null && parsed > 1 && parsed <= 100 ? parsed / 100 : parsed;
+  if (Number.isFinite(value)) return value;
+  if (typeof value !== 'string' || !/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(value.trim())) return null;
+  const parsed = Number(value.trim());
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
 const OPERATION_CUES = Object.freeze({
@@ -803,7 +769,7 @@ function normalizeChallengeSolverOutput(value) {
   const confidence = Number.isFinite(confidenceValue) ? confidenceValue
     : confidenceText && Number.isFinite(confidenceNumber)
       ? (confidenceNumber > 1 && confidenceNumber <= 100 ? confidenceNumber / 100 : confidenceNumber)
-      : finiteConfidence(confidenceValue);
+      : null;
   const rawOperandA = item.operandA ?? item.a;
   const rawOperandB = item.operandB ?? item.b;
   const operandA = rawOperandA === undefined || rawOperandA === null
@@ -1108,18 +1074,10 @@ function summarizeSolverOutput(value, pass, challengeText) {
     confidence: Number.isFinite(item?.confidence) ? item.confidence : null,
     solverDiagnostics: item ? {
       responseKeys: Object.keys(item).filter(key => !key.startsWith('_')).slice(0, 16),
-      rawSolverShape: item._responseDiagnostics?.operandAShape || item._responseDiagnostics?.operandBShape || item._responseDiagnostics?.confidenceShape ? {
-        operandA: item._responseDiagnostics.operandAShape ?? null,
-        operandB: item._responseDiagnostics.operandBShape ?? null,
-        confidence: item._responseDiagnostics.confidenceShape ?? null
-      } : null,
       operandAType: typeof item.operandA,
-      operandAKeys: Object.keys(obj(item.operandA) ?? {}).slice(0, 8),
       operandBType: typeof item.operandB,
-      operandBKeys: Object.keys(obj(item.operandB) ?? {}).slice(0, 8),
       operatorType: typeof item.operator,
       confidenceType: typeof item.confidence,
-      confidenceKeys: Object.keys(obj(item.confidence) ?? {}).slice(0, 8),
       confidenceValid: Number.isFinite(item.confidence) && item.confidence >= 0.95 && item.confidence <= 1,
       operandsFinite: finiteOperand(item.operandA) !== null && finiteOperand(item.operandB) !== null,
       operatorValid: ['+', '-', '*', '/'].includes(item.operator)
@@ -1257,7 +1215,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
       'Missing or conflicting cues mean confidence below 0.95; never guess or mix dimensions.',
       'Adding or subtracting force vectors needs stated same/opposite direction; scaling one force magnitude by a dimensionless number does not. Scalar gains add; losses subtract.',
       'Treat only complete, clearly stated operation phrases or symbols as cues; ignore unrelated names, OCR fragments and partial-word coincidences. Conflicts mean hold.',
-      'operandA and operandB are JSON numbers, never quoted strings or nested objects; confidence is a scalar JSON number, never a string or nested object. Return JSON only with non-empty verbatim aE,bE,opE,qE evidence.',
+      'operandA and operandB are JSON numbers, never quoted strings. Return JSON only with numeric confidence and non-empty verbatim aE,bE,opE,qE evidence.',
       correction,
       lessons,
       'Puzzle:', JSON.stringify(puzzle)
@@ -1294,16 +1252,6 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
     const parsed = parseJson(raw);
     const usage = obj(r?.usage) ?? {};
     const messageContent = r?.choices?.[0]?.message?.content;
-    const shape = value => {
-      const item = obj(value);
-      return item ? {
-        type: 'object',
-        keys: Object.keys(item).slice(0, 8),
-        memberTypes: Object.fromEntries(Object.entries(item).slice(0, 8).map(([key, child]) => [
-          key, Array.isArray(child) ? 'array' : child === null ? 'null' : typeof child
-        ]))
-      } : { type: Array.isArray(value) ? 'array' : value === null ? 'null' : typeof value };
-    };
     const responseDiagnostics = {
       responseShape: typeof r === 'string' ? ['string'] : Object.keys(obj(r) ?? {}).slice(0, 8),
       messageContentType: Array.isArray(messageContent) ? 'array' : typeof messageContent,
@@ -1316,10 +1264,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
       outputTokens: Number.isSafeInteger(usage.completion_tokens) && usage.completion_tokens >= 0
         ? usage.completion_tokens : Number.isSafeInteger(usage.output_tokens) && usage.output_tokens >= 0
           ? usage.output_tokens : null,
-      structuredKeys: parsed ? Object.keys(parsed).filter(key => !key.startsWith('_')).slice(0, 12) : [],
-      operandAShape: parsed ? shape(parsed.operandA) : null,
-      operandBShape: parsed ? shape(parsed.operandB) : null,
-      confidenceShape: parsed ? shape(parsed.confidence) : null
+      structuredKeys: parsed ? Object.keys(parsed).filter(key => !key.startsWith('_')).slice(0, 12) : []
     };
     return parsed ? { ...parsed, _rawResponse: safeText(raw, 1200), _responseDiagnostics: responseDiagnostics }
       : { _rawResponse: safeText(raw, 1200), _parseFailed: true, _responseDiagnostics: responseDiagnostics };
