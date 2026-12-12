@@ -175,6 +175,45 @@ test('runtime uses persistent jobs, public intents, usage reservations and heart
   assert.equal((await runtime.repository.getPublicOutcome('comment-job'))?.resolution?.state, 'visible');
 });
 
+test('D1 requeues uncertain standard public actions for delayed readback without resubmission', async () => {
+  const clock = createFakeClock('2026-12-12T12:00:00.000Z');
+  const platform = createFakePlatform();
+  const runtime = createD1HeartbeatRuntime({
+    db: createD1(), limits: limits(), clock, platform
+  });
+  const job = createJob({
+    id: 'delayed-readback-comment',
+    idempotencyKey: 'delayed-readback-comment-key',
+    priority: 1,
+    reason: 'test delayed public verification',
+    kind: 'ordinary-comment',
+    sourceId: 'thread-delayed-readback',
+    payload: { text: 'A comment awaiting public verification.' },
+    createdAt: clock.now(),
+    scheduledAt: clock.now()
+  });
+  await runtime.repository.saveJob(job);
+
+  const first = await runtime.run({ runId: 'delayed-readback-first', leaseMs: 60000 });
+  assert.equal(first.status, 'processed');
+  assert.equal(first.resolution.state, 'uncertain');
+  assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
+  assert.equal((await runtime.repository.getJob(job.id)).nextAttemptAt, '2026-12-12T12:30:00.000Z');
+  assert.equal(platform.writes.length, 1);
+
+  clock.advanceBy(30 * 60_000);
+  platform.readbacks.push(job.id);
+  const second = await createD1HeartbeatRuntime({
+    db: runtime.db ?? undefined, limits: limits(), clock, platform
+  }).run({ runId: 'delayed-readback-second', leaseMs: 60000 });
+
+  assert.equal(second.readbackOnlyRecovery, true);
+  assert.equal(second.resolution.state, 'visible');
+  assert.equal((await runtime.repository.getJob(job.id)).state, 'completed');
+  assert.equal((await runtime.repository.getPublicOutcome(job.id)).resolution.state, 'visible');
+  assert.equal(platform.writes.length, 1);
+});
+
 test('two runtime instances sharing D1 cannot execute the same heartbeat simultaneously', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-07T12:00:00.000Z');
