@@ -200,7 +200,8 @@ export function createRustyWorkerRuntime(env, {
       if (typeof recordKey !== 'string' || !recordKey) return false;
       await runtime.researchRepository.saveResearchRecord({
         ...record,
-        id: 'verification-learning:' + recordKey + ':' + record.recordedAt.replace(/[^0-9A-Za-z]/gu, '-'),
+        id: 'verification-learning:' + recordKey + ':' +
+          String(record.learningEventId ?? record.recordedAt).replace(/[^0-9A-Za-z]/gu, '-'),
         kind: 'verification-challenge-learning',
         lane: 'owner_other',
         subjectId: record.contentId ?? record.actionId,
