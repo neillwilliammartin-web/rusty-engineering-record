@@ -228,6 +228,8 @@ test('writer skips empty and non-contributing responses', async () => {
   const result = await writer.draft({ kind: 'comment', subject: 'A thread' });
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'no-worthy-contribution');
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 1,
+    'an original [SKIP] is a deliberate decision, not a reason to spend a repair call');
   assert.equal(repo.calls[1][2], 4);
 });
 
@@ -588,6 +590,8 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'comment-incomplete-or-unpunctuated');
+  assert.match(inputs[1].messages[0].content, /do not reconsider whether to skip and never return \\[SKIP\\]/u);
+  assert.match(inputs[1].messages[0].content, /single repair/u);
   assert.match(result.text, /proper go/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
@@ -624,8 +628,9 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_tokens, 192);
-  assert.equal(inputs[1].max_tokens, 320);
-  assert.match(inputs[1].messages[0].content, /Repair Rusty’s Moltbook comment/u);
+  assert.equal(inputs[1].max_tokens, 512,
+    'community-comment repair must use its own reserved 512-token ceiling');
+  assert.match(inputs[1].messages[0].content, /Repair selected Rusty comment/u);
   assert.ok(
     inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 689,
     'the repaired prompt must fit the bounded community-repair reservation'
@@ -634,7 +639,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(reservations.length, 2);
   assert.equal(reservations[1][1], 'aiCommunityCommentRepairs');
   assert.ok(reservations[1][2] <= estimateWritingReservation({
-    maxInputChars: 689, maxOutputTokens: 320
+    maxInputChars: 689, maxOutputTokens: 512
   }));
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
@@ -677,6 +682,8 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[0].max_tokens, 64);
   assert.equal(inputs[1].max_tokens, 320);
   assert.match(inputs[0].messages[0].content, /notification reply as Rusty/);
+  assert.match(inputs[1].messages[0].content, /do not reconsider whether to skip and never return \\[SKIP\\]/u);
+  assert.match(inputs[1].messages[0].content, /8–18 words/u);
   assert.match(inputs[1].messages[0].content, /Fix: output-limit/u);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_280);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
