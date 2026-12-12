@@ -163,7 +163,7 @@ test('challenge solver extracts structured text responses and records bounded re
 test('normalises uniquely wrapped Workers AI operands, confidence and quoted evidence without guessing', async () => {
   const nested = {
     operandA: { value: 20, unit: 'metres per second' },
-    operandB: { numericValue: '5', unit: 'metres per second' },
+    operandB: { numericValue: 5, unit: 'metres per second' },
     operator: '-',
     confidence: { score: 0.99 },
     aE: { quote: 'twenty metres per second' },
