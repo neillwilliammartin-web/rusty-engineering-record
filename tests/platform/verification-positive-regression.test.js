@@ -270,3 +270,51 @@ test('the captured live two-claw force total remains quarantined without directi
     item.localCheckFailures?.includes('force-direction-ambiguous')
   ), JSON.stringify(result.verificationAttempts));
 });
+
+test('unknown nested solver wrappers remain quarantined while sanitized field-shape diagnostics are retained', async () => {
+  const saved = [];
+  let solverCalls = 0;
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-unknown-wrapper-shape-regression',
+    clock: () => Date.parse('2026-12-12T19:00:00.000Z'),
+    solveChallenge: async () => {
+      solverCalls += 1;
+      return {
+        operandA: { wrapped: { numeric: 23 }, unit: 'cm/s' },
+        operandB: { measurement: { value: 7 }, unit: 'cm/s' },
+        operator: '+',
+        confidence: { scoreBand: 'high' },
+        aE: 'twenty three centimetres per second',
+        bE: 'seven centimetres per second',
+        opE: 'accelerates by',
+        qE: 'new velocity'
+      };
+    },
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async () => {
+      submissions += 1;
+      return response({ success: true });
+    }
+  });
+
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_unknown_nested_wrapper_shape',
+    challenge_text: 'A runner travels at twenty three centimetres per second and accelerates by seven centimetres per second. What is the new velocity?',
+    expires_at: '2026-12-12T20:00:00.000Z'
+  } } });
+
+  assert.equal(solverCalls, 4, 'two independent parses plus at most one bounded repair each');
+  assert.equal(result.status, 'quarantined');
+  assert.equal(submissions, 0);
+  const failed = saved.find(record => record.status === 'failed');
+  assert.ok(failed);
+  const diagnostics = failed.solverAttempts[0].solverDiagnostics;
+  assert.deepEqual(diagnostics.operandAShape.keys, ['wrapped', 'unit']);
+  assert.deepEqual(diagnostics.operandBShape.keys, ['measurement', 'unit']);
+  assert.deepEqual(diagnostics.confidenceShape.keys, ['scoreBand']);
+  assert.equal(diagnostics.operandsFinite, false);
+  assert.equal(diagnostics.confidenceValid, false);
+  assert.equal(JSON.stringify(diagnostics).includes('23'), false);
+  assert.equal(JSON.stringify(diagnostics).includes('0.99'), false);
+});
