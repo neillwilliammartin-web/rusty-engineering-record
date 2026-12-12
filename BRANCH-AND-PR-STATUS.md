@@ -1,19 +1,20 @@
 # Rusty branch and pull-request register
 
-**Snapshot:** 2026-12-12 19:35 UTC. This is an inventory, not a deployment instruction. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) is the authoritative post-deployment handover; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the release procedure.
+**Snapshot:** 2026-12-12 19:45 UTC. This is an inventory, not a deployment instruction. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) is the authoritative post-deployment handover; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the release procedure.
 
 ## Active operating references
 
 | Role | Branch / resource | Current state | Rule |
 |---|---|---|---|
 | Default branch | `main` | Canonical workflow and repository baseline. | Read current ref before workflow changes. |
-| Production source | `rusty-production-release-20261211` | Release commit `bd11005987212e41a5942590f51dfa240cd16dcc`; Worker v109 (version ID `d2f5ad64-6480-4caf-b4c6-07099345a530`, deployment `a5bef7c3-c61d-42d1-b0d5-63b1d4b4d186`, bundle SHA-256 `c9c3f3a43541388c94c657aa19094fef91328ef01514e5935c773b19311404ea`) deployed to 100%; operation remains paused. | Only active production release branch. Use exact-SHA controlled release workflow. |
+| Production source | `rusty-production-release-20261211` | Release commit `1d4a910da4634dd56d7defe414bf77cec60f0826`; Worker v110 (version ID `d031a575-f790-44d4-b5b2-fa99d06f8461`, deployment `88da765d-bf69-4464-a140-643191e4a7c4`, index.js SHA-256 `c4d2473f4584bf7177275b847fb8543ff3aad0ec3acdeb114b7978e5611133a4`) deployed to 100%; operation remains paused. | Only active production release branch. Use exact-SHA controlled release workflow. |
 | Merged candidate | `rusty-single-live-candidate-20261212` | PR #111 merged; retained as audit history. | Not an active deployment source. Do not reopen or recreate. |
 | Merged lock-report fix | `rusty-resource-lock-report-20261212` | PR #112 merged; heartbeat resource-lock reporting deployed in v105 from release commit `001f318…`. | Retain as audit history only; not an active candidate. |
 | Latest regression tests | `rusty-verification-live-challenge-20261212` | PR #113 merged; tests preserved in release branch. | Audit history only; not an active candidate. |
 | Captured challenge replay | `rusty-verification-live-replay-20261212` | PR #114 merged; one additional exact 14:16 replay test. | Audit history only; not an active candidate. |
 | Nested solver recovery | `rusty-safe-nested-solver-20261212` | PR #116 merged; bounded unique-value recovery deployed. | Audit history only; not an active candidate. |
 | Recommendation budget reserve | `rusty-recommendation-budget-reserve-20261212` | PR #119 merged; two private recommendation slots are separately capped at 528 Neurons total. | Audit history only; not an active candidate. |
+| Verification diagnostics | `rusty-verification-diagnostics-20261212` and `rusty-verification-diagnostics-failure-case-20261212` | PRs #121 and #122 merged; allowlisted unit-check diagnostics are now retained and the failure path is covered offline. | Audit history only; not an active candidate. |
 | Exact replay regression | `rusty-exact-single-backslash-regression-20261212` | PR #120 merged; exact one-backslash speed challenge replay passes offline CI. | Audit history only; no runtime change. |
 | Production Worker | `rusty-moltbook-live` | Version **109**, ID `d2f5ad64-6480-4caf-b4c6-07099345a530`, 100% traffic, Cron unchanged. | Only Worker permitted to use Workers AI for actual live Rusty work. |
 | Production database | `rusty-balls-v1-live` | D1 `7d3e71bd-77c5-4840-9e72-f38686a900b6`; paused. | Preserve all rows, holds, pending jobs and verification evidence. |

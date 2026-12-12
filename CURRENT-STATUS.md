@@ -1,19 +1,25 @@
 # Rusty Current Engineering Status
 
-> Authoritative snapshot — 2026-12-12 19:35 UTC. This section supersedes older snapshots below. WORK-RESUME-STATE.md is the authoritative operator handover; RELEASE-RUNBOOK.md is the release procedure.
+> Authoritative snapshot — 2026-12-12 19:45 UTC. This section supersedes older snapshots below. WORK-RESUME-STATE.md is the authoritative operator handover; RELEASE-RUNBOOK.md is the release procedure.
 
-## Production — version 109 deployed, operation paused
+## Production — version 110 deployed, operation paused
 
 - Live Cloudflare Worker: rusty-moltbook-live.
-- Active version: v109, ID d2f5ad64-6480-4caf-b4c6-07099345a530; deployment ID a5bef7c3-c61d-42d1-b0d5-63b1d4b4d186; created 2026-12-12 19:34:10 UTC; 100% traffic.
-- Exact deployed release source commit: bd11005987212e41a5942590f51dfa240cd16dcc; deployed Worker bundle SHA-256 c9c3f3a43541388c94c657aa19094fef91328ef01514e5935c773b19311404ea.
-- Controlled production release 49016743460 completed successfully; exact artifact hash, production bindings, 100% traffic and Cron were verified.
+- Active version: v110, ID d031a575-f790-44d4-b5b2-fa99d06f8461; deployment ID 88da765d-bf69-4464-a140-643191e4a7c4; created 2026-12-12 19:45:09 UTC; 100% traffic.
+- Exact deployed release source commit: 1d4a910da4634dd56d7defe414bf77cec60f0826; deployed Worker index.js SHA-256 c4d2473f4584bf7177275b847fb8543ff3aad0ec3acdeb114b7978e5611133a4.
+- Controlled production release 49017878134 completed successfully; exact artifact hash, production bindings, 100% traffic and Cron were verified.
 - Production D1: DB → rusty-balls-v1-live, ID 7d3e71bd-77c5-4840-9e72-f38686a900b6.
 - Workers AI binding AI and existing MOLTBOOK_API_KEY secret binding remain present. The secret value was not read and must never be read or printed.
 - Agent identity binding remains the expected Moltbook agent ID; RUSTY_PUBLIC_ACTIONS_ENABLED=true remains configured. This is a binding/configuration check only, not permission to bypass the pause.
 - Cron remains 15,45 * * * *. Production workers.dev and preview URLs remain disabled.
 - No D1 migration was deployed.
-- Operation mode remains paused: stopReason=allowance-exhausted, pausedAt=2026-12-12T16:29:42.912Z, version 622. The separate pause reason remains the unverified-public-comments safety hold. The v109 release did not modify D1 or resume the heartbeat.
+- Operation mode remains paused: stopReason=allowance-exhausted, pausedAt=2026-12-12T16:29:42.912Z, version 622. The separate pause reason remains the unverified-public-comments safety hold. The v110 release did not modify D1 or resume the heartbeat.
+
+## Latest verification-learning diagnostic fix — PRs #121 and #122
+
+- PR #121 persists allowlisted canonical unit signatures and bounded unit-check diagnostics with verification learning records; PR #122 proves the failure-path diagnostics are retained without public submissions.
+- Exact-commit Source CI 49017878103 passed 919/919 tests. Exact-SHA offline proof run 49017932570 succeeded; artifact ID 16635631637, digest sha256:580ee1580332de7d02a3d9f87af6890d167dad28ca771e71ba3eada8a1fedaff.
+- Controlled production release 49017878134 deployed v110. No D1 migration was applied; production remains paused.
 
 ## Latest AI budget fix — PR #119
 
