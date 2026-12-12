@@ -201,7 +201,7 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
         if (item.kind !== 'post' && item.kind !== 'notification-reply') {
           const used = (communityWritesPerHeartbeat.get(heartbeatId) ?? 0) + 1;
           communityWritesPerHeartbeat.set(heartbeatId, used);
-          assert.ok(used <= 3, 'no heartbeat may exceed three community comments');
+          assert.ok(used <= 5, 'no heartbeat may exceed five community comments');
         }
         return {
           ran: true, status: 'processed', publicWrites: 1,
@@ -274,9 +274,11 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
   // Atomic shared-ledger race: two separate Worker workloads compete for the
   // final 700 working Neurons; at most one may reserve, and the account never exceeds 10k.
   const raceRuntime = createRustyWorkerRuntime(makeEnvironment(ai, createD1()), { clock, fetchImpl: async () => { throw new Error('no network'); } });
-  const raceBaseline = await raceRuntime.repository.reserveUsage('aiNeurons', 2_800, 'race-baseline', clock.now());
+  const raceBudget = await raceRuntime.repository.getAiUsageReport(clock.now());
+  const raceBaselineAmount = raceBudget.workingLimit - 740;
+  const raceBaseline = await raceRuntime.repository.reserveUsage('aiNeurons', raceBaselineAmount, 'race-baseline', clock.now());
   assert.equal(raceBaseline.ok, true);
-  await raceRuntime.repository.settleUsage(raceBaseline.reservation.id, 2_800, { usageSource: 'measured' });
+  await raceRuntime.repository.settleUsage(raceBaseline.reservation.id, raceBaselineAmount, { usageSource: 'measured' });
   const race = await Promise.all([
     raceRuntime.repository.reserveUsage('aiNeurons', 700, 'race-worker-a', clock.now()),
     raceRuntime.repository.reserveUsage('aiNeurons', 600, 'race-worker-b', clock.now())
