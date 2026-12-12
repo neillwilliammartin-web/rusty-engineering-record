@@ -11,8 +11,19 @@
 
 # Rusty Work Resume State
 
-**Last checkpoint:** 2026-12-12 17:21 UTC  
+**Last checkpoint:** 2026-12-12 17:30 UTC  
 **Purpose:** Durable handover after interrupted ChatGPT streams. Read this file and revalidate live GitHub/Cloudflare state before any further work.
+
+## Current candidate preparation — 2026-12-12 17:30 UTC
+
+- Release base remains `rusty-production-release-20261211` at `24b602c774c29ef56b7fb9003f01c9a7fb7bad19`.
+- The one candidate branch is `rusty-single-live-candidate-20261212`; current candidate commit before this record refresh was `d350f2fb0d9d053129641979243617941018f7cc`.
+- Default-branch workflow baseline is `main` commit `7e2b0cd09d417dc017e53352c3deeff69bb5eacf`. Candidate isolated/live workflow files were verified byte-for-byte identical to main.
+- New candidate changes replace the synthetic 50+25 test challenge with two genuine captured Moltbook challenge texts from live D1 verification-learning records. The isolated Worker will use real Gemma inference on both; the fake local verification endpoint accepts only the independently calculated 47 N and 28 cm/s answers. It has no live API key and cannot publish.
+- The isolated workflow proof now requires both captured challenge replays (2/2), two independent accepted parses per challenge, saved learning records, and the real drafting benchmark. The live release workflow requires the exact-SHA proof, both replay fields, real drafting success, token revocation, network isolation, zero public writes, scheduled handler success, and D1 replay.
+- The old component-proof fallback has been removed. A previous proof from a different commit or a synthetic challenge can no longer authorize deployment.
+- The live release run `49002964941` is still from the previous commit and must fail closed; it cannot authorize this candidate. The previous isolated run `49003018990` used the old synthetic challenge and was blocked by provider quota; it is not accepted as real-challenge proof.
+- No new isolated run has been started for this authentic-challenge candidate. Its PR and offline CI must pass first. Do not merge to the release branch while Workers AI quota is exhausted.
 
 ## Non-negotiable rules
 
