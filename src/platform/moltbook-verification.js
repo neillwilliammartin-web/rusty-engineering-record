@@ -1378,24 +1378,19 @@ export function buildVerificationLearningGuidance(records = []) {
     const reasonAlias = VERIFICATION_REASON_LESSON_GUIDANCE[reason] ??
       (reason.includes('expired') ? VERIFICATION_REASON_LESSON_GUIDANCE['challenge-expired'] :
         VERIFICATION_REASON_LESSON_GUIDANCE.unknown);
+    if (!seenReasons.has(reason)) {
+      seenReasons.add(reason);
+      failed.push(reasonAlias);
+    }
     const checks = [...new Set((Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
       .flatMap(item => Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : [])
       .filter(key => Object.hasOwn(VERIFICATION_LESSON_GUIDANCE, key)))];
-
-    if (!checks.length) {
-      if (!seenReasons.has(reason)) {
-        seenReasons.add(reason);
-        failed.push(reasonAlias);
-      }
-    } else {
-      for (const check of checks) {
-        if (seenChecks.has(check)) continue;
-        seenChecks.add(check);
-        failed.push('Previous evidence check failed: ' + VERIFICATION_LESSON_GUIDANCE[check]);
-        seenReasons.add(reason);
-      }
+    for (const check of checks) {
+      if (seenChecks.has(check)) continue;
+      seenChecks.add(check);
+      failed.push('Previous evidence check failed: ' + VERIFICATION_LESSON_GUIDANCE[check]);
     }
-    if (failed.length >= 4) break;
+    if (failed.length >= 8) break;
   }
 
   const verified = source.filter(record => record?.status === 'verified' && record.verifiedInterpretation &&
@@ -1405,11 +1400,11 @@ export function buildVerificationLearningGuidance(records = []) {
     return 'Verified precedent: operands=' + JSON.stringify([example.operandA, example.operandB]) +
       '; operation=' + JSON.stringify(example.operator) + '. Re-derive independently; never copy an answer.';
   });
-  // Three distinct failure patterns are more useful than three copies of the
-  // same recent failure. Keep the total compact for the bounded solver prompt.
-  const negative = failed.slice(0, positive.length ? 2 : 3)
+  // Keep the generic reason and several distinct evidence failures, rather
+  // than repeating records from the same solver attempt.
+  const negative = failed.slice(0, positive.length ? 3 : 4)
     .map(lesson => 'Failure lesson: ' + lesson);
-  return [...negative, ...positive].join('\n').slice(0, 700);
+  return [...negative, ...positive].join('\\n').slice(0, 700);
 }
 function sanitiseLearningAttempt(item) {
   const units = obj(item.unitDiagnostics);
@@ -1486,7 +1481,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       hasLearning && hasEvidenceLesson ? null : hasLearning
         ? 'Quote exact operand, unit and question evidence.'
         : 'Quote full number phrases and any explicit units exactly; compounds stay whole (twenty-five=25); tolerate case/punctuation noise; hold unclear OCR.',
-      'Factor of N means multiply, not add; “total” alone proves no operation. After any definite rejection, re-parse the complete current challenge.',
+      'Factor of N means multiply, not add; “total” alone proves no operation. After rejection, re-parse the complete current challenge from the beginning.',
       hasLearning && (hasEvidenceLesson || hasForceLesson || hasOperationLesson) ? null : hasLearning
         ? 'Speed changes inherit only one clear speed unit.'
         : 'A speed change explicitly phrased as accelerates/slows by X may inherit one unambiguous speed unit; never inherit across quantities or dimensions.',
