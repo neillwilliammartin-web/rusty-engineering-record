@@ -1069,9 +1069,9 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const speedQuestionText = collapseRepeatedLetters(normalizeEvidence(evidence.question + source));
   const speedMagnitudeChange = (physicalDimension(challengeText) === 'speed' ||
     Boolean(singleGroundedSpeedUnitSignature(challengeText))) &&
-    /(?:accelerat\w*by|boost\w*by|slow\w*by|reduc\w*by|decreas\w*by|speed\w*by|gain\w*by|lose\w*by|increase\w*by)/u.test(speedChangeText) &&
+    /(?:acc?elerat\w*by|boost\w*by|slow\w*by|reduc\w*by|decreas\w*by|speed\w*by|gain\w*by|lose\w*by|increase\w*by)/u.test(speedChangeText) &&
     (/(?:new|total)(?:speed|velocity)/u.test(speedQuestionText) ||
-      containsNoisyTerm(evidence.question + source, ['speed', 'velocity']));
+      containsNoisyTerm(rawEvidence.question + ' ' + challengeText, ['speed', 'velocity']));
   const speedTimeProduct = value.operator === '*' &&
     ((dimensionA === 'speed' && dimensionB === 'time') || (dimensionA === 'time' && dimensionB === 'speed')) &&
     /for/u.test(evidence.operation) &&
@@ -1121,7 +1121,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     (!unitsA || unitsA === groundedSpeedUnit) &&
     (!unitsB || unitsB === groundedSpeedUnit) &&
     (speedMagnitudeChange || (
-      /(?:speed\w*by|accelerat\w*by|boost\w*by|slow\w*by|reduc\w*by|decreas\w*by|gain\w*by|lose\w*by|increase\w*by)/u.test(speedCueText) &&
+      /(?:speed\w*by|acc?elerat\w*by|boost\w*by|slow\w*by|reduc\w*by|decreas\w*by|gain\w*by|lose\w*by|increase\w*by)/u.test(speedCueText) &&
       /(?:new|total)?(?:speed|velocity)/u.test(speedCueText)
     ));
   const forceDimension = physicalDimension(challengeText) === 'force';
