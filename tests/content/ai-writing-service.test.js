@@ -709,7 +709,7 @@ test('notification replies repair one output-limited response with a larger boun
   const inputs = [];
   const outputs = [
     { response: 'That is a fair', finish_reason: 'length', usage: { neurons: 8 } },
-    { response: 'That is a fair point, mate; the evidence needs checking before we call it settled.',
+    { response: 'Mate, the point is that this wet biscuit claim needs evidence; what would you test before believing it?',
       finish_reason: 'stop', usage: { neurons: 9 } }
   ];
   const writer = createAccountedAiWritingService({
