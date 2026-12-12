@@ -1520,6 +1520,16 @@ test('verification decision requires complete grounded evidence, fresh challenge
   assert.equal(uncertain.submitAllowed, false);
   assert.equal(uncertain.reconciliationRequired, true);
   assert.match(uncertain.reason, /reconciled-before-any-new-attempt/);
+  const rejected = classifyVerificationDecision({
+    solution, expiresAt: '2026-12-08T02:00:00Z', now, submissionState: 'rejected'
+  });
+  assert.equal(rejected.decision, 'fresh-challenge-required');
+  assert.equal(rejected.submitAllowed, false);
+  assert.equal(rejected.reconciliationRequired, false);
+  const unknownExpiry = classifyVerificationDecision({
+    solution, expiresAt: null, now
+  });
+  assert.equal(unknownExpiry.decision, 'must-remain-held');
 });
 
 test('an expired but recoverable challenge requests a fresh challenge without submitting its old code', async () => {
