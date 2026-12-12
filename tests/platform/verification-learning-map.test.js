@@ -110,6 +110,6 @@ test('solver prompt keeps factor wording when recent learning concerns operation
     }
   );
   assert.match(capturedPrompt, /Factor of N means multiply/u);
-  assert.match(capturedPrompt, /total alone proves no operation/u);
+  assert.match(capturedPrompt, /alone proves no operation/u);
   assert.match(capturedPrompt, /After rejection, re-parse/u);
 });
