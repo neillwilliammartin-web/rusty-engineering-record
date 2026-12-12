@@ -26,7 +26,8 @@ The annotated commit `ee2262315d860d401932d92d9d2ab43258eaf85c` was not found as
 | Previous reliability candidate | `16588161701` | `c573c6d6df752996f8c0d4d0aad5cf42cc572d0b` | 55 | 853,303 bytes | `fefb02f660a58a7e544ee9d5856e99985141c22bcbbddbf51de7ebda66365885` |
 | Latest quota-aware reliability candidate | `16591096740` | `3080eaf83b98c4d726974b3c549b95e8587dbecc` | 55 | 865,633 bytes | `e379d9be732cc38cc23743652aae904b6a42a633fc0d299918f31127f79b6aa3` |
 | Latest provider-diagnostic candidate | `16590239569` | `8e3c3e1d85e8afee50d6ed5da5ad423cfbee714a` | 55 | 866,518 bytes | `7cb1fa1c9289de60645e17d2e5873a867b5be384eb714aea2b07c4856a4ad996` |
-| Latest 4006-aware candidate | `16590937622` | `dc98e1dcdad4352215c88c7461538ab565048e09` | 55 | 866,805 bytes | `ec0a14e88a227f371ff6d1f43a3b2b463101e80c9896e4d15a30c0065715b5f0` |
+| Previous 4006-aware candidate | `16590937622` | `dc98e1dcdad4352215c88c7461538ab565048e09` | 55 | 866,805 bytes | `ec0a14e88a227f371ff6d1f43a3b2b463101e80c9896e4d15a30c0065715b5f0` |
+| Latest exact-commit release-gate candidate | `16591008911` | `4adb4fc27f7f24f2e846237616a7f308a80c4974` | 55 | 866,805 bytes | `ec0a14e88a227f371ff6d1f43a3b2b463101e80c9896e4d15a30c0065715b5f0` |
 
 All three recovered candidate maps are version 3 and contain 55 `sources` entries with 55 `sourcesContent` entries. The first two snapshots use the same 55 module paths; 11 module contents differ between those two revisions. The current reliability candidate contains further changes and must not be treated as a v98 source reconstruction.
 
@@ -102,14 +103,15 @@ The current candidate is a reliability release candidate, not a reproduction of 
 
 ## Latest candidate build and quota-aware isolation
 
-The latest 4006-aware candidate was built from source commit `dc98e1dcdad4352215c88c7461538ab565048e09` in source CI run `48916770785` (run 814). The PR's current head `e9ac3127bb0e8834ab8682de1367f0836d5459fa` adds this documentation only; the deployed candidate artifact remains pinned to `dc98e1d`.
+The latest exact-commit candidate was built from source commit `4adb4fc27f7f24f2e846237616a7f308a80c4974` in source CI run `48917035098`.
 
-- Candidate artifact ID: `16590937622`
+- Candidate artifact ID: `16591008911`
 - Production-config `index.js`: 866,805 bytes; SHA-256 `ec0a14e88a227f371ff6d1f43a3b2b463101e80c9896e4d15a30c0065715b5f0`
 - Candidate `index.js.map`: SHA-256 `040ca844db74394ac01e37ac1f2fbbedc1e609250240f741376f10da282622de`
-- Deterministic candidate archive: SHA-256 `8ab664255b2dab61ac7af7cf5dd403dac3b47b498d32f9f76142ac84b3f3c4b7`
+- Deterministic candidate archive: SHA-256 `8c5ff0571afacae1e5bcd07b11f982d3ed39aa2af86f7c3413fdaacf6f329a0f`
 - Source CI: 864 passed, 0 failed; production-config dry-run, prebuilt-artifact dry-run, live-v98 hash check and isolated-config dry-run all passed.
-- The candidate now recognises Cloudflare Workers AI error 4006 as daily free-quota exhaustion for both thrown errors and structured error responses, without retaining provider messages.
+- The executable `index.js` and source-map hashes match the preceding `dc98e1d` candidate; this artifact is pinned to the exact current release-gate commit.
+- The candidate recognises Cloudflare Workers AI error 4006 as daily free-quota exhaustion for both thrown errors and structured error responses, without retaining provider messages.
 - The live production bundle still matches SHA-256 `3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1`.
 
 ### Isolated test Worker quota containment
@@ -119,7 +121,8 @@ The isolated Worker `rusty-isolated-test-worker-20261209` had inadvertently reta
 The permanent safeguards are now in source:
 - `wrangler.isolated-test.jsonc` contains no Cron trigger.
 - The isolated deployment workflow rejects any recurring Cron configuration, clears schedules after deployment, and verifies that the schedule list is empty.
-- Real-AI isolated validation is manual-only rather than running on every candidate push.
+- Real-AI isolated validation is manual-only rather than running on every candidate push; it pins the checked-out commit and uploads a proof artifact only after the full live-AI solver, network-block, zero-public-write, and D1 replay checks pass.
+- The production release workflow requires that successful isolated proof artifact for the exact release commit before it can deploy the already-hashed candidate bundle.
 - If the first AI smoke test returns a provider/quota failure, the remaining smoke tests are skipped rather than repeatedly calling an unavailable provider.
 - Provider diagnostics classify Cloudflare error 4006 as `ai-daily-neuron-quota-exhausted` without retaining the provider's raw message.
 
