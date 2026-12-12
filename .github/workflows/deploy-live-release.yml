@@ -56,21 +56,39 @@ jobs:
           }
           echo "Explicit confirmation and exact branch-head identity verified: $RELEASE_SHA"
 
-      - name: Verify owner push is the exact current release-branch head
-        if: github.event_name == 'push'
+      - name: Require successful isolated runtime validation for this exact candidate
         shell: bash
         env:
-          RELEASE_SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.sha }}
           RELEASE_BRANCH: rusty-production-release-20261211
         run: |
           set -euo pipefail
-          git fetch --no-tags origin "$RELEASE_BRANCH"
-          branch_sha="$(git rev-parse FETCH_HEAD)"
-          [[ "$RELEASE_SHA" == "$branch_sha" ]] || {
-            echo "::error::Push is no longer the current release-branch head; refusing stale deployment."
+          runs="$(gh run list --workflow .github/workflows/deploy-isolated-runtime.yml --commit "$CANDIDATE_COMMIT" --limit 20 --json databaseId,headSha,status,conclusion)"
+          matching="$(jq -c --arg sha "$CANDIDATE_COMMIT" '[.[] | select(.headSha == $sha)] | sort_by(.databaseId) | last // empty' <<< "$runs")"
+          [[ -n "$matching" ]] || {
+            echo "::error::No isolated runtime deployment exists for exact candidate $CANDIDATE_COMMIT."
             exit 1
           }
-          echo "Owner-authenticated push and exact branch-head identity verified: $RELEASE_SHA"
+          isolated_run_id="$(jq -r '.databaseId' <<< "$matching")"
+
+          isolated_run="$(gh run view "$isolated_run_id" --json status,conclusion,event,name,headSha,headBranch)"
+          jq -e --arg sha "$CANDIDATE_COMMIT" --arg branch "$RELEASE_BRANCH" '
+            .status == "completed" and
+            .conclusion == "success" and
+            .event == "push" and
+            .name == "Rusty isolated runtime deployment" and
+            .headSha == $sha and
+            .headBranch == $branch
+          ' <<< "$isolated_run" >/dev/null
+
+          git fetch --no-tags origin "$RELEASE_BRANCH"
+          branch_sha="$(git rev-parse FETCH_HEAD)"
+          [[ "$CANDIDATE_COMMIT" == "$branch_sha" ]] || {
+            echo "::error::The isolated-tested candidate is no longer the current release-branch head."
+            exit 1
+          }
+          echo "Exact-SHA isolated Worker runtime deployment and current branch head verified: $CANDIDATE_COMMIT"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
