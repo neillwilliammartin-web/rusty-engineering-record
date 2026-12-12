@@ -1483,7 +1483,7 @@ test('persists bounded unit-check diagnostics for a quarantined mixed-speed-unit
   assert.ok(saved);
   assert.ok(saved.solverAttempts.length > 0);
   const failed = saved.solverAttempts.find(item => item.localCheckFailures.includes('unit-evidence-mismatch'));
-  assert.ok(failed);
+  assert.ok(failed, JSON.stringify(saved.solverAttempts));
   assert.equal(failed.unitDiagnostics.check.unitsA, '*metre|/second');
   assert.equal(failed.unitDiagnostics.check.unitsB, '*kilometre|/hour');
   assert.equal(failed.unitDiagnostics.check.inheritedSpeedUnit, false);
