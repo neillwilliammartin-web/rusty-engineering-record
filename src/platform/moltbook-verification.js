@@ -1076,7 +1076,7 @@ export function buildVerificationLearningGuidance(records = []) {
         return 'Adding or subtracting force vectors needs stated same/opposite direction; multiplying one force magnitude by a dimensionless scalar is valid scaling.';
       }
       if (item === 'multiple-or-conflicting-operation-cues') {
-        return 'Treat only complete operation phrases as cues; ignore unrelated names, OCR fragments and partial-word coincidences.';
+        return 'Treat only complete operation phrases as cues; Ignore unrelated names, OCR fragments and partial-word coincidences.';
       }
       return VERIFICATION_LESSON_GUIDANCE[item];
     }).join(' ');
