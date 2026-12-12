@@ -39,6 +39,15 @@ export function extractIndexJsFromMultipart(body, contentType = '') {
   throw new Error('Cloudflare Worker content response did not contain index.js');
 }
 
+export function canonicalizeWorkerModuleBytes(moduleBytes) {
+  const text = Buffer.from(moduleBytes).toString('utf8');
+  // Cloudflare's content readback can serialize JavaScript line endings as CRLF.
+  // Canonicalise only transport line endings and a leading UTF-8 BOM; preserve
+  // every other source character so substantive code changes still fail SHA checks.
+  const canonicalText = text.replace(/^\\uFEFF/u, '').replace(/\\r\\n/g, '\\n');
+  return Buffer.from(canonicalText, 'utf8');
+}
+
 export async function verifyWorkerBundle(options) {
   const maxAttempts = 3;
   let lastError;
@@ -79,9 +88,11 @@ async function verifyWorkerBundleOnce({
 
   const contentType = response.headers.get('content-type') || '';
   const moduleBytes = extractIndexJsFromMultipart(Buffer.from(await response.arrayBuffer()), contentType);
-  const actualSha256 = createHash('sha256').update(moduleBytes).digest('hex');
+  const rawSha256 = createHash('sha256').update(moduleBytes).digest('hex');
+  const canonicalBytes = canonicalizeWorkerModuleBytes(moduleBytes);
+  const actualSha256 = createHash('sha256').update(canonicalBytes).digest('hex');
   if (actualSha256.toLowerCase() !== expectedSha256.toLowerCase()) {
-    throw new Error(`Deployed Worker bundle SHA-256 mismatch: expected ${expectedSha256}, received ${actualSha256}`);
+    throw new Error(`Deployed Worker bundle SHA-256 mismatch: expected ${expectedSha256}, received ${actualSha256} (raw readback ${rawSha256}; ${moduleBytes.length} bytes)`);
   }
   return actualSha256;
 }

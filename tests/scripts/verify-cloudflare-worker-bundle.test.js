@@ -36,6 +36,28 @@ test('verifies the deployed Worker bundle against the approved SHA-256', async (
   assert.equal(actual, expected);
 });
 
+test('canonicalises Cloudflare CRLF content readback without accepting source changes', async () => {
+  const boundary = 'rusty-crlf-boundary';
+  const approved = 'export default { fetch() { return new Response("approved"); } };\\n';
+  const cloudflareReadback = approved.replace(/\\n/g, '\\r\\n');
+  const body = Buffer.from(
+    `--${boundary}\\r\\nContent-Disposition: form-data; name="index.js"; filename="index.js"\\r\\nContent-Type: application/javascript+module\\r\\n\\r\\n${cloudflareReadback}\\r\\n--${boundary}--\\r\\n`,
+    'utf8'
+  );
+  const expected = createHash('sha256').update(Buffer.from(approved)).digest('hex');
+  const actual = await verifyWorkerBundle({
+    accountId: 'account',
+    apiToken: 'token',
+    workerName: 'rusty-worker',
+    expectedSha256: expected,
+    fetchImpl: async () => new Response(body, {
+      status: 200,
+      headers: { 'content-type': `multipart/mixed; boundary=${boundary}` }
+    })
+  });
+  assert.equal(actual, expected);
+});
+
 test('retries a transient stale Worker-content hash before accepting the exact deployed bundle', async () => {
   const boundary = 'rusty-transient-boundary';
   const approved = 'export default { fetch() { return new Response("approved"); } };\n';
