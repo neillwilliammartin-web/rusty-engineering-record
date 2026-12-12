@@ -182,7 +182,7 @@ function briefStrings(value, maxItems, maxChars) {
     .slice(0, maxItems).map(item => briefText(item, maxChars));
 }
 
-function compactWritingBrief(value, kind, { compactNotificationPrompt = false, compactDiscussionPrompt = false, compactCommunityRepairPrompt = false } = {}) {
+function compactWritingBrief(value, kind, { compactNotificationPrompt = false, compactDiscussionPrompt = false, compactCommunityRepairPrompt = false, compactScheduledPostPrompt = false } = {}) {
   const source = value && typeof value === 'object' ? value : {};
   const compactMode = compactNotificationPrompt || compactDiscussionPrompt || compactCommunityRepairPrompt || compactScheduledPostPrompt;
   const compact = {
@@ -398,7 +398,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : ''
     };
     const brief = compactWritingBrief(sanitizeWritingBriefValue(rawBrief), kind, {
-      compactNotificationPrompt, compactDiscussionPrompt, compactCommunityRepairPrompt
+      compactNotificationPrompt, compactDiscussionPrompt, compactCommunityRepairPrompt, compactScheduledPostPrompt
     });
    const retryCommentOnce = async (diagnostics, failureReason, repairOutputTokens = Math.min(maxOutputTokens,
       purpose === 'community-comment' ? repairedCommunityCommentOutputLimit : repairedCommentOutputLimit)) => {
