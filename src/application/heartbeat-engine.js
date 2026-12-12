@@ -913,6 +913,20 @@ export async function runHeartbeat(input, ports) {
         const reason = generated?.reason ?? 'ai-post-draft-not-accepted';
         const responseDiagnostics = generated?.responseDiagnostics && typeof generated.responseDiagnostics === 'object'
           ? generated.responseDiagnostics : null;
+        if (reason === 'ai-daily-neuron-quota-exhausted') {
+          const nextAttemptAt = nextUtcMidnight(now);
+          const deferred = recreateJob(job, {
+            state: 'deferred',
+            reason: 'ai-post-daily-neuron-quota-exhausted',
+            nextAttemptAt,
+            payload: job.payload
+          });
+          await replaceAndSave(input, ports, job, deferred);
+          return finish(input, ports, now, 'deferred', {
+            job: deferred, reason: deferred.reason, nextAttemptAt,
+            responseDiagnostics
+          });
+        }
         const qualityErrors = Array.isArray(generated?.draftDiagnostics?.reasons)
           ? [...new Set(generated.draftDiagnostics.reasons.filter(error => Object.hasOwn(POST_DRAFT_QA_GUIDANCE, error)))]
           : [];
