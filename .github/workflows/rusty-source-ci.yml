@@ -139,6 +139,16 @@ jobs:
           if offline.get("concurrency", {}).get("group") != "rusty-offline-validation":
               raise SystemExit("Offline validation must serialize access to its proof artifact.")
 
+          with Path(".github/workflows/rusty-source-ci.yml").open(encoding="utf-8") as stream:
+              source_ci = yaml.load(stream, Loader=yaml.BaseLoader)
+          source_steps = source_ci["jobs"]["test-and-dry-run"]["steps"]
+          source_step_names = [step.get("name", "") for step in source_steps]
+          proof_step = "Verify exact-commit offline acceptance proof generation"
+          if source_step_names.count(proof_step) != 1:
+              raise SystemExit("Source CI must validate the exact offline proof generator exactly once.")
+          if source_step_names.index("Run full offline test suite") >= source_step_names.index(proof_step):
+              raise SystemExit("Offline proof generation must follow the full offline test suite.")
+
           offline_text = Path(".github/workflows/deploy-isolated.yml").read_text(encoding="utf-8")
           forbidden = [
               "CLOUDFLARE_API_TOKEN", "api.cloudflare.com", "workers.dev",
@@ -194,6 +204,42 @@ jobs:
       - name: Run full offline test suite
         if: hashFiles('package-lock.json') != ''
         run: npm test
+
+      - name: Verify exact-commit offline acceptance proof generation
+        if: hashFiles('package-lock.json') != ''
+        shell: bash
+        env:
+          CANDIDATE_SOURCE_COMMIT: ${{ env.CANDIDATE_SOURCE_COMMIT }}
+          VALIDATION_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          proof="$RUNNER_TEMP/rusty-offline-validation-proof.json"
+          node scripts/create-offline-validation-proof.mjs "$proof"
+          jq -e --arg sha "$CANDIDATE_SOURCE_COMMIT" '
+            .candidateSourceCommit == $sha and
+            .validationMode == "offline-only" and
+            .testSuitePassed == true and
+            .arithmeticChallengeBenchmark.attempts == 10 and
+            .arithmeticChallengeBenchmark.minimumPassed == 9 and
+            .arithmeticChallengeBenchmark.meetsTarget == true and
+            .commentDraftBenchmark.attempts == 10 and
+            .commentDraftBenchmark.minimumPassed == 9 and
+            .commentDraftBenchmark.meetsTarget == true and
+            .postDraftBenchmark.attempts == 10 and
+            .postDraftBenchmark.minimumPassed == 9 and
+            .postDraftBenchmark.meetsTarget == true and
+            .notificationReplyDraftBenchmark.attempts == 10 and
+            .notificationReplyDraftBenchmark.minimumPassed == 9 and
+            .notificationReplyDraftBenchmark.meetsTarget == true and
+            .resourceUsage.workersAiCalls == 0 and
+            .resourceUsage.cloudflareApiCalls == 0 and
+            .resourceUsage.remoteWorkerDeployments == 0 and
+            .resourceUsage.remoteD1Operations == 0 and
+            .resourceUsage.remoteKvOperations == 0 and
+            .resourceUsage.publicWrites == 0 and
+            .resourceUsage.externalFetches == 0
+          ' "$proof" >/dev/null
+          echo "Exact-SHA offline proof generated successfully; all four 9/10 benchmarks met their targets with zero Cloudflare resource use."
 
       - name: Dry-run production build (no deployment)
         if: hashFiles('package-lock.json') != ''
