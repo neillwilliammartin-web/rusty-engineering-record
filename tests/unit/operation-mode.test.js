@@ -207,6 +207,7 @@ test('manual resume cannot bypass a same-day allowance lock hidden beneath a man
 test('manual resume clears stale allowance metadata for paused observation mode', () => {
   let state = startObservationMode(createOperationModeState(), '2026-12-12T20:00:00.000Z');
   state.stopReason = 'allowance-exhausted';
+  state.stoppedAt = '2026-12-10T03:45:47.314Z';
   state = pauseObservationMode(state, '2026-12-12T20:01:00.000Z', 'Temporary safety hold');
 
   const resumed = resumeOperationMode(state, '2026-12-12T21:55:00.000Z');
