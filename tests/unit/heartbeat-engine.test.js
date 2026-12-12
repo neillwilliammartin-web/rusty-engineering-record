@@ -1302,3 +1302,33 @@ test('same-wake continuation resumes notification pagination when saved page wor
   assert.equal(result.notificationSync.postsRemainingInPage, false);
   assert.equal(result.notificationSync.wakeSlot, now);
 });
+
+test('a new scheduled wake refreshes the profile check even when the logical heartbeat continues', async () => {
+  const wakeSlot = '2026-12-12T09:45:00.000Z';
+  const h = createHarness({ now: wakeSlot });
+  let profileChecks = 0;
+  h.ports.platform.checkPublicProfile = async () => {
+    profileChecks += 1;
+    return { available: true, profile: { name: 'Rusty' }, publicFeed: { recentPosts: 0, recentComments: 0 } };
+  };
+  h.ports.research = { async runCycle() { return { discussionsFound: 0, warnings: [] }; } };
+
+  const result = await engine.runHeartbeat({
+    runId: 'profile-check-new-wake',
+    logicalHeartbeatId: 'rusty-normal-20261212091500000',
+    isContinuation: true,
+    wakeSlot,
+    workProfile: 'b',
+    researchProfilesCompleted: ['a'],
+    profileCheckSummary: { available: true, wakeSlot: '2026-12-12T09:15:00.000Z' },
+    notificationSyncSummary: { available: true, wakeSlot },
+    leaseMs: 60_000,
+    jobs: [],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, h.ports);
+
+  assert.equal(profileChecks, 1, 'a prior wake profile check must not mask this scheduled wake');
+  assert.equal(result.profileCheck.available, true);
+  assert.equal(result.researchProfileCompleted, 'b');
+});
