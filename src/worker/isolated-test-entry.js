@@ -153,13 +153,16 @@ export function createIsolatedScheduledWorker({
   });
 }
 
-async function runD1Replay(env) {
+async function runD1Replay(env, runId) {
   const runtime = testRuntime(env);
   const repository = runtime.repository;
   const now = new Date().toISOString();
   const day = now.slice(0, 10);
-  const markerId = 'd1-replay-' + day;
-  const markerPayload = { day, startedAt: now, status: 'running' };
+  // Use the immutable GitHub Actions run+attempt identity, not a daily marker.
+  // A new workflow attempt gets a new record; a duplicate call in the same
+  // attempt can only read the prior result and can never silently replay it.
+  const markerId = 'd1-replay-' + runId;
+  const markerPayload = { day, runId, startedAt: now, status: 'running' };
   const marker = await env.DB.prepare(`INSERT INTO rusty_runtime_records
     (record_type,record_id,created_at,updated_at,payload_json)
     VALUES ('isolated_d1_replay',?,?,?,?)
@@ -174,18 +177,20 @@ async function runD1Replay(env) {
     if (previous.status === 'completed' && previous.checks) {
       return {
         ok: Object.values(previous.checks).every(value => value === true),
+        runId,
+        markerId,
         alreadyRunToday: true,
         mode: 'isolated-real-cloudflare-d1',
         checks: previous.checks,
         publicWritesEnabled: false,
         externalFetchAttempts: 0,
-        note: 'Returning the verified result from today’s completed isolated D1 replay.'
+        note: 'Returning the persisted result for this exact isolated workflow attempt.'
       };
     }
     const previousUpdate = Date.parse(existing?.updated_at ?? '');
     if (previous.status === 'running' && Number.isFinite(previousUpdate) &&
         Date.now() - previousUpdate < 5 * 60_000) {
-      return { ok: false, alreadyRunning: true, message: 'The isolated D1 replay is already running.' };
+      return { ok: false, runId, markerId, alreadyRunning: true, message: 'This isolated D1 replay is already running.' };
     }
     await env.DB.prepare(`UPDATE rusty_runtime_records SET updated_at=?,payload_json=?
       WHERE record_type='isolated_d1_replay' AND record_id=?`)
@@ -265,6 +270,9 @@ async function runD1Replay(env) {
     }), markerId).run();
   return {
     ok: allPassed,
+    runId,
+    markerId,
+    alreadyRunToday: false,
     mode: 'isolated-real-cloudflare-d1',
     checks,
     externalNetwork: 'blocked-by-test-adapter',
@@ -439,18 +447,25 @@ export default {
     }
     // GET-only diagnostic: proves replay/idempotency and lease behavior against isolated D1; no public writes.
     if (url.pathname === '/d1-replay') {
+      if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
       if (!env.DB || typeof env.DB.prepare !== 'function') {
         return Response.json({ ok: false, error: 'Isolated D1 binding missing' }, { status: 500 });
+      }
+      const runId = url.searchParams.get('run_id') ?? '';
+      if (!/^[0-9]{1,20}-[0-9]{1,4}$/.test(runId)) {
+        return Response.json({ ok: false, error: 'A valid workflow run and attempt ID is required.' }, { status: 400 });
       }
       if (Date.now() - lastD1ReplayAt < 30_000) {
         return Response.json({ ok: false, rateLimited: true, message: 'Please wait before running the isolated replay again.' }, { status: 429 });
       }
       lastD1ReplayAt = Date.now();
       try {
-        return Response.json(await runD1Replay(env));
+        return Response.json(await runD1Replay(env, runId));
       } catch (error) {
         return Response.json({
           ok: false,
+          runId,
+          markerId: 'd1-replay-' + runId,
           error: String(error?.message ?? error),
           externalNetwork: 'blocked-by-test-adapter',
           externalFetchAttempts: blockedFetchCalls
