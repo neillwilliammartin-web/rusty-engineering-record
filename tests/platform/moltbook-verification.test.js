@@ -84,6 +84,30 @@ test('normalises typed numeric wrappers returned by Workers AI without weakening
   assert.equal(saved.solverAttempts[0].solverDiagnostics.confidenceValid, true);
 });
 
+test('normalises boxed numeric values returned by Workers AI without weakening evidence checks', async () => {
+  const boxed = {
+    ...s,
+    operandA: Object(20),
+    operandB: Object(5),
+    confidence: Object(0.99)
+  };
+  let calls = 0;
+  let submitted = null;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async () => { calls += 1; return boxed; },
+    fetchImpl: async (_url, options) => {
+      submitted = JSON.parse(options.body);
+      return response({ success: true, content_type: 'post', content_id: 'p1' });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: c } });
+  assert.equal(out.status, 'verified');
+  assert.equal(calls, 2);
+  assert.deepEqual(submitted, { verification_code: c.verification_code, answer: '15.00' });
+});
+
 test('rejects ambiguous numeric wrapper objects and never submits an answer', async () => {
   const ambiguous = { ...s, operandA: { value: 20, number: 20 } };
   let calls = 0;
