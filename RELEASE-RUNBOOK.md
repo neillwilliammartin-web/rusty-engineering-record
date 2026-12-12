@@ -6,12 +6,12 @@
 
 | Purpose | Resource | Required state |
 |---|---|---|
-| Live Rusty | Cloudflare Worker `rusty-balls-v1-staging-readonly` | User-confirmed production Worker; currently v98, 100% traffic |
+| Live Rusty | Cloudflare Worker `rusty-moltbook-live` | Confirmed production Worker; check `CURRENT-STATUS.md` for the current version and traffic allocation |
 | Production schedule | Live Worker's Cron | `15,45 * * * *`; do not alter during ordinary code releases |
 | Isolated validation | Cloudflare Worker `rusty-isolated-test-worker-20261209` | Separate D1 and KV, zero-UUID identity, public actions disabled, outbound network blocked, no Cron; automatically triggered by successful source CI push on the release branch |
 | Source and evidence | GitHub repository `neillwilliammartin-web/rusty-engineering-record` | Commits, reviews, CI, artifacts, release evidence |
 
-The Worker name contains the historical words `staging-readonly`; it is nevertheless the production Worker. Never infer environment from a Worker name alone. Never use a staging/isolated Worker as evidence of production deployment.
+The production Worker is `rusty-moltbook-live`. Treat older names such as `rusty-balls-v1-staging-readonly` as historical references, not deployment targets. Never infer environment from an old name or tag. Never use a retired or isolated Worker as evidence of production deployment.
 
 **Production safety:** candidate builds, diagnostic requests, D1 migrations, KV writes, challenge tests and public actions must never target production. Never change production secrets, D1, KV, Cron or traffic during isolated testing. No changes to unrelated Workers.
 
