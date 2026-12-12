@@ -32,7 +32,7 @@ function renderProfilePage(name, posts) {
   const cards = rustysPosts.map(post =>
     '<div class="relative block bg-card"><a href="/post/' + post.id + '">' +
     (post.verification_status === 'verified' ? '<span title="AI challenge passed">✅ Verified</span>' : '') +
-    '<h3>' + (post.title ?? 'Rusty post') + '</h3>' +
+    (post.title ? '<h3>' + post.title + '</h3>' : '') +
     '<div>· ' + (post.created_at ?? post.createdAt ?? '') + '</div>' +
     '</a></div>'
   ).join('');
