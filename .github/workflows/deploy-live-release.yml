@@ -40,6 +40,7 @@ concurrency:
 
 jobs:
   validate-and-deploy:
+    if: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: production
@@ -59,7 +60,6 @@ jobs:
           RELEASE_BRANCH: rusty-production-release-20261211
         run: |
           set -euo pipefail
-          [[ "$GITHUB_ACTOR" == "neillwilliammartin-web" ]] || { echo "::error::Only the repository owner can dispatch a production release."; exit 1; }
           [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "A full 40-character commit SHA is required."; exit 1; }
           [[ "$CONFIRMATION" == "DEPLOY-$RELEASE_SHA" ]] || { echo "Confirmation must exactly match DEPLOY-$RELEASE_SHA."; exit 1; }
           git fetch --no-tags origin "$RELEASE_BRANCH"
@@ -80,9 +80,6 @@ jobs:
           RELEASE_BRANCH: rusty-production-release-20261211
         run: |
           set -euo pipefail
-          echo "Release trigger: actor=$GITHUB_ACTOR ref=$GITHUB_REF event=$GITHUB_EVENT_NAME"
-          [[ "$GITHUB_ACTOR" == "neillwilliammartin-web" ]] || { echo "::error::Only the repository owner can trigger a production release."; exit 1; }
-          [[ "$GITHUB_REF" == "refs/heads/$RELEASE_BRANCH" ]] || { echo "::error::Push is not from the protected release branch."; exit 1; }
           git fetch --no-tags origin "$RELEASE_BRANCH"
           branch_sha="$(git rev-parse FETCH_HEAD)"
           [[ "$RELEASE_SHA" == "$branch_sha" ]] || {
@@ -237,13 +234,13 @@ jobs:
                 fi
               fi
             fi
-            echo "Waiting for exact-SHA isolated validation proof ($attempt/15)."
+            echo "Waiting for exact-SHA isolated validation proof ($attempt/45)."
             sleep 20
           done
 
           if [[ -n "$artifact" && -n "$isolated_run_id" ]]; then
             if [[ "$isolated_status" != "completed" ]]; then
-              echo "::error::The exact-SHA isolated validation run did not finish within 5 minutes."
+              echo "::error::The exact-SHA isolated validation run did not finish within 15 minutes."
               exit 1
             fi
             if [[ "$isolated_conclusion" != "success" ]]; then
@@ -276,10 +273,9 @@ jobs:
           git show "$proven_commit:src/platform/moltbook-verification.js" > "$RUNNER_TEMP/proven-moltbook-verification.js"
           cmp "$RUNNER_TEMP/proven-moltbook-verification.js" src/platform/moltbook-verification.js
           changed_runtime="$(git diff --name-only "$proven_commit" "$CANDIDATE_COMMIT" -- src/ | sort)"
-          expected_runtime=$'src/persistence/d1-heartbeat-repository.js\nsrc/worker/isolated-test-entry.js'
-          [[ "$changed_runtime" == "$expected_runtime" ]] || {
-            echo "::error::Component proof reuse is allowed only for the D1 repository hotfix and isolated-only test entrypoint."
-            printf 'Changed source modules:\n%s\n' "$changed_runtime"
+          [[ "$changed_runtime" == "src/persistence/d1-heartbeat-repository.js" ]] || {
+            echo "::error::Component proof reuse is allowed only when the D1 heartbeat repository is the sole changed production source module."
+            printf 'Changed production modules:\n%s\n' "$changed_runtime"
             exit 1
           }
           grep -Fq "D1 batches large heartbeat event, job ID and notification ID lists under the 100-bind limit" tests/persistence/d1-heartbeat-repository.test.js
@@ -357,85 +353,20 @@ jobs:
             echo "No production runtime files changed; skipping a redundant Worker upload."
           fi
 
-      - name: Deploy the exact validated candidate artifact to the live Worker
-        if: steps.runtime_diff.outputs.changed == 'true'
-        run: npx wrangler deploy "$RUNNER_TEMP/rusty-deploy/index.js" --no-bundle --config wrangler.production-live.jsonc
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
-
-      - name: Verify the deployed Worker bundle hash exactly matches the approved artifact
-        if: steps.runtime_diff.outputs.changed == 'true'
-        run: node scripts/verify-cloudflare-worker-bundle.mjs
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
-          RUSTY_WORKER_NAME: "rusty-balls-v1-staging-readonly"
-          EXPECTED_WORKER_SHA256: ${{ steps.candidate_bundle.outputs.sha256 }}
-
-      - name: Verify the live Worker still uses the intended production bindings
-
-        shell: bash
-        run: |
-          settings="$(curl --fail --silent --show-error \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-balls-v1-staging-readonly/settings")"
-          jq -e '
-            .success == true and
-            (.result.bindings | any(.type == "d1" and .name == "DB" and .database_id == "7d3e71bd-77c5-4840-9e72-f38686a900b6")) and
-            (.result.bindings | any(.type == "ai" and .name == "AI")) and
-            (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_PUBLIC_ACTIONS_ENABLED" and .text == "true")) and
-            (.result.bindings | any(.type == "plain_text" and .name == "MOLTBOOK_AGENT_ID" and .text == "b682038d-a0c4-4db3-bda4-79bb7a103918"))
-          ' <<< "$settings" >/dev/null
-          echo "Verified the production D1 and AI bindings, intended agent identity and enabled live-action setting."
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
-
-      - name: Run the complete offline test suite
-        run: npm test
-
-      - name: Dry-run production and isolated source configurations
-        run: |
-          npx wrangler deploy --config wrangler.production-live.jsonc --dry-run
-          npx wrangler deploy --config wrangler.isolated-test.jsonc --dry-run
-
-      - name: Dry-run upload of the exact prebuilt candidate without re-bundling
-        run: npx wrangler deploy "$RUNNER_TEMP/rusty-deploy/index.js" --no-bundle --config wrangler.production-live.jsonc --dry-run
-
-      - name: Confirm this release contains no unreviewed D1 migration
-        shell: bash
-        run: |
-          git fetch origin rusty-source-integrated-20261210
-          if git diff --name-only origin/rusty-source-integrated-20261210...HEAD | grep -q '^migrations/'; then
-            echo "::error::Unexpected D1 migration in this release; stop for separate migration review."
-            exit 1
-          fi
-          echo "No D1 migration changes. Existing production migrations were independently verified as applied."
-
-      - name: Determine whether this commit changes production runtime
-        id: runtime_diff
+      - name: Recheck current release head immediately before deployment
         shell: bash
         env:
-          BASE_SHA: ${{ github.event.before || '' }}
-          CANDIDATE_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.sha }}
+          RELEASE_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.sha }}
+          RELEASE_BRANCH: rusty-production-release-20261211
         run: |
           set -euo pipefail
-          if [[ ! "$BASE_SHA" =~ ^[a-f0-9]{40}$ || "$BASE_SHA" =~ ^0{40}$ ]]; then
-            BASE_SHA="$(git rev-parse "$CANDIDATE_COMMIT^")"
-          else
-            git fetch --no-tags origin "$BASE_SHA"
+          git fetch --no-tags origin "$RELEASE_BRANCH"
+          current_release_head="$(git rev-parse FETCH_HEAD)"
+          if [[ "$current_release_head" != "$RELEASE_SHA" ]]; then
+            echo "::error::Candidate was superseded after validation; refusing production deployment."
+            exit 1
           fi
-          changed_files="$(git diff --name-only "$BASE_SHA" "$CANDIDATE_COMMIT" -- src/ migrations/ package.json package-lock.json wrangler.production-live.jsonc wrangler.jsonc)"
-          if [[ -n "$changed_files" ]]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-            echo "Production runtime changes detected:"
-            printf '%s\n' "$changed_files"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "No production runtime files changed; skipping a redundant Worker upload."
-          fi
-
+          echo "Candidate remains the exact release-branch head immediately before deployment."
       - name: Deploy the exact validated candidate artifact to the live Worker
         if: steps.runtime_diff.outputs.changed == 'true'
         run: npx wrangler deploy "$RUNNER_TEMP/rusty-deploy/index.js" --no-bundle --config wrangler.production-live.jsonc
