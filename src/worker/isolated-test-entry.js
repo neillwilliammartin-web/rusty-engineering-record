@@ -602,28 +602,11 @@ export default {
             throw error;
           }
         };
-        let directSolverPreflight = { attempted: false, solverAvailable: typeof solver === 'function' };
-        if (typeof solver === 'function') {
-          try {
-            const output = await solver(challengeText, { pass: 0 });
-            let rawParsed = null;
-            try { rawParsed = typeof output?._rawResponse === 'string' ? JSON.parse(output._rawResponse) : null; } catch { rawParsed = null; }
-            directSolverPreflight = {
-              attempted: true,
-              outputKeys: Object.keys(output && typeof output === 'object' ? output : {}).slice(0, 20),
-              responseDiagnosticsPresent: Boolean(output?._responseDiagnostics),
-              rawResponseLength: typeof output?._rawResponse === 'string' ? output._rawResponse.length : null,
-              parseFailed: output?._parseFailed === true,
-              operandA: describeShape(output?.operandA), operandB: describeShape(output?.operandB),
-              confidence: describeShape(output?.confidence),
-              rawResponseKeys: Object.keys(rawParsed && typeof rawParsed === 'object' ? rawParsed : {}).slice(0, 12),
-              rawOperandA: describeShape(rawParsed?.operandA), rawOperandB: describeShape(rawParsed?.operandB),
-              rawConfidence: describeShape(rawParsed?.confidence)
-            };
-          } catch (error) {
-            directSolverPreflight = { attempted: true, threw: classifySolverError(error) };
-          }
-        }
+        const directSolverPreflight = {
+          attempted: false,
+          solverAvailable: typeof solver === 'function',
+          skippedReason: 'the two independent challenge passes are the verification proof'
+        };
         const handler = createMoltbookVerificationHandler({
           apiKey: 'ISOLATED_TEST_ONLY_NOT_A_REAL_KEY',
           solveChallenge: solveAndRecord,
