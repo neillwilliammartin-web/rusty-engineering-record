@@ -1,6 +1,6 @@
 # Rusty — production handover and next actions
 
-**Last verified:** 2026-12-12 19:54 UTC  
+**Last verified:** 2026-12-12 19:55 UTC  
 **Current status:** Notification resource-exhaustion recovery is deployed as Worker v111, serving 100% traffic from release commit `c291c7ea2ff7d6ae1faed1fd498359c282a51588` (version ID `5cf1d9f8-f249-4c4f-8ff9-afdb6f9694de`, deployment `ba38d430-935b-42b3-a9af-bdfdeecd925c`). The Workers AI daily Neuron allowance remains exhausted until 00:00 UTC on 2026-12-13. Rusty remains deliberately paused: the quota lock and the independent public-verification/drafting safety hold both remain in force.
 
 ## 1. Source of truth
@@ -100,7 +100,7 @@ The production D1 was re-read after the version-104 deployment. The pause is sti
 3. First reconcile public action outcomes read-only: any visible-but-unverified comments, comments absent from the correct thread, posts absent from the public profile, and uncertain network submissions. Never assume absence when the readback is incomplete. Do not resend ambiguous actions.
 4. The offline 9/10 fixtures are regression evidence, not a measured 90% live-model accuracy result. Use only normal live, bounded operational challenges after reset to observe model performance. Keep failures held and record each failure's challenge evidence/lesson.
 5. Do not resume normal scheduled work while any public action remains ambiguous or challenge verification/draft safety is below the release standard. When safe, resume only with a version-checked update and preserve the 15:45 logical heartbeat, held jobs and pending inbox work.
-6. Resume with bounded workload pacing under the 7,926-Neuron working cap and 2,074 protected reserve. No public action may bypass both verification and readback safety gates.
+6. Resume with bounded workload pacing under the complete 8,454-Neuron working cap and 1,546 protected reserve. This includes two private research recommendations at 264 Neurons each; the 7,926 / 2,074 figures are the superseded core-only budget. No public action may bypass verification and readback safety gates.
 
 ## 6. Live pause — remains in force
 
