@@ -1226,7 +1226,9 @@ export function classifyVerificationDecision({
     Number.isFinite(solution.a) && Number.isFinite(solution.b) &&
     ['+', '-', '*', '/'].includes(solution.op) &&
     typeof solution.answer === 'string' &&
-    solution.evidence && typeof solution.evidence === 'object');
+    solution.evidence && typeof solution.evidence === 'object' &&
+    ['operandA', 'operandB', 'operation', 'question'].every(key =>
+      typeof solution.evidence[key] === 'string' && solution.evidence[key].trim().length > 0));
 
   if (uncertainSubmission) {
     return {
