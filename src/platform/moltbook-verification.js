@@ -1116,12 +1116,14 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const sourceUnits = rawSourceUnits || groundedSpeedUnit;
   const unitsA = unitSignature(rawEvidence.operandA) || unitSignatureAfterEvidence(challengeText, rawEvidence.operandA);
   const unitsB = unitSignature(rawEvidence.operandB) || unitSignatureAfterEvidence(challengeText, rawEvidence.operandB);
-  const inheritedSpeedUnit = Boolean(groundedSpeedUnit) && (
-    speedMagnitudeChange || (
-      /(?:speed\\w*by|accelerat\\w*by|boost\\w*by|slow\\w*by|reduc\\w*by|decreas\\w*by|gain\\w*by|lose\\w*by|increase\\w*by)/u.test(source) &&
-      containsNoisyTerm(challengeText, ['speed', 'velocity'])
-    )
-  );
+  const speedCueText = normalizeCueTokens(challengeText).join('');
+  const inheritedSpeedUnit = Boolean(groundedSpeedUnit) &&
+    (!unitsA || unitsA === groundedSpeedUnit) &&
+    (!unitsB || unitsB === groundedSpeedUnit) &&
+    (speedMagnitudeChange || (
+      /(?:speed\\w*by|accelerat\\w*by|boost\\w*by|slow\\w*by|reduc\\w*by|decreas\\w*by|gain\\w*by|lose\\w*by|increase\\w*by)/u.test(speedCueText) &&
+      /(?:new|total)?(?:speed|velocity)/u.test(speedCueText)
+    ));
   const forceDimension = physicalDimension(challengeText) === 'force';
   const inheritedForceUnit = (explicitForceIncrease || explicitForceReduction || explicitForceScale) && forceDimension &&
     ((!unitsA && unitsB === sourceUnits) || (!unitsB && unitsA === sourceUnits));
