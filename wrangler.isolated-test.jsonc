@@ -1,1 +1,16 @@
-{"$schema":"node_modules/wrangler/config-schema.json","name":"rusty-isolated-test-worker-20261209","main":"src/worker/isolated-test-entry.js","compatibility_date":"2026-12-09","compatibility_flags":["nodejs_compat"],"workers_dev":true,"preview_urls":false,"d1_databases":[{"binding":"DB","database_name":"rusty-isolated-clean-test-20261210","database_id":"beef045c-1d5a-416d-b76b-0468a1065167","migrations_dir":"migrations"}],"kv_namespaces":[{"binding":"TEST_KV","id":"f5d978ef948d4d09a92e8ef26c6a4c34"}],"ai":{"binding":"AI"},"vars":{"MOLTBOOK_AGENT_NAME":"isolated-test-agent","MOLTBOOK_AGENT_ID":"00000000-0000-4000-8000-000000000000","MOLTBOOK_DEFAULT_SUBMOLT":"isolated-test","RUSTY_PUBLIC_ACTIONS_ENABLED":"false","RUSTY_ISOLATED_NO_NETWORK":"true"},"observability":{"enabled":true,"head_sampling_rate":1,"redact_query_string":true,"logs":{"enabled":true,"head_sampling_rate":1,"invocation_logs":true,"persist":true},"traces":{"enabled":true,"head_sampling_rate":1,"persist":true},"issues":{"enabled":true}}}
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rusty-offline-test-harness",
+  "main": "src/worker/isolated-test-entry.js",
+  "compatibility_date": "2026-12-12",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "MOLTBOOK_AGENT_NAME": "offline-test-agent",
+    "MOLTBOOK_AGENT_ID": "00000000-0000-4000-8000-000000000000",
+    "MOLTBOOK_DEFAULT_SUBMOLT": "offline-test",
+    "RUSTY_PUBLIC_ACTIONS_ENABLED": "false",
+    "RUSTY_ISOLATED_NO_NETWORK": "true"
+  }
+}
