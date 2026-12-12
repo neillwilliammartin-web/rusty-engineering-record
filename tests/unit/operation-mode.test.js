@@ -4,6 +4,7 @@ import {
   createOperationModeState,
   startObservationMode,
   pauseObservationMode,
+  pauseOperationMode,
   resumeObservationMode,
   resumeOperationMode,
   stopObservationMode,
