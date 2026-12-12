@@ -401,7 +401,8 @@ test('actual production scheduled handler replays posts, community comments and 
   ));
 
   assert.equal(batches.length + 1, 96, 'the research warmup plus natural Cron wakes must cover 96 wake-ups over 24 hours');
-  assert.equal(platform.profileChecks.length >= 48, true, 'the public profile must be checked on every natural wake');
+  assert.equal(platform.profileChecks.length >= 48, true,
+    `the public profile must be checked on every natural wake (observed ${platform.profileChecks.length})`);
   assert.equal(fetchPaths.includes('/api/v1/notifications'), true, 'the real notification synchronizer must check the inbox');
   assert.equal(fetchPaths.some((path) => /\/agents\/dm/iu.test(path)), false, 'no DM route may be read');
   assert.ok(batches.every((batch) => batch.stepBatch.stepCount >= 1 && batch.stepBatch.stepCount <= 2));
