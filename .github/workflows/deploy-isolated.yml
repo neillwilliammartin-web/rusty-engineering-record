@@ -2,9 +2,6 @@
 name: Rusty isolated validation and deploy
 
 on:
-  push:
-    branches:
-      - rusty-production-release-20261211
   workflow_dispatch:
     inputs:
       source_branch:
@@ -29,13 +26,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: rusty-isolated-worker-deploy-${{ github.event_name == 'push' && github.sha || github.event.workflow_run.head_sha || inputs.source_branch }}
+  group: rusty-isolated-worker-deploy-${{ github.event.workflow_run.head_sha || inputs.source_branch }}
   cancel-in-progress: false
 
 jobs:
   validate-and-deploy:
     timeout-minutes: 39
-    if: ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && contains(fromJSON('["rusty-reliability-current-release-20261211","rusty-production-release-20261211"]'), inputs.source_branch) && inputs.confirmation == 'DEPLOY-ISOLATED') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'rusty-production-release-20261211') || (github.event_name == 'push' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web') }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && contains(fromJSON('["rusty-reliability-current-release-20261211","rusty-production-release-20261211"]'), inputs.source_branch) && inputs.confirmation == 'DEPLOY-ISOLATED') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'rusty-production-release-20261211') }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out the isolated candidate source
@@ -46,7 +43,7 @@ jobs:
       - name: Pin the exact source commit under test
         shell: bash
         env:
-          EXPECTED_SOURCE_COMMIT: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.event_name == 'push' && github.sha || '' }}
+          EXPECTED_SOURCE_COMMIT: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || '' }}
         run: |
           set -euo pipefail
           candidate_source_commit="$(git rev-parse HEAD)"
