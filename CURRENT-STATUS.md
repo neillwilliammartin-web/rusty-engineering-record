@@ -39,11 +39,11 @@
 Production remains **v98**. No candidate code has been deployed.
 
 1. **Real-AI challenge proof:** after merge, the automatic isolated run must execute Rusty's real Workers AI verification challenge successfully, save the learning record, and pass network-block, zero-public-write and D1 replay checks on the exact release SHA. The earlier quota-blocked run is not a pass.
-2. **Independent review:** PR #35 needs two distinct actual GitHub APPROVED reviewers. The production workflow verifies reviewer logins against the PR review API.
-3. **Exact release approval:** after merge, the approval record must be added to main and pin the exact release-branch head SHA, recovered-source attestation blob SHA, live-v98 hash, candidate index/map/archive hashes and the two approved reviewer logins.
+2. **Owner-authorised release:** the repository owner (`neillwilliammartin-web`) dispatches the production workflow from the release branch, supplies the exact 40-character release SHA and confirms `DEPLOY-<exact SHA>`. No additional human reviewers are required.
+3. **Exact artifact and proof:** the workflow verifies the recovered-v98 attestation, exact-SHA source-CI artifact, deterministic asset checksums, exact-SHA isolated proof and production read-back. The owner-only dispatch and SHA confirmation are the release authorization.
 4. **Exact release artifact and proof:** the controlled production workflow requires successful source CI and the automatic isolated proof artifact for that same exact release SHA. It deploys the prebuilt bundle without re-bundling and then reads back Worker version, bundle hash, bindings, 100% traffic and Cron.
 
-The production workflow accepts either the exact original source commit as an ancestor or the verified exact-tree/build-match attestation above plus two-reviewer approval. The attestation is pinned; this is not a general reconstruction bypass.
+The production workflow accepts either the exact original source commit as an ancestor or the verified exact-tree/build-match attestation above. The attestation is pinned; this is not a general reconstruction bypass. Only the repository owner can dispatch the production workflow, and the exact release SHA must be confirmed.
 
 ## Repository organization
 
