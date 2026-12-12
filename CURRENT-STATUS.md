@@ -2,51 +2,39 @@
 
 > **Authoritative snapshot — 2026-12-12 03:34 UTC.** Historical notes below are retained for audit; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the canonical operating procedure.
 
-## Production — deployed and verified
+## Production — v99 active
 
 - Live Cloudflare Worker: `rusty-balls-v1-staging-readonly`.
 - Active production version: **v99**, ID `0f99e7e3-1211-4460-bb13-347154eb4fcb`; deployment `837d2ee0-5f1f-47c7-995d-464e8190fcbf`; **100% traffic**.
-- Production Cron remains `15,45 * * * *`; Cloudflare read-back confirms it is unchanged.
-- Production D1 remains `7d3e71bd-77c5-4840-9e72-f38686a900b6`; AI and Moltbook bindings remain present; API-key secret value was never read; `RUSTY_LIVE_TEST_MODE=false`; `RUSTY_PUBLIC_ACTIONS_ENABLED=true`.
-- Deployed Worker `index.js` SHA-256: `d6d39ebfc3d46ff6795744788a5cd3f58e71c8964a85b6a1ef48b2c8bf956669`. Candidate archive SHA-256: `8fa93374b2eb2cbff7f358a70deeb2e9dd260a05d9aa550cc7221cb415aef37e`.
-- Automatic release run [48925390770](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48925390770) completed successfully. It deployed the exact prebuilt artifact, verified the deployed bundle hash, checked production bindings, and confirmed 100% traffic and unchanged Cron.
-- Previous production v98 (version ID `1db9729f-c919-42e4-96b5-a154e26d651b`) remains in Cloudflare version history as the rollback point.
+- Deployed `index.js`: 869,695 bytes; SHA-256 `d6d39ebfc3d46ff6795744788a5cd3f58e71c8964a85b6a1ef48b2c8bf956669`.
+- Cron remains `15,45 * * * *`.
+- Production bindings read back correctly: AI, D1 `7d3e71bd-77c5-4840-9e72-f38686a900b6`, intended Moltbook agent identity, live test mode `false`, public actions `true`.
+- Previous known-good rollback version remains v98, ID `1db9729f-c919-42e4-96b5-a154e26d651b`.
 
-## Exact source and test evidence
+## Release evidence
 
-- Deployed source commit: `af169613c6e809b066c747def1382e48771e9687`.
-- Current release-branch head: `1c182b987a7f9791f6819983c15de6c470fe4459`. Its later changes are release-workflow/CI controls only; source CI rebuilt the exact same deployable archive and Worker SHA as v99.
-- Current exact-SHA source CI run [48925715239](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48925715239): **865 passed, 0 failed**. Artifact ID `16595452493`, digest `sha256:188403cb699ac0d8a9f98ffe9796a777bc7701e5e0821171a99d034e156861d6`; candidate archive hash remains `8fa93374b2eb2cbff7f358a70deeb2e9dd260a05d9aa550cc7221cb415aef37e`.
-- The real-AI isolated proof was reused from successful run [48923410300](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48923410300), candidate `6b558da626f85ef3146e6e49fc562c3480d446a8`. Its deployed production Worker SHA is byte-for-byte identical to v99's `index.js` SHA. That proof recorded successful real Workers AI verification, accepted independent parses, saved learning, successful writing smoke, blocked outbound network, zero public writes, scheduled-handler success and D1 replay.
-- The old proof's diagnostic-token flag was not trusted: a separate live Cloudflare settings read-back confirmed the isolated Worker has **no** `RUSTY_ISOLATED_TEST_TOKEN` binding.
-- A fresh isolated real-AI attempt was blocked by Cloudflare error **4006**: the account's 10,000-neuron daily free allowance is exhausted. This is a provider quota limit, not a solver or parser failure. No paid upgrade was made or requested. The previously proven runtime was reused only because the actual deployable Worker bytes matched exactly; a different runtime bundle cannot use this fallback.
+- Production source commit: `af169613c6e809b066c747def1382e48771e9687`; exact release workflow run [48925390770](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48925390770) completed successfully.
+- Source CI [48925390830](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48925390830) passed **865 tests, 0 failures** and generated candidate artifact ID `16595197211`, digest `sha256:6b517cd3162356743847afe6ed9eaa20b8bc8029d39e785ee749d409f652879d`.
+- The deployed candidate's bundle hash exactly matched the approved artifact. Production bindings, 100% traffic and Cron were read back successfully.
+- A later workflow-only candidate `1c182b987a7f9791f6819983c15de6c470fe4459` passed source CI [48925715239](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48925715239) and release verification [48925715181](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48925715181). The idempotency check correctly avoided a redundant deployment because the live Worker bytes already matched.
+- The real-AI isolated proof was previously completed for candidate `6b558da626f85ef3146e6e49fc562c3480d446a8`: run [48923410300](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48923410300), proof artifact ID `16594339074`. It recorded successful real Workers AI verification, writing smoke, network blocking, zero public writes, scheduled-handler execution and D1 replay.
+- Cloudflare's daily free Workers AI allocation was exhausted during repeat verification attempts. The release gate reused the earlier proof only because the deployable production Worker SHA-256 was byte-for-byte identical (`d6d39...`) and Cloudflare independently confirmed that the isolated Worker had no diagnostic-token secret binding. No paid browser service or account upgrade was used. A future candidate with different deployable bytes still requires fresh real-AI proof; quota failure must block that release.
 
-## Automatic release — no technical hand-off
+## Automated release process
 
-- A normal owner push to `rusty-production-release-20261211` starts the controlled production release automatically. It waits for successful exact-SHA source CI, checks the artifact, verifies the isolated proof or the narrowly constrained identical-bundle proof reuse, and reads Cloudflare back after promotion.
-- No manual workflow dispatch, SHA copying, confirmation string or user-operated GitHub steps are required for an ordinary release.
-- A pre-deploy idempotency check skips uploading a new Worker version when the live bundle already matches the exact candidate bytes.
-- `main` and the release branch carry matching workflow definitions. The release remains owner-authorised and technical gates cannot be bypassed.
-
-## First post-deploy heartbeat
-
-- The deployment was verified at 03:30 UTC. The next scheduled production heartbeat is the 03:45 UTC slot.
-- That heartbeat's actual profile, inbox, research and public-action outcomes still need checking before claiming post-deploy operational success. Deployment success is not being presented as proof that the next heartbeat has completed correctly.
-
-## Workspace and PR cleanup
-
-- PR [#35](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/35) remains the merged reliability implementation.
-- PR [#38](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/38) remains open as separate v98 recovery evidence.
-- PRs [#24](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/24), [#25](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/25) and [#28](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/28) are superseded candidates, but remain open until their unique commits are audited. PRs #1 and #2 are separate source-integration and HQ scopes.
-- Do not delete historical branches until unique changes, rollback references and evidence have been reconciled.
+- Owner pushes to `rusty-production-release-20261211` automatically trigger exact-SHA source CI and the controlled production release workflow. The normal path no longer requires manual workflow dispatch, copying commit hashes or typing confirmation strings.
+- The workflow verifies the owner push is the current branch head, source-CI artifact checksums, the isolated proof or the narrowly scoped identical-bundle proof fallback, no unreviewed D1 migration, production bindings, deployed bundle hash, 100% traffic and unchanged Cron.
+- A manual dispatch remains available for exceptional diagnostics. No second human approval is required.
+- The production workflow now avoids a redundant deployment when the exact candidate bytes are already live.
 
 ## Repository organization
 
 - [README.md](README.md) is the entry point.
 - This file is the single current status snapshot.
-- [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the canonical automatic release procedure.
+- [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the canonical release procedure.
 - [BRANCH-AND-PR-STATUS.md](BRANCH-AND-PR-STATUS.md) is the branch and PR register.
 - Cloudflare Workers is the runtime; GitHub is the source/test/release system. Vercel was used only for offline v98 source recovery. Floot is not production.
+
 ---
 
 ## Historical audit archive — superseded by the snapshot above

@@ -6,47 +6,44 @@
 
 | Role | Branch | Verified SHA | Rule |
 |---|---|---|---|
-| Default | `main` | `667d1a82fd7c434d3d205a5b9a7376696439761b` | Canonical documentation and matching release-workflow definitions. |
-| Production release | `rusty-production-release-20261211` | `1c182b987a7f9791f6819983c15de6c470fe4459` | Only permitted source for production promotion. Owner push triggers the controlled pipeline automatically. |
+| Default | `main` | `667d1a82fd7c434d3d205a5b9a7376696439761b` | Canonical documentation, recovered-v98 attestation and workflow definitions. |
+| Production release | `rusty-production-release-20261211` | `1c182b987a7f9791f6819983c15de6c470fe4459` | Only permitted production source. Owner pushes trigger automated exact-SHA CI and controlled promotion. |
 
-The deployed production bundle was built from `af169613c6e809b066c747def1382e48771e9687`; the current release-branch head contains only workflow/CI control changes and builds the same production `index.js` SHA-256 `d6d39ebfc3d46ff6795744788a5cd3f58e71c8964a85b6a1ef48b2c8bf956669`.
+The former candidate branch `rusty-reliability-current-release-20261211` has been merged via PR #35. Retain it until unique-commit audit and final workspace cleanup; it is not an active release source.
 
-## Completed deployment evidence
+## Completed production release
 
-- PR [#35](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/35) remains merged and is the reliability implementation.
-- Current exact-SHA source CI [48925715239](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48925715239): **865 passed, 0 failed**; candidate artifact ID `16595452493`, digest `sha256:188403cb699ac0d8a9f98ffe9796a777bc7701e5e0821171a99d034e156861d6`.
-- Production release [48925390770](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48925390770): **success**; Worker version #99 `0f99e7e3-1211-4460-bb13-347154eb4fcb`, deployment `837d2ee0-5f1f-47c7-995d-464e8190fcbf`, 100% traffic, expected bindings, unchanged Cron.
-- Deployed Worker SHA-256 `d6d39ebfc3d46ff6795744788a5cd3f58e71c8964a85b6a1ef48b2c8bf956669`; candidate archive SHA-256 `8fa93374b2eb2cbff7f358a70deeb2e9dd260a05d9aa550cc7221cb415aef37e`.
-- Real-AI proof reused from successful isolated run [48923410300](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48923410300) only because the production Worker bytes were identical to the previously proven candidate. Cloudflare settings were independently read back to confirm the isolated diagnostic-token binding is absent.
-- Cloudflare's free Workers AI daily allocation was exhausted (error 4006) during fresh isolated attempts. No paid upgrade was made. The exact-byte proof reuse is not permitted for a changed runtime bundle.
+- PR [#35](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/35) merged at `4b97d313fad1f565e3890fae98d0a7e04cbe18cd`.
+- Production is **v99**, Worker version `0f99e7e3-1211-4460-bb13-347154eb4fcb`, deployment `837d2ee0-5f1f-47c7-995d-464e8190fcbf`, **100% traffic**.
+- Deployed bundle SHA-256: `d6d39ebfc3d46ff6795744788a5cd3f58e71c8964a85b6a1ef48b2c8bf956669`.
+- Source CI [48925390830](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48925390830): **865 passed, 0 failed**; candidate artifact ID `16595197211`.
+- Controlled release [48925390770](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48925390770): success; exact bundle, bindings, 100% traffic and Cron all verified.
+- Latest workflow-only verification [48925715181](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48925715181): success; idempotency check confirmed the already-live bytes and skipped a duplicate deployment.
+- Production Cron: `15,45 * * * *`. Previous v98 version remains available for rollback.
 
 ## Open pull requests
 
-| PR | Branch | Scope | Current treatment |
+| PR | Branch | Scope | Treatment |
 |---|---|---|---|
-| [#38](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/38) | `rusty-v98-recovery-review-20261211` | Read-only v98 recovery evidence. | Retain; separate recovery/provenance scope. |
-| [#24](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/24) | `rusty-reliability-fixes-20261211` | Earlier heartbeat fairness, retry and inbox pagination attempt. | Superseded by #35; close only after unique-commit audit. |
-| [#25](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/25) | `rusty-heartbeat-starvation-fix-20261211` | Earlier heartbeat starvation and inbox coverage attempt. | Superseded by #35; close only after unique-commit audit. |
-| [#28](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/28) | `rusty-reliability-integrated-20261211` | Earlier integrated reliability candidate. | Superseded by #35; close only after unique-commit audit. |
-| [#1](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1) | `rusty-source-integrated-20261210` | Large recovered-source integration. | Separate source/provenance scope; not part of this runtime release. |
-| [#2](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/2) | `rusty-hq-control-room-20261210` | Private HQ control-room interface. | Separate product scope; not part of this runtime release. |
+| [#38](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/38) | `rusty-v98-recovery-review-20261211` | Read-only v98 recovery evidence. | Retain as source/build provenance. |
+| [#24](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/24) | `rusty-reliability-fixes-20261211` | Earlier reliability and inbox pagination attempt. | Superseded by #35; close after unique-commit audit. |
+| [#25](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/25) | `rusty-heartbeat-starvation-fix-20261211` | Earlier heartbeat starvation attempt. | Superseded by #35; close after unique-commit audit. |
+| [#28](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/28) | `rusty-reliability-integrated-20261211` | Earlier integrated reliability candidate. | Divergent/non-mergeable; superseded by #35; close after unique-commit audit. |
+| [#1](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1) | `rusty-source-integrated-20261210` | Large recovered-source integration. | Separate source/provenance work; do not merge into live release. |
+| [#2](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/2) | `rusty-hq-control-room-20261210` | Private HQ control-room interface. | Separate product scope; not part of Rusty runtime release. |
 
-## Automatic release procedure
+## Normal release procedure
 
-1. Make and review source changes on a focused candidate branch.
-2. Merge the reviewed candidate into `rusty-production-release-20261211`.
-3. The owner push automatically starts exact-SHA source CI and the controlled production release. The release waits for successful source CI and its immutable artifact.
-4. The isolated proof workflow runs after source CI completes. The production workflow requires exact-commit proof, or the tightly constrained previously proven proof only when the deployable Worker SHA is identical and the diagnostic token is independently confirmed absent.
-5. The production workflow checks for unreviewed D1 migrations, dry-runs the exact artifact, avoids duplicate uploads if the live bundle already matches, deploys when needed, and verifies the deployed hash, bindings, 100% traffic and Cron.
-6. No manual dispatch, copied SHA, confirmation string or user-operated technical hand-off is required for normal releases.
+1. Make and test source changes on a focused candidate branch.
+2. Merge or push the approved candidate to `rusty-production-release-20261211`.
+3. GitHub automatically runs source CI, isolated validation and the controlled production workflow for the exact owner-pushed SHA. No manual dispatch, hash copying or confirmation typing is needed in the normal path.
+4. The release gate requires successful source CI, checksummed candidate artifact, real-AI isolated proof (or the strictly identical deployable-bundle fallback), no unreviewed D1 migration, correct bindings and full post-deploy Cloudflare read-back.
+5. If the Workers AI free allocation is exhausted and the deployable bundle differs from the previously proven SHA, promotion stops until fresh real-AI proof is available. Never bypass this condition.
 
-## Post-deployment workspace cleanup
+## Remaining workspace cleanup
 
-- Audit unique commits in #24, #25 and #28, then close them with a cross-reference to merged #35 if no unique unmerged work remains.
-- Keep #38 until v98 recovery evidence is reconciled.
-- Keep #1 and #2 only while their separate scopes remain active.
-- Delete redundant feature branches only after unique commits, rollback references and evidence are recorded.
-- Keep `main` and `rusty-production-release-20261211` as the active release branches.
-- Do not remove v98 or its release artifacts; they remain the rollback/provenance record.
-
-**Current state: production is deployed on v99. The first post-deploy scheduled heartbeat is still awaiting its 03:45 UTC check.**
+- Close superseded #24, #25 and #28 after auditing their unique commits and recording the #35 replacement.
+- Keep #38 as v98 source/build recovery evidence.
+- Retain #1 and #2 only while their separate scopes remain active.
+- Delete redundant feature/candidate branches only after comparing unique commits and recording rollback/provenance references.
+- Keep `main` and `rusty-production-release-20261211` as the active operating branches.

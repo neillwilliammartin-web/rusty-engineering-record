@@ -71,7 +71,7 @@ The production workflow supports two provenance modes:
 1. Exact original commit object present in GitHub history and an ancestor of the release SHA; or
 2. The exact-tree/build-match attestation above, pinned byte-for-byte to the recovered v98 baseline.
 
-For either mode, the owner-only manual workflow must be dispatched by `neillwilliammartin-web` from `rusty-production-release-20261211`. The owner supplies the exact current 40-character release SHA and confirms `DEPLOY-<exact SHA>`. The workflow obtains the source-CI artifact for that exact SHA, verifies its checksum manifest and deterministic bundle, requires the real-AI isolated proof for that exact SHA, checks production configuration and performs a Cloudflare read-back after deployment. No separate reviewer identities or hand-maintained approval file are required. The exact-tree fallback is not a general reconstruction bypass: only the pinned original source tree and the byte-identical live v98 build qualify.
+For either mode, an owner push by `neillwilliammartin-web` to `rusty-production-release-20261211` starts the normal release automatically. The workflow pins the event's exact 40-character SHA, obtains that commit's source-CI artifact, verifies its checksum manifest and deterministic bundle, requires isolated proof (or the narrowly scoped identical-deployable-bytes fallback), checks production configuration and performs a Cloudflare read-back. Manual dispatch remains available for exceptional diagnostics; no SHA copying, confirmation typing or second reviewer is required in the normal path. The exact-tree fallback is not a general reconstruction bypass: only the pinned original source tree and the byte-identical live v98 build qualify.
 
 ## 4. Reliability acceptance criteria
 
