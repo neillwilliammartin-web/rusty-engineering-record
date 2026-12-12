@@ -1,6 +1,6 @@
 # Rusty Work Resume State
 
-**Last checkpoint:** 2026-12-12 16:46 UTC  
+**Last checkpoint:** 2026-12-12 16:55 UTC  
 **Purpose:** One reliable place to resume Rusty work after a ChatGPT stream interruption. This file is operational state, not a release approval.
 
 ## Non-negotiable working rules
@@ -28,12 +28,12 @@
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`
 - One candidate branch: `rusty-single-live-candidate-20261212`
-- Latest candidate commit at checkpoint: `e4666a7ba36defa0976ca4d9f8c984cb8589bf63`
+- Latest candidate commit at checkpoint: `833242accb71e386f4938e3cff3226bd0da8c4be`
 - One candidate PR: **#108**
 - PR base: `rusty-production-release-20261211`
 - PR base SHA last read: `d10c77bb98cfad030aa4811125ccd1c8db4264f2`
 - PR was open and mergeable on the last read. Recheck before any merge.
-- Latest workflow definitions were byte-for-byte aligned with `main` in the run at candidate SHA `0201539d8f96cc16c9c4ab44b1f3f080f97d2003`; a later run repeated this check successfully at SHA `42c4cb0b92417e0f0982841c4d45abefc9583faf`.
+- Latest workflow definitions are byte-for-byte aligned with `main`; the candidate `.github/workflows/deploy-isolated.yml` and `main` both have blob SHA `340352c1d84e84c145494eae04ffb20cd6c64579`. The isolated proof expects `@cf/google/gemma-4-26b-a4b-it`, matching the candidate verification/writing model. Workflow/YAML alignment passed in runs `49000140133` and `49000333074`.
 - The candidate was last compared with `main` as 481 commits ahead and 183 behind. This is a large branch-history divergence: do not blindly merge all of `main`. Inspect changed runtime/workflow files and keep the release candidate deliberately scoped.
 
 ## Current Cloudflare resource identities
@@ -64,18 +64,12 @@
 
 ## Latest test evidence and open defects
 
-- Workflow run `48999364613` tested candidate SHA `42c4cb0b92417e0f0982841c4d45abefc9583faf`.
-- Its full offline suite reported **901 tests, 900 pass, 1 fail**.
-- Remaining failure: `tests/platform/moltbook-verification.test.js:762`, “inherits the unique OCR-grounded speed unit for a speed-up amount with noisy trailing text”. The attempts are rejected with `unit-evidence-mismatch`; result is `quarantined` instead of `verified`.
-- The earlier run `48998818353` at SHA `0201539d8f96cc16c9c4ab44b1f3f080f97d2003` reported **899 pass, 2 fail**: the same verification failure plus `tests/worker/deployment-config.test.js` expecting the obsolete staging Worker name.
-- The deployment-config test has since been corrected to expect `rusty-moltbook-live`; the latest 901-test run shows that test now passes.
-- Verification fixes already attempted:
-  - OCR filler cleanup around `um` in unit tokenisation.
-  - Additional grounded speed-unit handling.
-  - A later change to recognise noisy speed-up wording.
-  These attempts have **not yet cleared** the failing verification case. Do not call it fixed until the exact test and full suite pass.
-- No Neuron-budget failure appears in the latest full-suite result; the 900 passing tests include the current Neuron-budget/replay coverage. Still inspect/run the dedicated Neuron budget tests on the current candidate and investigate any failures before calling the suite green.
-- Latest candidate commit at checkpoint `e4666a7...` is a follow-up source change (“fix: recognise noisy speed-up wording in verification”). Its CI result must be fetched; do not assume it passes.
+- Run `49000140133` at SHA `87149e6285b2afb9ddbd2a1d790f52e13d8a8ba0`: **901 tests, 900 pass, 1 fail**. The acceleration inheritance case and stale isolated test expectation were fixed; only the OCR-expanded speed-up case remained.
+- Run `49000333074` at SHA `13c48f3ef3cefef1483d80b0a8b3d3d9b2eee69d`: **901 tests, 900 pass, 1 fail**; same final test at `tests/platform/moltbook-verification.test.js:762`.
+- New diagnostic detail from run `49000333074`: source unit and operand A both correctly identify `*centimetre|/second`; `speedMagnitudeChange=true`; but `unitSignatureAfterEvidence` incorrectly infers `unitsB="*metre"` by scanning beyond the plain numeric evidence `fOoOuR, uMm` into trailing OCR question text. This creates the false unit conflict; it is not a failure to identify the original speed unit.
+- Fix committed at exact candidate SHA `833242accb71e386f4938e3cff3226bd0da8c4be`: when `speedMagnitudeChange` is true, operands use only units explicitly quoted in their evidence. The parser no longer scans beyond a scalar evidence phrase and mistakes later question text/filler for a unit. Explicit conflicting units in operand evidence still remain detectable and rejected. For other challenge types, existing adjacent-unit recovery remains unchanged.
+- CI for exact SHA `833242accb71e386f4938e3cff3226bd0da8c4be` has not yet appeared in the last read. Fetch the run and require the OCR speed-up test plus the full 901-test suite to pass.
+- Neuron-budget tests were not among the failure set in runs `48999932615`, `49000140133`, or `49000333074`; each had only verification failure(s). Still explicitly review the dedicated Neuron budget/replay test files as part of the final green suite.
 
 ## What has not happened
 
@@ -87,9 +81,9 @@
 
 ## Next actions on resume
 
-1. Reread this file; fetch current candidate branch head, PR #108, and latest source-CI run.
-2. Fetch the latest failed verification test log and inspect the exact current implementation of `unitSignature`, `unitSignatureAfterEvidence`, `singleGroundedSpeedUnitSignature`, and `checkedSolution`. Reproduce the failing unit inference with a focused test; correct the algorithm using evidence from the challenge, not a test-only relaxation.
-3. Run targeted verification and Neuron-budget tests. Then run the full suite and require zero failures/skips.
+1. Reread this file; fetch current candidate branch head, PR #108, latest source-CI run, and Cloudflare identities.
+2. Fetch CI for exact candidate SHA `833242accb71e386f4938e3cff3226bd0da8c4be`. Confirm the targeted noisy speed-unit case and full test suite. The latest failed-run diagnostics pin the defect to a false `unitSignatureAfterEvidence` fallback beyond a scalar speed-change operand; the candidate now suppresses that fallback only for explicitly grounded speed-magnitude changes.
+3. If any test still fails, use the exact CI failure log and diagnostic fields, then update code and this checkpoint. Explicitly review `tests/replay/one-day-ai-neuron-workload.test.js`, `tests/replay/verification-budget-isolation.test.js`, and any Neuron/budget-related tests. Require zero failures and zero skipped tests for the full suite.
 4. Only after CI is fully green, run the isolated deployment workflow for this exact SHA. Prove a live Workers AI verification challenge is solved by Rusty, with learning persisted, external network blocked, and public writes disabled. Verify isolated token cleanup.
 5. Verify the remaining required runtime behaviour from automated isolated evidence and safe read-only/live telemetry: drafting, research, notifications, schedules, alternating profiles, held-reply independence, retry timing, inbox pagination, and heartbeat recovery.
 6. Confirm the exact tested SHA and immutable artifact are what the controlled production workflow will promote. Deploy only that exact SHA to `rusty-moltbook-live`; verify deployed bundle hash, production D1 and secret bindings, 100% traffic, and unchanged Cron.
