@@ -812,13 +812,13 @@ function finiteOperand(value) {
 }
 
 const OPERATION_CUES = Object.freeze({
-  '+': /(?:plus|add|adds|ads|added|adding|sum|altogether|inall|combined|together|increaseby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby|samedirection)/u,
+  '+': /(?:receiv\\w*more|plus|add|adds|ads|added|adding|sum|altogether|inall|combined|together|increaseby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby|samedirection)/u,
   '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|reduces(?:the)?forceby|reduces|reducespeedby|reducesspeedby|reducesspedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
   '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|product(?:of)?|factorof|triple|triples|tripled|tripling|uses?twoclaw(?:s)?)/u,
   '/': /(?:dividedby|quotient|over)/u
 });
 const OPERATOR_INFERENCE_CUES = Object.freeze({
-  '+': /(?:plus|adds|added|adding|add|sum|gained|gains|gain|increasedby|increaseby|acceleratesby|acceleratedby|acceleratingby|accelerateby|boostsby|samedirection)/u,
+  '+': /(?:receiv\\w*more|plus|adds|added|adding|add|sum|gained|gains|gain|increasedby|increaseby|acceleratesby|acceleratedby|acceleratingby|accelerateby|boostsby|samedirection)/u,
   '-': /(?:minus|subtracts|subtracted|subtracting|subtract|takenaway|slowsby|reducedby|reduces(?:the)?forceby|reduces|decreasedby|losing|loses|lost|lose|removed|oppositedirection)/u,
   '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|productof|factorof|triples|tripled|tripling|triple|uses?twoclaw(?:s)?)/u,
   '/': /(?:dividedby|divides|divided|divide|quotient)/u
