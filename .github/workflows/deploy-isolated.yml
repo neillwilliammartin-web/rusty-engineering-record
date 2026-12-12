@@ -40,7 +40,7 @@ on:
           - rusty-wakeslot-minute-normalization-20261211
           - rusty-inbox-pagination-overlay-20261211
           - rusty-reliability-current-release-20261211
-        default: rusty-source-integrated-20261210
+        default: rusty-reliability-current-release-20261211
       confirmation:
         description: "Type DEPLOY-ISOLATED to deploy only the isolated Rusty Worker"
         required: true
