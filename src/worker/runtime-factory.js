@@ -384,6 +384,12 @@ export function createRustyWorkerRuntime(env, {
       compactPrompt: true,
       writingBrief: {
         ...input.writingBrief,
+        // Keep the selected evidence in the compact system brief. The user
+        // context is intentionally short and must not be relied on to carry it.
+        inspiration: creativeContext.inspiration,
+        research: creativeContext.research,
+        cockneyVocabulary: creativeContext.cockneyVocabulary,
+        ideaPromptPool: creativeContext.ideaPromptPool,
         recentHistory: creativeContext.recentHistory,
         instruction: [
           ...buildNotificationQualityFeedbackRules(input.previousDraftFeedback?.diagnostics?.reasons),
