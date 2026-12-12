@@ -716,12 +716,30 @@ export default {
       // If the full 10+10 benchmark is safely skipped for budget reasons,
       // still prove one real provider-backed draft in each lane. Reservations
       // remain atomic and the lane budget prevents any overspend.
-      const communityCommentDraftSmokeTest = communityCommentDraftBenchmark.status === 'skipped'
-        ? await runSmokeTest(commentPrompts, input => runtime.ports.writing.draftComment(input))
-        : { status: 'covered-by-benchmark', ran: false, attempts: 0, accepted: communityCommentDraftBenchmark.meetsTarget === true };
-      const notificationReplyDraftSmokeTest = notificationReplyDraftBenchmark.status === 'skipped'
-        ? await runSmokeTest(replyPrompts, input => runtime.ports.writing.draftNotificationReply(input))
-        : { status: 'covered-by-benchmark', ran: false, attempts: 0, accepted: notificationReplyDraftBenchmark.meetsTarget === true };
+      const primaryProviderUnavailable = [
+        'ai-provider-error',
+        'ai-provider-timeout',
+        'ai-daily-neuron-quota-exhausted',
+        'ai-neuron-budget-reservation-denied'
+      ].includes(writingResult?.reason);
+      const skippedAfterProviderFailure = lane => ({
+        status: 'skipped',
+        ran: false,
+        attempts: 0,
+        accepted: false,
+        reason: 'provider-unavailable-after-primary-writing-test',
+        lane
+      });
+      const communityCommentDraftSmokeTest = primaryProviderUnavailable
+        ? skippedAfterProviderFailure('community-comments')
+        : communityCommentDraftBenchmark.status === 'skipped'
+          ? await runSmokeTest(commentPrompts, input => runtime.ports.writing.draftComment(input))
+          : { status: 'covered-by-benchmark', ran: false, attempts: 0, accepted: communityCommentDraftBenchmark.meetsTarget === true };
+      const notificationReplyDraftSmokeTest = primaryProviderUnavailable
+        ? skippedAfterProviderFailure('notification-replies')
+        : notificationReplyDraftBenchmark.status === 'skipped'
+          ? await runSmokeTest(replyPrompts, input => runtime.ports.writing.draftNotificationReply(input))
+          : { status: 'covered-by-benchmark', ran: false, attempts: 0, accepted: notificationReplyDraftBenchmark.meetsTarget === true };
       const communityDraftingVerified = communityCommentDraftBenchmark.status === 'completed'
         ? communityCommentDraftBenchmark.meetsTarget === true
         : communityCommentDraftSmokeTest.accepted === true;
