@@ -94,6 +94,14 @@ jobs:
       - name: Dry-run upload of the exact prebuilt candidate (no re-bundling)
         run: npx wrangler deploy artifacts/rusty-production-candidate/index.js --no-bundle --config wrangler.production-live.jsonc --dry-run
 
+      - name: Verify the live v98 production bundle has not drifted
+        run: node scripts/verify-cloudflare-worker-bundle.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+          RUSTY_WORKER_NAME: "rusty-balls-v1-staging-readonly"
+          EXPECTED_WORKER_SHA256: "3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1"
+
       - name: Upload exact production candidate and build manifest
         uses: actions/upload-artifact@v4
         with:
