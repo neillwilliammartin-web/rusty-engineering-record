@@ -1,6 +1,6 @@
 # Rusty Current Engineering Status
 
-> Authoritative snapshot — 2026-12-12 22:56 UTC. This section supersedes older snapshots below. WORK-RESUME-STATE.md is the operator handover; RELEASE-RUNBOOK.md is the release procedure.
+> Authoritative snapshot — 2026-12-12 22:57 UTC. This section supersedes older snapshots below. WORK-RESUME-STATE.md is the operator handover; RELEASE-RUNBOOK.md is the release procedure.
 
 ## Production — v122 deployed; operation remains paused
 
@@ -25,7 +25,7 @@
 
 - The challenge decision process remains explicit: `solvable-from-evidence`, `fresh-challenge-required`, or `must-remain-held`. Stale challenges and uncertain submissions are never blindly retried.
 - Exact public readback with verification pending remains `visible-unverified`: complete for the owner's objective, non-retryable, and not a reason to starve unrelated work.
-- **29 previously uncertain accepted/unknown submissions remain unresolved** (27 held, 2 deferred). The new v122 recovery path is readback-only; it does not authorise resubmission. Reconcile only with fresh exact public evidence.
+- **29 previously uncertain accepted/unknown submissions remain unresolved** (27 held, 2 deferred). A fresh read-only D1 join at 22:58 UTC matched all 29 uncertain action outcomes to both their original saved action intent and their corresponding job record: 27 jobs are held and 2 are deferred. Outcome classes are 23 accepted submissions with an earlier not-visible readback, 4 accepted submissions with an unavailable readback, and 2 unknown-before-recovery thread submissions with unavailable readback. This enables bounded readback-only checks but does not prove any item is now visible or absent. No D1 rows were written and no public action was retried. The v122 recovery path does not authorise resubmission; reconcile only with fresh exact public evidence.
 - Existing profile snapshot is limited and old; it does not prove absence. On the next safe heartbeat, record a fresh visitor-rendered Posts-tab/profile snapshot separately from exact item-level readbacks.
 
 ## Operation mode — paused; do not resume on the clock alone
