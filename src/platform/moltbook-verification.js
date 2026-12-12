@@ -1073,10 +1073,22 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     /for/u.test(evidence.operation) &&
     /(?:howfar|distance|travel)/u.test(evidence.question + source);
 
+  const asksForce = physicalDimension(challengeText) === 'force' || containsNoisyTerm(challengeText, ['force']);
+  const questionAndSource = evidence.question + source;
+  // Two separately described claws each exerting a force and a request for
+  // their total is a sum. This structural rule prevents "submissive" from
+  // being mistaken for "subtract", while leaving a single force plus a claw
+  // count to the explicit two-claw multiplication rule below.
+  const twoClawForceSum = asksForce &&
+    countOccurrences(source, 'claw') >= 2 &&
+    countOccurrences(source, 'exerts') >= 2 &&
+    /and/u.test(source) &&
+    /totalforce/u.test(questionAndSource);
   const detectedOperations = Object.entries(OPERATION_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText)).map(([operator]) => operator);
   if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return fail('multiple-or-conflicting-operation-cues');
-  const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === value.operator) || speedTimeProduct;
+  const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === value.operator) ||
+    speedTimeProduct || (value.operator === '+' && twoClawForceSum);
   const symbolSupportsOperator = operatorSymbolBetweenEvidence(
     challengeText, rawEvidence.operandA, rawEvidence.operandB, rawOperationEvidence
   );
@@ -1087,15 +1099,13 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   if (evidence.operation.length < 2 && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-symbol-or-cue-not-grounded');
   if (dimensionA && dimensionB && dimensionA !== dimensionB && !speedTimeProduct) return fail('operand-dimensions-conflict');
   const dimension = source;
-  const questionAndSource = evidence.question + source;
-  const asksForce = physicalDimension(challengeText) === 'force' || containsNoisyTerm(challengeText, ['force']);
   const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(dimension);
   const explicitForceReduction = value.operator === '-' &&
     operationCueMatches(/(?:lose|loses|lost|losing|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal)/u.test(questionAndSource);
-  const explicitForceIncrease = value.operator === '+' &&
+  const explicitForceIncrease = (value.operator === '+' &&
     operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|adds?\\d+more|adds?\\w+more|ads?\\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
-    /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
+    /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource)) || twoClawForceSum;
   const explicitForceScale = value.operator === '*' &&
     operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);

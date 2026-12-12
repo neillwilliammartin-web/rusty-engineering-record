@@ -1018,6 +1018,14 @@ test('recovers clear obfuscated Moltbook force and speed challenge patterns from
     },
 
     {
+      name: 'two separate claw forces add even when the second claw is called submissive',
+      challenge: String.raw`A] lOoO bSsTtEeR^'s dO mIn AnT cLlA wW [eXxErTtSs tW/eNnTtY] sIiX nEeWwToOoNoNs ~ aNd {tHe} sU bMmIiSsIiVvEe cLlAaWw - eXxErTtSs fOoU rTtEeEn, / wHaT iS tHe tO tAaL fOrC e?`,
+      solution: { operandA: 26, operandB: 14, operator: '+', confidence: 0.99,
+        aE: 'tW/eNnTtY] sIiX nEeWwToOoNoNs', bE: 'fOoU rTtEeEn',
+        opE: 'sU bMmIiSsIiVvEe', qE: 'tO tAaL fOrC e?' },
+      answer: '40.00'
+    },
+    {
       name: 'force gain explicitly phrased as another claw adding newtons',
       challenge: 'A] Lo.bSt-ErS^ ClAw] ExErTs- ThIrTy^ FiVe/ nEu-ToNs~ AnD| AnOtHeR{ ClAw} AdDs- TwElVe< nEu-ToNs, Um~ WhAt] Is^ ToTaL/ FoRcE?',
       solution: { operandA: 35, operandB: 12, operator: '+', confidence: 0.99,
