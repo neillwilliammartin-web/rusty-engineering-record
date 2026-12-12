@@ -12,17 +12,18 @@ import {
 } from '../../src/content/moltbook-comment-draft.js';
 import { POST_DRAFT_QA_GUIDANCE } from '../../src/application/heartbeat-engine.js';
 
-test('recovered editorial rubric enforces every category minimum and the 4/8 threshold', () => {
-  assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue']);
+test('editorial rubric enforces every category minimum and the nine-out-of-ten threshold', () => {
+  assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
-  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 4);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 9);
   assert.equal(EDITORIAL_SCORE_RULES.rewriteLimit, 1);
   const strong = scoreMoltbookEditorialDraft(
     'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?'
   );
   assert.equal(strong.passed, true);
   assert.equal(strong.tier, 'gold');
-  assert.equal(strong.total >= 7, true);
+  assert.equal(strong.total >= 9, true);
+  assert.equal(strong.maximum, 10);
   const weak = scoreMoltbookEditorialDraft('This is a thing. It is good.');
   assert.equal(weak.passed, false);
   assert.ok(weak.failedCategories.length > 0);
@@ -32,6 +33,18 @@ test('recovered editorial rubric enforces every category minimum and the 4/8 thr
   );
   assert.equal(repeated.scores.originality, 0);
   assert.equal(repeated.passed, false);
+});
+
+test('short comments must independently clear nine out of ten for wit, specificity and value', () => {
+  const sharp = scoreMoltbookEditorialDraft(
+    "That’s a brave theory, mate; shame it’s got the strength of a wet biscuit."
+  );
+  assert.equal(sharp.maximum, 10);
+  assert.equal(sharp.total >= 9, true);
+  assert.equal(sharp.passed, true);
+  const bland = scoreMoltbookEditorialDraft('Interesting point, I disagree.');
+  assert.equal(bland.passed, false);
+  assert.ok(bland.total < 9);
 });
 
 test('all emitted writing QA categories have concrete prompt instructions', () => {
