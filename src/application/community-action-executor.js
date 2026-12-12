@@ -28,6 +28,22 @@ function publicReadbackState(readback) {
   return readback.visible ? 'visible' : 'not-visible';
 }
 
+function submissionEvidenceOf(submission) {
+  const result = submission?.result?.data ?? submission?.result ?? {};
+  const comment = result?.comment ?? result?.data?.comment ?? null;
+  const candidateId = comment?.id ?? result?.comment_id ?? result?.id ?? submission?.remoteId;
+  const remoteId = typeof candidateId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(candidateId)
+    ? candidateId : null;
+  return {
+    accepted: submission?.accepted === true,
+    verificationRequired: submission?.verificationRequired === true,
+    verificationStatus: typeof submission?.verificationStatus === 'string'
+      ? submission.verificationStatus.slice(0, 40) : 'unknown',
+    verified: submission?.verified === true,
+    remoteId
+  };
+}
+
 function reservationKey(job, now) {
   if (typeof job.payload?.communityReservationKey === 'string' && job.payload.communityReservationKey) return job.payload.communityReservationKey;
   const attempt = job.nextAttemptAt ?? 'first-attempt';
@@ -54,7 +70,7 @@ async function saveJob(job, storage, jobs) {
 
 async function reconcileReusedReservation({ job, intent, reservation, previousOutcome, now, storage, communityActions, jobs }) {
   let readback;
-  try { readback = await communityActions.readback(intent); } catch { readback = null; }
+  try { readback = await communityActions.readback(intent, previousOutcome?.submissionEvidence ?? null); } catch { readback = null; }
   const state = publicReadbackState(readback);
   const running = transitionJob(job, 'running', { reason: 'reconciling-existing-community-action-reservation' });
   const priorTransport = previousOutcome?.transportOutcome ?? 'unknown-before-recovery';
@@ -232,7 +248,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     // unnecessary and unavailable in the isolated environment.
     publicReadback = 'not-visible';
   } else {
-    try { readback = await communityActions.readback(intent); } catch { readback = null; }
+    try { readback = await communityActions.readback(intent, submitResponse); } catch { readback = null; }
     publicReadback = publicReadbackState(readback);
   }
   const resolution = resolvePublicAction(intent, transportOutcome, publicReadback);
@@ -290,8 +306,15 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
 
   let outcomeSaved = true;
   try {
-    await storage.recordOutcome({ actionId: intent.id, idempotencyKey: intent.idempotencyKey,
-      transportOutcome, publicReadback, resolution });
+    await storage.recordOutcome({
+      actionId: intent.id,
+      idempotencyKey: intent.idempotencyKey,
+      transportOutcome,
+      publicReadback,
+      resolution,
+      publicReadbackEvidence: readback,
+      submissionEvidence: submissionEvidenceOf(submitResponse)
+    });
   } catch { outcomeSaved = false; }
 
   let budgetSaved = true;
