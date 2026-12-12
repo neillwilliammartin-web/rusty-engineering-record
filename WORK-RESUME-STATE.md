@@ -39,6 +39,8 @@ This is the newest verified handover and supersedes the older 22:56 checkpoint b
 - Isolated restart proof remains outstanding. Production D1 currently has 1 notification page cursor, 1 notification scan cursor and 3 comment-page cursor records (latest cursor updates at 16:17 UTC). The isolated Worker has no Cron or current public route; its existing on-demand scheduled endpoint resets isolated runtime state before running, and its test D1 does not contain this full cursor set. No controlled restart was attempted and no state was overwritten.
 - Exact-source tests, isolated restart proof and controlled release/resume checks remain unrun because the release safety gates have not all passed.
 
+**Midnight resume safety:** Production operation mode is currently `paused` (not `off`). Deployed `decideWorkerSchedule()` returns `stay-off` for every paused state, so the 00:15 normal timetable will not automatically resume Rusty. `resumeOperationMode()` is a separate explicit operation and only permits an allowance-locked resume after the UTC day changes. No resume will be issued until all safety gates pass.
+
 ## Next safe actions
 
 1. After 00:00 UTC on 13 December, read fresh account-wide Workers AI analytics and production D1 usage/lock state only. Do not send an inference as a quota test.
