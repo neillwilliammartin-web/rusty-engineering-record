@@ -1,5 +1,5 @@
-// Isolated release-gate runtime proofs deliberately use a local scheduled-AI stub.
-// The AI-backed challenge replay endpoint is not part of the test or release gate.
+// Isolated release-gate runtime proofs use local or injected test doubles only.
+// They must never call the account-level Workers AI service.
 import { createRustyWorkerRuntime } from './runtime-factory.js';
 import { createWorker, readOperationModePreflight } from './index.js';
 
@@ -42,7 +42,7 @@ function testRuntime(env, { offlineNotifications = false, clock = null } = {}) {
     }
   };
   // TEST_AI is an in-process test double supplied only by unit tests. Never
-  // read or invoke env.AI: Workers AI allowance is shared with live Rusty.
+  // read or invoke the account-level AI binding; its allowance is shared with live Rusty.
   const injectedTestAi = env.TEST_AI;
   const ai = injectedTestAi && typeof injectedTestAi.run === 'function' ? injectedTestAi : testAi;
   const runtime = createRustyWorkerRuntime({
