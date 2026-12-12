@@ -123,9 +123,9 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   assert.equal(report.estimated, 0);
   assert.equal(report.unverified, 0);
   assert.equal(report.pending, 0);
-  assert.equal(report.workingLimit, 4_098);
+  assert.equal(report.workingLimit, 4_198);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 5_902);
+  assert.equal(report.protectedReserve, 5_802);
   const sharedParentBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', NOW);
   assert.ok(sharedParentBudget.used >= 1_000,
     'the shared parent budget must include the simulated other-Worker baseline');
@@ -138,7 +138,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   for (const lane of laneNames) laneUsage[lane] = await runtime.repository.getBudgetSnapshot(lane, NOW);
   const communityBudget = laneUsage.aiCommunityComments;
   const notificationBudget = laneUsage.aiNotificationReplies;
-  assert.equal(communityBudget.dailyLimit, 460);
+  assert.equal(communityBudget.dailyLimit, 560);
   assert.equal(notificationBudget.dailyLimit, 837);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 500);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 1_620);
@@ -224,7 +224,7 @@ test('community work cannot consume the protected notification reserve and each 
   report = await runtime.repository.getAiUsageReport(now);
   const nextDayUsage = measuredNeurons(calls[calls.length - 1].input, calls[calls.length - 1].model);
   assert.equal(report.used, nextDayUsage);
-  assert.equal(report.remaining, 4_098 - nextDayUsage);
+  assert.equal(report.remaining, 4_198 - nextDayUsage);
   communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
   notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
   const postBudget = await runtime.repository.getBudgetSnapshot('aiScheduledPosts', now);
