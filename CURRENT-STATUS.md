@@ -1049,4 +1049,1035 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 - Isolated validation [48898120493](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48898120493) passed every step: 831 tests, isolated D1 migrations/index, isolated deployment, config guard, scheduled-handler smoke test, runtime self-test, network isolation proof and idempotent D1 replay readback. Isolated version `b86ad9bc-44f8-47a6-a34a-85e1e1cd2ca7` received 100% of isolated Worker traffic; D1 `beef045c-1d5a-416d-b76b-0468a1065167`, test KV `f5d978ef948d4d09a92e8ef26c6a4c34`, zero-UUID identity, public writes disabled and network blocked were verified.
 - The persistent isolated D1 had only 300/1,200 Neurons remaining in the community-comment lane and 2,735/3,575 in the notification lane. Therefore the ten-plus-ten live AI benchmark was explicitly **skipped**, with zero benchmark attempts, rather than falsely reported as a pass or failure. A previous clean-budget isolated run on candidate `14ff992a60f6afe48970c9d4f3f3afc8f4a88eae` recorded **10/10 community drafts and 10/10 notification replies** (run [48859080987](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48859080987)). The latest change is isolated to pacing, persistence rollback, tests and budget-aware self-test orchestration; the writer prompts/validators are unchanged.
 - The D1 replay endpoint returned the existing completed-today marker with all 11 checks true; it did not insert duplicate replay records.
+- **Production unchanged:** live Worker remains v98, commit `ee2262315d860d401932d92d9d2ab43258eaf85c`, version `1db9729f-c919-42e4-96b5-a154e26d651b`, 100%. Production D1/AI/secret bindings, identity, public-action setting and Cron `15,45 * * * *` were re-read and remain unchanged. PR #35 has not been deployed or merged to production; explicit approval remains required.## Current candidate — not production
+
+- PR [#35](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/35) remains open and unmerged. Candidate branch: `rusty-reliability-current-release-20261211`; current head `7a304a04d39658162d0a799b90f1585517c51b30`.
+- The runtime source at parent commit `32415cc8a63703b86708b0e83f00d563bb64c6d9` passed source CI [48918886359](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48918886359): **864 tests, 0 failures**, production and isolated dry-runs, reproducible build/archive, exact prebuilt dry-run upload and live-v98 drift check.
+- The parent artifact `16592850813` (digest `sha256:58220b3b6dab92fcf8d908dff460e1bf107f9bd7d1513d84465dc2fba2f128a2`) is **not the current-head artifact** and must not be used for release.
+- The latest three commits restore the original strict production release workflow and add per-run isolated diagnostic-secret cleanup. Exact-head source CI [48919494995](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48919494995) is queued/pending; no artifact for `7a304a04…` is confirmed yet.
+- A prior one-shot isolated run on an earlier source SHA stopped on Workers AI `ai-daily-neuron-quota-exhausted`; the challenge was not executed and no proof was produced. Exact-head isolated proof remains outstanding.
+- Candidate code remains candidate-only and is not live Rusty behaviour.
+
+## Release decision — HOLD
+
+Production remains **v98**. There is no safe production promotion path yet.
+
+1. **Original source provenance is the hard gate.** The live v98 annotation references `ee2262315d860d401932d92d9d2ab43258eaf85c`, which is missing from repository history. Partial source reconstruction and compiled bundle recovery are not a substitute. The current production workflow blocks until that exact source commit is restored and the candidate descends from it.
+2. **Exact-commit isolated proof is outstanding.** Rusty must independently solve the obfuscated real Workers AI challenge, save its learning record, validate the result and complete network-block, public-write-zero and D1 replay checks on the exact candidate SHA. No human answer or completion bypass.
+3. **Current head build is pending.** Run [48919439087](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48919439087) must pass before treating the latest branch head as build-verified.
+4. **PR review is outstanding.** PR #35 currently has no submitted reviews; do not merge an unreviewed or non-mergeable PR.
+
+## Repository organization
+
+- [README.md](README.md) is the entry point.
+- [CURRENT-STATUS.md](CURRENT-STATUS.md) is the only current state snapshot; older status text below is an audit archive.
+- [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the canonical source → CI → isolated proof → review → production release procedure.
+- Release branch safeguards have been brought into the candidate workflows, but the branch graph still needs a clean fast-forward/merge reconciliation. Historical branches are preserved; none have been deleted.
+
+---
+
+## Historical audit archive — superseded by the snapshot above
+**Last verified: 2026-12-10 (UTC)**
+
+This file supersedes stale "initial documentation" statements in earlier planning notes where they conflict with the evidence below. It records the live/test architecture and the current CPU-validation boundary.
+
+## Authoritative architecture
+
+- **Live Rusty:** Cloudflare Worker `rusty-balls-v1-staging-readonly`. Despite the historical `staging-readonly` name, the owner confirmed this is the Moltbook-connected production Rusty. It is not the isolated candidate.
+- **Isolated candidate:** `rusty-isolated-test-worker-20261209`. This is a copy/test build with isolated D1 and KV namespaces, a zero-UUID test agent identity, public actions disabled, and no Moltbook posting. It is intentionally safe for diagnostics and replay.
+- Do not confuse similarly named retired Workers with either of the above. The older `rustybollocks-moltbook-agent` and other rebuilt/recovery staging Workers were identified as retired, not live.
+- **Never access, modify, deploy, test against, or otherwise interfere with Barry Onions.** It is unrelated to Rusty.
+
+## Verified deployment snapshots
+
+| Worker | Latest verified deployment | Version | Key configuration |
+|---|---|---|---|
+| Live Rusty: `rusty-balls-v1-staging-readonly` | 2026-12-10 09:47:58 UTC | 58 / `baf7a935-f8ac-4ea4-a3ee-2a02e8459b1d` | Cron `15,45 * * * *`; live D1 binding; Moltbook agent ID configured; `RUSTY_LIVE_TEST_MODE=false`; `RUSTY_PUBLIC_ACTIONS_ENABLED=true`; workers.dev disabled |
+| Isolated candidate: `rusty-isolated-test-worker-20261209` | 2026-12-10 09:58:52 UTC | 86 / `99215a3d-8b91-4080-9688-57a240168eb7` | Cron `15,45 * * * *`; isolated D1 and test KV; test agent ID; public actions disabled; workers.dev enabled |
+
+These are point-in-time metadata snapshots, not proof of successful end-to-end behaviour or global account routing. Re-check before any future release.
+
+## CPU-related candidate findings
+
+The isolated version 86 bundle was inspected. It contains:
+- bounded scheduled work using `maxStepsPerCron: 2`;
+- a one-post/bounded-work diagnostic path (the exact effective setting must be verified in the source before treating it as a production default);
+- diagnostic modes `full`, `baseline`, `profile-only`, and `notifications-only`;
+- an in-flight lock to prevent overlapping CPU diagnostic requests;
+- fixture-only network behaviour, disabled draft replies, and blocked non-GET outbound requests;
+- isolated profile-check, notification-sync, heartbeat and D1 replay diagnostic routes.
+
+**Critical distinction:** these are workload bounds and safe diagnostic harnesses. The deployed isolated bundle did not show instrumentation that records Cloudflare Worker CPU milliseconds (for example, a `cpuTime`/CPU-ms metric). The lock name `isolatedCpuDiagnosticInFlight` is not a CPU meter. Therefore actual Cloudflare CPU consumption and compliance with the applicable 10 ms Free-plan CPU limit remain **unproven**.
+
+The offline Node.js process CPU measurement in the integrated replay test is not equivalent to Cloudflare's per-invocation CPU measurement. Do not present it as proof of Cloudflare CPU compliance.
+
+## Offline test evidence
+
+The persistent Vercel workspace `rusty-final-only-version`, sandbox `rusty-final-v1-build-20261208-b`, was used for the source test run. At the time of the run:
+- command: `npm test` (Node test runner);
+- result: **678 tests, 678 passed, 0 failed, 0 skipped**;
+- duration: approximately 14.8 seconds.
+
+This is an offline source-suite result only. It is not a completed 24-hour real-runtime replay, Cloudflare CPU measurement, full account-wide AI usage measurement, or proof of live public behaviour. The Vercel sandbox session later returned not-found when re-access was attempted; do not assume that workspace is currently available without re-establishing it.
+
+## Production safety / changes
+
+During the inspection recorded here, Cloudflare calls were read-only. **No production Worker settings, deployments, schedules, live D1 data, KV data, or public actions were changed.** No promotion of the isolated candidate has occurred.
+
+The live Worker remains the production baseline. Compare candidate changes against it; do not overwrite or replace live code simply because the candidate has a higher version number. Transfer only individually verified improvements, with owner approval and rollback prepared.
+
+## Outstanding evidence / work
+
+1. Obtain a reliable Cloudflare CPU-time measurement for actual scheduled invocations of live Rusty and/or the isolated candidate; compare against the correct current Free-plan limit. Do not substitute wall-clock or Node process CPU.
+2. Confirm whether Cloudflare observability/analytics exposes per-invocation CPU time for these Workers, and document the exact source, time window and values.
+3. Reconcile the isolated candidate's scheduler and runtime core against the live Worker version 58 before promotion; verify exact `maxPostsPerCron` and `maxStepsPerCron` settings in both.
+4. Complete a genuine integrated 24-hour replay combining all workloads, timing, shared AI usage, concurrency and recovery. Existing partial/simulated replay evidence is insufficient.
+5. Measure actual account-wide Workers AI usage over a representative full period.
+6. Complete the audit of every KV binding and every KV read/write call path. The earlier bundle scan did not establish a complete source-wide KV write inventory. The KV 1,000-put/day incident must not be called fixed until the routine write path is demonstrably removed or safely bounded and measured.
+7. Complete the 45 retired verification-record tests; distinguish safe failure handling from solving the original redacted challenges.
+8. Complete the public-action audit and evidence history.
+9. Prove every writing route receives the correct research, RSS, comedy and Cockney material.
+10. Verify the richer public snapshot against natural live heartbeats after an explicitly authorised deployment.
+
+## Release rule
+
+Keep live Rusty operating as the production baseline. Use the isolated Worker for safe validation. Do not deploy or change live settings until the candidate/live comparison, required evidence, rollback plan and explicit owner approval are complete.
+
+
+## New Cloudflare CPU telemetry evidence (2026-12-10, 11:46 UTC)
+
+Cloudflare Workers Observability was found to expose real invocation CPU time in the `cloudflare-workers` dataset as `$workers.cpuTimeMs`. Raw event records also include Worker script name, deployed version ID, event type, outcome, wall time and timestamp. This is actual Cloudflare invocation telemetry, not a Node.js simulation.
+
+**Current deployment window:** from the live Worker version 58 deployment at 2026-12-10 09:47:58 UTC to approximately 11:46 UTC.
+
+Raw scheduled invocation records observed for the current versions:
+
+| Worker / version | Observed CPU ms | Outcome | Notes |
+|---|---:|---|---|
+| Live `rusty-balls-v1-staging-readonly`, version 58 | 10, 10, 10, 11 | All `ok` | Four scheduled event records in the event query |
+| Isolated `rusty-isolated-test-worker-20261209`, version 86 | 6, 7, 8, 19 | All `ok` | Four scheduled event records in the event query |
+
+**Interpretation**
+- The Free-plan limit is 10 ms per Cron Trigger invocation, according to Cloudflare's current limits documentation.
+- The live sample contains one invocation at 11 ms, and the isolated sample contains one at 19 ms. Both therefore have observed samples above 10 ms, although Cloudflare recorded these outcomes as `ok`.
+- Cloudflare documents some built-in flexibility for infrequent overruns, but says consistent overruns can result in termination. An `ok` outcome does not establish that the design reliably stays below the limit.
+- The current sample is very small (four invocations per Worker). It is not enough to establish a stable average, p95, or full-day compliance.
+- A separate seven-day query by Worker name (without filtering deployment version) returned 246 live scheduled events with average 62.38 ms, p95 268 ms, max 508 ms; isolated returned 6 events with average 32.5 ms, p95 86 ms, max 86 ms. These historical aggregates include prior deployment activity and must **not** be attributed to current versions. The broad-window aggregate and raw current-window event records did not reconcile cleanly; do not use that aggregate for release decisions.
+- Query IDs: current-window aggregates `wq1jb6f0d1jsvjr7uh8uvuc0` (live) and `qkytz2e4q8tjkh6s9ubwa18u` (isolated); raw event queries `1txk80ovlhfj9pb6e1mlkp2s` (live) and `u2hbsx0o2u8iix2hgvkfenfx` (isolated).
+
+**CPU gate remains open / not passed.** Continue collecting version-filtered scheduled invocation records over a representative full day. Investigate why the isolated candidate can reach 19 ms despite bounded diagnostic work. Keep public action behaviour unchanged while diagnosing; no deployment or configuration change has been made.
+
+
+## Follow-up trace inspection — isolated 19 ms invocation (2026-12-10, 11:46 UTC)
+
+The isolated candidate's 19 ms scheduled invocation at 2026-12-10 11:15:08 UTC was traced through Workers Observability. It belongs to version `99215a3d-8b91-4080-9688-57a240168eb7`, outcome `ok`, Cron `15,45 * * * *`, and had approximately 1,527 ms wall time / 19 ms CPU time. The trace contains seven D1 spans (six reads and one `INSERT ... ON CONFLICT DO NOTHING` heartbeat-event write, plus the scheduled root span); the individual reported D1 SQL execution times were all under 2 ms. This does not establish that D1 caused the CPU spike. The 11:45 UTC isolated invocation on the same version measured 6 ms; the four current-version readings remain 8, 7, 19 and 6 ms. The reason for the 19 ms outlier is still unknown and must be investigated from the runtime path / additional traces. No D1 writes were issued by this inspection; the D1 write shown above is part of the historical Worker trace.
+
+The live current-version sample is 10, 10, 10 and 11 ms (11:45 UTC was 11 ms). The isolated current-version sample is 8, 7, 19 and 6 ms. Each sample contains only four Cron invocations. Both versions have at least one observed invocation above 10 ms; the isolated version has more measured headroom in three of four samples, but has not passed the CPU gate.
+
+
+## Deployed-bundle versus offline source reconciliation (2026-12-10)
+
+The offline GitHub branch `rusty-source-clean-review` is present in `neillwilliammartin-web/rusty-engineering-record` at commit `cd8fec14a7c9a59cfc27df2cad9ca9a98fcb2a7e` (2026-12-09 22:45 UTC). Its source files confirm `maxStepsPerCron` defaults to 2 and the runtime factory passes `maxPosts: 1` to the notification synchronizer. The deployed live and isolated Worker bundles also contain those same settings. The notification synchronizer's own default is `maxPosts = 20`, but the runtime factory overrides it to 1.
+
+The live and isolated deployed bundles both contain `OFFICIAL_CRON = '15,45 * * * *'`, `DEFAULT_MAX_STEPS_PER_CRON = 2`, and the runtime `maxPosts: 1` override. However, the offline GitHub source branch currently says `OFFICIAL_CRON = '*/15 * * * *'`. That is a material source/deployment mismatch: it must be reconciled before treating this branch as the exact source of either deployed build or using it for a redeployment. The branch's `staging/rusty-balls-v1-staging-readonly.js` is a 135-line read-only helper, not the complete deployed Worker bundle.
+
+The live and isolated deployed bundles share the same scheduler/runtime core bounds in the inspected sections. The isolated bundle adds the test-only diagnostic entry points and fixture guards; that alone does not prove it has a different or lower-CPU production scheduler. Current-version telemetry (four Cron invocations each) is live 10, 10, 10, 11 ms and isolated 8, 7, 19, 6 ms. The isolated median is lower in this tiny sample, but its 19 ms outlier means the CPU gate remains open. No live deployment/configuration was changed.
+
+
+## Invocation trace comparison (2026-12-10, 11:46 UTC)
+
+Version-filtered trace comparison across the four current Cron runs per Worker shows:
+
+- Live version 58: every invocation had two D1 spans; CPU was 10, 10, 10 and 11 ms. Combined D1 SQL time per trace was approximately 1.45–2.30 ms.
+- Isolated version 86: three invocations had two D1 spans and CPU of 8, 7 and 6 ms. The 19 ms outlier had seven D1 spans: an `INSERT ... ON CONFLICT DO NOTHING`, an `UPDATE` to the operation-mode record, and five `SELECT` operations. Total measured D1 SQL execution time for that trace was approximately 3.08 ms.
+
+This shows the outlier coincided with additional D1/runtime operations, but SQL execution time itself does not account for the 19 ms CPU. It is a lead for the next investigation, not a proven root cause. The telemetry contains only root invocation and D1 spans for these runs; it does not yet expose scheduler-step CPU breakdowns.
+
+
+## Isolated Cron workload caveat (2026-12-10)
+
+The isolated Worker version 86 `scheduled()` entry point does not execute the live production runtime with real Moltbook/AI network behaviour. Its deployed code constructs `testRuntime()` with a fixture-only fetch adapter, deterministic clock, disabled notification draft replies, public actions disabled, `maxStepsPerCron: 2`, and no-op sleep. Therefore its Cron CPU readings measure the isolated test harness and D1 test-state work, not an apples-to-apples production workload comparison with live Rusty. This is intentional for safety, but it limits what can be concluded from the 8/7/19/6 ms sample. The candidate's HTTP diagnostic routes also use fixture-only network behaviour. Any future candidate comparison must label the workload mode explicitly.
+
+
+## Wrangler deployment-config audit (2026-12-10)
+
+The offline branch contains three materially different Wrangler configurations; none should be selected for deployment without an explicit reconciliation:
+
+- `wrangler.production-live.jsonc`: targets `rusty-balls-v1-staging-readonly`, binds the live D1 database, has `RUSTY_LIVE_TEST_MODE=false` and `RUSTY_PUBLIC_ACTIONS_ENABLED=true`, but schedules `*/15 * * * *` (four runs per hour). The currently deployed live Worker is configured for `15,45 * * * *` (two runs per hour). Deploying this file would change the production cadence and could double scheduled workload.
+- `wrangler.live-observation.jsonc`: targets the same live Worker and live D1, schedules every minute, sets `RUSTY_LIVE_TEST_MODE=true`, and also sets `RUSTY_PUBLIC_ACTIONS_ENABLED=true`. This is not safe to deploy as a production observation config without a separate, explicit safety review; it would schedule 60 runs/hour.
+- `wrangler.jsonc`: targets `rusty-balls-v1-final`, binds the live D1 database, has live test mode false but public actions false, and does not declare a Cron trigger.
+
+The current deployed live Worker settings remain the authority: version 58, Cron `15,45 * * * *`, live mode false, public actions true. These config files are candidate artifacts only. **Do not run `wrangler deploy` from this branch** until the intended Worker, Cron cadence, public-action flag, and bindings have been reconciled against Cloudflare's live settings. No deploy was run.
+
+
+## Live scheduler stop: root cause found (2026-12-10, 11:53 UTC)
+
+Read-only inspection of the live D1 database and deployed Worker source identified why Cron wakes after 03:45 UTC were returning `stay-off`.
+
+**Live operation state**
+- The latest live heartbeat report was `rusty-normal-20261210034500000`, created 03:45:48 UTC and updated 03:46:00 UTC, with status `allowance-exhausted`.
+- The live `operation_mode` record is `mode=off`, `stopReason=allowance-exhausted`, `offUntil=2026-12-11T00:00:00.000Z`, with the next official heartbeat marked 00:15 UTC on 11 December.
+- Subsequent scheduled Cron invocations still fire, but log `ran=false`, action `stay-off`, `publicWrites=0`. The scheduler is intentionally suppressing work; this is not evidence that the Cron trigger stopped firing.
+
+**Which allowance was actually exhausted**
+- `aiVerificationChecks`: measured use 662.766 AI Neurons against a 540 working/daily limit; remaining 0; status exhausted.
+- Overall `aiNeurons`: measured use 1,494.634 against a 7,201 working limit (10,000 daily limit); remaining 5,706.366; status available.
+- `aiNotificationReplies`: 831.868 / 2,205; available.
+- Public notification replies: 9 / 15; available.
+- Comment reply attempts: 9 / 45; available.
+- Other resource buckets shown in the report were not exhausted.
+
+The verification bucket exceeded its 540 limit by 122.766 (about 22.7%). The reservation ledger showed 18 measured verification calls totalling 662.766; the reservation estimates totalled 3,017. The reason for the overshoot relative to the configured reservation estimates still needs a separate audit (including actual-vs-estimated usage and any overlapping reservations).
+
+**Exact software defect**
+The deployed live bundle contains this global decision in `src/persistence/d1-heartbeat-runtime.js`:
+`Object.values(resources).some((item) => item?.status === 'exhausted')`.
+If any single resource bucket is exhausted while a step is deferred or safe-work-pending, the heartbeat report is marked `allowance-exhausted`. The scheduler then calls `lockOperationModeUntilMidnight`, switching the entire agent off. This contradicts the agreed failure-isolation rule. The same global-lock logic is present in isolated Worker version 86.
+
+**Offline fix and regression evidence**
+- Updated the offline source branch `rusty-source-clean-review` to keep deferred/safe-work-pending steps at `completed-with-holds`, list the exhausted resource buckets in the heartbeat report, and leave unrelated work eligible.
+- The per-bucket reservation gate remains enforced: the new regression test proves a further verification reservation is denied after that lane is exhausted, while `runScheduledStep` remains in `normal` mode.
+- Full suite: **679 passed, 0 failed, 0 skipped**. `git diff --check` passed.
+- GitHub branch updates were published through the GitHub integration: source commit `6182aaaf79de739fc16b176dde18ddea13096522`; regression-test commit `5688213331b9b59cf10bff5b57fe6b5e8690ccaa`.
+- These are offline source changes only. Neither live Rusty nor the isolated Cloudflare Worker has been redeployed with this fix. Live D1 operation mode has not been changed.
+
+**Current release blockers**
+1. Build and deploy this corrected source to the isolated Worker only, then verify lane exhaustion leaves it running and the relevant lane remains blocked.
+2. Audit why measured verification use exceeded the configured 540 limit despite reservations.
+3. Collect a larger, version-filtered CPU sample; the earlier four-sample current-version results still include 11 ms live and 19 ms isolated readings above the Free 10 ms limit.
+4. Do not re-enable the live Worker or promote code until the isolated regression and CPU/usage gates have been checked and the live-state reset is explicitly authorised.
+
+
+## Deployed KV binding audit (2026-12-10)
+
+A fresh read of Cloudflare settings and the complete deployed content bundles shows:
+
+- Live Rusty version 58 has only AI and D1 service bindings plus text/secret environment bindings. It has **no KV namespace binding**.
+- A scan of the full live deployed bundle (1,866,906 characters returned by the content endpoint) found no `kv_namespace`, `kv_namespaces`, `KV_NAMESPACE`, `env.KV`, `KV.put(`, `kv.put(` or `.put(` references.
+- Isolated version 86 has one `TEST_KV` namespace binding in its settings, but its deployed bundle (742,279 characters) contains none of those KV references either.
+
+This is strong evidence that the current live Rusty Worker has no direct Workers KV namespace write path. It does **not** prove that the account-wide 1,000-put quota is safe: another Worker or service in the same account could still consume it, and the historical KV incident's origin has not been fully attributed. Keep the account-wide KV incident status as partially verified, not conclusively closed. No KV data or settings were changed.
+
+
+## Root-cause narrowing — bounded notification workload (2026-12-10)
+
+Read-only inspection of the isolated D1 test records for the 11:15 UTC 19 ms Cron run confirms only `step-1` ran. It saw 20 unread notifications, checked one post and two comments, saved two notification-seen records, and finished `safe-work-pending` because the isolated test adapter deliberately disables notification reply drafting. The scheduler treats `safe-work-pending` as terminal, so it did not execute step 2. The 19 ms reading is therefore a single-step notification workload, not two steps consuming the CPU budget.
+
+The deployed runtime factory passes `maxPosts: 1` to the notification synchronizer. In the notification-sync implementation, this limits the number of unique post comment lists fetched; it does **not** cap the size of the raw notification list parsed or the number of comment entries returned for the selected post (`maxCommentsPerPost` defaults to 100). The implementation still normalizes and filters the full notification list, builds unique post/comment ID sets, and processes comments for the selected post. This is the next bounded-work audit target. Do not reduce these limits blindly: ensure deferred notifications/comments remain recoverable and are not silently skipped.
+
+
+## Offline notification CPU optimization (2026-12-10)
+
+The 11:15 isolated trace exposed repeated D1 lookups in the notification path. The synchronizer previously pre-read each notification, then the D1 `saveNotification` method repeated a lookup, inserted if absent, and read the row back. For a new notification this was four D1 round trips across the caller and repository. The offline candidate now adds `getOrCreateNotification`: one read plus one insert for a new row, and one read for an existing row. Existing notification records are returned unchanged, preserving the previous behaviour when an upstream comment is edited. Other repository implementations retain the old fallback path.
+
+Tests added for the fast path and D1 statement count: new row = 2 statements; existing row = 1 statement; existing content remains unchanged. Full offline suite now passes **682/682** (0 failures, 0 skipped). `git diff --check` is clean.
+
+Local source branch commits: `f41aa6d` (`fix: isolate exhausted AI budget lanes`) and `77a9992` (`perf: reduce notification D1 round trips`). The persistent workspace is clean, but the branch is two commits ahead of `origin/rusty-source-clean-review`. A Git push was attempted and failed at SSH host-key verification, so these two commits are **not yet on the GitHub remote branch**. They are not deployed to Cloudflare. No live Worker, live D1, public-action setting or KV namespace was changed.
+
+
+## Cloudflare CPU limit interpretation (2026-12-10)
+
+Cloudflare's current Workers limits documentation lists 10 ms CPU per Cron invocation on Workers Free and notes built-in isolate flexibility for infrequent overruns; consistently exceeding the configured limit can still terminate execution. The four current live samples (10, 10, 10, 11 ms) and isolated fixture samples (8, 7, 19, 6 ms) all have telemetry outcome `ok`, which is compatible with occasional-overrun flexibility but does not establish sustained compliance. Both Workers report `usage_model: standard` and `user_limits: null` through the API; this does not by itself identify the account's billing plan. Continue to use 10 ms as the conservative target and collect a larger sample before closing the CPU gate.
+
+
+## Source provenance and isolated candidate mismatch (2026-12-10)
+
+A new repository-wide source scan found that the offline development workspace does **not** contain the deployed isolated Worker v86 diagnostic wrapper routes (`/active-cron-step`, `/profile-check`, `/notification-sync`, `/active-heartbeat`, `/d1-replay`) or its `isolatedCpuDiagnosticInFlight` guard. Those strings are absent from `src/`, `staging/`, and the rest of the tracked workspace (excluding dependencies). The isolated v86 bundle demonstrably contains those routes and fixture-only wrappers. Therefore the deployed isolated Worker cannot currently be reproduced from the checked-in offline source tree as-is. Treat the isolated v86 as a separate deployed artifact whose exact source/provenance must be recovered before claiming the offline candidate is the same build or attempting an upgrade.
+
+The offline source candidate itself passed a Wrangler production-config dry run: 631.95 KiB upload estimate (154.81 KiB gzip), bindings resolve to live D1 and AI, live mode false, public actions true. This is a build check only, not deployment. Its production config still schedules `*/15 * * * *` (four times/hour), while the deployed live Worker schedules `15,45 * * * *` (twice/hour); do not deploy that config as-is.
+
+A GitHub push retry was blocked before host verification because the workspace could not retrieve an SSH host key from github.com (no key returned). The official published GitHub ED25519 fingerprint was checked, but no key was accepted and no push occurred. Local commits remain two ahead of `origin/rusty-source-clean-review`; untracked `live-v58/` extraction artifacts remain outside the commits. No Cloudflare resource was changed.
+
+
+## Live v58 source reconciliation and allowance correction (2026-12-10, 12:02 UTC)
+
+**Correction to the earlier diagnosis:** the 03:45 D1 heartbeat report was written by the *previous* live deployment, before live Worker version 58 was deployed at 09:47 UTC. The 540 verification-lane limit and broad "any bucket exhausted" stop rule in that report must not be attributed to current version 58.
+
+### Current deployed configuration (read-only source-map inspection)
+
+Both current deployed Workers were checked:
+- Live Moltbook-connected Worker: `rusty-balls-v1-staging-readonly`, version 58.
+- Isolated no-public-actions Worker: `rusty-isolated-test-worker-20261209`, version 86.
+
+Both contain the updated verification workload configuration: 18 calls, model `@cf/google/gemma-4-26b-a4b-it`, maximum input 4,000 characters and output cap 192 tokens. Using the deployed reservation formula, this allocates **1,620 Neurons** to verification checks (90 per call), rather than the old 540. The current configured overall AI working budget is **8,281 Neurons**, leaving a **1,719-Neuron** safety reserve within the 10,000 daily allowance.
+
+Both deployed versions also use a narrower global stop check: only exhaustion of the shared parent `aiNeurons` bucket sets the global allowance-exhausted state. The earlier build that wrote the 03:45 report stopped for any exhausted bucket. The D1 operation-mode record remains off until 00:00 UTC on 11 December, with the first official heartbeat at 00:15 UTC. The 662.766 verification usage in the old report is below the current version 58 verification allocation of 1,620, but this newer allocation has not yet been confirmed by a natural live heartbeat.
+
+### Source parity finding
+
+The offline GitHub branch `rusty-source-clean-review` was not an exact copy of the current deployed source: **18 of 53 source modules differed** from the live version 58 source map. Examples included runtime-factory AI budgets, verification handling, notification sync and scheduler/runtime code. Do not deploy that branch as-is.
+
+A separate persistent-workspace branch, `rusty-live-v58-reconciled`, was created. It restores those 18 modules from the live version 58 source map, applies a stronger lane-isolation improvement to the current runtime (including the shared AI parent pool), and updates regression/replay tests. Local commit: `64ae0f3` — “Reconcile Rusty source with live Worker v58 and isolate allowance holds”.
+
+**Verification:** full current-source test suite **683 passed, 0 failed, 0 skipped**; `git diff --check` passed. This is an offline test result. The new local branch has not yet been published to GitHub or deployed to Cloudflare. The previous `rusty-source-clean-review` branch remains preserved.
+
+### Remaining operational checks
+
+- At the next official live heartbeat (00:15 UTC, 11 December), verify that operation mode resumes and the current 1,620 verification allocation is reflected in the live report.
+- Verify that an exhausted individual lane, or the shared AI parent pool, holds only AI-dependent work in the reconciled candidate while non-AI work remains eligible.
+- CPU remains unproven against Cloudflare's Free 10 ms per-invocation limit. Existing small samples included 11 ms on live version 58 and 19 ms on isolated version 86; obtain a larger, version-filtered sample.
+- The integrated 24-hour all-workload replay and actual account-wide AI usage still need real-runtime evidence.
+
+**Production safety:** no live D1 writes, Worker setting changes, deployments or public actions were made during this reconciliation. No manual reset of the live operation-mode record was made; it is scheduled to expire at midnight. Barry Onions remains strictly out of scope.
+
+
+## Cloudflare CPU telemetry and off-mode preflight candidate (2026-12-10, 12:42 UTC)
+
+### Actual Workers Observability readings
+
+Cloudflare Workers Observability telemetry was queried for scheduled invocations of the exact deployed versions from 09:47 to 12:30 UTC.
+
+| Worker/version | Per-invocation CPU (ms) | Average | Maximum | P95 |
+|---|---:|---:|---:|---:|
+| Live Rusty v58 | 10, 10, 10, 11, 5, 14 | 10.0 ms | 14 ms | 14 ms |
+| Isolated v86 | 8, 7, 19, 6, 7, 8 | 9.17 ms | 19 ms | 19 ms |
+
+All six live v58 invocations were confirmed as `ran=false`, `action=stay-off`, `stepCount=1`, `maxStepsPerCron=2`, and `publicWrites=0`. They measured the **idle/off path**, not active Rusty work. The isolated v86 samples include one 19 ms outlier at 11:15 UTC; the other four were 6–8 ms. The sampled invocations had successful outcomes; no CPU-limit termination was observed.
+
+Cloudflare documents a 10 ms Free-plan CPU limit per Cron invocation, with tolerance for infrequent overruns. Five samples are too few to establish a reliable percentile, and the active live workload has not yet been measured. Treat the CPU gate as **not yet proven**.
+
+The Worker profiling endpoint returned “no recent executions for this Worker” even when queried shortly after the 12:45 Cron. This profiling endpoint has not provided a CPU profile for these short scheduled invocations; use Observability telemetry for per-invocation CPU until a supported profiling path is established.
+
+### Offline CPU improvement
+
+A further offline branch, `rusty-cpu-preflight`, was committed in the persistent Vercel workspace:
+- Commit: `f858376` — “Add lightweight D1 preflight for off-mode Cron”.
+- Parent: `ce576c2` — live v58 source reconciliation.
+- It performs a single lightweight D1 read of the `operation_mode` record before loading the heavy runtime bundle.
+- If the mode is still off, it returns `stay-off` with zero steps and zero public writes, and emits a `preflight=true` telemetry log.
+- If the marker is expired, malformed, absent, or the D1 read fails, it fails open to the normal runtime. The full runtime factory is dynamically imported only when work is allowed.
+- This is intended to reduce CPU on off-mode Cron invocations; it has **not** yet been measured on Cloudflare or deployed.
+
+**Offline test evidence:** `npm test` — **687 passed, 0 failed, 0 skipped**, duration approximately 14.38 seconds. `git diff --check` passed and the working tree is clean. This remains offline evidence only.
+
+### Live state and safety
+
+The live D1 operation-mode row still says `mode=off`, `offUntil=2026-12-11T00:00:00.000Z`, with first official heartbeat `2026-12-11T00:15:00.000Z`. The last logical heartbeat marker remains 03:45 UTC from the earlier build. No manual reset was made.
+
+No Cloudflare Worker settings, schedules, deployments, live D1 records or public actions were changed during this work. The local code branches are committed in the persistent Vercel workspace but have not yet been pushed to GitHub; the GitHub engineering documentation is up to date. The isolated Worker remains the safe test target, and live Rusty remains untouched.
+
+
+### Sixth Cron sample update (12:47 UTC)
+
+The 12:45 UTC Cron added a sixth sample for each version:
+- Live v58: **14 ms** at 12:45:47 UTC. The corresponding structured log confirms `ran=false`, `action=stay-off`, `stepCount=1`, `maxStepsPerCron=2`, `publicWrites=0`.
+- Isolated v86: **8 ms** at 12:45:08 UTC (wall time 593 ms).
+
+Updated six-sample aggregates:
+- Live v58: average **10.0 ms**, maximum/P95 **14 ms**. All six were off-mode/no-work invocations, so active workload CPU remains unmeasured.
+- Isolated v86: average **9.17 ms**, maximum/P95 **19 ms**. Five of six were 6–8 ms; one earlier run reached 19 ms.
+
+The CPU preflight candidate is not deployed. The live idle-path 14 ms result strengthens the case for validating the D1-only preflight in an isolated deployment before any live change.
+
+
+## Cloudflare-only source recovery update (2026-12-10)
+
+The Rusty workflow is Cloudflare + GitHub. Vercel is no longer part of the intended development/deployment path. The prior Vercel sandbox has stopped; no further Rusty work should depend on it.
+
+### Isolated v86 entrypoint recovered
+
+A fresh read-only retrieval of the deployed Cloudflare bundle for `rusty-isolated-test-worker-20261209` (version 86, `99215a3d-8b91-4080-9688-57a240168eb7`) confirmed the separate `src/worker/isolated-test-entry.js` module contains the custom diagnostic routes, fixture payloads, and `isolatedCpuDiagnosticInFlight` lock. Its behaviour remains fixture-only: it constructs a test runtime with a non-real API key, zero-UUID test identity, public actions disabled, and blocks outbound non-GET requests. The wrapper provides `/active-cron-step`, `/profile-check`, `/notification-sync`, `/active-heartbeat`, and `/d1-replay` diagnostics.
+
+The exact deployed entrypoint module was recovered from Cloudflare and archived in GitHub branch `rusty-source-clean-review` at `recovered/isolated-v86/isolated-test-entry.bundle.js`. GitHub commit: `5ca0a028f308a0d79adcfc7ef865e9269138e228`. Integrity checks: 40,310 characters; diagnostic route marker, lock, and outbound-block marker present. This is an archived deployed bundle module, not yet a cleaned-up source implementation or a reproducible full Worker source tree.
+
+### Source parity remains unresolved
+
+Selected deployed isolated v86 source modules were compared against the GitHub branch `rusty-source-clean-review`. All five sampled modules differ in both size and content:
+
+- `src/worker/isolated-test-entry.js`: deployed 40,310 characters vs GitHub 8,353.
+- `src/worker/scheduled-handler.js`: deployed 4,177 vs GitHub 4,216.
+- `src/worker/runtime-factory.js`: deployed 20,499 vs GitHub 16,817.
+- `src/platform/moltbook-notification-sync.js`: deployed 33,503 vs GitHub 29,588.
+- `src/persistence/d1-heartbeat-repository.js`: deployed 56,323 vs GitHub 47,064.
+
+The deployed and GitHub modules are not byte-identical; these differences may include bundler transformations as well as real source changes, so this is a provenance mismatch, not by itself proof of a runtime defect. Do not deploy the GitHub branch to either Worker until a complete source/build reconciliation is completed. Recovering the isolated entrypoint alone does not make the full isolated build reproducible.
+
+### CPU instrumentation clarification
+
+The diagnostic lock name and fixed CPU-labelled fixtures do not measure CPU. No `cpuTime`, `cpuMs`, `cpu_ms`, or `process.cpuUsage` instrumentation was found in either deployed bundle. The prior Cloudflare Observability CPU readings remain the actual measurement source; the sample is still small and the active live workload has not been proven below the 10 ms conservative target.
+
+### Current operational boundary
+
+- No live Worker deployment, settings, schedule, D1, KV, or public action was changed.
+- The recovered entrypoint is an evidence archive on the GitHub source branch only; it was not deployed.
+- Continue using Cloudflare as the runtime authority and GitHub as the source/evidence repository. Do not use the stopped Vercel sandbox as a dependency.
+- Next: recover and compare the remaining isolated v86 modules, then create a clean, reproducible isolated build/config with isolated D1/KV only, public actions false, no Moltbook credentials, fixture-only network, and Cron `15,45 * * * *`. Keep the live Worker untouched until the isolated build is proven.
+
+
+## Fresh Cloudflare CPU and live-state check (2026-12-10, 12:57 UTC)
+
+A new read-only Workers Observability query covered the preceding 24 hours and grouped scheduled invocation CPU by Worker name and exact deployed version. Query run: `ppa91qolw72jjy99x7tkme9x`; query was dry-run (no saved query mutation). Exact current-version results:
+
+| Worker/version | Scheduled invocations | Average CPU | P95 CPU | Maximum CPU | Workload status |
+|---|---:|---:|---:|---:|---|
+| Live `rusty-balls-v1-staging-readonly`, v58 `baf7a935-f8ac-4ea4-a3ee-2a02e8459b1d` | 6 | 10.0 ms | 14 ms | 14 ms | All six were `ran=false`, `action=stay-off`, zero public writes; idle/off path only |
+| Isolated `rusty-isolated-test-worker-20261209`, v86 `99215a3d-8b91-4080-9688-57a240168eb7` | 6 | 9.17 ms | 19 ms | 19 ms | Fixture-only test harness; one 19 ms outlier |
+
+The live v58 CPU observations were 14, 5, 11, 10, 10, 10 ms. The isolated v86 observations were 8, 7, 6, 19, 7, 8 ms. Each scheduled event has a paired Worker span/log event, so the raw event query returned 18 telemetry events for 12 Cron invocations; CPU values above count only the invocation events, not duplicate spans. The query also included older Worker versions; their higher CPU values were excluded from the current-version figures.
+
+**Live operational state rechecked directly in the live D1 database:** the singleton `operation_mode` row remains `mode=off`, `stopReason=allowance-exhausted`, `offUntil=2026-12-11T00:00:00.000Z`, and `firstOfficialHeartbeatAt=2026-12-11T00:15:00.000Z`. No manual reset or D1 write was made. Consequently the six current live CPU samples are not representative of active Rusty workload. Unless the state changes through its scheduled expiry, the next official work slot is 00:15 UTC on 11 December.
+
+**CPU gate remains open.** Live off-mode averages at 10 ms with a 14 ms maximum; isolated fixture mode averages 9.17 ms with a 19 ms maximum. Neither proves active-workload compliance or sustained headroom. The next natural live heartbeat must be observed before any conclusion about current AI allowance configuration or normal operation.
+
+No Worker deployment, configuration, schedule, live D1 row, KV namespace or public action was changed during this check.
+
+
+## Extended isolated v86 recovery archive and GitHub CI check (2026-12-10, 13:05 UTC)
+
+### Recovered deployed modules archived in GitHub
+
+Five high-priority source-map modules from isolated Worker v86 were retrieved directly from Cloudflare and archived on GitHub branch `rusty-source-clean-review`:
+
+- `recovered/isolated-v86/isolated-test-entry.bundle.js` — 40,310 characters.
+- `recovered/isolated-v86/src_worker_scheduled-handler.js.bundle.js` — 4,177 characters.
+- `recovered/isolated-v86/src_worker_runtime-factory.js.bundle.js` — 20,499 characters.
+- `recovered/isolated-v86/src_platform_moltbook-notification-sync.js.bundle.js` — 33,503 characters.
+- `recovered/isolated-v86/src_persistence_d1-heartbeat-repository.js.bundle.js` — 56,323 characters.
+
+Manifest: `recovered/isolated-v86/README.md`. Every archived file was re-fetched from GitHub and matched its extraction length and FNV-1a checksum. These are bundler-transformed deployed module sections, not guaranteed original source files or independent deployment inputs. The deployed bundle contains 53 module sections; 5 are now archived, so recovery is partial.
+
+GitHub archive commits on `rusty-source-clean-review` include entrypoint `5ca0a028f308a0d79adcfc7ef865e9269138e228`, D1 repository module `ae26da6886597c058d31a1b6cd7ab36880add3dc`, and manifest `a64947da9c2c15c935c7bf9d9cdc7c53d4559dbf` (plus the three other recovered-module commits). This is source/evidence preservation only; no deployed Worker was changed.
+
+### GitHub Actions evidence
+
+The existing GitHub Actions workflow `Rusty review checks` ran successfully for source commit `cd8fec14a7c9a59cfc27df2cad9ca9a98fcb2a7e` (run ID `48423527327`). The job ran the full suite: **678 passed, 0 failed, 0 skipped**, then completed a Wrangler dry run. The dry run reported 630.85 KiB upload / 154.61 KiB gzip and resolved live D1, AI, live agent variables, and public actions enabled. It did not deploy. This run predates the later local 682-test result and the new archive commits; it is not CI evidence for the latest archive branch head or current deployed bundles.
+
+### Unpushed local commit correction
+
+The earlier local commits `f41aa6d` and `77a9992` were not published to the GitHub branch. A direct GitHub fetch of `77a9992` returned 404 (no commit found). The prior Vercel sandbox is stopped and no longer available, so these unpushed commits cannot currently be retrieved from that workspace. Their changes are documented in this file but must be reimplemented and tested on the GitHub source branch if still required. Do not claim those commits are safely preserved or deployed.
+
+### Remaining release boundary
+
+The current GitHub candidate source still differs from the recovered deployed modules. Recover the remaining 48 isolated v86 module sections, identify the correct original source/build relationship, reconcile the Wrangler configuration and Cron cadence, and run GitHub Actions tests on the reconciled branch. Keep the isolated Worker as the only deployment target for the first candidate build, with isolated D1/KV, public actions disabled and fixture-only network. Live Rusty remains off until its existing D1 expiry at 00:00 UTC on 11 December; the next official slot is 00:15 UTC. No manual reset, D1 write, Worker setting change or deployment was performed.
+
+
+## Isolated v86 core-runtime archive expansion (2026-12-10, 13:10 UTC)
+
+The Cloudflare-to-GitHub recovery archive now contains **9 of 53** deployed isolated v86 module sections (approximately 281,000 characters), including the isolated entrypoint, scheduler, runtime factory, heartbeat engine/scheduler, D1 heartbeat runtime/repository, Moltbook heartbeat platform and notification synchronizer. The archive manifest is `recovered/isolated-v86/README.md` on `rusty-source-clean-review`, latest manifest commit `ea85846f84f91195ecacfa90d85c4d98882cec9e`. Each recovered module was re-fetched from GitHub and verified against its extraction character count and FNV-1a checksum.
+
+This gives us a preserved, auditable copy of the key deployed runtime sections to compare against the candidate source branch. It is still not the complete 53-module source tree and does not establish a reproducible build. Continue recovery of the remaining 44 sections, prioritising research, verification, AI writing and persistence dependencies before attempting a full source reconstruction. No Worker deployment or production resource changes were made.
+
+
+## Fresh binding and KV-quota attribution check (2026-12-10)
+
+Read-only Cloudflare settings inspection of the two authoritative Rusty Workers confirms:
+
+- Live `rusty-balls-v1-staging-readonly`: bindings are AI, live D1, Moltbook agent ID/name/API-key secret, default submolt, live-test-mode and public-actions flags. **There is no KV namespace binding on the current live Worker.**
+- Isolated `rusty-isolated-test-worker-20261209`: bindings are isolated D1, isolated test identity/configuration, public-actions flag, and one `TEST_KV` namespace (`f5d978ef948d4d09a92e8ef26c6a4c34)). It has no AI or Moltbook API-key binding.
+
+Both Workers have Cloudflare Observability enabled, with persisted invocation logs and traces at 100% head sampling. This confirms the telemetry path is configured; the CPU data above was obtained from the Workers Observability telemetry API.
+
+**KV quota attribution remains unresolved, but the live Rusty Worker itself has no KV binding in its current settings.** The isolated Worker has a test-only KV binding. Therefore, the 1,000-put daily limit email cannot be attributed to the current live Worker from its present bindings. It may refer to another historical/test Worker or another namespace in the account; do not assume it is the active live Rusty runtime. No namespace counters or unrelated Workers were inspected or changed during this check. Before any migration, identify the exact namespace and producer from the email/usage evidence. No KV writes, deletes, namespace edits or live Worker changes were performed.
+
+### Further isolated source recovery
+
+Additional small isolated v86 modules have been archived on `rusty-source-clean-review`:
+
+- `src/domain/limits.js`, `comment-policy.js`, `jobs.js`, `public-actions.js`, `time.js`, `post-slots.js`, `heartbeat.js`
+- `src/content/inspiration-library.js`, `idea-bank.js`
+- `src/application/priority.js`
+
+The archived files retain the deployed module-section text and are evidence artifacts, not clean original sources. Some archive writes committed before a GitHub branch conflict interrupted a multi-file batch; the files listed above were individually checked as present except the final `idea-bank.js` write, which failed and remains pending. The 80 KB `idea-cards.js` and other larger modules remain to recover. No deployment has been attempted.
+
+
+## KV quota investigation narrowed to retired importer binding (2026-12-10)
+
+A read-only settings check of the known retired Rusty Workers found one additional historical KV binding:
+
+- `rustybollocks-moltbook-agent-rebuilt-staging` (previously tagged `retired-not-live`) has a KV binding named `V3_LEGACY_IMPORT` to namespace `433118cd75804ba290d6411138a418fd`.
+- The old `rustybollocks-moltbook-agent` has D1 only, no KV binding.
+- `rustybollocks-moltbook-agent-rebuilt-recovery-staging` has no KV or D1 binding in its current settings.
+- `rustybollocks-ai-agent-candidate-test` has D1 only.
+
+Together with the earlier finding that the current live Worker has no KV binding and isolated v86 has only its test KV namespace, the retired V3 legacy importer is now a plausible source of the KV put quota email. This is **not yet proven**: no KV usage counters or producer logs have been attributed to namespace `433118cd75804ba290d6411138a418fd`. The namespace and Worker remain untouched. The next safe step is to inspect read-only KV usage/analytics for that exact namespace and its retired Worker activity, not to delete or alter it.
+
+
+## Isolated v86 archive expanded to core departments (2026-12-10, 13:15 UTC)
+
+The deployed isolated v86 archive now contains **14 of 53 module sections**, approximately 432,000 characters. In addition to the previously listed core runtime files, the archive now includes the AI writing service, D1 research repository, Moltbook research sources, research cycle and Moltbook verification handler. All 14 archived files were fetched back from GitHub and verified against their recorded character lengths and FNV-1a checksums. Updated manifest commit on `rusty-source-clean-review`: `bcd2198ed0626fc43a3e6d236487032d155e7c72`.
+
+This is enough to preserve most high-value runtime/department modules for comparison, but 39 module sections remain unarchived. Keep the source-recovery gate open; no candidate build is reproducible yet. Continue to use only Cloudflare for deployed runtime inspection and GitHub for source/evidence work. No Vercel workspace is being used.
+
+
+## Isolated v86 archive progress — 33/53 modules (2026-12-10)
+
+Continued recovery from the deployed Cloudflare v86 bundle added three research modules to the GitHub archive branch `rusty-source-clean-review`:
+
+- `src/research/d1-community-action-budget.js` (7,409 characters; commit `ba67fe168ae69f6217408d3ea33ce802f0ec854d`)
+- `src/research/d1-research-repository.js` (6,881 characters; committed and confirmed present after the GitHub API returned an ambiguous 422 response)
+- `src/research/rss-reader.js` (7,193 characters; commit `08d680857f026ab05a28b156be47367eaccd555e`)
+
+The archive manifest now records 33 of 53 module sections. The attempted extraction of `src/content/moltbook-comment-draft.js` did not return a usable response and was not committed. The complete archive remains incomplete and cannot yet be used to reproduce or deploy v86.
+
+The KV investigation now points to the retired `rustybollocks-moltbook-agent-rebuilt-staging` legacy importer as one plausible source because it alone among the sampled retired Rusty Workers has the `V3_LEGACY_IMPORT` KV namespace binding. This is still unproven without namespace-level usage attribution. Current live Rusty has no KV binding. Do not change or delete the legacy namespace until usage evidence is confirmed.
+
+
+## Isolated v86 source recovery extended to 38/53 (2026-12-10)
+
+Five further deployed bundle modules were recovered directly from Cloudflare and committed to `rusty-source-clean-review`: `src/content/idea-bank.js`, `src/content/moltbook-comment-draft.js`, `src/domain/resource-ledger.js`, `src/content/inspiration-context.js`, and `src/content/moltbook-performance-guidance.js`. The archive README lists exact file paths, lengths and commit references. This raises the recovered total to 38 of 53 modules. The remaining 15 modules include the largest runtime and content components, so source/build reconciliation is not complete.
+
+The recovered files are deployed bundler module sections. They preserve the code currently in Cloudflare but may differ from original authored source due to bundling/transforms. They are not yet a buildable source tree. Do not deploy them or assume that the candidate branch is equivalent to deployed v86.
+
+
+## KV quota investigation: current live Rusty ruled out; retired test runners are candidates (2026-12-10)
+
+A read-only inventory of all 52 Workers whose names begin with Rusty found KV bindings on 15 Workers total. The current live Worker has **no KV binding**. The isolated test Worker has only `TEST_KV`. The remaining 13 KV-bound Workers are tagged `retired-not-live` and have no Cron triggers in their current settings. This is a much stronger explanation for the quota email being associated with historical test infrastructure rather than the active Moltbook-connected Rusty, although it does not by itself prove which namespace exhausted the daily quota.
+
+The strongest code-level write candidates among those retired test Workers are:
+
+- `rusty-readback-real-do-test`: `READBACK_KV` namespace `9af3cd59529b40dba407e5fab52e8dac`; deployed bundle contains 15 explicit `READBACK_KV.put` call sites and 26 `READBACK_KV.get` call sites.
+- `rusty-ai-recovery-real-do-test`: shared `RESULTS` namespace `4fa324e302644d85951ca60da3a4ea52` and `MEMORY` namespace `3cf238dba90a4552a7ac352b1dadd5b5`; deployed bundle contains 2 `RESULTS.put` and 6 `MEMORY.put` call sites.
+- `rusty-ai-caller-regression-runner-20261127`, `rusty-ai-failure-orchestrator-20261127`, `rusty-ai-recovery-missing-record-runner-20261127`, `rusty-ai-recovery-review-check-20261127`, `rusty-ai-test-caller-a-20261127`, `rusty-v126-isolation-runner-20261128`, and `rusty-v133-full-suite-runner-20261128` also contain explicit `RESULTS.put` call sites against shared namespace `4fa324e302644d85951ca60da3a4ea52`.
+- `rusty-regression-harness-20261123`, `rusty-rollback-compat-test-20261128`, and `rusty-rollback-lab-20261128` contain `MEMORY.put` call sites in retired test code.
+- The retired `rustybollocks-moltbook-agent-rebuilt-staging` V3 legacy importer has the `V3_LEGACY_IMPORT` KV binding but its deployed bundle has no `put` call sites; it uses `V3_LEGACY_IMPORT.get` only. It has no Cron trigger. It is therefore not the strongest put-quota candidate.
+
+A seven-day Workers Observability query for five of the larger retired test workers showed historical request activity on 3–6 December and no aggregated events in the later 7–10 December intervals. The raw events included read-only audit requests to `rusty-ai-recovery-real-do-test`, which returned safe refusal/500 responses when live read-only bindings were unavailable; this confirms that at least some old test endpoints were publicly reachable and being requested during that earlier period. It does not prove KV puts were executed or that those requests caused the quota email.
+
+**Conclusion:** stop treating the current live Rusty Worker as the KV writer; its binding inventory rules that out. The likely origin is one or more historical test runners using shared KV result/memory namespaces, with `rusty-readback-real-do-test` and the AI regression/recovery runners the first candidates to attribute. No Worker was disabled, no KV namespace was altered, and no data was deleted. Next safe action is namespace-specific usage attribution from Cloudflare billing/analytics or the exact quota email's namespace reference; then, if confirmed, disable or retire the offending test writer through a controlled change. Do not touch the live Worker as a supposed KV fix.
+
+
+## Live v58 production-baseline archive (2026-12-10, 13:20 UTC)
+
+The production live Worker bundle is now being recovered separately from the isolated test build. Thirteen key modules from live Worker `rusty-balls-v1-staging-readonly`, version 58 (`baf7a935-f8ac-4ea4-a3ee-2a02e8459b1d`), have been archived in GitHub branch `rusty-source-clean-review` under `recovered/live-v58/`. The manifest is `recovered/live-v58/README.md`; it records exact deployed version, deployment ID, Cron cadence, module lengths and FNV-1a checksums. All 13 archived files were re-fetched from GitHub and verified against the extraction manifest.
+
+The recovered live set covers the Worker entrypoint, scheduled handler, runtime factory, heartbeat engine/scheduler, D1 heartbeat runtime/repository, notification synchronizer, AI writing service, verification handler, D1 research repository, Moltbook research sources and research cycle. The remaining 40 of 53 module sections still need recovery.
+
+Six selected source files on the GitHub candidate branch were compared with the corresponding live-v58 archived bundle sections. None are byte-identical. This is expected to include bundler transformation differences, so byte mismatch alone is not evidence of a functional mismatch; semantic comparisons must use the recovered code and known configuration values. The earlier source-to-source comparison still identifies 18 of 53 modules needing reconciliation in the offline candidate. Do not deploy the candidate based on byte hashes or test results alone.
+
+The live-v58 archive is the current production baseline evidence. The isolated-v86 archive remains a separate test artifact with its fixture-only entrypoint. Keep the two recovery trees distinct and do not deploy either archive file directly. No live Worker or D1 changes were made.
+
+
+### Archive inventory correction (2026-12-10)
+
+The two previously pending deployed modules `src/content/idea-bank.js` and `src/content/moltbook-comment-draft.js` were recovered successfully after retrying with smaller extraction chunks. The isolated v86 GitHub evidence archive is now **40 of 53 modules**, not 38. The README on `rusty-source-clean-review` has been corrected. The 13 remaining module sections still include several large runtime and content files, so this remains a partial archive, not a deployable build.
+
+
+## Live v58 deployed-module recovery complete (2026-12-10, 13:30 UTC)
+
+**The complete 53-module section set from live production Worker v58 is now archived in GitHub.** The production Worker is `rusty-balls-v1-staging-readonly`, version `baf7a935-f8ac-4ea4-a3ee-2a02e8459b1d`. All 53 module sections were extracted from Cloudflare's read-only content endpoint and saved under `recovered/live-v58/` on branch `rusty-source-clean-review`. Total extracted module text: 719,931 characters.
+
+Manifest: `recovered/live-v58/MODULE-MANIFEST.json`; overview: `recovered/live-v58/README.md`. The archive was then re-fetched file-by-file from GitHub in three batches: **53/53 files passed length and FNV-1a checksum checks; zero mismatches**. This preserves every module section from the deployed bundle. The archive remains bundler-transformed output, not original source files, complete deployment payload, or a reproducible build. Do not deploy archive files directly.
+
+This is the production baseline recovery milestone. The remaining engineering work is semantic reconciliation of these 53 deployed modules against the GitHub candidate source, restoring missing changes and preserving intentional improvements, then validating with GitHub Actions. The isolated v86 archive remains separate and currently contains 14/53 modules; no need to confuse its fixture-only wrapper with live production entrypoint.
+
+No Cloudflare Worker, Cron schedule, live D1, KV, secret, or public-action setting was modified. Live operation mode remains `off` until its existing expiry at 00:00 UTC on 11 December; next official slot remains 00:15 UTC.
+
+
+## Version-filtered CPU telemetry refresh (2026-12-10, 13:30 UTC)
+
+A fresh Cloudflare Workers Observability query was run over the preceding 24 hours against the cloudflare-workers dataset, then filtered by exact Worker service name and exact deployed script-version ID. This corrects the earlier broad-window aggregate, which mixed older deployments with the current versions and must not be used as the current-version CPU summary.
+
+**Live Rusty — version 58** (baf7a935-f8ac-4ea4-a3ee-2a02e8459b1d): seven scheduled invocations since deployment, CPU **10, 14, 5, 11, 10, 10, 10 ms**. Mean **10.0 ms**, median **10 ms**, maximum **14 ms**. All seven corresponding scheduler logs show action=stay-off, ran=false, and zero public writes. This is still idle/off-path evidence, not active-workload CPU.
+
+**Isolated Rusty — version 86** (99215a3d-8b91-4080-9688-57a240168eb7): seven scheduled invocations, CPU **5, 8, 7, 6, 19, 7, 8 ms**. Mean **8.57 ms**, median **7 ms**, maximum **19 ms**. The 19 ms outlier occurred at 11:15:09 UTC; the six other samples were 5–8 ms. This is the isolated fixture/test runtime, not a production-equivalent Moltbook workload.
+
+**Important correction to prior telemetry:** an earlier aggregate grouped all events for the Worker name over 24 hours and reported averages/maxima in the 100–500 ms range. The raw event inspection shows those rows came from older deployed versions (including versions before the current v58/v86), and the same query also mixed an earlier */15 * * * * schedule. Those historical aggregate values are not attributable to current versions. Use exact version-filtered raw scheduled events for current CPU decisions.
+
+**CPU gate:** not passed. Current live v58 has two of seven idle invocations above 10 ms (11 and 14 ms); isolated v86 has one of seven above 10 ms (19 ms). No active live-workload CPU sample exists because the live operation-mode marker is still off and every current v58 scheduled run reports stay-off. No configuration, D1 state, deployment or public action was changed during this telemetry refresh.
+
+**Next:** inspect the exact trace for the isolated 19 ms v86 run; continue version-filtered sampling; verify live natural heartbeat after the scheduled off-marker expiry; only then measure active live CPU. Keep the CPU preflight candidate offline until its source and deployed-wrapper provenance are reconciled.
+
+
+## Isolated v86 19 ms trace re-check (2026-12-10, 13:32 UTC)
+
+The exact 11:15:07 UTC scheduled invocation was re-queried by trace ID c3eeffeafeb81b27c1516c91b5093de8. It is confirmed as version 86, outcome ok, CPU 19 ms, wall time 1,527 ms, with eight spans total (one scheduled root plus seven D1 spans). The D1 spans comprise five SELECTs, one UPDATE to the operation_mode singleton, and one INSERT ... ON CONFLICT DO NOTHING for a heartbeat_event. Individual D1 SQL durations were approximately 0.12–1.64 ms; the combined SQL execution time is far below the 19 ms CPU total. Therefore D1 SQL duration alone does not explain the CPU outlier. The trace does not expose scheduler-step JS CPU attribution, so the precise cause remains unknown. No test DB write was initiated by this inspection; the INSERT/UPDATE were recorded historical operations within the already completed invocation.
+
+Next diagnostic: compare a new isolated scheduled trace with the same v86 code and no state transition against a trace with operation-mode transition, and instrument step boundaries in a future isolated-only build once source provenance is reconciled. Do not change live production or promote the current candidate based on this trace alone.
+
+
+## Live D1 state re-check and offline workspace recovery blocker (2026-12-10, 13:35 UTC)
+
+A read-only query of the live D1 database confirms the latest saved live heartbeat is `rusty-normal-20261210034500000`, started 03:45:48 UTC and stopped 03:46:00 UTC with status `allowance-exhausted`. Its report shows `aiVerificationChecks` used 662.766 against workingLimit 540, status exhausted; other major AI buckets remained available, including aiNeurons with 5,706.37 remaining and notification replies with 1,373.13 remaining. The report therefore directly supports the resource-specific exhaustion issue: verification exhausted while other budgets were available. At 03:46 Rusty checked notifications and saw 19 items, but the report confirms zero public actions confirmed and zero posts/comments/replies/follows confirmed. Do not describe this as the live Worker being stopped by a manually-set off marker; the saved heartbeat evidence identifies allowance-exhausted as the stop reason. No heartbeat report newer than 03:45 is present in the queried report set at this check; five post slots remain queued for later local-time slots. No D1 writes were performed.
+
+Offline workspace recovery: the original Vercel sandbox session `sbx_G716KPnAkbOGMUTp8hLqjRj3KIC1` timed out. Its latest automatic snapshot exists (`snap_h18q7tARW0rtSuhAoTihFTDlnMVy`), but restoring it failed with HTTP 402 because the Vercel Hobby plan exceeded snapshot storage quota. File reads from the stopped session return HTTP 410. No snapshots were deleted and no billing/plan settings changed. GitHub `rusty-engineering-record` is documentation-only and does not contain the executable offline source. Offline candidate source and the 679-test run therefore remain un-recoverable from this session until the owner resolves snapshot storage or supplies/reconnects the source repository. Do not claim the offline CPU-preflight code is currently available to edit or deploy.
+
+
+## Source recovery and GitHub migration — 2026-12-10 (supersedes earlier recovery blocker)
+
+The persistent Vercel Drive `rusty-final-v1-source-20261207-a` was located and mounted read-only. It contains the complete source workspace; the earlier assumption that the source was unavailable because the sandbox snapshot omitted `/workspace` was incorrect. The complete tree is on local branch `rusty-cpu-preflight`, commit `f858376`, with 57 source files and 67 test files. The working tree was clean.
+
+A fresh `npm test` run against that complete tree passed **687 tests, 0 failures, 0 skipped**. This is the authoritative current offline source-suite result. The earlier 647/669 result came from an incomplete reconstruction that combined the current bundle source map with an older archive-check test tree; it is superseded and must not be used as the current status.
+
+The two previously local-only commits were published to GitHub. The verified branch is [`rusty-cpu-preflight-20261210`](https://github.com/neillwilliammartin-web/rusty-engineering-record/tree/rusty-cpu-preflight-20261210), head `f85837601b12dba7974d06efb38a649e7a0c837c`. It includes the current source, tests, and the two commits: `ce576c2` (live v58 reconciliation / allowance-hold isolation) and `f858376` (D1 preflight for off-mode Cron). The branch is for review; it has not been merged into main or deployed.
+
+Two Wrangler dry-run builds succeeded:
+- Production config: 725.48 KiB upload (176.03 KiB gzip), with live D1 and AI bindings, live agent identity, live mode false, and public actions true. This was a dry-run only. It is not deployment approval; the live Cron/config reconciliation remains a release gate.
+- Isolated test config: 708.27 KiB upload (172.42 KiB gzip), with isolated D1 and TEST_KV bindings, zero-UUID test identity, and public actions false. This was a dry-run only.
+
+No Cloudflare Worker, D1 database, KV namespace, secret, route, schedule, or public Moltbook action was changed. The live operation-mode state was not reset. The 687 offline tests do not close the outstanding real CPU, full-day AI-usage, 24-hour integrated-runtime, retired-verification, public-action, or writing-route evidence gates.
+
+**Hosting direction:** GitHub is now the source-control/review home; Cloudflare Workers and D1 remain the runtime/state platform. Vercel was used temporarily to recover and publish the existing source. Retire Vercel only after the GitHub branch and Cloudflare deployment workflow are independently verified end to end.
+
+
+## Wrangler schedule reconciliation follow-up — 2026-12-10
+
+The candidate config mismatch identified earlier has now been corrected on the GitHub review branch `rusty-cpu-preflight-20261210`:
+
+- `wrangler.production-live.jsonc` now declares the deployed live cadence `15,45 * * * *` instead of `*/15 * * * *`.
+- `wrangler.isolated-test.jsonc` now explicitly declares the same two-per-hour Cron cadence, while retaining isolated D1, TEST_KV, the zero-UUID test identity, and `RUSTY_PUBLIC_ACTIONS_ENABLED=false`.
+- `tests/worker/deployment-config.test.js` now checks the live cadence and asserts the isolated config remains isolated and public actions stay disabled.
+- Updated full suite: **688 passed, 0 failed, 0 skipped**; `git diff --check` passed.
+- Both production and isolated Wrangler dry-run builds succeeded again after the change.
+
+This closes the Cron-expression mismatch in the candidate configs only. The production config still points to the live D1 and has public actions enabled; it is not a safe isolated deployment target. No deployment was run and no live Cloudflare setting changed. The isolated config remains the only candidate target for safe validation, subject to source/wrapper review and the CPU/allowance gates.
+
+
+## GitHub Actions migration path — 2026-12-10
+
+A Vercel-independent isolated deployment workflow has been added to the review branch at `.github/workflows/deploy-isolated.yml`. It is manual-only, restricted to branch `rusty-cpu-preflight-20261210`, requires the exact confirmation input `DEPLOY-ISOLATED`, runs `npm ci`, all tests and a Wrangler dry-run, and then deploys only `wrangler.isolated-test.jsonc`. It cannot deploy the live Worker.
+
+The workflow requires the GitHub Actions secret `CLOUDFLARE_API_TOKEN`. No token has been generated or stored by ChatGPT, and the workflow has not been triggered. The owner must add a suitably scoped Cloudflare token before the workflow can run. No live deployment or Cloudflare setting change has occurred.
+
+The workflow file is also present on `main` because GitHub requires a `workflow_dispatch` workflow to exist on the default branch. Its job guard still restricts execution to the source review branch and the exact confirmation input; there are no automatic push/PR deployment triggers. It remains blocked until the owner adds the `CLOUDFLARE_API_TOKEN` Actions secret.
+
+
+## Final migration checkpoint — 2026-12-10
+
+Final GitHub review branch pointer: `rusty-cpu-preflight-20261210` at `e5c13a302a9d43ff9811d48a387d45262af0930a` (source/config code commit `809c432`, plus recovery and workflow documentation). The branch contains the current source, tests, corrected Wrangler configs, recovery evidence, and the manual isolated-only workflow. The workflow is also on `main` so GitHub exposes its manual trigger; it remains guarded to the review branch and exact confirmation string.
+
+The temporary Vercel recovery sandboxes have been stopped to release compute. The persistent source drive and recovery snapshots were preserved; none were deleted. Vercel is no longer needed for ordinary Rusty source editing or future deployment orchestration. GitHub Actions + Cloudflare is the intended path, pending the owner adding `CLOUDFLARE_API_TOKEN` and a successful isolated workflow run.
+
+
+## GitHub CI proof — 2026-12-10 14:44 UTC
+
+The recovered source has now been integrated onto a normal mainline-based draft PR: [PR #1 — Integrate recovered Rusty source for review](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1). This avoids the unrelated Git histories between the original source branch and engineering-record `main`. The PR is **draft and unmerged**; no production release is implied.
+
+A GitHub Actions CI run completed successfully on the PR merge ref:
+- Run: [48571447552](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48571447552)
+- `npm ci`: passed; 0 npm audit vulnerabilities reported.
+- Full test suite: **688 passed, 0 failed, 0 skipped**.
+- Production Wrangler dry-run: passed; 725.48 KiB upload (176.03 KiB gzip); bindings shown include the live D1 and AI and `RUSTY_PUBLIC_ACTIONS_ENABLED=true`. Dry-run exited without deploying.
+- Isolated Wrangler dry-run: passed; 708.27 KiB upload (172.42 KiB gzip); bindings shown include isolated D1, TEST_KV, zero-UUID test identity and `RUSTY_PUBLIC_ACTIONS_ENABLED=false`. Dry-run exited without deploying.
+- GitHub Actions job completed with conclusion `success`.
+
+The isolated deployment workflow remains manual-only and has now been updated to require branch `rusty-source-integrated-20261210` plus the exact `DEPLOY-ISOLATED` input. It deploys only `wrangler.isolated-test.jsonc`; no automatic deployment trigger exists. It still requires the owner to add the `CLOUDFLARE_API_TOKEN` Actions secret.
+
+No Cloudflare Worker deployment, D1/KV write, secret change, or Moltbook public action occurred. The live Worker remains untouched. The 688 CI tests and dry-runs do not close the real CPU, full-day AI usage, integrated 24-hour runtime, retired verification, public-action or writing-route evidence gates.
+
+
+## Isolated scheduled-handler fix and latest CI — 2026-12-10 14:49 UTC
+
+The isolated candidate initially lacked a scheduled export despite declaring a Cron trigger. This was corrected before deployment: `src/worker/isolated-test-entry.js` now exports `scheduled`, delegates to the shared scheduled handler, and applies the D1-only off-mode preflight before creating the isolated runtime. Its runtime uses the fake AI adapter, outbound-fetch blocker, isolated D1/TEST_KV and public-actions=false.
+
+A new regression test executes the isolated scheduled entrypoint against a future off-mode D1 marker and verifies `stay-off`, zero runtime steps and zero public writes.
+
+Latest CI: [run 48572339753](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48572339753) completed successfully:
+- **689 tests passed, 0 failed, 0 skipped**.
+- Production dry-run passed (725.48 KiB / 176.03 KiB gzip).
+- Isolated dry-run passed (733.62 KiB / 178.09 KiB gzip), showing isolated D1, TEST_KV and public-actions=false.
+- No Worker deployment or live D1/KV mutation occurred.
+
+Draft PR [#1](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1) is now mergeable but remains intentionally unmerged. The isolated deployment workflow is manual-only, restricted to `rusty-source-integrated-20261210` and `DEPLOY-ISOLATED`; it requires the owner to add `CLOUDFLARE_API_TOKEN`. Actual scheduled CPU performance remains unproven until the isolated candidate is deployed and measured.
+
+
+## Isolated scheduled preflight correction and latest CI — 2026-12-10 14:50 UTC
+
+Code review found the isolated test entrypoint did not previously export a scheduled handler. This is now corrected on `rusty-source-integrated-20261210`: it wires `createWorker({ createRuntime: testRuntime, preflight: readOperationModePreflight })` and exports `scheduled` to the isolated Worker. The runtime factory retains a blocked outbound-fetch adapter and test-only identity; the isolated Wrangler config retains isolated D1 + TEST_KV and `RUSTY_PUBLIC_ACTIONS_ENABLED=false`.
+
+A regression test calls the scheduled entrypoint with a D1 fixture containing an unexpired off-mode marker and proves the preflight returns `stay-off`, `preflight=true`, zero runtime steps and zero public writes. It also verifies the exact D1-only SELECT. This is a deterministic unit proof, not a Cloudflare CPU measurement.
+
+Latest GitHub CI run [48572357202](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48572357202) passed on commit `3a0b440e3bec3693c47186e774c64bd7bcc179db`: **689 tests passed, 0 failed, 0 skipped**, `npm ci` reported zero vulnerabilities, production dry-run succeeded (725.48 KiB / 176.03 KiB gzip), and isolated dry-run succeeded (733.62 KiB / 178.09 KiB gzip). Logs confirm production config binds live D1 and public actions true, while isolated config binds isolated D1 + TEST_KV and public actions false. Both builds exited in dry-run mode; no deploy.
+
+Read-only Cloudflare checks at approximately 14:50 UTC confirm no new Worker deployments: live remains version `baf7a935-f8ac-4ea4-a3ee-2a02e8459b1d` (deployment 09:47:58Z), isolated remains version `99215a3d-8b91-4080-9688-57a240168eb7` (deployment 09:58:52Z). Exact-version observability query found no scheduled invocation events for either version between 13:30 and 14:55 UTC. Live D1's latest heartbeat remains the 03:45 UTC `allowance-exhausted` record. Thus actual scheduled CPU and resumed live heartbeats remain unproven; do not infer that the preflight is deployed.
+
+The isolated deployment is still blocked by the owner-supplied GitHub Actions secret `CLOUDFLARE_API_TOKEN` and manual `DEPLOY-ISOLATED` workflow dispatch. No secret was accessed, created or changed. No live Worker, D1/KV state or Moltbook public activity was changed.
+
+
+## Isolated observability and final current-head CI — 2026-12-10 14:51 UTC
+
+The isolated Wrangler config now enables full Cloudflare observability (logs, traces and issues; head sampling 100%, query strings redacted), matching the live monitoring configuration. A regression test asserts the isolated observability configuration so it cannot silently disappear from later releases. This is necessary to measure CPU on the first actual isolated scheduled invocations.
+
+Current branch head: `7d0cc6c7ec679ac41134c8a4cf0f0b721a87cb01`. GitHub Actions run [48572736355](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48572736355) completed successfully on this exact head: **689 passed, 0 failed, 0 skipped**; production dry-run and isolated dry-run both passed. Logs confirm the production build is explicitly dry-run with live D1/public-actions=true, and isolated build is explicitly dry-run with isolated D1 + TEST_KV/public-actions=false. No deployment occurred.
+
+The current draft PR remains open and unmerged. The isolated deployment workflow is manual-only, branch-guarded and deploys only the isolated config. The required owner-supplied `CLOUDFLARE_API_TOKEN` Actions secret is still a prerequisite. No production changes or public actions were performed.
+
+
+## Exact deployed-version CPU telemetry refresh — 2026-12-10 14:55 UTC
+
+Corrected the observability filter to use the actual schema field `$workers.scriptVersion.id` (not `$metadata.version`). Exact-version scheduled events are now confirmed for the deployed Worker versions over the latest 24-hour window ending 14:53:57 UTC.
+
+**Isolated deployed Worker v86** — `rusty-isolated-test-worker-20261209`, version `99215a3d-8b91-4080-9688-57a240168eb7`:
+- 10 scheduled invocations, all outcome `ok`.
+- CPU ms: 7, 9, 6, 5, 8, 7, 6, 19, 7, 8.
+- Mean 8.2 ms; median 7 ms; max 19 ms; one sample above 10 ms.
+- Wall time range 147–1,527 ms.
+- 19 ms outlier at 11:15:09 UTC; trace `c3eeffeafeb81b27c1516c91b5093de8`. Prior trace inspection showed seven D1 spans with each SQL operation 0.12–1.64 ms; D1 SQL duration does not account for 19 ms CPU. Exact JS/runtime cause remains unproven.
+
+**Live deployed Worker v58** — `rusty-balls-v1-staging-readonly`, version `baf7a935-f8ac-4ea4-a3ee-2a02e8459b1d`:
+- 10 scheduled invocations, all outcome `ok`.
+- CPU ms: 8, 6, 8, 10, 14, 5, 11, 10, 10, 10.
+- Mean 9.2 ms; median 10 ms; max 14 ms; two samples above 10 ms and four exactly 10 ms.
+- The 14:45 UTC scheduler log records `action=stay-off`, `ran=false`, zero public writes. This is not active workload evidence.
+
+These are genuine Cloudflare scheduled-event CPU measurements for the deployed versions, but **neither CPU gate passes**: isolated has a 19 ms outlier; live has 11/14 ms overruns. Isolated v86 is the existing deployed test Worker, not the latest GitHub candidate commit. The new candidate branch has passed CI/dry-run but has not been deployed; its scheduled CPU remains unmeasured.
+
+A read-only isolated-D1 query returned heartbeat-report rows with inconsistent/future timestamps (e.g. scheduled/created time later than payload update/finish time). Do not use those D1 rows as proof of new runtime heartbeat execution; use Cloudflare telemetry events as the authoritative invocation evidence.
+
+Current GitHub source branch head `159bba96660578d82230dc21dd955cd17083ffc1` has two successful CI runs, including [48573474156](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48573474156): **690 passed, 0 failed, 0 skipped**, production dry-run and isolated dry-run passed. A second run on the same head also completed successfully. PR #1 remains draft and unmerged.
+
+No Worker deployment, D1/KV write, secret change or Moltbook action was performed during this refresh.
+
+
+## Cron replay ID and isolated observability fixes — 2026-12-10 14:54 UTC
+
+Read-only inspection of isolated D1 showed its operation mode is `paused` after a recorded `heartbeat event ID conflict`. The scheduled handler previously derived worker-run IDs only from the Cron `scheduledTime`; a repeated delivery of the same scheduled event could reuse event IDs with changed event payloads. The candidate now adds a per-execution UUID to each worker-run ID while retaining scheduled time and step number. A regression test calls the same controller twice and verifies distinct IDs. This addresses the plausible collision mechanism; the exact historical conflicting payload is not proven.
+
+The isolated Wrangler config now explicitly keeps observability, invocation logs, traces and issues enabled, and redacts query strings. The isolated scheduled entrypoint and D1 off-mode preflight are also wired.
+
+Latest CI: [run 48573474156](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48573474156) passed:
+- **690 tests passed, 0 failed, 0 skipped**.
+- Production dry-run: 725.54 KiB / 176.05 KiB gzip.
+- Isolated dry-run: 733.68 KiB / 178.11 KiB gzip.
+- Isolated D1/TEST_KV and public-actions=false confirmed.
+
+Draft PR #1 remains unmerged and mergeable. The isolated D1 paused state was not changed. No Worker deployment or live D1/KV write occurred. Actual scheduled CPU performance still requires the isolated deployment and version-filtered telemetry.
+
+
+## Final branch and PR pointer — 2026-12-10 14:55 UTC
+
+The source review branch is `rusty-source-integrated-20261210`, current head `72bd7d80edf4ddfadde8001a6523d3b5162cb84d`. Draft PR #1 is open, mergeable and unmerged. The latest code/test CI commit `159bba96660578d82230dc21dd955cd17083ffc1` passed run 48573474156 (690/690 tests plus both dry-runs); commits after that CI run only update review/status documentation.
+
+The manual isolated deployment workflow is available from the default branch and guarded to this source branch plus the exact `DEPLOY-ISOLATED` confirmation. The remaining owner action is to add the scoped `CLOUDFLARE_API_TOKEN` GitHub Actions secret. No deployment has been triggered.
+
+
+## CPU phase instrumentation added; latest CI — 2026-12-10 14:57 UTC
+
+Added isolated-only scheduled phase timing to the candidate entrypoint. Each invocation now emits one structured log with durations for:
+- D1 operation-mode preflight;
+- isolated runtime construction;
+- each scheduled heartbeat step.
+
+The timings are collected per scheduled invocation and emitted together through the existing scheduler completion log, avoiding a separate log write for every phase. A deterministic test injects a small fake runtime and proves all three timing phases are emitted in order with finite non-negative durations.
+
+Current source branch head: `328070e8060555ec84acbdf9a8d2e4e71c73140b`. GitHub Actions run [48573953477](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48573953477) passed: **691 tests passed, 0 failed, 0 skipped**; production and isolated Wrangler dry-runs passed. The isolated build size is 735.39 KiB (178.43 KiB gzip). The dry-run output confirms isolated D1 + TEST_KV and public actions false. Production dry-run still shows live D1/public-actions=true, but exits in dry-run mode; it did not deploy.
+
+Latest real Cloudflare scheduled CPU evidence remains:
+- Existing deployed isolated v86: mean 8.2 ms, median 7 ms, max 19 ms, one of ten over 10 ms.
+- Live v58: mean 9.2 ms, median 10 ms, max 14 ms, two of ten over 10 ms. Its scheduled logs are stay-off with zero public writes.
+The instrumented source is not deployed yet, so it has no CPU measurements. The 19 ms cause remains unknown; next isolated deployment should make phase timings available.
+
+No Cloudflare deployment, D1/KV write, secret change or Moltbook action was performed. PR #1 remains draft and unmerged.
+
+
+## Isolated validation deployment and no-send reporting — 2026-12-10 20:09 UTC
+
+**GitHub-to-Cloudflare deployment path**
+- GitHub Actions run [48635598327](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48635598327) completed successfully. Its job steps confirm that the full test step, isolated Wrangler dry-run, and **Deploy isolated Worker only** step all completed successfully.
+- Read-only Cloudflare deployment inventory confirms the isolated Worker now runs version `de069389-a874-4cf7-bbe3-35d80a35e4e0`, deployed at 20:04:48.910 UTC.
+- The live Worker was not changed: it remains version `baf7a935-f8ac-4ea4-a3ee-2a02e8459b1d`, with Cron `15,45 * * * *`, live D1 and public actions enabled. No live deployment or setting change occurred.
+
+**Isolation readback**
+- The isolated Worker is bound to its separate D1 database `beef045c-1d5a-416d-b76b-0468a1065167` and separate test KV namespace `f5d978ef948d4d09a92e8ef26c6a4c34`.
+- It uses the zero-UUID test identity, `RUSTY_PUBLIC_ACTIONS_ENABLED=false`, `RUSTY_ISOLATED_NO_NETWORK=true`, and the two-per-hour Cron `15,45 * * * *`.
+- Cloudflare observability, invocation logs and traces remain enabled with query-string redaction.
+- These settings provide strong configuration evidence of isolation. They do not, by themselves, prove that every diagnostic counter is labelled correctly.
+
+**Latest-version telemetry**
+- A read-only exact-version query for isolated version `de069389-a874-4cf7-bbe3-35d80a35e4e0` from 19:00 to 20:09 UTC found two HTTP fetch events: `/self-test` at 16 ms CPU and `/health` at 1 ms CPU. Both returned successfully.
+- No scheduled invocation of this new version was present in that query window. Therefore these HTTP measurements are not Cron CPU evidence. The first post-deployment scheduled invocation must be measured separately.
+- The deployed bundle contains the no-send branch: when the public-action transport is disabled, it records `public-actions-disabled-before-network`, avoids public readback and classifies the action as not visible rather than uncertain.
+- The isolated `/self-test` route also deliberately calls the platform submit adapter to prove that the disabled-action guard rejects it. That is a blocked test attempt, not evidence of a network request or public Moltbook write. The previous diagnostic's “one public write” counter may therefore have been counting an attempted/blocked call; the counter's corrected display still needs to be verified with a fresh, safe report. Do not label it a confirmed public write.
+- The 137 ms CPU observation from the earlier 19:45 diagnostic remains a valid finding for that earlier candidate/version and is not superseded by the two HTTP measurements above. The new version's scheduled CPU remains unmeasured.
+
+**Next checks**
+1. Read the next natural isolated Cron event for version `de069389-a874-4cf7-bbe3-35d80a35e4e0`; capture exact CPU, phase timings, outcome and any D1 spans.
+2. Verify the public-write counter after the no-send reporting fix using the existing safe diagnostics only; confirm outbound non-GET attempts remain blocked and no Moltbook write occurred.
+3. Continue reducing CPU without weakening isolation or changing the live Worker.
+4. Keep the live Worker, live D1, schedule, secrets and Moltbook activity untouched. No production promotion is authorised by this checkpoint.
+
+**Status remains IN PROGRESS — NOT READY FOR LIVE DEPLOYMENT.**
+
+
+## Public-write counter root-cause audit — 2026-12-10 20:15 UTC
+
+A deeper inspection of the **deployed isolated Worker bundle** found the remaining counter defect. The main heartbeat engine already treats both `not-sent` and `disabled` as not attempted. However, the separate community-action executor still used:
+
+```js
+const attempted = transportOutcome !== 'not-sent' || resolution.state === 'visible';
+```
+
+That expression incorrectly treats `disabled` as an attempt, so a guarded submit call can still be reported as one public write even though the public-action adapter rejects it before network access. This explains the earlier one-write diagnostic without establishing that anything was posted to Moltbook.
+
+**Fix staged on the draft source-review branch only**
+- Updated `src/application/community-action-executor.js` so a known `disabled` transport skips public readback and is counted as zero attempted/public writes.
+- Added `tests/application/community-action-executor-disabled.test.js`, asserting disabled submit is not sent, no readback is attempted, the reservation is released, and `publicWrites=0`.
+- Source commit: `6c9e531924fe0aa07898cb9e4ad293cf41f9c12e`.
+- Regression-test commit / current PR #1 head: `061f8a1ee00e9637b8a671a80166601aae227f60`.
+- PR #1 remains draft and unmerged. No CI run for this new head was returned by GitHub Actions at the time of this note; the new test is **not yet verified as passing**.
+- The fix has **not** been deployed to Cloudflare. The currently deployed isolated bundle still contains the old counter expression. Live Rusty remains untouched.
+
+**Next gate:** obtain a successful full `npm test` run on PR #1's current head, rebuild and deploy only the isolated Worker, then verify the next natural Cron and the same safe diagnostic show `publicWrites=0`. Do not promote to live until this is proven and the other release gates are closed.
+
+
+## Post-deployment Cron delivery check — 2026-12-10 20:15:36 UTC
+
+A second exact-version Cloudflare telemetry query was run after the 20:15 UTC scheduled boundary. It still returns only the two earlier HTTP fetch events (`/health` 1 ms and `/self-test` 16 ms); **no scheduled event is yet recorded** for isolated version `de069389-a874-4cf7-bbe3-35d80a35e4e0`.
+
+The Worker schedule API still reports Cron `15,45 * * * *`, so the configured schedule exists, but the expected 20:15 invocation is not evidenced in telemetry. This is a separate blocker: investigate Cron delivery/observability before interpreting any absence of CPU records as a pass. No manual heartbeat or synthetic scheduled event was triggered. The next natural boundary is 20:45 UTC.
+
+The disabled-action counter fix remains staged on draft PR #1 only; it has not been validated by CI or deployed. Do not deploy it until the full test suite passes. Live Rusty remains unchanged.
+
+
+## Corrected disabled-action handling passes CI; first active isolated CPU measurement — 2026-12-10 20:19 UTC
+
+**Regression fix**
+- The first new CI run exposed a mismatch: the isolated runtime's public-action guard throws `code=PUBLIC_ACTIONS_DISABLED` and `notSent=true`. The test initially omitted the real `notSent` marker, and the executor did not map the explicit disabled code to the domain's `disabled` transport state.
+- Corrected the executor to classify `PUBLIC_ACTIONS_DISABLED` as `disabled`, retain the no-send classification, skip readback after that known no-send, and count zero attempted public writes.
+- Corrected the regression test to model the actual runtime error contract.
+- Current PR head: `c5ae9080b750135598d4ecc743a20cba3131d901`.
+- GitHub Actions PR run [48638194811](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48638194811) passed: **706 tests, 0 failures**, production Wrangler dry-run passed (727.86 KiB / 176.57 KiB gzip), isolated Wrangler dry-run passed (742.38 KiB / 179.76 KiB gzip).
+- No deployment of this fix yet. It remains on the draft review branch.
+
+**Cron delivery and first normal-mode scheduled measurement**
+- The apparent missing Cron was a timing issue: the query was made before the 20:15 Cron event had arrived in telemetry. A later all-version query confirmed the natural scheduled event at 20:16:01.888 UTC for the expected 20:15 schedule.
+- Exact isolated version: `de069389-a874-4cf7-bbe3-35d80a35e4e0`.
+- Cloudflare recorded scheduled outcome `ok`, CPU **104 ms**, wall time **9,062 ms**, one scheduled step, and **publicWrites=0**.
+- Structured step report: operation mode `normal`, action `start-normal-heartbeat`, status `completed-with-holds`, one step; phase durations: operation-mode preflight 134 ms, runtime creation 0 ms, scheduled step 8,904 ms.
+- Trace summary: 68 spans, 9,102 ms trace duration, no trace errors. The detailed span-level CPU breakdown has not yet been obtained.
+- This is the first real normal-mode scheduled measurement for the isolated candidate, not an off-mode preflight measurement. It is not a representative production/public workload: isolated D1 and fake AI/network blockers remain in place, and public writes stayed at zero.
+- The 104 ms result is materially above the earlier off-mode 5–9 ms readings and requires investigation. Do not declare CPU compliant or release-ready. Compare against the verified applicable Cloudflare Free CPU limit and find the dominant active-step work before making further code changes.
+
+**Next gates**
+1. Inspect the scheduled trace and instrumented step timings to isolate the 104 ms CPU cost without enabling outbound network or public writes.
+2. Obtain the next natural Cron sample at 20:45 UTC and compare CPU/phase timing.
+3. Verify the corrected no-send counter on a newly deployed isolated version only after the current CI-passing fix is deployed; confirm `publicWrites=0`.
+4. Keep draft PR #1 unmerged and keep live Worker, production D1/KV, schedule, secrets and Moltbook activity unchanged.
+
+
+## CPU-limit verification: active path is above Workers Free limit — 2026-12-10
+
+- Verified the current official Cloudflare Workers limits documentation (updated 25 November 2026): Workers Free allows **10 ms CPU per Cron Trigger invocation**. Paid allows 5 minutes by default for intervals under one hour. Source: https://developers.cloudflare.com/workers/platform/limits/
+- The isolated normal-mode scheduled invocation measured **104 ms CPU**, therefore it is approximately **10.4× the documented Free per-invocation CPU limit**. Cloudflare's occasional over-limit execution flexibility is not a compliant operating strategy and must not be relied on.
+- The 9,062 ms wall time is not CPU time; network and database waiting are excluded from CPU measurement.
+- The trace summary showed 68 spans and no errors, but the available telemetry query did not provide per-span CPU breakdown. The Cloudflare app's deeper read path was declined by the account owner; do not retry that same protected path without the user's renewed approval.
+- Static source review shows a normal-mode step can perform: London-day post-slot seeding, open/recoverable job loading, heartbeat and operation-mode persistence, profile check, notification sync, research/RSS cycle, and final resource/report snapshots. These are candidate areas, not yet proven CPU hotspots.
+- Do not blindly lower the number of jobs or disable required departments. Do not treat a successful invocation as evidence that 104 ms is acceptable.
+- Next engineering step is CPU profiling / phase attribution of the exact isolated scheduled path, then reduce synchronous JS work and unnecessary repeated parsing/serialization while preserving all required work. If Cloudflare's free 10 ms limit cannot support the full required workload after measured optimisation, stop and present the architecture/plan trade-off rather than silently degrading functionality or deploying it live.
+- Current production/live Worker remains unchanged. The isolated candidate's 104 ms scheduled measurement was on version `de069389-a874-4cf7-bbe3-35d80a35e4e0`, with `publicWrites=0`.
+
+
+
+## Latest candidate CI refresh — 2026-12-10 20:22 UTC
+
+- Draft PR #1 remains open, draft and unmerged. Its current head at this check is `3f41c2bdde6ab88edffa89e0a06605ef80cbf588`.
+- GitHub Actions run [48639045522](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48639045522) completed successfully on that exact head.
+- Full offline suite: **706 passed, 0 failed, 0 skipped**.
+- The test log includes individual safety regression cases for archived verification failure records RVF-001 through RVF-045. This demonstrates fail-closed handling coverage; it does not establish that the original redacted challenges can all be solved.
+- Production Wrangler dry-run passed: 728.63 KiB / 177.23 KiB gzip.
+- Isolated Wrangler dry-run passed: 743.15 KiB / 180.41 KiB gzip.
+- These are test/build checks only. No deployment was triggered by this run.
+- The previously measured isolated normal-mode scheduled invocation remains **104 ms CPU**, versus the documented Workers Free 10 ms per-Cron limit. No newer active-path CPU sample or CPU hotspot attribution has been verified.
+- Keep the candidate unmerged and do not deploy live. The no-send classification fix is CI-verified in source but has not yet been confirmed on a newly deployed isolated version. Live Rusty remains untouched.
+
+
+
+## Clarification: 24-hour replay evidence scope — 2026-12-10 20:23 UTC
+
+The passing offline suite includes two different kinds of replay evidence, neither of which is a 24-hour production Cloudflare run:
+- `integrated-24-hour-workload.test.js` simulates 96 scheduled wakes and all workload lanes, with fake AI usage and outbound/public actions blocked. Its scheduled-step implementation is a test harness, not the deployed Cloudflare Worker runtime.
+- `actual-runtime-24-hour.test.js` exercises the D1-backed Rusty runtime across 96 simulated wake times and recreates the runtime object at each wake, but uses offline/fake AI, platform, notification and research adapters; it does not contact Moltbook or execute on Cloudflare.
+- These tests provide useful offline workflow, persistence, restart, budget and recovery evidence. They do not establish live API behaviour, account-wide AI usage, or Cloudflare CPU compliance.
+- The full 24-hour integrated replay on actual deployed Cloudflare infrastructure remains an open release gate. Do not describe the offline replay as a completed live 24-hour run.
+
+
+
+## Candidate CI failure diagnosis and correction — 2026-12-10 20:27 UTC
+
+- Candidate head `1ff6f6eb9f2ada9b8aac51498a185739dafe678c` failed full CI because `tests/worker/runtime-factory.test.js` contained invalid escaped double quotes in Unicode-mode regular expressions (`SyntaxError: Invalid regular expression`). The runtime source itself was not implicated by this failure.
+- The test assertions were corrected to use literal string inclusion for escaped JSON inside the prompt. First correction removed the syntax error but exposed that the test was checking unescaped JSON; the second correction now checks the exact escaped JSON representation with `String.raw`.
+- Latest candidate head: `e41f4e08096c78a7d57d7f439d5e4f8343bdf7a1`.
+- GitHub Actions run [48640101319](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48640101319) completed successfully: **706 passed, 0 failed**; production dry-run passed (728.63 KiB / 177.23 KiB gzip); isolated dry-run passed (743.17 KiB / 180.42 KiB gzip).
+- The isolated deployment workflow attempt [48638833494](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48638833494) stopped at its full test suite and skipped build/deploy because it ran before the test correction. Therefore it did **not** deploy the newer CPU optimisation.
+- No deployment was performed by CI run 48640101319; it contains dry runs only. The latest isolated Worker remains the previously verified deployment until a separately approved isolated deployment is completed.
+- PR #1 remains draft and unmerged. Live Rusty remains untouched.
+- Release gates remain: active-path CPU evidence (prior 104 ms vs 10 ms Workers Free Cron limit), fresh isolated deployment and no-send verification, live/account-wide AI usage audit, and deployed-runtime 24-hour testing. Do not promote live.
+
+
+## CPU static review follow-up — 2026-12-10 20:35 UTC
+
+- Rechecked draft PR #1 metadata: still open, draft and unmerged; GitHub currently reports `mergeable=true`. This is repository mergeability only, not release approval. The release gates below remain in force.
+- Reviewed the exact scheduled execution path in `src/worker/scheduled-handler.js`, `src/worker/isolated-test-entry.js`, `src/application/heartbeat-scheduler.js`, `src/persistence/d1-heartbeat-runtime.js`, `src/application/heartbeat-engine.js`, and `src/persistence/d1-heartbeat-repository.js`.
+- The isolated active-path harness deliberately substitutes local profile, notification and research adapters and blocks outbound network. Its normal step still performs persistent operation-mode/heartbeat work, daily post-slot/job reconciliation, open and recoverable-held job loading, progress/event persistence, heartbeat state/lease work, and final resource snapshots.
+- Static inefficiency candidates identified for measurement (not proven CPU hotspots):
+  1. `listPostSlots(localDate)` currently loads up to 2,000 post-slot payloads and filters by local date in JavaScript; this is repeated by daily slot reconciliation.
+  2. `getBudgetSnapshots(at)` groups D1 usage rows once, then scans the grouped rows separately for every configured budget bucket.
+  3. `getAiUsageReport(at)` separately reads and iterates AI reservation rows for its purpose breakdown.
+  4. Heartbeat execution includes multiple JSON payload parse/clone/serialize operations and state/report/event readbacks; D1 network/database waiting is not itself CPU time.
+- These findings justify targeted profiling and bounded SQL-query review, but do not establish which item caused the measured 104 ms. No speculative source change was made and no required department/work lane was disabled.
+- The isolated deployment workflow remains manual-only (`workflow_dispatch` with exact confirmation `DEPLOY-ISOLATED`) and deploys only `wrangler.isolated-test.jsonc`. No dispatch capability was available through the connected GitHub actions in this session, so no deployment was triggered or bypassed.
+- Live Worker, live D1/KV, schedule, secrets and Moltbook activity remain untouched. The 104 ms active-path CPU sample remains the release blocker; next change must be supported by CPU evidence or a controlled, benchmarked optimisation followed by a fresh isolated deployment and real Cron measurement.
+
+
+## Date-scoped post-slot query optimisation — 2026-12-10 20:37 UTC
+
+- Candidate branch `rusty-source-integrated-20261210` now replaces `listPostSlots(localDate)`'s previous behaviour (load up to 2,000 post-slot payloads, parse them, then filter in JavaScript) with a date-scoped D1 query using the existing `day_utc` column and stable scheduled ordering.
+- Added migration `0005_post_slot_day_index.sql` with a partial index on `(day_utc, scheduled_at, record_id)` for `record_type='post_slot'`.
+- Added cross-date repository assertions, migration-index assertion, and updated both explicit SQLite migration fixtures to apply migration 0005.
+- This is a bounded, semantics-preserving query optimisation based on observed code; it has not yet passed CI or been measured on Cloudflare. No CPU reduction is claimed until verified.
+- Latest candidate branch head at this note: `811e19839f6b725b3d5af89ca44892ee1bdee759`. Full CI run [48641407454](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48641407454) was queued/pending at the time of this update.
+- PR #1 remains draft and unmerged. GitHub now reports `mergeable=false`; branch comparison shows it has diverged from main (157 commits ahead / 49 behind). Do not merge or force-update; reconcile against current main only after the candidate checks complete and review the resulting diff.
+- Clarification of CPU evidence: PR body records five real Cron samples on isolated Worker version 88 (9, 7, 5, 7, 6 ms), but all five were `stay-off`, `ran=false`, `publicWrites=0` with isolated D1 paused. These prove only the guarded off-mode path. Separately, the later normal-mode active-path sample on isolated version `de069389-a874-4cf7-bbe3-35d80a35e4e0` measured 104 ms CPU. The samples are not contradictory: they exercise different paths/versions. Active-path CPU remains unproven against the 10 ms Free Cron limit.
+- No isolated deployment was triggered for migration 0005. No live Worker, live D1/KV, live schedule, secrets, or Moltbook actions were changed.
+
+
+## Post-slot query optimisation CI result — 2026-12-10 20:39 UTC
+
+- Latest candidate head `811e19839f6b725b3d5af89ca44892ee1bdee759`.
+- GitHub Actions run [48641419336](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48641419336) passed on that exact head:
+  - 706 tests passed, 0 failed.
+  - Production Wrangler dry-run passed: 728.74 KiB / 177.23 KiB gzip.
+  - Isolated Wrangler dry-run passed: 743.28 KiB / 180.43 KiB gzip.
+- Run [48641407454](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48641407454) is a duplicate queued run and does not supersede the successful exact-head run.
+- These results validate the new SQL query, index migration, date-isolation assertions and migration fixtures offline. They do not measure Cloudflare CPU and do not deploy anything.
+- PR #1 remains draft, unmerged and currently reports mergeable=false; comparison to main is diverged (157 commits ahead / 49 behind). Reconciliation is required before merge review. No force merge/rebase performed.
+- No deployment was triggered. Active-path Cloudflare CPU and fresh isolated no-send verification remain release gates; live Rusty remains untouched.
+
+
+## Automated isolated deployment and migration verification — 2026-12-10 20:53 UTC
+
+- The owner was rightly frustrated by the previous manual-only deployment process. The isolated deployment workflow now automatically runs on relevant pushes to `rusty-source-integrated-20261210`; no user-operated GitHub Actions dispatch is needed for routine isolated candidate updates.
+- Workflow: [Rusty isolated validation and deploy](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48645006546), push event, commit `842c94d8ddf4b8db4c696473cbc1acdc46028ecd`.
+- Result: **success**. Full offline test suite passed (706/706); isolated Wrangler dry-run passed; isolated D1 migration apply passed; explicit index verification passed; isolated Worker deployment passed.
+- The first automated follow-up attempt exposed a workflow-only issue: the D1 verification step did not receive the Cloudflare API token, so deployment was skipped. The migration itself had applied successfully. The token was added to the verification step, and the subsequent workflow completed successfully. No manual action was required from the owner.
+- The isolated D1 migration ledger now confirms all five migrations are recorded: `0001_research_history.sql` through `0005_post_slot_day_index.sql`. A read-only `sqlite_master` query independently confirms `idx_rusty_post_slots_day_schedule` exists.
+- Latest isolated Worker: `rusty-isolated-test-worker-20261209`, version **105**, ID `492a4b43-0314-4652-8579-7621085e6414`, deployed 2026-12-10 20:53:31 UTC. Cloudflare deployment `f7b5b752-c450-407e-b9a8-6964b1931155` assigns 100% of traffic to this version.
+- The deployed settings were re-read after deployment: D1 points to isolated database `beef045c-1d5a-416d-b76b-0468a1065167`; test KV points to `f5d978ef948d4d09a92e8ef26c6a4c34`; zero-UUID test identity remains configured; `RUSTY_PUBLIC_ACTIONS_ENABLED=false`; `RUSTY_ISOLATED_NO_NETWORK=true`; observability/logs/traces remain enabled with query-string redaction.
+- The new D1 index is now deployed and active alongside the date-scoped query. This is a CPU optimisation hypothesis with the required database index present; **no CPU reduction is claimed yet**.
+- Next measurement: the next natural Cron after deployment is the 21:15 UTC scheduled boundary. Capture exact version-105 CPU, outcome, phase timings and public-write count. The previous active normal-mode sample was 104 ms CPU versus the documented Workers Free 10 ms Cron limit; the CPU gate remains open.
+- The public-write/no-send regression fix is included in the deployed candidate source. Reconfirm its safe diagnostic accounting and zero actual outbound/public writes.
+- This deployment and migration affected only the isolated candidate resources. Live Rusty, live D1/KV, production schedule, production secrets and Moltbook public activity remain unchanged.
+- PR #1 remains draft and unmerged. No promotion to live is authorised until the remaining CPU, AI-usage, replay, department and safety gates pass and the owner explicitly approves.
+
+
+
+## Automated post-deployment isolation guard — 2026-12-10 20:55 UTC
+
+- Added a post-deploy GitHub Actions verification step to the isolated-only workflow. After each candidate deployment it reads the Worker settings from Cloudflare and fails unless the D1 ID, test KV namespace, zero-UUID identity, `RUSTY_PUBLIC_ACTIONS_ENABLED=false`, and `RUSTY_ISOLATED_NO_NETWORK=true` all match the expected isolated configuration.
+- The guard deliberately checks only the isolated Worker settings endpoint. It does not modify production resources.
+- New automatic run [48645514351](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48645514351), commit `3bdd3910ea64db6d2fd210006935ff752b79e68a`, was queued at 20:55:41 UTC and is currently progressing through dependency installation. Await its final result before considering this additional guard proven.
+- Existing verified isolated deployment remains version 105 with 100% traffic; the D1 index and migration 0005 are present.
+- Next scheduled Worker Cron is 21:15 UTC. Active-path CPU measurement remains outstanding; no reduction from the 104 ms baseline is claimed.
+
+
+## Version 105 isolated diagnostics and controlled normal-mode resume — 2026-12-10 20:55 UTC
+
+- The deployed workers.dev health route returned `ok=true` and identified the isolated candidate runtime.
+- The safe isolated `/self-test` passed: D1 repository read, isolated KV read, notifications/research/writing ports present, writing draft accepted and fake usage verified, public submit explicitly blocked, `publicWritesEnabled=false`, and zero injected outbound fetch calls. This is a fixture-backed candidate diagnostic, not proof of live Moltbook behaviour.
+- The safe `/network-self-test` passed: public writes false, community actions unavailable, network guard enabled, 17 outbound attempts rejected before the injected fetch, zero injected fetch calls, and no errors. Profile and inbox reads were unavailable as intended under the no-network isolation flag; research reported safe source warnings.
+- The `/d1-replay` route reported that today's replay marker already exists. No second replay was forced and no duplicate test records were created.
+- D1 query-plan checks show:
+  - The date-scoped post-slot query uses `idx_rusty_post_slots_day_schedule`.
+  - The budget snapshot query uses `idx_rusty_usage_day_status`, with a temporary B-tree for grouping.
+  - The AI usage report query uses `idx_rusty_usage_day_status`, with a temporary B-tree for ordering.
+- Isolated operation mode was found paused after the earlier controlled 20:15 CPU run, with no active heartbeat lock and a completed-with-holds report for the prior logical heartbeat. To permit the next natural CPU measurement, that completed stale logical-heartbeat pointer was closed in the isolated D1 state using a version-checked update; operation mode is now `normal`, version 18, with no active logical heartbeat or pause marker.
+- This resume affects only the isolated candidate. The deployed Worker still has `RUSTY_PUBLIC_ACTIONS_ENABLED=false` and `RUSTY_ISOLATED_NO_NETWORK=true`; no Moltbook write or outbound network is possible through the candidate's guarded runtime.
+- The next natural isolated Cron boundary after version 105 deployment is 21:15 UTC. Capture exact version-105 CPU, outcome, phase timings and public-write count. Do not treat the diagnostic HTTP request timings as Cron CPU.
+- The 104 ms active-path CPU result from the older version remains the previous measured reference. The CPU gate is still open until version-105 active-path telemetry is collected and repeated samples demonstrate acceptable operation.
+
+
+## Automated CPU follow-up scheduled — 2026-12-10 20:56 UTC
+
+- A one-time read-only follow-up is scheduled for 21:20 Europe/London to inspect the natural 21:15 Cron event for isolated Worker version 105.
+- The task is restricted to the exact version ID `492a4b43-0314-4652-8579-7621085e6414`; it must report CPU ms, wall time, outcome, phase timings where available, and public-write count.
+- The task must not trigger a Worker, write to Cloudflare, alter D1/KV, inspect or alter live Rusty, perform Moltbook actions, or retry the previously declined protected trace-access path.
+- If no exact-version Cron record is available, the task must report that no measurement is available rather than infer a result.
+
+
+## Automated isolated deployment guard — completed (2026-12-10 20:56 UTC)
+
+- Workflow run [48645514351](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48645514351) completed successfully. All 10 steps passed: dependency install, full offline tests, isolated Wrangler dry-run, D1 migrations, CPU index verification, isolated deployment, and post-deployment isolation guard.
+- Full offline test suite passed: **706 passed, 0 failed**.
+- Cloudflare confirms isolated Worker version **106**, ID `6d68b410-89dc-4b6b-807b-7cb1c82f0def`, deployed at 2026-12-10 20:56:04 UTC. Deployment `ec8d3d91-9862-487d-8d97-19d588f79de9` assigns 100% of isolated Worker traffic to version 106.
+- Read-back of deployed settings confirms isolated D1 `beef045c-1d5a-416d-b76b-0468a1065167`, isolated KV `f5d978ef948d4d09a92e8ef26c6a4c34`, zero-UUID identity, `RUSTY_PUBLIC_ACTIONS_ENABLED=false`, and `RUSTY_ISOLATED_NO_NETWORK=true`. Observability, logs and traces remain enabled with query-string redaction.
+- Routine validation/deployment does **not** need to wait for the 15-minute Cron schedule. Candidate pushes trigger the isolated CI/deploy workflow immediately. Cron is only the scheduled Worker runtime heartbeat; an actual scheduled-workload CPU sample still requires either the next Cron or an explicitly safe on-demand invocation that exercises the same scheduled path.
+- CPU compliance is still unproven. The earlier 104 ms active-path measurement remains the reference until exact-version-106 active-path CPU telemetry is collected. No CPU reduction is claimed.
+- Live Rusty, live D1/KV, production schedule, production secrets and Moltbook activity remain unchanged. PR #1 remains draft and unmerged.
+
+
+## On-demand scheduled workload execution — 2026-12-10 21:05 UTC
+
+- Added an isolated-only `POST /run-scheduled-now` diagnostic endpoint to `src/worker/isolated-test-entry.js`. It calls the same `createIsolatedScheduledWorker().scheduled()` handler used by Cron, enforces a 60-second per-isolate rate limit, and uses the existing isolated scheduled runtime: zero public actions and outbound network blocked.
+- The endpoint replays the latest due UTC :15/:45 slot, rather than the current wall-clock minute, so it exercises a real normal-mode scheduled step instead of returning `wait-for-normal-slot`.
+- Added a test that requires `ran === true`, `publicWrites === 0`, and the scheduled-step timing record. Candidate CI run [48647051789](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48647051789) passed on exact head `9dc8f3454a5cb055f58fb10272f994df33c57b74`: **707 tests passed, 0 failed**; dry-run, isolated D1 migration/index checks, deployment, isolation guard, and immediate scheduled invocation all passed.
+- The workflow now invokes the endpoint automatically after isolated deployment and validates the response. Routine candidate validation and scheduled-handler exercise no longer wait for the next Cron boundary.
+- Verified isolated Worker version **112**, ID `0ca45c20-9749-49b7-9e3c-b2aea22ed4dc`, deployment `c7d7f082-c882-46be-af13-758c4ffdd5d4`, 100% traffic, deployed 2026-12-10 21:04:19 UTC. Settings read-back confirms isolated D1/KV, zero UUID identity, `RUSTY_PUBLIC_ACTIONS_ENABLED=false`, and `RUSTY_ISOLATED_NO_NETWORK=true`.
+- On-demand run result: scheduled slot `2026-12-10T20:45:00.000Z`; action `start-normal-heartbeat`; `ran=true`; heartbeat `rusty-normal-20261210204500000`; status `completed`; step wall duration **5,703 ms**; phase wall timings: preflight 163 ms, runtime creation 0 ms, scheduled step 5,703 ms; public writes 0. The isolated profile check was unavailable because network is deliberately blocked. No external request or Moltbook action was made.
+- **CPU milliseconds were not returned by the Worker handler or the GitHub job logs.** The 5,703 ms value is wall time, not CPU time. The previously measured 104 ms CPU result remains the release blocker; no CPU reduction or compliance is claimed. Obtaining the matching Cloudflare per-invocation CPU-ms field still requires the previously declined protected observability access path; do not retry it without renewed owner approval.
+- This run exercised the scheduled-handler workload with the isolated test adapters and no external network. It is not a production/Cron event and does not replace representative natural Cron sampling.
+- Live Rusty, production D1/KV, production schedule, secrets and Moltbook activity remain untouched. PR #1 remains draft and unmerged.
+
+
+## Vercel snapshot incident and Vercel-independent recovery path — 2026-12-11
+
+### What failed
+
+- The Vercel Hobby team hit its Sandbox Snapshot Storage quota. The v98 build sandbox stopped after its execution window; attempting to restore it returned HTTP 402 for snapshot storage. The stopped session's filesystem read endpoint now returns HTTP 410 (`sandbox_stopped`). No billing change or paid upgrade was made.
+- The source snapshot chain was left intact. No candidate or parent snapshot was deleted, because removing a parent before a verified recovery could destroy the only remaining recovery path.
+- The normal Rusty release process must not depend on Vercel sandboxes or persistent Vercel snapshots.
+
+### v98 artefact recovered from Cloudflare
+
+- The v98 candidate is independently present on the isolated Cloudflare Worker `rusty-isolated-test-worker-20261209`.
+- Cloudflare version: `852fbe4e-0f3b-491b-951e-216754e737d4`, version number 193; deployment `02861b23-7af3-408e-bab4-1e02b85ac654`, assigned 100% of the isolated Worker.
+- The version settings carry the exact source commit annotation `ee2262315d860d401932d92d9d2ab43258eaf85c` and build tag `ci-v98-fix-20261211`.
+- Read-only retrieval of the deployed module returned 848,320 bytes. Its SHA-256 is `2faf0c6e9d9b1a36aee6ff3d5c37efc085ca4f474e0b9e70a8890e1c7d6c07f9`, matching the recorded v98 candidate bundle hash exactly.
+- The deployed version's bindings are isolated D1 `beef045c-1d5a-416d-b76b-0468a1065167`, test KV `568b184b34f742d685f726cae6a36a1f), zero-UUID test identity, `RUSTY_PUBLIC_ACTIONS_ENABLED=false`, and `RUSTY_ISOLATED_NO_NETWORK=true`. No live Moltbook writes were possible through this candidate.
+- This recovers the exact compiled Worker artefact and proves its identity. It does **not** recover the original source tree or test files from the stopped Vercel session, and it is not a production deployment.
+
+### Replacement release path: GitHub Actions + Cloudflare
+
+- GitHub is the durable source and review record. GitHub Actions provides disposable hosted runners; Cloudflare Workers and D1 remain the runtime and state platform. No sandbox snapshot is required.
+- On exact commit `14ff992a60f6afe48970c9d4f3f3afc8f4a88eae`, source CI run [48859091493](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48859091493) passed: all 829 offline tests, production dry-run and isolated dry-run.
+- On that same commit, isolated validation run [48859080987](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48859080987) passed every step: full tests, isolated dry-run, isolated D1 migrations/index check, isolated-only deployment, configuration isolation guard, scheduled-handler self-test, writing/runtime self-test, outbound-network guard and D1 replay. The workflow deploy target is only `rusty-isolated-test-worker-20261209`.
+- A later branch head `fbd520b0f9006d99c80376863d6aaebda9a2daa3` has failing inbox pagination and 24-hour notification-reply regression tests (runs [48859996195](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48859996195) and [48859996059](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48859996059)). This is a source/test failure, not a Vercel issue. Do not deploy that head until fixed and all checks pass.
+- The replacement path is therefore proven operational on a passing commit, but every candidate still has to pass its own exact-head CI and isolated checks. Production promotion remains a separate release gate requiring explicit owner approval and exact version/configuration read-back.
+
+### Permanent operating rules
+
+1. No Vercel sandbox or snapshot is required for source changes, tests, builds or isolated deployment.
+2. Candidate changes are committed to GitHub first. The GitHub Actions workflow runs the full suite and builds on an ephemeral hosted runner, then deploys only the isolated Cloudflare Worker and verifies its isolation.
+3. Keep exact commit SHA, workflow run IDs, Worker version ID, deployed bundle hash, test results and binding read-back in the release record. Retain the exact build artefact in GitHub Actions artefacts or Cloudflare version history rather than keeping a mutable development VM alive.
+4. Production deploy is a distinct, explicitly approved operation; tests and candidate deployment must never target the production Worker, D1, secrets, schedules or Moltbook public actions.
+5. If Vercel is ever used for a one-off diagnostic again, create it as non-persistent. Any genuinely persistent sandbox must set snapshot retention to one snapshot with eviction deletion enabled. Vercel is no longer an operational dependency.
+
+**Current release position:** v98's exact isolated compiled artefact is recovered and hash-verified; its original Vercel source workspace is not. The permanent GitHub Actions replacement is available and has successful end-to-end evidence. The latest later branch head still has failing tests and remains blocked. Production remains unchanged.
+
+
+### Recovery workflow completed — 2026-12-11
+
+- Recovery PR [#36](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/36) was merged to `main` as `d8cf8def676c71a1253d6f501adc21e82d60c61b`. It adds the v98 recovery provenance and read-only Cloudflare verification workflow only; it does not touch Rusty's production runtime.
+- GitHub Actions push run [48895341264](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48895341264) and pull-request run [48895348225](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48895348225) both passed all steps.
+- The workflow re-read Cloudflare version 193, its exact commit/tag annotations, the isolated D1/KV and safety bindings, and the 100% isolated deployment. It fetched the module through the Cloudflare read-only content endpoint and verified 848,320 bytes plus SHA-256 `2faf0c6e9d9b1a36aee6ff3d5c37efc085ca4f474e0b9e70a8890e1c7d6c07f9`.
+- GitHub Actions artefact `rusty-v98-compiled-isolated-worker` was created (artifact ID `16579094313`, 203,165-byte ZIP, expires 2027-01-10). The durable source of the compiled copy remains Cloudflare's isolated Worker version history; the Actions artefact provides a convenient verified recovery copy.
+- The first attempt to upload the full 848 KB text file through the GitHub Contents connector was caught by the checksum gate at 22,855 bytes. That incomplete copy was deleted. The final workflow avoids the connector size limit by retrieving the module directly on a GitHub-hosted runner and checking its hash before archiving it.
+
+**Vercel dependency removed from the recovery path:** source, test and build work can be carried out by the existing GitHub Actions workflows on ephemeral hosted runners. The exact v98 compiled artefact is preserved independently. Do not rely on Vercel snapshots to resume work; do not change Vercel billing. The original v98 source workspace itself remains unrecovered, so future source edits must start from a GitHub source branch and pass exact-head CI plus isolated validation before production consideration.
+
+
+### Live production v98 read-back — 2026-12-11 23:03 UTC
+
+A subsequent read-only Cloudflare check found that production has now been promoted to v98. This supersedes the earlier point-in-time statement above that production remained on v97.
+
+- Worker: `rusty-balls-v1-staging-readonly`
+- Active production deployment: `04227c47-0996-4a36-94b1-d1aa31caf811`, 100% on version `1db9729f-c919-42e4-96b5-a154e26d651b`.
+- Worker version number: 98; created `2026-12-11T23:02:55Z`; deployment `2026-12-11T23:03:05Z`.
+- Version annotations: commit `ee2262315d860d401932d92d9d2ab43258eaf85c`, tag `rusty-v98-ee226231-20261211`.
+- Production module retrieved read-only: `index.js`, 838,362 bytes, SHA-256 `3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1`.
+- The production deployment is **not** the isolated test bundle: it retains AI, production D1 `7d3e71bd-77c5-4840-9e72-f38686a900b6`, live identity `rustybollocks`, the existing `MOLTBOOK_API_KEY` secret binding, live test mode false and public actions enabled.
+- Cron remains `15,45 * * * *`; its creation and modification timestamps remain `2026-12-11T16:12:18Z`.
+- This verification was read-only; no production deployment or configuration write was made by the recovery/check workflow in this task.
+
+The next scheduled production heartbeat after this deployment is the `23:15 UTC` slot. Its result still needs to be inspected independently before claiming the v98 runtime behaviour is proven in live operation.
+
+
+## Notification drafting pacing race and isolated validation rerun — 2026-12-11
+
+- Review PR [#35](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/35), branch `rusty-reliability-current-release-20261211`, current head `b7fde5f815de7719ed99d3fbd460ed2eab276d51`.
+- Notification draft pacing cooldown is now **20 minutes**, below the production 30-minute Cron cadence. The next scheduled wake can take one bounded draft slot without allowing multiple drafts in the same wake.
+- Pacing reservations now use the later of the scheduled wake timestamp and the live clock. This prevents stale-clock reservations and rejects retrograde timestamps safely.
+- If pacing confirmation or the pre-AI attempt marker write fails, the code conditionally releases only the exact reservation owned by that attempt. The D1 delete compares `lastDraftAt`, so an older failed wake cannot clear a newer reservation.
+- Tests now verify one draft per wake, continuation of saved notifications and busy comment pages across subsequent wakes, no duplicate drafts, and the conditional rollback behavior. Full offline suite: **831 passed, 0 failed**. Source CI [48898120536](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48898120536); production and isolated Wrangler dry-runs passed.
+- Isolated validation [48898120493](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48898120493) passed every step: 831 tests, isolated D1 migrations/index, isolated deployment, config guard, scheduled-handler smoke test, runtime self-test, network isolation proof and idempotent D1 replay readback. Isolated version `b86ad9bc-44f8-47a6-a34a-85e1e1cd2ca7` received 100% of isolated Worker traffic; D1 `beef045c-1d5a-416d-b76b-0468a1065167`, test KV `f5d978ef948d4d09a92e8ef26c6a4c34`, zero-UUID identity, public writes disabled and network blocked were verified.
+- The persistent isolated D1 had only 300/1,200 Neurons remaining in the community-comment lane and 2,735/3,575 in the notification lane. Therefore the ten-plus-ten live AI benchmark was explicitly **skipped**, with zero benchmark attempts, rather than falsely reported as a pass or failure. A previous clean-budget isolated run on candidate `14ff992a60f6afe48970c9d4f3f3afc8f4a88eae` recorded **10/10 community drafts and 10/10 notification replies** (run [48859080987](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48859080987)). The latest change is isolated to pacing, persistence rollback, tests and budget-aware self-test orchestration; the writer prompts/validators are unchanged.
+- The D1 replay endpoint returned the existing completed-today marker with all 11 checks true; it did not insert duplicate replay records.
 - **Production unchanged:** live Worker remains v98, commit `ee2262315d860d401932d92d9d2ab43258eaf85c`, version `1db9729f-c919-42e4-96b5-a154e26d651b`, 100%. Production D1/AI/secret bindings, identity, public-action setting and Cron `15,45 * * * *` were re-read and remain unchanged. PR #35 has not been deployed or merged to production; explicit approval remains required.
