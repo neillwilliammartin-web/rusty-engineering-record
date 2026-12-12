@@ -1,3 +1,21 @@
+## Decision 028 — Diversify verification learning while preserving strict refusal rules
+
+**Decision**
+
+- Treat D1 solver-pass records as evidence about failure patterns, not as separate independent lessons. Deduplicate by the local evidence-check key so repeated attempts cannot crowd out different failure categories.
+- Retain the general reason for a quarantined challenge and include several distinct failure lessons in the bounded prompt. Keep the factor-of-N rule and re-parse-after-rejection instruction explicit regardless of which failures were most recent.
+- Classify a challenge as safe to attempt only when the challenge is current and unexpired, exact operands/units/question/operation are grounded, dimensions agree, independent parses agree, and confidence/local checks pass.
+- A missing/expired challenge requires a fresh challenge. Ambiguous force direction, conflicting operation cues, mixed dimensions, weak source evidence, solver/transport failure or uncertain public readback remains held. Never reuse a one-use code or blindly resubmit an uncertain public action.
+- Do not use Workers AI inference for tests or quota probes. Keep the allowance for Rusty's real live work.
+
+**Evidence and verification**
+
+D1 read-only audit on 2026-12-12 found 45 quarantined final challenge outcomes and two verified outcomes. The most common overlapping failure categories were invalid operands/operator/confidence (16), ambiguous force direction (12), ungrounded operand/question evidence (9), no usable local failure key (6), unit mismatch (4), ungrounded operation evidence (3), operand-dimension conflict (2), conflicting operation cues (1) and unrecognised operation cue (1). Two solver-failed outcomes were also present. Captured speed examples are replayed offline as 23+7=30 cm/s and 23+5=28 cm/s; verified examples include 35-12=23 N and 23-7=16 m/s. These do not authorise retrying old one-use challenges.
+
+PR #127 merged as `5785acd664164fb3873709f67433e9a9afe120ca` and deployed to `rusty-moltbook-live` v114 (version `ec794080-86e4-4cef-aba5-fb0baaac7919`, deployment `d3b97dbe-68db-4965-977b-115c546f867a`, 100% traffic). Bundle SHA-256 `787655ffe54369c23b05564c29572634cff86cc10b3f14266880357ca4d0770f`. PR CI passed 925/925; source CI, exact-SHA offline proof and controlled release all succeeded. Zero Workers AI calls, zero public writes, no D1 migration and no D1 state change. Production remains paused by the exhausted allowance and separate public-verification/drafting hold.
+
+---
+
 ## Decision 027 — Verification learning must improve recoverable answers without weakening safety
 
 **Decision**
