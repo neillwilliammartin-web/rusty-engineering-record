@@ -171,7 +171,7 @@ jobs:
           user_agent="User-Agent: rusty-isolated-runtime-test/1.0 (+https://github.com/neillwilliammartin-web/rusty-engineering-record)"
           show_summary() {
             local file="$1"
-            jq -c '{ok,mode,runId,markerId,alreadyRunToday,checks,diagnosticTokenConfigured,publicWritesEnabled,communityActionsDisabled,networkGuardEnabled,injectedFetchCalls,blockedOutboundAttempts,scheduledHandlerExecuted,scheduledAiStubbed,scheduledProof,outboundNetwork,error}' "$file" || cat "$file"
+            jq -c '{ok,mode,runId,markerId,alreadyRunToday,checks,diagnosticTokenConfigured,publicWritesEnabled,communityActionsDisabled,networkGuardEnabled,injectedFetchCalls,blockedOutboundAttempts,scheduledHandlerExecuted,testStateReset,scheduledAiStubbed,scheduledProof,outboundNetwork,error}' "$file" || cat "$file"
           }
 
           health_status=""
@@ -219,7 +219,7 @@ jobs:
           echo "Scheduled handler HTTP $status"
           show_summary "$RUNNER_TEMP/isolated-scheduled.json"
           [[ "$status" == "200" ]] || exit 1
-          if ! jq -e '.ok == true and .scheduledHandlerExecuted == true and .scheduledAiStubbed == true and .publicWritesEnabled == false and .outboundNetwork == "blocked" and .scheduledProof.ranSteps >= 1 and .scheduledProof.safeCompletedSteps >= 1 and .scheduledProof.allSavedReportsErrorFree == true and .scheduledProof.publicWrites == 0' "$RUNNER_TEMP/isolated-scheduled.json" >/dev/null; then
+          if ! jq -e '.ok == true and .scheduledHandlerExecuted == true and .testStateReset == true and .scheduledAiStubbed == true and .publicWritesEnabled == false and .outboundNetwork == "blocked" and .scheduledProof.ranSteps >= 1 and .scheduledProof.safeCompletedSteps >= 1 and .scheduledProof.allSavedReportsErrorFree == true and .scheduledProof.publicWrites == 0' "$RUNNER_TEMP/isolated-scheduled.json" >/dev/null; then
             echo "::error::Scheduled handler proof did not meet its safety assertions."
             exit 1
           fi
