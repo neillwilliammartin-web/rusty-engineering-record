@@ -130,9 +130,11 @@ test('isolated self-test reports separate ten-draft comment and notification rep
       return { response, usage: { neurons: 12 } };
     } },
     RUSTY_ISOLATED_NO_NETWORK: 'true',
-    RUSTY_TEST_NOW: '2026-12-11T05:15:00.000Z'
+    RUSTY_TEST_NOW: '2026-12-11T05:15:00.000Z',
+    RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token'
   };
-  const response = await isolatedWorker.fetch(new Request('https://isolated.test/self-test'), env);
+  const headers = { 'x-rusty-isolated-test-token': 'test-only-token' };
+  const response = await isolatedWorker.fetch(new Request('https://isolated.test/self-test', { headers }), env);
   const result = await response.json();
   assert.equal(response.status, 200);
   assert.equal(result.communityCommentDraftBenchmark.attempts, 10);
