@@ -555,13 +555,14 @@ test('unrecognised provider labels are omitted rather than retained as possible 
 
 test('comment QA gets exactly one accounted repair attempt before it is rejected', async () => {
   const repo = repository();
+  const inputs = [];
   const outputs = [
     { response: 'That sounds useful. I would try it.', usage: { neurons: 8 } },
     { response: 'That sounds useful, mate; I would give it a proper go.', usage: { neurons: 9 } }
   ];
   let calls = 0;
   const writer = createAccountedAiWritingService({
-    ai: { async run() { calls += 1; return outputs.shift(); } },
+    ai: { async run(_model, input) { calls += 1; inputs.push(input); return outputs.shift(); } },
     repository: repo, clock
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A specific point to answer' });
@@ -572,6 +573,15 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.match(result.text, /proper go/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+  assert.equal(inputs[1].max_tokens, 512);
+  assert.ok(
+    inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 1_800
+  );
+  const repairReservation = repo.calls.filter(call => call[0] === 'reserve')[1];
+  assert.equal(repairReservation[1], 'aiCommunityCommentRepairs');
+  assert.ok(repairReservation[2] <= estimateWritingReservation({
+    maxInputChars: 1_800, maxOutputTokens: 512
+  }));
 });
 
 test('community-comment output-limit repair uses a compact prompt that fits its reserved Neuron lane', async () => {
