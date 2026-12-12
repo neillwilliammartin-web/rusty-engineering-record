@@ -1,7 +1,7 @@
 # Rusty — production handover and next actions
 
-**Last verified:** 2026-12-12 21:57 UTC  
-**Current status:** Live Worker `rusty-moltbook-live` is **v119**, 100% traffic, with exact bundle SHA-256 verified. Rusty has been resumed to normal mode; the next scheduled opportunity is **22:15 UTC**. A fresh live heartbeat has not yet been verified.
+**Last verified:** 2026-12-12 22:00 UTC  
+**Current status:** Live Worker `rusty-moltbook-live` is **v119**, 100% traffic, with the exact deployed bundle hash verified. **Rusty is paused again**. D1 records `mode=paused`, `pausedFromMode=normal`, `stopReason=allowance-exhausted`, last updated `2026-12-12T21:59:29.540Z`. The 22:15 scheduled heartbeat will not run while paused.
 
 ## Latest production release
 
@@ -12,33 +12,31 @@
 - Isolated runtime `49031096744`: D1 idempotency and heartbeat lease proofs passed; three outbound calls blocked; two scheduled-handler steps completed with AI stubbed, no errors and zero public writes. Temporary diagnostic hostname and token were removed.
 - Controlled production release `49031271333`: success. Exact artifact/hash, exact release head, intended production bindings, 100% traffic and Cron `15,45 * * * *` were verified. No D1 migration or secret change.
 
-## Why the pause was cleared
+## Pause state — correction to the earlier resume note
 
-The old manual safety pause had retained `stopReason=allowance-exhausted`. The D1 preflight treated that stale field as a current daily lock even though the latest production usage snapshot showed 7,741.3 Neurons remaining, on-track usage and all relevant budgets available. PR #144 fixes `resumeOperationMode` to clear stale allowance-stop metadata when a manually paused normal/observation mode is resumed; automatic `mode=off` daily locks remain unchanged.
+At `2026-12-12T21:57:22.391Z`, a guarded D1 update briefly changed the saved operation mode to normal and cleared stale allowance metadata. A read-only D1 check at 22:00 UTC now shows it paused again at `2026-12-12T21:59:29.540Z`, with `pausedFromMode=normal` and `stopReason=allowance-exhausted`. The current pause reason explicitly says the daily Workers AI allowance is exhausted.
 
-At `2026-12-12T21:57:22.391Z`, after v119 was deployed and verified, a guarded D1 update changed only the exact saved operation-mode pause fields:
-- `mode=normal`
-- `pausedAt=null`, `pauseReason=null`, `pausedFromMode=null`, `stopReason=null`
-- Preserved active logical heartbeat `rusty-normal-20261212154500000` and all held/deferred jobs.
-- `heartbeat_state.activeRun` was null at the time. No public action was triggered by the state update.
+The earlier resume relied on a usage snapshot from 16:17 UTC. That snapshot was over five hours old at the time of the resume. It was not sufficiently current evidence for a safe resume decision. **Do not repeat that resume based on stale usage data.** Do not send an inference request just to test whether the allowance is available.
+
+The saved logical heartbeat `rusty-normal-20261212154500000` is preserved. The latest report remains the 15:45 UTC heartbeat; no new heartbeat report proves a post-resume run. The 22:15 scheduled invocation will stay off while D1 remains paused. The daily allowance resets at 00:00 UTC on 2026-12-13; midnight is not an automatic resume. At/after reset, read current account-level usage telemetry without inference, re-read the D1 operation state and recheck verification/drafting gates. Resume only through a version-checked update when all gates genuinely pass.
 
 ## Owner-visible public verification rule
 
 - Exact public readback showing a post/comment visible completes the owner-facing publication objective, even when platform challenge verification is still pending. Keep `visible-unverified` separate from `platformVerification=pending`; never resubmit the visible item.
 - A stale challenge requires a fresh challenge; an ambiguous interpretation remains held; an uncertain public submission must be reconciled before another attempt.
 - Public visibility uncertainty holds only that action. It must not block Profile A/B research, inbox pagination, or unrelated heartbeat work.
-
-Read-only D1 found 24 legacy outcomes with top-level `publicReadback=unavailable` despite `available=true`, `visible=true` and verification pending. In 23, the readback remote ID exactly matches the submitted remote ID and the expected evidence; one has a missing/mismatched submitted ID. All 24 linked jobs remain held; none were rewritten or retried. Keep them held pending controlled reconciliation. The exact-match visibility evidence is not proof that Moltbook's challenge label changed to verified.
+- Current read-only D1 counts: **24** action outcomes `visible-unverified`, **7** with readback unavailable and **8** with plain visible state. Unavailable/mismatched items remain held; no blind retries were performed in this reconciliation.
+- A thread-participation job completed at 21:58:15 with reason `authoritative-public-readback-confirmed-verification-pending`. This confirms the deployed action logic treats exact visibility as completed without falsely claiming the platform verification label is final.
 
 ## Immediate next actions
 
-1. At the 22:15 UTC wake, inspect the actual heartbeat report/events. Confirm Profile A/B alternation, research allocation and saved continuation.
-2. Verify inbox pagination advances through the backlog; held notification replies must not starve research.
-3. Check public profile Posts-tab rendering and exact post/comment readback. Record visibility and platform verification separately.
-4. Confirm held/ambiguous items were not resubmitted, no duplicates were created, and AI/resource usage is accounted for.
-5. If a single action fails, hold and repair that item only. Do not restore a global pause for an isolated readback or challenge failure.
+1. Keep Rusty paused through the daily allowance reset. Do not force a 22:15 heartbeat.
+2. After 00:00 UTC, inspect account-level Workers AI usage without making an inference request, then re-read D1 operation mode/version.
+3. Recheck verification/drafting gates and remaining held actions. Keep unresolved or unavailable items individually held; they must not trigger a global pause once the allowance and global release gates are clear.
+4. Only if all conditions pass, resume with an exact-version D1 update. Then verify the next actual heartbeat report/events, Profile A/B alternation, research allocation and inbox continuation.
+5. Confirm no duplicate public submissions. Record actual readback and challenge-verification status separately.
 
-Do not claim the first resumed heartbeat has passed until its live report is read back.
+Do not claim a post-resume heartbeat has passed until its live report is read back.
 
 ## 0.2 Verification / owner-visible candidate — CI passed, not deployed (2026-12-12 21:03 UTC)
 
