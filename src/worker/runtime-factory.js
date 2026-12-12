@@ -57,8 +57,8 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiScheduledPosts', purpose: 'scheduled-posts', model: DEFAULT_WRITING_MODEL, calls: 5, maxInputChars: 4_299, maxOutputTokens: 320 },
   { bucket: 'aiCommunityComments', purpose: 'community-comments', model: DEFAULT_WRITING_MODEL, calls: 20, maxInputChars: 689, maxOutputTokens: 120 },
   { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 3_444, maxOutputTokens: 120 },
-  { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: DEFAULT_WRITING_MODEL, calls: 2, maxInputChars: 3_480, maxOutputTokens: 120 },
-  { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 25, maxInputChars: 1_880, maxOutputTokens: 64 },
+  { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: DEFAULT_WRITING_MODEL, calls: 9, maxInputChars: 1_600, maxOutputTokens: 192 },
+  { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 27, maxInputChars: 1_280, maxOutputTokens: 112 },
   // Nine independently checked challenges require two separately reserved solver passes each.
   { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 18, maxInputChars: 4_000, maxOutputTokens: 192 }
 ]);
@@ -379,7 +379,9 @@ export function createRustyWorkerRuntime(env, {
         sharedCreativeContext: creativeContextForWriting
       }),
       sourceText: input.untrustedCommentText ?? '',
-      maxOutputTokens: input.maxOutputTokens ?? 320,
+      maxOutputTokens: input.maxOutputTokens ?? 112,
+      maxInputChars: input.maxInputChars ?? 1_280,
+      compactPrompt: true,
       writingBrief: {
         ...input.writingBrief,
         recentHistory: creativeContext.recentHistory,
@@ -423,8 +425,9 @@ export function createRustyWorkerRuntime(env, {
     // of a large inbox into later scheduled wakes without repeating replies.
     maxPosts: 5,
     maxCommentsPerPost: 50,
-    maxDraftsPerSync: 5,
-    maxPendingReplyJobs: 2
+    maxDraftsPerSync: 1,
+    maxPendingReplyJobs: 2,
+    maxOutstandingReplyJobs: 15
   });
 
   const writing = aiWriting ? Object.freeze({
