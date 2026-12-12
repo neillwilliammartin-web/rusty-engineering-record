@@ -22,7 +22,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: rusty-isolated-runtime-deployment
+  group: rusty-isolated-runtime-deployment-v2
   cancel-in-progress: false
 
 jobs:
