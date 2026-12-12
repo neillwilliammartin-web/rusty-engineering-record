@@ -370,12 +370,22 @@ test('every heartbeat saves the full public post and comment snapshot for owner 
       publicProfileUrl: 'https://www.moltbook.com/u/rustybollocks',
       recentPosts: 1,
       recentComments: 1,
-      posts: [{ id: 'post-live-1', title: 'A post', text: 'Exact public post text.',
-        verificationStatus: 'verified', profileListedAndVerified: true,
-        publicUrl: 'https://www.moltbook.com/post/post-live-1' }],
-      comments: [{ id: 'comment-live-1', postId: 'post-live-1', text: 'Exact public comment text.',
-        verificationStatus: 'verified', profileListedAndVerified: true,
-        publicUrl: 'https://www.moltbook.com/post/post-live-1' }]
+      posts: [
+        { id: 'post-live-1', title: 'A post', text: 'Exact public post text.',
+          verificationStatus: 'verified', profileListedAndVerified: true,
+          publicUrl: 'https://www.moltbook.com/post/post-live-1' },
+        { id: 'post-pending-2', title: 'A pending post', text: 'Visible while verification is pending.',
+          verificationStatus: 'pending', profileListedAndVerified: false,
+          publicUrl: 'https://www.moltbook.com/post/post-pending-2' }
+      ],
+      comments: [
+        { id: 'comment-live-1', postId: 'post-live-1', text: 'Exact public comment text.',
+          verificationStatus: 'verified', profileListedAndVerified: true,
+          publicUrl: 'https://www.moltbook.com/post/post-live-1' },
+        { id: 'comment-pending-2', postId: 'post-live-1', text: 'Visible pending comment.',
+          verificationStatus: 'pending', profileListedAndVerified: false,
+          publicUrl: 'https://www.moltbook.com/post/post-live-1' }
+      ]
     }
   });
   const result = await engine.runHeartbeat({
