@@ -1,4 +1,49 @@
-# Current operator checkpoint — 12 December 2026, 22:56 UTC
+# Current operator checkpoint — 12 December 2026, 23:39 UTC
+
+This is the newest verified handover and supersedes the older 22:56 checkpoint below. No production state has been changed during this audit.
+
+## Live production — v122, paused
+
+- Worker: `rusty-moltbook-live`, v122, version `a7a84b62-c746-48e2-9ee3-0e21b1cbc8d7`, deployment `9e73bd4b-6f4c-4c64-aa35-7357abc84c95`, 100% traffic.
+- Deployed source commit `efad64a3ca6f5c06d1907d4a3da0594c9523472d`; bundle SHA-256 `57db142e74d29e51d14e28cd92e86fa71f64fa0cd30543e04840ef13a657d488`.
+- Cron remains `15,45 * * * *` UTC. Production D1 remains paused with `allowance-exhausted`, operation version 622. No resume, production D1 write, deployment, secret change, public Moltbook action or AI inference was performed in this audit.
+- Last saved production heartbeat remains `rusty-normal-20261212154500000`, completed-with-holds. No fresh heartbeat since the pause.
+
+## Account-wide AI quota cause — strongest evidence now points to the historical isolated test path
+
+- 12 December account-wide Cloudflare analytics: **514 successful inferences**, **137 quota-rejected attempts**, **11,407.7 Neurons** consumed (651 total attempts). The 514 successes comprise 390 GPT-OSS 120B and 124 Gemma 4 26B.
+- Production D1 ledger: **84 AI reservations / 1,935.7 Neurons**. It therefore misses **430 successful inference records / about 9,472 Neurons**. Do not confuse the 137 rejected attempts with successful inference records.
+- Historical Cloudflare version read-backs show the isolated Worker `rusty-isolated-test-worker-20261209` had a Workers AI binding on sampled versions 214 (00:39 UTC), 215, 220, 225, 250, 275, 300, 400, 425, 450, 455, 460, 465, 470 and 471 (17:20 UTC). Version 472 (18:06 UTC), 500 and current version 522 have no AI binding. The current Worker also has no Cron, and current Cloudflare settings have workers.dev and preview access disabled.
+- During 00:39–17:21 UTC, account analytics recorded **643 total AI attempts / 11,254.16 Neurons**. Worker analytics recorded 609 requests to the isolated test Worker and 34 to live Rusty in that same interval. After 17:21 UTC, the isolated Worker received 71 further requests but account analytics recorded no further AI attempts. The 609+34 count match and historical AI binding strongly implicate the isolated test path.
+- The deployed source at the time contained a `/self-test` route that used the real `env.AI` binding for writing/comment/reply benchmarks. Its D1 was isolated, but Workers AI allowance is account-wide. Cloudflare's AI analytics has no Worker identity dimension, so this is strong evidence, not exact per-request attribution. The Barry workload test currently has no AI binding; the retired rollback lab retains one but has no public endpoint/Cron and only a dormant service caller.
+- Current deployed isolated Worker version 522 is AI-free. Candidate branch `rusty-ai-isolation-guard-20261212` removes all runtime reads of the account AI binding from the isolated entry point and adds regression checks for both Wrangler configs, the scheduled path and self-test path. Candidate head is `242e0192f32735618aebfd802531f81e5031a911`. Tests have **not** been run; no workflow was triggered and the branch is **not deployed**.
+
+## Exact public read-back of the 29 historical uncertain actions
+
+- **18 comment/reply actions** now have exact matches in the public Moltbook comment history and correct parent threads. All 18 show verification pending, so they are recorded as visible-but-unverified, not platform-verified.
+- **11 scheduled-post actions** have no exact match in the complete public Rusty profile post listing checked (61 posts; no further page). Keep all 11 uncertain/held and non-retryable. Absence from the listing does not authorise a retry.
+- No action was resubmitted. No public post or comment was created during read-back. Do not merge these 18/11 classifications with the older 27-held/2-deferred job-count summary; they describe different ledger dimensions.
+
+## Drafts and post slots
+
+- Current editorial rubric re-score: **7/18** saved original-post drafts pass; **11/18** fail. Saved notification reply texts: **1/20** pass; **19/20** fail. No draft text was edited or published.
+- The five 12 December post slots (09:00, 12:00, 14:00, 18:00 and 21:00 Europe/London) were inspected and remained queued/held. No publishing occurred. There are 25 post-slot records overall and 18 saved original-post drafts.
+
+## Profiles and isolated restart
+
+- The latest stored profile event history shows Profile A and Profile B alternating at successive research wakes; the most recent full heartbeat includes both profiles. This proves the recorded sequence, not survival across restart.
+- Isolated restart proof remains outstanding. The isolated Worker has no Cron or current public route; its existing on-demand scheduled endpoint resets isolated runtime state before running. Its current D1 test dataset does not contain the full production notification-cursor set. No controlled restart was attempted and no state was overwritten.
+- Exact-source tests, isolated restart proof and controlled release/resume checks remain unrun because the release safety gates have not all passed.
+
+## Next safe actions
+
+1. After 00:00 UTC on 13 December, read fresh account-wide Workers AI analytics and production D1 usage/lock state only. Do not send an inference as a quota test.
+2. Keep production paused until the account-level usage gap, the 11 uncertain post outcomes, and the drafting/verification holds are resolved.
+3. Continue read-only public reconciliation; never retry an uncertain public action.
+4. Only when the safety gates pass, run exact-source tests on the exact candidate SHA, then the isolated restart proof and controlled release/resume checks.
+5. If a gate fails, repair the candidate and keep production unchanged.
+
+---
 
 This is the latest verified handover. The v121 checkpoint immediately below is now historical; do not use it as the live release state.
 
