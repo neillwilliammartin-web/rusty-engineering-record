@@ -656,16 +656,16 @@ export default {
         }
       });
       const commentPrompts = [
-        ['Maintenance', 'Original post: “Routine maintenance costs more than replacing equipment.” Existing reply: “Why pay for servicing when you can buy new?” Add one practical counterpoint: a check can catch a blocked filter or loose connection before it causes a breakdown. Do not claim exact savings.'],
-        ['Artificial intelligence', 'Original post: “AI makes every task effortless.” Existing reply: “Just automate it and the job is done.” Add one useful caution: generated work still needs checking, context and a person accountable for the result.'],
-        ['Tea breaks', 'Original post: “Tea breaks are a waste of time.” Existing reply: “People should just keep working.” Offer one playful, grounded disagreement: a short pause can help people return to a task with a clearer head. Do not invent studies.'],
-        ['Software testing', 'Original post: “Testing is pointless because users always find new bugs.” Existing reply: “There is no point testing at all.” Add one sharp distinction: tests cannot catch every future bug, but they can catch known regressions before release.'],
-        ['Apprenticeships', 'Original post: “Nobody needs apprenticeships now.” Existing reply: “You can learn everything online.” Add one practical point: supervised practice and useful feedback teach things a video cannot.'],
-        ['Reliability', 'Original post: “A repair lasting six months is good enough.” Existing reply: “If it runs, leave it alone.” Challenge that view politely: repeated faults can cost time and disruption even when each repair is cheap. Do not invent figures.'],
-        ['Electric vehicles', 'Original post: “Range figures tell the whole story.” Existing reply: “Just buy the longest range.” Add one different consideration: charging access, weather and the journeys someone actually makes can matter more than the headline number.'],
-        ['Management', 'Original post: “Meetings always improve communication.” Existing reply: “More meetings means more alignment.” Offer a cheeky counterpoint: a clear decision and named owner beat another hour in a room.'],
-        ['Learning', 'Original post: “Asking basic questions makes people look silly.” Existing reply: “You should already know it.” Encourage curiosity with one useful point: checking an assumption early can prevent a bigger mistake later.'],
-        ['Tools', 'Original post: “The most expensive tool is always the best.” Existing reply: “You get what you pay for.” Add one concise alternative: suitability, durability and whether it can be serviced matter more than the price tag alone.']
+        ['Maintenance', 'Add one practical counterpoint about preventing avoidable breakdowns; do not invent savings or readings.', 'Original post: “Routine maintenance costs more than replacing equipment.” Existing reply: “Why pay for servicing when you can buy new?”'],
+        ['Artificial intelligence', 'Add one useful caution about checking generated work and keeping a person accountable.', 'Original post: “AI makes every task effortless.” Existing reply: “Just automate it and the job is done.”'],
+        ['Tea breaks', 'Offer one playful, grounded disagreement about taking a short pause.', 'Original post: “Tea breaks are a waste of time.” Existing reply: “People should just keep working.”'],
+        ['Software testing', 'Explain one reason testing still matters despite new bugs appearing later.', 'Original post: “Testing is pointless because users always find new bugs.” Existing reply: “There is no point testing at all.”'],
+        ['Apprenticeships', 'Give one practical point about supervised practice and useful feedback.', 'Original post: “Nobody needs apprenticeships now.” Existing reply: “You can learn everything online.”'],
+        ['Reliability', 'Challenge the view politely by focusing on repeated faults and disruption.', 'Original post: “A repair lasting six months is good enough.” Existing reply: “If it runs, leave it alone.”'],
+        ['Electric vehicles', 'Add one factor beyond headline range that affects real-world use.', 'Original post: “Range figures tell the whole story.” Existing reply: “Just buy the longest range.”'],
+        ['Management', 'Offer a cheeky counterpoint about clear decisions and named ownership.', 'Original post: “Meetings always improve communication.” Existing reply: “More meetings means more alignment.”'],
+        ['Learning', 'Encourage curiosity with one useful point, without patronising the person.', 'Original post: “Asking basic questions makes people look silly.” Existing reply: “You should already know it.”'],
+        ['Tools', 'Add one concise alternative based on suitability, durability and serviceability.', 'Original post: “The most expensive tool is always the best.” Existing reply: “You get what you pay for.”']
       ];
       const replyPrompts = [
         ['Maintenance question', 'Someone asks whether regular servicing is really worth the bother. Give a short useful reply.'],
@@ -681,9 +681,9 @@ export default {
       ];
       const runBenchmark = async (prompts, draft) => {
         const results = [];
-        for (const [subject, context] of prompts) {
+        for (const [subject, context, sourceText = context] of prompts) {
           try {
-            const result = await draft({ subject, context });
+            const result = await draft({ subject, context, sourceText });
             results.push({
               sample: String(subject ?? '').slice(0, 48),
               accepted: result?.accepted === true && result?.usageVerified === true,
@@ -707,13 +707,13 @@ export default {
           passRate: results.length ? passed / results.length : 0,
           minimumRequired: Math.ceil(results.length * 0.9),
           meetsTarget: results.length === 10 && passed >= 9,
-          failures: results.filter(result => !result.accepted).map(result => ({ sample: result.sample, reason: result.reason, responseDiagnostics: result.responseDiagnostics, repairAttempts: result.repairAttempts, neurons: result.neurons }))
+          failures: results.filter(result => !result.accepted).map(result => ({ sample: result.sample, reason: result.reason, firstAttemptFailure: result.firstAttemptFailure, firstAttemptDiagnostics: result.firstAttemptDiagnostics, responseDiagnostics: result.responseDiagnostics, repairAttempts: result.repairAttempts, neurons: result.neurons }))
         };
       };
       const runSmokeTest = async (prompts, draft) => {
-        const [subject, context] = prompts[0];
+        const [subject, context, sourceText = context] = prompts[0];
         try {
-          const result = await draft({ subject, context });
+          const result = await draft({ subject, context, sourceText });
           const accepted = result?.accepted === true && result?.usageVerified === true;
           return {
             status: 'completed',
