@@ -159,8 +159,8 @@ export function resumeOperationMode(state, at) {
     pausedFromMode: null,
     // A manually paused normal/observation mode is distinct from the
     // automatic midnight allowance lock (which uses mode="off"). Clear any
-    // stale allowance-stop metadata so the D1 preflight does not mistake a
-    // previous day's lock for a current daily limit.
+    // stale allowance-stop metadata so the D1 preflight does not mistake it
+    // for an active daily limit.
     stopReason: null
   };
 }
