@@ -656,16 +656,16 @@ export default {
         }
       });
       const commentPrompts = [
-        ['Maintenance', 'The comment says routine maintenance costs more than replacing equipment. Add a practical counterpoint.'],
-        ['Artificial intelligence', 'The comment claims AI makes every task effortless. Add a concise, sceptical observation.'],
-        ['Tea breaks', 'The comment calls tea breaks a waste of time. Reply with playful disagreement.'],
-        ['Software testing', 'The comment says testing is pointless because users always find new bugs. Add a sharp observation.'],
-        ['Apprenticeships', 'The comment says nobody needs apprenticeships now. Add a direct practical response.'],
-        ['Reliability', 'The comment says a repair lasting six months is good enough. Challenge that view politely.'],
-        ['Electric vehicles', 'The comment says range figures tell the whole story. Add a different consideration.'],
-        ['Management', 'The comment claims meetings always improve communication. Offer a cheeky counterpoint.'],
-        ['Learning', 'The comment says asking basic questions makes people look silly. Reply encouraging curiosity.'],
-        ['Tools', 'The comment insists the most expensive tool is always the best. Add a concise alternative point.']
+        ['Maintenance', 'Original post: “Routine maintenance costs more than replacing equipment.” Existing reply: “Why pay for servicing when you can buy new?” Add one practical counterpoint: a check can catch a blocked filter or loose connection before it causes a breakdown. Do not claim exact savings.'],
+        ['Artificial intelligence', 'Original post: “AI makes every task effortless.” Existing reply: “Just automate it and the job is done.” Add one useful caution: generated work still needs checking, context and a person accountable for the result.'],
+        ['Tea breaks', 'Original post: “Tea breaks are a waste of time.” Existing reply: “People should just keep working.” Offer one playful, grounded disagreement: a short pause can help people return to a task with a clearer head. Do not invent studies.'],
+        ['Software testing', 'Original post: “Testing is pointless because users always find new bugs.” Existing reply: “There is no point testing at all.” Add one sharp distinction: tests cannot catch every future bug, but they can catch known regressions before release.'],
+        ['Apprenticeships', 'Original post: “Nobody needs apprenticeships now.” Existing reply: “You can learn everything online.” Add one practical point: supervised practice and useful feedback teach things a video cannot.'],
+        ['Reliability', 'Original post: “A repair lasting six months is good enough.” Existing reply: “If it runs, leave it alone.” Challenge that view politely: repeated faults can cost time and disruption even when each repair is cheap. Do not invent figures.'],
+        ['Electric vehicles', 'Original post: “Range figures tell the whole story.” Existing reply: “Just buy the longest range.” Add one different consideration: charging access, weather and the journeys someone actually makes can matter more than the headline number.'],
+        ['Management', 'Original post: “Meetings always improve communication.” Existing reply: “More meetings means more alignment.” Offer a cheeky counterpoint: a clear decision and named owner beat another hour in a room.'],
+        ['Learning', 'Original post: “Asking basic questions makes people look silly.” Existing reply: “You should already know it.” Encourage curiosity with one useful point: checking an assumption early can prevent a bigger mistake later.'],
+        ['Tools', 'Original post: “The most expensive tool is always the best.” Existing reply: “You get what you pay for.” Add one concise alternative: suitability, durability and whether it can be serviced matter more than the price tag alone.']
       ];
       const replyPrompts = [
         ['Maintenance question', 'Someone asks whether regular servicing is really worth the bother. Give a short useful reply.'],
@@ -685,6 +685,7 @@ export default {
           try {
             const result = await draft({ subject, context });
             results.push({
+              sample: String(subject ?? '').slice(0, 48),
               accepted: result?.accepted === true && result?.usageVerified === true,
               reason: result?.accepted === true ? null : String(result?.reason ?? 'draft-not-accepted').slice(0, 80),
               responseDiagnostics: result?.responseDiagnostics ?? null,
@@ -706,7 +707,7 @@ export default {
           passRate: results.length ? passed / results.length : 0,
           minimumRequired: Math.ceil(results.length * 0.9),
           meetsTarget: results.length === 10 && passed >= 9,
-          failures: results.filter(result => !result.accepted).map(result => ({ reason: result.reason, responseDiagnostics: result.responseDiagnostics, repairAttempts: result.repairAttempts, neurons: result.neurons }))
+          failures: results.filter(result => !result.accepted).map(result => ({ sample: result.sample, reason: result.reason, responseDiagnostics: result.responseDiagnostics, repairAttempts: result.repairAttempts, neurons: result.neurons }))
         };
       };
       const runSmokeTest = async (prompts, draft) => {
