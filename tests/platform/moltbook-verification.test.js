@@ -1016,7 +1016,7 @@ test('recovers clear obfuscated Moltbook force and speed challenge patterns from
       name: 'acceleration inherits the established speed unit',
       challenge: 'A] lO.bS tErRr S^wImS[ aT/ tHiRty TwO] mE^tErS- PeR/ sEcOnD, uM] iT aCcElErAteS^ bY/ EiGhT, wH-aT\'s] tHe^ nEw/ vElAwCiTeY?',
       solution: { operandA: 32, operandB: 8, operator: '+', confidence: 0.99,
-        aE: 'tHiRty TwO mEters per second', bE: 'EiGhT', opE: 'adds', qE: 'new velocity' },
+        aE: 'tHiRty TwO mEters per second', bE: 'EiGhT', opE: 'aCcElErAteS bY', qE: 'new velocity' },
       answer: '40.00'
     },
 
@@ -1450,7 +1450,7 @@ test('persists bounded unit-check diagnostics for a quarantined mixed-speed-unit
     confidence: 0.99,
     aE: 'twenty metres per second',
     bE: 'five',
-    opE: 'accelerates by',
+    opE: 'adds',
     qE: 'What is the new velocity?'
   };
   let saved = null;
