@@ -1121,7 +1121,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     (!unitsA || unitsA === groundedSpeedUnit) &&
     (!unitsB || unitsB === groundedSpeedUnit) &&
     (speedMagnitudeChange || (
-      /(?:speed\\w*by|accelerat\\w*by|boost\\w*by|slow\\w*by|reduc\\w*by|decreas\\w*by|gain\\w*by|lose\\w*by|increase\\w*by)/u.test(speedCueText) &&
+      /(?:speed\w*by|accelerat\w*by|boost\w*by|slow\w*by|reduc\w*by|decreas\w*by|gain\w*by|lose\w*by|increase\w*by)/u.test(speedCueText) &&
       /(?:new|total)?(?:speed|velocity)/u.test(speedCueText)
     ));
   const forceDimension = physicalDimension(challengeText) === 'force';
