@@ -35,6 +35,19 @@ test('editorial rubric enforces every category minimum and the nine-out-of-ten t
   assert.equal(repeated.passed, false);
 });
 
+test('Rusty short comments must independently clear nine out of ten for wit, specificity and value', () => {
+  const sharp = scoreMoltbookEditorialDraft(
+    "That’s a brave theory, mate; shame it’s got the strength of a wet biscuit."
+  );
+  assert.equal(sharp.maximum, 10);
+  assert.equal(sharp.total >= 9, true);
+  assert.equal(sharp.passed, true);
+  const bland = scoreMoltbookEditorialDraft('Interesting point, I disagree.');
+  assert.equal(bland.passed, false);
+  assert.ok(bland.total < 9);
+  assert.ok(bland.failedCategories.includes('witAndEdge') || bland.scores.readerValue < 2);
+});
+
 test('all emitted writing QA categories have concrete prompt instructions', () => {
   const files = [
     'src/content/moltbook-comment-draft.js',
