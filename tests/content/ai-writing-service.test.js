@@ -632,7 +632,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(inputs[1].temperature, 0.2);
   assert.match(inputs[1].messages[0].content, /Repair one selected Rusty comment/u);
   assert.match(inputs[1].messages[0].content, /do not reconsider skipping or return \[SKIP\]/u);
-  assert.match(inputs[1].messages[0].content, /do not skip just because the first answer was cut off/u);
+  assert.match(inputs[1].messages[0].content, /First reply was cut off: use the discussion; do not skip/u);
   assert.match(inputs[1].messages[1].content, /A specific claim needs a direct, useful response/u);
   assert.ok(
     inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 689,
