@@ -291,7 +291,7 @@ function sanitizeWritingBriefValue(value, depth = 0) {
 }
 
 export function estimateWritingReservation({ model = DEFAULT_WRITING_MODEL, maxInputChars = DEFAULT_WRITING_MAX_INPUT_CHARS,
-  maxOutputTokens = DEFAULT_WRITING_MAX_OUTPUT_TOKENS, enforceEditorialScore = false } = {}) {
+  maxOutputTokens = DEFAULT_WRITING_MAX_OUTPUT_TOKENS } = {}) {
   if (!Number.isInteger(maxInputChars) || maxInputChars < 1 || maxInputChars > 50_000 ||
       !Number.isInteger(maxOutputTokens) || maxOutputTokens < 1 || maxOutputTokens > 2_000) {
     throw new TypeError('writing request limits are invalid');
