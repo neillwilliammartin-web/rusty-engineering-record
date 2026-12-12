@@ -90,6 +90,11 @@ function parseJson(s) {
   }
 }
 function strictModelScalar(value, allowedKeys, { percentage = false } = {}, depth = 0) {
+  if (Array.isArray(value)) {
+    return value.length === 1
+      ? strictModelScalar(value[0], allowedKeys, { percentage }, depth + 1)
+      : null;
+  }
   let scalar = Number.isFinite(value) ? value : null;
   if (scalar === null && typeof value === 'string') {
     const text = value.trim();
@@ -115,6 +120,9 @@ function strictModelScalar(value, allowedKeys, { percentage = false } = {}, dept
 }
 
 function strictModelEvidence(value) {
+  if (Array.isArray(value)) {
+    return value.length === 1 ? strictModelEvidence(value[0]) : null;
+  }
   if (typeof value === 'string' && value.trim()) return value.trim().slice(0, 140);
   const record = obj(value);
   if (!record) return null;
@@ -128,13 +136,28 @@ function strictModelEvidence(value) {
 }
 
 function solverValueShape(value, allowedKeys) {
+  if (Array.isArray(value)) {
+    const element = value.length === 1 ? value[0] : null;
+    const record = obj(element);
+    const childRecords = record
+      ? allowedKeys.filter(key => Object.hasOwn(record, key)).map(key => obj(record[key])).filter(Boolean)
+      : [];
+    return {
+      type: 'array',
+      arrayLength: value.length,
+      keys: Object.keys(record ?? {}).slice(0, 10),
+      childKeys: childRecords.flatMap(child => Object.keys(child).slice(0, 10)).slice(0, 16)
+    };
+  }
   const record = obj(value);
-  if (!record) return { keys: [], childKeys: [] };
+  if (!record) return { type: typeof value, arrayLength: null, keys: [], childKeys: [] };
   const childRecords = allowedKeys
     .filter(key => Object.hasOwn(record, key))
     .map(key => obj(record[key]))
     .filter(Boolean);
   return {
+    type: 'object',
+    arrayLength: null,
     keys: Object.keys(record).slice(0, 10),
     childKeys: childRecords.flatMap(child => Object.keys(child).slice(0, 10)).slice(0, 16)
   };
