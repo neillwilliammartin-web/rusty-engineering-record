@@ -337,6 +337,7 @@ jobs:
           echo "RUSTY_VERIFICATION_CHALLENGE_STATUS=passed" >> "$GITHUB_ENV"
 
       - name: Exercise isolated runtime departments and draft generation
+        if: always()
         shell: bash
         run: |
           unauthorised_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
@@ -408,6 +409,7 @@ jobs:
           echo "RUSTY_WRITING_SMOKE_STATUS=passed" >> "$GITHUB_ENV"
 
       - name: Prove outbound readers remain blocked
+        if: always()
         shell: bash
         run: |
           response="$(curl --fail --silent --show-error \
@@ -425,6 +427,7 @@ jobs:
           ' <<< "$response" >/dev/null
 
       - name: Replay isolated D1 persistence and recovery
+        if: always()
         shell: bash
         run: |
           response="$(curl --fail --silent --show-error \
