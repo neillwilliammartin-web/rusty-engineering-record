@@ -488,7 +488,6 @@ export function createD1HeartbeatRuntime({
           'follow-agent': 'follow',
           'thread-participation': 'discussion reply'
         })[result.job.kind] ?? 'public action';
-        const article = ['post', 'follow'].includes(actionName) ? 'a' : 'a';
         const actionEvent = {
           id: `${runId}:public-action`,
           heartbeatId: logicalHeartbeatId,
