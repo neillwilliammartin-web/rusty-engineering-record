@@ -840,12 +840,11 @@ function deriveGroundedEvidence(value, challengeText) {
     return { ...item, operator: groundedOperator, qE: questionEvidence, _evidenceDerivedFromSource: true };
   }
   const sourceOperator = detectedOperations.length === 1 ? detectedOperations[0] : null;
-  // If the model's operation evidence is not grounded and the complete
-  // challenge contains exactly one unambiguous operation family, recover the
-  // operation from that source cue. A model guess must never outrank the
-  // challenge itself. Conflicting source cues still fail closed.
+  // If the model's operation evidence is ungrounded or contradicts the
+  // unique operation family in the complete challenge, recover both the
+  // operator and its verbatim cue from that source. Conflicting source cues
+  // still fail closed, and checkedSolution validates all operands and units.
   if (existing.aE && existing.bE && questionEvidence && sourceOperator &&
-      item.operator !== sourceOperator &&
       (!existingOperationGrounded || !existingOperationSupportsModelOperator)) {
     const operation = findOperationCue(OPERATOR_INFERENCE_CUES[sourceOperator], challengeText);
     if (operation) return { ...item, operator: sourceOperator, opE: operation, qE: questionEvidence, _evidenceDerivedFromSource: true };
