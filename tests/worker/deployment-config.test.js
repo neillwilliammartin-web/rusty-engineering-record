@@ -2,9 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import isolatedWorker, { createIsolatedScheduledWorker, createScheduledTestRuntime } from '../../src/worker/isolated-test-entry.js';
+import { createReleaseRuntime } from '../../src/worker/index.js';
 import { createD1 } from '../helpers/d1.js';
 
 const config = JSON.parse(readFileSync(new URL('../../wrangler.jsonc', import.meta.url), 'utf8'));
+
+
+test('the live release runtime always enables Rusty’s nine-out-of-ten editorial gate', async () => {
+  let options = null;
+  const runtime = {
+    repository: { async getOperationModeState() { return { mode: 'normal' }; } }
+  };
+  await createReleaseRuntime({ RUSTY_LIVE_TEST_MODE: 'false' }, {
+    runtimeFactory: async (_env, receivedOptions) => {
+      options = receivedOptions;
+      return runtime;
+    }
+  });
+  assert.deepEqual(options, { enforceEditorialScore: true });
+});
 
 test('prepared production Worker config uses the V1 entry point and production D1 database', () => {
   assert.equal(config.name, 'rusty-balls-v1-final');
