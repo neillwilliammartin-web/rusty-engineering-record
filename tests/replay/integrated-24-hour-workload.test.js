@@ -20,7 +20,9 @@ function measuredNeurons(input, model) {
   const outputTokens = input.max_tokens ?? 120;
   const rates = model === '@cf/google/gemma-4-26b-a4b-it'
     ? { input: 0.009091, output: 0.027273 }
-    : { input: 0.031818, output: 0.068182 };
+    : model === '@cf/zai-org/glm-4.7-flash'
+      ? { input: 0.0055, output: 0.0364 }
+      : { input: 0.031818, output: 0.068182 };
   return Math.ceil(inputTokens * rates.input + outputTokens * rates.output);
 }
 

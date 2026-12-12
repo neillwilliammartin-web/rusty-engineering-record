@@ -1,5 +1,5 @@
 import { fetchMoltbookApi } from './moltbook-fetch.js';
-import { DEFAULT_VERIFICATION_MODEL } from '../content/ai-writing-service.js';
+export const DEFAULT_CHALLENGE_SOLVER_MODEL = '@cf/zai-org/glm-4.7-flash';
 const API_BASE = 'https://www.moltbook.com/api/v1';
 function obj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : null; }
 export function extractMoltbookVerificationChallenge(response) {
@@ -1346,7 +1346,7 @@ function findStructuredSolverPayload(value, depth = 0) {
   return candidates.length === 1 ? candidates[0] : null;
 }
 
-export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATION_MODEL } = {}) {
+export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_SOLVER_MODEL } = {}) {
   if (!ai || typeof ai.run !== 'function') return null;
   return async (challengeText, { pass = 1, previousFailures = [], repairAttempt = 0 } = {}) => {
     const independent = pass === 1 ? 'Read independently.' : 'Solve independently; do not copy the first answer.';
