@@ -545,9 +545,8 @@ export function singleGroundedSpeedUnitSignature(value) {
       .some(size => parseLeadingNumberEvidence(tokens.slice(index - size, index).join(' ')) !== null);
     if (!hasNumberImmediatelyBefore) continue;
     let next = index + 1;
-    if (tokens[next] === '/' || tokens[next] === '\\\\' ||
-        tokens[next].replace(/([a-z])\\1+/gu, '$1') === 'per') next += 1;
-    const timeUnit = canonicalUnitWord(tokens[next] ?? '');
+    const connector = (tokens[next] ?? '').replace(/([a-z])\1+/gu, '$1');
+    if (tokens[next] === '/' || tokens[next] === '\\\\' || connector === 'per') next += 1;
     if (['second', 'minute', 'hour'].includes(timeUnit)) {
       groundedPairs.push('*' + lengthUnit + '|/' + timeUnit);
     }
