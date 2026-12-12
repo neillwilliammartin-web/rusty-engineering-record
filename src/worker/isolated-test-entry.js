@@ -556,26 +556,9 @@ export default {
           learningRecordSaved: result.learningRecordSaved === true,
           attempts: (result.verificationAttempts ?? []).map(item => ({
             pass: item.pass,
-            operandA: item.operandA,
-            operandB: item.operandB,
-            operator: item.operator,
-            confidence: item.confidence,
             acceptedByLocalChecks: item.acceptedByLocalChecks,
             localCheckFailures: item.localCheckFailures,
-            evidenceDerivedFromSource: item.evidenceDerivedFromSource === true,
-            responseDiagnostics: item.responseDiagnostics ? {
-              messageContentType: item.responseDiagnostics.messageContentType,
-              rawResponseLength: item.responseDiagnostics.rawResponseLength,
-              parseFailed: item.responseDiagnostics.parseFailed,
-              finishReason: item.responseDiagnostics.finishReason,
-              inputTokens: item.responseDiagnostics.inputTokens,
-              outputTokens: item.responseDiagnostics.outputTokens
-            } : null,
-            solverDiagnostics: item.solverDiagnostics ? {
-              confidenceValid: item.solverDiagnostics.confidenceValid,
-              operandsFinite: item.solverDiagnostics.operandsFinite,
-              operatorValid: item.solverDiagnostics.operatorValid
-            } : null
+            evidenceDerivedFromSource: item.evidenceDerivedFromSource === true
           })),
           publicWritesEnabled: runtime.publicWritesEnabled,
           externalFetchAttempts: blockedFetchCalls - blockedBefore,
