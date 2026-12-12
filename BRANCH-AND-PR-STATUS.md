@@ -1,12 +1,12 @@
 # Rusty branch and pull-request register
 
-**Snapshot:** 2026-12-12 02:41 UTC. This is an inventory, not a deployment instruction. [CURRENT-STATUS.md](CURRENT-STATUS.md) is the live release state; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the release procedure.
+**Snapshot:** 2026-12-12 02:43 UTC. This is an inventory, not a deployment instruction. [CURRENT-STATUS.md](CURRENT-STATUS.md) is the live release state; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the release procedure.
 
 ## Only active release references
 
 | Role | Branch | Snapshot SHA | Rule |
 |---|---|---|---|
-| Default branch | `main` | `1db85f4ef49b878868d3dd2db85a38c0117c2ac1` | Canonical docs and manually dispatched workflow definitions. |
+| Default branch | `main` | Current default branch; read the live ref before dispatching workflows. | Canonical docs and manually dispatched workflow definitions. |
 | Production release branch | `rusty-production-release-20261211` | `428a5e849fa6d5194669de6582dfb0d0f7bd39e2` | Only permissible source ref for production promotion. |
 | Current reliability candidate | `rusty-reliability-current-release-20261211` | `2fa703adb18b212d8d9c445b50bde1bcab2de6bc` | PR #35 only; candidate, not production. |
 
