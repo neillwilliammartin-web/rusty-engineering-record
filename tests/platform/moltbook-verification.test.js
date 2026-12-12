@@ -753,6 +753,15 @@ test('recovers clear obfuscated Moltbook force and speed challenge patterns from
     },
 
     {
+      name: 'live speed-up-by challenge inherits one OCR-grounded centimetres-per-second unit',
+      challenge: 'A] LoBbSsTtEeR sW^iMmS\\\\ aT/ tWwEeNnTtY tHhRrEe] cEeNnTtIiMmEeTtEeRrS- pEeR| sEeCcOoNnDd~ aNd- sPpEeEeDdSs/ uP\\\\ bY{ fOoOuR, uMm- wHhAaT] iSs^ tHhEe- nEeW< vEeLlOoCcIiTtY?',
+      solution: { operandA: 23, operandB: 4, operator: null, confidence: 0.99,
+        aE: 'tWwEeNnTtY tHhRrEe] cEeNnTtIiMmEeTtEeRrS- pEeR| sEeCcOoNnDd',
+        bE: 'fOoOuR, uMm', opE: 'sPpEeEeDdSs/ uP\\\\ bY',
+        qE: 'wHhAaT] iSs^ tHhEe- nEeW< vEeLlOoCcIiTtY?' },
+      answer: '27.00'
+    },
+    {
       name: 'force gain explicitly phrased as another claw adding newtons',
       challenge: 'A] Lo.bSt-ErS^ ClAw] ExErTs- ThIrTy^ FiVe/ nEu-ToNs~ AnD| AnOtHeR{ ClAw} AdDs- TwElVe< nEu-ToNs, Um~ WhAt] Is^ ToTaL/ FoRcE?',
       solution: { operandA: 35, operandB: 12, operator: '+', confidence: 0.99,
