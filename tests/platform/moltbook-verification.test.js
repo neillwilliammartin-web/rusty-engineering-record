@@ -1040,3 +1040,54 @@ test('each failed verification interpretation is durably taught before its repai
   assert.equal(saved.at(-1).status, 'verified');
   assert.equal(saved.at(-1).learningEventId, 'final');
 });
+
+
+test('accepts only single-value arrays around independently grounded solver values', async () => {
+  const wrapped = {
+    ...s,
+    operandA: [[{ value: 20, unit: 'metres per second' }]],
+    operandB: [{ number: '5', unit: 'metres per second' }],
+    confidence: [{ score: { value: 0.99 } }],
+    aE: [{ quote: 'twenty metres per second' }],
+    bE: [{ verbatim: 'five metres per second' }],
+    opE: [{ text: 'slows by' }],
+    qE: [{ sourceText: 'new speed' }]
+  };
+  const solver = createWorkersAiChallengeSolver({
+    async run() { return { response: JSON.stringify(wrapped) }; }
+  });
+  const parsed = await solver(c.challenge_text, { pass: 1 });
+
+  assert.equal(parsed.operandA, 20);
+  assert.equal(parsed.operandB, 5);
+  assert.equal(parsed.confidence, 0.99);
+  assert.equal(parsed.aE, 'twenty metres per second');
+  assert.equal(parsed.bE, 'five metres per second');
+  assert.equal(parsed._solverValueShapes.operandA.type, 'array');
+  assert.equal(parsed._solverValueShapes.operandA.arrayLength, 1);
+  assert.equal(parsed._solverValueShapes.operandB.arrayLength, 1);
+  assert.equal(parsed._solverValueShapes.confidence.arrayLength, 1);
+});
+
+test('rejects multi-value arrays and arrays containing ambiguous numeric paths', async () => {
+  const multiple = {
+    ...s,
+    operandA: [20, 21],
+    operandB: [5],
+    confidence: [0.99, 0.98]
+  };
+  const ambiguous = {
+    ...s,
+    operandA: [{ value: 20, number: 20 }],
+    operandB: [5],
+    confidence: [{ score: 0.99, probability: 0.99 }]
+  };
+  for (const responseValue of [multiple, ambiguous]) {
+    const solver = createWorkersAiChallengeSolver({
+      async run() { return { response: JSON.stringify(responseValue) }; }
+    });
+    const parsed = await solver(c.challenge_text, { pass: 1 });
+    assert.equal(parsed.operandA, null);
+    assert.equal(parsed.confidence, null);
+  }
+});
