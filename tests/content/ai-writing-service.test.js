@@ -541,14 +541,18 @@ test('notification replies repair one output-limited response with a larger boun
   });
   const result = await writer.draft({
     kind: 'comment', purpose: 'notification-reply',
-    subject: 'A real notification', context: 'A specific point to answer'
+    subject: 'A real notification', context: 'A specific point to answer',
+    maxOutputTokens: 64, maxInputChars: 1_280, compactPrompt: true
   });
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_tokens, 192);
+  assert.equal(inputs[0].max_tokens, 64);
   assert.equal(inputs[1].max_tokens, 320);
+  assert.match(inputs[0].messages[0].content, /notification reply as Rusty/);
+  assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_280);
+  assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
