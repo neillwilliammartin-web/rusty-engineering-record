@@ -614,13 +614,17 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       ['generic-ai-or-cliche-language', 'repeated-opening', 'too-similar-to-recent-material'].includes(reason));
     if (criticalQualityReasons.length) {
       const diagnostics = { ...qualityDiagnostics, reasons: criticalQualityReasons };
-      const repaired = await retryCommentOnce(diagnostics, 'writing-quality-rejected');
+      const repaired = kind === 'comment'
+        ? await retryCommentOnce(diagnostics, 'writing-quality-rejected')
+        : await retryPostOnce(diagnostics, 'writing-quality-rejected');
       if (repaired) return repaired;
       return { accepted: false, reason: 'writing-quality-rejected', neurons: settled, wordCount,
         draftDiagnostics: diagnostics, responseDiagnostics: markContentRejected(responseDiagnostics), repairAttempts: repairAttempt };
     }
     if (!qualityDiagnostics.valid) {
-      const repaired = await retryCommentOnce(qualityDiagnostics, 'writing-quality-rejected');
+      const repaired = kind === 'comment'
+        ? await retryCommentOnce(qualityDiagnostics, 'writing-quality-rejected')
+        : await retryPostOnce(qualityDiagnostics, 'writing-quality-rejected');
       if (repaired) return repaired;
       return { accepted: false, reason: 'writing-quality-rejected', neurons: settled,
         wordCount, draftDiagnostics: qualityDiagnostics, repairAttempts: repairAttempt };
