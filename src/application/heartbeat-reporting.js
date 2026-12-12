@@ -5,13 +5,20 @@ const STATUS_TEXT = Object.freeze({
   paused: 'Rusty is paused while an issue is checked.',
   held: 'Rusty stopped this heartbeat safely because something needs checking.',
   failed: 'This heartbeat failed. Do not treat it as successful.',
-  'allowance-exhausted': 'Rusty reached the daily allowance limit and is locked until the reset.'
+  'allowance-exhausted': 'Rusty is locked until the daily resource allowance refreshes.'
 });
 
 function validTime(value, name) {
   const ms = Date.parse(value);
   if (!Number.isFinite(ms)) throw new TypeError(`${name} must be a valid date`);
   return new Date(ms).toISOString();
+}
+
+function nextUtcMidnight(value) {
+  const current = new Date(Date.parse(validTime(value, 'allowance lock time')));
+  return new Date(Date.UTC(
+    current.getUTCFullYear(), current.getUTCMonth(), current.getUTCDate() + 1, 0, 0, 0, 0
+  )).toISOString();
 }
 
 function cleanLine(value) {
@@ -196,6 +203,12 @@ export function buildHeartbeatReport({
   const cleanPending = pendingWork.map(cleanLine).filter(Boolean);
   const cleanProblems = problems.map(cleanLine).filter(Boolean);
   const resourceSnapshot = structuredClone(resourceUsage ?? {});
+  const resourceLock = status === 'allowance-exhausted' ? {
+    resource: resourceSnapshot.aiNeurons && typeof resourceSnapshot.aiNeurons === 'object'
+      ? 'Cloudflare Workers AI daily Neuron allowance'
+      : 'Daily resource allowance',
+    resetAt: nextUtcMidnight(updated)
+  } : null;
   const proof = {
     heartbeatId: heartbeatId.trim(),
     eventIds: normalizedEvents.map((event) => event.id),
@@ -262,6 +275,7 @@ export function buildHeartbeatReport({
     scheduledSlot: scheduledSlot === null ? null : validTime(scheduledSlot, 'scheduled slot'),
     status,
     statusText: STATUS_TEXT[status],
+    ...(resourceLock ? { resourceLock } : {}),
     counts,
     whatHappened: descriptions,
     scheduledWakes,
@@ -278,6 +292,19 @@ export function buildHeartbeatReport({
 export function formatHeartbeatReport(report) {
   if (!report || typeof report !== 'object' || !STATUS_TEXT[report.status]) {
     throw new TypeError('valid heartbeat report required');
+  }
+  if (report.status === 'allowance-exhausted') {
+    const resetAt = report.resourceLock?.resetAt
+      ? validTime(report.resourceLock.resetAt, 'allowance reset time')
+      : nextUtcMidnight(report.updatedAt);
+    const resource = cleanLine(report.resourceLock?.resource) ??
+      (report.resourceUsage?.aiNeurons ? 'Cloudflare Workers AI daily Neuron allowance' : 'Daily resource allowance');
+    return [
+      "RUSTY'S HEARTBEAT REPORT",
+      `Status: LOCKED until 00:00 UTC on ${resetAt.slice(0, 10)}.`,
+      `Reason: ${resource} is exhausted.`,
+      'Next scheduled heartbeat: 00:15 UTC, only if any separate safety hold has cleared.'
+    ].join('\\n');
   }
   const lines = [
     "RUSTY'S HEARTBEAT REPORT",
