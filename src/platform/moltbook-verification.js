@@ -114,15 +114,19 @@ function strictModelScalar(value, allowedKeys, { percentage = false } = {}, dept
   return candidates.length === 1 ? candidates[0] : null;
 }
 
-function strictModelEvidence(value) {
+function strictModelEvidence(value, depth = 0) {
   if (typeof value === 'string' && value.trim()) return value.trim().slice(0, 140);
   const record = obj(value);
-  if (!record) return null;
-  const candidates = ['text', 'quote', 'verbatim', 'evidence', 'sourceText', 'phrase', 'raw']
-    .filter(key => Object.hasOwn(record, key))
-    .map(key => record[key])
-    .filter(candidate => typeof candidate === 'string' && candidate.trim())
-    .map(candidate => candidate.trim().slice(0, 140));
+  if (!record || depth >= 4) return null;
+  const allowedKeys = [
+    'text', 'quote', 'verbatim', 'evidence', 'sourceText', 'source_text',
+    'phrase', 'raw', 'value', 'content', 'text_content', 'quoted_text',
+    'verbatim_text', 'evidence_text', 'source'
+  ];
+  const candidates = Object.keys(record)
+    .filter(key => allowedKeys.includes(key))
+    .map(key => strictModelEvidence(record[key], depth + 1))
+    .filter(Boolean);
   const unique = [...new Set(candidates)];
   return unique.length === 1 ? unique[0] : null;
 }
@@ -143,8 +147,8 @@ function solverValueShape(value, allowedKeys) {
 function normalizeWorkersAiInterpretation(value) {
   const record = obj(value);
   if (!record) return value;
-  const operandKeys = ['value', 'number', 'numericValue', 'numeric_value', 'amount', 'magnitude', 'operand', 'scalar', 'result', 'answer'];
-  const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty'];
+  const operandKeys = ['value', 'number', 'numericValue', 'numeric_value', 'number_value', 'amount', 'magnitude', 'operand', 'scalar', 'result', 'answer', 'rawValue', 'raw_value'];
+  const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty', 'confidenceScore', 'confidence_score'];
   const operandAShape = solverValueShape(record.operandA, operandKeys);
   const operandBShape = solverValueShape(record.operandB, operandKeys);
   const confidenceShape = solverValueShape(record.confidence, confidenceKeys);
