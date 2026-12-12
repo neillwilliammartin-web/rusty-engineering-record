@@ -48,7 +48,7 @@ The Worker name contains the historical words `staging-readonly`; it is neverthe
 
 ### Quota and provider failures
 
-- A Workers AI daily-quota error (Cloudflare error 4006) is a provider quota failure, not a solver/parser failure. Do not teach Rusty that the challenge was answered incorrectly and do not weaken the local evidence checks.
+- A Workers AI daily-quota error (Cloudflare error 4006) is a provider quota failure, not a solver/parser failure. Do not teach Rusty that the challenge was answered incorrectly and do not weaken the local evidence checks. The D1 usage ledger is an internal budget and does not prove that the account-level Workers AI allowance remains available; the provider response is authoritative.
 - Do not request or assume paid upgrades. If the daily allowance is exhausted, stop fresh real-AI validation and wait for quota reset. A prior proof can only be reused under the exact-byte rule above.
 - A changed production Worker bundle requires fresh isolated proof; if AI quota prevents that proof, production promotion remains blocked.
 
