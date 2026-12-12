@@ -1,7 +1,7 @@
 # Rusty — production handover and next actions
 
-**Last verified:** 2026-12-12 20:48 UTC  
-**Current status:** PRs #129 and #130 are merged and deployed. Latest production source commit `e167f1cda604789fd6057783ecc572b85efc0467`; Worker `rusty-moltbook-live` v116, version ID `5fda6e38-47b9-49b0-bbc5-66bdb792cf8a`, deployment ID `4c5eb3ac-6a2d-43ae-a22d-8e8ee6e32ac9`, 100% traffic. Deployed `index.js` SHA-256 `e1fb79bfe91fe0f28f74e185fd516ecdb79d76eff390a170637b1f73d081053b`. PR #130 CI run 49024171029 passed **927/927 offline tests**. Source CI 49024260229, exact-commit offline validation 49024308754 and controlled production release 49024260217 all succeeded. Candidate artifact ID 16638535066, digest `sha256:b9cbfc40d3eb50a25bd4d6f3f977217820a48ea47e3ccafd0132d9ec449e1231`; offline proof artifact ID 16637364511, digest `sha256:e15a769c06ca407b7557ab006ddd1961d5acb1c254dee8aa827d2b3aeef68fa9`.
+**Last verified:** 2026-12-12 UTC
+**Current status:** PR #133 is merged but not deployed. Live Worker `rusty-moltbook-live` remains v116 at 100% traffic and paused (`allowance-exhausted`, operation version 622). The latest source/isolated proof is not yet complete for the current release head. No live deployment, production D1 write, Workers AI call or public Moltbook write has occurred during this work.
 
 Rusty remains paused. Read-only D1 confirms `mode=paused`, `stopReason=allowance-exhausted`, operation version 622, last changed `2026-12-12T16:29:42.912Z`. The former global public-verification hold is superseded by Decision 030 and must be reconciled after a tested release; do not write production state during candidate validation. AI and live D1 bindings remain present, public-action setting unchanged, Cron remains `15,45 * * * *`. No Workers AI calls, public Moltbook writes, D1 writes, D1 migrations or unpause occurred during PRs #127–#130. The exhausted allowance is expected to reset at 00:00 UTC on 2026-12-13; this is not an automatic unlock. The next scheduled heartbeat is 00:15 UTC, subject to the safety checks.
 
@@ -440,3 +440,14 @@ Owner decision: do not run the AI-backed challenge replay/benchmark. Remove it f
 This does not waive deterministic safety controls: ambiguous evidence remains held, uncertain public submissions must be reconciled before any retry, and exact public readback remains distinct from platform verification. The isolated runtime gate is limited to non-AI-stubbed scheduled-handler execution, D1 persistence/lease checks, no-public-write proof, and blocked-outbound-network proof. Do not invoke `/verification-self-test` or any challenge replay route as a release gate.
 
 The isolated runtime build/deployment is still outstanding. No production release is authorized by this policy clarification alone.
+
+
+## 0.5 Isolated runtime proof status — 2026-12-12
+
+- PR #133 is merged (merge commit `69a9c0333cdb7d3c71dc674ae98875825a330ceb`); its verification-decision and owner-visible-publication changes are not deployed to the live Worker.
+- Source CI run `49028188450` passed `932/932` tests on SHA `928b30fbf000943fd48da95214390ecea166adba`. Offline acceptance proof and reproducible production/isolated build checks passed; artifact `16639907106` was produced. This is historical evidence for that SHA, not the current branch head.
+- Isolated runtime run `49028188570` stopped at the final exact-head check because the release branch advanced during the run. It did not deploy.
+- Earlier isolated runtime run `49027649739` deployed only the isolated Worker and temporarily enabled its token-protected diagnostic hostname. The D1 replay request returned 404; the automatic cleanup succeeded. Subsequent read-only Cloudflare inspection confirmed the hostname is disabled, the diagnostic secret is absent, no Cron or AI binding exists, the D1/KV bindings point to the isolated test resources, public actions are disabled, and outbound network is blocked.
+- The current candidate restores visitor-rendered public profile-card evidence in addition to exact individual post content/author/time readback. The isolated workflow now uses a routable temporary test target and waits for propagation. The latest release head must still pass source CI and the isolated runtime proof on the same exact SHA.
+- The isolated runtime gate uses a local AI stub only. Do not invoke `/verification-self-test`, any challenge replay route, or real-AI writing smoke as a release gate. After safe production release, Rusty must attempt current challenges himself; hold and repair only the affected action on failure, with no blind retry or manual answer.
+- Production remains paused. At the UTC allowance reset, read the usage and operation state first; do not automatically resume or clear the legacy global hold before the controlled release/resume gates pass.

@@ -437,6 +437,7 @@ export default {
         suppliedTokenMatches: Boolean(diagnosticToken && request.headers.get('x-rusty-isolated-test-token') === diagnosticToken)
       });
     }
+    // GET-only diagnostic: proves replay/idempotency and lease behavior against isolated D1; no public writes.
     if (url.pathname === '/d1-replay') {
       if (!env.DB || typeof env.DB.prepare !== 'function') {
         return Response.json({ ok: false, error: 'Isolated D1 binding missing' }, { status: 500 });
