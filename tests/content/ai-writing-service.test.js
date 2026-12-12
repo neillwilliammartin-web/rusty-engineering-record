@@ -686,7 +686,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[1].max_tokens, 320);
   assert.match(inputs[0].messages[0].content, /notification reply as Rusty/);
   assert.match(inputs[1].messages[0].content, /First reply was cut off/u);
-  assert.match(inputs[1].messages[0].content, /do not reconsider skipping or return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /8–18-word sentence/u);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_280);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
