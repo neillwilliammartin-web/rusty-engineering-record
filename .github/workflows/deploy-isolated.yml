@@ -95,19 +95,23 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
 
-      - name: Create a one-run secret for isolated diagnostic endpoints
+      - name: Generate a one-run token for isolated diagnostic endpoints
         shell: bash
         run: |
           token="$(openssl rand -hex 32)"
           echo "::add-mask::$token"
-          printf '%s' "$token" | npx wrangler secret put RUSTY_ISOLATED_TEST_TOKEN --config wrangler.isolated-test.jsonc
           echo "RUSTY_ISOLATED_TEST_TOKEN=$token" >> "$GITHUB_ENV"
+
+      - name: Deploy isolated Worker only
+        run: npx wrangler deploy --config wrangler.isolated-test.jsonc
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
 
-      - name: Deploy isolated Worker only
-        run: npx wrangler deploy --config wrangler.isolated-test.jsonc
+      - name: Install the one-run diagnostic secret after the locked Worker is deployed
+        shell: bash
+        run: |
+          printf '%s' "$RUSTY_ISOLATED_TEST_TOKEN" | npx wrangler secret put RUSTY_ISOLATED_TEST_TOKEN --config wrangler.isolated-test.jsonc
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
