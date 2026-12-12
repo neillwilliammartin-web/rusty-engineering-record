@@ -1308,16 +1308,27 @@ function sanitiseLearningAttempt(item) {
 }
 
 function findStructuredSolverPayload(value, depth = 0) {
+  if (depth >= 6) return null;
+  if (Array.isArray(value)) {
+    const candidates = value
+      .map(item => findStructuredSolverPayload(item, depth + 1))
+      .filter(Boolean);
+    const unique = [...new Set(candidates)];
+    return unique.length === 1 ? unique[0] : null;
+  }
   const record = obj(value);
-  if (!record || depth >= 4) return null;
+  if (!record) return null;
   const solverKeys = ['operandA', 'operandB', 'operator', 'confidence', 'a', 'b', 'op', 'aE', 'bE', 'opE', 'qE'];
   if (solverKeys.some(key => Object.hasOwn(record, key))) return record;
-  const envelopeKeys = ['response', 'result', 'data', 'output', 'content', 'parsed', 'json'];
+  // Workers AI may return structured content inside OpenAI-style choices,
+  // message.content, or an array of response parts instead of response text.
+  const envelopeKeys = ['response', 'result', 'data', 'output', 'content', 'parsed', 'json', 'message', 'choices'];
   const candidates = envelopeKeys
     .filter(key => Object.hasOwn(record, key))
     .map(key => findStructuredSolverPayload(record[key], depth + 1))
     .filter(Boolean);
-  return candidates.length === 1 ? candidates[0] : null;
+  const unique = [...new Set(candidates)];
+  return unique.length === 1 ? unique[0] : null;
 }
 
 export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATION_MODEL } = {}) {
