@@ -89,22 +89,32 @@ function parseJson(s) {
     return parsePartialJsonObject(s);
   }
 }
-function strictModelScalar(value, allowedKeys) {
+function strictModelScalar(value, allowedKeys, { percentage = false } = {}, depth = 0) {
   const scalar = candidate => {
-    if (Number.isFinite(candidate)) return candidate;
+    if (Number.isFinite(candidate)) {
+      return percentage && candidate > 1 && candidate <= 100 ? candidate / 100 : candidate;
+    }
     if (typeof candidate !== 'string') return null;
     const text = candidate.trim();
+    if (percentage && /^[0-9]+(?:[.][0-9]+)?\s*%$/u.test(text)) {
+      const parsed = Number.parseFloat(text);
+      return Number.isFinite(parsed) && parsed <= 100 ? parsed / 100 : null;
+    }
     if (!/^[+-]?(?:[0-9]+(?:[.][0-9]+)?|[.][0-9]+)$/u.test(text)) return null;
     const parsed = Number(text);
-    return Number.isFinite(parsed) ? parsed : null;
+    return Number.isFinite(parsed)
+      ? (percentage && parsed > 1 && parsed <= 100 ? parsed / 100 : parsed)
+      : null;
   };
   const direct = scalar(value);
   if (direct !== null) return direct;
   const record = obj(value);
-  if (!record) return null;
+  if (!record || depth >= 3) return null;
   const preferredKeys = allowedKeys.filter(key => Object.hasOwn(record, key));
   const source = preferredKeys.length ? preferredKeys.map(key => record[key]) : Object.values(record);
-  const candidates = source.map(scalar).filter(candidate => candidate !== null);
+  const candidates = source
+    .map(candidate => strictModelScalar(candidate, allowedKeys, { percentage }, depth + 1))
+    .filter(candidate => candidate !== null);
   return candidates.length === 1 ? candidates[0] : null;
 }
 
@@ -134,9 +144,20 @@ function strictModelEvidence(value, challengeText = '', expectedNumber = null) {
 function normalizeWorkersAiInterpretation(value, challengeText = '') {
   const record = obj(value);
   if (!record) return value;
-  const operandA = strictModelScalar(record.operandA, ['value', 'number', 'numericValue', 'amount', 'operand']);
-  const operandB = strictModelScalar(record.operandB, ['value', 'number', 'numericValue', 'amount', 'operand']);
-  const confidence = strictModelScalar(record.confidence, ['value', 'score', 'confidence', 'probability']);
+  const operandKeys = ['value', 'number', 'numericValue', 'numeric_value', 'amount', 'magnitude', 'operand', 'scalar', 'result', 'answer'];
+  const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty'];
+  const operandA = strictModelScalar(record.operandA, operandKeys);
+  const operandB = strictModelScalar(record.operandB, operandKeys);
+  const confidence = strictModelScalar(record.confidence, confidenceKeys, { percentage: true });
+  const childKeys = (source, keys) => {
+    const sourceRecord = obj(source);
+    if (!sourceRecord) return [];
+    return keys.filter(key => Object.hasOwn(sourceRecord, key))
+      .map(key => obj(sourceRecord[key]))
+      .filter(Boolean)
+      .flatMap(child => Object.keys(child).slice(0, 8))
+      .slice(0, 16);
+  };
   return {
     ...record,
     operandA,
@@ -150,8 +171,11 @@ function normalizeWorkersAiInterpretation(value, challengeText = '') {
     qE: strictModelEvidence(record.qE ?? record.questionEvidence, challengeText),
     _wrapperDiagnostics: {
       operandAKeys: Object.keys(obj(record.operandA) ?? {}).slice(0, 8),
+      operandAChildKeys: childKeys(record.operandA, operandKeys),
       operandBKeys: Object.keys(obj(record.operandB) ?? {}).slice(0, 8),
+      operandBChildKeys: childKeys(record.operandB, operandKeys),
       confidenceKeys: Object.keys(obj(record.confidence) ?? {}).slice(0, 8),
+      confidenceChildKeys: childKeys(record.confidence, confidenceKeys),
       evidenceFieldTypes: ['aE', 'bE', 'opE', 'qE'].map(key => typeof record[key])
     }
   };
