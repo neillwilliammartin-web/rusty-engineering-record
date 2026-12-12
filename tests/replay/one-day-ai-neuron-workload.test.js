@@ -22,9 +22,17 @@ function measuredNeurons(input, model) {
 
 test('one full day of V1 posts, comments, conversation returns, notifications and verification fits its calculated Neuron budget', async () => {
   const calls = [];
+  const repairSubjects = new Set(['Controlled repair 1', 'Controlled repair 2', 'Controlled repair 3']);
+  const repairFirstAttempts = new Set();
   const ai = { async run(model, input) {
     calls.push({ model, input });
     const isVerification = String(input.messages?.[0]?.content ?? '').includes('Solve the final arithmetic question');
+    const prompt = String(input.messages?.[1]?.content ?? '');
+    const repairSubject = [...repairSubjects].find(subject => prompt.includes(subject));
+    if (repairSubject && !repairFirstAttempts.has(repairSubject)) {
+      repairFirstAttempts.add(repairSubject);
+      return { response: 'That is a fair', finish_reason: 'length', usage: { neurons: measuredNeurons(input, model) } };
+    }
     return {
       response: isVerification
         ? '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}'
@@ -80,6 +88,16 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
     }));
   }
 
+  // Three bounded community-comment repairs exercise the separately reserved repair lane.
+  for (let index = 0; index < 3; index += 1) {
+    accepted.push(await runtime.writing.draftComment({
+      purpose: 'community-comment',
+      subject: `Controlled repair ${index + 1}`,
+      sourceText: `A specific discussion point for controlled repair ${index + 1}.`,
+      context: 'Write one complete useful sentence.'
+    }));
+  }
+
   // Twenty-five notification replies use the same adapter as the live inbox path.
   const notificationWriter = createMoltbookCommentDraftAdapter(input => runtime.writing.draftComment(input));
   for (let index = 0; index < 25; index += 1) {
@@ -105,18 +123,19 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
     assert.equal(second.confidence, 0.99);
   }
 
-  assert.equal(accepted.length, 62);
+  assert.equal(accepted.length, 65);
   assert.ok(accepted.every(result => result.accepted === true));
-  assert.equal(calls.length, 80);
+  assert.equal(calls.length, 86);
   assert.ok(calls.every(call => call.input.reasoning_effort === 'low'));
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
   const report = await runtime.repository.getAiUsageReport(NOW);
 
-  assert.equal(report.calls, 81); // Includes one settled external-Worker usage reservation.
+  assert.equal(report.calls, 87); // Includes one settled external-Worker usage reservation.
   assert.equal(report.purposes['scheduled-posts'].calls, 5);
   assert.equal(report.purposes['community-comments'].calls, 20);
   assert.equal(report.purposes['conversation-follow-ups'].calls, 3);
   assert.equal(report.purposes['initial-discussion-comments'].calls, 9);
+  assert.equal(report.purposes['community-comment-repair'].calls, 3);
   assert.equal(report.purposes['notification-replies'].calls, 25);
   assert.equal(report.purposes['verification-checks'].calls, 18);
   assert.equal(report.measured, 1_000 + calls.reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0));
