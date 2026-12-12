@@ -123,7 +123,7 @@ test('saved AI post drafts are rechecked against the current 9/10 editorial gate
   const createdAt = '2026-12-12T09:00:00.000Z';
   const postSlotKey = 'legacy-editorial-score-slot';
   const base = selectPostDraft(card, { createdAt, postSlotKey });
-  const weakText = 'The office has added another dashboard for every meeting. The calendar has a new colour, the printer has a new label, and the kettle has a new reminder. Everyone seems very pleased with the new system.';
+  const weakText = 'The office has added another dashboard for every meeting. The calendar has a new colour, the printer has a new label, and the filing cabinet has a new reminder. Everyone seems very pleased with the new system.';
   const legacy = {
     ...base,
     draftId: 'AI-legacy-below-current-editorial-score',
