@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import isolatedWorker from '../../src/worker/isolated-test-entry.js';
 import { createD1 } from '../helpers/d1.js';
-import { REAL_MOLTBOOK_CHALLENGE_REPLAYS } from '../../src/worker/fixtures/real-moltbook-challenge-replays.js';
 
 test('public isolated health reports token status without exposing the secret', async () => {
   const env = { RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token' };
@@ -36,88 +35,36 @@ test('isolated version probe confirms the secret-bearing Worker receives POST wi
   assert.equal(await authorised.text(), '');
 });
 
-test('isolated verification endpoint replays two captured Moltbook challenges with accounted AI and never publishes', async () => {
-  let aiCalls = 0;
-  const accelerationSolution = {
-    operandA: 23,
-    operandB: 7,
-    operator: '+',
-    confidence: 0.99,
-    aE: 'tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD',
-    bE: 'sEvEn {cMmEeTtEeRrS}/pEr SeCoNd',
-    opE: 'aCcElErAtEs- bY',
-    qE: 'wHaT<s> iS- tHe^ nEw- vElAwCiTy?'
-  };
-  const gainSolution = {
-    operandA: 23,
-    operandB: 5,
-    operator: '+',
-    confidence: 0.99,
-    aE: 'tW/eN tY tHrEe Ce^nTiMeTeRs\\ PeR sE cOnD',
-    bE: 'fI vE Ce^nTiMeTeRs| PeR sE cOnD',
-    opE: 'gAaIiNnSs',
-    qE: 'wHaT< iS> tHe N eW- vElOoCiTy?'
-  };
+test('isolated D1 replay executes a fresh proof for its supplied run id', async () => {
   const env = {
     DB: createD1(),
-    AI: {
-      async run(_model, input) {
-        aiCalls += 1;
-        const prompt = input.messages[0].content;
-        assert.match(prompt, /Solve the final arithmetic question/u);
-        const puzzleMarker = prompt.lastIndexOf('Puzzle:');
-        assert.notEqual(puzzleMarker, -1, 'the solver prompt must include the puzzle payload');
-        const puzzleText = JSON.parse(prompt.slice(puzzleMarker + 'Puzzle:'.length).trim());
-        const fixture = REAL_MOLTBOOK_CHALLENGE_REPLAYS.find(item => item.challengeText === puzzleText);
-        assert.ok(fixture, 'the model must receive one of the captured challenge texts');
-        assert.equal(prompt.includes(fixture.expected.answer), false, 'the expected answer must not be disclosed to the model');
-        const solution = fixture.id === 'live-velocity-20261212-1416'
-          ? accelerationSolution : gainSolution;
-        return { response: JSON.stringify(solution), usage: { neurons: 12 } };
-      }
-    },
     RUSTY_ISOLATED_NO_NETWORK: 'true',
     RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token'
   };
-  const url = 'https://isolated.test/verification-self-test';
+  const runId = 'isolated-unit-run-20261212-1';
+  const url = 'https://isolated.test/d1-replay?run_id=' + runId;
   const headers = { 'x-rusty-isolated-test-token': 'test-only-token' };
-  const unauthorised = await isolatedWorker.fetch(new Request(url), {
-    ...env,
-    RUSTY_ISOLATED_TEST_TOKEN: 'different-token'
-  });
-  assert.equal(unauthorised.status, 404);
-  const methodRejected = await isolatedWorker.fetch(new Request(url, { method: 'POST', headers }), env);
-  assert.equal(methodRejected.status, 405);
+  const invalid = await isolatedWorker.fetch(new Request('https://isolated.test/d1-replay?run_id=bad%2Fid', { headers }), env);
+  assert.equal(invalid.status, 400);
+
   const response = await isolatedWorker.fetch(new Request(url, { headers }), env);
   const result = await response.json();
-
   assert.equal(response.status, 200);
   assert.equal(result.ok, true, JSON.stringify(result));
-  assert.equal(result.mode, 'isolated-real-moltbook-challenge-replay');
-  assert.equal(result.model, '@cf/google/gemma-4-26b-a4b-it');
-  assert.equal(result.challengePassed, true);
-  assert.equal(result.realChallengeReplayPassed, true);
-  assert.equal(result.realChallengeReplayCount, 2);
-  assert.equal(result.challengeSource, 'live-moltbook-verification-learning');
-  assert.deepEqual(result.challengeFixtureIds, REAL_MOLTBOOK_CHALLENGE_REPLAYS.map(item => item.id));
-  assert.deepEqual(result.answers, ['30.00', '28.00']);
-  assert.deepEqual(result.challengeResults.map(item => item.status), ['verified', 'verified']);
-  assert.deepEqual(result.challengeResults.map(item => item.answerMatched), [true, true]);
-  assert.deepEqual(result.challengeResults.map(item => item.operandsMatched), [true, true]);
-  assert.deepEqual(result.challengeResults.map(item => item.operandA), [23, 23]);
-  assert.deepEqual(result.challengeResults.map(item => item.operandB), [7, 5]);
-  assert.deepEqual(result.challengeResults.map(item => item.operator), ['+', '+']);
-  assert.deepEqual(result.challengeResults.map(item => item.finalIndependentParsesAccepted), [true, true]);
-  assert.equal(result.verificationStatus, 'verified');
-  assert.equal(result.verificationCalls, 2);
-  assert.equal(result.aiCalls, 4);
-  assert.equal(result.attemptCount, 4);
-  assert.equal(result.learningRecordSaved, true);
-  assert.equal(result.learningRecordsSaved, 2);
+  assert.equal(result.runId, runId);
+  assert.equal(result.markerId, 'd1-replay-' + runId);
+  assert.equal(result.alreadyRunToday, undefined);
   assert.equal(result.publicWritesEnabled, false);
   assert.equal(result.externalFetchAttempts, 0);
-  assert.equal(aiCalls, 4);
-  assert.equal(result.finalIndependentParsesAccepted, true, 'both independent parses for both real challenges must pass local checks');
+  assert.ok(Object.values(result.checks).every(value => value === true));
+
+  const marker = await env.DB.prepare(
+    "SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_d1_replay' AND record_id=?"
+  ).bind(result.markerId).first();
+  const payload = JSON.parse(marker.payload_json);
+  assert.equal(payload.runId, runId);
+  assert.equal(payload.status, 'completed');
+  assert.equal(payload.checks.testJobCleanedUp, true);
 });
 
 test('isolated network proof endpoint exercises profile, notification and research readers without reaching fetch', async () => {
