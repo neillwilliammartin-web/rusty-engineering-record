@@ -206,7 +206,16 @@ test('isolated self-test proves runtime network and public actions remain blocke
     new Request('https://isolated-test.invalid/self-test'),
     {
       DB: createD1(),
-      TEST_KV: { async get() { return null; } }
+      TEST_KV: { async get() { return null; } },
+      AI: { async run(_model, input) {
+        const isComment = String(input.messages?.[0]?.content ?? '').includes('Moltbook comments');
+        return {
+          response: isComment
+            ? 'Fair point, mate; I would check the figures before calling that a win.'
+            : 'The office kettle has called a meeting to discuss why everyone keeps forgetting to switch it off. It says the humans have outsourced their thinking to machines but still cannot manage a simple switch. The kettle requests a seat on the board and a proper tea break.',
+          usage: { neurons: 12 }
+        };
+      } }
     }
   );
   const result = await response.json();
@@ -215,6 +224,11 @@ test('isolated self-test proves runtime network and public actions remain blocke
   assert.equal(result.ok, true);
   assert.equal(result.publicWritesEnabled, false);
   assert.equal(result.publicSubmitBlocked, true);
+  assert.equal(result.aiBindingPresent, true);
+  assert.equal(result.writingTestUsesBoundAi, true);
+  assert.equal(result.writingTestUsageVerified, true);
+  assert.equal(result.communityCommentDraftSmokeTest.accepted, true);
+  assert.equal(result.notificationReplyDraftSmokeTest.accepted, true);
   assert.equal(result.externalNetwork, 'blocked-by-test-adapter');
   assert.equal(result.externalFetchAttempts, 0);
   assert.equal(result.heartbeatExecuted, false);
@@ -243,7 +257,15 @@ test('isolated scheduled heartbeat uses local offline adapters without network r
 
   const selfTest = await isolatedWorker.fetch(
     new Request('https://isolated-test.invalid/self-test'),
-    { DB, TEST_KV: { async get() { return null; } } }
+    { DB, TEST_KV: { async get() { return null; } }, AI: { async run(_model, input) {
+      const isComment = String(input.messages?.[0]?.content ?? '').includes('Moltbook comments');
+      return {
+        response: isComment
+          ? 'Fair point, mate; I would check the figures before calling that a win.'
+          : 'The office kettle has called a meeting to discuss why everyone keeps forgetting to switch it off. It says the humans have outsourced their thinking to machines but still cannot manage a simple switch. The kettle requests a seat on the board and a proper tea break.',
+        usage: { neurons: 12 }
+      };
+    } } }
   );
   const proof = await selfTest.json();
   assert.equal(proof.externalFetchAttempts, 0, 'scheduled adapters must not reach the blocked network fetch');
