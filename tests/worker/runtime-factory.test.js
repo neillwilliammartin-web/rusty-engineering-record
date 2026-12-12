@@ -155,6 +155,9 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
     assert.match(prompt, /comedy-technique/u);
     assert.match(prompt, /cockneyVocabulary/u);
   }
+  const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
+  assert.match(postPrompt, /Keep public posts between 80 and 500 characters/u);
+  assert.match(postPrompt, /180–350 characters/u);
   const usage = await runtime.repository.getAiUsageReport('2026-12-08T02:00:00.000Z');
   assert.equal(usage.calls, 2);
   assert.equal(usage.measured, 37);
