@@ -127,6 +127,92 @@ function nextOfficialCronWake(nowMs) {
   return next.toISOString();
 }
 
+const PUBLIC_READBACK_RECOVERY_INTERVAL_MS = 30 * 60_000;
+const MAX_PUBLIC_READBACK_RECOVERY_CHECKS = 6;
+
+async function reconcileUncertainPublicAction(input, ports, job, intent, previousOutcome, now, nowMs) {
+  if (!previousOutcome || previousOutcome.resolution?.state !== 'uncertain' ||
+      !['accepted', 'timeout'].includes(previousOutcome.transportOutcome)) return null;
+
+  const running = transitionJob(job, 'running', { reason: 'public-readback-only-recovery' });
+  await replaceAndSave(input, ports, job, running);
+
+  let readback = null;
+  try {
+    readback = await ports.platform.readPublic(intent.id, intent, previousOutcome.submissionEvidence ?? null);
+  } catch { readback = null; }
+
+  const verified = readback?.visible === true &&
+    (readback?.verified === true || readback?.verificationStatus === 'verified' ||
+      readback?.verificationStatus === 'not-required');
+  const publicReadback = verified ? 'visible'
+    : (readback?.available === false || readback?.visible === true ? 'unavailable' : 'not-visible');
+  const resolution = resolvePublicAction(intent, previousOutcome.transportOutcome, publicReadback);
+  const remoteId = typeof readback?.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId)
+    ? readback.remoteId : previousOutcome.submissionEvidence?.remoteId ?? null;
+  const publicReadbackEvidence = {
+    available: readback?.available === true,
+    visible: readback?.visible === true,
+    remoteId,
+    verificationStatus: typeof readback?.verificationStatus === 'string'
+      ? readback.verificationStatus : 'unknown',
+    evidence: typeof readback?.evidence === 'string'
+      ? readback.evidence.slice(0, 240) : 'readback-evidence-not-provided',
+    readbackAt: now
+  };
+
+  let outcomeSaved = false;
+  try {
+    outcomeSaved = await ports.storage.recordOutcome({
+      actionId: intent.id,
+      idempotencyKey: intent.idempotencyKey,
+      transportOutcome: previousOutcome.transportOutcome,
+      publicReadback,
+      publicReadbackEvidence,
+      publicMetrics: readback?.metrics ?? previousOutcome.publicMetrics ?? {},
+      submissionEvidence: previousOutcome.submissionEvidence ?? null,
+      resolution
+    }) === true;
+  } catch { outcomeSaved = false; }
+
+  const attemptCount = Math.max(0, Number(job.payload?.publicReadbackAttemptCount ?? 0)) + 1;
+  const hasMoreChecks = attemptCount < MAX_PUBLIC_READBACK_RECOVERY_CHECKS;
+  const nextAttemptAt = hasMoreChecks
+    ? new Date(nowMs + PUBLIC_READBACK_RECOVERY_INTERVAL_MS).toISOString()
+    : null;
+
+  let updated;
+  if (outcomeSaved && resolution.state === 'visible') {
+    updated = transitionJob(running, 'completed', { reason: 'public-readback-confirmed-during-recovery' });
+  } else {
+    const reason = hasMoreChecks
+      ? (outcomeSaved && publicReadback === 'not-visible'
+          ? 'public-readback-not-confirmed' : 'public-readback-unavailable')
+      : 'public-readback-recovery-exhausted';
+    updated = recreateJob(running, {
+      state: 'held',
+      reason,
+      nextAttemptAt,
+      payload: { ...(running.payload ?? {}), publicReadbackAttemptCount: attemptCount }
+    });
+  }
+  await replaceAndSave(input, ports, running, updated);
+
+  return {
+    status: 'processed',
+    job: updated,
+    resolution: outcomeSaved ? resolution : {
+      state: 'uncertain', retryable: false, reason: 'public-readback-outcome-save-not-confirmed'
+    },
+    transportOutcome: previousOutcome.transportOutcome,
+    publicReadback,
+    publicWrites: 0,
+    ordinaryCommentsSent: 0,
+    readbackOnlyRecovery: true,
+    ...(nextAttemptAt ? { nextAttemptAt } : {})
+  };
+}
+
 function replaceAndSave(input, ports, oldJob, newJob) {
   const index = input.jobs.findIndex((item) => item.id === oldJob.id);
   if (index < 0) throw new Error('job missing from heartbeat queue');
@@ -967,6 +1053,17 @@ export async function runHeartbeat(input, ports) {
     payload: job.payload ?? {},
     createdAt: now
   });
+
+  let previousOutcome = null;
+  try {
+    if (typeof ports.storage.getPublicOutcome === 'function') {
+      previousOutcome = await ports.storage.getPublicOutcome(intent.id);
+    }
+  } catch { previousOutcome = null; }
+  const recoveredAction = await reconcileUncertainPublicAction(
+    input, ports, job, intent, previousOutcome, now, nowMs
+  );
+  if (recoveredAction) return finish(input, ports, now, recoveredAction.status, recoveredAction);
 
   let saved = false;
   try { saved = await ports.storage.saveIntent(intent) === true; } catch { saved = false; }
