@@ -322,7 +322,7 @@ jobs:
           jq -e '
             .ok == true and
             .mode == "isolated-real-workers-ai-verification" and
-            .model == "@cf/google/gemma-4-26b-a4b-it" and
+            .model == "@cf/zai-org/glm-4.7-flash" and
             .challengePassed == true and
             .verificationStatus == "verified" and
             .answer == "75.00" and
