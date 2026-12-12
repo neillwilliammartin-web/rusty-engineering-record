@@ -1010,6 +1010,19 @@ test('recovers clear obfuscated Moltbook force and speed challenge patterns from
   }
 });
 
+test('live OCR-obfuscated speed-up challenge is solved from one grounded speed unit', async () => {
+ const challenge='A] LoBbSsTtEeR sW^iMmS\\\\ aT/ tWwEeNnTtY tHhRrEe] cEeNnTtIiMmEeTtEeRrS- pEeR| sEeCcOoNnDd~ aNd- sPpEeEeDdSs/ uP\\\\ bY{ fOoOuR, uMm- wHhAaT] iSs^ tHhEe- nEeW< vEeLlOoCcIiTtY?';
+ const solution={operandA:23,operandB:4,operator:null,confidence:0.99,
+   aE:'tWwEeNnTtY tHhRrEe] cEeNnTtIiMmEeTtEeRrS- pEeR| sEeCcOoNnDd',
+   bE:'fOoOuR, uMm',opE:'sPpEeEeDdSs/ uP\\\\ bY',qE:'wHhAaT] iSs^ tHhEe- nEeW< vEeLlOoCcIiTtY?'};
+ let submitted=null;
+ const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:59:00Z'),
+   solveChallenge:async()=>solution,fetchImpl:async(_url,init)=>{submitted=JSON.parse(init.body);return response({success:true});}});
+ const out=await h({success:true,data:{verification:{...c,challenge_text:challenge}}});
+ assert.equal(out.status,'verified');
+ assert.equal(submitted.answer,'27.00');
+});
+
 test('Rusty gets one bounded correction pass using its own failed local-check lesson', async () => {
   const solverPasses = [];
   let saved = null;
