@@ -1242,7 +1242,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
       'Missing or conflicting cues mean confidence below 0.95; never guess or mix dimensions.',
       'Adding or subtracting force vectors needs stated same/opposite direction; scaling one force magnitude by a dimensionless number does not. Scalar gains add; losses subtract.',
       'Treat only complete, clearly stated operation phrases or symbols as cues; ignore unrelated names, OCR fragments and partial-word coincidences. Conflicts mean hold.',
-      'operandA, operandB and confidence must be scalar JSON numbers, never strings or nested objects. Return JSON only with non-empty verbatim aE,bE,opE,qE evidence.',
+      'operandA and operandB are JSON numbers, never quoted strings or nested objects; confidence is a scalar JSON number, never a string or nested object. Return JSON only with non-empty verbatim aE,bE,opE,qE evidence.',
       correction,
       lessons,
       'Puzzle:', JSON.stringify(puzzle)
