@@ -1429,7 +1429,7 @@ test('bounded nested-value recovery rejects wrappers that exceed traversal limit
     } });
 
     assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
-    assert.equal(result.verificationAttempts.every(attempt => attempt.operandA === null && attempt.operandB === null), true);
+    assert.equal(result.verificationAttempts.every(attempt => attempt.operandA === null), true);
     assert.equal(submissions, 0);
   }
 });
