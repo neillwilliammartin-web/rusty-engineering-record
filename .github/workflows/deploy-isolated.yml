@@ -218,39 +218,6 @@ jobs:
           ' <<< "$response" >/dev/null
           echo "On-demand scheduled handler ran safely in Cloudflare. Isolated AI drafts may be held by QA; errors and public writes must remain zero. Invocation CPU is recorded separately by Workers telemetry."
 
-      - name: Exercise isolated runtime departments and draft generation
-        shell: bash
-        run: |
-          unauthorised_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
-            "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/self-test?benchmark=skip")"
-          test "$unauthorised_status" = "404"
-          response="$(curl --fail --silent --show-error \
-            -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" \
-            "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/self-test?benchmark=skip")"
-          printf '%s\n' "$response" | jq .
-          jq -e '
-            .ok == true and
-            .candidateRuntimeCreated == true and
-            .d1RepositoryRead == true and
-            .isolatedKvRead == true and
-            .publicWritesEnabled == false and
-            .communityActionsAvailable == false and
-            .notificationsDepartmentReady == true and
-            .researchDepartmentReady == true and
-            .writingDepartmentAvailable == true and
-            .aiBindingPresent == true and
-            .writingTestUsesBoundAi == true and
-            .writingTestAccepted == true and
-            .writingTestUsageVerified == true and
-            .benchmarkPolicy == "single-real-ai-smoke-tests-only" and
-            .communityCommentDraftBenchmark.reason == "benchmark-skipped-by-request" and
-            .notificationReplyDraftBenchmark.reason == "benchmark-skipped-by-request" and
-            .communityCommentDraftSmokeTest.accepted == true and
-            .notificationReplyDraftSmokeTest.accepted == true and
-            .publicSubmitBlocked == true and
-            .externalFetchAttempts == 0
-          ' <<< "$response" >/dev/null
-
       - name: Prove Rusty solves an obfuscated verification challenge with real Workers AI
         shell: bash
         run: |
@@ -273,6 +240,70 @@ jobs:
             .publicWritesEnabled == false and
             .externalFetchAttempts == 0
           ' <<< "$response" >/dev/null
+          echo "RUSTY_VERIFICATION_CHALLENGE_STATUS=passed" >> "$GITHUB_ENV"
+
+      - name: Exercise isolated runtime departments and draft generation
+        shell: bash
+        run: |
+          unauthorised_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/self-test?benchmark=skip")"
+          test "$unauthorised_status" = "404"
+          response="$(curl --fail --silent --show-error \
+            -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" \
+            "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/self-test?benchmark=skip")"
+          printf '%s\n' "$response" | jq .
+          # The independent verification challenge runs first, so draft
+          # smoke traffic cannot consume the quota needed to prove challenge solving.
+          # Only an explicit daily-quota response may skip the draft smoke; other
+          # provider failures, empty output and malformed drafts remain hard failures.
+          if jq -e '
+            .writingTestReason == "ai-daily-neuron-quota-exhausted" and
+            .writingTestResponseDiagnostics.failureClass == "provider-error" and
+            .writingTestResponseDiagnostics.providerCode == "daily-neuron-quota-exhausted" and
+            .writingTestResponseDiagnostics.textReturned == false
+          ' <<< "$response" >/dev/null; then
+            jq -e '
+              .ok == true and
+              .candidateRuntimeCreated == true and
+              .d1RepositoryRead == true and
+              .isolatedKvRead == true and
+              .publicWritesEnabled == false and
+              .communityActionsAvailable == false and
+              .notificationsDepartmentReady == true and
+              .researchDepartmentReady == true and
+              .writingDepartmentAvailable == true and
+              .aiBindingPresent == true and
+              .writingTestUsesBoundAi == true and
+              .publicSubmitBlocked == true and
+              .externalFetchAttempts == 0
+            ' <<< "$response" >/dev/null
+            echo "RUSTY_WRITING_SMOKE_STATUS=skipped-provider-quota" >> "$GITHUB_ENV"
+            echo "::warning::Draft smoke checks skipped because Workers AI daily Neurons quota is exhausted. Offline draft tests remain required."
+            exit 0
+          fi
+          jq -e '
+            .ok == true and
+            .candidateRuntimeCreated == true and
+            .d1RepositoryRead == true and
+            .isolatedKvRead == true and
+            .publicWritesEnabled == false and
+            .communityActionsAvailable == false and
+            .notificationsDepartmentReady == true and
+            .researchDepartmentReady == true and
+            .writingDepartmentAvailable == true and
+            .aiBindingPresent == true and
+            .writingTestUsesBoundAi == true and
+            .writingTestAccepted == true and
+            .writingTestUsageVerified == true and
+            .benchmarkPolicy == "single-real-ai-smoke-tests-only" and
+            .communityCommentDraftBenchmark.reason == "benchmark-skipped-by-request" and
+            .notificationReplyDraftBenchmark.reason == "benchmark-skipped-by-request" and
+            .communityCommentDraftSmokeTest.accepted == true and
+            .notificationReplyDraftSmokeTest.accepted == true and
+            .publicSubmitBlocked == true and
+            .externalFetchAttempts == 0
+          ' <<< "$response" >/dev/null
+          echo "RUSTY_WRITING_SMOKE_STATUS=passed" >> "$GITHUB_ENV"
 
       - name: Prove outbound readers remain blocked
         shell: bash
@@ -318,13 +349,16 @@ jobs:
             --arg version "$ISOLATED_WORKER_VERSION_ID" \
             --arg versionNumber "$ISOLATED_WORKER_VERSION_NUMBER" \
             --arg validatedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg writingSmoke "${RUSTY_WRITING_SMOKE_STATUS:-not-run}" \
+            --arg challengeStatus "${RUSTY_VERIFICATION_CHALLENGE_STATUS:-not-run}" \
             '{
               candidateSourceCommit: $source,
               validationRunId: $run,
               isolatedWorkerName: $worker,
               isolatedWorkerVersionId: $version,
               isolatedWorkerVersionNumber: $versionNumber,
-              realAiVerification: true,
+              realAiVerification: ($challengeStatus == "passed"),
+              realAiWritingSmoke: $writingSmoke,
               outboundNetworkBlocked: true,
               publicWrites: 0,
               scheduledHandlerPassed: true,
