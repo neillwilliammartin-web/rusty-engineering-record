@@ -1,6 +1,6 @@
 # Current operator checkpoint — 12 December 2026, 23:39 UTC
 
-This is the newest verified handover and supersedes the older 22:56 checkpoint below. No production state has been changed during this audit.
+This is the newest verified handover and supersedes the older 22:56 checkpoint below. This audit made no production writes. Read-back shows separate system-side changes during the session: the retired full-suite runner was redeployed at 23:36 without its rollback-lab service binding, all 25 post slots were skipped by 23:37, and the operation-mode pause note was updated at 23:42.
 
 ## Live production — v122, paused
 
