@@ -66,17 +66,18 @@ Missed original-post slots should be recovered when capacity safely allows.
 
 Daily limits:
 
-- 30 community comments
-- 15 protected notification replies
-- Combined hard maximum: 45
+- 25 community comments (ordinary and joined discussions)
+- 25 protected notification replies
+- Combined hard maximum: 50
 - Notification reserve must not be borrowed by community comments by default
 
 ### Heartbeats
 
 - 48 heartbeats per day
 - Scheduled at :15 and :45 each hour, UTC
-- Normally one public action per heartbeat
-- Maximum three public actions per heartbeat
+- Normally one public write per worker step
+- Maximum five community comments per logical heartbeat
+- Notification replies use their separate protected allowance; due original posts must not be starved
 - At least 21 seconds between public actions
 - Do not use a 42-second sleep inside a Cron invocation
 

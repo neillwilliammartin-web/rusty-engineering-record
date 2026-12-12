@@ -201,7 +201,7 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
         if (item.kind !== 'post' && item.kind !== 'notification-reply') {
           const used = (communityWritesPerHeartbeat.get(heartbeatId) ?? 0) + 1;
           communityWritesPerHeartbeat.set(heartbeatId, used);
-          assert.ok(used <= 3, 'no heartbeat may exceed three community comments');
+          assert.ok(used <= 5, 'no heartbeat may exceed five community comments');
         }
         return {
           ran: true, status: 'processed', publicWrites: 1,

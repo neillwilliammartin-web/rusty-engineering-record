@@ -335,16 +335,16 @@ test('parks a sixth post until the next UTC day without stopping other work', as
   assert.equal(jobs[0].state, 'held');
 });
 
-test('one heartbeat sends at most three ordinary comments', async () => {
+test('one heartbeat allows up to five ordinary comments', async () => {
   const now = '2026-12-07T12:00:00.000Z';
-  const ids = ['c1', 'c2', 'c3', 'c4'];
+  const ids = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'];
   const h = createHarness({ now, visibleIds: ids });
   const jobs = ids.map((id) => job(id, 'ordinary-comment', 2, now));
   const result = await engine.runHeartbeat({
     runId: 'run-7', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
   }, h.ports);
-  assert.equal(result.ordinaryCommentsSent <= 3, true);
-  assert.equal(h.platform.writes.length <= 3, true);
+  assert.equal(result.ordinaryCommentsSent <= 5, true);
+  assert.equal(h.platform.writes.length <= 5, true);
 });
 
 test('checks the public profile on every acquired heartbeat, even with an empty queue', async () => {
@@ -626,10 +626,10 @@ test('original posts wait thirty minutes after a previous post attempt', async (
   assert.equal(h.platform.writes.length, 0);
 });
 
-test('the three-community-comment heartbeat cap does not stop research or discovery', async () => {
+test('the five-community-comment heartbeat cap does not stop research or discovery', async () => {
   const now = '2026-12-07T11:00:00.000Z';
   const h = createHarness({ now });
-  h.heartbeatState.commentActionsByHeartbeat = { heartbeatId: 'logical-hb-1', count: 3 };
+  h.heartbeatState.commentActionsByHeartbeat = { heartbeatId: 'logical-hb-1', count: 5 };
   let researchCalls = 0;
   let notificationReads = 0;
   h.ports.notifications = {
@@ -653,10 +653,10 @@ test('the three-community-comment heartbeat cap does not stop research or discov
   assert.equal(notificationReads, 1);
   assert.equal(researchCalls, 1);
   assert.equal(h.events.includes('submit'), false);
-  assert.equal(h.heartbeatState.commentActionsByHeartbeat.count, 3);
+  assert.equal(h.heartbeatState.commentActionsByHeartbeat.count, 5);
 });
 
-test('a notification reply can still run after the three community-comment slots are used', async () => {
+test('a notification reply can still run after the five community-comment slots are used', async () => {
   const now = '2026-12-07T11:15:00.000Z';
   const h = createHarness({ now, visibleIds: ['notification-at-cap'] });
   h.heartbeatState.commentActionsByHeartbeat = { heartbeatId: 'logical-hb-1', count: 3 };
