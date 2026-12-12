@@ -1003,7 +1003,22 @@ function deriveGroundedEvidence(value, challengeText) {
   const candidateB = existing.bE
     ? { evidence: existing.bE, units: unitSignature(existing.bE) || unitSignatureAfterEvidence(challengeText, existing.bE) }
     : deriveGroundedOperandEvidence(finiteOperand(item.operandB), challengeText);
-  if (!candidateA || !candidateB || !candidateA.units || candidateA.units !== candidateB.units) return item;
+  const sourceUnits = unitSignature(challengeText);
+  const forceQuestion = normalizeEvidence(questionEvidence + ' ' + source);
+  const forceChangeEvidence = (existing.opE ?? '') + ' ' + challengeText;
+  const forceDimension = physicalDimension(challengeText) === 'force';
+  const explicitForceIncrease = forceDimension && groundedOperator === '+' &&
+    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|adds?\d+more|adds?\w+more|ads?\w+more)/u, forceChangeEvidence) &&
+    /(?:newforce|newtotal|totalforce|now|after)/u.test(forceQuestion);
+  const explicitForceReduction = forceDimension && groundedOperator === '-' &&
+    operationCueMatches(/(?:lose|loses|lost|losing|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, forceChangeEvidence) &&
+    /(?:remaining|left|reduced|decreased|newforce|newtotal)/u.test(forceQuestion);
+  const inheritedForceUnit = Boolean(sourceUnits && (explicitForceIncrease || explicitForceReduction) &&
+    ((!candidateA?.units && candidateB?.units === sourceUnits) ||
+      (!candidateB?.units && candidateA?.units === sourceUnits)));
+  if (!candidateA || !candidateB ||
+      (!candidateA.units || !candidateB.units) && !inheritedForceUnit ||
+      candidateA.units && candidateB.units && candidateA.units !== candidateB.units) return item;
   const operation = existingOperationGrounded ? existing.opE :
     (!existing.opE || operationAlias)
       ? findOperationCue(OPERATOR_INFERENCE_CUES[groundedOperator], challengeText)
