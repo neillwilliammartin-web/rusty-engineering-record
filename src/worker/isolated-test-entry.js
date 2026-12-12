@@ -416,7 +416,8 @@ export default {
     try {
       if (!env.DB || typeof env.DB.prepare !== 'function') throw new Error('Isolated D1 binding missing');
       if (!env.TEST_KV || typeof env.TEST_KV.get !== 'function') throw new Error('Isolated KV binding missing');
-      const runtime = testRuntime(env, { useBoundAi: Boolean(env.AI) });
+      if (!env.AI || typeof env.AI.run !== 'function') throw new Error('Isolated self-test requires the real Workers AI binding.');
+      const runtime = testRuntime(env, { useBoundAi: true });
       const mode = await runtime.repository.getOperationModeState();
       const kvProbe = await env.TEST_KV.get('isolated-test-probe');
       const writingResult = await runtime.ports.writing.draftPost({
@@ -472,6 +473,31 @@ export default {
           failures: results.filter(result => !result.accepted).map(result => ({ reason: result.reason, responseDiagnostics: result.responseDiagnostics, repairAttempts: result.repairAttempts, neurons: result.neurons }))
         };
       };
+      const runSmokeTest = async (prompts, draft) => {
+        const [subject, context] = prompts[0];
+        try {
+          const result = await draft({ subject, context });
+          const accepted = result?.accepted === true && result?.usageVerified === true;
+          return {
+            status: 'completed',
+            ran: true,
+            attempts: 1,
+            accepted,
+            reason: accepted ? null : String(result?.reason ?? 'draft-not-accepted').slice(0, 80),
+            responseDiagnostics: result?.responseDiagnostics ?? null,
+            repairAttempts: Number(result?.repairAttempts ?? 0),
+            neurons: Number.isFinite(Number(result?.neurons)) ? Number(result.neurons) : null
+          };
+        } catch (error) {
+          return {
+            status: 'failed',
+            ran: true,
+            attempts: 1,
+            accepted: false,
+            reason: String(error?.code ?? error?.name ?? 'draft-error').slice(0, 80)
+          };
+        }
+      };
       // Real Workers AI benchmarks consume the same durable daily Neuron
       // buckets as Rusty's live writing lanes. This isolated D1 persists across
       // deployments, so rerunning ten drafts on every push would eventually
@@ -510,6 +536,21 @@ export default {
       const notificationReplyDraftBenchmark = benchmarkCanRun(notificationBudget)
         ? { ...(await runBenchmark(replyPrompts, input => runtime.ports.writing.draftNotificationReply(input))), status: 'completed', ran: true }
         : skippedBenchmark(notificationBudget, 'notification-replies');
+      // If the full 10+10 benchmark is safely skipped for budget reasons,
+      // still prove one real provider-backed draft in each lane. Reservations
+      // remain atomic and the lane budget prevents any overspend.
+      const communityCommentDraftSmokeTest = communityCommentDraftBenchmark.status === 'skipped'
+        ? await runSmokeTest(commentPrompts, input => runtime.ports.writing.draftComment(input))
+        : { status: 'covered-by-benchmark', ran: false, attempts: 0, accepted: communityCommentDraftBenchmark.meetsTarget === true };
+      const notificationReplyDraftSmokeTest = notificationReplyDraftBenchmark.status === 'skipped'
+        ? await runSmokeTest(replyPrompts, input => runtime.ports.writing.draftNotificationReply(input))
+        : { status: 'covered-by-benchmark', ran: false, attempts: 0, accepted: notificationReplyDraftBenchmark.meetsTarget === true };
+      const communityDraftingVerified = communityCommentDraftBenchmark.status === 'completed'
+        ? communityCommentDraftBenchmark.meetsTarget === true
+        : communityCommentDraftSmokeTest.accepted === true;
+      const notificationDraftingVerified = notificationReplyDraftBenchmark.status === 'completed'
+        ? notificationReplyDraftBenchmark.meetsTarget === true
+        : notificationReplyDraftSmokeTest.accepted === true;
       let publicSubmitBlocked = false;
       try { await runtime.ports.platform.submit({}); }
       catch (error) { publicSubmitBlocked = String(error?.message ?? error).includes('public actions are disabled'); }
@@ -517,8 +558,9 @@ export default {
         ok: publicSubmitBlocked && blockedFetchCalls === 0 &&
           (runtime.ports?.communityActions ?? null) === null &&
           writingResult?.accepted === true &&
-          (communityCommentDraftBenchmark.status === 'skipped' || communityCommentDraftBenchmark.meetsTarget === true) &&
-          (notificationReplyDraftBenchmark.status === 'skipped' || notificationReplyDraftBenchmark.meetsTarget === true),
+          writingResult?.usageVerified === true &&
+          communityDraftingVerified &&
+          notificationDraftingVerified,
         candidateRuntimeCreated: true,
         d1RepositoryRead: true,
         operationMode: mode?.mode ?? 'unknown',
@@ -529,6 +571,8 @@ export default {
         notificationsDepartmentReady: Boolean(runtime.ports?.notifications),
         researchDepartmentReady: Boolean(runtime.ports?.research),
         writingDepartmentAvailable: Boolean(runtime.ports?.writing),
+        aiBindingPresent: Boolean(env.AI && typeof env.AI.run === 'function'),
+        writingTestUsesBoundAi: true,
         writingTestAccepted: writingResult?.accepted === true,
         writingTestUsageVerified: writingResult?.usageVerified === true,
         writingTestText: writingResult?.text ?? null,
@@ -538,6 +582,8 @@ export default {
         writingTestNeurons: writingResult?.neurons ?? null,
         communityCommentDraftBenchmark,
         notificationReplyDraftBenchmark,
+        communityCommentDraftSmokeTest,
+        notificationReplyDraftSmokeTest,
         publicSubmitBlocked,
         externalNetwork: 'blocked-by-test-adapter',
         externalFetchAttempts: blockedFetchCalls,
