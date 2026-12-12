@@ -255,3 +255,25 @@ test('the scheduled handler stops after a held action with no public write', asy
   assert.equal(result.stepBatch.stepCount, 1);
   assert.equal(result.stepBatch.publicWrites, 0);
 });
+
+test('the scheduled handler logs a safe failure category before propagating a fatal step error', async () => {
+  const events = [];
+  const failure = Object.assign(new Error('too many SQL variables'), {
+    name: 'SqliteError',
+    code: 'SQLITE_ERROR'
+  });
+  const handler = createScheduledHandler({
+    createRuntime: async () => ({
+      async runScheduledStep() { throw failure; }
+    }),
+    logger: { info(event) { events.push(event); } }
+  });
+
+  await assert.rejects(handler(tick(), {}), error => error === failure);
+  assert.equal(events.length, 1);
+  assert.equal(events[0].event, 'rusty-worker-step-error');
+  assert.equal(events[0].action, 'paused-after-error');
+  assert.equal(events[0].reason, 'SQLITE_ERROR');
+  assert.equal(events[0].errorName, 'SqliteError');
+  assert.equal(Object.hasOwn(events[0], 'errorMessage'), false);
+});
