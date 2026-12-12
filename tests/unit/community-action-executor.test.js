@@ -77,7 +77,7 @@ test('heartbeat executes a self-checked discussion job with intent-before-send, 
   assert.equal(h.heartbeatState.lastPublicWriteAt, now);
 });
 
-test('visible but unverified comments are held as verification-pending, not mislabelled unavailable or resent', async () => {
+test('publicly visible comments complete for the owner while retaining pending platform verification', async () => {
   const h = createHarness({ now });
   const { ports, calls, repository } = communityPorts(h, {
     submit: async () => ({
@@ -105,14 +105,15 @@ test('visible but unverified comments are held as verification-pending, not misl
     heartbeatState: h.heartbeatState
   }, ports);
 
-  assert.equal(result.job.state, 'held');
-  assert.equal(result.job.reason, 'public-comment-visible-verification-pending');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.job.reason, 'public-readback-confirmed-verification-pending');
   assert.equal(result.publicReadback, 'visible-unverified');
-  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.resolution.state, 'visible');
   assert.equal(result.resolution.retryable, false);
-  assert.equal(calls.submits.length, 1, 'the original comment is never submitted again');
+  assert.equal(calls.submits.length, 1, 'the visible comment is never submitted again');
   const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
-  assert.equal(snapshot.buckets.ordinary_comment.uncertain, 1, 'uncertain visible work keeps its reservation charged');
+  assert.equal(snapshot.buckets.ordinary_comment.used, 1, 'the owner-visible action consumes its original reservation');
+  assert.equal(snapshot.buckets.ordinary_comment.uncertain, 0);
   assert.equal(snapshot.buckets.ordinary_comment.remaining, 24);
 });
 
@@ -251,6 +252,55 @@ test('an accepted uncertain transport is never resent after an authoritative not
   assert.deepEqual(outcome.submissionEvidence, { accepted: true });
   const budget = await repository.getCommunityActionBudgetSnapshot(now);
   assert.equal(budget.buckets.ordinary_comment.uncertain, 1);
+  assert.equal(budget.buckets.ordinary_comment.remaining, 24);
+});
+
+test('reused uncertain action completes when exact public readback finds it visible but verification-pending', async () => {
+  const h = createHarness({ now });
+  const { ports, repository, calls } = communityPorts(h, {
+    readback: async () => ({
+      available: true, authoritative: true, visible: true, verified: false,
+      verificationStatus: 'pending', remoteId: 'comment-visible-pending'
+    })
+  });
+  const base = makeJob('thread-participation', 'accepted-visible-pending');
+  const reservationKey = `${base.idempotencyKey}:community:${now.slice(0, 10)}:first-attempt`;
+  const job = createJob({
+    ...base,
+    payload: { ...base.payload, communityReservationKey: reservationKey }
+  });
+  await repository.reserveCommunityAction({
+    idempotencyKey: reservationKey, actionType: job.kind, now
+  });
+  await repository.markCommunityActionUncertain(reservationKey, now);
+  ports.storage.outcomes.push({
+    actionId: job.id,
+    idempotencyKey: job.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'unavailable',
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' },
+    submissionEvidence: { accepted: true }
+  });
+  ports.storage.getPublicOutcome = async actionId =>
+    [...ports.storage.outcomes].reverse().find(outcome => outcome.actionId === actionId) ?? null;
+
+  const result = await runHeartbeat({
+    runId: 'accepted-visible-pending-recovery',
+    leaseMs: 60_000,
+    jobs: [job],
+    heartbeatState: h.heartbeatState
+  }, ports);
+
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.job.reason, 'public-readback-confirmed-verification-pending');
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(calls.readbacks.length, 1);
+  assert.equal(calls.submits.length, 0, 'a visible item is never submitted again');
+  assert.equal(ports.storage.outcomes.at(-1).publicReadback, 'visible-unverified');
+  const budget = await repository.getCommunityActionBudgetSnapshot(now);
+  assert.equal(budget.buckets.ordinary_comment.used, 1);
+  assert.equal(budget.buckets.ordinary_comment.uncertain, 0);
   assert.equal(budget.buckets.ordinary_comment.remaining, 24);
 });
 
