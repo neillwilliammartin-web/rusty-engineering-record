@@ -1062,55 +1062,7 @@ function operatorSymbolBetweenEvidence(challengeText, operandAEvidence, operandB
   return false;
 }
 
-function safeSolverValueShape(value) {
-  if (value === null) return { type: 'null' };
-  if (typeof value !== 'object') return { type: typeof value };
-  let tag = 'unavailable';
-  let constructorName = null;
-  let ownPropertyNames = [];
-  let ownPropertyTypes = {};
-  let symbolNames = [];
-  let boxedNumberRecognized = false;
-  try { tag = Object.prototype.toString.call(value); } catch {}
-  try {
-    ownPropertyNames = Object.getOwnPropertyNames(value).slice(0, 8);
-    ownPropertyTypes = Object.fromEntries(ownPropertyNames.map(key => {
-      const descriptor = Object.getOwnPropertyDescriptor(value, key);
-      const type = !descriptor ? 'unavailable'
-        : !Object.hasOwn(descriptor, 'value') ? 'accessor'
-          : descriptor.value === null ? 'null'
-            : Array.isArray(descriptor.value) ? 'array' : typeof descriptor.value;
-      return [key, type];
-    }));
-  } catch {}
-  try {
-    symbolNames = Object.getOwnPropertySymbols(value).slice(0, 8)
-      .map(symbol => safeText(symbol.description ?? 'symbol', 48));
-  } catch {}
-  try {
-    const prototype = Object.getPrototypeOf(value);
-    const descriptor = prototype && Object.getOwnPropertyDescriptor(prototype, 'constructor');
-    if (typeof descriptor?.value === 'function') constructorName = safeText(descriptor.value.name, 64);
-  } catch {}
-  try {
-    const boxed = Number.prototype.valueOf.call(value);
-    boxedNumberRecognized = Number.isFinite(boxed);
-  } catch {}
-  return { type: 'object', tag, constructorName, ownPropertyNames, ownPropertyTypes, symbolNames, boxedNumberRecognized };
-}
-
-function safeSolverResponseShape(value) {
-  const item = obj(value);
-  if (!item) return safeSolverValueShape(value);
-  return {
-    topLevelKeys: Object.keys(item).filter(key => !key.startsWith('_')).slice(0, 16),
-    operandA: safeSolverValueShape(item.operandA),
-    operandB: safeSolverValueShape(item.operandB),
-    confidence: safeSolverValueShape(item.confidence)
-  };
-}
-
-function summarizeSolverOutput(value, pass, challengeText, rawShape = null) {
+function summarizeSolverOutput(value, pass, challengeText) {
   const item = obj(value);
   const localCheckFailures = [];
   const localCheck = checkedSolution(value, challengeText, localCheckFailures);
@@ -1122,7 +1074,6 @@ function summarizeSolverOutput(value, pass, challengeText, rawShape = null) {
     confidence: Number.isFinite(item?.confidence) ? item.confidence : null,
     solverDiagnostics: item ? {
       responseKeys: Object.keys(item).filter(key => !key.startsWith('_')).slice(0, 16),
-      rawSolverShape: rawShape,
       operandAType: typeof item.operandA,
       operandBType: typeof item.operandB,
       operatorType: typeof item.operator,
@@ -1264,7 +1215,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
       'Missing or conflicting cues mean confidence below 0.95; never guess or mix dimensions.',
       'Adding or subtracting force vectors needs stated same/opposite direction; scaling one force magnitude by a dimensionless number does not. Scalar gains add; losses subtract.',
       'Treat only complete, clearly stated operation phrases or symbols as cues; ignore unrelated names, OCR fragments and partial-word coincidences. Conflicts mean hold.',
-      'operandA and operandB must be primitive JSON numbers (for example 50 and 25), never null, empty objects, nested objects, arrays or quoted numeric strings. confidence must be a primitive JSON number from 0.95 to 1. Return JSON only with non-empty verbatim aE,bE,opE,qE evidence.',
+      'operandA and operandB are JSON numbers, never quoted strings. Return JSON only with numeric confidence and non-empty verbatim aE,bE,opE,qE evidence.',
       correction,
       lessons,
       'Puzzle:', JSON.stringify(puzzle)
@@ -1345,7 +1296,6 @@ export function createMoltbookVerificationHandler({
       ? (content.id ?? content.content_id) : null;
     const actionId = typeof context.actionId === 'string' ? context.actionId.slice(0, 128) : null;
     const attempts = [];
-    const repairSkippedReasons = [];
     let answerSubmitted = null;
     let platformFeedback = null;
     let verifiedInterpretation = null;
@@ -1383,7 +1333,6 @@ export function createMoltbookVerificationHandler({
         verificationRequired: true,
         verificationAttemptCount: verificationAttempts.length,
         verificationAttempts,
-        ...(repairSkippedReasons.length ? { repairSkippedReasons } : {}),
         ...(platformFeedback ? { verificationFeedback: platformFeedback } : {}),
         learningRecordSaved
       };
@@ -1423,7 +1372,6 @@ export function createMoltbookVerificationHandler({
     ]);
     const rawOutputs = settled.map(result => result.status === 'fulfilled'
       ? result.value : { _error: 'solver-call-failed', _rawResponse: safeText(result.reason?.message, 300) });
-    const rawShapes = rawOutputs.map(safeSolverResponseShape);
     let solverFailed = settled.some(result => result.status === 'rejected');
     const outputs = rawOutputs.map(value => deriveGroundedEvidence(normalizeChallengeSolverOutput(value), challenge.challengeText));
 
@@ -1431,8 +1379,8 @@ export function createMoltbookVerificationHandler({
     let second = checkedSolution(outputs[1], challenge.challengeText);
     let firstPass = 1;
     let secondPass = 2;
-    attempts.push(summarizeSolverOutput(outputs[0], 1, challenge.challengeText, rawShapes[0]));
-    attempts.push(summarizeSolverOutput(outputs[1], 2, challenge.challengeText, rawShapes[1]));
+    attempts.push(summarizeSolverOutput(outputs[0], 1, challenge.challengeText));
+    attempts.push(summarizeSolverOutput(outputs[1], 2, challenge.challengeText));
 
     // Rusty gets one bounded correction opportunity for each independent parse
     // that fails local checks. The failed checks are fed back as learning
@@ -1440,20 +1388,9 @@ export function createMoltbookVerificationHandler({
     // Provider-call failures are not retried here, and this loop cannot repeat.
     for (const index of [0, 1]) {
       const current = index === 0 ? first : second;
-      const repairPass = index === 0 ? 3 : 4;
-      if (current) {
-        repairSkippedReasons.push({ pass: repairPass, reason: 'initial-parse-already-valid' });
-        continue;
-      }
-      if (settled[index].status !== 'fulfilled') {
-        repairSkippedReasons.push({ pass: repairPass, reason: 'initial-provider-call-failed' });
-        continue;
-      }
-      if (expiry <= clock() + 5000) {
-        repairSkippedReasons.push({ pass: repairPass, reason: 'challenge-near-expiry-before-repair' });
-        continue;
-      }
+      if (current || settled[index].status !== 'fulfilled' || expiry <= clock() + 5000) continue;
       const failedAttempt = attempts[index];
+      const repairPass = index === 0 ? 3 : 4;
       const repairLearning = [{
         status: 'failed',
         reason: 'challenge-solution-failed-local-checks',
@@ -1474,7 +1411,7 @@ export function createMoltbookVerificationHandler({
         };
       }
       const repaired = deriveGroundedEvidence(normalizeChallengeSolverOutput(repairOutput), challenge.challengeText);
-      attempts.push(summarizeSolverOutput(repaired, repairPass, challenge.challengeText, safeSolverResponseShape(repairOutput)));
+      attempts.push(summarizeSolverOutput(repaired, repairPass, challenge.challengeText));
       if (index === 0) {
         first = checkedSolution(repaired, challenge.challengeText);
         if (first) firstPass = repairPass;
