@@ -556,6 +556,14 @@ export default {
           learningRecordSaved: result.learningRecordSaved === true,
           finalIndependentParsesAccepted: (result.verificationAttempts ?? []).slice(-2).length === 2 &&
             (result.verificationAttempts ?? []).slice(-2).every(item => item.acceptedByLocalChecks === true),
+          solverDiagnostics: (result.verificationAttempts ?? []).map(item => ({
+            pass: item.pass,
+            acceptedByLocalChecks: item.acceptedByLocalChecks,
+            localCheckFailures: item.localCheckFailures,
+            solverDiagnostics: item.solverDiagnostics,
+            responseDiagnostics: item.responseDiagnostics,
+            evidence: item.evidence
+          })),
           publicWritesEnabled: runtime.publicWritesEnabled,
           externalFetchAttempts: blockedFetchCalls - blockedBefore,
           reason: result.reason ?? null
