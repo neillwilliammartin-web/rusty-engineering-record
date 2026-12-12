@@ -281,7 +281,7 @@ jobs:
             printf 'Changed production modules:\n%s\n' "$changed_runtime"
             exit 1
           }
-          grep -Fq "D1 batches large heartbeat event, job ID and notification ID lists under the 100-bind limit" tests/persistence/d1-heartbeat-repository.test.js
+          grep -Fq "large heartbeat event, job ID and notification ID lists are split under the 100-bind limit" tests/persistence/d1-heartbeat-repository.test.js
           grep -Fq "args.length > 100" tests/helpers/d1.js
 
           proven_artifact_name="rusty-isolated-validation-$proven_commit"
