@@ -590,7 +590,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'comment-incomplete-or-unpunctuated');
-  assert.match(inputs[1].messages[0].content, /do not reconsider whether to skip or return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /do not reconsider skipping or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Repair once/u);
   assert.match(result.text, /proper go/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
@@ -631,7 +631,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(inputs[1].max_tokens, 320);
   assert.equal(inputs[1].temperature, 0.2);
   assert.match(inputs[1].messages[0].content, /Repair one selected Rusty comment/u);
-  assert.match(inputs[1].messages[0].content, /do not reconsider skipping or return \\[SKIP\\]/u);
+  assert.match(inputs[1].messages[0].content, /do not reconsider skipping or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /do not skip just because the first answer was cut off/u);
   assert.match(inputs[1].messages[1].content, /A specific claim needs a direct, useful response/u);
   assert.ok(
@@ -685,8 +685,8 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[0].max_tokens, 64);
   assert.equal(inputs[1].max_tokens, 320);
   assert.match(inputs[0].messages[0].content, /notification reply as Rusty/);
-  assert.match(inputs[1].messages[0].content, /Fix: output-limit/u);
-  assert.match(inputs[1].messages[0].content, /do not reconsider whether to skip or return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /First reply was cut off/u);
+  assert.match(inputs[1].messages[0].content, /do not reconsider skipping or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /8–18-word sentence/u);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_280);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
