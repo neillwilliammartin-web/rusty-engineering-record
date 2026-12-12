@@ -62,7 +62,7 @@ test('live V1 release keeps free Cloudflare monitoring enabled on every future d
 });
 
 test('live V1 release uses the deployed twice-hourly schedule and ends observation mode', () => {
-  assert.equal(liveConfig.name, 'rusty-balls-v1-staging-readonly');
+  assert.equal(liveConfig.name, 'rusty-moltbook-live');
   assert.equal(liveConfig.main, 'src/worker/index.js');
   assert.deepEqual(liveConfig.triggers.crons, ['15,45 * * * *']);
   assert.equal(liveConfig.vars.RUSTY_LIVE_TEST_MODE, 'false');
