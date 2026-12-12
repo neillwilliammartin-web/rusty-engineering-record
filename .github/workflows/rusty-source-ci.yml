@@ -88,6 +88,16 @@ jobs:
               if events != expected:
                   raise SystemExit(f"{filename} has unexpected triggers: {sorted(events)}")
               print(f"YAML parsed and safe trigger policy verified: {filename}")
+
+          with Path(".github/workflows/deploy-isolated.yml").open(encoding="utf-8") as stream:
+              isolated = yaml.load(stream, Loader=yaml.BaseLoader)
+          expected_sources = [
+              "rusty-reliability-current-release-20261211",
+              "rusty-production-release-20261211",
+          ]
+          actual_sources = isolated["on"]["workflow_dispatch"]["inputs"]["source_branch"]["options"]
+          if actual_sources != expected_sources:
+              raise SystemExit(f"Isolated workflow allows unexpected source branches: {actual_sources}")
           PY
 
       - name: Run full offline test suite
