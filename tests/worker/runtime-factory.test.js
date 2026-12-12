@@ -838,3 +838,44 @@ test('two private research recommendations cannot consume the reserved capacity 
   assert.equal(total.committed, 8454);
   assert.equal(total.remaining, 0);
 });
+
+test('runtime latches Workers AI quota exhaustion without globally pausing read-only work', async () => {
+  let aiCalls = 0;
+  const clock = { now: () => '2026-12-12T12:00:00.000Z' };
+  const runtime = createRustyWorkerRuntime(env({
+    AI: { async run() {
+      aiCalls += 1;
+      return { status: 'error', error: { code: 4006 } };
+    } }
+  }), {
+    clock,
+    fetchImpl: async () => { throw new Error('no network expected'); }
+  });
+
+  const first = await runtime.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'A real discussion',
+    context: 'A specific point needs a concise reply.'
+  });
+  assert.equal(first.accepted, false);
+  assert.equal(first.reason, 'ai-daily-neuron-quota-exhausted');
+  assert.equal(aiCalls, 1);
+
+  const lock = await runtime.repository.getAiQuotaLock('2026-12-12');
+  assert.equal(lock?.reason, 'cloudflare-daily-neuron-quota-exhausted');
+  assert.equal(lock?.resetAt, '2026-12-13T00:00:00.000Z');
+  const mode = await runtime.repository.getOperationModeState();
+  assert.equal(mode.mode, 'normal', 'the AI-only lock must not stop the whole heartbeat');
+  assert.equal(typeof runtime.ports.platform.readPublic, 'function',
+    'read-only public visibility checks remain available');
+
+  const second = await runtime.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'A different discussion',
+    context: 'A second draft should be blocked before inference.'
+  });
+  assert.equal(second.accepted, false);
+  assert.equal(second.reason, 'ai-daily-neuron-quota-exhausted');
+  assert.equal(aiCalls, 1, 'subsequent tasks do not send another inference request');
+});
+
