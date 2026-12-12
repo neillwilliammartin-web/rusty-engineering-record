@@ -130,8 +130,10 @@ function nextOfficialCronWake(nowMs) {
 const PUBLIC_READBACK_RECOVERY_INTERVAL_MS = 30 * 60_000;
 
 function publicProfileListCounts(publicFeed) {
-  const posts = Array.isArray(publicFeed?.posts) ? publicFeed.posts : null;
-  const comments = Array.isArray(publicFeed?.comments) ? publicFeed.comments : null;
+  const posts = Array.isArray(publicFeed?.posts) ? publicFeed.posts
+    : Array.isArray(publicFeed?.recentPosts) ? publicFeed.recentPosts : null;
+  const comments = Array.isArray(publicFeed?.comments) ? publicFeed.comments
+    : Array.isArray(publicFeed?.recentComments) ? publicFeed.recentComments : null;
   return {
     publicListedPostsCount: posts ? posts.length : null,
     publicListedCommentsCount: comments ? comments.length : null,
