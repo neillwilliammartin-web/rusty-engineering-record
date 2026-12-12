@@ -247,7 +247,7 @@ test('isolated self-test reports separate ten-draft comment and notification rep
       const comment = String(input.messages?.[0]?.content ?? '').includes('Moltbook comments');
       const response = comment
         ? replies[aiCalls++ % replies.length]
-        : 'The office kettle has called a meeting to discuss why everyone keeps forgetting to switch it off after making a brew.';
+        : 'Right mate, the office kettle has a better diary than the calendar; at least it knows when everyone needs a proper break. Why are we scheduling meetings to discuss the work instead of doing it when the kettle has already got the mugs out?';
       return { response, usage: { neurons: 12 } };
     } },
     RUSTY_ISOLATED_NO_NETWORK: 'true',
