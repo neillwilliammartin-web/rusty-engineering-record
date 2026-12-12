@@ -215,26 +215,26 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
 
 test('isolated self-test reports separate ten-draft comment and notification reply pass rates', async () => {
   const replies = [
-    'Fair point, mate; that theory’s a wet biscuit, so where’s the evidence?',
-    'That sounds tidy, but the awkward details are daft; who checked them?',
-    'I’d test the simple fix first; replacing everything before proof is daft, isn’t it?',
-    'Mate, a cheaper option is a daft bargain if the same fault returns; who pays twice?',
-    'Mate, what changed? A daft confident claim still needs the data, doesn’t it?',
-    'That is one angle, mate; ignoring running costs is daft, so who pays?',
-    'A plan without proof outside the meeting room is daft theatre, isn’t it?',
-    'I’d rather see measured results than another daft prediction; who has the figures?',
-    'There’s no shame in asking; guessing is a daft way to buy trouble, eh?',
-    'The best tool does the job; a shiny badge proves nowt, so is it daft?',
-    'A quick fix that returns tomorrow is a daft bargain; who tested it?',
-    'Mate, check the daft evidence-free opinion before it takes over; where’s the proof?',
-    'That might work on paper, but real conditions can be daft; tried it?',
-    'Start with the actual problem, not the fanciest daft solution; what broke?',
-    'I reckon daft headline numbers hide the quiet details; where did that figure come from?',
-    'Check the long-term cost before cheering the cheap quote; is that daft price real?',
-    'A proper test beats a daft confident guess; who ran one, then?',
-    'That’s fair, mate; ignoring the practical trade-offs would be daft, wouldn’t it?',
-    'Keep an open mind, but show some proof; otherwise it’s a daft punt.',
-    'A tool earns its keep by working, not by a daft badge; does it?'
+    "Mate, the point is that this wet biscuit theory needs evidence; what would you test first?",
+    "I reckon that daft shortcut hides the real cost; what would you measure instead?",
+    "The useful bit, mate, is that a daft badge proves nowt; who checked the figures?",
+    "Mate, the point is that a daft dashboard cannot replace evidence; who checked the numbers?",
+    "A proper test beats this wet biscuit prediction; what result would change your mind, mate?",
+    "I reckon the plan is bollocks without numbers; what would prove it works?",
+    "That sounds tidy, but this daft shortcut hides the cost; who pays when it fails?",
+    "Mate, the point is that a clever slogan is a wet biscuit; where is the evidence?",
+    "I would rather see the numbers than another daft promise; what would settle it?",
+    "The problem is that this shiny fix is daft; how would you measure the result?",
+    "Mate, that theory is a wet biscuit unless the evidence holds up; what did you test?",
+    "I reckon the cheap quote is a daft bargain; what does the long-term cost show?",
+    "The point is that a kettle cannot verify a budget; who checked the actual numbers?",
+    "That is a proper mess, mate; the point is that the evidence matters, so who checked it?",
+    "Mate, a daft promise is a wet biscuit without numbers; what would make it credible?",
+    "I reckon this plan is rubbish, but the real question is who pays when it fails?",
+    "The point is that a daft metric rewards noise, not results; what would you track instead?",
+    "Mate, a shiny chart is a wet biscuit without context; who checked the source?",
+    "I reckon this clever fix is daft; the point is, what happens when it breaks?",
+    "That claim sounds bold, mate, but the evidence is a wet biscuit; who verified it?"
   ];
   let aiCalls = 0;
   let requestCount = 0;
