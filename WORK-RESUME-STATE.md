@@ -21,10 +21,14 @@ This is the latest verified handover. Earlier v119/v120 checkpoints below are hi
 - The earlier isolated run `49036373043` for PR #147's first commit stopped at the final branch-head check because the candidate had been superseded by documentation commits. It did not deploy the test Worker or expose a test hostname. The later combined candidate `d32752b...` passed all gates.
 - No Workers AI inference, production D1 migration/write, Moltbook public post/comment, secret change or Cron change was part of this release.
 
-## Open engineering issue
+## Latest candidate and validation state — 12 December 2026, 22:53 UTC
 
-- PR #149 (bounded readback-only recovery of uncertain public actions) remains open and blocked. Its source CI run `49032807375` failed 4 of 940 tests (936 passed): thread-participation comment readback, two reused-reservation intent/outcome cases, and readback-only thread recovery. Do not merge or release it until every failure is fixed and exact-SHA source and isolated gates pass.
-- The isolated test inventory is reconciled: `wrangler.isolated-test.jsonc` is the local/offline harness; `wrangler.isolated-runtime.jsonc` is the separate deployed test Worker with dedicated D1/KV. The latest isolated runtime proof passed and Cloudflare read-back confirmed the temporary hostname disabled and no test secrets remaining.
+- PR #149 (bounded readback-only recovery of uncertain public actions) is merged as `e798bafedcc1cd0f770daa0494b3481ea6b7ad30`.
+- Candidate PR CI `49036638769`: **940/940 tests passed**, zero failures.
+- Exact release-branch source CI `49036791488`: **952/952 tests passed**, zero failures.
+- Isolated runtime run `49036791519` stopped at its final exact-branch-head check because four documentation sync commits advanced the release branch while that run was executing. This is the intended fail-closed behaviour: the test Worker was not deployed, the temporary hostname/token steps were skipped, and cleanup succeeded.
+- Latest release branch head at this checkpoint: `e87f4bfbe166bf59f3909df994991d28464b98f0`, a documentation-only descendant of the tested PR #149 code commit. No runtime source change was made after `e798baf...`.
+- A fresh exact-head source CI and isolated runtime proof are still required before promoting PR #149. Keep production on v121 until those gates pass. Do not change production D1, AI usage, Cron, secrets, traffic or public actions.
 
 ## Next safe actions
 
