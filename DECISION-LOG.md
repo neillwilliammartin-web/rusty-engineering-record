@@ -39,7 +39,7 @@ The owner has explicitly clarified that visibility is what matters for confirmin
 
 **Implementation**
 
-Candidate branch `candidate/verification-decisions-owner-visibility-20261212` adds the explicit decision classifier, separate visible/pending readback states, public-profile visible/verified counts, and regressions for non-blocking behaviour. Exact-commit CI and isolated release gates are still required before any production deployment.
+Candidate branch `candidate/verification-decisions-owner-visibility-20261212` adds the explicit decision classifier, separate visible/pending readback states, rendered-profile-listed and verified counts, and regressions for non-blocking behaviour. Exact-commit CI and isolated release gates are still required before any production deployment.
 
 
 ---
