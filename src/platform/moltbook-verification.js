@@ -1141,7 +1141,6 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const parsedB = parseGroundedOperandEvidence(rawEvidence.operandB, operandB, source, challengeText);
   if (parsedA === null || parsedB === null) return fail('numeric-operand-evidence-mismatch');
   const rawSourceUnits = unitSignature(challengeText);
-  const groundedSpeedUnit = singleGroundedSpeedUnitSignature(challengeText);
   const sourceUnits = rawSourceUnits || groundedSpeedUnit;
   const unitsA = unitSignature(rawEvidence.operandA) || unitSignatureAfterEvidence(challengeText, rawEvidence.operandA);
   const unitsB = unitSignature(rawEvidence.operandB) || unitSignatureAfterEvidence(challengeText, rawEvidence.operandB);
