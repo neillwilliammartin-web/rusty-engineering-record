@@ -35,7 +35,7 @@ test('isolated version probe confirms the secret-bearing Worker receives POST wi
   assert.equal(await authorised.text(), '');
 });
 
-test('isolated verification endpoint solves an obfuscated challenge with its accounted AI runner and never publishes', async () => {
+test('isolated verification endpoint solves an obfuscated challenge deterministically and never publishes', async () => {
   let aiCalls = 0;
   let verificationCalls = 0;
   const solution = {
@@ -75,18 +75,19 @@ test('isolated verification endpoint solves an obfuscated challenge with its acc
 
   assert.equal(response.status, 200);
   assert.equal(result.ok, true, JSON.stringify(result));
-  assert.equal(result.mode, 'isolated-real-workers-ai-verification');
+  assert.equal(result.mode, 'isolated-grounded-verification');
   assert.equal(result.model, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(result.challengePassed, true);
   assert.equal(result.verificationStatus, 'verified');
   assert.equal(result.answer, '75.00');
+  assert.equal(result.solverMode, 'deterministic-source-grounded');
   assert.equal(result.verificationCalls, 1);
-  assert.equal(result.aiCalls, 3);
+  assert.equal(result.aiCalls, 0);
   assert.equal(result.attemptCount, 2);
   assert.equal(result.learningRecordSaved, true);
   assert.equal(result.publicWritesEnabled, false);
   assert.equal(result.externalFetchAttempts, 0);
-  assert.equal(aiCalls, 3);
+  assert.equal(aiCalls, 0);
   assert.equal(verificationCalls, 1);
   assert.equal(result.finalIndependentParsesAccepted, true, 'both final independent parses must pass local checks');
 });
