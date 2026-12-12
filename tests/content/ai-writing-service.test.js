@@ -13,7 +13,7 @@ function repository({ reservation = { ok: true, reservation: { id: 'r1', status:
 
 test('writing reservation uses padded model-specific neuron pricing', () => {
   const estimate = estimateWritingReservation();
-  assert.equal(estimate, 910, 'the 12,000-character reservation uses the shared 400-token writer ceiling');
+  assert.equal(estimate, 264, 'the 12,000-character reservation uses the lower-neuron Gemma writer ceiling');
   assert.equal(estimateWritingReservation(), estimate);
 });
 
@@ -61,7 +61,7 @@ test('AI writer reserves before inference and settles measured neurons', async (
   let called = false;
   const writer = createAccountedAiWritingService({ ai: { async run(model, input) {
     called = true;
-    assert.equal(model, '@cf/openai/gpt-oss-120b');
+    assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
     assert.equal(input.max_tokens, 192);
     assert.ok(input.messages[0].content.includes('Style example'));
     assert.ok(input.messages[0].content.includes('wet biscuit'));
