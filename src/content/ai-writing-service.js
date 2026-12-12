@@ -355,7 +355,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       instruction: purpose === 'notification-reply'
         ? 'Write exactly one complete sentence of 4–25 words. End with punctuation; no preamble or extra sentence.'
         : ''
-    };;
+    };
     const brief = compactWritingBrief(sanitizeWritingBriefValue(rawBrief), kind);
    const retryCommentOnce = async (diagnostics, failureReason, repairOutputTokens = outputTokenLimit) => {
       if (kind !== 'comment' || repairAttempt >= 1 || diagnostics?.reasons?.includes('possible-secret-or-credential')) return null;
