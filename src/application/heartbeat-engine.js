@@ -1289,6 +1289,9 @@ export async function runHeartbeat(input, ports) {
     const retryDelayMs = Number.isFinite(platformRetryMs) && platformRetryMs > WRITE_GAP_MS
       ? platformRetryMs : WRITE_GAP_MS;
     nextAttemptAt = new Date(nowMs + retryDelayMs).toISOString();
+  } else if (resolution.state === 'uncertain') {
+    // Do not retry the write. Schedule a later read-only verification pass.
+    nextAttemptAt = new Date(nowMs + PUBLIC_READBACK_RECOVERY_INTERVAL_MS).toISOString();
   }
   const updated = transitionJob(running, state, { reason: resolution.reason, nextAttemptAt });
   await replaceAndSave(input, ports, running, updated);
