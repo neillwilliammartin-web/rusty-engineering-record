@@ -425,7 +425,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
 test('oversized verification puzzles are rejected before spending Neurons', async () => {
  let calls = 0;
  const solver = createWorkersAiChallengeSolver({ async run() { calls += 1; return { response: '{}' }; } });
- assert.equal(await solver('x'.repeat(701), { pass: 1 }), null);
+ assert.equal(await solver('x'.repeat(401), { pass: 1 }), null);
  assert.equal(calls, 0);
 });
 
