@@ -685,6 +685,10 @@ export function createMoltbookHeartbeatPlatform({
     if (!pageIdentity.available) {
       return { available: false, posts: null, evidence: pageIdentity.reason };
     }
+    const renderedProfile = parseMoltbookPublicProfilePosts(page?.html, expectedAgent);
+    if (!renderedProfile.available) {
+      return { available: false, posts: null, evidence: renderedProfile.reason };
+    }
     const listRoot = rootData(listResponse);
     if (!Array.isArray(listRoot?.posts)) {
       return { available: false, posts: null, evidence: 'public-profile-post-list-unavailable' };
@@ -692,8 +696,9 @@ export function createMoltbookHeartbeatPlatform({
     return {
       available: true,
       posts: listRoot.posts,
-      rendered: false,
-      source: 'public-profile-posts-tab-api',
+      rendered: true,
+      renderedPosts: renderedProfile.posts,
+      source: 'rendered-public-profile-posts-tab-and-api',
       profileUrl: pageIdentity.publicUrl,
       apiPosts: listRoot.posts
     };
@@ -718,6 +723,15 @@ export function createMoltbookHeartbeatPlatform({
         evidence: listed.length > 1 ? 'duplicate-posts-in-public-profile' : 'post-not-listed-on-public-agent-profile'
       };
     }
+    const renderedMatches = (profile.renderedPosts ?? []).filter(item => String(item.id ?? '') === String(postId));
+    if (renderedMatches.length !== 1) {
+      return {
+        available: true, visible: false, verified: false,
+        verificationStatus: 'unknown',
+        evidence: renderedMatches.length > 1 ? 'duplicate-post-cards-on-rendered-public-profile' : 'post-not-listed-on-rendered-public-profile'
+      };
+    }
+    const renderedCard = renderedMatches[0];
     const profileVerificationStatus = verificationStatusOf(listed[0]);
     const challengeNotRequired = submission?.verificationRequired === false && submission?.verificationStatus === 'not-required';
     const result = await readPostById(String(postId));
@@ -732,13 +746,18 @@ export function createMoltbookHeartbeatPlatform({
     const timeMatches = matchesTimestamp(post, intent.createdAt);
     const apiVerificationStatus = verificationStatusOf(post);
     const pending = profileVerificationStatus === 'pending' || apiVerificationStatus === 'pending';
-    const profileMatch = postIdMatches && contentMatches && titleMatches && authorIsCorrect && timeMatches;
-    const visible = profileMatch && !pending;
+    const renderedVerified = renderedCard.verificationStatus === 'verified';
+    const profileMatch = postIdMatches && contentMatches && titleMatches && authorIsCorrect && timeMatches &&
+      (!renderedCard.title || renderedCard.title === post.title);
+    // Visibility is proven by the visitor-rendered profile card plus the exact
+    // individual public post record. Challenge status is a separate fact.
+    const visible = profileMatch;
     const verified = visible && (challengeNotRequired ||
-      (profileVerificationStatus === 'verified' && apiVerificationStatus === 'verified'));
-    const verificationStatus = pending ? 'pending' : challengeNotRequired ? 'not-required'
-      : (verified ? 'verified'
-        : (apiVerificationStatus === 'unverified' || profileVerificationStatus === 'unverified' ? 'unverified' : 'unknown'));
+      (profileVerificationStatus === 'verified' && apiVerificationStatus === 'verified' && renderedVerified));
+    const verificationStatus = challengeNotRequired ? 'not-required'
+      : pending ? 'pending'
+        : verified ? 'verified'
+          : (apiVerificationStatus === 'unverified' || profileVerificationStatus === 'unverified' || !renderedVerified ? 'unverified' : 'unknown');
     return {
       available: true,
       visible,
@@ -747,10 +766,11 @@ export function createMoltbookHeartbeatPlatform({
       verificationStatus,
       profileVerificationStatus,
       apiVerificationStatus,
-      evidence: pending ? 'public-profile-post-pending-verification'
-        : (!profileMatch ? 'profile-listed-post-content-author-or-time-mismatch'
-          : (verified ? 'public-profile-and-individual-challenge-badge-confirmed'
-            : 'public-profile-post-challenge-badge-not-confirmed'))
+      renderedVerificationStatus: renderedCard.verificationStatus,
+      evidence: !profileMatch ? 'profile-rendered-card-or-individual-post-mismatch'
+        : (verified ? 'rendered-public-profile-and-individual-challenge-badge-confirmed'
+          : (pending ? 'public-profile-post-visible-but-verification-pending'
+            : 'public-profile-post-visible-but-verification-not-confirmed'))
     };
   }
 
