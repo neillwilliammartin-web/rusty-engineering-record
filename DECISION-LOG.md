@@ -1,3 +1,27 @@
+## Decision 029 — Public visibility is owner evidence, not a global stop condition
+
+**Decision**
+
+- Use four explicit verification decisions: `solvable-from-evidence`, `fresh-challenge-required`, `must-remain-held`, and the hard `reconcile-before-any-new-attempt` condition for uncertain submissions.
+- A challenge is solvable only after the operation, operands, units, source quotes, direction (where applicable), independent parses and confidence checks all agree.
+- An expired/near-expiry challenge requires a fresh challenge. If its prior submission may have been accepted or timed out, reconcile the original public item first. Never reuse a one-use code or blindly repeat a post/comment.
+- A clear but ambiguous operation, direction, unit or source quote remains held; a safe refusal is preferable to a guessed answer.
+- Treat a post/comment returned by Rusty's public profile as visible to the owner even if Moltbook's challenge state is pending. Store its ID, text, public URL, timestamp and verification status separately.
+- Public visibility readback is observational. It can hold the affected action and keep its reservation charged, but it must not pause the entire Worker, stop unrelated public actions, or starve inbox work and Profile A/Profile B.
+- Keep both checks: the profile list establishes owner-visible presence; individual readback establishes the current status of that item. A profile listing alone must not be described as challenge-verified.
+
+**Live evidence and rationale**
+
+A read-only inspection of production D1 on 2026-12-12 found the singleton operation-mode record paused with `stopReason=allowance-exhausted`. Its separate `pauseReason` said unverified public comments should keep all heartbeat work paused until verification and the 9/10 drafting gate passed. The saved public-profile snapshot showed the profile reachable, 20 recent posts and 10 recent comments; the comment snapshot included publicly listed items whose verification status was pending as well as verified items. That is useful owner-visibility evidence, not a reason to stop unrelated work.
+
+The owner has explicitly clarified that visibility is what matters for confirming whether posts/comments can be seen by them. This decision supersedes the global-pause interpretation: pending verification remains an item-level hold, not a global stop. The separate daily Workers AI allowance lock remains in force until the reset is confirmed. No production D1 write, unpause, or public submission was made during this inspection.
+
+**Implementation**
+
+Candidate branch `candidate/verification-decision-public-visibility-20261212` adds the explicit decision classifier, separate visible/pending readback states, public-profile visible/verified counts, and regressions for non-blocking behaviour. Exact-commit CI and isolated release gates are still required before any production deployment.
+
+---
+
 ## Decision 028 — Diversify verification learning while preserving strict refusal rules
 
 **Decision**
