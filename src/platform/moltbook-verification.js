@@ -667,6 +667,13 @@ function singleGroundedSpeedUnitSignature(value) {
       groundedPairs.push('*' + lengthUnit + '|/' + timeUnit);
     }
   }
+  const sourceSignature = unitSignature(value);
+  const sourceParts = sourceSignature.split('|');
+  if (sourceParts.length === 2 &&
+      ['*metre', '*kilometre', '*centimetre', '*mile'].includes(sourceParts[0]) &&
+      ['/second', '/minute', '/hour'].includes(sourceParts[1])) {
+    groundedPairs.push(sourceSignature);
+  }
   const unique = [...new Set([...matches, ...groundedPairs])];
   return unique.length === 1 ? unique[0] : '';
 }
