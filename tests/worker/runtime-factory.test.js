@@ -279,7 +279,7 @@ test('runtime wires due conversation returns through live thread reads and the N
   };
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
-    return { response: 'That is fair, but there is another side to it.', usage: { neurons: 18 } };
+    return { response: 'That is fair, mate, but the other side of this daft argument deserves a look.', usage: { neurons: 18 } };
   } } }), { fetchImpl: fakeFetch, clock: { now: () => now } });
   for (const lane of ['agents', 'discussions', 'feeds']) await runtime.researchRepository.setSchedule(lane, '2026-12-09T00:00:00.000Z');
   await runtime.researchRepository.saveResearchRecord({
