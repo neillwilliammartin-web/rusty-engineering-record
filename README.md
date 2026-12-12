@@ -22,6 +22,8 @@ The isolated candidate is **essential machinery**, not a spare copy to delete. R
 
 Other historical Rusty Workers and labs are not part of the normal release path. A `retired-not-live` tag is a retirement marker, not proof that its storage can be deleted. Do not reactivate, schedule, repurpose or delete one until its dependencies and data have been checked.
 
+**Retired-worker cleanup status (12 December 2026):** 23 small test/prototype Workers were removed only after their exact source was preserved privately and checked. Four large full-runtime variants were inadvertently deleted during that cleanup, then restored from compressed exact-source archives with SHA-256 verified before and after restoration; they remain quarantined with no Cron, bindings or public/preview access. A further 23 retired Workers remain because they are connected to shared databases, KV, Durable Objects, secrets or service bindings. No shared storage or production data was deleted. See the [Dropbox source and cleanup index](https://www.dropbox.com/scl/fi/6q99nmyrupv65bodu7275/INDEX-Rusty-retired-Worker-source-backups-2026-12-12.paper?dl=0).
+
 ## Normal repair and release route
 
 1. Change the canonical source on a focused candidate commit.
