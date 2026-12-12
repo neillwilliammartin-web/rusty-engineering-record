@@ -422,6 +422,13 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.length <= 1_200, `verification prompt was ${prompt.length} characters`);
 });
 
+test('oversized verification puzzles are rejected before spending Neurons', async () => {
+ let calls = 0;
+ const solver = createWorkersAiChallengeSolver({ async run() { calls += 1; return { response: '{}' }; } });
+ assert.equal(await solver('x'.repeat(401), { pass: 1 }), null);
+ assert.equal(calls, 0);
+});
+
 test('sanitised archive regressions accept a clear distractor-and-decimal case but fail closed on direction and operation ambiguity', async () => {
  const cases=[
    {
@@ -752,6 +759,56 @@ test('corrects a wrong model operation from the unique grounded gain cue without
   assert.ok(out.verificationAttempts.every(attempt => attempt.evidenceDerivedFromSource));
 });
 
+test('inherits the unique OCR-grounded speed unit for a speed-up amount with noisy trailing text', async () => {
+  const challenge = String.raw`A] LoBbSsTtEeR sW^iMmS\ aT/ tWwEeNnTtY tHhRrEe] cEeNnTtIiMmEeTtEeRrS- pEeR| sEeCcOoNnDd~ aNd- sPpEeEeDdSs/ uP\ bY{ fOoOuR, uMm- wHhAaT] iSs^ tHhEe- nEeW< vEeLlOoCcIiTy?`;
+  const solution = {
+    operandA: 23, operandB: 4, operator: '+', confidence: 0.99,
+    aE: String.raw`tWwEeNnTtY tHhRrEe] cEeNnTtIiMmEeTtEeRrS- pEeR| sEeCcOoNnDd`,
+    bE: 'fOoOuR, uMm',
+    opE: String.raw`sPpEeEeDdSs/ uP\ bY`,
+    qE: 'wHhAaT] iSs^ tHhEe- nEeW< vEeLlOoCcIiTy?'
+  };
+  const passes = [];
+  let submittedAnswer = null;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async (_text, { pass }) => { passes.push(pass); return { ...solution }; },
+    fetchImpl: async (_url, init) => {
+      submittedAnswer = JSON.parse(init.body).answer;
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.deepEqual(passes, [1, 2]);
+  assert.equal(submittedAnswer, '27.00');
+  assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+});
+
+test('recognises two explicit claws as a grounded scalar multiplier for total force', async () => {
+  const challenge = String.raw`U]m Lo bS tEr^ ClAw] Fo RcE] Is^ ThIrTy NeW]To Ns- AnD] It^ UsEs/ TwO ClAwS, WhAt] Is^ ThE To TaL Fo RcE?`;
+  const solution = {
+    operandA: 30, operandB: 2, operator: '+', confidence: 0.99,
+    aE: 'ThIrTy NeW]To Ns', bE: 'TwO ClAwS',
+    opE: 'multiplication', qE: 'WhAt] Is^ ThE To TaL Fo RcE?'
+  };
+  let submittedAnswer = null;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async () => ({ ...solution }),
+    fetchImpl: async (_url, init) => {
+      submittedAnswer = JSON.parse(init.body).answer;
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.equal(submittedAnswer, '60.00');
+  assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+});
+
 test('recovers a missing or conflicting operator only from the symbol between the quoted operands', async () => {
   const challenge = 'Calculate 35 metres + 12 metres to find the total distance.';
   const cases = [
@@ -833,7 +890,7 @@ test('verification AI output has enough room for complete JSON and requests nume
  assert.equal(result.confidence, s.confidence);
  assert.ok(result._rawResponse.includes('operandA'));
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
-  assert.equal(captured.model, '@cf/zai-org/glm-4.7-flash');
+  assert.equal(captured.model, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(captured.input.max_tokens, 192);
   assert.match(captured.input.messages[0].content, /Primitive values only/u);
   assert.match(captured.input.messages[0].content, /no nested objects/u);

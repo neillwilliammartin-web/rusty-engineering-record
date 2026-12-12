@@ -93,7 +93,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   // Two verification challenges, each parsed independently twice.
   const challengeAi = createAccountedAiRunner({
     ai, repository: runtime.repository, clock: { now: () => NOW },
-    purpose: 'verification', maxInputChars: 4_000, maxOutputTokens: 512
+    purpose: 'verification', maxInputChars: 2_500, maxOutputTokens: 512
   });
   const solver = createWorkersAiChallengeSolver(challengeAi);
   for (let index = 0; index < 2; index += 1) {

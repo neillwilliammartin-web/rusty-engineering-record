@@ -570,26 +570,29 @@ function canonicalUnitWord(token) {
 
 function unitSignature(value) {
   if (typeof value !== 'string') return '';
-  const tokens = value.toLocaleLowerCase('en-US').match(/\d+(?:\.\d+)?|[a-z]+|\/|\\/gu) ?? [];
+  const tokens = value.toLocaleLowerCase('en-US').replace(/,\s*u+m+\b/giu, ' ').match(/\d+(?:\.\d+)?|[a-z]+|\/|\\/gu) ?? [];
   const units = [];
   let denominator = false;
   let previousNumber = false;
   let previousUnit = false;
   for (let index = 0; index < tokens.length; index += 1) {
     let token = tokens[index];
-    if (token === 'per' || token === '/' || token === '\\') {
+    const compactToken = token.replace(/([a-z])\1+/gu, '$1');
+    if (token === 'per' || compactToken === 'per' || token === '/' || token === '\\') {
       if (previousUnit) denominator = true;
       previousNumber = false;
       previousUnit = false;
       continue;
     }
-    if (/^\d/u.test(token) || NUMBER_WORD_VALUES.has(token) || Object.hasOwn(TENS_NUMBER_WORDS, token)) {
+    const normalizedNumberToken = normalizeEvidence(token);
+    if (/^\d/u.test(token) || NUMBER_WORD_VALUES.has(normalizedNumberToken) ||
+        Object.hasOwn(TENS_NUMBER_WORDS, normalizedNumberToken)) {
       previousNumber = true;
       previousUnit = false;
       continue;
     }
     // Decimal number words ("three point five") remain one numeric operand.
-    if (token === 'point' && previousNumber) continue;
+    if (compactToken === 'point' && previousNumber) continue;
     let canonical = canonicalUnitWord(token);
     // "in" is an ordinary preposition as well as the inch abbreviation.
     // Accept it as a unit only when it directly follows a numeric value.
@@ -635,21 +638,14 @@ function unitSignature(value) {
 }
 
 function singleGroundedSpeedUnitSignature(value) {
-  const source = normalizeEvidence(value)
-    .replace(/cem(?:e{1,2})nts?/gu, 'centimetres')
-    .replace(/seec/gu, 'second');
-  const candidates = [
-    [/centimet(?:re|er)s?perseconds?/u, '*centimetre|/second'],
-    [/met(?:re|er)s?perminutes?/u, '*metre|/minute'],
-    [/centimet(?:re|er)s?perminutes?/u, '*centimetre|/minute'],
-    [/kilomet(?:re|er)s?perseconds?/u, '*kilometre|/second'],
-    [/met(?:re|er)s?perseconds?/u, '*metre|/second'],
-    [/kilomet(?:re|er)s?perhours?/u, '*kilometre|/hour'],
-    [/miles?perhours?/u, '*mile|/hour']
-  ];
-  const matches = candidates.filter(([pattern]) => pattern.test(source)).map(([, signature]) => signature);
-  const unique = [...new Set(matches)];
-  return unique.length === 1 ? unique[0] : '';
+  const signature = unitSignature(value);
+  const components = signature.split('|');
+  if (components.length !== 2 || !components[0].startsWith('*') || !components[1].startsWith('/')) return '';
+  const numerator = components[0].slice(1);
+  const denominator = components[1].slice(1);
+  if (!['centimetre', 'metre', 'kilometre', 'mile'].includes(numerator) ||
+      !['second', 'minute', 'hour'].includes(denominator)) return '';
+  return signature;
 }
 
 function unitSignatureAfterEvidence(challengeText, evidence) {
@@ -660,7 +656,8 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
   const start = normalized.indexOf(phrase);
   if (start < 0) return '';
   const rawEnd = positions[start + phrase.length - 1] + 1;
-  const tokens = raw.slice(rawEnd, rawEnd + 80).toLocaleLowerCase('en-US').match(/\d+(?:\.\d+)?|[a-z]+|\/|\\/gu) ?? [];
+  const commaBeforeTail = /,\s*$/u.test(raw.slice(0, rawEnd));
+  const tokens = raw.slice(rawEnd, rawEnd + 80).toLocaleLowerCase('en-US').replace(/,\s*u+m+\b/giu, ' ').match(/\d+(?:\.\d+)?|[a-z]+|\/|\\/gu) ?? [];
   const units = [];
   let denominator = false;
   const evidenceHasUnits = Boolean(unitSignature(evidence));
@@ -668,7 +665,14 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
   let previousUnit = evidenceHasUnits;
   for (let index = 0; index < tokens.length; index += 1) {
     let token = tokens[index];
-    if (token === 'per' || token === '/' || token === '\\') {
+    if (index === 0 && commaBeforeTail && collapseRepeatedLetters(token) === 'um') {
+      previousNumber = false;
+      previousUnit = false;
+      denominator = false;
+      continue;
+    }
+    const compactToken = token.replace(/([a-z])\1+/gu, '$1');
+    if (token === 'per' || compactToken === 'per' || token === '/' || token === '\\') {
       if (previousUnit) denominator = true;
       previousUnit = false;
       continue;
@@ -749,13 +753,13 @@ function finiteOperand(value) {
 const OPERATION_CUES = Object.freeze({
   '+': /(?:plus|add|adds|ads|added|adding|sum|altogether|inall|combined|together|increaseby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby|samedirection)/u,
   '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|reduces(?:the)?forceby|reduces|reducespeedby|reducesspeedby|reducesspedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
-  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|product(?:of)?|factorof|triple|triples|tripled|tripling)/u,
+  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|product(?:of)?|factorof|triple|triples|tripled|tripling|uses?twoclaw(?:s)?)/u,
   '/': /(?:dividedby|quotient|over)/u
 });
 const OPERATOR_INFERENCE_CUES = Object.freeze({
   '+': /(?:plus|adds|added|adding|add|sum|gained|gains|gain|increasedby|increaseby|acceleratesby|acceleratedby|acceleratingby|accelerateby|boostsby|samedirection)/u,
   '-': /(?:minus|subtracts|subtracted|subtracting|subtract|takenaway|slowsby|reducedby|reduces(?:the)?forceby|reduces|decreasedby|losing|loses|lost|lose|removed|oppositedirection)/u,
-  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|productof|factorof|triples|tripled|tripling|triple)/u,
+  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|productof|factorof|triples|tripled|tripling|triple|uses?twoclaw(?:s)?)/u,
   '/': /(?:dividedby|divides|divided|divide|quotient)/u
 });
 const OPERATOR_EVIDENCE_ALIASES = Object.freeze({
@@ -942,8 +946,8 @@ function deriveGroundedEvidence(value, challengeText) {
       existing.bE = scalar.evidence;
     }
   }
-  const groundedOperator = ['+', '-', '*', '/'].includes(item.operator)
-    ? item.operator : detectedOperations.length === 1 ? detectedOperations[0] : null;
+  const groundedOperator = detectedOperations.length === 1
+    ? detectedOperations[0] : ['+', '-', '*', '/'].includes(item.operator) ? item.operator : null;
   const existingOperationGrounded = Boolean(existing.opE &&
     (operatorSymbolBetweenEvidence(challengeText, existing.aE, existing.bE, existing.opE) ||
       Object.entries(OPERATION_CUES).some(([, pattern]) =>
@@ -1069,12 +1073,12 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence);
   const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence);
   const speedChangeText = normalizeEvidence(evidence.operation + source);
-  const speedQuestionText = normalizeEvidence(evidence.question + source);
+  const speedQuestionText = normalizeEvidence(evidence.question + source).replace(/n+e+w+/gu, 'new');
   const speedMagnitudeChange = (physicalDimension(challengeText) === 'speed' ||
     Boolean(singleGroundedSpeedUnitSignature(challengeText))) &&
-    /(?:accelerat\w*by|boost\w*by|slow\w*by|reduc\w*by|decreas\w*by|speed\w*by|gain\w*by|lose\w*by|increase\w*by)/u.test(speedChangeText) &&
+    /(?:acc?elerat\w*by|boost\w*by|slow\w*by|reduc\w*by|decreas\w*by|spe+ds?\w*by|speed\w*by|gain\w*by|lose\w*by|increase\w*by)/u.test(speedChangeText) &&
     (/(?:new|total)(?:speed|velocity)/u.test(speedQuestionText) ||
-      containsNoisyTerm(evidence.question + source, ['speed', 'velocity']));
+      containsNoisyTerm(rawEvidence.question + ' ' + challengeText, ['speed', 'velocity']));
   const speedTimeProduct = value.operator === '*' &&
     ((dimensionA === 'speed' && dimensionB === 'time') || (dimensionA === 'time' && dimensionB === 'speed')) &&
     /for/u.test(evidence.operation) &&
@@ -1104,7 +1108,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|adds?\\d+more|adds?\\w+more|ads?\\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
   const explicitForceScale = value.operator === '*' &&
-    operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing))/u, rawEvidence.operation + ' ' + challengeText) &&
+    operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
   if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
@@ -1117,16 +1121,28 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const rawSourceUnits = unitSignature(challengeText);
   const groundedSpeedUnit = singleGroundedSpeedUnitSignature(challengeText);
   const sourceUnits = rawSourceUnits || groundedSpeedUnit;
-  const unitsA = unitSignature(rawEvidence.operandA) || unitSignatureAfterEvidence(challengeText, rawEvidence.operandA);
-  const unitsB = unitSignature(rawEvidence.operandB) || unitSignatureAfterEvidence(challengeText, rawEvidence.operandB);
-  const inheritedSpeedUnit = speedMagnitudeChange && Boolean(groundedSpeedUnit) &&
-    sourceUnits === groundedSpeedUnit;
+  const unitsA = unitSignature(rawEvidence.operandA) || (speedMagnitudeChange ? '' : unitSignatureAfterEvidence(challengeText, rawEvidence.operandA));
+  const unitsB = unitSignature(rawEvidence.operandB) || (speedMagnitudeChange ? '' : unitSignatureAfterEvidence(challengeText, rawEvidence.operandB));
+  const speedCueText = normalizeCueTokens(challengeText).join('');
+  const inheritedSpeedUnit = Boolean(groundedSpeedUnit) &&
+    (!unitsA || unitsA === groundedSpeedUnit) &&
+    (!unitsB || unitsB === groundedSpeedUnit) &&
+    (speedMagnitudeChange || (
+      /(?:spe+ds?\w*by|speed\w*by|acc?elerat\w*by|boost\w*by|slow\w*by|reduc\w*by|decreas\w*by|gain\w*by|lose\w*by|increase\w*by)/u.test(speedCueText) &&
+      /(?:new|total)?(?:speed|velocity)/u.test(speedCueText)
+    ));
   const forceDimension = physicalDimension(challengeText) === 'force';
   const inheritedForceUnit = (explicitForceIncrease || explicitForceReduction || explicitForceScale) && forceDimension &&
     ((!unitsA && unitsB === sourceUnits) || (!unitsB && unitsA === sourceUnits));
   const validSpeedTimeProduct = speedTimeProduct && Boolean(unitsA) && Boolean(unitsB);
   if (!inheritedSpeedUnit && !inheritedForceUnit && !validSpeedTimeProduct &&
-      ((sourceUnits && (!unitsA || !unitsB)) || unitsA !== unitsB)) return fail('unit-evidence-mismatch');
+      ((sourceUnits && (!unitsA || !unitsB)) || unitsA !== unitsB)) {
+    if (Array.isArray(diagnostics)) diagnostics.unitCheck = {
+      rawSourceUnits, sourceUnits, groundedSpeedUnit, unitsA, unitsB,
+      speedMagnitudeChange, speedCueText, inheritedSpeedUnit
+    };
+    return fail('unit-evidence-mismatch');
+  }
   const n = value.operator === '+' ? operandA + operandB :
     value.operator === '-' ? operandA - operandB :
     value.operator === '*' ? operandA * operandB : operandA / operandB;
@@ -1223,6 +1239,13 @@ function summarizeSolverOutput(value, pass, challengeText) {
     } : null,
     acceptedByLocalChecks: Boolean(localCheck),
     localCheckFailures: [...new Set(localCheckFailures)],
+    unitDiagnostics: {
+      source: unitSignature(challengeText),
+      groundedSpeedUnit: singleGroundedSpeedUnitSignature(challengeText),
+      operandA: unitSignature(item?.aE ?? item?.operandAEvidence),
+      operandB: unitSignature(item?.bE ?? item?.operandBEvidence),
+      check: localCheckFailures.unitCheck ?? null
+    },
     evidence: item ? {
       operandA: cleanEvidenceText(item.aE ?? item.operandAEvidence, 100),
       operandB: cleanEvidenceText(item.bE ?? item.operandBEvidence, 100),
@@ -1356,7 +1379,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       : null;
     const lessons = buildVerificationLearningGuidance(previousFailures);
     const puzzle = String(challengeText ?? '');
-    if (!puzzle.trim() || puzzle.length > 2200) return null;
+    if (!puzzle.trim() || puzzle.length > 400) return null;
     const prompt = [
       'Solve the final arithmetic question.',
       independent,
