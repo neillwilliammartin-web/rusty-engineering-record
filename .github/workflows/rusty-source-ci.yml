@@ -101,6 +101,33 @@ jobs:
               raise SystemExit(f"Unexpected isolated workflow_run types: {automatic.get('types')}")
           if automatic.get("branches") != ["rusty-production-release-20261211"]:
               raise SystemExit(f"Unexpected isolated workflow_run branches: {automatic.get('branches')}")
+
+          job_condition = isolated["jobs"]["validate-and-deploy"].get("if", "")
+          for required in [
+              "github.event.workflow_run.conclusion == 'success'",
+              "github.event.workflow_run.event == 'push'",
+              "github.event.workflow_run.head_branch == 'rusty-production-release-20261211'",
+          ]:
+              if required not in job_condition:
+                  raise SystemExit(f"Isolated automatic trigger is missing condition: {required}")
+
+          steps = isolated["jobs"]["validate-and-deploy"]["steps"]
+          step_names = [step.get("name", "") for step in steps]
+          if step_names.count("Revoke the one-run isolated diagnostic secret") != 1:
+              raise SystemExit("Isolated workflow must revoke the diagnostic token exactly once.")
+          if "Remove the one-run diagnostic secret" in step_names:
+              raise SystemExit("Duplicate isolated diagnostic secret cleanup step remains.")
+
+          provenance_path = Path("recovery-artifacts/v98/RECOVERED-SOURCE-TREE.json")
+          provenance = __import__("json").loads(provenance_path.read_text(encoding="utf-8"))
+          if provenance.get("originalSource", {}).get("commitSha") != "ee2262315d860d401932d92d9d2ab43258eaf85c":
+              raise SystemExit("Recovered v98 source commit SHA does not match the live annotation.")
+          if provenance.get("originalSource", {}).get("treeSha") != "dcd6ea2fff1936d95cde2e4c47836ca619d01ae7":
+              raise SystemExit("Recovered v98 source tree SHA is not the verified tree.")
+          if provenance.get("validation", {}).get("builtIndexJs", {}).get("sha256") != "3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1":
+              raise SystemExit("Recovered v98 source build does not match the live production bundle.")
+          if provenance.get("validation", {}).get("exactLiveBundleMatch") is not True:
+              raise SystemExit("Recovered v98 source build has no exact live-bundle match.")
           PY
 
       - name: Ensure manual release workflows match the default-branch dispatch definitions
