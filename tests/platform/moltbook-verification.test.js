@@ -200,6 +200,46 @@ test('normalises uniquely wrapped Workers AI operands, confidence and quoted evi
   assert.deepEqual(submitted, { verification_code: c.verification_code, answer: '15.00' });
 });
 
+test('unwraps two-level numeric and confidence wrappers while recording only field names', async () => {
+  const nested = {
+    operandA: { value: { numericValue: '20', unit: 'metres per second' }, unit: 'metres per second' },
+    operandB: { amount: { number: '5', unit: 'metres per second' } },
+    operator: '-',
+    confidence: { score: { percentage: '99%' } },
+    aE: { quote: 'twenty metres per second' },
+    bE: { quote: 'five metres per second' },
+    opE: { text: 'slows by' },
+    qE: { text: 'new speed' }
+  };
+  const solver = createWorkersAiChallengeSolver({
+    async run() { return { response: JSON.stringify(nested) }; }
+  });
+  const parsed = await solver(c.challenge_text, { pass: 1 });
+
+  assert.equal(parsed.operandA, 20);
+  assert.equal(parsed.operandB, 5);
+  assert.equal(parsed.confidence, 0.99);
+  assert.deepEqual(parsed._solverValueShapes.operandA.childKeys, ['numericValue', 'unit']);
+  assert.deepEqual(parsed._solverValueShapes.operandB.childKeys, ['number', 'unit']);
+  assert.deepEqual(parsed._solverValueShapes.confidence.childKeys, ['percentage']);
+  assert.equal(JSON.stringify(parsed).includes('twenty metres per second'), true);
+});
+
+test('rejects multiple nested numeric paths instead of selecting one', async () => {
+  const nested = {
+    operandA: { value: { number: 20 }, amount: 20 },
+    operandB: { value: 5 },
+    operator: '-',
+    confidence: { score: { value: 0.99 }, probability: 0.99 }
+  };
+  const solver = createWorkersAiChallengeSolver({
+    async run() { return { response: JSON.stringify(nested) }; }
+  });
+  const parsed = await solver(c.challenge_text, { pass: 1 });
+  assert.equal(parsed.operandA, null);
+  assert.equal(parsed.confidence, null);
+});
+
 test('does not guess when a wrapped Workers AI field has multiple plausible numeric values', async () => {
   const ambiguous = {
     operandA: { value: 20, number: 21 },
