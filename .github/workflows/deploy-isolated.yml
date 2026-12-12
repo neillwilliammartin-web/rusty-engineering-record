@@ -454,12 +454,12 @@ jobs:
             delete_status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' \
               -X DELETE -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
               "$root/secrets/RUSTY_ISOLATED_TEST_TOKEN" || true)"
-            if [[ "$delete_status" == "200" || "$delete_status" == "204" || "$delete_status" == "404" ]]; then
+            if [[ "$delete_status" == "200" || "$delete_status" == "404" ]]; then
               break
             fi
             sleep 2
           done
-          if [[ "$delete_status" != "200" && "$delete_status" != "204" && "$delete_status" != "404" ]]; then
+          if [[ "$delete_status" != "200" && "$delete_status" != "404" ]]; then
             cat "$response_file" || true
             echo "::error::Could not revoke the one-run isolated diagnostic token (HTTP $delete_status)."
             exit 1
