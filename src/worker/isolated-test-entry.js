@@ -288,6 +288,12 @@ export default {
         return new Response('Not found', { status: 404 });
       }
     }
+    if (url.pathname === '/version-probe') {
+      // Authenticated, side-effect-free check that the secret-bearing version
+      // is receiving POST requests before the one-shot scheduled diagnostic.
+      if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+      return new Response(null, { status: 204 });
+    }
     if (url.pathname === '/run-scheduled-now') {
       if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
       if (Date.now() - lastScheduledDiagnosticAt < 60_000) {
