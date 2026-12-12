@@ -760,8 +760,9 @@ export function createMoltbookHeartbeatPlatform({
     const apiVerificationStatus = verificationStatusOf(post);
     const pending = profileVerificationStatus === 'pending' || apiVerificationStatus === 'pending';
     const renderedVerified = renderedCard.verificationStatus === 'verified';
+    const renderedTimeMatches = !renderedCard.createdAt || matchesTimestamp(post, renderedCard.createdAt);
     const profileMatch = postIdMatches && contentMatches && titleMatches && authorIsCorrect && timeMatches &&
-      (!renderedCard.title || renderedCard.title === post.title);
+      renderedTimeMatches && (!renderedCard.title || renderedCard.title === post.title);
     // Visibility is proven by the visitor-rendered profile card plus the exact
     // individual public post record. Challenge status is a separate fact.
     const visible = profileMatch;
