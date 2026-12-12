@@ -299,3 +299,20 @@ test('isolated scheduled heartbeat uses local offline adapters without network r
   assert.equal(proof.externalFetchAttempts, 0, 'scheduled adapters must not reach the blocked network fetch');
   assert.equal(proof.publicSubmitBlocked, true);
 });
+
+
+const isolatedRuntimeConfig = JSON.parse(readFileSync(new URL('../../wrangler.isolated-runtime.jsonc', import.meta.url), 'utf8'));
+
+test('isolated runtime proof config uses only isolated D1/KV and disables AI, Cron and public actions', () => {
+  assert.equal(isolatedRuntimeConfig.name, 'rusty-isolated-test-worker-20261209');
+  assert.equal(isolatedRuntimeConfig.main, 'src/worker/isolated-test-entry.js');
+  assert.equal(isolatedRuntimeConfig.workers_dev, true, 'the guarded workflow temporarily enables the isolated diagnostic hostname');
+  assert.equal(isolatedRuntimeConfig.preview_urls, false);
+  assert.equal(isolatedRuntimeConfig.ai, undefined, 'isolated runtime proof must not spend Workers AI');
+  assert.equal(isolatedRuntimeConfig.triggers, undefined, 'isolated runtime proof must not create a Cron schedule');
+  assert.deepEqual(isolatedRuntimeConfig.d1_databases.map(item => item.database_id), ['beef045c-1d5a-416d-b76b-0468a1065167']);
+  assert.deepEqual(isolatedRuntimeConfig.kv_namespaces.map(item => item.id), ['f5d978ef948d4d09a92e8ef26c6a4c34']);
+  assert.equal(isolatedRuntimeConfig.vars.RUSTY_PUBLIC_ACTIONS_ENABLED, 'false');
+  assert.equal(isolatedRuntimeConfig.vars.RUSTY_ISOLATED_NO_NETWORK, 'true');
+  assert.equal(isolatedRuntimeConfig.vars.MOLTBOOK_AGENT_ID, '00000000-0000-4000-8000-000000000000');
+});
