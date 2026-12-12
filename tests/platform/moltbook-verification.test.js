@@ -851,3 +851,40 @@ test('Rusty never exceeds one correction pass per independent parse', async () =
   assert.equal(out.verificationAttemptCount, 4);
   assert.equal(submissions, 0);
 });
+
+test('each failed verification interpretation is durably taught before its repair pass', async () => {
+  const saved = [];
+  const sequence = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    saveAttempt: async record => {
+      saved.push(record);
+      sequence.push('saved:' + record.learningEventId);
+      return true;
+    },
+    solveChallenge: async (_text, context) => {
+      sequence.push('solve:' + context.pass);
+      return context.pass === 1 ? { ...s, opE: 'unrelated unsupported wording' } : s;
+    },
+    fetchImpl: async () => response({ success: true })
+  });
+
+  const result = await handler({ success: true, data: { verification: c } }, {
+    actionId: 'teach-each-failure-now',
+    kind: 'post'
+  });
+
+  assert.equal(result.status, 'verified');
+  assert.equal(result.failureLearningRecordsSaved, 1);
+  assert.equal(result.failureLearningSaveFailures, 0);
+  assert.equal(saved[0].status, 'failed');
+  assert.equal(saved[0].reason, 'challenge-solution-failed-local-checks');
+  assert.equal(saved[0].learningEventId, 'attempt-1');
+  assert.equal(saved[0].solverAttempts.length, 1);
+  assert.equal(saved[0].solverAttempts[0].pass, 1);
+  assert.ok(sequence.indexOf('saved:attempt-1') < sequence.indexOf('solve:3'),
+    'the failed attempt must be persisted before Rusty is asked to repair it');
+  assert.equal(saved.at(-1).status, 'verified');
+  assert.equal(saved.at(-1).learningEventId, 'final');
+});
