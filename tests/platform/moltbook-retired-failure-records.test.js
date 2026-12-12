@@ -64,7 +64,7 @@ for (const record of archive.records) {
     });
 
     assert.equal(outcome.status, 'quarantined', record.caseId);
-    assert.equal(solverCalls, 2, `${record.caseId}: independent checks must run`);
+    assert.equal(solverCalls, 4, `${record.caseId}: independent checks plus one bounded correction each must run`);
     assert.equal(submitCalls, 0, `${record.caseId}: no answer may be sent`);
   });
 }
