@@ -1,4 +1,4 @@
-# Manual dispatch only. The isolated Worker is never triggered by candidate pushes or by a recurring Cron.
+# Isolated proof runs manually for diagnostics and automatically after successful source CI on the production-release branch. No recurring Cron.
 name: Rusty isolated validation and deploy
 
 on:
@@ -16,30 +16,42 @@ on:
         description: "Type DEPLOY-ISOLATED to deploy only the isolated Rusty Worker"
         required: true
         type: string
+  workflow_run:
+    workflows: ["Rusty source CI"]
+    types: [completed]
+    branches:
+      - rusty-production-release-20261211
 
 permissions:
   contents: read
 
 concurrency:
-  group: rusty-isolated-worker-deploy
+  group: rusty-isolated-worker-deploy-${{ github.event.workflow_run.head_sha || inputs.source_branch }}
   cancel-in-progress: false
 
 jobs:
   validate-and-deploy:
     timeout-minutes: 39
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && contains(fromJSON('["rusty-reliability-current-release-20261211","rusty-production-release-20261211"]'), inputs.source_branch) && inputs.confirmation == 'DEPLOY-ISOLATED' }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && contains(fromJSON('["rusty-reliability-current-release-20261211","rusty-production-release-20261211"]'), inputs.source_branch) && inputs.confirmation == 'DEPLOY-ISOLATED') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'rusty-production-release-20261211') }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out the isolated candidate source
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.source_branch }}
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.source_branch }}
  
       - name: Pin the exact source commit under test
         shell: bash
+        env:
+          EXPECTED_SOURCE_COMMIT: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || '' }}
         run: |
+          set -euo pipefail
           candidate_source_commit="$(git rev-parse HEAD)"
           [[ "$candidate_source_commit" =~ ^[a-f0-9]{40}$ ]]
+          if [[ -n "$EXPECTED_SOURCE_COMMIT" && "$candidate_source_commit" != "$EXPECTED_SOURCE_COMMIT" ]]; then
+            echo "::error::Checked-out source SHA differs from the successful source-CI run SHA."
+            exit 1
+          fi
           echo "CANDIDATE_SOURCE_COMMIT=$candidate_source_commit" >> "$GITHUB_ENV"
           echo "Isolated validation is pinned to $candidate_source_commit."
 
