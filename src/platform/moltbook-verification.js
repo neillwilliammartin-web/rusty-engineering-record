@@ -90,6 +90,49 @@ function parseJson(s) {
     return parsePartialJsonObject(s);
   }
 }
+function uniqueStrictNumericLeaves(value, { percentage = false } = {}, depth = 0) {
+  if (Number.isFinite(value)) {
+    return [percentage && value > 1 && value <= 100 ? value / 100 : value];
+  }
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (percentage && /^\d+(?:\.\d+)?\s*%$/u.test(text)) {
+      const parsed = Number.parseFloat(text);
+      return Number.isFinite(parsed) && parsed <= 100 ? [parsed / 100] : [];
+    }
+    if (/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(text)) {
+      const parsed = Number(text);
+      return Number.isFinite(parsed) ? [parsed] : [];
+    }
+    return [];
+  }
+
+  // If a container would exceed a traversal bound, fail closed instead of
+  // treating an uninspected numeric value as though it did not exist.
+  if (depth >= 4) return null;
+  if (Array.isArray(value)) {
+    if (value.length > 16) return null;
+    const leaves = [];
+    for (const item of value) {
+      const nested = uniqueStrictNumericLeaves(item, { percentage }, depth + 1);
+      if (nested === null) return null;
+      leaves.push(...nested);
+    }
+    return leaves;
+  }
+  const record = obj(value);
+  if (!record) return [];
+  const values = Object.values(record);
+  if (values.length > 24) return null;
+  const leaves = [];
+  for (const item of values) {
+    const nested = uniqueStrictNumericLeaves(item, { percentage }, depth + 1);
+    if (nested === null) return null;
+    leaves.push(...nested);
+  }
+  return leaves;
+}
+
 function strictModelScalar(value, allowedKeys, { percentage = false } = {}, depth = 0) {
   let scalar = Number.isFinite(value) ? value : null;
   if (scalar === null && typeof value === 'string') {
@@ -114,11 +157,20 @@ function strictModelScalar(value, allowedKeys, { percentage = false } = {}, dept
   }
   const record = obj(value);
   if (!record) return null;
-  const candidates = allowedKeys
-    .filter(key => Object.hasOwn(record, key))
+  const matchingKeys = allowedKeys.filter(key => Object.hasOwn(record, key));
+  const candidates = matchingKeys
     .map(key => strictModelScalar(record[key], allowedKeys, { percentage }, depth + 1))
     .filter(candidate => candidate !== null);
-  return candidates.length === 1 ? candidates[0] : null;
+  // Count every numeric leaf, not just leaves under recognised names. This
+  // prevents a valid-looking "value" field from hiding a second numeric field.
+  const allLeaves = uniqueStrictNumericLeaves(record, { percentage }, depth + 1);
+  if (!Array.isArray(allLeaves) || allLeaves.length !== 1) return null;
+  if (matchingKeys.length > 0) return candidates.length === 1 ? candidates[0] : null;
+
+  // An unfamiliar wrapper is accepted only when the entire bounded object
+  // contains exactly one numeric leaf. Source evidence, unit and arithmetic
+  // checks still have to pass before any verification answer can be submitted.
+  return allLeaves[0];
 }
 
 function strictModelEvidence(value, depth = 0) {

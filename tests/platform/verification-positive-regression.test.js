@@ -281,8 +281,8 @@ test('unknown nested solver wrappers remain quarantined while sanitized field-sh
     solveChallenge: async () => {
       solverCalls += 1;
       return {
-        operandA: { wrapped: { numeric: 23 }, unit: 'cm/s' },
-        operandB: { measurement: { value: 7 }, unit: 'cm/s' },
+        operandA: { wrapped: { numeric: 23, alternate: 24 }, unit: 'cm/s' },
+        operandB: { measurement: { value: 7, alternate: 8 }, unit: 'cm/s' },
         operator: '+',
         confidence: { scoreBand: 'high' },
         aE: 'twenty three centimetres per second',
@@ -354,4 +354,63 @@ test('the second captured live centimetres-per-second challenge verifies only wi
   assert.equal(result.verificationAttempts[1].unitDiagnostics.operandB, '*centimetre|/second');
   assert.equal(submissions.length, 1);
   assert.equal(submissions[0].answer, '28.00');
+});
+
+test('rejects known numeric wrappers when an additional unknown numeric leaf makes the object ambiguous', async () => {
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-known-plus-unknown-wrapper-regression',
+    clock: () => Date.parse('2026-12-12T19:00:00.000Z'),
+    solveChallenge: async () => ({
+      operandA: { value: 23, diagnosticValue: 24, unit: 'centimetres per second' },
+      operandB: { value: 7, unit: 'centimetres per second' },
+      operator: '+',
+      confidence: { score: 0.99 },
+    }),
+    fetchImpl: async () => {
+      submissions += 1;
+      return response({ success: true });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_mixed_wrapper',
+    challenge_text: 'A runner travels at twenty three centimetres per second and accelerates by seven centimetres per second. What is the new velocity?',
+    expires_at: '2026-12-12T20:00:00.000Z'
+  } } });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(submissions, 0);
+});
+
+test('rejects unknown wrappers when a traversal bound could hide another numeric leaf', async () => {
+  let submissions = 0;
+  const operandA = Object.fromEntries([
+    ['firstCandidate', 23],
+    ...Array.from({ length: 24 }, (_, index) => ['metadata' + index, 'not numeric']),
+    ['hiddenCandidate', 24]
+  ]);
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-overflow-wrapper-regression',
+    clock: () => Date.parse('2026-12-12T19:00:00.000Z'),
+    solveChallenge: async () => ({
+      operandA,
+      operandB: { value: 7, unit: 'centimetres per second' },
+      operator: '+',
+      confidence: { score: 0.99 },
+      aE: 'twenty three centimetres per second',
+      bE: 'seven centimetres per second',
+      opE: 'accelerates by',
+      qE: 'new velocity'
+    }),
+    fetchImpl: async () => {
+      submissions += 1;
+      return response({ success: true });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_overflow_wrapper',
+    challenge_text: 'A runner travels at twenty three centimetres per second and accelerates by seven centimetres per second. What is the new velocity?',
+    expires_at: '2026-12-12T20:00:00.000Z'
+  } } });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(submissions, 0);
 });
