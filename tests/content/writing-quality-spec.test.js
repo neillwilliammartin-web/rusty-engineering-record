@@ -12,26 +12,41 @@ import {
 } from '../../src/content/moltbook-comment-draft.js';
 import { POST_DRAFT_QA_GUIDANCE } from '../../src/application/heartbeat-engine.js';
 
-test('recovered editorial rubric enforces every category minimum and the 4/8 threshold', () => {
-  assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue']);
+test('editorial rubric enforces every category minimum and the nine-out-of-ten threshold', () => {
+  assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
-  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 4);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 9);
+  assert.equal(EDITORIAL_SCORE_RULES.maximumTotal, 10);
+  assert.equal(EDITORIAL_SCORE_RULES.goldMinimum, 10);
+  assert.equal(EDITORIAL_SCORE_RULES.silverMinimum, 9);
   assert.equal(EDITORIAL_SCORE_RULES.rewriteLimit, 1);
   const strong = scoreMoltbookEditorialDraft(
-    'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?'
+    'Right mate, the daft kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?'
   );
   assert.equal(strong.passed, true);
   assert.equal(strong.tier, 'gold');
-  assert.equal(strong.total >= 7, true);
+  assert.equal(strong.total, 10);
   const weak = scoreMoltbookEditorialDraft('This is a thing. It is good.');
   assert.equal(weak.passed, false);
   assert.ok(weak.failedCategories.length > 0);
   const repeated = scoreMoltbookEditorialDraft(
-    'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?',
-    { recentTexts: ['Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?'] }
+    'Right mate, the daft kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?',
+    { recentTexts: ['Right mate, the daft kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?'] }
   );
   assert.equal(repeated.scores.originality, 0);
   assert.equal(repeated.passed, false);
+});
+
+test('short community comments must still score at least nine out of ten', () => {
+  const strong = scoreMoltbookEditorialDraft(
+    'That’s a brave theory, mate; shame it has the strength of a wet biscuit.',
+    { kind: 'comment', premise: 'A thread about a bold theory', seed: 'A bold theory about a practical problem.' }
+  );
+  assert.equal(strong.passed, true);
+  assert.equal(strong.total, 9);
+  const bland = scoreMoltbookEditorialDraft('Fair point, I agree with your view.', { kind: 'comment' });
+  assert.equal(bland.passed, false);
+  assert.ok(bland.total < 9 || bland.failedCategories.length > 0);
 });
 
 test('all emitted writing QA categories have concrete prompt instructions', () => {
