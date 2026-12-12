@@ -342,7 +342,16 @@ export default {
       }
     }
     if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
-    if (url.pathname === '/health') return Response.json({ ok: true, mode: 'isolated-candidate-runtime', scheduled: false });
+    if (url.pathname === '/health') {
+      const diagnosticToken = env.RUSTY_ISOLATED_TEST_TOKEN;
+      return Response.json({
+        ok: true,
+        mode: 'isolated-candidate-runtime',
+        scheduled: false,
+        diagnosticTokenConfigured: typeof diagnosticToken === 'string' && diagnosticToken.length > 0,
+        suppliedTokenMatches: Boolean(diagnosticToken && request.headers.get('x-rusty-isolated-test-token') === diagnosticToken)
+      });
+    }
     if (url.pathname === '/d1-replay') {
       if (!env.DB || typeof env.DB.prepare !== 'function') {
         return Response.json({ ok: false, error: 'Isolated D1 binding missing' }, { status: 500 });
