@@ -577,13 +577,14 @@ function unitSignature(value) {
   let previousUnit = false;
   for (let index = 0; index < tokens.length; index += 1) {
     let token = tokens[index];
-    if (token === 'per' || collapseRepeatedLetters(token) === 'per' || token === '/' || token === '\\') {
+    const compactToken = token.replace(/([a-z])\\1+/gu, '$1');
+    if (token === 'per' || compactToken === 'per' || token === '/' || token === '\\') {
       if (previousUnit) denominator = true;
       previousNumber = false;
       previousUnit = false;
       continue;
     }
-    const normalizedNumberToken = collapseRepeatedLetters(token);
+    const normalizedNumberToken = compactToken;
     if (/^\d/u.test(token) || NUMBER_WORD_VALUES.has(normalizedNumberToken) ||
         Object.hasOwn(TENS_NUMBER_WORDS, normalizedNumberToken)) {
       previousNumber = true;
@@ -663,7 +664,8 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
   let previousUnit = evidenceHasUnits;
   for (let index = 0; index < tokens.length; index += 1) {
     let token = tokens[index];
-    if (token === 'per' || collapseRepeatedLetters(token) === 'per' || token === '/' || token === '\\') {
+    const compactToken = token.replace(/([a-z])\\1+/gu, '$1');
+    if (token === 'per' || compactToken === 'per' || token === '/' || token === '\\') {
       if (previousUnit) denominator = true;
       previousUnit = false;
       continue;
