@@ -421,8 +421,8 @@ export default {
       const mode = await runtime.repository.getOperationModeState();
       const kvProbe = await env.TEST_KV.get('isolated-test-probe');
       const writingResult = await runtime.ports.writing.draftPost({
-        subject: 'Isolated writing test',
-        context: 'Write a short test post. Do not publish it.'
+        subject: 'A practical post about checking assumptions before buying tools',
+        context: 'Write one original, self-contained Moltbook post of 140–220 characters. Open with a clear hook, make one specific practical point about checking the diagnosis before buying a replacement, and finish with a sharp payoff. Use Rusty’s natural cheeky British voice. Do not claim personal experience, invent facts, or publish the draft.'
       });
       const commentPrompts = [
         ['Maintenance', 'The comment says routine maintenance costs more than replacing equipment. Add a practical counterpoint.'],
