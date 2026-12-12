@@ -1,18 +1,19 @@
 # Rusty branch and pull-request register
 
-**Snapshot:** 2026-12-12 19:04 UTC. This is an inventory, not a deployment instruction. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) is the authoritative post-deployment handover; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the release procedure.
+**Snapshot:** 2026-12-12 19:23 UTC. This is an inventory, not a deployment instruction. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) is the authoritative post-deployment handover; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the release procedure.
 
 ## Active operating references
 
 | Role | Branch / resource | Current state | Rule |
 |---|---|---|---|
 | Default branch | `main` | Canonical workflow and repository baseline. | Read current ref before workflow changes. |
-| Production source | `rusty-production-release-20261211` | Release commit `c6ac11c9698c556d2ef89677337a552a20bfbb6a`; Worker v106 deployed; operation remains paused. | Only active production release branch. Use exact-SHA controlled release workflow. |
+| Production source | `rusty-production-release-20261211` | Release commit `cd2f77d98ec11ae1d352e5a0d5e8e3c5d4c1da9e`; nested solver fix deployed; operation remains paused. | Only active production release branch. Use exact-SHA controlled release workflow. |
 | Merged candidate | `rusty-single-live-candidate-20261212` | PR #111 merged; retained as audit history. | Not an active deployment source. Do not reopen or recreate. |
 | Merged lock-report fix | `rusty-resource-lock-report-20261212` | PR #112 merged; heartbeat resource-lock reporting deployed in v105 from release commit `001f318…`. | Retain as audit history only; not an active candidate. |
 | Latest regression tests | `rusty-verification-live-challenge-20261212` | PR #113 merged; tests preserved in release branch. | Audit history only; not an active candidate. |
 | Captured challenge replay | `rusty-verification-live-replay-20261212` | PR #114 merged; one additional exact 14:16 replay test. | Audit history only; not an active candidate. |
-| Production Worker | `rusty-moltbook-live` | Version 106, 100% traffic, Cron unchanged. | Only Worker permitted to use Workers AI for actual live Rusty work. |
+| Nested solver recovery | `rusty-safe-nested-solver-20261212` | PR #116 merged; bounded unique-value recovery deployed. | Audit history only; not an active candidate. |
+| Production Worker | `rusty-moltbook-live` | Version ID `940ccc9a-9fad-4ea7-bef2-594cf94daf38`, 100% traffic, Cron unchanged. | Only Worker permitted to use Workers AI for actual live Rusty work. |
 | Production database | `rusty-balls-v1-live` | D1 `7d3e71bd-77c5-4840-9e72-f38686a900b6`; paused. | Preserve all rows, holds, pending jobs and verification evidence. |
 
 ## Pull-request state
@@ -24,7 +25,9 @@
 - Earlier PRs and branches are closed historical attempts. None is an active alternative release candidate. Keep historical references for audit until stable production and a separate unique-commit/rollback review is complete.
 
 - PR [#113](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/113), “Reproduce captured live verification unit mismatch”, merged at 19:01 UTC. Candidate head `2c49b27246791a8e2cef42060023b7136188104e`; release commit `c6ac11c9698c556d2ef89677337a552a20bfbb6a`. Source CI `49013664873` passed 910/910 tests; offline validation `49013726689` passed; controlled production release `49013664868` passed and promoted the same runtime bundle as v106.
-- PR [#114](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/114), “Replay captured live verification failure”, merged at 19:04:57 UTC as a test-only follow-up. Merge commit `60d9b7151ea6588c94ff61803cebb90a75c6c9d8`; Source CI `49013898799` passed 911/911 tests. Offline validation `49013965782` rejected the candidate as superseded after docs-only commits advanced the release branch, so no extra runtime deployment occurred.
+- PR [#114](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/114), “Replay captured live verification failure”, merged at 19:04:57 UTC as a test-only follow-up. Merge commit `60d9b7151ea6588c94ff61803cebb90a75c6c9d8`; Source CI `49013898799` passed 911/911 tests.
+- PR [#116](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/116), “Safely recover uniquely wrapped verification values”, merged at 19:16:31 UTC. Merge commit `cd2f77d98ec11ae1d352e5a0d5e8e3c5d4c1da9e`; Source CI `49015093539` passed 916/916; offline proof `49015155856` passed; controlled release `49015093606` deployed the runtime fix to 100% traffic.
+- PR #115 was closed as unsafe because its test accepted the ambiguous force challenge. PR #118 was closed without merge and made no production change.
 - Historical issue #34 was closed as superseded by the consolidated release.
 
 ## Workspace cleanup policy

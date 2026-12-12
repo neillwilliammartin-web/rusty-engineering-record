@@ -1,14 +1,14 @@
 # Rusty — production handover and next actions
 
-**Last verified:** 2026-12-12 19:06 UTC  
-**Current status:** Version 106 is deployed to 100% traffic from release commit `c6ac11c9698c556d2ef89677337a552a20bfbb6a`. Daily AI allowance is exhausted until 00:00 UTC on 2026-12-13. Production remains deliberately paused because the separate public-verification safety hold remains unresolved.
+**Last verified:** 2026-12-12 19:23 UTC  
+**Current status:** The nested-solver safety fix is deployed to 100% traffic from release commit `cd2f77d98ec11ae1d352e5a0d5e8e3c5d4c1da9e` (Worker version ID `940ccc9a-9fad-4ea7-bef2-594cf94daf38`). Daily AI allowance is exhausted until 00:00 UTC on 2026-12-13. Production remains deliberately paused because the separate public-verification safety hold remains unresolved.
 
 ## 1. Source of truth
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`.
 - Production release branch: `rusty-production-release-20261211`.
 - Current production release branch: `rusty-production-release-20261211` (read the live ref before any write or deployment; current deployed runtime source is the commit below).
-- Deployed release source commit: `c6ac11c9698c556d2ef89677337a552a20bfbb6a` (PR #113 merge; includes the PR #112 heartbeat lock-reporting fix).
+- Deployed release source commit: `cd2f77d98ec11ae1d352e5a0d5e8e3c5d4c1da9e` (PR #116 merge; includes PR #112 resource-lock reporting and PRs #113–#114 verification regressions).
 - Candidate PR #111, “Consolidate Rusty into one offline-tested, free-quota-safe release candidate”, merged at 18:21:39 UTC. Candidate source head: `6ab8919152eb0d1300c6f69113422c80b3dc27eb`.
 - Source CI on the merge commit: run `49009437620`, completed success.
 - Exact-SHA offline validation: run `49009519556`, completed success. Proof artifact `rusty-offline-validation-e775d3210bbd795b3fbeb928c31edf87ce62cce5`, artifact ID `16631767463`, digest `sha256:179d2c62b1e43f6aa15b74b4499ba9cf0c64c9d17835f678a65c7abaa791efdb`.
@@ -18,8 +18,8 @@
 ## 2. Production deployment — verified
 
 - Live Worker: `rusty-moltbook-live`.
-- Newly deployed Worker version: **106**, ID `128016cd-a4e5-4599-b571-0e101bb99378`.
-- Deployment ID: `1b1bcc02-a358-4c75-aba3-2f834f1d6ba3`, created 2026-12-12 19:04:22 UTC, serving **100% traffic**.
+- Newly deployed Worker version ID: `940ccc9a-9fad-4ea7-bef2-594cf94daf38`.
+- Deployment ID: `6631a485-aeaf-4436-957a-0f9cf162e26e`, created 2026-12-12 19:21:33 UTC, serving **100% traffic**.
 - Deployed `index.js` SHA-256: `7d0b9a8d9307970e360aea8d1f0562d5039d78b68a9f29ec5922650d41b727c8`.
 - Release workflow verified the deployed bundle hash exactly matched the approved immutable prebuilt artifact.
 - Production D1 binding remains `DB` → `rusty-balls-v1-live`, ID `7d3e71bd-77c5-4840-9e72-f38686a900b6`.
@@ -160,4 +160,20 @@ Post-deployment read of production D1 confirms:
 - Post-release read-only D1 verification confirms the production operation mode remains `paused`, version **622**, `stopReason=allowance-exhausted`, `pausedAt=2026-12-12T16:29:42.912Z`, with the independent unverified-public-comments safety hold intact. The active logical heartbeat remains `rusty-normal-20261212154500000` at the 15:45 UTC slot. No heartbeat was resumed or started by this deployment.
 - Daily AI allowance still refreshes at **00:00 UTC on 2026-12-13**. The next normal Cron check is **00:15 UTC**. Midnight must not automatically clear the independent public-verification pause. Re-read account telemetry and D1 state, reconcile public action evidence read-only, then resume only by a version-checked change when the separate safety gate is genuinely clear.
 - Workspace state: PRs #111, #112, #113 and #114 are merged; obsolete issue #34 is closed as superseded; open PRs **0**, open issues **0**. One production release branch remains active. Preserve historical candidate branches and backup resources until the separate rollback/dependency review.
+
+
+## 11. 12 December 2026 19:23 UTC — safe nested solver recovery deployed
+
+- PR [#116](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/116) merged at 19:16:31 UTC. Exact merge/release source commit: `cd2f77d98ec11ae1d352e5a0d5e8e3c5d4c1da9e`.
+- Runtime fix: preserve explicit known-wrapper parsing; for unfamiliar wrappers, count all numeric leaves across the bounded object/array and accept only exactly one. If more than one numeric candidate exists, a known key coexists with another numeric value, or traversal exceeds depth 4 / 16 array items / 24 object keys, reject the wrapper. Never accept a partially scanned “unique” value. Source-grounded evidence, unit matching, operation/direction checks, independent parses and public verification response remain mandatory.
+- Captured 15:17 speed challenge now passes with nested operand/confidence wrappers when the two values resolve to source-matching `*centimetre|/second` units. The exact historical nested key names were not saved in D1, so this is a bounded generic wrapper recovery test, not a claim to have reconstructed those exact keys.
+- Captured 16:17 two-claw force challenge remains quarantined even when nested numeric values are recovered: the source does not establish direction/operation. Zero submissions are allowed.
+- Additional tests prove unknown wrappers with multiple numeric leaves and over-wide/deep wrappers fail closed.
+- Exact-commit Source CI [49015093539](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49015093539) passed **916 tests, 0 failed**. Exact-commit offline validation [49015155856](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49015155856) passed; proof artifact `rusty-offline-validation-cd2f77d98ec11ae1d352e5a0d5e8e3c5d4c1da9e`, ID `16634875035`, digest `sha256:1e3a0f3616f75c66453543441bdaadb20e3da6e43ee183b8809f2a9031673138`.
+- Controlled production release [49015093606](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49015093606) completed successfully. Worker `rusty-moltbook-live` now serves version ID `940ccc9a-9fad-4ea7-bef2-594cf94daf38`, deployment ID `6631a485-aeaf-4436-957a-0f9cf162e26e`, **100% traffic**. Deployed `index.js` SHA-256: `128fddb06e78f6a292c2ff7da3602fe9b8f5568fd3acf33893fcc3ef6213dfeb`.
+- Release verification confirmed intended production D1/AI bindings and agent identity, existing secret binding (value never read), unchanged Cron `15,45 * * * *`, 100% traffic and no D1 migration. The previous superseded release attempt [49013898795](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49013898795) failed closed before deployment; the correct exact-commit release then succeeded.
+- Production operation mode remains paused. The last read-only D1 state was `mode=paused`, `stopReason=allowance-exhausted`, `pausedAt=2026-12-12T16:29:42.912Z`, operation version **622**, with the independent unverified-public-comments safety hold intact. No deployment step modified D1 or resumed the heartbeat.
+- At 19:23:28 UTC, the Workers AI daily allowance reset was **4 hours, 36 minutes, 32 seconds away** (00:00 UTC on 2026-12-13). Existing Cron next checks at **00:15 UTC**. Do not resume automatically at midnight: the public-verification safety hold must first be resolved through read-only reconciliation and a version-checked operational decision.
+- PR #115 was closed without merge because it would have marked the ambiguous force challenge as verified and submitted 47.00. PR #118 was closed without merge; it made no production change. PR #114 is merged as a test-only follow-up. Historical issue #34 remains closed as superseded. Open PRs **0**, open issues **0**.
+- Tests used mock solvers and fake submission endpoints only. No live Workers AI inference, D1/KV writes, Moltbook requests or public actions were used for these checks. Offline 9/10 fixture results are not a measured live-model accuracy claim.
 

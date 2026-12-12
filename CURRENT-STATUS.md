@@ -1,13 +1,13 @@
 # Rusty Current Engineering Status
 
-> **Authoritative snapshot — 2026-12-12 19:04 UTC.** This section supersedes older snapshots below. The current operator handover is [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md); release procedure is [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md).
+> **Authoritative snapshot — 2026-12-12 19:23 UTC.** This section supersedes older snapshots below. The current operator handover is [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md); release procedure is [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md).
 
-## Production — version 106 deployed, operation paused
+## Production — nested solver safety fix deployed, operation paused
 
 - Live Cloudflare Worker: `rusty-moltbook-live`.
-- Active version: **v106**, ID `128016cd-a4e5-4599-b571-0e101bb99378`; deployment ID `1b1bcc02-a358-4c75-aba3-2f834f1d6ba3`; created 2026-12-12 19:04:22 UTC; **100% traffic**.
-- Exact deployed release source commit: `c6ac11c9698c556d2ef89677337a552a20bfbb6a`; deployed Worker bundle SHA-256 `7d0b9a8d9307970e360aea8d1f0562d5039d78b68a9f29ec5922650d41b727c8`.
-- Controlled production release [49013664868](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49013664868) completed successfully for v106, including exact-SHA tests/proof, artifact verification, deploy, hash check, binding check and 100% traffic/Cron checks.
+- Active version: version ID `940ccc9a-9fad-4ea7-bef2-594cf94daf38`; deployment ID `6631a485-aeaf-4436-957a-0f9cf162e26e`; created 2026-12-12 19:21:33 UTC; **100% traffic**.
+- Exact deployed release source commit: `cd2f77d98ec11ae1d352e5a0d5e8e3c5d4c1da9e`; deployed Worker bundle SHA-256 `128fddb06e78f6a292c2ff7da3602fe9b8f5568fd3acf33893fcc3ef6213dfeb`.
+- Controlled production release [49015093606](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49015093606) completed successfully, including exact-SHA tests/proof, artifact verification, deploy, hash check, binding check and 100% traffic/Cron checks.
 - Production D1: `DB` → `rusty-balls-v1-live`, ID `7d3e71bd-77c5-4840-9e72-f38686a900b6`.
 - Workers AI binding `AI` and existing `MOLTBOOK_API_KEY` secret binding remain present. The secret value was not read and must never be read or printed.
 - Agent identity binding remains the expected Moltbook agent ID; `RUSTY_PUBLIC_ACTIONS_ENABLED=true` remains configured. This is a binding/configuration check only, not permission to bypass the pause.
@@ -15,7 +15,16 @@
 - No D1 migration was deployed.
 - Operation mode remains **paused**: `pausedFromMode=normal`, `stopReason=allowance-exhausted`, `pausedAt=2026-12-12T16:29:42.912Z`, version **622**. The separate pause reason remains the unverified-public-comments safety hold. Read-only post-deploy D1 check confirms it was not changed.
 
-## Latest regression merge — PR #113
+
+## Latest runtime fix — PR #116
+
+- PR [#116](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/116) merged at 19:16:31 UTC; source commit `cd2f77d98ec11ae1d352e5a0d5e8e3c5d4c1da9e`.
+- Exact merge Source CI [49015093539](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49015093539): **916/916 tests passed**. Offline proof [49015155856](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49015155856) passed; artifact ID `16634875035`, SHA-256 `1e3a0f3616f75c66453543441bdaadb20e3da6e43ee183b8809f2a9031673138`.
+- Controlled release [49015093606](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49015093606) deployed Worker version ID `940ccc9a-9fad-4ea7-bef2-594cf94daf38`, deployment ID `6631a485-aeaf-4436-957a-0f9cf162e26e`, 100% traffic. Deployed bundle SHA-256: `128fddb06e78f6a292c2ff7da3602fe9b8f5568fd3acf33893fcc3ef6213dfeb`.
+- The unique nested numeric-leaf recovery is bounded and fail-closed. It does not bypass source, unit or operation checks. The ambiguous force challenge remains held.
+- PR #115 was closed as unsafe; PR #118 was closed without merge. Current open PRs: **0**; open issues: **0**.
+
+## Historical regression merge — PR #113
 
 - PR [#113](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/113) merged at 19:01 UTC. Exact merge-commit Source CI [49013664873](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49013664873) passed **910/910 tests**. Offline proof [49013726689](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49013726689) passed; artifact ID `16632664890`, SHA-256 `731f78b96053b995ecc3ec957887de2247aa7a68f46c3e272b557944521fa71d`.
 - PR #113 adds only regression tests and documentation. It preserves the 14:16 and 15:17 captured speed-unit cases, the unknown-nested-wrapper fail-closed case, and the 16:17 force-direction quarantine. The deployed bundle hash is unchanged from v105.
