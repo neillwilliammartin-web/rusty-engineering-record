@@ -18,6 +18,19 @@ The owner has clarified that the key outcome is whether the exact post/comment i
 - Do not clear the quota pause before the reset is confirmed. After 00:00 UTC on 2026-12-13, read usage and operation state, then clear the obsolete global visibility hold only after the candidate is deployed and the independent release gates are satisfied. Individual unavailable/ambiguous actions remain held.
 
 
+## 0.2 Verification / owner-visible candidate — CI passed, not deployed (2026-12-12 21:03 UTC)
+
+PR #133 (`Make verification decisions explicit and complete owner-visible posts`) has merged into `rusty-production-release-20261211`. The exact merged source commit is `213c2d98ef48a0ba5bfdfe07e2df9666c5a3c1e8`. Exact-commit Rusty source CI run `49025824901` completed successfully:
+- full offline suite: **932 passed, 0 failed, 0 skipped**;
+- exact-commit offline acceptance proof generated;
+- production build completed twice and was byte-for-byte reproducible;
+- exact prebuilt candidate upload dry-run passed; candidate artifact ID `16638348316`, bundle SHA-256 `cb8a9de1384bded20fdb0f83c93f0cbbf8f063c8b5862bd4ead63cc6c4ce09be`;
+- isolated Worker configuration build/dry-run passed with public actions disabled and `RUSTY_ISOLATED_NO_NETWORK=true`.
+
+The offline regressions include the complete-evidence/fresh-expiry/certain-submission classifier, stale challenge recovery without submitting an expired code, uncertain verification no-retry/reconcile-first, exact public readback, and owner-visible pending-verification completion.
+
+**Important release boundary:** this is source CI and build proof, not an isolated deployed Worker runtime test and not a production deployment. A fresh read-only Cloudflare inspection at 21:03 UTC still showed production Worker `rusty-moltbook-live` at v116, deployment `4c5eb3ac-6a2d-43ae-a22d-8e8ee6e32ac9`, 100% on version `5fda6e38-47b9-49b0-bbc5-66bdb792cf8a`. No candidate production deployment, D1 write, unpause, Cron change, Workers AI call or Moltbook public submission occurred. Keep production paused until the allowance reset is confirmed and the separate isolated runtime/release gates pass. Do not claim PR merge means the live Worker has changed.
+
 ## 0.1 Owner decision and candidate under validation — 2026-12-12
 
 The owner has clarified that exact public visibility is the publication objective: if Rusty's post/comment is independently read back as visible to the owner, it is complete for that objective even if Moltbook's challenge-verification label is pending. Preserve `visible-unverified` and `platformVerification=pending` as separate facts; never claim platform verification succeeded and never resubmit a visible item.
