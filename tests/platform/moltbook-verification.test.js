@@ -409,9 +409,9 @@ test('obfuscated scalar force gains are normalised, while ambiguous force totals
 test('explicit force totals pass when the same direction is stated', async () => {
   const cases = [
     {
-      challenge: 'A basket has four apples and six pears. What is the total?',
+      challenge: 'A basket has four apples and six pears altogether. What is the total?',
       solution: { operandA: 4, operandB: 6, operator: '+', confidence: 1,
-        aE: 'four apples', bE: 'six pears', opE: 'total', qE: 'What is the total?' },
+        aE: 'four apples', bE: 'six pears', opE: 'altogether', qE: 'What is the total?' },
       expected: 'verified'
     },
     {
