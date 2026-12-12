@@ -560,24 +560,46 @@ export default {
           if (value && typeof value === 'object') return { type: 'object', keys: Object.keys(value).slice(0, 12) };
           return { type: typeof value };
         };
+        const classifySolverError = error => {
+          const message = String(error?.message ?? error ?? '').toLowerCase();
+          const category = /timeout|deadline|abort/u.test(message) ? 'timeout'
+            : /rate.?limit|\\b429\\b/u.test(message) ? 'rate-limit'
+              : /neuron|budget|quota/u.test(message) ? 'usage-budget'
+                : /auth|\\b401\\b|\\b403\\b/u.test(message) ? 'authentication'
+                  : /network|fetch|connect|upstream|unavailable/u.test(message) ? 'network-or-provider'
+                    : 'unclassified';
+          const name = typeof error?.name === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,60}$/u.test(error.name)
+            ? error.name : null;
+          const code = typeof error?.code === 'string' && /^[A-Za-z0-9_.-]{1,60}$/u.test(error.code)
+            ? error.code : null;
+          const status = Number.isInteger(error?.status) && error.status >= 400 && error.status <= 599
+            ? error.status : null;
+          return { category, name, code, status, messageLength: message.length };
+        };
         const solveAndRecord = async (...args) => {
-          const output = await solver(...args);
-          let rawParsed = null;
-          try { rawParsed = typeof output?._rawResponse === 'string' ? JSON.parse(output._rawResponse) : null; } catch { rawParsed = null; }
-          rawSolverDiagnostics.push({
-            outputKeys: Object.keys(output && typeof output === 'object' ? output : {}).slice(0, 20),
-            responseDiagnosticsPresent: Boolean(output?._responseDiagnostics),
-            rawResponseLength: typeof output?._rawResponse === 'string' ? output._rawResponse.length : null,
-            parseFailed: output?._parseFailed === true,
-            operandA: describeShape(output?.operandA),
-            operandB: describeShape(output?.operandB),
-            confidence: describeShape(output?.confidence),
-            rawResponseKeys: Object.keys(rawParsed && typeof rawParsed === 'object' ? rawParsed : {}).slice(0, 12),
-            rawOperandA: describeShape(rawParsed?.operandA),
-            rawOperandB: describeShape(rawParsed?.operandB),
-            rawConfidence: describeShape(rawParsed?.confidence)
-          });
-          return output;
+          try {
+            const output = await solver(...args);
+            let rawParsed = null;
+            try { rawParsed = typeof output?._rawResponse === 'string' ? JSON.parse(output._rawResponse) : null; } catch { rawParsed = null; }
+            rawSolverDiagnostics.push({
+              threw: false,
+              outputKeys: Object.keys(output && typeof output === 'object' ? output : {}).slice(0, 20),
+              responseDiagnosticsPresent: Boolean(output?._responseDiagnostics),
+              rawResponseLength: typeof output?._rawResponse === 'string' ? output._rawResponse.length : null,
+              parseFailed: output?._parseFailed === true,
+              operandA: describeShape(output?.operandA),
+              operandB: describeShape(output?.operandB),
+              confidence: describeShape(output?.confidence),
+              rawResponseKeys: Object.keys(rawParsed && typeof rawParsed === 'object' ? rawParsed : {}).slice(0, 12),
+              rawOperandA: describeShape(rawParsed?.operandA),
+              rawOperandB: describeShape(rawParsed?.operandB),
+              rawConfidence: describeShape(rawParsed?.confidence)
+            });
+            return output;
+          } catch (error) {
+            rawSolverDiagnostics.push({ threw: true, error: classifySolverError(error) });
+            throw error;
+          }
         };
         const handler = createMoltbookVerificationHandler({
           apiKey: 'ISOLATED_TEST_ONLY_NOT_A_REAL_KEY',
