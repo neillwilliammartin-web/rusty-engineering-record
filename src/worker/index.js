@@ -20,7 +20,40 @@ export async function createReleaseRuntime(env, { runtimeFactory } = {}) {
  * agent is deliberately stopped. Both off and paused are fail-closed states.
  * If the read is unavailable or malformed, normal runtime startup is retained.
  */
-export async function readOperationModePreflight({ env } = {}) {
+function nextUtcMidnight(nowMs) {
+  const current = new Date(nowMs);
+  return new Date(Date.UTC(
+    current.getUTCFullYear(), current.getUTCMonth(), current.getUTCDate() + 1, 0, 0, 0, 0
+  )).toISOString();
+}
+
+function isSameUtcDay(left, right) {
+  const leftMs = Date.parse(left ?? '');
+  if (!Number.isFinite(leftMs)) return false;
+  return new Date(leftMs).toISOString().slice(0, 10) === new Date(right).toISOString().slice(0, 10);
+}
+
+function activeDailyAllowanceLock(state, nowMs) {
+  if (state?.stopReason !== 'allowance-exhausted') return null;
+  if (state.mode === 'off') {
+    const resetMs = Date.parse(state.offUntil ?? '');
+    if (!Number.isFinite(resetMs) || resetMs <= nowMs) return null;
+    return {
+      resource: 'Cloudflare Workers AI daily Neuron allowance',
+      resetAt: new Date(resetMs).toISOString()
+    };
+  }
+  const lockStartedAt = state.pausedAt ?? state.stoppedAt;
+  if (!isSameUtcDay(lockStartedAt, nowMs)) return null;
+  return {
+    resource: 'Cloudflare Workers AI daily Neuron allowance',
+    resetAt: nextUtcMidnight(nowMs)
+  };
+}
+
+export async function readOperationModePreflight({ env, now = Date.now() } = {}) {
+  const nowMs = typeof now === 'number' ? now : Date.parse(now);
+  if (!Number.isFinite(nowMs)) return null;
   const db = env?.DB;
   if (!db || typeof db.prepare !== 'function') return null;
   try {
@@ -32,18 +65,29 @@ export async function readOperationModePreflight({ env } = {}) {
     if (!['off', 'paused'].includes(state?.mode)) return null;
     if (state.mode === 'off' && state.offUntil) {
       const offUntil = Date.parse(state.offUntil);
-      if (!Number.isFinite(offUntil) || offUntil <= Date.now()) return null;
+      if (!Number.isFinite(offUntil) || offUntil <= nowMs) return null;
     }
+    const resourceLock = activeDailyAllowanceLock(state, nowMs);
+    const nonResourcePauseReason = state.pauseReason ??
+      (state.stopReason === 'allowance-exhausted'
+        ? 'operation-mode-paused'
+        : state.stopReason ?? (state.mode === 'paused' ? 'operation-mode-paused' : 'operation-mode-off'));
     return {
       skip: true,
       result: {
         ran: false,
         action: 'stay-off',
         operationMode: state.mode,
-        heartbeatStatus: 'stay-off',
+        heartbeatStatus: resourceLock ? 'allowance-exhausted' : 'stay-off',
         publicWrites: 0,
-        reason: state.stopReason ?? state.pauseReason ?? (state.mode === 'paused' ? 'operation-mode-paused' : 'operation-mode-off'),
-        offUntil: state.offUntil ?? null
+        reason: resourceLock
+          ? 'Cloudflare Workers AI daily Neuron allowance exhausted'
+          : nonResourcePauseReason,
+        offUntil: resourceLock?.resetAt ?? state.offUntil ?? null,
+        ...(resourceLock ? {
+          resourceLock,
+          ...(state.pauseReason ? { additionalSafetyHold: state.pauseReason } : {})
+        } : {})
       }
     };
   } catch {

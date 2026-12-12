@@ -135,3 +135,110 @@ test('operation-mode preflight fails open when the off marker has expired', asyn
   });
   assert.equal(result, null);
 });
+
+test('paused operation mode reports the live AI Neuron lock until the next UTC reset', async () => {
+  const result = await readOperationModePreflight({
+    now: Date.parse('2026-12-12T18:40:00.000Z'),
+    env: {
+      DB: {
+        prepare() {
+          return {
+            bind() {
+              return {
+                async first() {
+                  return {
+                    payload_json: JSON.stringify({
+                      mode: 'paused',
+                      stopReason: 'allowance-exhausted',
+                      pausedAt: '2026-12-12T16:29:42.912Z',
+                      pauseReason: 'Independent public-comment verification safety hold.'
+                    })
+                  };
+                }
+              };
+            }
+          };
+        }
+      }
+    }
+  });
+
+  assert.equal(result.skip, true);
+  assert.equal(result.result.action, 'stay-off');
+  assert.equal(result.result.operationMode, 'paused');
+  assert.equal(result.result.heartbeatStatus, 'allowance-exhausted');
+  assert.equal(result.result.offUntil, '2026-12-13T00:00:00.000Z');
+  assert.deepEqual(result.result.resourceLock, {
+    resource: 'Cloudflare Workers AI daily Neuron allowance',
+    resetAt: '2026-12-13T00:00:00.000Z'
+  });
+  assert.equal(result.result.additionalSafetyHold, 'Independent public-comment verification safety hold.');
+});
+
+test('an allowance lock from yesterday never masks an independent pause after the UTC reset', async () => {
+  const result = await readOperationModePreflight({
+    now: Date.parse('2026-12-13T00:05:00.000Z'),
+    env: {
+      DB: {
+        prepare() {
+          return {
+            bind() {
+              return {
+                async first() {
+                  return {
+                    payload_json: JSON.stringify({
+                      mode: 'paused',
+                      stopReason: 'allowance-exhausted',
+                      pausedAt: '2026-12-12T16:29:42.912Z',
+                      pauseReason: 'Independent public-comment verification safety hold.'
+                    })
+                  };
+                }
+              };
+            }
+          };
+        }
+      }
+    }
+  });
+
+  assert.equal(result.skip, true);
+  assert.equal(result.result.heartbeatStatus, 'stay-off');
+  assert.equal(result.result.resourceLock, undefined);
+  assert.equal(result.result.offUntil, null);
+  assert.equal(result.result.reason, 'Independent public-comment verification safety hold.');
+});
+
+test('stale or missing allowance timestamps never reopen a paused Worker or misreport exhausted quota', async () => {
+  for (const pausedAt of [null, '2026-12-11T23:59:59.000Z']) {
+    const result = await readOperationModePreflight({
+      now: Date.parse('2026-12-13T00:05:00.000Z'),
+      env: {
+        DB: {
+          prepare() {
+            return {
+              bind() {
+                return {
+                  async first() {
+                    return {
+                      payload_json: JSON.stringify({
+                        mode: 'paused',
+                        stopReason: 'allowance-exhausted',
+                        pausedAt
+                      })
+                    };
+                  }
+                };
+              }
+            };
+          }
+        }
+      }
+    });
+
+    assert.equal(result.skip, true);
+    assert.equal(result.result.heartbeatStatus, 'stay-off');
+    assert.equal(result.result.resourceLock, undefined);
+    assert.equal(result.result.reason, 'operation-mode-paused');
+  }
+});
