@@ -38,17 +38,17 @@ test('isolated version probe confirms the secret-bearing Worker receives POST wi
 
 test('isolated verification endpoint replays two captured Moltbook challenges with accounted AI and never publishes', async () => {
   let aiCalls = 0;
-  const forceSolution = {
-    operandA: 35,
-    operandB: 12,
+  const accelerationSolution = {
+    operandA: 23,
+    operandB: 7,
     operator: '+',
     confidence: 0.99,
-    aE: 'thIrT y FivE {nEu-T[oNs',
-    bE: 'tWElVe }nEu- ToNs',
-    opE: 'ToTaL- FoR|cE',
-    qE: 'wH-aT] Is^ tHe/ ToTaL- FoR|cE?'
+    aE: 'tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD',
+    bE: 'sEvEn {cMmEeTtEeRrS}/pEr SeCoNd',
+    opE: 'aCcElErAtEs- bY',
+    qE: 'wHaT<s> iS- tHe^ nEw- vElAwCiTy?'
   };
-  const velocitySolution = {
+  const gainSolution = {
     operandA: 23,
     operandB: 5,
     operator: '+',
@@ -58,19 +58,19 @@ test('isolated verification endpoint replays two captured Moltbook challenges wi
     opE: 'gAaIiNnSs',
     qE: 'wHaT< iS> tHe N eW- vElOoCiTy?'
   };
-  const solutions = [forceSolution, forceSolution, velocitySolution, velocitySolution];
   const env = {
     DB: createD1(),
     AI: {
       async run(_model, input) {
-        const callIndex = aiCalls;
         aiCalls += 1;
-        const fixture = REAL_MOLTBOOK_CHALLENGE_REPLAYS[Math.floor(callIndex / 2)];
-        assert.ok(fixture, 'only the two captured challenge fixtures should be sent to AI');
-        assert.match(input.messages[0].content, /Solve the final arithmetic question/u);
-        assert.ok(input.messages[0].content.includes(fixture.challengeText), 'the model must receive the captured challenge text');
-        assert.equal(input.messages[0].content.includes(fixture.expected.answer), false, 'the expected answer must not be disclosed to the model');
-        return { response: JSON.stringify(solutions[callIndex]), usage: { neurons: 12 } };
+        const prompt = input.messages[0].content;
+        const fixture = REAL_MOLTBOOK_CHALLENGE_REPLAYS.find(item => prompt.includes(item.challengeText));
+        assert.ok(fixture, 'the model must receive one of the captured challenge texts');
+        assert.match(prompt, /Solve the final arithmetic question/u);
+        assert.equal(prompt.includes(fixture.expected.answer), false, 'the expected answer must not be disclosed to the model');
+        const solution = fixture.id === 'live-velocity-20261212-1416'
+          ? accelerationSolution : gainSolution;
+        return { response: JSON.stringify(solution), usage: { neurons: 12 } };
       }
     },
     RUSTY_ISOLATED_NO_NETWORK: 'true',
@@ -97,12 +97,12 @@ test('isolated verification endpoint replays two captured Moltbook challenges wi
   assert.equal(result.realChallengeReplayCount, 2);
   assert.equal(result.challengeSource, 'live-moltbook-verification-learning');
   assert.deepEqual(result.challengeFixtureIds, REAL_MOLTBOOK_CHALLENGE_REPLAYS.map(item => item.id));
-  assert.deepEqual(result.answers, ['47.00', '28.00']);
+  assert.deepEqual(result.answers, ['30.00', '28.00']);
   assert.deepEqual(result.challengeResults.map(item => item.status), ['verified', 'verified']);
   assert.deepEqual(result.challengeResults.map(item => item.answerMatched), [true, true]);
   assert.deepEqual(result.challengeResults.map(item => item.operandsMatched), [true, true]);
-  assert.deepEqual(result.challengeResults.map(item => item.operandA), [35, 23]);
-  assert.deepEqual(result.challengeResults.map(item => item.operandB), [12, 5]);
+  assert.deepEqual(result.challengeResults.map(item => item.operandA), [23, 23]);
+  assert.deepEqual(result.challengeResults.map(item => item.operandB), [7, 5]);
   assert.deepEqual(result.challengeResults.map(item => item.operator), ['+', '+']);
   assert.deepEqual(result.challengeResults.map(item => item.finalIndependentParsesAccepted), [true, true]);
   assert.equal(result.verificationStatus, 'verified');
