@@ -22,12 +22,14 @@ function defer(job, reason, nextAttemptAt) {
 }
 
 function publicReadbackState(readback) {
-  if (readback?.available !== true || readback?.authoritative !== true ||
-      typeof readback.visible !== 'boolean') return 'unavailable';
-  // Visibility and verification are separate facts: a visible comment can
-  // still be awaiting its challenge. Keep that state distinct from a failed
-  // or unavailable readback so recovery never treats it as absent.
-  if (readback.visible && readback.verified === false) return 'visible-unverified';
+  if (readback?.available !== true || typeof readback.visible !== 'boolean') return 'unavailable';
+  // A visible comment with an explicit pending challenge is useful evidence
+  // even when older stored readbacks predate the authoritative flag. It must
+  // still remain uncertain and held; this branch never completes the action.
+  if (readback.visible && (readback.verified === false || readback.verificationStatus === 'pending')) {
+    return 'visible-unverified';
+  }
+  if (readback.authoritative !== true) return 'unavailable';
   return readback.visible ? 'visible' : 'not-visible';
 }
 

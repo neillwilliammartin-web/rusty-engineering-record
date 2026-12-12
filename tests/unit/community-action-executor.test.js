@@ -89,9 +89,8 @@ test('visible but unverified comments are held as verification-pending, not misl
     }),
     readback: async () => ({
       available: true,
-      authoritative: true,
+      authoritative: false,
       visible: true,
-      verified: false,
       remoteId: 'comment-pending-1',
       commentId: 'comment-pending-1',
       verificationStatus: 'pending',
