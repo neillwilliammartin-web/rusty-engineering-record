@@ -2,7 +2,7 @@ import { createAiWritingProof } from './ai-writing-proof.js';
 import { countMoltbookCommentWords, inspectMoltbookCommentDraft, inspectMoltbookNotificationReplyDraft, inspectMoltbookWritingQuality, containsMoltbookSecret } from './moltbook-comment-draft.js';
 import { moltbookWritingPlaybook } from './moltbook-performance-guidance.js';
 
-export const DEFAULT_WRITING_MODEL = '@cf/openai/gpt-oss-120b';
+export const DEFAULT_WRITING_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const DEFAULT_VERIFICATION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const DEFAULT_WRITING_MAX_OUTPUT_TOKENS = 400;
 export const DEFAULT_WRITING_MAX_INPUT_CHARS = 12_000;
