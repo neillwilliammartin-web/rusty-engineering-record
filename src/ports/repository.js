@@ -25,6 +25,8 @@ export const REPOSITORY_METHODS = Object.freeze([
   'savePostDraft',
   'getPostDraftBySlot',
   'listPostDraftHistory',
+  'getAiQuotaLock',
+  'saveAiQuotaLock',
 ]);
 
 export function assertRepositoryContract(repository) {
