@@ -118,11 +118,27 @@ export function createScheduledHandler({
     let waitBeforeNextStep = false;
     for (let stepIndex = 0; stepIndex < maxStepsPerCron; stepIndex += 1) {
       if (waitBeforeNextStep) await sleep(publicWriteGapMs);
-      const result = await runtime.runScheduledStep({
-        runId: `rusty-worker-${scheduledTime}-${executionId}-step-${stepIndex + 1}`,
-        stepIndex,
-        scheduledTime
-      });
+      const runId = `rusty-worker-${scheduledTime}-${executionId}-step-${stepIndex + 1}`;
+      let result;
+      try {
+        result = await runtime.runScheduledStep({ runId, stepIndex, scheduledTime });
+      } catch (error) {
+        // Preserve the safe failure category in Worker telemetry before the
+        // outer safety handler pauses the operation mode.
+        if (typeof logger?.info === 'function') {
+          logger.info({
+            event: 'rusty-worker-step-error',
+            cron: controller.cron,
+            scheduledTime,
+            stepIndex,
+            runId,
+            action: 'paused-after-error',
+            reason: typeof error?.code === 'string' ? error.code.slice(0, 80) : error?.name ?? 'unexpected-runtime-error',
+            errorName: error?.name ?? 'Error'
+          });
+        }
+        throw error;
+      }
       steps.push(result);
       if (isTerminalStep(result)) break;
       waitBeforeNextStep = mayHaveWrittenPublicly(result);
