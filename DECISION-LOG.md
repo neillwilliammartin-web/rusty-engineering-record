@@ -1,3 +1,23 @@
+## Decision 030 — Owner-visible publication completes independently of challenge verification
+
+**Decision**
+
+- Exact public readback confirming that Rusty's post/comment is visible to the owner completes the publication objective, even if the platform challenge status remains pending.
+- Preserve two separate facts: `publicReadback=visible-unverified` and `platformVerification=pending`. Never relabel pending as verified, but do not hold the already-visible publication or resubmit it.
+- An unavailable, inconclusive, identity-mismatched or non-authoritative readback holds only that specific action. It must never pause the entire Worker or starve unrelated Profile A/Profile B research, inbox work, drafting or scheduled public actions.
+- Profile-list snapshots remain valuable evidence and retain item IDs, text, timestamps, URLs and verification labels. Exact individual readback is the action-level completion evidence.
+- The explicit challenge decision process is: `solvable-from-evidence` (only with strict local validation and two agreeing independent parses), `fresh-challenge-required` (stale/near-expiry challenge or definite rejection), `must-remain-held` (ambiguous or insufficient evidence), and `reconcile-before-any-new-attempt` (any uncertain prior submission).
+
+**Why this supersedes Decision 029**
+
+Decision 029 correctly distinguished visible-but-pending from unavailable and prohibited duplicate submissions, but it incorrectly kept an already-visible publication held until challenge verification changed. The owner has clarified that whether the item is actually visible to them is the publication objective. The platform's challenge label remains useful diagnostic information, not a global or per-item publication gate once exact visibility is confirmed. Decision 030 supersedes only that hold/completion rule; the no-blind-retry and evidence-preservation safeguards remain.
+
+**Implementation status**
+
+Candidate branch `candidate/verification-decisions-owner-visibility-20261212` carries the revised resolver, normal and reused-reservation paths, strict decision classifier, regression tests and updated specifications. It is not deployed. Exact-commit source CI, offline validation, isolated Worker evidence and production release gates remain required. Production remains paused until the separate allowance and operation-mode checks are safely reconciled.
+
+---
+
 ## Decision 030 — Exact owner-visible readback completes the action; visibility is not a global stop
 
 **Decision**
