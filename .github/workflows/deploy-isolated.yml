@@ -1,4 +1,4 @@
-# Candidate-branch pushes validate and deploy to the isolated Worker only; production is never targeted.
+# Manual dispatch only. The isolated Worker is never triggered by candidate pushes or by a recurring Cron.
 name: Rusty isolated validation and deploy
 
 on:
@@ -34,13 +34,21 @@ concurrency:
 jobs:
   validate-and-deploy:
     timeout-minutes: 39
-    if: ${{ (github.event_name == 'push' && contains(fromJSON('["refs/heads/rusty-source-integrated-20261210","refs/heads/rusty-heartbeat-starvation-fix-20261211","refs/heads/rusty-heartbeat-split-20261211","refs/heads/rusty-post-output-retry-20261211","refs/heads/rusty-split-release-overlay-20261211","refs/heads/rusty-heartbeat-reliability-fixes-20261211","refs/heads/rusty-wakeslot-minute-normalization-20261211","refs/heads/rusty-inbox-pagination-overlay-20261211","refs/heads/rusty-reliability-current-release-20261211","refs/heads/rusty-production-release-20261211"]'), github.ref)) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && contains(fromJSON('["rusty-source-integrated-20261210","rusty-heartbeat-starvation-fix-20261211","rusty-heartbeat-split-20261211","rusty-post-output-retry-20261211","rusty-split-release-overlay-20261211","rusty-heartbeat-reliability-fixes-20261211","rusty-wakeslot-minute-normalization-20261211","rusty-inbox-pagination-overlay-20261211","rusty-reliability-current-release-20261211"]'), inputs.source_branch) && inputs.confirmation == 'DEPLOY-ISOLATED') }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && contains(fromJSON('["rusty-source-integrated-20261210","rusty-heartbeat-starvation-fix-20261211","rusty-heartbeat-split-20261211","rusty-post-output-retry-20261211","rusty-split-release-overlay-20261211","rusty-heartbeat-reliability-fixes-20261211","rusty-wakeslot-minute-normalization-20261211","rusty-inbox-pagination-overlay-20261211","rusty-reliability-current-release-20261211"]'), inputs.source_branch) && inputs.confirmation == 'DEPLOY-ISOLATED') }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out the isolated candidate source
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.source_branch || github.ref }}
+ 
+      - name: Pin the exact source commit under test
+        shell: bash
+        run: |
+          candidate_source_commit="$(git rev-parse HEAD)"
+          [[ "$candidate_source_commit" =~ ^[a-f0-9]{40}$ ]]
+          echo "CANDIDATE_SOURCE_COMMIT=$candidate_source_commit" >> "$GITHUB_ENV"
+          echo "Isolated validation is pinned to $candidate_source_commit."
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -110,6 +118,22 @@ jobs:
           schedules="$(curl --fail --silent --show-error \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$schedules_url")"
           jq -e '.success == true and (.result.schedules | length == 0)' <<< "$schedules"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+ 
+      - name: Record the isolated Worker version under test
+        shell: bash
+        run: |
+          response="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-isolated-test-worker-20261209/versions?per_page=1")"
+          version_id="$(jq -r '.result.items[0].id // empty' <<< "$response")"
+          version_number="$(jq -r '.result.items[0].number // empty' <<< "$response")"
+          test -n "$version_id"
+          test -n "$version_number"
+          echo "ISOLATED_WORKER_VERSION_ID=$version_id" >> "$GITHUB_ENV"
+          echo "ISOLATED_WORKER_VERSION_NUMBER=$version_number" >> "$GITHUB_ENV"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
@@ -288,3 +312,39 @@ jobs:
             .externalFetchAttempts == 0 and
             ([.checks[]] | all)
           ' <<< "$response" >/dev/null
+
+      - name: Create exact-commit isolated validation proof
+        if: success()
+        shell: bash
+        run: |
+          mkdir -p artifacts/isolated-validation
+          jq -n \
+            --arg source "$CANDIDATE_SOURCE_COMMIT" \
+            --arg run "$GITHUB_RUN_ID" \
+            --arg worker "rusty-isolated-test-worker-20261209" \
+            --arg version "$ISOLATED_WORKER_VERSION_ID" \
+            --arg versionNumber "$ISOLATED_WORKER_VERSION_NUMBER" \
+            --arg validatedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{
+              candidateSourceCommit: $source,
+              validationRunId: $run,
+              isolatedWorkerName: $worker,
+              isolatedWorkerVersionId: $version,
+              isolatedWorkerVersionNumber: $versionNumber,
+              realAiVerification: true,
+              outboundNetworkBlocked: true,
+              publicWrites: 0,
+              scheduledHandlerPassed: true,
+              d1ReplayPassed: true,
+              validatedAt: $validatedAt
+            }' > artifacts/isolated-validation/isolated-validation-proof.json
+          cat artifacts/isolated-validation/isolated-validation-proof.json
+
+      - name: Upload exact-commit isolated validation proof
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rusty-isolated-validation-${{ env.CANDIDATE_SOURCE_COMMIT }}
+          path: artifacts/isolated-validation/isolated-validation-proof.json
+          if-no-files-found: error
+          retention-days: 30
