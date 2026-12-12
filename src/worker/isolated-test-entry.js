@@ -567,6 +567,7 @@ export default {
           publicWritesEnabled: runtime.publicWritesEnabled,
           externalFetchAttempts: blockedFetchCalls - blockedBefore,
           reason: result.reason ?? null,
+          repairSkippedReasons: result.repairSkippedReasons ?? [],
           solverErrors: (result.verificationAttempts ?? []).map(item => item.solverError).filter(Boolean)
         });
       } catch (error) {
