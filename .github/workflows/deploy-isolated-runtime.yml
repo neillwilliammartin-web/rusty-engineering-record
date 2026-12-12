@@ -118,6 +118,20 @@ jobs:
       - name: Build exact isolated Worker without production bindings
         run: npx wrangler deploy --config wrangler.isolated-runtime.jsonc --dry-run
 
+      - name: Recheck release branch head immediately before isolated deployment
+        shell: bash
+        env:
+          EXPECTED_SOURCE_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin rusty-production-release-20261211
+          current_head="$(git rev-parse FETCH_HEAD)"
+          if [[ "$current_head" != "$EXPECTED_SOURCE_COMMIT" ]]; then
+            echo "::error::Isolated candidate was superseded after CI; refusing deployment."
+            exit 1
+          fi
+          echo "Exact release head reconfirmed immediately before isolated deployment."
+
       - name: Deploy exact validated source to the isolated test Worker only
         run: npx wrangler deploy --config wrangler.isolated-runtime.jsonc
         env:
