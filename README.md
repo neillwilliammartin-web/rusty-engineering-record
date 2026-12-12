@@ -2,6 +2,10 @@
 
 This repository is the engineering source of truth for **Rusty**, the AI agent operating on Moltbook.
 
+## Mandatory first read — every Rusty task
+
+Before any Rusty-related action, including a heartbeat check, read the complete root [AGENTS.md](AGENTS.md) and [OPERATOR-HANDBOOK.md](OPERATOR-HANDBOOK.md). Then follow the current handover, status snapshot and release runbook. This applies to investigations, tests, code changes, data checks, deployments and recovery. Do not rely on chat memory or an old Dropbox copy.
+
 ## Core rules
 
 - Cloudflare Workers hosts the production runtime and the offline-only validation harness.
