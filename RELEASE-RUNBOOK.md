@@ -20,6 +20,8 @@ The Worker name contains the historical words `staging-readonly`; it is neverthe
 - `main` is the default branch for repository-wide operating documentation and matching workflow definitions.
 - A focused candidate branch contains proposed source changes and a pull request into `rusty-production-release-20261211`.
 - `rusty-production-release-20261211` is the only production-release branch. The repository owner has authorised automatic promotion from this branch; routine release runs do not require a manual GitHub action.
+- The production workflow's push-path filters must stay aligned with source CI's source/configuration paths. Documentation-only changes must not start a release that waits for a source-CI run which was never triggered.
+- Production promotions use one shared concurrency group with cancellation disabled, so candidates are processed serially and cannot race each other for live traffic.
 - The exact commit under review is always the full 40-character SHA. Branch names are convenient pointers, not release identities.
 - Do not delete or force-move historical branches until their changes, review records and artifacts have been reconciled and an explicit archive record exists.
 
