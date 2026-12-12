@@ -354,7 +354,11 @@ export async function runScheduledHeartbeatStep({
           available: result.notificationSync.available,
           checkedAt: completedAt,
           reason: result.notificationSync.reason ?? null,
-          wakeSlot: result.notificationSync.wakeSlot ?? wakeSlot
+          wakeSlot: result.notificationSync.wakeSlot ?? wakeSlot,
+          postsRemainingInPage: result.notificationSync.postsRemainingInPage === true,
+          commentPagesRemaining: result.notificationSync.commentPagesRemaining === true,
+          notificationPagesRemaining: result.notificationSync.notificationPagesRemaining === true,
+          paginationCursorUnavailable: result.notificationSync.paginationCursorUnavailable === true
         }
       }
     };
