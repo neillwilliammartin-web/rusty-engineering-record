@@ -542,7 +542,8 @@ export function createInMemoryRepository({ clock, limits } = {}) {
       const resetAt = validIso(lock.resetAt, 'lock.resetAt');
       const dayStart = new Date(dayUtc + 'T00:00:00.000Z');
       const expectedResetAt = new Date(Date.UTC(dayStart.getUTCFullYear(), dayStart.getUTCMonth(), dayStart.getUTCDate() + 1)).toISOString();
-      if (!Number.isFinite(dayStart.getTime()) || resetAt !== expectedResetAt) {
+      if (!Number.isFinite(dayStart.getTime()) || dayStart.toISOString().slice(0, 10) !== dayUtc ||
+          lockedAt.slice(0, 10) !== dayUtc || resetAt !== expectedResetAt) {
         throw new TypeError('AI quota lock must reset at the next UTC midnight');
       }
       if (lock.reason !== 'cloudflare-daily-neuron-quota-exhausted') {
