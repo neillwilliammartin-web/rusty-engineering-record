@@ -135,7 +135,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   const notificationBudget = laneUsage.aiNotificationReplies;
   assert.equal(communityBudget.dailyLimit, 1_200);
   assert.equal(notificationBudget.dailyLimit, 2_781);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 1_700);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 1_730);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 1_620);
   assert.ok(notificationBudget.used > 0 && notificationBudget.used <= notificationBudget.dailyLimit);
   // Prompt refinements legitimately change measured usage. Test the budget
