@@ -587,7 +587,7 @@ test('corrects a wrong model operation from the unique grounded gain cue without
 });
 
 test('recovers a missing or conflicting operator only from the symbol between the quoted operands', async () => {
-  const challenge = 'The first crate contains 35 apples and the second contains 12 apples. Calculate 35 + 12 to find the total number of apples.';
+  const challenge = 'Calculate 35 metres + 12 metres to find the total distance.';
   const cases = [
     {
       name: 'missing operator',
