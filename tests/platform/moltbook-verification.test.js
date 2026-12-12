@@ -758,6 +758,33 @@ test('normalises unambiguous Workers AI scalar and evidence wrappers without wea
   assert.equal(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks), true);
 });
 
+test('derives operand, operation and question evidence from source when Workers AI returns only four wrapped fields', async () => {
+  const minimal = {
+    operandA: { magnitude: 20, unit: 'metres per second' },
+    operandB: { scalar: 5, unit: 'metres per second' },
+    operator: '-',
+    confidence: { certainty: 0.99, note: 'high confidence' }
+  };
+  const solver = createWorkersAiChallengeSolver({
+    async run() { return { response: JSON.stringify(minimal) }; }
+  });
+  let submitted = null;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async (_text, context) => await solver(c.challenge_text, context),
+    fetchImpl: async (_url, options) => {
+      submitted = JSON.parse(options.body);
+      return response({ success: true, content_type: 'post', content_id: 'four-field-ai' });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: c } });
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.equal(out.verificationAttemptCount, 2);
+  assert.equal(submitted.answer, '15.00');
+  assert.equal(out.verificationAttempts.every(attempt => attempt.evidenceDerivedFromSource), true);
+});
+
 test('rejects ambiguous nested numeric wrappers rather than guessing a scalar', async () => {
   const ambiguous = {
     ...s,
