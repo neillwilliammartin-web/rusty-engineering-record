@@ -71,11 +71,13 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   assert.equal(typeof runtime.ports.notifications.sync, 'function');
   assert.equal(runtime.ports.communityActions ?? null, null);
   const researchBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', '2026-12-07T23:00:00.000Z');
+  const scheduledPostBudget = await runtime.repository.getBudgetSnapshot('aiScheduledPosts', '2026-12-07T23:00:00.000Z');
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, null);
-  assert.equal(totalAiBudget.workingLimit, 9677);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 323);
+  assert.equal(scheduledPostBudget.dailyLimit, 1775);
+  assert.equal(totalAiBudget.workingLimit, 9752);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 248);
   assert.equal(requests, 0);
 });
 
@@ -324,6 +326,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.equal(result.job.state, 'completed');
   assert.equal(result.job.payload.text, text);
   assert.equal(aiCalls.length, 1);
+  assert.equal(aiCalls[0].input.max_tokens, 512, 'scheduled posts have enough bounded output room to finish without weakening the editorial target');
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
   assert.match(aiCalls[0].input.messages[1].content, /CockneyVocabulary|cockneyVocabulary/);
   assert.match(aiCalls[0].input.messages[1].content, /Fresh scheduled post research signal/);
