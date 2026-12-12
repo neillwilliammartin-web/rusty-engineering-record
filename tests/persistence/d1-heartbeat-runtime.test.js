@@ -2110,3 +2110,58 @@ test('an uncertain reused reservation is reported as awaiting authoritative read
   assert.equal(report.counts.heldItems, 1);
 });
 
+
+
+test('expired scheduled posts cannot be revived by readback recovery after a runtime restart', async () => {
+  const db = createD1();
+  const clock = createFakeClock('2026-12-12T12:00:00.000Z');
+  const platform = createFakePlatform();
+  const options = { db, limits: limits(), clock, platform, ideaCards: [] };
+  const firstRuntime = createD1HeartbeatRuntime(options);
+
+  const heldSlot = '2026-12-11:participation';
+  const heldPost = createJob({
+    id: 'expired-held-post-after-restart',
+    idempotencyKey: 'expired-held-post-after-restart-key',
+    priority: 1,
+    reason: 'public-readback-not-confirmed',
+    kind: 'post',
+    sourceId: heldSlot,
+    payload: { postSlotKey: heldSlot, text: 'An old post that must never be published.' },
+    createdAt: '2026-12-11T09:00:00.000Z',
+    scheduledAt: '2026-12-11T09:00:00.000Z',
+    state: 'held'
+  });
+  await firstRuntime.repository.saveJob(heldPost);
+
+  const deferredSlot = '2026-12-11:provocative-opinion';
+  const deferredPost = createJob({
+    id: 'expired-deferred-post-after-restart',
+    idempotencyKey: 'expired-deferred-post-after-restart-key',
+    priority: 2,
+    reason: 'temporary-capacity-delay',
+    kind: 'post',
+    sourceId: deferredSlot,
+    payload: { postSlotKey: deferredSlot, text: 'An old deferred post that must never be published.' },
+    createdAt: '2026-12-11T12:00:00.000Z',
+    scheduledAt: '2026-12-11T12:00:00.000Z',
+    nextAttemptAt: clock.now(),
+    state: 'deferred'
+  });
+  await firstRuntime.repository.saveJob(deferredPost);
+
+  // A new runtime instance represents a genuine application restart while
+  // reusing only the same durable D1 database.
+  const restartedRuntime = createD1HeartbeatRuntime(options);
+  await restartedRuntime.run({ runId: 'expired-post-restart-guard', leaseMs: 60_000 });
+
+  const savedHeldPost = await restartedRuntime.repository.getJob(heldPost.id);
+  const savedDeferredPost = await restartedRuntime.repository.getJob(deferredPost.id);
+  assert.equal(savedHeldPost.state, 'held');
+  assert.equal(savedHeldPost.reason, 'scheduled-post-slot-expired');
+  assert.equal(savedHeldPost.nextAttemptAt, null);
+  assert.equal(savedDeferredPost.state, 'held');
+  assert.equal(savedDeferredPost.reason, 'scheduled-post-slot-expired');
+  assert.equal(savedDeferredPost.nextAttemptAt, null);
+  assert.equal(platform.writes.length, 0, 'neither expired post may reach the public writer');
+});
