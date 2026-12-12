@@ -1473,7 +1473,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
         ? 'Quote exact operand, unit and question evidence.'
         : 'Quote full number phrases and any explicit units exactly; compounds stay whole (twenty-five=25).',
       hasLearning
-        ? 'Factor of N means multiply; generic total is not an operation.'
+        ? 'Factor of N means multiply; generic total is not an operation. After rejection, re-parse.'
         : 'Factor of N means multiply, not add; “total” alone proves no operation.',
       hasLearning
         ? 'Speed changes inherit only one clear speed unit; never cross dimensions.'
