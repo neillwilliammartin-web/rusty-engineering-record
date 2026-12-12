@@ -1333,7 +1333,7 @@ test('terminal held notification replies remain visible but do not block active 
     },
     async draftReply() {
       draftCalls += 1;
-      return { accepted: true, text: 'Fair point, mate.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 10, reservationId: 'held-backlog-draft', usageVerified: true } };
+      return { accepted: true, text: 'That is a fair point, mate; the evidence is what matters.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 10, reservationId: 'held-backlog-draft', usageVerified: true } };
     }
   });
 
