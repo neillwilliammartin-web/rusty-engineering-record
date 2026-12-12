@@ -817,8 +817,11 @@ function deriveGroundedEvidence(value, challengeText) {
   const groundedOperator = ['+', '-', '*', '/'].includes(item.operator)
     ? item.operator : detectedOperations.length === 1 ? detectedOperations[0] : null;
   const existingOperationGrounded = Boolean(existing.opE &&
-    (evidenceOccursInSource(challengeText, existing.opE) ||
-      operatorSymbolBetweenEvidence(challengeText, existing.aE, existing.bE, existing.opE)));
+    (operatorSymbolBetweenEvidence(challengeText, existing.aE, existing.bE, existing.opE) ||
+      Object.entries(OPERATION_CUES).some(([operator, pattern]) =>
+        OPERATOR_EVIDENCE_ALIASES[operator].includes(normalizeEvidence(existing.opE)) &&
+        operationCueMatches(pattern, existing.opE) &&
+        operationCueMatches(pattern, challengeText))));
   const operationAlias = Boolean(groundedOperator && existing.opE &&
     OPERATOR_EVIDENCE_ALIASES[groundedOperator].includes(existing.opE.trim().toLocaleLowerCase('en-US')) ||
     groundedOperator && existing.opE &&
