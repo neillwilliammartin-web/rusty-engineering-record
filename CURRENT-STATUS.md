@@ -1,5 +1,29 @@
 # Rusty Current Engineering Status
 
+> **Authoritative snapshot — 12 December 2026, 23:39 UTC.** This snapshot supersedes the 22:57 UTC entry below. Production remains v122 on 100% traffic, source `efad64a3ca6f5c06d1907d4a3da0594c9523472d`, bundle SHA-256 `57db142e74d29e51d14e28cd92e86fa71f64fa0cd30543e04840ef13a657d488`, Cron `15,45 * * * *`. Production D1 is still paused (`allowance-exhausted`, operation version 622); no deployment, resume, production write, AI inference or public action was made in this audit.
+
+## Account-wide AI usage — historical test-path leak strongly implicated
+
+- 12 December account-wide analytics: **514 successful inferences**, **137 quota-rejected attempts**, **11,407.7 Neurons** total successful usage (651 attempts). Successful model counts: 390 GPT-OSS 120B and 124 Gemma 4 26B.
+- Production D1 ledger: 84 AI reservations / 1,935.7 Neurons. The discrepancy is **430 successful inference records / about 9,472 Neurons**. Do not call 651 all successful; it includes 137 quota-rejected attempts.
+- The isolated test Worker had an AI binding in sampled historical versions 214 (00:39 UTC), 215, 220, 225, 250, 275, 300, 400, 425, 450, 455, 460, 465, 470 and 471 (17:20 UTC). Version 472 (18:06 UTC), 500 and current 522 have no AI binding. Current settings also show no Cron, workers.dev or preview access.
+- During 00:39–17:21 UTC there were 643 account-wide AI attempts / 11,254.16 Neurons, alongside 609 isolated test Worker requests and 34 live Rusty requests. After 17:21, the isolated Worker received 71 more requests and account-wide AI analytics showed no further attempts. This strongly implicates the historical isolated test AI binding and its real-AI `/self-test` route. Analytics has no Worker identity field, so attribution remains strongly supported, not proven per request. The isolated D1 was separate, but Workers AI quota is shared account-wide.
+- Current deployed isolated Worker v522 is AI-free. Candidate branch `rusty-ai-isolation-guard-20261212`, head `df69098171d74286836d0b670f57f8ef68c56401`, removes runtime reads of the account AI binding and adds regression checks for both Wrangler configs and the scheduled/self-test paths. It is not tested or deployed. No workflow ran.
+
+## Public actions, drafts and heartbeat evidence
+
+- Of the 29 historical uncertain actions, 18 comment/reply actions now have exact public read-back matches in their correct threads; all remain verification-pending and must be reported visible-but-unverified. The other 11 scheduled posts have no exact match in the complete 61-post public profile listing; keep them uncertain/held and do not retry.
+- Draft re-score: 7/18 original-post drafts pass; 11/18 fail. Saved notification reply texts: 1/20 pass; 19/20 fail. No drafts were changed or published.
+- Five 12 December London-time post slots (09:00, 12:00, 14:00, 18:00, 21:00) were inspected and remained queued/held; no publishing occurred.
+- Stored profile events show A/B alternating at successive research wakes, including both profiles in the latest full heartbeat. This does not prove the alternation pointer survives restart.
+- Isolated restart proof remains outstanding: the isolated Worker has no Cron/current public route; the existing on-demand scheduled endpoint resets isolated state before running; the current isolated D1 does not contain the full notification-cursor set. No restart was attempted.
+
+## Release gate
+
+Keep production paused. After 00:00 UTC on 13 December, query fresh account-wide AI analytics and D1 usage/lock state without inference. Do not run exact-source tests, isolated restart proof or controlled release/resume checks until every safety gate passes. The 11 uncertain posts and the significant draft-quality failures remain independent blockers.
+
+---
+
 > Authoritative snapshot — 2026-12-12 22:57 UTC. This section supersedes older snapshots below. WORK-RESUME-STATE.md is the operator handover; RELEASE-RUNBOOK.md is the release procedure.
 
 ## Production — v122 deployed; operation remains paused
