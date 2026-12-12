@@ -1,3 +1,4 @@
+// Isolated-only runtime proof target: separate D1/KV, zero AI/Cron, public actions disabled, outbound network blocked. The test hostname and one-shot diagnostic token are enabled only by the guarded workflow and always cleaned up.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "rusty-isolated-test-worker-20261209",
