@@ -15,7 +15,7 @@
 - Source CI on the merge commit: run `49009437620`, completed success.
 - Exact-SHA offline validation: run `49009519556`, completed success. Proof artifact `rusty-offline-validation-e775d3210bbd795b3fbeb928c31edf87ce62cce5`, artifact ID `16631767463`, digest `sha256:179d2c62b1e43f6aa15b74b4499ba9cf0c64c9d17835f678a65c7abaa791efdb`.
 - Controlled production release: run `49009437701`, completed success at 18:23:39 UTC. All release steps passed, including exact-SHA proof gate, full offline tests, dry-runs, immutable artifact check, no-unreviewed-migration check, release-head recheck, live deployment, bundle-hash verification, production bindings check, 100% traffic verification and unchanged Cron verification.
-- PRs #112–#124 relevant to the live reliability work are merged, including #124; **open PRs: 0; open issues: 0** at the 19:54 UTC audit. Keep one production release branch and this handover; merged candidate branches remain audit history, not active release sources.
+- Live reliability PRs #112, #113, #114, #116, #119, #120, #121, #122 and #124 are merged. PRs #115, #117, #118 and #123 were closed unmerged. **Open PRs: 0; open issues: 0** at the 19:54 UTC audit. Keep one production release branch and this handover; merged candidate branches remain audit history, not active release sources.
 
 ## 2. Production deployment — verified
 

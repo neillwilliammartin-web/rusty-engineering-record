@@ -21,13 +21,13 @@
 - Quota exhaustion and output truncation are no longer misclassified as terminal content rejection. Legacy quota/output-limited notification drafts can be retried only after the UTC day changes; retry limits and idempotency remain enforced.
 - Read-only D1 audit found 19 legacy quota/output-limited notification drafts eligible for controlled recovery after midnight; 66 other held notification replies remain held for unrelated reasons. The global pause still prevents work from resuming.
 
-## Latest verification-learning diagnostic fix — PRs #121 and #122
+## Previous verification-learning diagnostic fix — PRs #121 and #122
 
 - PR #121 persists allowlisted canonical unit signatures and bounded unit-check diagnostics with verification learning records; PR #122 proves the failure-path diagnostics are retained without public submissions.
 - Exact-commit Source CI 49017878103 passed 919/919 tests. Exact-SHA offline proof run 49017932570 succeeded; artifact ID 16635631637, digest sha256:580ee1580332de7d02a3d9f87af6890d167dad28ca771e71ba3eada8a1fedaff.
 - Controlled production release 49017878134 deployed v110. No D1 migration was applied; production remains paused.
 
-## Latest AI budget fix — PR #119
+## Previous AI budget fix — PR #119
 
 - PR #119, “Protect planned Rusty AI work from private recommendations”, merged at 19:32 UTC.
 - Exact-commit Source CI 49016743463 passed 918/918 tests; exact-SHA offline validation 49016801151 passed; controlled release 49016743460 passed.
