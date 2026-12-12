@@ -581,7 +581,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   let calls = 0;
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { calls += 1; inputs.push(input); return outputs.shift(); } },
-    repository: repo, clock
+    repository: repo, clock, maxOutputTokens: 512
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A specific point to answer' });
   assert.equal(calls, 2);
@@ -591,7 +591,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.match(result.text, /proper go/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
-  assert.equal(inputs[1].max_tokens, 400);
+  assert.equal(inputs[1].max_tokens, 512);
   assert.ok(
     inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 689
   );
@@ -611,7 +611,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
-    repository: repo, clock
+    repository: repo, clock, maxOutputTokens: 512
   });
   const result = await writer.draft({
     kind: 'comment', purpose: 'community-comment',
@@ -624,8 +624,8 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_tokens, 192);
-  assert.equal(inputs[1].max_tokens, 320);
-  assert.match(inputs[1].messages[0].content, /Repair Rusty’s Moltbook comment/u);
+  assert.equal(inputs[1].max_tokens, 512);
+  assert.match(inputs[1].messages[0].content, /Repair this Rusty comment/u);
   assert.ok(
     inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 689,
     'the repaired prompt must fit the bounded community-repair reservation'
@@ -634,7 +634,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(reservations.length, 2);
   assert.equal(reservations[1][1], 'aiCommunityCommentRepairs');
   assert.ok(reservations[1][2] <= estimateWritingReservation({
-    maxInputChars: 689, maxOutputTokens: 320
+    maxInputChars: 689, maxOutputTokens: 512
   }));
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
