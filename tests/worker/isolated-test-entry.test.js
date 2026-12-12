@@ -7,12 +7,14 @@ test('isolated network proof endpoint exercises profile, notification and resear
   const env = {
     DB: createD1(),
     TEST_KV: { async get() { return null; } },
-    RUSTY_ISOLATED_NO_NETWORK: 'true'
+    RUSTY_ISOLATED_NO_NETWORK: 'true',
+    RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token'
   };
   const url = 'https://isolated.test/network-self-test';
-  const methodRejected = await isolatedWorker.fetch(new Request(url, { method: 'POST' }), env);
+  const headers = { 'x-rusty-isolated-test-token': 'test-only-token' };
+  const methodRejected = await isolatedWorker.fetch(new Request(url, { method: 'POST', headers }), env);
   assert.equal(methodRejected.status, 405);
-  const response = await isolatedWorker.fetch(new Request(url), env);
+  const response = await isolatedWorker.fetch(new Request(url, { headers }), env);
   const result = await response.json();
 
   assert.equal(response.status, 200);
@@ -26,7 +28,7 @@ test('isolated network proof endpoint exercises profile, notification and resear
   assert.ok(result.blockedOutboundAttempts > 0);
   assert.equal(result.injectedFetchCalls, 0);
   assert.deepEqual(result.errors, []);
-  const rateLimited = await isolatedWorker.fetch(new Request(url), env);
+  const rateLimited = await isolatedWorker.fetch(new Request(url, { headers }), env);
   assert.equal(rateLimited.status, 429);
 });
 
@@ -65,12 +67,14 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
     DB: createD1(),
     TEST_KV: { async get() { return null; } },
     RUSTY_ISOLATED_NO_NETWORK: 'true',
-    RUSTY_TEST_NOW: '2026-12-10T19:15:00.000Z'
+    RUSTY_TEST_NOW: '2026-12-10T19:15:00.000Z',
+    RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token'
   };
   const url = 'https://isolated.test/run-scheduled-now';
-  const getRejected = await isolatedWorker.fetch(new Request(url), env);
+  const headers = { 'x-rusty-isolated-test-token': 'test-only-token' };
+  const getRejected = await isolatedWorker.fetch(new Request(url, { headers }), env);
   assert.equal(getRejected.status, 405);
-  const response = await isolatedWorker.fetch(new Request(url, { method: 'POST' }), env);
+  const response = await isolatedWorker.fetch(new Request(url, { method: 'POST', headers }), env);
   const result = await response.json();
 
   assert.equal(response.status, 200);
@@ -87,7 +91,7 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
   assert.equal(result.logs.length, 1);
   assert.equal(result.logs[0].event, 'rusty-worker-step-batch-finished');
   assert.ok(result.logs[0].phaseTimings.some(item => item.phase === 'scheduled-step-0'));
-  const rateLimited = await isolatedWorker.fetch(new Request(url, { method: 'POST' }), env);
+  const rateLimited = await isolatedWorker.fetch(new Request(url, { method: 'POST', headers }), env);
   assert.equal(rateLimited.status, 429);
 });
 
