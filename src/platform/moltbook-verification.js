@@ -818,8 +818,7 @@ function deriveGroundedEvidence(value, challengeText) {
     ? item.operator : detectedOperations.length === 1 ? detectedOperations[0] : null;
   const existingOperationGrounded = Boolean(existing.opE &&
     (operatorSymbolBetweenEvidence(challengeText, existing.aE, existing.bE, existing.opE) ||
-      Object.entries(OPERATION_CUES).some(([operator, pattern]) =>
-        OPERATOR_EVIDENCE_ALIASES[operator].includes(normalizeEvidence(existing.opE)) &&
+      Object.entries(OPERATION_CUES).some(([, pattern]) =>
         operationCueMatches(pattern, existing.opE) &&
         operationCueMatches(pattern, challengeText))));
   const operationAlias = Boolean(groundedOperator && existing.opE &&
