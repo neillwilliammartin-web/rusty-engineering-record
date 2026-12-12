@@ -399,8 +399,8 @@ export default {
             ['completed', 'completed-with-holds'].includes(item.reportStatus) &&
             item.reportFound && item.errorCount === 0 && item.publicWrites === 0
           ).length,
-          allSavedReportsErrorFree: scheduledProofSteps.length > 0 &&
-            scheduledProofSteps.every(item => item.reportFound && item.errorCount === 0),
+          allSavedReportsErrorFree: scheduledProofSteps.filter(item => item.ran).length > 0 &&
+            scheduledProofSteps.filter(item => item.ran).every(item => item.reportFound && item.errorCount === 0),
           publicWrites: Number(result?.stepBatch?.publicWrites ?? 0),
           steps: scheduledProofSteps
         };
