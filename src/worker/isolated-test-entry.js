@@ -271,6 +271,16 @@ export default {
   },
   async fetch(request, env) {
     const url = new URL(request.url);
+    // All diagnostic endpoints except the read-only health check require a
+    // per-run secret. The workers.dev hostname is public; rate limits alone
+    // must not allow strangers to burn Workers AI or write isolated D1 rows.
+    if (url.pathname !== '/health') {
+      const expectedToken = env.RUSTY_ISOLATED_TEST_TOKEN;
+      const suppliedToken = request.headers.get('x-rusty-isolated-test-token');
+      if (!expectedToken || suppliedToken !== expectedToken) {
+        return new Response('Not found', { status: 404 });
+      }
+    }
     if (url.pathname === '/run-scheduled-now') {
       if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
       if (Date.now() - lastScheduledDiagnosticAt < 60_000) {
