@@ -287,7 +287,7 @@ export function createAiPostDraft(card, baseDraft, generatedText, {
   const validation = validatePostDraft(draft, { maximumCharacters });
   const editorialErrors = draft.editorialReview.passed ? [] : [
     ...draft.editorialReview.failedCategories.map(category => `editorial-${category.replace(/[A-Z]/gu, letter => '-' + letter.toLowerCase())}-below-minimum`),
-    ...(draft.editorialReview.total < 4 ? ['editorial-score-below-threshold'] : [])
+    ...(draft.editorialReview.total < 9 ? ['editorial-score-below-threshold'] : [])
   ];
   const errors = [...validation.errors, ...editorialErrors];
   return validation.valid && draft.editorialReview.passed ? draft : {
@@ -312,7 +312,38 @@ export function selectPostDraft(card, { history = [], createdAt = null, maximumC
     const existing = history.find((entry) => entry.postSlotKey === slotKey);
     if (existing) {
       if (existing.cardId !== card.id) throw new Error('post slot already has a different saved draft');
-      return existing;
+      if (existing.aiGenerated !== true || existing.status !== 'ready') return existing;
+
+      // A saved pass is not permanent: legacy drafts must meet the current
+      // independent editorial and structural checks before a slot can reuse them.
+      const recentTexts = history
+        .filter(entry => entry?.draftId !== existing.draftId)
+        .slice(-40)
+        .map(entry => entry?.text)
+        .filter(value => typeof value === 'string');
+      const editorialReview = scoreMoltbookEditorialDraft(existing.text, {
+        recentTexts,
+        premise: existing.premise ?? card.premise,
+        seed: existing.sourceSeed ?? card.seed
+      });
+      const validation = validatePostDraft(existing, { maximumCharacters });
+      const editorialErrors = [
+        ...editorialReview.failedCategories.map(category =>
+          `editorial-${category.replace(/[A-Z]/gu, letter => '-' + letter.toLowerCase())}-below-minimum`),
+        ...(editorialReview.total < 9 ? ['editorial-score-below-threshold'] : [])
+      ];
+      if (!validation.valid || !editorialReview.passed) {
+        return Object.freeze({
+          ...existing,
+          status: 'held',
+          reason: !validation.valid
+            ? 'saved-ai-post-failed-current-validation'
+            : 'saved-ai-post-failed-current-editorial-gate',
+          editorialReview,
+          validationErrors: [...validation.errors, ...editorialErrors]
+        });
+      }
+      return Object.freeze({ ...existing, editorialReview });
     }
   }
   for (const [openingIndex, structureIndex, mechanismIndex] of candidateOrder(card)) {
