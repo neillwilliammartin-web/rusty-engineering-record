@@ -155,6 +155,9 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
     assert.match(prompt, /comedy-technique/u);
     assert.match(prompt, /cockneyVocabulary/u);
   }
+  const commentSystemPrompt = aiCalls[0].input.messages[0].content;
+  assert.match(commentSystemPrompt, /When the discussion offers a clear, safe angle/u);
+  assert.match(commentSystemPrompt, /do not skip merely because no new fact is needed/u);
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
   assert.match(postPrompt, /Keep public posts between 80 and 500 characters/u);
   assert.match(postPrompt, /180–350 characters/u);
