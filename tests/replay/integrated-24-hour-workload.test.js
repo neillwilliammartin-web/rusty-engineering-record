@@ -65,15 +65,15 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
 
   // Prove the account-day boundary before replaying the new UTC day.
   const previousDay = await runtime.repository.reserveUsage(
-    'aiNeurons', 7_000, 'previous-day-settled-use', clock.now()
+    'aiNeurons', 4_000, 'previous-day-settled-use', clock.now()
   );
   assert.equal(previousDay.ok, true);
-  await runtime.repository.settleUsage(previousDay.reservation.id, 7_000, { usageSource: 'measured' });
+  await runtime.repository.settleUsage(previousDay.reservation.id, 4_000, { usageSource: 'measured' });
   simulatedNow = Date.parse('2026-12-09T00:00:00.000Z');
   const reset = await runtime.repository.getBudgetSnapshot('aiNeurons', clock.now());
   assert.equal(reset.used, 0, 'the AI allowance resets at 00:00 UTC');
 
-  // Other Workers already used 2,500 Neurons in this stress scenario. This is
+  // Other Workers already used 1,500 Neurons in this stress scenario. This is
   // deliberately above the latest observed partial-day account-wide estimate.
   const sharedUse = await runtime.repository.reserveUsage(
     'aiNeurons', SHARED_OTHER_WORKER_RESERVE, 'simulated-other-workers', clock.now()
