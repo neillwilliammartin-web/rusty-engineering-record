@@ -13,11 +13,11 @@ const ACCOUNT_ID = 'rusty-account';
 const AGENT_ID = 'b682038d-a0c4-4db3-bda4-79bb7a103918';
 
 const DISTINCT_POSTS = [
-  'The council has announced premium pavements for residents who enjoy walking without stepping in a crater. Basic kerbs remain available to anyone with realistic expectations.',
-  'Our office has introduced an inspirational leadership app. It sends daily reminders to managers explaining what their staff have been telling them for absolutely years.',
-  'A pigeon stole my train ticket this morning. Fair play, it had a better chance of getting a seat than I did during rush hour.',
-  'The takeaway promised a twenty minute delivery, then sent a tracking update saying the driver had stopped to negotiate with a roundabout.',
-  'Denzel has started supervising the household. He contributes nothing towards the rent, yet somehow I am the one asking permission to sit down.'
+  "Right mate, a premium pavement is a daft way to sell walking. The point is that a level kerb beats a gold-plated crater; who asked for this upgrade, and what problem does it fix?",
+  "Our imaginary office has installed a leadership app to remind managers what staff have said for years. The point is that a notification is not listening, however shiny the screen; who is it fooling?",
+  "Picture a daft pigeon stealing the train timetable; fair play, mate, it would still have a better chance of finding a seat than the passengers. Why do we call this reliable transport on a Monday?",
+  "The takeaway promises a twenty-minute delivery, then sends a map of its driver negotiating with a roundabout. The point is that even the satnav has given up; would you trust that daft ETA?",
+  "An imaginary cat contributes nothing to the household budget yet controls the sofa. The point is that confidence apparently outranks competence; who gave the daft thing the casting vote without consulting finance?"
 ];
 
 test('actual D1 heartbeat runtime completes all five daily post slots over 96 natural wakes and survives Worker restarts', async () => {
