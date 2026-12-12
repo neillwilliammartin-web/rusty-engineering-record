@@ -140,7 +140,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   assert.equal(communityBudget.used, 623); // Exact measured total after the bounded feedback rule was added.
   assert.ok(notificationBudget.used > 0 && notificationBudget.used <= notificationBudget.dailyLimit);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).used, 160); // Measured after the current compact brief changes.
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiConversationReturns', NOW)).used, 94);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiConversationReturns', NOW)).used, 113); // Shared research and creative evidence is now retained for conversation returns.
   assert.equal((await runtime.repository.getBudgetSnapshot('aiInitialDiscussionComments', NOW)).used, 62);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).used, 84);
   assert.ok(report.used < report.workingLimit, `used ${report.used} of ${report.workingLimit}`);
