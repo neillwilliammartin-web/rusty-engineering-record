@@ -876,7 +876,7 @@ export function createMoltbookHeartbeatPlatform({
       return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'comment-list-shape-unavailable' };
     }
 
-    const expectedText = intent.payload?.text ?? intent.payload?.content;
+    const expectedText = intent.payload?.text ?? intent.payload?.content ?? intent.payload?.commentText;
     const expectedParent = intent.payload?.parentCommentId ?? intent.payload?.parent_id ?? null;
     const expectedCommentId = submission?.remoteId ?? null;
     const comments = flattenComments(rows);
