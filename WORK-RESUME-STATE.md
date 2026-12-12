@@ -1,94 +1,120 @@
 # Rusty Work Resume State
 
-**Last checkpoint:** 2026-12-12 16:55 UTC  
-**Purpose:** One reliable place to resume Rusty work after a ChatGPT stream interruption. This file is operational state, not a release approval.
+**Last checkpoint:** 2026-12-12 17:05 UTC  
+**Purpose:** Durable handover after interrupted ChatGPT streams. Read this file and revalidate live GitHub/Cloudflare state before any further work.
 
-## Non-negotiable working rules
+## Non-negotiable rules
 
-1. Before any Rusty work session, read this file and the latest GitHub branch/PR/workflow state. Do not rely on conversation memory alone.
-2. Before every code, workflow, Cloudflare configuration, deployment, rename, or cleanup change, reread this file and fetch the exact current file/resource state. Never edit against a stale SHA or assumption.
-3. After every material change or test/deployment result, update this file with the new commit SHA, run ID, result, and next action.
-4. Keep one candidate branch and one candidate PR. Do not create another candidate branch, PR, worker, database, or paid service unless a specific blocker requires it.
-5. Work only with GitHub and Cloudflare for this project. Do not use Floor or Render. Do not introduce spend.
-6. Never expose or copy secret values into logs, commits, chat, or this file. Preserve existing production credentials and live D1 data.
-7. Do not deploy to the live Worker until the exact candidate commit has passed all offline tests, isolated real-AI verification, isolated runtime checks, and the release workflow's exact-artifact checks.
-8. Do not delete a resource until its role, dependencies, live traffic, database, credentials, and rollback relevance have been checked.
+1. Before every work session, reread this file and fetch current branch, workflow, and Cloudflare state.
+2. Before every code, workflow, Cloudflare, deployment, rename, or cleanup change, reread this file and the exact current target file/resource. Never work from stale SHAs.
+3. After each material change/result, update this record with exact commit SHA, workflow run, result, and next action.
+4. Keep one release candidate. No duplicate candidate branches, PRs, Workers, databases, or paid services unless a proven blocker requires one.
+5. Use GitHub and Cloudflare only. Do not use Floor or Render.
+6. Never read, copy, print, or rotate production credentials. Preserve the production D1 database and secret bindings.
+7. Never deploy live without exact-SHA source CI, isolated real-AI verification, isolated runtime checks, and the controlled release workflow's final artifact checks.
+8. Never delete or rename a resource until its dependencies, traffic, bindings, rollback role, and data are verified.
 
 ## User's required completion order
 
-1. Consolidate the candidate against the current deployment workflows.
-2. Fix every failing test, including the Neuron-budget and verification tests.
-3. Run the complete automated test suite.
-4. Deploy to the isolated Worker and have Rusty solve real verification challenges himself.
+1. Consolidate candidate against current deployment workflows.
+2. Fix every failing test, including Neuron-budget and verification tests.
+3. Run complete automated suite.
+4. Deploy to isolated Worker and prove Rusty solves real verification challenges himself.
 5. Verify drafting, research, notifications, scheduling, alternating profiles, and heartbeat recovery.
-6. Deploy the exact tested commit to the live Worker.
-7. Rename and tidy the remaining resources, preserving the live database and credentials.
+6. Deploy the exact tested commit to live Worker.
+7. Rename and tidy remaining resources, preserving live database and credentials.
 
-## Current GitHub position
+## Current GitHub position — authoritative
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`
-- One candidate branch: `rusty-single-live-candidate-20261212`
-- Latest candidate commit at checkpoint: `833242accb71e386f4938e3cff3226bd0da8c4be`
-- One candidate PR: **#108**
-- PR base: `rusty-production-release-20261211`
-- PR base SHA last read: `d10c77bb98cfad030aa4811125ccd1c8db4264f2`
-- PR was open and mergeable on the last read. Recheck before any merge.
-- Latest workflow definitions are byte-for-byte aligned with `main`; the candidate `.github/workflows/deploy-isolated.yml` and `main` both have blob SHA `340352c1d84e84c145494eae04ffb20cd6c64579`. The isolated proof expects `@cf/google/gemma-4-26b-a4b-it`, matching the candidate verification/writing model. Workflow/YAML alignment passed in runs `49000140133` and `49000333074`.
-- The candidate was last compared with `main` as 481 commits ahead and 183 behind. This is a large branch-history divergence: do not blindly merge all of `main`. Inspect changed runtime/workflow files and keep the release candidate deliberately scoped.
+- The single candidate PR **#108** is merged.
+- Candidate branch before merge: `rusty-single-live-candidate-20261212`, tested source head `99c326ffd89fdaaac0bd9122bb0ea8808d718d4a`.
+- Merge commit on release branch: `9d569788272190e4bd13f55ea01f3b3a657cf6ee`.
+- Current release/candidate branch: `rusty-production-release-20261211`.
+- Current branch head at checkpoint: `0f7320b4f9ca3d9c32742811bd4f350117e55abe`.
+- Commit `0f7320b...` changes only `.github/workflows/deploy-isolated.yml`: downstream isolated department, outbound-network, and D1-recovery checks now run with `if: always()`, so a failed real-AI proof does not hide independent results.
+- Source CI run `49001197724` on exact head `0f7320b...` succeeded: **901 tests passed, 0 failed, 0 skipped**.
+- This full suite includes passing Neuron budget/replay checks, verification parser tests, profile alternation, notification handling, drafting policy, research priority, and heartbeat recovery tests.
+- The latest PR diff touched 14 files: release workflow/config, verification parser and tests, runtime factory, isolated test harness, and resume record. No D1 migration was added by PR #108.
+- Do not create another candidate PR. Continue from the release branch and this exact head.
 
-## Current Cloudflare resource identities
+## Cloudflare resources — last verified
 
-### Confirmed live Worker
+### Live Worker
 - Name: `rusty-moltbook-live`
-- Production D1 binding: `DB` -> database ID `7d3e71bd-77c5-4840-9e72-f38686a900b6` (database name shown in config: `rusty-balls-v1-live`)
-- Workers AI binding: `AI`
-- Existing Moltbook API credential binding exists as a secret. Never read or reveal its value.
-- Public actions setting is enabled on live production.
-- Cron last read: `15,45 * * * *`
-- Most recent deployment shown at checkpoint: 2026-12-12 10:19:59 UTC, one version at 100% traffic.
-- Do not change the live D1 ID, credentials, live-action setting, or Cron before an approved exact-candidate release.
+- Production D1: `rusty-balls-v1-live`, ID `7d3e71bd-77c5-4840-9e72-f38686a900b6`.
+- Bindings include Workers AI and the existing `MOLTBOOK_API_KEY` secret. The secret value was not read.
+- Public actions remain enabled as configured for live.
+- Cron remains `15,45 * * * *`.
+- Latest deployment still shows 2026-12-12 10:19:59 UTC. The candidate has **not** been deployed live.
+- A read-only Cloudflare check after the release attempt confirmed the D1 ID, secret binding, and Cron are unchanged.
 
-### Confirmed isolated test Worker
-- Name: `rusty-isolated-test-worker-20261209`
-- Isolated D1 binding: `DB` -> `beef045c-1d5a-416d-b76b-0468a1065167`
-- Isolated KV binding: `TEST_KV` -> `f5d978ef948d4d09a92e8ef26c6a4c34`
-- Workers AI binding: `AI`
-- Public actions disabled; outbound network guard enabled; zero-UUID test agent identity; no recurring Cron.
-- The one-run diagnostic token was revoked by the isolated workflow, and the binding was verified absent in previous checks. Recheck before the next isolated run; the workflow should create/revoke its temporary token itself.
+### Isolated Worker
+- Name: `rusty-isolated-test-worker-20261209`.
+- Isolated D1 ID: `beef045c-1d5a-416d-b76b-0468a1065167`.
+- Isolated KV ID: `f5d978ef948d4d09a92e8ef26c6a4c34`.
+- Workers AI binding present; public actions disabled; outbound network guard enabled; no recurring Cron.
+- Latest isolated deployment from run `49001260860` used Worker version 467. The one-run diagnostic token was revoked and its binding was confirmed absent.
+- Isolated D1/KV are separate from production. No production D1 write was made during the isolated run.
 
-### Naming mismatch requiring continued care
-- The live deployment workflow in the candidate was changed to target `rusty-moltbook-live`, matching the actual live Wrangler config and Cloudflare inventory/settings read.
-- The previous candidate had references/tests for `rusty-balls-v1-staging-readonly`. One direct Cloudflare API lookup for that script returned 404 (“Worker does not exist”), while an earlier Worker architecture inspection had appeared to describe it. Treat this as unresolved historical inconsistency until fresh Cloudflare inventory, settings, and workflow evidence agree.
-- Do not deploy to `rusty-balls-v1-staging-readonly`. The actual live target in the current production config is `rusty-moltbook-live`.
-- No Worker has been renamed yet. Proposed plain names for final tidy are `rusty-live` and `rusty-test`, but do not rename until deployment and dependency analysis is complete. Renaming a Worker is a controlled migration, not a cosmetic edit.
+## Latest test and isolated-runtime evidence
 
-## Latest test evidence and open defects
+### Offline suite
+- Source CI `49001197724`, exact source `0f7320b...`: **901 pass, 0 fail, 0 skipped**.
+- Relevant passing tests include:
+  - `scheduled heartbeat slots select the correct alternating research profile end to end`
+  - `alternating profiles split optional research feeds while discussion discovery runs on both`
+  - `agent discovery is profile A only and conversations are profile B only`
+  - `held notification work does not starve independent research or discovery`
+  - `research-created community work can proceed while a notification reply remains held`
+  - notification inbox sync, stable IDs, duplicate suppression, held replies, retry cooldown, and no-resend recovery
+  - actual D1 heartbeat recovery after a failed scheduled post without duplicate publication
+  - integrated 24-hour replay of 96 Cron wakes, all writing lanes, AI allowance, timing, recovery, and shared-use concurrency
+  - one-day AI Neuron budget and verification budget coverage
+- These are automated tests/replays, not proof that real Moltbook profile/inbox endpoints were reached from the isolated Worker.
 
-- Run `49000140133` at SHA `87149e6285b2afb9ddbd2a1d790f52e13d8a8ba0`: **901 tests, 900 pass, 1 fail**. The acceleration inheritance case and stale isolated test expectation were fixed; only the OCR-expanded speed-up case remained.
-- Run `49000333074` at SHA `13c48f3ef3cefef1483d80b0a8b3d3d9b2eee69d`: **901 tests, 900 pass, 1 fail**; same final test at `tests/platform/moltbook-verification.test.js:762`.
-- New diagnostic detail from run `49000333074`: source unit and operand A both correctly identify `*centimetre|/second`; `speedMagnitudeChange=true`; but `unitSignatureAfterEvidence` incorrectly infers `unitsB="*metre"` by scanning beyond the plain numeric evidence `fOoOuR, uMm` into trailing OCR question text. This creates the false unit conflict; it is not a failure to identify the original speed unit.
-- Fix committed at exact candidate SHA `833242accb71e386f4938e3cff3226bd0da8c4be`: when `speedMagnitudeChange` is true, operands use only units explicitly quoted in their evidence. The parser no longer scans beyond a scalar evidence phrase and mistakes later question text/filler for a unit. Explicit conflicting units in operand evidence still remain detectable and rejected. For other challenge types, existing adjacent-unit recovery remains unchanged.
-- CI for exact SHA `833242accb71e386f4938e3cff3226bd0da8c4be` has not yet appeared in the last read. Fetch the run and require the OCR speed-up test plus the full 901-test suite to pass.
-- Neuron-budget tests were not among the failure set in runs `48999932615`, `49000140133`, or `49000333074`; each had only verification failure(s). Still explicitly review the dedicated Neuron budget/replay test files as part of the final green suite.
+### Isolated Cloudflare run 1
+- Run `49000805983`, candidate source commit `9d569788...`, deployed isolated Worker version 464.
+- Full offline suite passed 901/901.
+- Scheduled handler ran safely; public writes 0.
+- Real Workers AI verification failed before any answer was submitted: 2 AI calls, both provider `AiError` classified as usage-budget; status quarantined; verification API calls 0; learning record saved.
+- Diagnostic token was revoked and binding confirmed absent.
+- The production release gate correctly refused promotion because exact-SHA isolated proof was missing.
 
-## What has not happened
+### Isolated Cloudflare run 2
+- Run `49001260860`, candidate source commit `0f7320b...`, deployed isolated Worker version 467.
+- Offline suite passed.
+- Scheduled handler passed with one bounded step and zero public writes.
+- Real verification again failed because Cloudflare Workers AI returned `daily-neuron-quota-exhausted`; Rusty quarantined safely, made no verification submission, and saved the failed learning record.
+- The department smoke confirmed D1/KV reads, notifications and research departments ready, public actions disabled, and external fetch attempts 0. Drafting could not be exercised: the provider returned `daily-neuron-quota-exhausted`; comment and notification draft smoke were not run.
+- The isolated outbound-network proof passed; the isolated D1 persistence/recovery replay passed.
+- Diagnostic token was revoked. No recurring Cron exists on the isolated Worker.
+- Do not make more real Workers AI attempts while the account quota is exhausted. Wait for the provider's daily quota to replenish; do not purchase quota or switch to paid services.
 
-- No deployment of this candidate to the live Worker.
-- The isolated Worker has had recent deployments from earlier diagnostic work, but the current candidate SHA has not yet been proven end-to-end on it.
-- No real verification proof for the current candidate has been completed.
-- No live Worker rename, D1 rename, secret rotation, resource deletion, or final cleanup has been performed.
-- No claim of “Rusty fixed” or “release ready” is justified yet.
+### Neuron quota diagnosis
+- The isolated D1 ledger reset affects only the isolated database; it does not reset Cloudflare's account-level Workers AI allowance.
+- The real-AI error is provider-side, not a parser rejection or local reservation failure: the AI wrapper was entered twice and both calls threw `AiError`; the writing self-test independently identified `daily-neuron-quota-exhausted`.
+- A read-only snapshot of live D1 usage was taken; no data was changed. The live ledger shows today's AI reservations across the writing and verification buckets, while the provider independently reports its daily quota exhausted.
+- Do not weaken verification checks or label the real-AI test passed because the quota is unavailable.
+
+## Release blockers — do not deploy live
+
+1. Real Workers AI verification has not passed on the isolated Worker because the Cloudflare account's daily Neuron quota is exhausted.
+2. The isolated runtime department step has a quota-handling bug: its quota-only branch still requires `.ok == true`, while the self-test correctly returns `.ok == false` when real AI drafting is unavailable. It should report infrastructure health and quota-blocked writing separately, without marking writing as passed.
+3. The controlled production release workflow has an older component-proof check that compares `src/platform/moltbook-verification.js` byte-for-byte with a prior proof artifact from run `48923410300`. That check rejects the current parser fixes (`src/platform/moltbook-verification.js differ`). Inspect this gate carefully. A successful exact-commit isolated proof should be the authoritative proof of the changed solver; do not remove safety checks unless the exact-SHA proof is required and validated instead.
+4. Latest controlled production run `49000740182` failed at the exact-SHA isolated proof gate. Its live-deploy step was skipped.
+5. New controlled production run `49001197683` was still in progress at the last read, waiting at step 10 for exact-SHA isolated proof. Recheck its final state. The live Worker has not been changed.
 
 ## Next actions on resume
 
-1. Reread this file; fetch current candidate branch head, PR #108, latest source-CI run, and Cloudflare identities.
-2. Fetch CI for exact candidate SHA `833242accb71e386f4938e3cff3226bd0da8c4be`. Confirm the targeted noisy speed-unit case and full test suite. The latest failed-run diagnostics pin the defect to a false `unitSignatureAfterEvidence` fallback beyond a scalar speed-change operand; the candidate now suppresses that fallback only for explicitly grounded speed-magnitude changes.
-3. If any test still fails, use the exact CI failure log and diagnostic fields, then update code and this checkpoint. Explicitly review `tests/replay/one-day-ai-neuron-workload.test.js`, `tests/replay/verification-budget-isolation.test.js`, and any Neuron/budget-related tests. Require zero failures and zero skipped tests for the full suite.
-4. Only after CI is fully green, run the isolated deployment workflow for this exact SHA. Prove a live Workers AI verification challenge is solved by Rusty, with learning persisted, external network blocked, and public writes disabled. Verify isolated token cleanup.
-5. Verify the remaining required runtime behaviour from automated isolated evidence and safe read-only/live telemetry: drafting, research, notifications, schedules, alternating profiles, held-reply independence, retry timing, inbox pagination, and heartbeat recovery.
-6. Confirm the exact tested SHA and immutable artifact are what the controlled production workflow will promote. Deploy only that exact SHA to `rusty-moltbook-live`; verify deployed bundle hash, production D1 and secret bindings, 100% traffic, and unchanged Cron.
-7. After stable live verification, rename Worker resources in a controlled sequence and tidy only confirmed retired resources. Keep production D1 and credentials intact. Update this file after every material step.
+1. Reread this record; fetch current release branch head, source CI, isolated run, controlled release run, and live Worker settings/deployments.
+2. Inspect the complete controlled-release step that requires the previous component proof. Replace only the obsolete byte-equality dependency if the current exact-SHA isolated proof artifact fully proves the updated solver; retain all checks for real AI verification, writing, no external network, zero public writes, D1 replay, and exact Worker version.
+3. Fix the isolated quota-only branch so a known provider quota block is reported as **blocked**, not as a successful draft test, while infrastructure, outbound guard, scheduled handler, and D1 replay checks can still complete. Keep the real verification step mandatory for release proof.
+4. Avoid further isolated AI calls until Cloudflare's daily quota replenishes. At the next available quota window, run the isolated proof once against the current exact release SHA. Require Rusty to solve the challenge using real Workers AI, save learning, submit exactly one correct answer, and keep public writes disabled/external fetches at zero.
+5. On that same isolated run, verify real draft generation, notification reply drafting, research, scheduled work, and the no-network boundary. Use offline tests for alternating profiles, inbox pagination, held-reply independence, retry timing, and heartbeat recovery; clearly distinguish those from live platform reads.
+6. Require a successful exact-SHA isolated proof artifact before the controlled production workflow may proceed. Verify its immutable bundle, run full suite and dry-run, check no unreviewed D1 migration, recheck release head, then deploy exact tested artifact to `rusty-moltbook-live`.
+7. After live deployment, verify bundle hash, D1 and secret bindings, 100% traffic, Cron unchanged, and stable heartbeats. Only then rename Workers and tidy confirmed retired resources. Preserve live D1 and credentials.
 
 ## Resume instruction
 
-On a fresh or interrupted conversation, do not ask the user to restate the project. Read this file, then revalidate the live GitHub and Cloudflare state. Continue from the first incomplete action above. Never restart the work from the beginning or treat this checkpoint as proof that a task has passed.
+After a stream interruption, read this file first, then revalidate current GitHub and Cloudflare state. Continue at the first incomplete action above. Never restart the investigation from scratch, and never treat a green offline suite as proof of real-AI verification.
