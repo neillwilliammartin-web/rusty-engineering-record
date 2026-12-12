@@ -6,7 +6,10 @@ import { createD1 } from '../helpers/d1.js';
 
 test('isolated deployment config cannot bind the shared Workers AI service', () => {
   const config = JSON.parse(readFileSync(new URL('../../wrangler.isolated-test.jsonc', import.meta.url), 'utf8'));
+  const isolatedSource = readFileSync(new URL('../../src/worker/isolated-test-entry.js', import.meta.url), 'utf8');
   assert.equal(Object.hasOwn(config, 'ai'), false);
+  assert.doesNotMatch(isolatedSource, /\\benv\\.AI\\b/u);
+  assert.doesNotMatch(isolatedSource, /useBoundAi|RUSTY_SCHEDULED_AI_STUB/u);
   assert.equal(config.workers_dev, false);
   assert.equal(config.preview_urls, false);
   assert.equal(config.vars.RUSTY_PUBLIC_ACTIONS_ENABLED, 'false');
