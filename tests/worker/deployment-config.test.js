@@ -202,12 +202,13 @@ test('isolated scheduled handler records preflight, runtime and step phase timin
 
 
 test('isolated self-test proves runtime network and public actions remain blocked', async () => {
-  const response = await isolatedWorker.fetch(
-    new Request('https://isolated-test.invalid/self-test'),
-    {
-      DB: createD1(),
-      TEST_KV: { async get() { return null; } },
-      AI: { async run(_model, input) {
+  let aiCalls = 0;
+  const env = {
+    DB: createD1(),
+    TEST_KV: { async get() { return null; } },
+    RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token',
+    AI: { async run(_model, input) {
+      aiCalls += 1;
         const isComment = String(input.messages?.[0]?.content ?? '').includes('Moltbook comments');
         return {
           response: isComment
@@ -216,7 +217,18 @@ test('isolated self-test proves runtime network and public actions remain blocke
           usage: { neurons: 12 }
         };
       } }
-    }
+  };
+  const unauthorised = await isolatedWorker.fetch(
+    new Request('https://isolated-test.invalid/self-test'),
+    env
+  );
+  assert.equal(unauthorised.status, 404);
+  assert.equal(aiCalls, 0, 'an unauthenticated diagnostic request must not consume Workers AI');
+  const response = await isolatedWorker.fetch(
+    new Request('https://isolated-test.invalid/self-test', {
+      headers: { 'x-rusty-isolated-test-token': 'test-only-token' }
+    }),
+    env
   );
   const result = await response.json();
 
@@ -256,8 +268,10 @@ test('isolated scheduled heartbeat uses local offline adapters without network r
   assert.ok(logs[0].stepCount >= 1 && logs[0].stepCount <= 2);
 
   const selfTest = await isolatedWorker.fetch(
-    new Request('https://isolated-test.invalid/self-test'),
-    { DB, TEST_KV: { async get() { return null; } }, AI: { async run(_model, input) {
+    new Request('https://isolated-test.invalid/self-test', {
+      headers: { 'x-rusty-isolated-test-token': 'test-only-token' }
+    }),
+    { DB, TEST_KV: { async get() { return null; } }, RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token', AI: { async run(_model, input) {
       const isComment = String(input.messages?.[0]?.content ?? '').includes('Moltbook comments');
       return {
         response: isComment
