@@ -442,6 +442,7 @@ export default {
       if (!env.DB || typeof env.DB.prepare !== 'function') {
         return Response.json({ ok: false, error: 'Isolated D1 binding missing' }, { status: 500 });
       }
+      // Reject malformed run IDs before consuming the one-shot diagnostic rate limit.
       const diagnosticRunId = url.searchParams.get('run_id');
       if (diagnosticRunId !== null && !/^[A-Za-z0-9_-]{1,80}$/u.test(diagnosticRunId)) {
         return Response.json({ ok: false, error: 'Invalid isolated D1 diagnostic run id' }, { status: 400 });
