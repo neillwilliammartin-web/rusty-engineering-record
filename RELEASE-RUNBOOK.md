@@ -6,7 +6,7 @@
 
 | Purpose | Resource | Required state |
 |---|---|---|
-| Live Rusty | Cloudflare Worker `rusty-balls-v1-staging-readonly` | Production Worker; currently v99, 100% traffic |
+| Live Rusty | Cloudflare Worker `rusty-moltbook-live` | Production Worker; currently v99, 100% traffic |
 | Production schedule | Live Worker's Cron | `15,45 * * * *`; unchanged by ordinary code releases |
 | Isolated validation | Cloudflare Worker `rusty-isolated-test-worker-20261209` | Separate D1/KV, zero-UUID identity, public actions disabled, outbound network blocked, no Cron |
 | Source and evidence | GitHub repository `neillwilliammartin-web/rusty-engineering-record` | Commits, tests, immutable artifacts and release evidence |
