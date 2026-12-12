@@ -59,3 +59,57 @@ test('offline solver prompt explicitly teaches the recovered number and factor f
   assert.match(capturedPrompt, /Factor of N means multiply/u);
   assert.match(capturedPrompt, /After rejection, re-parse/u);
 });
+
+
+test('learning guidance keeps distinct failure classes instead of repeating the same recent record', () => {
+  const keys = [
+    'invalid-operands-operator-or-confidence',
+    'force-direction-ambiguous',
+    'unit-evidence-mismatch',
+    'operation-evidence-not-grounded'
+  ];
+  const records = [
+    ...Array.from({ length: 8 }, () => ({
+      status: 'failed',
+      reason: 'challenge-solution-failed-local-checks',
+      solverAttempts: [{ localCheckFailures: [keys[0]] }]
+    })),
+    ...keys.slice(1).map(key => ({
+      status: 'quarantined',
+      reason: 'challenge-solution-failed-local-checks',
+      solverAttempts: [{ localCheckFailures: [key] }]
+    }))
+  ];
+  const prompt = buildVerificationLearningGuidance(records);
+  assert.match(prompt, /finite numeric operands/u);
+  assert.match(prompt, /Force vectors need explicit same\/opposite direction/u);
+  assert.match(prompt, /Match both operands to the same physical unit/u);
+  assert.ok(prompt.length <= 700);
+});
+
+test('solver prompt keeps factor wording when recent learning concerns operation evidence', async () => {
+  let capturedPrompt = '';
+  const solver = createWorkersAiChallengeSolver({
+    run: async (_model, request) => {
+      capturedPrompt = request.messages[0].content;
+      return { response: JSON.stringify({
+        operandA: 6, operandB: 4, operator: '*', confidence: 0.99,
+        aE: 'six measures', bE: 'four', opE: 'factor of four', qE: 'how many measures are needed now'
+      }) };
+    }
+  });
+  await solver(
+    'A recipe starts with six measures of spice and is scaled by a factor of four. How many measures are needed now?',
+    {
+      pass: 1,
+      previousFailures: [{
+        status: 'quarantined',
+        reason: 'challenge-solution-failed-local-checks',
+        solverAttempts: [{ localCheckFailures: ['operation-evidence-not-grounded'] }]
+      }]
+    }
+  );
+  assert.match(capturedPrompt, /Factor of N means multiply/u);
+  assert.match(capturedPrompt, /alone proves no operation/u);
+  assert.match(capturedPrompt, /After rejection, re-parse/u);
+});
