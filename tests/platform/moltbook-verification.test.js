@@ -1283,9 +1283,11 @@ test('replays the exact noisy centimetres-per-second challenge captured from liv
   };
   let submittedAnswer = null;
   let submissions = 0;
+  let savedLearningRecord = null;
   const handler = createMoltbookVerificationHandler({
     apiKey: 'k',
     clock: () => Date.parse('2026-12-12T14:16:22.000Z'),
+    saveAttempt: async record => { savedLearningRecord = record; return true; },
     solveChallenge: async () => liveModelShape,
     fetchImpl: async (_url, init) => {
       submissions += 1;
@@ -1300,6 +1302,11 @@ test('replays the exact noisy centimetres-per-second challenge captured from liv
   assert.equal(out.status, 'verified', JSON.stringify(out));
   assert.equal(submissions, 1);
   assert.equal(submittedAnswer, '30.00');
+  assert.ok(savedLearningRecord);
+  assert.equal(savedLearningRecord.solverAttempts[0].unitDiagnostics.source, '*centimetre|/second');
+  assert.equal(savedLearningRecord.solverAttempts[0].unitDiagnostics.operandA, '*centimetre|/second');
+  assert.equal(savedLearningRecord.solverAttempts[0].unitDiagnostics.operandB, '*centimetre|/second');
+  assert.equal(Object.hasOwn(savedLearningRecord.solverAttempts[0].unitDiagnostics, 'rawChallengeText'), false);
 });
 
 test('accepts uniquely wrapped unknown numeric leaves only when the captured speed evidence validates', async () => {

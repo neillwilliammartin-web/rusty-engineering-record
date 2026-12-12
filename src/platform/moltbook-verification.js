@@ -1403,6 +1403,24 @@ export function buildVerificationLearningGuidance(records = []) {
 }
 
 function sanitiseLearningAttempt(item) {
+  const units = obj(item.unitDiagnostics);
+  const check = obj(units?.check);
+  const unitDiagnostics = units ? {
+    source: safeText(units.source, 100),
+    groundedSpeedUnit: safeText(units.groundedSpeedUnit, 100),
+    operandA: safeText(units.operandA, 100),
+    operandB: safeText(units.operandB, 100),
+    check: check ? {
+      rawSourceUnits: safeText(check.rawSourceUnits, 100),
+      sourceUnits: safeText(check.sourceUnits, 100),
+      groundedSpeedUnit: safeText(check.groundedSpeedUnit, 100),
+      unitsA: safeText(check.unitsA, 100),
+      unitsB: safeText(check.unitsB, 100),
+      speedMagnitudeChange: check.speedMagnitudeChange === true,
+      speedCueText: safeText(check.speedCueText, 160),
+      inheritedSpeedUnit: check.inheritedSpeedUnit === true
+    } : null
+  } : null;
   return {
     pass: item.pass,
     operandA: item.operandA,
@@ -1413,6 +1431,7 @@ function sanitiseLearningAttempt(item) {
     localCheckFailures: Array.isArray(item.localCheckFailures) ? item.localCheckFailures.slice(0, 8) : [],
     evidence: item.evidence ?? null,
     solverDiagnostics: item.solverDiagnostics ?? null,
+    unitDiagnostics,
     evidenceDerivedFromSource: item.evidenceDerivedFromSource === true,
     responseDiagnostics: item.responseDiagnostics ?? null
   };
