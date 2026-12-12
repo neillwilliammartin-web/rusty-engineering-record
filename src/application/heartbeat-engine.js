@@ -484,7 +484,7 @@ export async function runHeartbeat(input, ports) {
         at: now,
         type: verified ? 'profile-check-completed' : 'profile-check-unavailable',
         description: verified
-          ? 'Rusty checked his public Moltbook profile and saved the visible post/comment lists. Visibility is reported separately from challenge verification and does not gate unrelated heartbeat work.'
+          ? 'Rusty checked his public Moltbook profile and saved the returned post/comment lists. Exact individual-item readback separately confirms owner visibility; platform challenge status is recorded independently and does not gate unrelated heartbeat work.'
           : 'Rusty could not confirm his public profile, but continued the heartbeat. Normal post and comment safeguards still apply.',
         details: {
           workerRunId: input.runId, wakeSlot: input.wakeSlot ?? null, profileName: input.profileCheckSummary.profileName,
