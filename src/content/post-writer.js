@@ -287,7 +287,7 @@ export function createAiPostDraft(card, baseDraft, generatedText, {
   const validation = validatePostDraft(draft, { maximumCharacters });
   const editorialErrors = draft.editorialReview.passed ? [] : [
     ...draft.editorialReview.failedCategories.map(category => `editorial-${category.replace(/[A-Z]/gu, letter => '-' + letter.toLowerCase())}-below-minimum`),
-    ...(draft.editorialReview.total < 4 ? ['editorial-score-below-threshold'] : [])
+    ...(draft.editorialReview.total < 9 ? ['editorial-score-below-threshold'] : [])
   ];
   const errors = [...validation.errors, ...editorialErrors];
   return validation.valid && draft.editorialReview.passed ? draft : {
