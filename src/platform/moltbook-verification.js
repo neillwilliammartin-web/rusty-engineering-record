@@ -650,7 +650,7 @@ function singleGroundedSpeedUnitSignature(value) {
   // OCR often repeats every second character in the connector ("per") and
   // unit names. Recover only a complete number + length + time sequence.
   const tokens = String(value ?? '').toLocaleLowerCase('en-US')
-    .match(/\\d+(?:\\.\\d+)?|[a-z]+|\\/|\\\\/gu) ?? [];
+    .match(/[0-9]+(?:[.][0-9]+)?|[a-z]+/gu) ?? [];
   const groundedPairs = [];
   for (let index = 0; index < tokens.length; index += 1) {
     const lengthUnit = canonicalUnitWord(tokens[index]);
@@ -659,8 +659,8 @@ function singleGroundedSpeedUnitSignature(value) {
       .some(size => parseLeadingNumberEvidence(tokens.slice(index - size, index).join(' ')) !== null);
     if (!hasNumberImmediatelyBefore) continue;
     let next = index + 1;
-    const connector = (tokens[next] ?? '').replace(/([a-z])\1+/gu, '$1');
-    if (tokens[next] === '/' || tokens[next] === '\\' || connector === 'per') next += 1;
+    const connector = collapseRepeatedLetters(tokens[next] ?? '');
+    if (connector === 'per') next += 1;
     const timeUnit = canonicalUnitWord(tokens[next] ?? '');
     if (['second', 'minute', 'hour'].includes(timeUnit)) {
       groundedPairs.push('*' + lengthUnit + '|/' + timeUnit);
