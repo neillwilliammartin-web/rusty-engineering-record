@@ -3,7 +3,7 @@
 import { createRustyWorkerRuntime } from './runtime-factory.js';
 import { createWorker, readOperationModePreflight } from './index.js';
 
-async function resetIsolatedScheduledState(env) {
+async function resetIsolatedRuntimeState(env) {
   if (!env.DB || typeof env.DB.prepare !== 'function') throw new Error('Isolated D1 binding missing');
   // The remote isolated D1 is reused between CI runs. Clear every runtime
   // record except the D1-replay proof marker, plus usage reservations, so a
@@ -169,6 +169,8 @@ export function createIsolatedScheduledWorker({
 }
 
 async function runD1Replay(env, diagnosticRunId = null) {
+  await resetIsolatedRuntimeState(env);
+  blockedFetchCalls = 0;
   const runtime = testRuntime(env);
   const repository = runtime.repository;
   const now = new Date().toISOString();
@@ -350,7 +352,7 @@ export default {
           scheduledSlot.setUTCMinutes(15, 0, 0);
         }
         const scheduledTime = scheduledSlot.getTime();
-        await resetIsolatedScheduledState(env);
+        await resetIsolatedRuntimeState(env);
         // Exercise the scheduler and persistence paths without spending the
         // real Workers AI daily budget. The separate /self-test route below
         // still uses the bound AI service for genuine post/comment/reply drafts.
