@@ -575,12 +575,12 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
   assert.equal(inputs[1].max_tokens, 512);
   assert.ok(
-    inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 1_800
+    inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 689
   );
   const repairReservation = repo.calls.filter(call => call[0] === 'reserve')[1];
   assert.equal(repairReservation[1], 'aiCommunityCommentRepairs');
   assert.ok(repairReservation[2] <= estimateWritingReservation({
-    maxInputChars: 1_800, maxOutputTokens: 512
+    maxInputChars: 689, maxOutputTokens: 512
   }));
 });
 
@@ -609,7 +609,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(inputs[1].max_tokens, 320);
   assert.match(inputs[1].messages[0].content, /Repair one original Moltbook community comment/u);
   assert.ok(
-    inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 1_800,
+    inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 689,
     'the repaired prompt must fit the bounded community-repair reservation'
   );
   const reservations = repo.calls.filter(call => call[0] === 'reserve');
