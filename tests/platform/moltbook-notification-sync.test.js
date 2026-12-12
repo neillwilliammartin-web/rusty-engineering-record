@@ -1341,7 +1341,7 @@ test('terminal held notification replies remain visible but do not block active 
   assert.equal(result.notificationReplyQueueChecked, true);
   assert.equal(result.pendingNotificationReplyJobs, 0);
   assert.equal(result.heldNotificationReplyJobs, 15);
-  assert.equal(result.outstandingNotificationReplyJobs, 1);
+  assert.equal(result.outstandingNotificationReplyJobs, 0, 'the queue snapshot is taken before the newly drafted reply is queued');
   assert.equal(result.maxOutstandingNotificationReplyJobs, 15);
   assert.equal(result.notificationReplyDraftBudget, 1);
   assert.equal(result.draftingPausedByBacklog, false);
