@@ -777,7 +777,7 @@ test('a recent community comment never delays a due original post', async () => 
   assert.equal(h.platform.writes.length, 1);
 });
 
-test('a public post visible without a required verification mark is held, not marked complete or retried', async () => {
+test('a public post visible with verification pending completes for the owner and is never resubmitted', async () => {
   const now = '2026-12-09T09:00:00.000Z';
   const h = createHarness({ now });
   h.ports.platform.submit = async intent => ({
@@ -797,7 +797,9 @@ test('a public post visible without a required verification mark is held, not ma
     utcDateCount: 0,
     logicalHeartbeatId: 'heartbeat-visible-unverified'
   }, h.ports);
-  assert.notEqual(result.job.state, 'completed');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.resolution.reason, 'public-readback-confirmed-verification-pending');
   assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible-unverified');
   assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.visible, true);
   assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.verificationStatus, 'pending');
