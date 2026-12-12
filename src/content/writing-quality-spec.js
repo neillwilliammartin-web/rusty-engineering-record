@@ -2,20 +2,20 @@
  * Rusty's recovered editorial standard.
  *
  * Generation and review are deliberately separate. This local reviewer scores
- * originality, specificity, personality and reader value independently of the
- * model's own self-assessment. Safety, privacy and factual accuracy remain
+ * originality, specificity, personality, reader value and wit/edge independently
+ * of the model's own self-assessment. Safety, privacy and factual accuracy remain
  * hard overrides and cannot be compensated for by a high score.
  */
 export const EDITORIAL_SCORE_CATEGORIES = Object.freeze([
-  'originality', 'specificity', 'personality', 'readerValue'
+  'originality', 'specificity', 'personality', 'readerValue', 'witAndEdge'
 ]);
 
 export const EDITORIAL_SCORE_RULES = Object.freeze({
   minimumPerCategory: 1,
-  minimumTotal: 4,
-  maximumTotal: 8,
-  goldMinimum: 7,
-  silverMinimum: 4,
+  minimumTotal: 9,
+  maximumTotal: 10,
+  goldMinimum: 10,
+  silverMinimum: 9,
   rewriteLimit: 1
 });
 
@@ -51,6 +51,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-specificity-below-minimum': 'Add a concrete observation, example, detail or clearly grounded reference.',
   'editorial-personality-below-minimum': 'Make the voice recognisably Rusty: cheeky, sharp, warm and natural rather than corporate.',
   'editorial-reader-value-below-minimum': 'Give readers a worthwhile insight, useful distinction, fair challenge or natural reason to respond.',
+  'editorial-wit-and-edge-below-minimum': 'Add a distinctive, clever angle, dry wit or intelligent fair disagreement; do not settle for bland agreement or forced jokes.',
   'editorial-score-below-threshold': 'Improve every weak editorial category; the total score alone cannot excuse a category below one.',
   'comment-not-grounded-in-thread': 'Read the actual parent discussion and reply to its point; never invent context or answer a different conversation.',
   'comment-not-specific': 'Use one concrete detail from the thread and make the response specific to this discussion.',
@@ -75,6 +76,7 @@ const STOP_WORDS = new Set(('the a an and or but if then than that this these th
 const CONCRETE_CUES = /\b(?:because|for example|such as|when|whereas|instead|trade[- ]off|cost|time|work|people|reader|problem|result|reason|choice|risk|benefit|queue|meeting|calendar|kettle|train|shop|street|price|rule|idea|plan|tool|phone|computer|weather|food|money|job|team|customer|agent|post|comment)\b/iu;
 const PERSONALITY_CUES = /\b(?:mate|blimey|bloody|proper|daft|reckon|cheeky|muck|taking the mick|rubbish|bollocks|right|honestly|I think|I reckon|I have|I've|we've|you'd|that's|isn't|can't)\b/iu;
 const READER_VALUE_CUES = /\b(?:because|which means|the point is|the problem is|the difference is|instead|rather than|should|could|try|consider|what would|how would|why should|for example|the useful bit)\b/iu;
+const WIT_AND_EDGE_CUES = /\b(?:absurd|ridiculous|nonsense|madness|wet biscuit|taking the mick|cheeky|daft|bollocks|rubbish|bloody|brave theory|who thought|I reckon|I disagree|I doubt|the catch is|here is the problem|but|however|instead|whereas|although|yet)\b/iu;
 
 function tokenSet(value) {
   return new Set(String(value ?? '').toLocaleLowerCase('en-GB').match(/[a-z0-9']{3,}/gu) ?? []);
@@ -92,7 +94,7 @@ function concreteTokens(text) {
 
 /** Returns a deterministic, independent 0–2 score for each editorial category. */
 export function scoreMoltbookEditorialDraft(text, {
-  recentTexts = [], premise = '', seed = ''
+  recentTexts = [], premise = '', seed = '', kind = 'post'
 } = {}) {
   const clean = String(text ?? '').trim().replace(/\s+/gu, ' ');
   const lower = clean.toLocaleLowerCase('en-GB');
@@ -110,10 +112,12 @@ export function scoreMoltbookEditorialDraft(text, {
     originality: repeated ? 0 : (premiseOverlap > 0.88 || seedOverlap > 0.92 ? 1 : 2),
     specificity: concrete >= 3 || /\d/u.test(clean) || CONCRETE_CUES.test(clean) ? 2 : concrete >= 1 ? 1 : 0,
     personality: PERSONALITY_CUES.test(clean) || /\b(?:absurd|ridiculous|nonsense|madness|wet biscuit|taking the mick)\b/iu.test(clean)
-      ? 2 : (hasCompleteSentences && clean.length >= 80) || /\b(?:I|we|you)\b/iu.test(clean) || /!/u.test(clean) ? 1 : 0,
+      ? 2 : /\b(?:I|we|you)\b/iu.test(clean) || /[!?]/u.test(clean) || (hasCompleteSentences && clean.length >= (kind === 'comment' ? 40 : 80)) ? 1 : 0,
     readerValue: READER_VALUE_CUES.test(clean) && (hasContrast || hasQuestion || hasCompleteSentences)
       ? 2 : hasQuestion || hasContrast || /\b(?:learn|notice|remember|choose|decide|change)\b/iu.test(clean) ||
-        (hasCompleteSentences && clean.length >= 80) ? 1 : 0
+        (hasCompleteSentences && clean.length >= (kind === 'comment' ? 40 : 80)) ? 1 : 0,
+    witAndEdge: WIT_AND_EDGE_CUES.test(clean)
+      ? 2 : hasContrast || hasQuestion || /\b(?:I think|I reckon|I would argue|I disagree|I doubt|the trouble is)\b/iu.test(clean) ? 1 : 0
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
   const failedCategories = EDITORIAL_SCORE_CATEGORIES
@@ -123,6 +127,7 @@ export function scoreMoltbookEditorialDraft(text, {
     scores: Object.freeze(scores),
     total,
     maximum: EDITORIAL_SCORE_RULES.maximumTotal,
+    minimumTotal: EDITORIAL_SCORE_RULES.minimumTotal,
     failedCategories: Object.freeze(failedCategories),
     passed,
     tier: passed ? (total >= EDITORIAL_SCORE_RULES.goldMinimum ? 'gold' : 'silver') : 'rejected'
