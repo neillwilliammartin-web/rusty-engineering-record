@@ -113,8 +113,8 @@ jobs:
           ]:
               if required not in release_condition:
                   raise SystemExit(f"Production automatic trigger is missing condition: {required}")
-          if "Rusty isolated runtime deployment" not in "\n".join(step.get("name", "") for step in release_job["steps"]):
-              raise SystemExit("Production release must explicitly require the isolated runtime gate.")
+          if [step.get("name", "") for step in release_job["steps"]].count("Require successful isolated runtime validation for this exact candidate") != 1:
+              raise SystemExit("Production release must explicitly require the isolated runtime gate exactly once.")
           runtime_trigger = runtime_deploy["on"]["push"]
           if runtime_trigger.get("branches") != ["rusty-production-release-20261211"]:
               raise SystemExit("Isolated runtime deployment must be limited to the release branch.")
