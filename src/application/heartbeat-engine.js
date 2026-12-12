@@ -135,12 +135,10 @@ function publicProfileListCounts(publicFeed) {
   const comments = Array.isArray(publicFeed?.comments) ? publicFeed.comments
     : Array.isArray(publicFeed?.recentComments) ? publicFeed.recentComments : null;
   return {
-    publicListedPostsCount: posts ? posts.length : null,
-    publicListedCommentsCount: comments ? comments.length : null,
-    publicListedVerifiedPostsCount: posts ? posts.filter(item =>
-      String(item?.verificationStatus ?? item?.verification_status ?? '').toLowerCase() === 'verified').length : null,
-    publicListedVerifiedCommentsCount: comments ? comments.filter(item =>
-      String(item?.verificationStatus ?? item?.verification_status ?? '').toLowerCase() === 'verified').length : null
+    publicListedPostsCount: posts ? posts.filter(item => item?.publiclyListed === true).length : null,
+    publicListedCommentsCount: comments ? comments.filter(item => item?.publiclyListed === true).length : null,
+    publicListedVerifiedPostsCount: posts ? posts.filter(item => item?.publiclyListed === true && item?.verificationPassed === true).length : null,
+    publicListedVerifiedCommentsCount: comments ? comments.filter(item => item?.publiclyListed === true && item?.verificationStatus === 'verified').length : null
   };
 }
 const MAX_PUBLIC_READBACK_RECOVERY_CHECKS = 6;
