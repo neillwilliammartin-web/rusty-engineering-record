@@ -195,13 +195,14 @@ function fitCompactWritingBrief(value, maxChars) {
       guidance: briefText(item?.guidance, 24)
     })) : [],
     research: Array.isArray(source.research) ? source.research.slice(0, 1).map(item => ({
-      title: briefText(item?.title, 48),
-      summary: briefText(item?.summary, 32)
+      title: briefText(item?.title, 64),
+      summary: briefText(item?.summary, 48)
     })).filter(item => item.title || item.summary) : [],
     cockneyVocabulary: Array.isArray(source.cockneyVocabulary) ? source.cockneyVocabulary.slice(0, 1).map(item => ({
       phrase: briefText(item?.phrase, 14),
       meaning: briefText(item?.meaning, 18)
     })) : [],
+    ideaPromptPool: Array.isArray(source.ideaPromptPool) ? source.ideaPromptPool.slice(0, 1).map(item => ({ premise: briefText(item?.premise, 36) })).filter(item => item.premise) : [],
     recentHistory: Array.isArray(source.recentHistory) ? source.recentHistory.slice(-1).map(item => ({
       text: briefText(item?.text, 24)
     })).filter(item => item.text) : []
@@ -212,11 +213,10 @@ function fitCompactWritingBrief(value, maxChars) {
   if (JSON.stringify(compact).length > maxChars) delete compact.recentHistory;
   if (JSON.stringify(compact).length > maxChars) delete compact.cockneyVocabulary;
   if (JSON.stringify(compact).length > maxChars) delete compact.inspiration;
-  if (JSON.stringify(compact).length > maxChars) compact.research = compact.research.map(item => ({
-    title: briefText(item.title, 42), summary: briefText(item.summary, 20)
-  }));
   if (JSON.stringify(compact).length > maxChars) delete compact.writingFeedbackRules;
-  if (JSON.stringify(compact).length > maxChars) compact.instruction = briefText(compact.instruction, 28);
+  if (JSON.stringify(compact).length > maxChars) compact.research = compact.research.map(item => ({ title: briefText(item.title, 64), summary: briefText(item.summary, 24) }));
+  if (JSON.stringify(compact).length > maxChars) compact.instruction = briefText(compact.instruction, 32);
+  if (JSON.stringify(compact).length > maxChars) delete compact.ideaPromptPool;
   return compact;
 }
 
@@ -277,7 +277,7 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
   const research = source.research ?? source.researchContext;
   if (Array.isArray(research)) {
     compact.research = research.slice(0, compactMode ? 1 : 2).map(item => ({
-      title: briefText(item?.title, compactNotificationPrompt ? 44 : compactDiscussionPrompt ? 32 : 60),
+      title: briefText(item?.title, compactNotificationPrompt ? 48 : compactDiscussionPrompt ? 64 : 60),
       summary: briefText(item?.summary, compactNotificationPrompt ? 40 : compactDiscussionPrompt ? 48 : 120),
       ...(!compactMode ? { source: briefText(item?.source, 60) } : {})
     })).filter(item => item.title || item.summary);
