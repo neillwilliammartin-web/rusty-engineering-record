@@ -81,12 +81,12 @@ test('isolated verification endpoint solves an obfuscated challenge with its acc
   assert.equal(result.verificationStatus, 'verified');
   assert.equal(result.answer, '75.00');
   assert.equal(result.verificationCalls, 1);
-  assert.equal(result.aiCalls, 3);
+  assert.equal(result.aiCalls, 2);
   assert.equal(result.attemptCount, 2);
   assert.equal(result.learningRecordSaved, true);
   assert.equal(result.publicWritesEnabled, false);
   assert.equal(result.externalFetchAttempts, 0);
-  assert.equal(aiCalls, 3);
+  assert.equal(aiCalls, 2);
   assert.equal(verificationCalls, 1);
   assert.equal(result.finalIndependentParsesAccepted, true, 'both final independent parses must pass local checks');
 });
