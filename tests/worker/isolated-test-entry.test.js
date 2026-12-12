@@ -149,6 +149,12 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
   assert.equal(unauthorised.status, 404);
   const getRejected = await isolatedWorker.fetch(new Request(url, { headers }), env);
   assert.equal(getRejected.status, 405);
+  const versionUnauthorised = await isolatedWorker.fetch(new Request('https://isolated.test/version-probe', { method: 'POST' }), env);
+  assert.equal(versionUnauthorised.status, 404);
+  const versionMethodRejected = await isolatedWorker.fetch(new Request('https://isolated.test/version-probe', { headers }), env);
+  assert.equal(versionMethodRejected.status, 405);
+  const versionReady = await isolatedWorker.fetch(new Request('https://isolated.test/version-probe', { method: 'POST', headers }), env);
+  assert.equal(versionReady.status, 204, 'the token-bearing deployment must be reachable before scheduled work starts');
   const response = await isolatedWorker.fetch(new Request(url, { method: 'POST', headers }), env);
   const result = await response.json();
 
@@ -163,6 +169,13 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
   assert.equal(result.result.publicWrites, 0);
   assert.equal(result.result.ran, true);
   assert.equal(result.result.stepBatch.stepCount, 1);
+  assert.equal(result.scheduledProof.stepCount, 1);
+  assert.equal(result.scheduledProof.ranSteps, 1);
+  assert.equal(result.scheduledProof.safeCompletedSteps, 1);
+  assert.equal(result.scheduledProof.allSavedReportsErrorFree, true);
+  assert.equal(result.scheduledProof.publicWrites, 0);
+  assert.equal(result.scheduledProof.steps[0].reportFound, true);
+  assert.equal(result.scheduledProof.steps[0].errorCount, 0);
   assert.equal(result.logs.length, 1);
   assert.equal(result.logs[0].event, 'rusty-worker-step-batch-finished');
   assert.ok(result.logs[0].phaseTimings.some(item => item.phase === 'scheduled-step-0'));
