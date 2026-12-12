@@ -593,7 +593,8 @@ export function createMoltbookHeartbeatPlatform({
         const status = verificationStatusOf(item);
         const listedInApi = Boolean(value.id && authorConfirmed);
         const renderedCard = kind === 'post' && value.id ? renderedById.get(String(value.id)) ?? null : null;
-        const renderedListed = kind === 'post' ? Boolean(renderedCard) : null;
+        const renderedTitleMatches = kind !== 'post' || !renderedCard?.title || !value.title || renderedCard.title === value.title;
+        const renderedListed = kind === 'post' ? Boolean(renderedCard && renderedTitleMatches) : null;
         const publiclyListed = kind === 'post' ? listedInApi && renderedListed : listedInApi;
         const renderedVerified = kind === 'post' && renderedCard?.verificationStatus === 'verified';
         const verificationPassed = publiclyListed && status === 'verified' && (kind !== 'post' || renderedVerified);
