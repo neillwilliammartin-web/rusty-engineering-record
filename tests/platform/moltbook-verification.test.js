@@ -160,6 +160,33 @@ test('challenge solver extracts structured text responses and records bounded re
   assert.equal(Object.hasOwn(parsed._responseDiagnostics, 'rawResponse'), false);
 });
 
+test('accepts a structured Workers AI solver object without requiring JSON text', async () => {
+  const structured = {
+    operandA: { value: { numericValue: '20' }, unit: 'metres per second' },
+    operandB: { amount: 5, unit: 'metres per second' },
+    operator: '-',
+    confidence: { score: 0.99 },
+    aE: { quote: 'twenty metres per second' },
+    bE: { text: 'five metres per second' },
+    opE: 'slows by',
+    qE: 'new speed'
+  };
+  const solver = createWorkersAiChallengeSolver({
+    async run() { return { response: { result: structured }, usage: { prompt_tokens: 10, completion_tokens: 20 } }; }
+  });
+  const parsed = await solver(c.challenge_text, { pass: 1 });
+  assert.equal(parsed.operandA, 20);
+  assert.equal(parsed.operandB, 5);
+  assert.equal(parsed.confidence, 0.99);
+  assert.equal(parsed.aE, 'twenty metres per second');
+  assert.equal(parsed.bE, 'five metres per second');
+  assert.equal(parsed.opE, 'slows by');
+  assert.equal(parsed.qE, 'new speed');
+  assert.equal(parsed._responseDiagnostics.structuredPayloadFound, true);
+  assert.equal(parsed._responseDiagnostics.responsePayloadType, 'object');
+  assert.deepEqual(parsed._responseDiagnostics.structuredKeys, ['operandA', 'operandB', 'operator', 'confidence', 'aE', 'bE', 'opE', 'qE']);
+});
+
 test('unwraps array-shaped Workers AI fields only when each field has one unambiguous scalar or evidence value', async () => {
   const wrapped = {
     operandA: [20, { unit: 'metres per second' }],

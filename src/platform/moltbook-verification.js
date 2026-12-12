@@ -1307,6 +1307,19 @@ function sanitiseLearningAttempt(item) {
   };
 }
 
+function findStructuredSolverPayload(value, depth = 0) {
+  const record = obj(value);
+  if (!record || depth >= 4) return null;
+  const solverKeys = ['operandA', 'operandB', 'operator', 'confidence', 'a', 'b', 'op', 'aE', 'bE', 'opE', 'qE'];
+  if (solverKeys.some(key => Object.hasOwn(record, key))) return record;
+  const envelopeKeys = ['response', 'result', 'data', 'output', 'content', 'parsed', 'json'];
+  const candidates = envelopeKeys
+    .filter(key => Object.hasOwn(record, key))
+    .map(key => findStructuredSolverPayload(record[key], depth + 1))
+    .filter(Boolean);
+  return candidates.length === 1 ? candidates[0] : null;
+}
+
 export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATION_MODEL } = {}) {
   if (!ai || typeof ai.run !== 'function') return null;
   return async (challengeText, { pass = 1, previousFailures = [], repairAttempt = 0 } = {}) => {
@@ -1362,13 +1375,21 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
       outputText
     ];
     const raw = candidates.map(contentText).find(value => value) ?? '';
-    const parsed = normalizeWorkersAiInterpretation(parseJson(raw));
+    // Some Workers AI adapters return structured JSON objects directly rather
+    // than serialised text. Accept only a recognised solver payload beneath
+    // known response-envelope keys; all values still pass strict normalisers
+    // and the independent local evidence checks below.
+    const structuredPayload = findStructuredSolverPayload(r);
+    const rawParsed = structuredPayload ?? parseJson(raw);
+    const parsed = normalizeWorkersAiInterpretation(rawParsed);
     const usage = obj(r?.usage) ?? {};
     const messageContent = r?.choices?.[0]?.message?.content;
     const responseDiagnostics = {
       responseShape: typeof r === 'string' ? ['string'] : Object.keys(obj(r) ?? {}).slice(0, 8),
       messageContentType: Array.isArray(messageContent) ? 'array' : typeof messageContent,
       rawResponseLength: raw.length,
+      responsePayloadType: Array.isArray(r?.response) ? 'array' : r?.response === null ? 'null' : typeof r?.response,
+      structuredPayloadFound: Boolean(structuredPayload),
       parseFailed: !parsed,
       finishReason: safeText(r?.finish_reason ?? r?.choices?.[0]?.finish_reason ?? r?.stop_reason, 40),
       inputTokens: Number.isSafeInteger(usage.prompt_tokens) && usage.prompt_tokens >= 0
@@ -1377,11 +1398,11 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
       outputTokens: Number.isSafeInteger(usage.completion_tokens) && usage.completion_tokens >= 0
         ? usage.completion_tokens : Number.isSafeInteger(usage.output_tokens) && usage.output_tokens >= 0
           ? usage.output_tokens : null,
-      structuredKeys: parsed ? Object.keys(parsed).filter(key => !key.startsWith('_')).slice(0, 12) : [],
-      nestedFieldKeys: parsed ? Object.fromEntries(
+      structuredKeys: rawParsed ? Object.keys(rawParsed).slice(0, 12) : [],
+      nestedFieldKeys: rawParsed ? Object.fromEntries(
         ['operandA', 'operandB', 'confidence', 'aE', 'bE', 'opE', 'qE']
-          .filter(key => obj(parseJson(raw)?.[key]))
-          .map(key => [key, Object.keys(obj(parseJson(raw)?.[key]) ?? {}).slice(0, 8)])
+          .filter(key => obj(rawParsed[key]))
+          .map(key => [key, Object.keys(obj(rawParsed[key]) ?? {}).slice(0, 8)])
       ) : {}
     };
     return parsed ? { ...parsed, _rawResponse: safeText(raw, 1200), _responseDiagnostics: responseDiagnostics }
