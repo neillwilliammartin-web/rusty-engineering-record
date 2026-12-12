@@ -259,6 +259,23 @@ jobs:
 
       - name: Verify the live Worker still uses the intended production bindings
 
+        shell: bash
+        run: |
+          settings="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-balls-v1-staging-readonly/settings")"
+          jq -e '
+            .success == true and
+            (.result.bindings | any(.type == "d1" and .name == "DB" and .database_id == "7d3e71bd-77c5-4840-9e72-f38686a900b6")) and
+            (.result.bindings | any(.type == "ai" and .name == "AI")) and
+            (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_PUBLIC_ACTIONS_ENABLED" and .text == "true")) and
+            (.result.bindings | any(.type == "plain_text" and .name == "MOLTBOOK_AGENT_ID" and .text == "b682038d-a0c4-4db3-bda4-79bb7a103918"))
+          ' <<< "$settings" >/dev/null
+          echo "Verified the production D1 and AI bindings, intended agent identity and enabled live-action setting."
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+
       - name: Verify the deployed version receives 100 percent traffic and Cron is unchanged
         shell: bash
         run: |
@@ -277,22 +294,6 @@ jobs:
             .result.schedules[0].cron == "15,45 * * * *"
           ' <<< "$schedules" >/dev/null
           echo "Verified 100 percent traffic and the unchanged production Cron schedule."
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
-        shell: bash
-        run: |
-          settings="$(curl --fail --silent --show-error \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-balls-v1-staging-readonly/settings")"
-          jq -e '
-            .success == true and
-            (.result.bindings | any(.type == "d1" and .name == "DB" and .database_id == "7d3e71bd-77c5-4840-9e72-f38686a900b6")) and
-            (.result.bindings | any(.type == "ai" and .name == "AI")) and
-            (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_PUBLIC_ACTIONS_ENABLED" and .text == "true")) and
-            (.result.bindings | any(.type == "plain_text" and .name == "MOLTBOOK_AGENT_ID" and .text == "b682038d-a0c4-4db3-bda4-79bb7a103918"))
-          ' <<< "$settings" >/dev/null
-          echo "Verified the production D1 and AI bindings, intended agent identity and enabled live-action setting."
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
