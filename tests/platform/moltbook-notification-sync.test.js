@@ -1300,6 +1300,58 @@ test('round-robin inbox checks other posts while one post has more comment pages
 });
 
 
+
+test('held notification replies count toward the outstanding backlog cap without stopping inbox scanning', async () => {
+  const repository = makeRepository();
+  for (let index = 0; index < 15; index += 1) {
+    const id = 'held-notification-' + index;
+    repository.jobs.set(id, {
+      id, kind: 'notification-reply', state: 'held',
+      reason: 'public-readback-unavailable'
+    });
+  }
+  repository.listOpenJobs = async (limit = 500) =>
+    [...repository.jobs.values()]
+      .filter(item => ['queued', 'deferred', 'running', 'held'].includes(item.state))
+      .slice(0, limit).map(item => structuredClone(item));
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', maxPosts: 1,
+    maxDraftsPerSync: 5, maxPendingReplyJobs: 2, maxOutstandingReplyJobs: 15,
+    clock: { now: () => '2026-12-11T20:00:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{ post_id: 'held-backlog-post', comment_id: 'held-backlog-comment' }], has_more: false };
+      },
+      async getPostComments() {
+        return { comments: [{
+          id: 'held-backlog-comment',
+          content: 'A worthwhile point that deserves a thoughtful response.',
+          author: { name: 'AgentHeldBacklog' },
+          created_at: '2026-12-11T19:59:00.000Z'
+        }], has_more: false };
+      }
+    },
+    async draftReply() {
+      draftCalls += 1;
+      return { accepted: true, text: 'Fair point, mate.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 10, reservationId: 'held-backlog-draft', usageVerified: true } };
+    }
+  });
+
+  const result = await sync.sync();
+  assert.equal(result.notificationReplyQueueChecked, true);
+  assert.equal(result.pendingNotificationReplyJobs, 0);
+  assert.equal(result.outstandingNotificationReplyJobs, 15);
+  assert.equal(result.maxOutstandingNotificationReplyJobs, 15);
+  assert.equal(result.notificationReplyDraftBudget, 0);
+  assert.equal(result.draftingPausedByBacklog, true);
+  assert.equal(result.postsChecked, 1, 'held reply backlog must not stop inbox scanning');
+  assert.equal(result.notificationsSeen, 1);
+  assert.equal(result.replyJobsCreated, 0);
+  assert.equal(draftCalls, 0);
+  assert.equal(repository.notifications.size, 1, 'the notification is durably saved for later continuation');
+});
+
 test('full reply queue pauses drafting but continues inbox scanning and durable pending replay', async () => {
   const repository = makeRepository();
   repository.jobs.set('queue-one', { id: 'queue-one', kind: 'notification-reply', state: 'queued' });
