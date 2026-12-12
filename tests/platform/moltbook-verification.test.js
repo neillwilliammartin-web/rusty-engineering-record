@@ -1295,7 +1295,7 @@ test('replays the exact noisy centimetres-per-second challenge captured from liv
   });
   const out = await handler({
     success: true,
-    data: { verification: { ...c, challenge_text: challengeText } }
+    data: { verification: { ...c, expires_at: '2026-12-13T00:00:00.000Z', challenge_text: challengeText } }
   });
   assert.equal(out.status, 'verified', JSON.stringify(out));
   assert.equal(submissions, 1);
