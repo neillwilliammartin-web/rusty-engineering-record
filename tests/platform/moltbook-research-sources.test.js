@@ -175,7 +175,7 @@ test('discussion discovery matches relevant AI and developer terms without requi
   };
   const sources = createMoltbookResearchSources({ client, interests: ['AI agents', 'technology'] });
   const discussions = await sources.listDiscussions({ limit: 10 });
-  assert.deepEqual(calls, ['new', 'hot']);
+  assert.deepEqual(calls, ['new', 'hot', 'rising']);
   assert.equal(discussions.length, 1);
   assert.deepEqual(discussions[0].tags, ['AI agents', 'technology']);
 });
