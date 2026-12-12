@@ -11,6 +11,13 @@ const cases = [
       aE: 'four apples', bE: 'five more apples', opE: 'adds five more', qE: 'how many apples are there altogether' }
   },
   {
+    name: 'receives a further quantity is recognised as addition',
+    text: 'A basket has twelve oranges and receives three more oranges. How many oranges are there now?',
+    answer: '15.00',
+    parse: { operandA: 12, operandB: 3, operator: '+', confidence: 1,
+      aE: 'twelve oranges', bE: 'three more oranges', opE: 'receives three more', qE: 'how many oranges are there now' }
+  },
+  {
     name: 'distorted number words remain grounded',
     text: 'A lobster swims at tW/eNnTy metres per second then slows by fIve metres per second. What is the new speed?',
     answer: '15.00',
