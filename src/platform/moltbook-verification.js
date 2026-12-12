@@ -1222,6 +1222,12 @@ function summarizeSolverOutput(value, pass, challengeText) {
     } : null,
     acceptedByLocalChecks: Boolean(localCheck),
     localCheckFailures: [...new Set(localCheckFailures)],
+    unitDiagnostics: {
+      source: unitSignature(challengeText),
+      groundedSpeedUnit: singleGroundedSpeedUnitSignature(challengeText),
+      operandA: unitSignature(item?.aE ?? item?.operandAEvidence),
+      operandB: unitSignature(item?.bE ?? item?.operandBEvidence)
+    },
     evidence: item ? {
       operandA: cleanEvidenceText(item.aE ?? item.operandAEvidence, 100),
       operandB: cleanEvidenceText(item.bE ?? item.operandBEvidence, 100),
