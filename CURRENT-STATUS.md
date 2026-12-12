@@ -21,13 +21,13 @@
 
 ## Current candidate — not production
 
-- PR [#35](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/35), branch `rusty-reliability-current-release-20261211`.
-- Exact current head: `7d141b055667bf33b1551618bf99c0cb9056dfdf`.
-- The candidate branch includes the current production-release branch as an ancestor; GitHub reports PR #35 mergeable. No reviews have been submitted. No history was force-pushed or deleted.
-- Exact-head source CI push run [48920030510](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48920030510) is running. The PR integration run [48920034419](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48920034419) is also running. Neither is yet treated as passed.
-- Source CI checks out the actual PR source-head SHA, stamps that SHA into `CANDIDATE-METADATA.txt`, and names the artifact using that same SHA. The separate push run is the authoritative source-build artifact for the release commit.
-- The last completed runtime-code suite on the earlier source head passed **864 tests, 0 failures**, with reproducible production/isolated dry-runs, deterministic archive comparison, exact prebuilt dry-run and live-v98 drift check. The current exact head also updates release workflows and test-secret cleanup; its own CI is still required.
-- The permanent isolated workflow is manual-only and challenge-first. It issues an exact-candidate proof only after a real Workers AI challenge pass, scheduled-handler safety, D1 replay and verified one-run secret removal. The live release workflow verifies the proof artifact SHA and completed manual run, not an impossible push-triggered isolated run.
+- PR [#35](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/35), branch `rusty-reliability-current-release-20261211`, exact head `7d141b055667bf33b1551618bf99c0cb9056dfdf`.
+- The current branch includes the production-release branch as an ancestor; GitHub reports the PR mergeable. The comparison is **301 commits ahead, 0 behind**. No branch was force-pushed or deleted. PR #35 has no submitted reviews.
+- Exact-head push CI [48920030510](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48920030510) and PR integration CI [48920034419](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48920034419) both completed successfully on the same head SHA.
+- Final source test result: **865 passed, 0 failed**. Production and isolated dry-runs passed; repeat production build, normalized map and deterministic archive comparisons passed; exact prebuilt upload dry-run passed; Cloudflare live-v98 bundle-drift check passed; exact isolated build dry-run passed.
+- Exact candidate artifact: ID `16592248669`; name `rusty-production-candidate-7d141b055667bf33b1551618bf99c0cb9056dfdf`; GitHub digest `sha256:70e844246882aa9f3d1bf41bfaab875cdae300a42eece87f8ae0570b4c9b096b`; uploaded ZIP size 1,044,094 bytes. Its metadata and artifact name use the full source-head SHA, not GitHub's synthetic PR merge SHA.
+- The permanent isolated workflow is manual-only and challenge-first. Its proof requires Rusty's real Workers AI challenge pass, scheduled-handler safety, D1 replay, outbound-network blocking, zero public writes and verified one-run secret removal. The production workflow verifies the completed manual-run artifact and exact candidate SHA.
+- No successful isolated real-AI proof exists for this candidate yet. The previous isolated attempt reached the provider's daily Neurons quota limit during the earlier writer smoke step, so the verification challenge was not executed. This was not a challenge-solver failure.
 - Runtime changes remain candidate-only: held replies must not starve Profile A/B research; retry timing and idempotency are bounded; inbox pagination/continuation is safe; profile execution is recorded; draft output-limit repair is bounded; verification solving is autonomous with learning records. None of these changes are live behaviour yet.
 
 ## Release decision — HOLD
