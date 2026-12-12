@@ -3,7 +3,7 @@ import { createScheduledHandler } from './scheduled-handler.js';
 export async function createReleaseRuntime(env, { runtimeFactory } = {}) {
   const factory = runtimeFactory ??
     (await import('./runtime-factory.js')).createRustyWorkerRuntime;
-  const runtime = factory(env);
+  const runtime = factory(env, { enforceEditorialScore: true });
   if (env.RUSTY_LIVE_TEST_MODE === 'true') {
     const state = await runtime.repository.getOperationModeState();
     // Start the five-minute test only once. The saved observationEndedAt marker
