@@ -1,9 +1,12 @@
 import { createRustyWorkerRuntime } from './runtime-factory.js';
 import { createWorker, readOperationModePreflight } from './index.js';
+import { createAccountedAiRunner, DEFAULT_VERIFICATION_MODEL } from '../content/ai-writing-service.js';
+import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver } from '../platform/moltbook-verification.js';
 
 let blockedFetchCalls = 0;
 let lastD1ReplayAt = 0;
 let lastScheduledDiagnosticAt = 0;
+let lastVerificationDiagnosticAt = 0;
 const blockedFetch = async () => {
   blockedFetchCalls += 1;
   throw new Error('ISOLATED_TEST_BLOCK: outbound requests are disabled');
@@ -460,6 +463,120 @@ export default {
         }, { status: 500 });
       }
     }
+
+    if (url.pathname === '/verification-self-test') {
+      if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
+      if (!env.DB || typeof env.DB.prepare !== 'function') {
+        return Response.json({ ok: false, error: 'Isolated D1 binding missing' }, { status: 500 });
+      }
+      if (!env.AI || typeof env.AI.run !== 'function') {
+        return Response.json({ ok: false, error: 'Isolated Workers AI binding missing' }, { status: 500 });
+      }
+      if (Date.now() - lastVerificationDiagnosticAt < 60_000) {
+        return Response.json({ ok: false, rateLimited: true }, { status: 429 });
+      }
+      lastVerificationDiagnosticAt = Date.now();
+      const blockedBefore = blockedFetchCalls;
+      let aiCalls = 0;
+      let verificationCalls = 0;
+      let submittedAnswer = null;
+      const learningRecords = [];
+      try {
+        const runtime = testRuntime(env, { useBoundAi: true });
+        const aiClock = { now: () => new Date().toISOString() };
+        const accountedAi = createAccountedAiRunner({
+          ai: {
+            async run(model, input) {
+              aiCalls += 1;
+              return env.AI.run(model, input);
+            }
+          },
+          repository: runtime.repository,
+          clock: aiClock,
+          purpose: 'verification',
+          model: DEFAULT_VERIFICATION_MODEL,
+          maxInputChars: 4_000,
+          maxOutputTokens: 512
+        });
+        const solver = createWorkersAiChallengeSolver(accountedAi, { model: DEFAULT_VERIFICATION_MODEL });
+        const handler = createMoltbookVerificationHandler({
+          apiKey: 'ISOLATED_TEST_ONLY_NOT_A_REAL_KEY',
+          solveChallenge: solver,
+          clock: () => Date.now(),
+          saveAttempt: async record => {
+            learningRecords.push(record);
+            return true;
+          },
+          fetchImpl: async (url, init = {}) => {
+            const target = new URL(url);
+            if (target.pathname !== '/api/v1/verify') throw new Error('Unexpected isolated verification URL');
+            verificationCalls += 1;
+            submittedAnswer = JSON.parse(init.body ?? '{}').answer ?? null;
+            return new Response(JSON.stringify({
+              success: true,
+              content_type: 'post',
+              content_id: 'isolated-verification-post'
+            }), { status: 200, headers: { 'content-type': 'application/json' } });
+          }
+        });
+        const challengeText = 'A] lOoObSsStErr ExE^rTs Lo.bSsT Errr FiFfTy NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?';
+        const result = await handler({
+          success: true,
+          data: {
+            verification_required: true,
+            verification: {
+              verification_code: 'moltbook_verify_isolated_test_20261212',
+              challenge_text: challengeText,
+              expires_at: new Date(Date.now() + 4 * 60_000).toISOString()
+            }
+          }
+        }, { actionId: 'isolated-verification-self-test', kind: 'post' });
+        const saved = learningRecords.at(-1) ?? null;
+        const interpretation = saved?.verifiedInterpretation ?? null;
+        const challengePassed = result.status === 'verified' &&
+          saved?.status === 'verified' &&
+          interpretation?.operandA === 50 &&
+          interpretation?.operandB === 25 &&
+          interpretation?.operator === '+';
+        const noExternalAccess = blockedFetchCalls === blockedBefore;
+        const ok = challengePassed && submittedAnswer === '75.00' &&
+          verificationCalls === 1 && aiCalls >= 2 &&
+          result.learningRecordSaved === true &&
+          runtime.publicWritesEnabled === false && noExternalAccess;
+        return Response.json({
+          ok,
+          mode: 'isolated-real-workers-ai-verification',
+          model: DEFAULT_VERIFICATION_MODEL,
+          challengePassed,
+          verificationStatus: result.status,
+          answer: submittedAnswer,
+          verificationCalls,
+          aiCalls,
+          attemptCount: result.verificationAttemptCount ?? 0,
+          learningRecordSaved: result.learningRecordSaved === true,
+          attempts: (result.verificationAttempts ?? []).map(item => ({
+            pass: item.pass,
+            acceptedByLocalChecks: item.acceptedByLocalChecks,
+            localCheckFailures: item.localCheckFailures,
+            evidenceDerivedFromSource: item.evidenceDerivedFromSource === true
+          })),
+          publicWritesEnabled: runtime.publicWritesEnabled,
+          externalFetchAttempts: blockedFetchCalls - blockedBefore,
+          reason: result.reason ?? null
+        });
+      } catch (error) {
+        return Response.json({
+          ok: false,
+          mode: 'isolated-real-workers-ai-verification',
+          error: String(error?.message ?? error).slice(0, 240),
+          aiCalls,
+          verificationCalls,
+          publicWritesEnabled: false,
+          externalFetchAttempts: blockedFetchCalls - blockedBefore
+        }, { status: 500 });
+      }
+    }
+
     if (url.pathname !== '/self-test') return new Response('Not found', { status: 404 });
     try {
       if (!env.DB || typeof env.DB.prepare !== 'function') throw new Error('Isolated D1 binding missing');
