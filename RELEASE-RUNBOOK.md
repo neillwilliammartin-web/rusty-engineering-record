@@ -34,8 +34,10 @@ The Worker name contains the historical words `staging-readonly`; it is neverthe
    - verify its isolated D1/KV, zero-UUID identity, public-actions-off and network-block settings;
    - remove and verify the absence of Cron;
    - invoke the scheduled handler and runtime self-test;
-   - ask Rusty to solve a real verification challenge using Workers AI;
+   - ask Rusty to solve a real verification challenge using Workers AI **before** any real-AI draft-writing smoke test, so draft calls cannot consume the challenge budget;
    - prove outbound network blocking and D1 replay/idempotency;
+   - run optional real-AI writing smoke checks after challenge verification; skip them only for a positively identified daily-quota error, while keeping other writer errors as failures;
+   - revoke the per-run diagnostic secret and verify its binding is absent even when a test fails;
    - save a proof artifact whose source SHA exactly matches the release SHA.
 4. **Review the exact candidate.** Review source, tests, build manifest, isolated proof and known risks. A green offline suite does not replace isolated proof. A challenge not run because of quota/provider failure is **not** a pass and is **not** evidence that the solver failed.
 5. **Promote to the release branch.** Only after review, merge the candidate PR. The merge/release-branch commit is a new source identity and must receive its own successful source CI artifact and exact-commit isolated proof.
