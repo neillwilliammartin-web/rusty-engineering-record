@@ -1085,6 +1085,42 @@ test('research runs once for a new logical heartbeat after a queued action, usin
 });
 
 
+
+test('a public action finishing beyond the logical heartbeat deadline skips further research', async () => {
+  const start = '2026-12-11T23:45:47.000Z';
+  const deadline = '2026-12-11T23:46:00.000Z';
+  const finished = '2026-12-11T23:46:27.000Z';
+  const h = createHarness({ now: start, visibleIds: ['deadline-after-public-action'] });
+  const submit = h.ports.platform.submit.bind(h.ports.platform);
+  h.ports.platform.submit = async action => {
+    const result = await submit(action);
+    h.clock.set(finished);
+    return result;
+  };
+  const researchRuns = [];
+  h.ports.research = { async runCycle(input) {
+    researchRuns.push(input);
+    return { warnings: [] };
+  } };
+
+  const result = await engine.runHeartbeat({
+    runId: 'public-action-crosses-heartbeat-deadline',
+    scheduledSlot: '2026-12-11T23:15:00.000Z',
+    deadlineAt: deadline,
+    workProfile: 'a',
+    leaseMs: 60_000,
+    jobs: [job('deadline-after-public-action', 'ordinary-comment', 2, start)],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.status, 'safe-work-pending');
+  assert.equal(result.logicalHeartbeatDeadlineReached, true);
+  assert.equal(result.heartbeatFinishedAt, finished);
+  assert.equal(result.reason, 'logical-heartbeat-time-limit-reached');
+  assert.equal(h.platform.writes.length, 1, 'the action started before the deadline and must not be duplicated');
+  assert.equal(researchRuns.length, 0, 'no research or further work should start after the deadline');
+});
+
 test('research uses live finish time when a scheduled task becomes due during public work', async () => {
   const start = '2026-12-11T23:45:47.000Z';
   const finished = '2026-12-11T23:46:27.000Z';
