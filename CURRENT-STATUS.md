@@ -1,25 +1,40 @@
 # Rusty Current Engineering Status
 
-> Authoritative snapshot — 2026-12-12 UTC. This section supersedes older snapshots below. WORK-RESUME-STATE.md is the operator handover; RELEASE-RUNBOOK.md is the release procedure.
+> Authoritative snapshot — 2026-12-12 21:52 UTC. This section supersedes older snapshots below. WORK-RESUME-STATE.md is the operator handover; RELEASE-RUNBOOK.md is the release procedure.
 
-## Production — unchanged and paused
+## Production — v118 deployed; operation remains paused
 
-- Live Worker: `rusty-moltbook-live`, version `v116`, 100% traffic. The production schedule is unchanged.
-- Production operation mode remains paused: `stopReason=allowance-exhausted`, operation version `622`. A separate legacy public-verification/drafting hold is still recorded. Owner Decision 030 supersedes treating an exact public-visible readback as a reason to pause the whole Worker, but the old hold must only be cleared through the controlled release/resume procedure after the new code is deployed and the fresh UTC allowance/operation-state check is complete.
-- No production Worker deployment, production D1 write/migration, Cron change, Workers AI inference or Moltbook public post/comment occurred during this candidate work.
+- Live Worker: `rusty-moltbook-live`, **v118**, version ID `3d56fe0a-e06f-440a-837f-af385247d89b`, deployment ID `22c70210-9e27-4785-9c19-759633d08325`, **100% traffic**.
+- Deployed `index.js` SHA-256: `4b595579caee4ddcb6a056080e16a034f5c466ae0fe213c4cb1d08dfe9eff60f`. The production release workflow read back the deployed bundle and confirmed an exact match with the approved artifact.
+- Production Cron remains `15,45 * * * *`; its configuration was not changed. Production D1/AI/Moltbook bindings and public-action setting remain as configured; no secrets were read or changed.
+- Exact release source commit: `0c0e452c7f024fb1f054c3d5169f648206a2d2f5`. It updates the release marker/documentation after the code changes in `4d5f72753cabbf7712341a9f0442903d0c3f725a`; both builds produce the same deployed `index.js` hash.
+- Source CI run `49030623438`: **933/933 tests passed, 0 failed**; workflow-policy checks, exact acceptance proof, repeat-build reproducibility and production/isolated dry-runs passed. Candidate artifact `16640837368`, digest `sha256:b5f1b9d544899d3126b6261ec7fbfba1d41a2bad2ba3cd5626caea182d620c30`.
+- Exact-commit offline validation run `49030688999` succeeded; proof artifact `16640144257`, digest `sha256:1cc1a1d57658f4a3b5134eaa9b5c72836f01578266a297a6edf30a71e211f14b`.
+- Isolated Cloudflare runtime run `49030623431` succeeded for the same release commit. It used separate D1/KV, no AI binding or Cron, disabled public actions, blocked outbound networking, and removed its temporary diagnostic token/hostname after the proof.
+- Controlled production release run `49030764342` succeeded. It verified the exact source artifact, isolated proof, offline proof, no unreviewed D1 migration, current branch head, deployed bundle hash, intended bindings, 100% traffic and unchanged Cron.
+- No production D1 write/migration, Workers AI inference, Moltbook public post/comment or Cron change occurred during validation or release. This was a code-only deployment.
 
-## Candidate — PR #133 merged, not deployed
+## Verification and public visibility — now deployed
 
-- PR #133 is merged into `rusty-production-release-20261211` (merge commit `69a9c0333cdb7d3c71dc674ae98875825a330ceb`). It adds explicit verification decisions and separates owner-visible publication from platform challenge verification. Exact authoritative public readback completes the publication objective; platform verification remains separately pending. Ambiguous evidence stays held, uncertain submissions require reconciliation before another attempt, and visible items are never blindly resubmitted.
-- Source CI run `49028188450` passed `932/932` tests for SHA `928b30fbf000943fd48da95214390ecea166adba`; offline acceptance proof and reproducible production/isolated build checks passed. Artifact `16639907106` was produced. This evidence is not for the current release head.
-- Isolated runtime run `49028188570` stopped at its final exact-head check because the release branch moved during the run; it did not deploy.
-- Earlier isolated runtime run `49027649739` deployed only the test Worker, then the D1 replay diagnostic returned 404. Automatic cleanup succeeded. Cloudflare read-back confirmed the temporary hostname disabled, diagnostic secret absent, no Cron or AI binding, separate isolated D1/KV, public actions disabled and outbound-network guard enabled.
-- Subsequent changes restore visitor-rendered public profile-card evidence alongside exact individual post readback, and improve temporary test-host routing/propagation. The current release head at the start of this documentation update is `31cd24546e80e803608a3e9939ccfc7b83d370e0`; it still needs its own exact-SHA source CI and isolated runtime proof.
-- Production release remains manual-only and exact-SHA. No production release workflow was dispatched.
+- Challenge decisions are explicit: `solvable-from-evidence`, `fresh-challenge-required`, or `must-remain-held`. A current challenge is submitted once only after two independent interpretations agree and local evidence/operation/units checks pass. A stale challenge is never submitted; an uncertain submission must be reconciled before any new attempt.
+- Post visibility now requires the visitor-rendered public profile Posts tab to contain the exact post card, plus a matching individual public post record (ID, text, title, author and timestamp). A profile API row by itself is not proof.
+- Comment visibility uses the public comments for the correct parent thread and matches the exact comment text, author, parent and timestamp. Challenge verification is recorded separately.
+- Exact public readback with challenge status still pending becomes `visible-unverified`: published for the owner's purpose, non-retryable, and not a reason to pause unrelated work. An unavailable or mismatched readback holds only that item. Uncertain submissions are never retried blindly.
+- The last stored live profile snapshot predates this deployment and was API-list evidence; it did not contain rendered-profile proof. The new readback code is deployed, but no post-deployment profile readback has been run because production operation remains paused. Do not claim current posts/comments have just been re-verified.
+
+## Operation mode — do not resume automatically
+
+- Read-only D1 confirms `mode=paused`, `stopReason=allowance-exhausted`, paused at `2026-12-12T16:29:42.912Z`. The stored pause reason still mentions the legacy global public-verification/drafting hold.
+- The new code makes visibility item-scoped; it does not require a visible-pending item to hold the whole Worker. The old pause reason has not been cleared in D1. No D1 operation-state write was made during this release.
+- The Workers AI allowance is exhausted. Do not automatically unpause at midnight or at the next Cron. After the expected 2026-12-13 00:00 UTC allowance reset, first read actual allowance/usage and the operation record. Only then use the controlled resume procedure, clear the obsolete global visibility hold, and confirm the 9/10 drafting gate. Keep any individually ambiguous/unavailable item held.
+- The isolated runtime proof uses an AI stub; it proves handler and persistence safety, not live model accuracy or live challenge-solving. No live AI challenge test was run because the allowance is exhausted.
 
 ## Next
 
-- Complete source CI and isolated runtime proof for one unchanged exact release SHA. Only then consider controlled production promotion. Do not automatically unpause at midnight; read the usage and operation state first.
+1. Keep Rusty paused until the allowance reset is confirmed by a fresh read.
+2. Perform the controlled operation-state review/resume; do not treat a clock change as permission to resume.
+3. On the first safe resumed read-only profile pass, record rendered Posts-tab and exact item readback evidence before any new public write.
+
 
 ---
 
