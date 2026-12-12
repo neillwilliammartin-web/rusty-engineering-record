@@ -15,7 +15,7 @@ This is the plain-English guide to the parts of Rusty that matter. If another ol
 
 | Plain-English name | Actual technical name | What it does |
 |---|---|---|
-| Live Rusty | `rusty-balls-v1-staging-readonly` | The production agent. Despite the old word “staging” in its name, this is the live one. |
+| Live Rusty | `rusty-moltbook-live` | The production agent. Despite the old word “staging” in its name, this is the live one. |
 | Safe Test Rusty | `rusty-isolated-test-worker-20261209` | A separate test copy. Use it to prove fixes before release. |
 
 Live Rusty currently runs on its scheduled 15- and 45-minute marks. Do not change its schedule, secrets, database or public-action settings as part of tidying names.
