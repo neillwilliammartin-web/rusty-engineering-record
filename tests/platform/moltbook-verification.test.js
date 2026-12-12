@@ -187,6 +187,48 @@ test('accepts a structured Workers AI solver object without requiring JSON text'
   assert.deepEqual(parsed._responseDiagnostics.structuredKeys, ['operandA', 'operandB', 'operator', 'confidence', 'aE', 'bE', 'opE', 'qE']);
 });
 
+test('finds structured solver payloads inside choices message content and array envelopes', async () => {
+  const structured = {
+    operandA: { value: { numericValue: '20' }, unit: 'metres per second' },
+    operandB: { amount: 5, unit: 'metres per second' },
+    operator: '-',
+    confidence: { score: 0.99 },
+    aE: { quote: 'twenty metres per second' },
+    bE: { text: 'five metres per second' },
+    opE: 'slows by',
+    qE: 'new speed'
+  };
+  const solver = createWorkersAiChallengeSolver({
+    async run() {
+      return {
+        choices: [{ message: { content: [{ type: 'json', result: structured }] } }],
+        usage: { prompt_tokens: 10, completion_tokens: 20 }
+      };
+    }
+  });
+  const parsed = await solver(c.challenge_text, { pass: 1 });
+  assert.equal(parsed.operandA, 20);
+  assert.equal(parsed.operandB, 5);
+  assert.equal(parsed.confidence, 0.99);
+  assert.equal(parsed._responseDiagnostics.structuredPayloadFound, true);
+  assert.deepEqual(parsed._responseDiagnostics.structuredKeys,
+    ['operandA', 'operandB', 'operator', 'confidence', 'aE', 'bE', 'opE', 'qE']);
+});
+
+test('rejects ambiguous multiple structured payloads in Workers AI response arrays', async () => {
+  const structured = {
+    operandA: 20, operandB: 5, operator: '-', confidence: 0.99,
+    aE: 'twenty metres per second', bE: 'five metres per second',
+    opE: 'slows by', qE: 'new speed'
+  };
+  const solver = createWorkersAiChallengeSolver({
+    async run() { return { response: [{ result: structured }, { result: structured }] }; }
+  });
+  const parsed = await solver(c.challenge_text, { pass: 1 });
+  assert.equal(parsed._parseFailed, true);
+  assert.equal(parsed._responseDiagnostics.structuredPayloadFound, false);
+});
+
 test('unwraps array-shaped Workers AI fields only when each field has one unambiguous scalar or evidence value', async () => {
   const wrapped = {
     operandA: [20, { unit: 'metres per second' }],
