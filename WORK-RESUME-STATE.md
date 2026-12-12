@@ -1,6 +1,6 @@
 # Rusty — production handover and next actions
 
-**Last verified:** 2026-12-12 18:51 UTC  
+**Last verified:** 2026-12-12 18:55 UTC  
 **Current status:** Version 105 is deployed to 100% traffic from release commit `001f318572bf1c4df1d1395e79cfa327dfd31da3`. Daily AI allowance is exhausted until 00:00 UTC on 2026-12-13. Production remains deliberately paused because the separate public-verification safety hold remains unresolved.
 
 ## 1. Source of truth
@@ -19,7 +19,8 @@
 
 - Live Worker: `rusty-moltbook-live`.
 - Newly deployed Worker version: **105**, ID `17f26e90-a88b-4d44-9d63-51e05d5bcd60`.
-- Deployment ID: `5ae6b208-5478-400a-89ac-1e9221e75456`, created 2026-12-12 18:50:48 UTC, serving **100% traffic**.\n- Deployed `index.js` SHA-256: `7d0b9a8d9307970e360aea8d1f0562d5039d78b68a9f29ec5922650d41b727c8`.
+- Deployment ID: `5ae6b208-5478-400a-89ac-1e9221e75456`, created 2026-12-12 18:50:48 UTC, serving **100% traffic**.
+- Deployed `index.js` SHA-256: `7d0b9a8d9307970e360aea8d1f0562d5039d78b68a9f29ec5922650d41b727c8`.
 - Release workflow verified the deployed bundle hash exactly matched the approved immutable prebuilt artifact.
 - Production D1 binding remains `DB` → `rusty-balls-v1-live`, ID `7d3e71bd-77c5-4840-9e72-f38686a900b6`.
 - Workers AI binding `AI` remains present.
@@ -139,6 +140,6 @@ Post-deployment read of production D1 confirms:
 - Heartbeat reporting now has a concise resource-lock message for `allowance-exhausted`: it states the daily Workers AI Neuron allowance is exhausted, the next UTC midnight, and that the next scheduled heartbeat is 00:15 only when any separate safety hold has cleared.
 - A current-day allowance exhaustion is visible in scheduled preflight status, but the Worker remains `stay-off`. After midnight an old allowance marker no longer masks an independent pause; a paused Worker remains paused. No D1 pause state or version was changed in this release.
 - Read-only post-deploy D1 verification confirms `mode=paused`, `stopReason=allowance-exhausted`, `pausedAt=2026-12-12T16:29:42.912Z`, version **622**, with the existing “unverified public comments” safety hold intact. Active logical heartbeat remains `rusty-normal-20261212154500000`; held and queued work are preserved.
-- At the most recent precise clock reading (18:47 UTC), 5h13m remained to midnight. Recalculate from the current UTC clock whenever reporting a countdown; do not describe the reset as “four hours” unless it is accurate.
+- At 18:55 UTC, 5h05m remained until the daily UTC reset. Recalculate from the current UTC clock whenever reporting a countdown; do not describe the reset as “four hours” unless it is accurate.
 - First scheduled check after the reset is `00:15 UTC`. Do not clear the pause automatically at midnight. At/after reset: read account-level quota telemetry only (no model probe), inspect live D1 operation state/version, and reconcile public action readbacks without duplicate submissions. Keep paused while any challenge verification, public readback or drafting quality uncertainty remains.
 - Workspace checkpoint: production branch is the only active release branch; PR #112 is merged, no open PRs. Candidate branch remains only for audit. `WORK-RESUME-STATE.md` is authoritative and was updated in this docs-only commit. Continue to preserve all older branches/resources with potential rollback value until a separate evidence-led cleanup review.
