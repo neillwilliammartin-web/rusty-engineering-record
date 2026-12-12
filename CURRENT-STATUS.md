@@ -1,6 +1,6 @@
 # Rusty Current Engineering Status
 
-> **Authoritative snapshot — 2026-12-12 02:34 UTC.** This section supersedes older status statements below. Historical notes are retained for audit; follow [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) for current operations.
+> **Authoritative snapshot — 2026-12-12 02:43 UTC.** This section supersedes older status statements below. Historical notes are retained for audit; follow [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) for current operations.
 
 ## Production — verified unchanged
 
@@ -17,7 +17,7 @@
 - Zero-UUID identity; public actions disabled; `RUSTY_ISOLATED_NO_NETWORK=true`; no Cron.
 - Latest observed isolated deployment: version #281, ID `96805a11-b2c3-42cf-8bb0-3bd095a269e4`, 100% isolated traffic. Settings show no `RUSTY_ISOLATED_TEST_TOKEN` secret binding.
 - One-shot run [48918895893](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48918895893) deployed older candidate code only to isolation. Offline tests, D1 migrations/index, isolation checks and scheduled-handler invocation passed. Workers AI then returned `ai-daily-neuron-quota-exhausted`; Rusty correctly classified a provider error with no returned text. The verification challenge was not executed, so no proof artifact was issued. This is not a solver failure.
-- The permanent isolated workflow now runs the challenge before optional draft smoke tests, allows only an explicit daily-quota response to skip optional writer smoke, and removes the per-run diagnostic secret on every exit path. The cleanup step explicitly receives the Cloudflare account ID and verifies the secret binding is absent. These latest workflow changes still need their exact-head CI and isolated run.
+- The permanent isolated workflow now runs the challenge before optional draft smoke tests, allows only an explicit daily-quota response to skip optional writer smoke, and removes the per-run diagnostic secret on every exit path. The cleanup step explicitly receives the Cloudflare account ID and verifies the secret binding is absent. The latest workflow changes passed exact-head source CI [48920430834](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48920430834); a fresh exact-head real-AI isolated run remains outstanding.
 
 ## Current candidate — not production
 
@@ -36,7 +36,7 @@ Production remains **v98**. No candidate code has been deployed.
 
 1. **Original source provenance:** the exact v98 annotation SHA `ee2262315d860d401932d92d9d2ab43258eaf85c` is missing from repository history. The current production workflow blocks unless that exact Git commit is restored and is an ancestor of the release. A compiled bundle or reconstructed source is not a substitute.
 2. **Exact-commit isolated proof:** Rusty must independently solve the real Workers AI verification challenge, save its learning record, and pass network-block, public-write-zero and D1 replay checks on the exact release SHA. The previous run did not execute the challenge due quota exhaustion.
-3. **Exact-head CI/artifact:** the current candidate's push run must complete successfully and produce the artifact pinned to the same full SHA.
+3. **Exact-head CI/artifact:** passed for candidate `2fa703adb18b212d8d9c445b50bde1bcab2de6bc`; push run [48920430834](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48920430834) and artifact `16592723389` are pinned to that full SHA.
 4. **Independent review:** PR #35 has no submitted reviews. The production gate also requires a candidate-pinned approval record with two distinct reviewers and exact asset hashes. No reviewer identities may be invented.
 
 ## Repository organization
