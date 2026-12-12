@@ -82,6 +82,7 @@ export function createInMemoryRepository({ clock, limits } = {}) {
   const postDrafts = new Map();
   const postDraftIdsBySlot = new Map();
   const communityActionReservations = new Map();
+  const aiQuotaLocks = new Map();
   const heartbeatState = {
     activeRun: null,
     recoveryAlarm: null,
@@ -529,6 +530,32 @@ export function createInMemoryRepository({ clock, limits } = {}) {
       const updated = { ...record, status: 'released', updatedAt };
       communityActionReservations.set(key, updated);
       return clone(updated);
+    },
+    getAiQuotaLock(dayUtc) {
+      const day = requiredText(dayUtc, 'dayUtc');
+      return clone(aiQuotaLocks.get(day) ?? null);
+    },
+    async saveAiQuotaLock(lock) {
+      if (!lock || typeof lock !== 'object') throw new TypeError('AI quota lock is required');
+      const dayUtc = requiredText(lock.dayUtc, 'lock.dayUtc');
+      const lockedAt = validIso(lock.lockedAt, 'lock.lockedAt');
+      const resetAt = validIso(lock.resetAt, 'lock.resetAt');
+      const dayStart = new Date(dayUtc + 'T00:00:00.000Z');
+      const expectedResetAt = new Date(Date.UTC(dayStart.getUTCFullYear(), dayStart.getUTCMonth(), dayStart.getUTCDate() + 1)).toISOString();
+      if (!Number.isFinite(dayStart.getTime()) || resetAt !== expectedResetAt) {
+        throw new TypeError('AI quota lock must reset at the next UTC midnight');
+      }
+      if (lock.reason !== 'cloudflare-daily-neuron-quota-exhausted') {
+        throw new TypeError('AI quota lock reason is not recognised');
+      }
+      const existing = aiQuotaLocks.get(dayUtc);
+      if (existing) return { saved: true, duplicate: true, lock: clone(existing) };
+      const value = {
+        dayUtc, lockedAt, resetAt, reason: lock.reason,
+        model: typeof lock.model === 'string' ? lock.model.slice(0, 120) : null
+      };
+      aiQuotaLocks.set(dayUtc, value);
+      return { saved: true, duplicate: false, lock: clone(value) };
     },
     async getCommunityActionBudgetSnapshot(now) {
       const milliseconds = Date.parse(now ?? clock.now());
