@@ -48,6 +48,7 @@ test('isolated D1 replay executes a fresh proof for its supplied run id', async 
   const invalid = await isolatedWorker.fetch(new Request('https://isolated.test/d1-replay?run_id=bad%2Fid', { headers }), env);
   assert.equal(invalid.status, 400);
 
+  // A rejected diagnostic ID must not consume the one-shot slot for a fresh proof.
   const response = await isolatedWorker.fetch(new Request(url, { headers }), env);
   const result = await response.json();
   assert.equal(response.status, 200);
