@@ -147,7 +147,7 @@ jobs:
           tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner -cf "$bundle_dir/candidate-bundle.tar" -C "$bundle_dir" index.js index.js.map
           tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner -cf "$RUNNER_TEMP/rusty-candidate-rebuild.tar" -C "$rebuild_dir" index.js index.js.map
           cmp "$bundle_dir/candidate-bundle.tar" "$RUNNER_TEMP/rusty-candidate-rebuild.tar"
-          printf 'SOURCE_COMMIT=%s\n' "$GITHUB_SHA" > "$bundle_dir/CANDIDATE-METADATA.txt"
+          printf 'SOURCE_COMMIT=%s\n' "$CANDIDATE_SOURCE_COMMIT" > "$bundle_dir/CANDIDATE-METADATA.txt"
           sha256sum "$bundle_dir/candidate-bundle.tar" | tee "$bundle_dir/CANDIDATE-BUNDLE-SHA256.txt"
 
       - name: Dry-run upload of the exact prebuilt candidate (no re-bundling)
