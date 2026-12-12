@@ -982,9 +982,10 @@ export async function runHeartbeat(input, ports) {
         const nextAttemptAt = ['neuron-budget-reservation-denied', 'exhausted'].includes(reason)
           ? new Date(Math.floor(Date.parse(now) / 86_400_000) * 86_400_000 + 86_400_000).toISOString()
           : reason === 'ai-request-failed' ? new Date(Date.parse(now) + 30 * 60_000).toISOString() : null;
+        const base = job.state === 'deferred' ? transitionJob(job, 'queued') : job;
         const updated = nextAttemptAt
-          ? transitionJob(job, 'deferred', { reason: `ai-post-${reason}`, nextAttemptAt })
-          : transitionJob(job, 'held', { reason: `ai-post-${reason}` });
+          ? transitionJob(base, 'deferred', { reason: `ai-post-${reason}`, nextAttemptAt })
+          : transitionJob(base, 'held', { reason: `ai-post-${reason}` });
         await replaceAndSave(input, ports, job, updated);
         return finish(input, ports, now, updated.state, { job: updated, reason: updated.reason, nextAttemptAt });
       }
