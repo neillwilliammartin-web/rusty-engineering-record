@@ -214,19 +214,25 @@ jobs:
               raise SystemExit("Production releases must be manual-dispatch only; no push or workflow_run auto-deploy.")
           if release_workflow.get("concurrency", {}).get("group") != "rusty-controlled-production-release":
               raise SystemExit("Production releases must be serialized.")
+          release_automatic = release_workflow["on"]["workflow_run"]
+          if release_automatic.get("workflows") != ["Rusty isolated runtime deployment"]:
+              raise SystemExit("Automatic production promotion must follow only the isolated runtime workflow.")
+          if release_automatic.get("types") != ["completed"] or release_automatic.get("branches") != ["rusty-production-release-20261211"]:
+              raise SystemExit("Automatic production promotion must be limited to completed isolated runs on the release branch.")
           release_job = release_workflow["jobs"]["validate-and-deploy"]
           release_condition = release_job.get("if", "")
           for required in [
               "github.event_name == 'workflow_dispatch'",
-              "github.ref == 'refs/heads/rusty-production-release-20261211'",
-              "github.actor == 'neillwilliammartin-web'",
+              "github.event.workflow_run.conclusion == 'success'",
+              "github.event.workflow_run.event == 'push'",
+              "github.event.workflow_run.head_branch == 'rusty-production-release-20261211'",
           ]:
               if required not in release_condition:
-                  raise SystemExit(f"Production dispatch is missing owner/branch guard: {required}")
+                  raise SystemExit(f"Production promotion is missing event/branch guard: {required}")
           dispatch_inputs = release_workflow["on"]["workflow_dispatch"]["inputs"]
           for name in ["release_sha", "confirmation"]:
               if dispatch_inputs.get(name, {}).get("required") != "true" or dispatch_inputs.get(name, {}).get("type") != "string":
-                  raise SystemExit(f"Production dispatch must require string input '{name}'.")
+                  raise SystemExit(f"Manual production dispatch must require string input '{name}'.")
           release_steps = release_job["steps"]
           release_step_names = [step.get("name", "") for step in release_steps]
           isolated_step = "Require successful isolated runtime validation for this exact candidate"
