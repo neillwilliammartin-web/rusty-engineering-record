@@ -1304,7 +1304,7 @@ test('round-robin inbox checks other posts while one post has more comment pages
 
 
 
-test('held notification replies count toward the outstanding backlog cap without stopping inbox scanning', async () => {
+test('terminal held notification replies remain visible but do not block active inbox drafting', async () => {
   const repository = makeRepository();
   for (let index = 0; index < 15; index += 1) {
     const id = 'held-notification-' + index;
@@ -1340,15 +1340,16 @@ test('held notification replies count toward the outstanding backlog cap without
   const result = await sync.sync();
   assert.equal(result.notificationReplyQueueChecked, true);
   assert.equal(result.pendingNotificationReplyJobs, 0);
-  assert.equal(result.outstandingNotificationReplyJobs, 15);
+  assert.equal(result.heldNotificationReplyJobs, 15);
+  assert.equal(result.outstandingNotificationReplyJobs, 1);
   assert.equal(result.maxOutstandingNotificationReplyJobs, 15);
-  assert.equal(result.notificationReplyDraftBudget, 0);
-  assert.equal(result.draftingPausedByBacklog, true);
+  assert.equal(result.notificationReplyDraftBudget, 1);
+  assert.equal(result.draftingPausedByBacklog, false);
   assert.equal(result.postsChecked, 1, 'held reply backlog must not stop inbox scanning');
   assert.equal(result.notificationsSeen, 1);
-  assert.equal(result.replyJobsCreated, 0);
-  assert.equal(draftCalls, 0);
-  assert.equal(repository.notifications.size, 1, 'the notification is durably saved for later continuation');
+  assert.equal(result.replyJobsCreated, 1);
+  assert.equal(draftCalls, 1);
+  assert.equal(repository.notifications.size, 1, 'the notification is durably saved before the reply is drafted');
 });
 
 test('full reply queue pauses drafting but continues inbox scanning and durable pending replay', async () => {
