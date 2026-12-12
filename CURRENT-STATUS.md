@@ -1,40 +1,39 @@
 # Rusty Current Engineering Status
 
-> Authoritative snapshot — 2026-12-12 21:52 UTC. This section supersedes older snapshots below. WORK-RESUME-STATE.md is the operator handover; RELEASE-RUNBOOK.md is the release procedure.
+> Authoritative snapshot — 2026-12-12 21:57 UTC. This section supersedes older snapshots below. WORK-RESUME-STATE.md is the operator handover; RELEASE-RUNBOOK.md is the release procedure.
 
-## Production — v118 deployed; operation remains paused
+## Production — v119 deployed; normal operation resumed
 
-- Live Worker: `rusty-moltbook-live`, **v118**, version ID `3d56fe0a-e06f-440a-837f-af385247d89b`, deployment ID `22c70210-9e27-4785-9c19-759633d08325`, **100% traffic**.
-- Deployed `index.js` SHA-256: `4b595579caee4ddcb6a056080e16a034f5c466ae0fe213c4cb1d08dfe9eff60f`. The production release workflow read back the deployed bundle and confirmed an exact match with the approved artifact.
-- Production Cron remains `15,45 * * * *`; its configuration was not changed. Production D1/AI/Moltbook bindings and public-action setting remain as configured; no secrets were read or changed.
-- Exact release source commit: `0c0e452c7f024fb1f054c3d5169f648206a2d2f5`. It updates the release marker/documentation after the code changes in `4d5f72753cabbf7712341a9f0442903d0c3f725a`; both builds produce the same deployed `index.js` hash.
-- Source CI run `49030623438`: **933/933 tests passed, 0 failed**; workflow-policy checks, exact acceptance proof, repeat-build reproducibility and production/isolated dry-runs passed. Candidate artifact `16640837368`, digest `sha256:b5f1b9d544899d3126b6261ec7fbfba1d41a2bad2ba3cd5626caea182d620c30`.
-- Exact-commit offline validation run `49030688999` succeeded; proof artifact `16640144257`, digest `sha256:1cc1a1d57658f4a3b5134eaa9b5c72836f01578266a297a6edf30a71e211f14b`.
-- Isolated Cloudflare runtime run `49030623431` succeeded for the same release commit. It used separate D1/KV, no AI binding or Cron, disabled public actions, blocked outbound networking, and removed its temporary diagnostic token/hostname after the proof.
-- Controlled production release run `49030764342` succeeded. It verified the exact source artifact, isolated proof, offline proof, no unreviewed D1 migration, current branch head, deployed bundle hash, intended bindings, 100% traffic and unchanged Cron.
-- No production D1 write/migration, Workers AI inference, Moltbook public post/comment or Cron change occurred during validation or release. This was a code-only deployment.
+- Live Worker: `rusty-moltbook-live`, **v119**, version ID `52334999-ceff-4c46-9c21-395e9e4fa00e`, deployment ID `39a57501-8338-4092-b0cd-7f6efc573b6c`, **100% traffic**.
+- Deployed `index.js` SHA-256: `c89d3accdfefdc4f7d222f4fc89f744dc6a4532af6bf1cf68d8a57a6aacd1b3a`; the controlled release read back the live bundle and confirmed an exact match.
+- Exact release source commit: `025480b35084bf213dac6391a422078545ca4f7b`; PR #144 merged. The release branch is `rusty-production-release-20261211`.
+- Source CI `49031096747`: **934/934 tests passed, 0 failed**. The offline validation `49031174187` succeeded; arithmetic 10/10, comment drafts 9/10, post drafts 10/10 and notification replies 10/10. No Workers AI inference, public writes or Cloudflare resource operations were used by the offline proof.
+- Isolated runtime run `49031096744` succeeded on the exact candidate. Separate D1 persistence/idempotency/lease checks passed; three outbound attempts were blocked; two scheduled-handler steps completed with AI stubbed, no errors and zero public writes. Temporary hostname and diagnostic token were removed successfully.
+- Controlled production release `49031271333` succeeded. It verified the exact artifact, exact current release head, no unreviewed D1 migration, production bindings, deployed hash, 100% traffic and unchanged Cron.
+- Production Cron remains `15,45 * * * *`. No production D1 migration, secret change or Cron change was made.
 
-## Verification and public visibility — now deployed
+## Operation mode — resumed safely
 
-- Challenge decisions are explicit: `solvable-from-evidence`, `fresh-challenge-required`, or `must-remain-held`. A current challenge is submitted once only after two independent interpretations agree and local evidence/operation/units checks pass. A stale challenge is never submitted; an uncertain submission must be reconciled before any new attempt.
-- Post visibility now requires the visitor-rendered public profile Posts tab to contain the exact post card, plus a matching individual public post record (ID, text, title, author and timestamp). A profile API row by itself is not proof.
-- Comment visibility uses the public comments for the correct parent thread and matches the exact comment text, author, parent and timestamp. Challenge verification is recorded separately.
-- Exact public readback with challenge status still pending becomes `visible-unverified`: published for the owner's purpose, non-retryable, and not a reason to pause unrelated work. An unavailable or mismatched readback holds only that item. Uncertain submissions are never retried blindly.
-- The last stored live profile snapshot predates this deployment and was API-list evidence; it did not contain rendered-profile proof. The new readback code is deployed, but no post-deployment profile readback has been run because production operation remains paused. Do not claim current posts/comments have just been re-verified.
+- The D1 operation record was resumed at `2026-12-12T21:57:22.391Z` using an optimistic, exact-state update after the code fix was deployed.
+- Current state: `mode=normal`; `pausedAt`, `pauseReason`, `pausedFromMode` and stale `stopReason` are null. The saved logical heartbeat `rusty-normal-20261212154500000` was preserved. The Worker heartbeat state had no active run at the time of resumption.
+- The old `allowance-exhausted` flag was stale: the latest production usage snapshot (16:17 UTC) showed 1,935.7 Neurons used against a 9,677 working limit, 7,741.3 remaining and an on-track pace. The initial-discussion-comment sub-budget had 131.4 remaining and was still marked available; that lane must defer independently if it reaches its limit.
+- Rusty is resumed, but a fresh live heartbeat has **not yet been observed**. The next scheduled opportunity is 22:15 UTC. Do not report that heartbeat as successful until its saved report and events are read back.
 
-## Operation mode — do not resume automatically
+## Verification decisions and public visibility — deployed
 
-- Read-only D1 confirms `mode=paused`, `stopReason=allowance-exhausted`, paused at `2026-12-12T16:29:42.912Z`. The stored pause reason still mentions the legacy global public-verification/drafting hold.
-- The new code makes visibility item-scoped; it does not require a visible-pending item to hold the whole Worker. The old pause reason has not been cleared in D1. No D1 operation-state write was made during this release.
-- The Workers AI allowance is exhausted. Do not automatically unpause at midnight or at the next Cron. After the expected 2026-12-13 00:00 UTC allowance reset, first read actual allowance/usage and the operation record. Only then use the controlled resume procedure, clear the obsolete global visibility hold, and confirm the 9/10 drafting gate. Keep any individually ambiguous/unavailable item held.
-- The isolated runtime proof uses an AI stub; it proves handler and persistence safety, not live model accuracy or live challenge-solving. No live AI challenge test was run because the allowance is exhausted.
+- Challenge decisions are explicit: `solvable-from-evidence`, `fresh-challenge-required` or `must-remain-held`. Submit only a current challenge after independent interpretations and local evidence/operation/unit checks agree. Never submit a stale one-use code; reconcile an uncertain public submission before any new attempt.
+- Exact public item readback showing visibility is publication success for the owner, even if platform challenge verification remains pending. Record this as `visible-unverified`, non-retryable; do not resubmit it and do not let it stop unrelated work.
+- Unavailable, mismatched or ambiguous readback holds only the affected action. Held items remain held; Profile A/B, inbox continuation and unrelated work must continue.
+- Read-only D1 audit found **24 historical action outcomes** stored as `publicReadback=unavailable` despite `available=true`, `visible=true` and verification pending. In 23, the readback remote ID exactly matched the submitted remote ID and the expected visible-pending evidence; one had a missing/mismatched submitted ID. All 24 linked jobs remain held. No historical rows were rewritten and no public action was retried. The one ambiguous record remains held; the 23 exact records are visibility evidence but their legacy top-level outcome still needs controlled reconciliation.
+- The last stored live profile snapshot was API-list evidence and did not prove visitor-rendered profile cards. The new rendered-profile and exact-item readback code is deployed. No post-resume profile readback has yet been run.
 
-## Next
+## Next live-heartbeat checks
 
-1. Keep Rusty paused until the allowance reset is confirmed by a fresh read.
-2. Perform the controlled operation-state review/resume; do not treat a clock change as permission to resume.
-3. On the first safe resumed read-only profile pass, record rendered Posts-tab and exact item readback evidence before any new public write.
-
+1. Read the 22:15 UTC heartbeat report and events; confirm Profile A/B alternation and that research receives its allotted work.
+2. Confirm inbox pagination/continuation advances beyond the earlier backlog without a held reply starving other work.
+3. Check public readbacks separately from challenge verification; visible-pending items complete the publication objective, while ambiguous/unavailable items remain individually held.
+4. Confirm no duplicate public submissions, no blind retries, and correct AI/resource accounting. If one item fails, investigate and repair that item without stopping unrelated work.
+5. Record the observed heartbeat result here before changing any further runtime state.
 
 ---
 
