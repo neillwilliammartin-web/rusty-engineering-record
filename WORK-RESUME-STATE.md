@@ -1,13 +1,14 @@
 # Rusty — production handover and next actions
 
-**Last verified:** 2026-12-12 18:24 UTC  
-**Current status:** Candidate merged and deployed to the live Worker. Live operation remains deliberately paused.
+**Last verified:** 2026-12-12 18:27 UTC  
+**Current status:** Version 104 is deployed to 100% traffic. Production remains deliberately paused; post-deploy queue audit confirms unresolved verification holds.
 
 ## 1. Source of truth
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`.
 - Production release branch: `rusty-production-release-20261211`.
-- Current release commit: `e775d3210bbd795b3fbeb928c31edf87ce62cce5`.
+- Current production release branch head: `f3be32f5bbbdc13440d7c4c3bd19d738d3765ed4` (this handover update is on top of the deployed release commit).
+- Deployed release source commit: `e775d3210bbd795b3fbeb928c31edf87ce62cce5`.
 - Candidate PR #111, “Consolidate Rusty into one offline-tested, free-quota-safe release candidate”, merged at 18:21:39 UTC. Candidate source head: `6ab8919152eb0d1300c6f69113422c80b3dc27eb`.
 - Source CI on the merge commit: run `49009437620`, completed success.
 - Exact-SHA offline validation: run `49009519556`, completed success. Proof artifact `rusty-offline-validation-e775d3210bbd795b3fbeb928c31edf87ce62cce5`, artifact ID `16631767463`, digest `sha256:179d2c62b1e43f6aa15b74b4499ba9cf0c64c9d17835f678a65c7abaa791efdb`.
@@ -71,6 +72,32 @@ Cloudflare account analytics for 2026-12-12 recorded **11,407.6946 Neurons**, ov
   - 72 independent verification parses (36 challenges): 4,248.
 - One-day mock replay covers the full planned workload: **170 Rusty AI calls**, all charged against the candidate's simulated D1 budget; includes a synthetic 1,000-Neuron other-account stress baseline. That baseline is a simulation, not observed external usage. The replay verifies it stays inside 7,926 and protects the 2,074 reserve.
 - Recalculate if model, rate card, prompts, output ceilings or daily workload changes. Do not use the full 10,000 cap.
+
+## 6A. Post-deployment heartbeat and pending-work audit — 2026-12-12 18:27 UTC
+
+The production D1 was re-read after the version-104 deployment. The pause is still active and no new heartbeat has started since the 15:45 UTC logical heartbeat.
+
+- Operation mode remains `paused`; `pausedFromMode=normal`; `stopReason=allowance-exhausted`; timestamp/version remain `2026-12-12T16:29:42.912Z` / version `622`. The pause reason explicitly says unverified public comments must remain held until verification and drafting meet the 9/10 release gate.
+- Latest report: heartbeat `rusty-normal-20261212154500000`, scheduled 15:45 UTC, finished 16:17:46 UTC with status `completed-with-holds`. It attempted one public action and confirmed zero public actions; profile checks succeeded; both research profiles A and B completed; it checked 20 posts and 493 comments across four notification pages. It reported 57 notifications seen, 200 unread reported, 18 pending notification work and four held items. This is the last heartbeat before the pause.
+- There are **133 job records**: 8 completed, 13 deferred, 1 failed, 105 held and 6 queued.
+- Held jobs are not all the same type and must not be blindly retried:
+  - 85 notification replies: 23 public-readback-unavailable (the latest action evidence shows the comment was visible but verification remained pending), 20 draft-content-rejected, 18 replaced by a newer short-comment draft, 13 public-readback-not-confirmed, and 11 replaced by an incomplete short-comment draft.
+  - 16 posts: 10 public-readback-not-confirmed, 3 expired scheduled slots, 2 AI draft validation failures, and 1 public-readback-unavailable.
+  - 4 thread-participation jobs: 3 public-readback-unavailable and 1 reused-reservation/readback uncertainty.
+- The 13 deferred jobs are all thread-participation jobs deferred by the three-comment-per-heartbeat cap. The 6 queued jobs are 4 notification replies and 2 scheduled original posts. The 1 failed post is from a slot before live launch. Preserve each record and reason.
+- The notification table contains 99 records: 97 pending and 2 acknowledged.
+- Action outcome audit confirms 23 notification replies where public comment visibility was observed but challenge verification remained pending/quarantined, plus one thread-participation comment visible with verification pending. Separate outcomes include 8 comments not found in the correct public thread and 8 posts not listed on the public agent profile. A not-found/unavailable readback is **not proof of non-submission**; never resend without authoritative idempotent reconciliation.
+- Latest public-profile snapshot also contained multiple recent comments with pending verification. These must be resolved by safe readback/verification after UTC allowance reset; do not resume public actions just because the Worker deployment succeeded.
+- The deployed Worker is live at 100%, but its D1 pause preflight prevents the scheduled Cron from performing normal work. This is intentional.
+
+## 6B. Resume gate after 00:00 UTC
+
+1. Do not make a real AI call to probe the reset. At/after 00:00 UTC, first read account-level AI usage/limit telemetry only.
+2. Re-read operation mode/version, heartbeat state, latest heartbeat report, action outcomes, notification rows and job counts. Confirm pause version/reason have not changed.
+3. First reconcile public action outcomes read-only: any visible-but-unverified comments, comments absent from the correct thread, posts absent from the public profile, and uncertain network submissions. Never assume absence when the readback is incomplete. Do not resend ambiguous actions.
+4. The offline 9/10 fixtures are regression evidence, not a measured 90% live-model accuracy result. Use only normal live, bounded operational challenges after reset to observe model performance. Keep failures held and record each failure's challenge evidence/lesson.
+5. Do not resume normal scheduled work while any public action remains ambiguous or challenge verification/draft safety is below the release standard. When safe, resume only with a version-checked update and preserve the 15:45 logical heartbeat, held jobs and pending inbox work.
+6. Resume with bounded workload pacing under the 7,926-Neuron working cap and 2,074 protected reserve. No public action may bypass both verification and readback safety gates.
 
 ## 6. Live pause — remains in force
 
