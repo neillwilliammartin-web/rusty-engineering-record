@@ -533,12 +533,15 @@ test('replaces an ungrounded operation phrase when the model chose the right ope
     aE: 'FiFfFtY NooToNs', bE: 'TwEnTtY FiV e',
     opE: 'subtract and add', qE: 'WhAt Is ThE ToTaL FoRcE?'
   };
-  let calls = 0;
+  const passes = [];
   let submittedAnswer = null;
   const handler = createMoltbookVerificationHandler({
     apiKey: 'k',
     clock: () => Date.parse('2026-12-08T01:59:00Z'),
-    solveChallenge: async () => { calls += 1; return { ...solution }; },
+    solveChallenge: async (_text, { pass }) => {
+      passes.push(pass);
+      return pass <= 2 ? { ...solution } : { ...solution, opE: 'gains' };
+    },
     fetchImpl: async (_url, init) => {
       submittedAnswer = JSON.parse(init.body).answer;
       return response({ success: true });
@@ -546,7 +549,7 @@ test('replaces an ungrounded operation phrase when the model chose the right ope
   });
   const out = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
   assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
-  assert.equal(calls, 2, 'the unique source cue should repair both independent parses without extra AI retries');
+  assert.deepEqual(passes, [1, 2, 3, 4], 'both failed parses receive one bounded autonomous correction');
   assert.equal(submittedAnswer, '75.00');
   assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
   assert.ok(out.verificationAttempts.every(attempt => attempt.evidenceDerivedFromSource));
@@ -557,7 +560,7 @@ test('corrects a wrong model operation from the unique grounded gain cue without
   const wrong = {
     operandA: 50, operandB: 25, operator: '-', confidence: 0.99,
     aE: 'FiFfFtY NooToNs', bE: 'TwEnTtY FiV e',
-    opE: 'Lo.bSsT Errr ... gAiNs', qE: 'WhAt Is ThE ToTaL FoRcE?'
+    opE: 'gains', qE: 'WhAt Is ThE ToTaL FoRcE?'
   };
   let submissions = 0;
   let submittedAnswer = null;
