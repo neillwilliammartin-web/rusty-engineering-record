@@ -155,7 +155,7 @@ test('discussion discovery combines newest and hot feeds, deduplicates posts and
   };
   const sources = createMoltbookResearchSources({ client, interests: ['AI', 'agent', 'cloud'] });
   const items = await sources.listDiscussions({ limit: 5 });
-  assert.deepEqual(calls, [{ sort: 'new', limit: 5 }, { sort: 'hot', limit: 5 }]);
+  assert.deepEqual(calls, [{ sort: 'new', limit: 5 }, { sort: 'hot', limit: 5 }, { sort: 'rising', limit: 5 }]);
   assert.deepEqual(items.map(item => item.id), ['new-ai', 'hot-ai']);
   assert.equal(items[0].authorName, 'Maker');
 });
