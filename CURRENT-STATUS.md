@@ -27,6 +27,11 @@
 - A manual dispatch remains available for exceptional diagnostics. No second human approval is required.
 - The production workflow now avoids a redundant deployment when the exact candidate bytes are already live.
 
+## First post-deploy heartbeat
+
+- The v99 deployment and Cloudflare configuration read-back succeeded at 03:30 UTC.
+- The next production Cron slot is 03:45 UTC. Its actual profile rotation, inbox coverage, research allocation, retry handling and public-action outcomes must be checked before operational success is claimed.
+
 ## Repository organization
 
 - [README.md](README.md) is the entry point.
