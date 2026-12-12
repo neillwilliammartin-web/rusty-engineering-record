@@ -432,3 +432,19 @@ Owner decision: do not run the AI-backed challenge replay/benchmark. Remove it f
 This does not waive deterministic safety controls: ambiguous evidence remains held, uncertain public submissions must be reconciled before any retry, and exact public readback remains distinct from platform verification. The isolated runtime gate is limited to non-AI-stubbed scheduled-handler execution, D1 persistence/lease checks, no-public-write proof, and blocked-outbound-network proof. Do not invoke `/verification-self-test` or any challenge replay route as a release gate.
 
 The isolated runtime build/deployment is still outstanding. No production release is authorized by this policy clarification alone.
+
+
+## 0.5 Rendered public post readback correction — candidate validation pending (2026-12-12)
+
+Historical source review recovered the public profile readback path: the read client fetches the public `/u/{agent}` HTML page, the rendered Posts-tab parser extracts visitor-visible cards, and individual post/comment reads match the exact ID, text, author, parent where relevant, and timestamp.
+
+The merged v116-based PR #133 separated owner visibility from challenge status for action resolution, but the deployed post reader still set `visible=false` whenever either the profile or individual post reported `verification_status=pending`. That incorrectly treated a visible post as invisible. Comments already had an exact public comment readback that could return `visible=true` while verification remained pending.
+
+Candidate `candidate/rendered-public-profile-readback-20261212` corrects this:
+- A post is owner-visible only when its ID appears in the visitor-rendered public profile card and the individual public post record matches the expected content, title, author and authoritative timestamp.
+- Challenge verification remains a separate result. A visible post with a pending/missing verification badge is `visible-unverified`, not invisible; the owner-facing action completes and is never resubmitted.
+- The profile snapshot now distinguishes API inventory from visitor-rendered cards and verified subsets.
+- Comments continue to use exact public comment readback; pending challenge status does not block the owner-facing action.
+- An unavailable, mismatched or non-authoritative readback holds only that action; it does not stop unrelated heartbeat work.
+
+Source CI for this follow-up is pending. No Workers AI inference, D1 write, Moltbook write, Cron change, production deployment or operation-mode change has been made for this follow-up. The earlier PR #133 source CI passed (932/932 offline tests), but its controlled release did not deploy: the release branch advanced after validation and the final head check correctly refused promotion. Production remained on Worker v116. The isolated runtime gate is still outstanding; do not deploy until it passes and the allowance/operation state is rechecked.
