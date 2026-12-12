@@ -19,11 +19,16 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   const calls = [];
   const ai = { async run(model, input) {
     calls.push({ model, input });
-    const isVerification = String(input.messages?.[0]?.content ?? '').includes('Solve the final arithmetic question');
+    const prompt = String(input.messages?.[0]?.content ?? '');
+    const isVerification = prompt.includes('Solve the final arithmetic question');
+    const isComment = prompt.includes('Moltbook comments') || prompt.includes('notification reply as Rusty') ||
+      prompt.includes('first comment on a real Moltbook discussion');
     return {
       response: isVerification
         ? '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}'
-        : 'A useful, original contribution with a fresh angle and a natural British sense of humour.',
+        : isComment
+          ? 'That claim needs a proper test, mate; otherwise we are guessing.'
+          : 'The office has launched a premium productivity app that sends managers daily reminders of the obvious; apparently the staff have been explaining it for years.',
       usage: { neurons: measuredNeurons(input) }
     };
   } };
