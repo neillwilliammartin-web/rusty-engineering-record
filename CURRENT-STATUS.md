@@ -21,11 +21,12 @@
 
 ## Current release candidate — not production
 
-- PR [#35](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/35) remains open and unmerged. Candidate branch: `rusty-reliability-current-release-20261211`; exact current head `13256cd56995e9f27c2e6f9a783114633ba6f4d6`.
-- The branch now contains a merge commit bringing in the current production release branch safeguards. The graph is reconciled: **293 commits ahead, 0 behind**; GitHub reports the PR mergeable. The candidate keeps the manual-only isolated workflow, exact-artifact release gate and two-reviewer provenance approval.
-- The preceding runtime-source commit `32415cc8a63703b86708b0e83f00d563bb64c6d9` passed source CI [48918886359](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48918886359): **864 tests, 0 failures**, production/isolated dry-runs, reproducible build/archive, exact prebuilt dry-run and live-v98 drift check. Its artifact is superseded and must not be used for the current head.
-- Exact-head source CI [48919717982](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48919717982) is running. Workflow YAML validation has passed; the full offline test suite is in progress. No exact-head artifact is confirmed yet.
-- Isolated real-AI proof remains outstanding. The earlier one-shot run hit Workers AI `ai-daily-neuron-quota-exhausted` before the verification challenge; this was a provider-capacity block, not a solver failure.
+- PR [#35](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/35) remains open and unmerged. Candidate branch: `rusty-reliability-current-release-20261211`; exact head `13256cd56995e9f27c2e6f9a783114633ba6f4d6`.
+- The candidate branch now includes the current production release branch as an ancestor. Its graph is reconciled: **293 commits ahead, 0 behind**; GitHub reports the PR mergeable. The candidate retains manual-only isolated validation, strict exact-artifact release checks, exact-commit isolated proof and two-reviewer provenance approval.
+- Source CI [48919717982](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48919717982) completed successfully for the PR merge test: **865 tests passed, 0 failed**, workflow YAML validation, production and isolated dry-runs, repeat build, deterministic archive, exact prebuilt dry-run and live-v98 drift check all passed.
+- GitHub tested the synthetic PR merge commit `07e43a661dcc79263ce34b2db045232740db61f8` (candidate head `13256cd…` merged into current release base). Artifact ID `16591519071`, digest `sha256:04f0dce23228aecb1fad074fa7fe7955870fea5d2ed4b3d2bea0896c0c559051`. This is a PR merge-validation artifact, **not** the final post-merge release-branch artifact. After any approved PR merge, source CI and isolated proof must run again on the resulting exact release-branch commit.
+- The earlier parent artifact `16592850813` is superseded and must not be used for release.
+- Exact-commit real-AI proof remains outstanding. The earlier one-shot isolated run hit Workers AI `ai-daily-neuron-quota-exhausted` before the verification challenge; this was a provider-capacity block, not a solver failure.
 - All reliability changes remain candidate-only and are not live Rusty behaviour.
 
 ## Release decision — HOLD
