@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, extractMoltbookVerificationChallenge, isMoltbookVerificationRequired } from '../../src/platform/moltbook-verification.js';
+import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, extractMoltbookVerificationChallenge, isMoltbookVerificationRequired, singleGroundedSpeedUnitSignature } from '../../src/platform/moltbook-verification.js';
 const c={verification_code:'moltbook_verify_abc123',challenge_text:'A lobster swims at twenty metres per second then slows by five metres per second. What is the new speed?',expires_at:'2026-12-08T02:00:00Z'};
 const s={operandA:20,operator:'-',operandB:5,confidence:1,aE:'twenty metres per second',bE:'five metres per second',opE:'slows by',qE:'new speed',interpretation:'The swimmer slows by five metres per second.'};
 const response=(body,status=200)=>({ok:status>=200&&status<300,status,text:async()=>JSON.stringify(body)});
@@ -720,6 +720,11 @@ test('nested post challenge aliases and pending status are treated as verificati
   assert.equal(isMoltbookVerificationRequired({ data: { post: { verification_status: 'pending' } } }), true);
 });
 
+
+test('recognises one OCR-grounded centimetres-per-second unit in the live challenge', () => {
+  const challenge = 'A] LoBbSsTtEeR sW^iMmS\\\\ aT/ tWwEeNnTtY tHhRrEe] cEeNnTtIiMmEeTtEeRrS- pEeR| sEeCcOoNnDd~ aNd- sPpEeEeDdSs/ uP\\\\ bY{ fOoOuR, uMm- wHhAaT] iSs^ tHhEe- nEeW< vEeLlOoCcIiTtY?';
+  assert.equal(singleGroundedSpeedUnitSignature(challenge), '*centimetre|/second');
+});
 
 test('recovers clear obfuscated Moltbook force and speed challenge patterns from live failures', async () => {
   const cases = [
