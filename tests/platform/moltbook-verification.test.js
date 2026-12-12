@@ -586,6 +586,72 @@ test('corrects a wrong model operation from the unique grounded gain cue without
   assert.ok(out.verificationAttempts.every(attempt => attempt.evidenceDerivedFromSource));
 });
 
+test('recovers a missing or conflicting operator only from the symbol between the quoted operands', async () => {
+  const challenge = 'The first crate contains 35 apples and the second contains 12 apples. Calculate 35 + 12 to find the total number of apples.';
+  const cases = [
+    {
+      name: 'missing operator',
+      solution: {
+        operandA: 35, operandB: 12, operator: null, confidence: 0.99,
+        aE: '35 apples', bE: '12 apples', opE: '+',
+        qE: 'find the total number of apples'
+      }
+    },
+    {
+      name: 'model chose subtraction but quoted the plus symbol',
+      solution: {
+        operandA: 35, operandB: 12, operator: '-', confidence: 0.99,
+        aE: '35 apples', bE: '12 apples', opE: '+',
+        qE: 'find the total number of apples'
+      }
+    }
+  ];
+  for (const item of cases) {
+    let submissions = 0;
+    let submittedAnswer = null;
+    const handler = createMoltbookVerificationHandler({
+      apiKey: 'k',
+      clock: () => Date.parse('2026-12-08T01:59:00Z'),
+      solveChallenge: async () => ({ ...item.solution }),
+      fetchImpl: async (_url, init) => {
+        submissions += 1;
+        submittedAnswer = JSON.parse(init.body).answer;
+        return response({ success: true });
+      }
+    });
+    const out = await handler({ success: true, data: { verification: {
+      ...c, challenge_text: challenge
+    } } });
+    assert.equal(out.status, 'verified', item.name + ': ' + JSON.stringify(out.verificationAttempts));
+    assert.equal(submissions, 1, item.name);
+    assert.equal(submittedAnswer, '47.00', item.name);
+    assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks), item.name);
+  }
+});
+
+test('an arithmetic symbol elsewhere in a puzzle cannot supply a missing operator', async () => {
+  const challenge = 'The first crate contains 35 apples and the second contains 12 apples. Separately, the board shows 4 + 5. What is the total number of apples?';
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async () => ({
+      operandA: 35, operandB: 12, operator: null, confidence: 0.99,
+      aE: '35 apples', bE: '12 apples', opE: '+',
+      qE: 'the total number of apples'
+    }),
+    fetchImpl: async () => {
+      submissions += 1;
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    ...c, challenge_text: challenge
+  } } });
+  assert.equal(out.status, 'quarantined');
+  assert.equal(submissions, 0);
+});
+
 test('verification AI output has enough room for complete JSON and requests numeric JSON operands', async () => {
   let captured;
   const solve = createWorkersAiChallengeSolver({
