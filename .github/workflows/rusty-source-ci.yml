@@ -93,6 +93,22 @@ jobs:
                   raise SystemExit(f"{filename} has unexpected triggers: {sorted(events)}")
               print(f"YAML parsed and safe trigger policy verified: {filename}")
 
+          with Path(".github/workflows/deploy-isolated-runtime.yml").open(encoding="utf-8") as stream:
+              runtime_deploy = yaml.load(stream, Loader=yaml.BaseLoader)
+          runtime_trigger = runtime_deploy["on"]["workflow_run"]
+          if runtime_trigger.get("workflows") != ["Rusty source CI"] or runtime_trigger.get("types") != ["completed"] or runtime_trigger.get("branches") != ["rusty-production-release-20261211"]:
+              raise SystemExit("Unexpected isolated runtime workflow trigger.")
+          runtime_job = runtime_deploy["jobs"]["deploy-isolated-runtime"]
+          runtime_condition = runtime_job.get("if", "")
+          if "conclusion" not in runtime_condition or "event" not in runtime_condition:
+              raise SystemExit("Isolated runtime deployment must require successful push CI.")
+          runtime_config = __import__("json").loads(Path("wrangler.isolated-runtime.jsonc").read_text(encoding="utf-8"))
+          if runtime_config.get("name") != "rusty-isolated-test-worker-20261209" or runtime_config.get("workers_dev") is not False or runtime_config.get("preview_urls") is not False:
+              raise SystemExit("Isolated runtime config must target the isolated Worker without public hostnames.")
+          if runtime_config.get("ai") or runtime_config.get("triggers", {}).get("crons"):
+              raise SystemExit("Isolated runtime config must not bind AI or Cron.")
+          if runtime_config.get("vars", {}).get("RUSTY_PUBLIC_ACTIONS_ENABLED") != "false" or runtime_config.get("vars", {}).get("RUSTY_ISOLATED_NO_NETWORK") != "true":
+              raise SystemExit("Isolated runtime config safety switches are invalid.")
           with Path(".github/workflows/deploy-isolated.yml").open(encoding="utf-8") as stream:
               offline = yaml.load(stream, Loader=yaml.BaseLoader)
           expected_sources = [
@@ -307,3 +323,7 @@ jobs:
       - name: Dry-run isolated build (no deployment)
         if: hashFiles('package-lock.json') != ''
         run: npx wrangler deploy --config wrangler.isolated-test.jsonc --dry-run
+
+      - name: Dry-run isolated runtime build with isolated D1 and KV bindings
+        if: hashFiles('package-lock.json') != ''
+        run: npx wrangler deploy --config wrangler.isolated-runtime.jsonc --dry-run
