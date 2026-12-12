@@ -1,7 +1,7 @@
 import { createRustyWorkerRuntime } from './runtime-factory.js';
 import { createWorker, readOperationModePreflight } from './index.js';
-import { createAccountedAiRunner, DEFAULT_VERIFICATION_MODEL } from '../content/ai-writing-service.js';
-import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver } from '../platform/moltbook-verification.js';
+import { createAccountedAiRunner } from '../content/ai-writing-service.js';
+import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFAULT_CHALLENGE_SOLVER_MODEL } from '../platform/moltbook-verification.js';
 
 let blockedFetchCalls = 0;
 let lastD1ReplayAt = 0;
@@ -545,12 +545,12 @@ export default {
           repository: runtime.repository,
           clock: aiClock,
           purpose: 'verification',
-          model: DEFAULT_VERIFICATION_MODEL,
+          model: DEFAULT_CHALLENGE_SOLVER_MODEL,
           maxInputChars: 4_000,
           maxOutputTokens: 512
         });
-        const solver = createWorkersAiChallengeSolver(accountedAi, { model: DEFAULT_VERIFICATION_MODEL });
-        const challengeText = 'A] lOoObSsStErr ExE^rTs Lo.bSsT Errr FiFfTy NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?';
+        const solver = createWorkersAiChallengeSolver(accountedAi, { model: DEFAULT_CHALLENGE_SOLVER_MODEL });
+        const challengeText = 'A] lOoObSsStErr ExE^rTs Lo.bSsT Errr FiFfTy NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe In ThE SaMe DiReCtIoN DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?';
         const describeShape = value => {
           if (Array.isArray(value)) return {
             type: 'array', length: value.length,
@@ -670,7 +670,7 @@ export default {
         return Response.json({
           ok,
           mode: 'isolated-real-workers-ai-verification',
-          model: DEFAULT_VERIFICATION_MODEL,
+          model: DEFAULT_CHALLENGE_SOLVER_MODEL,
           challengePassed,
           verificationStatus: result.status,
           answer: submittedAnswer,
