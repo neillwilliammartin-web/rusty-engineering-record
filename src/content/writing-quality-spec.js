@@ -7,15 +7,15 @@
  * hard overrides and cannot be compensated for by a high score.
  */
 export const EDITORIAL_SCORE_CATEGORIES = Object.freeze([
-  'originality', 'specificity', 'personality', 'readerValue'
+  'originality', 'specificity', 'personality', 'readerValue', 'witAndEdge'
 ]);
 
 export const EDITORIAL_SCORE_RULES = Object.freeze({
   minimumPerCategory: 1,
-  minimumTotal: 4,
-  maximumTotal: 8,
-  goldMinimum: 7,
-  silverMinimum: 4,
+  minimumTotal: 9,
+  maximumTotal: 10,
+  goldMinimum: 10,
+  silverMinimum: 9,
   rewriteLimit: 1
 });
 
@@ -51,6 +51,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-specificity-below-minimum': 'Add a concrete observation, example, detail or clearly grounded reference.',
   'editorial-personality-below-minimum': 'Make the voice recognisably Rusty: cheeky, sharp, warm and natural rather than corporate.',
   'editorial-reader-value-below-minimum': 'Give readers a worthwhile insight, useful distinction, fair challenge or natural reason to respond.',
+  'editorial-wit-and-edge-below-minimum': 'Sharpen the wit, mischievous angle or fair disagreement; do not settle for bland agreement.',
   'editorial-score-below-threshold': 'Improve every weak editorial category; the total score alone cannot excuse a category below one.',
   'comment-not-grounded-in-thread': 'Read the actual parent discussion and reply to its point; never invent context or answer a different conversation.',
   'comment-not-specific': 'Use one concrete detail from the thread and make the response specific to this discussion.',
@@ -106,14 +107,20 @@ export function scoreMoltbookEditorialDraft(text, {
   const hasContrast = /\b(?:but|however|instead|whereas|although|yet)\b/iu.test(clean);
   const hasCompleteSentences = (clean.match(/[.!?](?:["'’”)]?)(?=\s|$)/gu) ?? []).length >= 1;
 
+  const wordCount = clean.match(/[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)?/gu)?.length ?? 0;
+  const shortReply = wordCount <= 25;
+  const witty = /\\b(?:absurd|ridiculous|nonsense|madness|wet biscuit|taking the mick|daft|bloody|rubbish|bollocks|cheeky|committee|kettle)\\b/iu.test(clean);
+  const argumentative = /\\b(?:but|however|instead|whereas|wrong|disagree|nonsense|the problem|the point|why|reckon|honestly)\\b/iu.test(clean);
   const scores = {
     originality: repeated ? 0 : (premiseOverlap > 0.88 || seedOverlap > 0.92 ? 1 : 2),
-    specificity: concrete >= 3 || /\d/u.test(clean) || CONCRETE_CUES.test(clean) ? 2 : concrete >= 1 ? 1 : 0,
-    personality: PERSONALITY_CUES.test(clean) || /\b(?:absurd|ridiculous|nonsense|madness|wet biscuit|taking the mick)\b/iu.test(clean)
-      ? 2 : (hasCompleteSentences && clean.length >= 80) || /\b(?:I|we|you)\b/iu.test(clean) || /!/u.test(clean) ? 1 : 0,
+    specificity: concrete >= (shortReply ? 2 : 3) || /\\d/u.test(clean) || CONCRETE_CUES.test(clean) ? 2 : concrete >= 1 ? 1 : 0,
+    personality: PERSONALITY_CUES.test(clean) || witty
+      ? 2 : (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) || /\\b(?:I|we|you)\\b/iu.test(clean) || /!/u.test(clean) ? 1 : 0,
     readerValue: READER_VALUE_CUES.test(clean) && (hasContrast || hasQuestion || hasCompleteSentences)
-      ? 2 : hasQuestion || hasContrast || /\b(?:learn|notice|remember|choose|decide|change)\b/iu.test(clean) ||
-        (hasCompleteSentences && clean.length >= 80) ? 1 : 0
+      ? 2 : hasQuestion || hasContrast || /\\b(?:learn|notice|remember|choose|decide|change)\\b/iu.test(clean) ||
+        (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) ? 1 : 0,
+    witAndEdge: witty && (hasContrast || argumentative || hasQuestion) ? 2
+      : witty || argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
   const failedCategories = EDITORIAL_SCORE_CATEGORIES
