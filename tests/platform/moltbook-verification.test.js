@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFAULT_CHALLENGE_SOLVER_MODEL, extractMoltbookVerificationChallenge, isMoltbookVerificationRequired } from '../../src/platform/moltbook-verification.js';
+import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, extractMoltbookVerificationChallenge, isMoltbookVerificationRequired } from '../../src/platform/moltbook-verification.js';
 const c={verification_code:'moltbook_verify_abc123',challenge_text:'A lobster swims at twenty metres per second then slows by five metres per second. What is the new speed?',expires_at:'2026-12-08T02:00:00Z'};
 const s={operandA:20,operator:'-',operandB:5,confidence:1,aE:'twenty metres per second',bE:'five metres per second',opE:'slows by',qE:'new speed',interpretation:'The swimmer slows by five metres per second.'};
 const response=(body,status=200)=>({ok:status>=200&&status<300,status,text:async()=>JSON.stringify(body)});
@@ -18,7 +18,7 @@ test('requires two matching confident parses and submits exactly one answer',asy
  const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:59:00Z'),
  solveChallenge:async()=>{n++;return s;},fetchImpl:async(url,options)=>{calls.push({url:new URL(url),options});return response({success:true,content_type:'post',content_id:'p1'});}});
  const out=await h({success:true,data:{verification:c}});
- assert.equal(out.status,'verified');assert.equal(n,2);assert.equal(calls.length,1);
+ assert.equal(out.status,'verified',JSON.stringify(out));assert.equal(n,2);assert.equal(calls.length,1);
  assert.equal(calls[0].url.hostname,'www.moltbook.com');assert.equal(calls[0].url.pathname,'/api/v1/verify');
  assert.deepEqual(JSON.parse(calls[0].options.body),{verification_code:c.verification_code,answer:'15.00'});
 });
@@ -413,11 +413,11 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.equal(parsed.operandA,20);
  assert.match(prompt,/distractor/iu);
  assert.match(prompt,/same physical quantity and dimension/iu);
- assert.match(prompt,/speed change explicitly phrased as accelerates\/slows by X may inherit/iu);
+ assert.match(prompt,/speed change explicitly phrased as accelerates, speeds up, slows, increases or decreases by X/iu);
  assert.match(prompt,/Adding or subtracting force vectors needs stated same\/opposite direction; scaling one force magnitude by a dimensionless number does not/u);
  assert.match(prompt,/Treat only complete, clearly stated operation phrases or symbols as cues; ignore unrelated names, OCR fragments and partial-word coincidences/u);
  assert.match(prompt,/Missing or conflicting cues/iu);
- assert.match(prompt,/Quote full number phrases and any explicit units exactly/iu);
+ assert.match(prompt,/Quote full number phrases and explicit units exactly/iu);
  assert.match(prompt,/confidence below 0.95/iu);
  assert.ok(prompt.length <= 1_200, `verification prompt was ${prompt.length} characters`);
 });
@@ -833,10 +833,6 @@ test('verification AI output has enough room for complete JSON and requests nume
  assert.equal(result.confidence, s.confidence);
  assert.ok(result._rawResponse.includes('operandA'));
   assert.equal(captured.input.max_tokens, 192);
-  assert.equal(captured.input.response_format, undefined, 'Gemma uses the supported plain-text chat response path');
-  assert.equal(captured.input.messages[0].role, 'system');
-  assert.equal(captured.input.messages[1].role, 'user');
-  assert.ok(captured.input.messages[1].content.includes(c.challenge_text));
   assert.match(captured.input.messages[0].content, /Primitive values only/u);
   assert.match(captured.input.messages[0].content, /no nested objects/u);
 });
@@ -1012,6 +1008,19 @@ test('recovers clear obfuscated Moltbook force and speed challenge patterns from
     assert.equal(submissions, 1, item.name);
     assert.equal(submittedAnswer, item.answer, item.name);
   }
+});
+
+test('live OCR-obfuscated speed-up challenge is solved from one grounded speed unit', async () => {
+ const challenge='A] LoBbSsTtEeR sW^iMmS\\\\ aT/ tWwEeNnTtY tHhRrEe] cEeNnTtIiMmEeTtEeRrS- pEeR| sEeCcOoNnDd~ aNd- sPpEeEeDdSs/ uP\\\\ bY{ fOoOuR, uMm- wHhAaT] iSs^ tHhEe- nEeW< vEeLlOoCcIiTtY?';
+ const solution={operandA:23,operandB:4,operator:null,confidence:0.99,
+   aE:'tWwEeNnTtY tHhRrEe] cEeNnTtIiMmEeTtEeRrS- pEeR| sEeCcOoNnDd',
+   bE:'fOoOuR, uMm',opE:'sPpEeEeDdSs/ uP\\\\ bY',qE:'wHhAaT] iSs^ tHhEe- nEeW< vEeLlOoCcIiTtY?'};
+ let submitted=null;
+ const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:59:00Z'),
+   solveChallenge:async()=>solution,fetchImpl:async(_url,init)=>{submitted=JSON.parse(init.body);return response({success:true});}});
+ const out=await h({success:true,data:{verification:{...c,challenge_text:challenge}}});
+ assert.equal(out.status,'verified',JSON.stringify(out));
+ assert.equal(submitted.answer,'27.00');
 });
 
 test('Rusty gets one bounded correction pass using its own failed local-check lesson', async () => {
@@ -1212,4 +1221,28 @@ test('passes the exact live OCR challenge that Rusty quarantined at 14:16 UTC', 
   const out = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
   assert.equal(out.status, 'verified', JSON.stringify(out));
   assert.equal(out.verified, true);
+});
+
+test('source-grounded parser solves both exact live OCR speed challenges without spending Workers AI calls', async () => {
+  const challenges = [
+    {
+      text: 'A] lOoObSsTtEeRr S^wImS[ aT/ tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD, aCcElErAtEs- bY^ sEvEn {cMmEeTtEeRrS}/pEr SeCoNd, wHaT<s> iS- tHe^ nEw- vElAwCiTy?',
+      expected: [23, 7, '+']
+    },
+    {
+      text: 'A] lO bS tEr S^wImS[ aT tW/eN tY tHrEe Ce^nTiMeTeRs\\ PeR sE cOnD ~aNd{ gAaIiNnSs} fI vE Ce^nTiMeTeRs| PeR sE cOnD, wHaT< iS> tHe N eW- vElOoCiTy?',
+      expected: [23, 5, '+']
+    }
+  ];
+  let aiCalls = 0;
+  const solver = createWorkersAiChallengeSolver({
+    async run() { aiCalls += 1; throw new Error('deterministic source parse should avoid an AI call'); }
+  });
+  for (const challenge of challenges) {
+    const result = await solver(challenge.text, { pass: 1 });
+    assert.deepEqual([result?.operandA, result?.operandB, result?.operator], challenge.expected);
+    assert.equal(result?._evidenceDerivedFromSource, true);
+    assert.equal(result?._responseDiagnostics?.responseShape?.[0], 'source-grounded-deterministic-parser');
+  }
+  assert.equal(aiCalls, 0);
 });

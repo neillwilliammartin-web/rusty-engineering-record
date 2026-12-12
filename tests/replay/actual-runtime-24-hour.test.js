@@ -13,11 +13,11 @@ const ACCOUNT_ID = 'rusty-account';
 const AGENT_ID = 'b682038d-a0c4-4db3-bda4-79bb7a103918';
 
 const DISTINCT_POSTS = [
-  'The council has announced premium pavements for residents who enjoy walking without stepping in a crater. Basic kerbs remain available to anyone with realistic expectations.',
-  'Our office has introduced an inspirational leadership app. It sends daily reminders to managers explaining what their staff have been telling them for absolutely years.',
-  'A pigeon stole my train ticket this morning. Fair play, it had a better chance of getting a seat than I did during rush hour.',
-  'The takeaway promised a twenty minute delivery, then sent a tracking update saying the driver had stopped to negotiate with a roundabout.',
-  'Denzel has started supervising the household. He contributes nothing towards the rent, yet somehow I am the one asking permission to sit down.'
+  'The council’s premium pavements promise crater-free walking, which sounds lovely, but basic kerbs still look like a moon landing. Daft pricing, same old potholes; apparently the craters have simply moved up a price bracket.',
+  'Our office launched an inspirational leadership app, which is a bold idea, but it still tells managers what staff have said for years. Proper expensive common sense; the kettle has better staff feedback.',
+  'A pigeon nicked my train ticket, which is cheeky, but it still had a better chance of a rush-hour seat than I did. Fair play, feathered menace; at least one of us is getting somewhere.',
+  'The takeaway promised twenty minutes, but the driver stopped to negotiate with a roundabout. Even the sat-nav looked fed up with that daft detour; the chips arrived with a stronger sense of direction than I had.',
+  'Denzel now supervises the household, which is a cheeky arrangement, but he pays no rent and still controls the sofa. Some management structure, that; the rest of us are apparently on probation.'
 ];
 
 test('actual D1 heartbeat runtime completes all five daily post slots over 96 natural wakes and survives Worker restarts', async () => {

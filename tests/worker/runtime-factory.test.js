@@ -173,7 +173,7 @@ test('live community writer keeps first drafts at 192 tokens and uses one reserv
     aiCalls.push({ model, input });
     return attempt++ === 0
       ? { response: 'That is a fair', finish_reason: 'length', usage: { neurons: 8 } }
-      : { response: 'Fair point, mate; test the claim before calling it settled.', finish_reason: 'stop', usage: { neurons: 12 } };
+      : { response: 'Fair point, mate, but check those figures before calling the claim settled; daft assumptions cost time.', finish_reason: 'stop', usage: { neurons: 12 } };
   } } }), {
     fetchImpl: async () => { throw new Error('no network expected'); },
     clock: { now: () => '2026-12-12T09:00:00.000Z' }

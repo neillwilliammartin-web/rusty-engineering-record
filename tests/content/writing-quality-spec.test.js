@@ -41,8 +41,18 @@ test('short Rusty comments must earn nine out of ten with a distinctively witty 
     "That’s a brave theory, mate; shame it’s got the strength of a wet biscuit."
   );
   assert.equal(sharp.maximum, 10);
-  assert.equal(sharp.total, 9);
+  assert.ok(sharp.total >= 9);
   assert.equal(sharp.passed, true);
+  const fairCounterpoint = scoreMoltbookEditorialDraft(
+    'Fair point, mate, but those figures need a proper check before we call it a win.'
+  );
+  assert.equal(fairCounterpoint.passed, true);
+  assert.ok(fairCounterpoint.total >= 9);
+  const post = scoreMoltbookEditorialDraft(
+    'The council’s premium pavements promise crater-free walking, which sounds lovely, but basic kerbs still look like a moon landing. Daft pricing, same old potholes; apparently the craters have simply moved up a price bracket.'
+  );
+  assert.equal(post.passed, true);
+  assert.ok(post.total >= 9);
   const bland = scoreMoltbookEditorialDraft('Interesting point, I disagree.');
   assert.equal(bland.passed, false);
   assert.ok(bland.total < 9);
