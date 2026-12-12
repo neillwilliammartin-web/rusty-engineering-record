@@ -336,7 +336,7 @@ function numberWordMatch(tokens, start) {
   return best.length === 1 ? { value: best[0], size: longest } : { ambiguous: true };
 }
 
-function parseLeadingNumberEvidence(value) {
+export function parseLeadingNumberEvidence(value) {
   if (typeof value !== 'string') return null;
   const text = value.trim().toLocaleLowerCase('en-US').replace(/[–—−]/gu, '-');
   const numeric = text.match(/^(-?\d[\d,]*(?:\.\d+)?)/u);
@@ -429,7 +429,7 @@ const UNIT_WORDS = Object.freeze({
   newton: 'newton', newtons: 'newton', nooton: 'newton', nootons: 'newton', noooton: 'newton', noootons: 'newton', n: 'newton'
 });
 
-function canonicalUnitWord(token) {
+export function canonicalUnitWord(token) {
   if (Object.hasOwn(UNIT_WORDS, token)) return UNIT_WORDS[token];
   if (/^mee+ters?$/u.test(token)) return 'metre';
   if (/^see+conds?$/u.test(token)) return 'second';
