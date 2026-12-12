@@ -5,7 +5,8 @@ import { runOfflineQualityBenchmarks } from '../../src/testing/offline-quality-b
 test('offline release benchmark reaches at least 9/10 without calling Cloudflare or an AI provider', async () => {
   const result = await runOfflineQualityBenchmarks();
   assert.equal(result.arithmeticChallengeBenchmark.attempts, 10);
-  assert.ok(result.arithmeticChallengeBenchmark.passed >= 9, JSON.stringify(result.arithmeticChallengeBenchmark.failures));
+  assert.equal(result.arithmeticChallengeBenchmark.passed, 10, JSON.stringify(result.arithmeticChallengeBenchmark.failures));
+  assert.equal(result.arithmeticChallengeBenchmark.failed, 0);
   assert.equal(result.arithmeticChallengeBenchmark.meetsTarget, true);
   assert.equal(result.communityCommentDraftBenchmark.attempts, 10);
   assert.ok(result.communityCommentDraftBenchmark.passed >= 9, JSON.stringify(result.communityCommentDraftBenchmark.failures));
