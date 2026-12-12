@@ -412,6 +412,52 @@ for (const [index, record] of retiredVerificationRecords.entries()) {
   });
 }
 
+
+
+test('replays the exact quarantined scalar-force challenge without owner intervention', async () => {
+  const challenge = 'A] LoO.bSsT-Err SwImS aT/ vElOociTyyy AnD hErS ClAw ExErTs FIfTeEn NooToNs ~ um WhIlE ~ dOmInAnCe FIgHtS MuLtIpLy By ThReE {hOw} MuCh FoRcE Is ThE ClAw NoW?';
+  const solution = {
+    operandA: 15, operandB: 3, operator: '*', confidence: 0.99,
+    aE: 'FIfTeEn NooToNs', bE: 'ThReE',
+    opE: 'MuLtIpLy By', qE: 'hOw MuCh FoRcE Is ThE ClAw NoW?'
+  };
+  let submissions = 0;
+  let submittedAnswer = null;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async () => ({ ...solution }),
+    fetchImpl: async (_url, init) => {
+      submissions += 1;
+      submittedAnswer = JSON.parse(init.body).answer;
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.equal(submissions, 1);
+  assert.equal(submittedAnswer, '45.00');
+});
+
+test('quarantines the noisy lobster force puzzle when its model parse invents conflicting operations', async () => {
+  const challenge = 'A] lOoObSsT Errr FiFfFtY NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?';
+  const wrong = {
+    operandA: 50, operandB: 25, operator: '-', confidence: 0.99,
+    aE: 'FiFfFtY NooToNs', bE: 'TwEnTtY FiV e',
+    opE: 'Lo.bSsT Errr ... gAiNs', qE: 'WhAt Is ThE ToTaL FoRcE?'
+  };
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async () => ({ ...wrong }),
+    fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+  });
+  const out = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
+  assert.equal(out.status, 'quarantined');
+  assert.equal(submissions, 0, 'Rusty must never submit an answer that fails its own checks');
+});
+
 test('verification AI output has enough room for complete JSON and requests numeric JSON operands', async () => {
   let captured;
   const solve = createWorkersAiChallengeSolver({
