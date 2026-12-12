@@ -320,3 +320,24 @@ test('logical heartbeat report separates each scheduled wake and its profile act
   assert.match(report.plainEnglish, /2026-12-12T14:15:00.000Z: 1 worker step/);
   assert.match(report.plainEnglish, /Profile A completed/);
 });
+
+test('allowance-exhausted heartbeat report is a short, clear UTC resource lock notice', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-neuron-lock',
+    startedAt: '2026-12-12T18:39:00.000Z',
+    updatedAt: '2026-12-12T18:40:00.000Z',
+    status: 'allowance-exhausted',
+    resourceUsage: { aiNeurons: { used: 10_000, remaining: 0, pending: 0, uncertain: 0 } }
+  });
+
+  assert.deepEqual(report.resourceLock, {
+    resource: 'Cloudflare Workers AI daily Neuron allowance',
+    resetAt: '2026-12-13T00:00:00.000Z'
+  });
+  assert.equal(report.plainEnglish, [
+    "RUSTY'S HEARTBEAT REPORT",
+    'Status: LOCKED until 00:00 UTC on 2026-12-13.',
+    'Reason: Cloudflare Workers AI daily Neuron allowance is exhausted.',
+    'Next scheduled heartbeat: 00:15 UTC, only if any separate safety hold has cleared.'
+  ].join('\n'));
+});
