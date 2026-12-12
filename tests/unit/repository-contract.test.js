@@ -42,6 +42,25 @@ test('repository port rejects incomplete adapters and accepts the complete in-me
   assert.throws(() => assertRepositoryContract({ saveJob() {} }), /missing repository method/i);
 });
 
+test('in-memory repository stores one durable AI quota lock per UTC day', async () => {
+  const { repository } = fixture();
+  const lock = {
+    dayUtc: '2026-12-12',
+    lockedAt: '2026-12-12T12:00:00.000Z',
+    resetAt: '2026-12-13T00:00:00.000Z',
+    reason: 'cloudflare-daily-neuron-quota-exhausted',
+    model: '@cf/google/gemma-4-26b-a4b-it'
+  };
+  const first = await repository.saveAiQuotaLock(lock);
+  assert.equal(first.saved, true);
+  assert.equal(first.duplicate, false);
+  assert.deepEqual(await repository.getAiQuotaLock('2026-12-12'), lock);
+  const duplicate = await repository.saveAiQuotaLock({ ...lock, model: '@cf/openai/gpt-oss-120b' });
+  assert.equal(duplicate.duplicate, true);
+  assert.deepEqual(duplicate.lock, lock);
+  assert.equal(await repository.getAiQuotaLock('2026-12-13'), null);
+});
+
 test('saving a job twice by id or idempotency key creates only one job', async () => {
   const { repository } = fixture();
   const first = job('job-1', 2);
