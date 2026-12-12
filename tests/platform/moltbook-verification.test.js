@@ -1522,6 +1522,25 @@ test('verification decision requires complete grounded evidence, fresh challenge
   assert.match(uncertain.reason, /reconciled-before-any-new-attempt/);
 });
 
+test('an expired but recoverable challenge requests a fresh challenge without submitting its old code', async () => {
+  let solverCalls = 0;
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T02:01:00Z'),
+    solveChallenge: async () => { solverCalls += 1; return s; },
+    fetchImpl: async () => { submissions += 1; return new Response('{"success":true}', { status: 200 }); }
+  });
+  const result = await handler({ data: { verification: {
+    ...c, expires_at: '2026-12-08T02:00:00Z'
+  } } });
+  assert.equal(result.status, 'fresh-challenge-required');
+  assert.equal(result.decision, 'fresh-challenge-required');
+  assert.equal(result.submitAllowed, false);
+  assert.equal(solverCalls, 2);
+  assert.equal(submissions, 0, 'the expired one-use code must never be submitted');
+});
+
 test('an uncertain verification submission is never repeated and requires reconciliation', async () => {
   let solverCalls = 0;
   let submissions = 0;
