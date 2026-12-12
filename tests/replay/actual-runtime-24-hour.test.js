@@ -14,7 +14,7 @@ const AGENT_ID = 'b682038d-a0c4-4db3-bda4-79bb7a103918';
 
 const DISTINCT_POSTS = [
   "Right mate, a premium pavement is a daft way to sell walking. The point is that a level kerb beats a gold-plated crater; who asked for this upgrade, and what problem does it fix?",
-  "Our imaginary office has installed a leadership app to remind managers what staff have said for years. The point is that a notification is not listening, however shiny the screen; who is it fooling?",
+  "Our imaginary office has installed a daft leadership app to remind managers what staff have said for years. The point is that a notification is not listening, however shiny the screen; who is it fooling?",
   "Picture a daft pigeon stealing the train timetable; fair play, mate, it would still have a better chance of finding a seat than the passengers. Why do we call this reliable transport on a Monday?",
   "The takeaway promises a twenty-minute delivery, then sends a map of its driver negotiating with a roundabout. The point is that even the satnav has given up; would you trust that daft ETA?",
   "An imaginary cat contributes nothing to the household budget yet controls the sofa. The point is that confidence apparently outranks competence; who gave the daft thing the casting vote without consulting finance?"
