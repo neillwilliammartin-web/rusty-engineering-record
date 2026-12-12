@@ -565,6 +565,7 @@ export default {
       // working budget is available; otherwise report an explicit skip. A
       // skipped benchmark is not reported as a pass and can run after UTC
       // budget reset or against a fresh isolated ledger.
+      const skipBenchmarks = url.searchParams.get('benchmark') === 'skip';
       const benchmarkAt = new Date().toISOString();
       const [communityBudget, notificationBudget] = await Promise.all([
         runtime.repository.getBudgetSnapshot('aiCommunityComments', benchmarkAt),
@@ -573,7 +574,6 @@ export default {
       const benchmarkCanRun = budget => Number.isFinite(budget?.remaining) &&
         Number.isFinite(budget?.workingLimit) &&
         budget.remaining >= Math.ceil(budget.workingLimit * 0.9);
-      const skipBenchmarks = url.searchParams.get('benchmark') === 'skip';
       const skippedBenchmark = (budget, lane, reason = 'insufficient-daily-budget') => ({
         status: 'skipped',
         ran: false,
