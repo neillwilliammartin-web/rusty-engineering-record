@@ -128,6 +128,21 @@ function nextOfficialCronWake(nowMs) {
 }
 
 const PUBLIC_READBACK_RECOVERY_INTERVAL_MS = 30 * 60_000;
+
+function publicProfileListCounts(publicFeed) {
+  const posts = Array.isArray(publicFeed?.posts) ? publicFeed.posts
+    : Array.isArray(publicFeed?.recentPosts) ? publicFeed.recentPosts : null;
+  const comments = Array.isArray(publicFeed?.comments) ? publicFeed.comments
+    : Array.isArray(publicFeed?.recentComments) ? publicFeed.recentComments : null;
+  return {
+    publicListedPostsCount: posts ? posts.length : null,
+    publicListedCommentsCount: comments ? comments.length : null,
+    publicListedVerifiedPostsCount: posts ? posts.filter(item =>
+      String(item?.verificationStatus ?? item?.verification_status ?? '').toLowerCase() === 'verified').length : null,
+    publicListedVerifiedCommentsCount: comments ? comments.filter(item =>
+      String(item?.verificationStatus ?? item?.verification_status ?? '').toLowerCase() === 'verified').length : null
+  };
+}
 const MAX_PUBLIC_READBACK_RECOVERY_CHECKS = 6;
 
 async function reconcileUncertainPublicAction(input, ports, job, intent, previousOutcome, now, nowMs) {
@@ -155,7 +170,8 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
     (readback?.verified === true || readback?.verificationStatus === 'verified' ||
       readback?.verificationStatus === 'not-required');
   const publicReadback = verified ? 'visible'
-    : (readback?.available === false || readback?.visible === true ? 'unavailable' : 'not-visible');
+    : (readback?.available === true && readback?.visible === true ? 'visible-unverified'
+      : readback?.available === false ? 'unavailable' : 'not-visible');
   const resolution = resolvePublicAction(intent, previousOutcome.transportOutcome, publicReadback);
   const remoteId = typeof readback?.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId)
     ? readback.remoteId : previousOutcome.submissionEvidence?.remoteId ?? null;
@@ -195,8 +211,10 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
     updated = transitionJob(running, 'completed', { reason: 'public-readback-confirmed-during-recovery' });
   } else {
     const reason = hasMoreChecks
-      ? (outcomeSaved && publicReadback === 'not-visible'
-          ? 'public-readback-not-confirmed' : 'public-readback-unavailable')
+      ? (publicReadback === 'visible-unverified'
+          ? resolution.reason
+          : outcomeSaved && publicReadback === 'not-visible'
+            ? 'public-readback-not-confirmed' : 'public-readback-unavailable')
       : 'public-readback-recovery-exhausted';
     updated = recreateJob(running, {
       state: 'held',
@@ -449,6 +467,7 @@ export async function runHeartbeat(input, ports) {
       profileName: profileCheck?.profile?.name ?? null,
       publicRecentPostsCount: Number.isInteger(profileCheck?.publicFeed?.recentPosts) ? profileCheck.publicFeed.recentPosts : null,
       publicRecentCommentsCount: Number.isInteger(profileCheck?.publicFeed?.recentComments) ? profileCheck.publicFeed.recentComments : null,
+      ...publicProfileListCounts(profileCheck?.publicFeed),
       latestPublicPostId: profileCheck?.publicFeed?.latestPostId ?? null,
       latestPublicPostAt: profileCheck?.publicFeed?.latestPostAt ?? null,
       latestPublicCommentId: profileCheck?.publicFeed?.latestCommentId ?? null,
@@ -465,7 +484,7 @@ export async function runHeartbeat(input, ports) {
         at: now,
         type: verified ? 'profile-check-completed' : 'profile-check-unavailable',
         description: verified
-          ? 'Rusty checked his public Moltbook profile and confirmed it is reachable.'
+          ? 'Rusty checked his public Moltbook profile and saved the visible post/comment lists. Visibility is reported separately from challenge verification and does not gate unrelated heartbeat work.'
           : 'Rusty could not confirm his public profile, but continued the heartbeat. Normal post and comment safeguards still apply.',
         details: {
           workerRunId: input.runId, wakeSlot: input.wakeSlot ?? null, profileName: input.profileCheckSummary.profileName,
@@ -473,6 +492,10 @@ export async function runHeartbeat(input, ports) {
           errorCode: input.profileCheckSummary.errorCode,
           publicRecentPostsCount: input.profileCheckSummary.publicRecentPostsCount,
           publicRecentCommentsCount: input.profileCheckSummary.publicRecentCommentsCount,
+          publicListedPostsCount: input.profileCheckSummary.publicListedPostsCount,
+          publicListedCommentsCount: input.profileCheckSummary.publicListedCommentsCount,
+          publicListedVerifiedPostsCount: input.profileCheckSummary.publicListedVerifiedPostsCount,
+          publicListedVerifiedCommentsCount: input.profileCheckSummary.publicListedVerifiedCommentsCount,
           latestPublicPostId: input.profileCheckSummary.latestPublicPostId,
           latestPublicPostAt: input.profileCheckSummary.latestPublicPostAt,
           latestPublicCommentId: input.profileCheckSummary.latestPublicCommentId,
@@ -1166,7 +1189,8 @@ export async function runHeartbeat(input, ports) {
       const verifiedPublicResult = result?.visible === true &&
         (result?.verified === true || result?.verificationStatus === 'verified' || result?.verificationStatus === 'not-required');
       publicReadback = verifiedPublicResult ? 'visible'
-        : (result?.available === false || result?.visible === true ? 'unavailable' : 'not-visible');
+        : (result?.available === true && result?.visible === true ? 'visible-unverified'
+          : result?.available === false ? 'unavailable' : 'not-visible');
       if (result?.metrics && typeof result.metrics === 'object' && !Array.isArray(result.metrics)) {
         publicMetrics = result.metrics;
       }
