@@ -88,6 +88,9 @@ export function createFakeStorage() {
       intents.push(structuredClone(intent));
       return true;
     },
+    async getPublicActionIntent(id) {
+      return [...intents].reverse().find(intent => intent.id === id) ?? null;
+    },
     async updateJob(job) {
       jobs.push(structuredClone(job));
       return true;

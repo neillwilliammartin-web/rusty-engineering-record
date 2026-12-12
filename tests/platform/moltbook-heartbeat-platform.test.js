@@ -387,6 +387,32 @@ test('comment readback confirms the exact Rusty comment and required parent', as
   assert.equal(result.remoteId, 'reply-99');
 });
 
+test('thread-participation readback matches the exact public comment using its saved thread and comment text', async () => {
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'Rusty', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getPostComments(postId) {
+        assert.equal(postId, 'thread-42');
+        return { success: true, data: { comments: [{
+          id: 'thread-reply-42', content: 'The exact thread reply.', post_id: 'thread-42',
+          author: { id: 'rusty-1', name: 'Rusty' },
+          verification_status: 'pending', created_at: '2026-12-07T12:02:00.000Z'
+        }] } };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('thread-participation', 'thread-42', {
+    threadId: 'thread-42', commentText: 'The exact thread reply.'
+  });
+  const result = await platform.readPublic(action.id, action);
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, false);
+  assert.equal(result.verificationStatus, 'pending');
+  assert.equal(result.remoteId, 'thread-reply-42');
+});
+
 test('comment readback refuses to confirm the right text when the individual record omits the required parent', async () => {
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret', agentName: 'Rusty', defaultSubmolt: 'general',

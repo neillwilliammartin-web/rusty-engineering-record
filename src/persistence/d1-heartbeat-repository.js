@@ -358,7 +358,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     async listDueJobs(at,limit=100) {
       const timestamp=iso(at,'now'), bounded=positive(limit,'limit',500);
       const result=await all(`SELECT payload_json FROM rusty_runtime_records
-        WHERE record_type='job' AND state IN ('queued','deferred')
+        WHERE record_type='job'
+        AND (state IN ('queued','deferred') OR
+          (state='held' AND json_extract(payload_json,'$.reason') IN
+            ('public-readback-not-confirmed','public-readback-unavailable','reused-reservation-readback-unavailable-or-not-authoritative')))
         AND (scheduled_at IS NULL OR scheduled_at<=?) AND (next_attempt_at IS NULL OR next_attempt_at<=?)
         ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`,timestamp,timestamp,bounded);
       return result.map(parse);

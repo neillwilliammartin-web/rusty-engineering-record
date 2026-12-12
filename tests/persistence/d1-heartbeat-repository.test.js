@@ -71,6 +71,38 @@ test('jobs survive repository recreation and due jobs retain priority order', as
   assert.deepEqual(await reopened.getJob('job-urgent'), urgent);
 });
 
+test('due job listing includes held public-readback recovery jobs but not unrelated or exhausted holds', async () => {
+  const { repository } = fixture();
+  const dueHeld = createJob({
+    ...job('held-readback-due', 'thread-participation'),
+    state: 'held',
+    reason: 'public-readback-not-confirmed',
+    nextAttemptAt: null
+  });
+  const futureHeld = createJob({
+    ...job('held-readback-future', 'notification-reply'),
+    state: 'held',
+    reason: 'public-readback-unavailable',
+    nextAttemptAt: '2026-12-07T12:30:00.000Z'
+  });
+  const unrelatedHeld = createJob({
+    ...job('held-content-rejected', 'notification-reply'),
+    state: 'held',
+    reason: 'notification-draft-content-rejected',
+    nextAttemptAt: null
+  });
+  const exhaustedHeld = createJob({
+    ...job('held-readback-exhausted', 'post'),
+    state: 'held',
+    reason: 'public-readback-recovery-exhausted',
+    nextAttemptAt: null
+  });
+  for (const item of [dueHeld, futureHeld, unrelatedHeld, exhaustedHeld]) {
+    await repository.saveJob(item);
+  }
+  assert.deepEqual(await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10), [dueHeld]);
+});
+
 test('D1 outstanding job listing includes queued, deferred, running and held but excludes terminal jobs', async () => {
   const { repository } = fixture();
   for (const [id, state] of [

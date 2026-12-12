@@ -143,10 +143,25 @@ function publicProfileListCounts(publicFeed) {
 }
 const MAX_PUBLIC_READBACK_RECOVERY_CHECKS = 6;
 
+function savedIntentMatchesJob(savedIntent, candidateIntent) {
+  if (!savedIntent || savedIntent.id !== candidateIntent.id ||
+      savedIntent.idempotencyKey !== candidateIntent.idempotencyKey ||
+      savedIntent.kind !== candidateIntent.kind ||
+      savedIntent.sourceId !== candidateIntent.sourceId) return false;
+  const savedPayload = savedIntent.payload && typeof savedIntent.payload === 'object'
+    ? savedIntent.payload : {};
+  const candidatePayload = candidateIntent.payload ?? {};
+  // Recovery metadata may be added to the job payload after the original intent
+  // was saved. Every original intent field must still match; additional job
+  // fields are not part of the public action identity.
+  return Object.entries(savedPayload).every(([key, value]) =>
+    JSON.stringify(value) === JSON.stringify(candidatePayload[key]));
+}
+
 async function reconcileUncertainPublicAction(input, ports, job, intent, previousOutcome, now, nowMs) {
-  if (!['post', 'ordinary-comment', 'notification-reply'].includes(job.kind) ||
+  if (!['post', 'ordinary-comment', 'notification-reply', 'thread-participation'].includes(job.kind) ||
       !previousOutcome || previousOutcome.resolution?.state !== 'uncertain' ||
-      !['accepted', 'timeout'].includes(previousOutcome.transportOutcome)) return null;
+      !['accepted', 'timeout', 'unknown-before-recovery'].includes(previousOutcome.transportOutcome)) return null;
 
   let ready = job;
   if (job.state === 'held' || job.state === 'deferred') {
@@ -1075,7 +1090,7 @@ export async function runHeartbeat(input, ports) {
     : job.kind === 'notification-reply' ? 'notificationReplies' : null;
   let reservation = null;
 
-  const intent = createPublicActionIntent({
+  const candidateIntent = createPublicActionIntent({
     id: job.id,
     idempotencyKey: job.idempotencyKey,
     kind: job.kind,
@@ -1084,12 +1099,84 @@ export async function runHeartbeat(input, ports) {
     createdAt: now
   });
 
-  let previousOutcome = null;
-  try {
-    if (typeof ports.storage.getPublicOutcome === 'function') {
-      previousOutcome = await ports.storage.getPublicOutcome(intent.id);
+  let savedIntent = null;
+  let savedIntentRead = false;
+  if (typeof ports.storage.getPublicActionIntent === 'function') {
+    try {
+      savedIntent = await ports.storage.getPublicActionIntent(candidateIntent.id);
+      savedIntentRead = true;
+    } catch {
+      const held = transitionJob(job, 'held', { reason: 'saved-public-action-intent-unavailable' });
+      await replaceAndSave(input, ports, job, held);
+      return finish(input, ports, now, 'held', { job: held, reason: held.reason });
     }
-  } catch { previousOutcome = null; }
+  }
+
+  let previousOutcome = null;
+  if (typeof ports.storage.getPublicOutcome === 'function') {
+    try {
+      previousOutcome = await ports.storage.getPublicOutcome(candidateIntent.id);
+    } catch {
+      const held = transitionJob(job, 'held', { reason: 'public-action-outcome-unavailable' });
+      await replaceAndSave(input, ports, job, held);
+      return finish(input, ports, now, 'held', { job: held, reason: held.reason });
+    }
+  }
+
+  let intent = candidateIntent;
+  if (savedIntent) {
+    if (!savedIntentMatchesJob(savedIntent, candidateIntent)) {
+      const held = transitionJob(job, 'held', { reason: 'public-action-intent-conflict' });
+      await replaceAndSave(input, ports, job, held);
+      return finish(input, ports, now, 'held', { job: held, reason: held.reason });
+    }
+    try {
+      intent = createPublicActionIntent(savedIntent);
+    } catch {
+      const held = transitionJob(job, 'held', { reason: 'saved-public-action-intent-invalid' });
+      await replaceAndSave(input, ports, job, held);
+      return finish(input, ports, now, 'held', { job: held, reason: held.reason });
+    }
+  }
+
+  if (previousOutcome && (!savedIntentRead || !savedIntent)) {
+    const held = transitionJob(job, 'held', { reason: 'saved-public-action-intent-unavailable' });
+    await replaceAndSave(input, ports, job, held);
+    return finish(input, ports, now, 'held', { job: held, reason: held.reason });
+  }
+
+  // An intent without an outcome may mean the worker stopped after a public
+  // submission but before persisting its result. Treat it as uncertain and
+  // reconcile by public readback only; never submit it again blindly.
+  if (!previousOutcome && savedIntent) {
+    previousOutcome = {
+      actionId: intent.id,
+      idempotencyKey: intent.idempotencyKey,
+      transportOutcome: 'unknown-before-recovery',
+      publicReadback: 'unavailable',
+      publicReadbackEvidence: {
+        available: false,
+        visible: false,
+        verificationStatus: 'unknown',
+        evidence: 'saved-intent-exists-without-recorded-outcome'
+      },
+      submissionEvidence: null,
+      resolution: {
+        state: 'uncertain',
+        retryable: false,
+        reason: 'submission-state-unknown-before-recovery'
+      }
+    };
+  }
+
+  if (previousOutcome?.resolution?.state === 'visible') {
+    const completed = transitionJob(job, 'completed', { reason: 'public-readback-already-confirmed' });
+    await replaceAndSave(input, ports, job, completed);
+    return finish(input, ports, now, 'processed', {
+      job: completed, resolution: previousOutcome.resolution, publicWrites: 0
+    });
+  }
+
   const recoveredAction = await reconcileUncertainPublicAction(
     input, ports, job, intent, previousOutcome, now, nowMs
   );

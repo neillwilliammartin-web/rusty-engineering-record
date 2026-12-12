@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createJob } from '../../src/domain/jobs.js';
+import { createPublicActionIntent } from '../../src/domain/public-actions.js';
 import * as engine from '../../src/application/heartbeat-engine.js';
 import { createHarness } from '../helpers/heartbeat.js';
 
@@ -223,6 +224,89 @@ test('defers a write until 21 seconds after the last public attempt', async () =
   assert.equal(jobs[0].state, 'deferred');
   assert.equal(jobs[0].nextAttemptAt, '2026-12-07T12:00:11.000Z');
   assert.equal(h.platform.writes.length, 0);
+});
+
+test('recovers an unknown-before-recovery thread participation by readback only with its original saved intent', async () => {
+  const now = '2026-12-07T12:30:00.000Z';
+  const originalCreatedAt = '2026-12-07T12:00:00.000Z';
+  const h = createHarness({ now });
+  const id = 'thread-unknown-before-recovery';
+  const idempotencyKey = 'moltbook:thread-unknown-before-recovery';
+  const payload = { threadId: 'post-42', commentText: 'The exact thread reply.' };
+  h.storage.intents.push(createPublicActionIntent({
+    id, idempotencyKey, kind: 'thread-participation', sourceId: 'post-42',
+    payload, createdAt: originalCreatedAt
+  }));
+  h.storage.outcomes.push({
+    actionId: id, idempotencyKey, transportOutcome: 'unknown-before-recovery',
+    publicReadback: 'unavailable', submissionEvidence: null,
+    resolution: { state: 'uncertain', retryable: false, reason: 'submission-state-unknown-before-recovery' }
+  });
+  const jobs = [createJob({
+    id, idempotencyKey, priority: 3, state: 'queued',
+    reason: 'retrying-readback-only-recovery', kind: 'thread-participation',
+    sourceId: 'post-42', payload, createdAt: originalCreatedAt
+  })];
+  let readbackCalls = 0;
+  h.platform.readPublic = async (actionId, intent, submission) => {
+    readbackCalls += 1;
+    assert.equal(actionId, id);
+    assert.equal(intent.createdAt, originalCreatedAt);
+    assert.equal(intent.kind, 'thread-participation');
+    assert.equal(submission, null);
+    return {
+      available: true, visible: true, verified: false,
+      verificationStatus: 'pending', remoteId: 'thread-reply-42',
+      evidence: 'public-comment-visible-but-verification-not-confirmed'
+    };
+  };
+  const result = await engine.runHeartbeat({
+    runId: 'thread-unknown-readback-only', leaseMs: 60_000,
+    jobs, heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(readbackCalls, 1);
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.events.includes('submit'), false);
+});
+
+test('a saved intent without an outcome is treated as unknown and read back before any resubmission', async () => {
+  const now = '2026-12-07T12:30:00.000Z';
+  const originalCreatedAt = '2026-12-07T12:00:00.000Z';
+  const h = createHarness({ now });
+  const id = 'comment-intent-without-outcome';
+  const idempotencyKey = 'moltbook:comment-intent-without-outcome';
+  const payload = { text: 'A previously intended public comment.' };
+  h.storage.intents.push(createPublicActionIntent({
+    id, idempotencyKey, kind: 'ordinary-comment', sourceId: 'post-43',
+    payload, createdAt: originalCreatedAt
+  }));
+  const jobs = [createJob({
+    id, idempotencyKey, priority: 3, state: 'queued',
+    reason: 'recovering-intent-without-outcome', kind: 'ordinary-comment',
+    sourceId: 'post-43', payload, createdAt: originalCreatedAt
+  })];
+  let readbackCalls = 0;
+  h.platform.readPublic = async (_actionId, intent, submission) => {
+    readbackCalls += 1;
+    assert.equal(intent.createdAt, originalCreatedAt);
+    assert.equal(submission, null);
+    return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'temporary-readback-unavailable' };
+  };
+  const result = await engine.runHeartbeat({
+    runId: 'intent-without-outcome-readback', leaseMs: 60_000,
+    jobs, heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.reason, 'public-readback-unavailable');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(readbackCalls, 1);
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.storage.outcomes.at(-1).transportOutcome, 'unknown-before-recovery');
 });
 
 test('reconciles an uncertain public write by readback only and never resubmits it', async () => {

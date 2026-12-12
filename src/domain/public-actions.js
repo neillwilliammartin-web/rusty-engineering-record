@@ -1,4 +1,4 @@
-const transports = new Set(['accepted', 'rejected', 'timeout', 'not-sent', 'disabled']);
+const transports = new Set(['accepted', 'rejected', 'timeout', 'unknown-before-recovery', 'not-sent', 'disabled']);
 const readbacks = new Set(['visible', 'visible-unverified', 'not-visible', 'unavailable']);
 
 function required(value, name) {

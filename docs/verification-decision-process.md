@@ -39,6 +39,10 @@ This process applies to one-use Moltbook verification challenges and public post
 - A visible item is not submitted again. An unavailable or inconclusive readback is recorded as unconfirmed and reconciled later without another public write.
 - Profile snapshots should retain the public post/comment lists, item IDs, text, URLs, timestamps, and verification labels where available.
 
+## Bounded readback-only recovery
+
+A saved public-action intent without a recorded outcome is treated as `unknown-before-recovery`. Recovery reuses the original saved intent and performs public readback only; it never submits the content again. The same readback-only path covers held posts, ordinary comments, notification replies and thread-participation comments when their bounded readback check is due. Thread comments must match the exact thread, text, author and original intent time. A missing or mismatched saved intent remains held. Recovery stops after six checks and leaves unresolved items held; these held items must not block unrelated work.
+
 ## Safety boundary
 
 Offline tests may validate decision logic without spending Workers AI allowance or writing to Moltbook. Offline test success does not prove future live model accuracy or live visibility. Production release and resumption remain separate controlled steps.
