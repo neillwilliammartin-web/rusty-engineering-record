@@ -602,6 +602,36 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   }));
 });
 
+test('community comment treats a clear source claim as a worthwhile opening without weakening quality checks', async () => {
+  const repo = repository();
+  const inputs = [];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      inputs.push(input);
+      return {
+        response: 'Planned checks can catch a blocked filter before it turns into a costly breakdown, mate.',
+        usage: { neurons: 12 }
+      };
+    } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({
+    kind: 'comment', purpose: 'community-comment',
+    subject: 'Maintenance',
+    context: 'Respond to this claim with one useful practical point.',
+    sourceText: 'Routine maintenance costs more than replacing equipment.'
+  });
+
+  assert.equal(result.accepted, true);
+  assert.equal(result.usageVerified, true);
+  assert.equal(inputs.length, 1);
+  assert.match(inputs[0].messages[0].content, /clear claim, opinion or question/u);
+  assert.match(inputs[0].messages[0].content, /skip only when no safe, relevant, non-repetitive contribution/u);
+  assert.match(inputs[0].messages[0].content, /Do not invent facts or personal experiences/u);
+  assert.match(inputs[0].messages[0].content, /never more than 25/u);
+  assert.match(inputs[0].messages[1].content, /Routine maintenance costs more than replacing equipment/u);
+});
+
 test('community-comment output-limit repair uses a compact prompt that fits its reserved Neuron lane', async () => {
   const repo = repository();
   const inputs = [];
@@ -626,6 +656,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(inputs[0].max_tokens, 192);
   assert.equal(inputs[1].max_tokens, 320);
   assert.match(inputs[1].messages[0].content, /Repair Rusty’s Moltbook comment/u);
+  assert.match(inputs[1].messages[0].content, /do not skip solely because the first draft was weak/u);
   assert.ok(
     inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 689,
     'the repaired prompt must fit the bounded community-repair reservation'
