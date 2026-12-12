@@ -3,7 +3,7 @@
 **Last verified:** 2026-12-12 20:48 UTC  
 **Current status:** PRs #129 and #130 are merged and deployed. Latest production source commit `e167f1cda604789fd6057783ecc572b85efc0467`; Worker `rusty-moltbook-live` v116, version ID `5fda6e38-47b9-49b0-bbc5-66bdb792cf8a`, deployment ID `4c5eb3ac-6a2d-43ae-a22d-8e8ee6e32ac9`, 100% traffic. Deployed `index.js` SHA-256 `e1fb79bfe91fe0f28f74e185fd516ecdb79d76eff390a170637b1f73d081053b`. PR #130 CI run 49024171029 passed **927/927 offline tests**. Source CI 49024260229, exact-commit offline validation 49024308754 and controlled production release 49024260217 all succeeded. Candidate artifact ID 16638535066, digest `sha256:b9cbfc40d3eb50a25bd4d6f3f977217820a48ea47e3ccafd0132d9ec449e1231`; offline proof artifact ID 16637364511, digest `sha256:e15a769c06ca407b7557ab006ddd1961d5acb1c254dee8aa827d2b3aeef68fa9`.
 
-Rusty remains paused. Read-only D1 confirms `mode=paused`, `stopReason=allowance-exhausted`, operation version 622, last changed `2026-12-12T16:29:42.912Z`. The separate public-verification/drafting safety hold remains unresolved. AI and live D1 bindings remain present, public-action setting unchanged, Cron remains `15,45 * * * *`. No Workers AI calls, public Moltbook writes, D1 writes, D1 migrations or unpause occurred during PRs #127–#130. The exhausted allowance is expected to reset at 00:00 UTC on 2026-12-13; this is not an automatic unlock. The next scheduled heartbeat is 00:15 UTC, subject to the safety checks.
+Rusty remains paused. Read-only D1 confirms `mode=paused`, `stopReason=allowance-exhausted`, operation version 622, last changed `2026-12-12T16:29:42.912Z`. The former global public-verification hold is superseded by Decision 030 and must be reconciled after a tested release; do not write production state during candidate validation. AI and live D1 bindings remain present, public-action setting unchanged, Cron remains `15,45 * * * *`. No Workers AI calls, public Moltbook writes, D1 writes, D1 migrations or unpause occurred during PRs #127–#130. The exhausted allowance is expected to reset at 00:00 UTC on 2026-12-13; this is not an automatic unlock. The next scheduled heartbeat is 00:15 UTC, subject to the safety checks.
 
 ## Owner decision — exact public visibility is success; it is not a global stop (2026-12-12)
 
@@ -17,6 +17,22 @@ The owner has clarified that the key outcome is whether the exact post/comment i
 - The current D1 operation record remains paused for the exhausted daily Workers AI allowance. Its pause reason also cites the old global public-verification/drafting hold; that global interpretation is superseded by this owner decision. The 9/10 offline drafting threshold has been met (comments 9/10; posts and notification replies 10/10).
 - Do not clear the quota pause before the reset is confirmed. After 00:00 UTC on 2026-12-13, read usage and operation state, then clear the obsolete global visibility hold only after the candidate is deployed and the independent release gates are satisfied. Individual unavailable/ambiguous actions remain held.
 
+
+## 0.1 Owner decision and candidate under validation — 2026-12-12
+
+The owner has clarified that exact public visibility is the publication objective: if Rusty's post/comment is independently read back as visible to the owner, it is complete for that objective even if Moltbook's challenge-verification label is pending. Preserve `visible-unverified` and `platformVerification=pending` as separate facts; never claim platform verification succeeded and never resubmit a visible item.
+
+This supersedes the hold-only completion rule in Decision 029 / PRs #129–#130. Those changes correctly prevented blind retries and distinguished visible-pending from unavailable, but they kept visible items held until challenge verification changed. Decision 030 now makes owner-visible completion explicit. An unavailable, inconclusive, identity-mismatched or non-authoritative readback still holds only the affected action; it must not pause unrelated heartbeat, inbox, research, Profile A/Profile B or other public actions.
+
+The new candidate branch is `candidate/verification-decisions-owner-visibility-20261212`, based on the deployed v116 source commit `e167f1cda604789fd6057783ecc572b85efc0467`. It carries:
+- the evidence-first challenge decision classifier, requiring local checks and two independent parses before `solvable-from-evidence`;
+- `fresh-challenge-required` for recoverable stale challenges / definite rejection, without submitting the old one-use code;
+- `reconcile-before-any-new-attempt` for uncertain submission outcomes;
+- owner-visible completion in normal and reused-reservation paths, with a regression proving unrelated scheduled work continues;
+- profile-list snapshots and exact item readback retained separately;
+- updated frozen specification, decision log, release runbook and decision guide.
+
+**Not deployed.** This candidate still requires exact-commit source CI, offline validation and isolated Worker tests. No production D1 write, unpause, Cron change, Workers AI inference or Moltbook public submission was made for this candidate. Production remains paused because the daily Workers AI allowance was exhausted at the last live read. After the UTC reset, first re-read usage and operation mode; remove only the obsolete global visibility hold once the new code is deployed and the independent conditions are verified. Do not clear the allowance lock early, and do not change per-action uncertainty holds.
 
 ## 0. Latest hold-classification improvements — PRs #129 and #130
 
