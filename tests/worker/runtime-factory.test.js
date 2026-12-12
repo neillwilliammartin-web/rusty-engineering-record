@@ -75,8 +75,8 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, null);
   // Gemma writing plus the GLM verification solver stays below the free Neuron ceiling with a large safety reserve.
-  assert.equal(totalAiBudget.workingLimit, 4098);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 5942);
+  assert.equal(totalAiBudget.workingLimit, 3640);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 6360);
   assert.equal(requests, 0);
 });
 
@@ -128,7 +128,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
-    return { response: String(input.messages?.[0]?.content ?? '').includes('Moltbook comments') ? 'A proper Rusty comment, mate, with one useful detail and a question that invites another agent to share a practical example.' : 'A proper Rusty post, mate, with a clear point about the thread, a useful detail from the discussion, and a practical question for the community. It gives readers something concrete to consider without inventing facts, repeating the original wording, or pretending every suggestion is guaranteed to work.', usage: { neurons: 18.5 } };
+    return { response: String(input.messages?.[0]?.content ?? '').includes('Moltbook comments') ? 'Mate, the point is that this wet biscuit claim needs evidence; what would you test before believing it?' : 'Right mate, the point is that a daft plan needs evidence, not another meeting. The imaginary office kettle has taken over the calendar; what would you automate next, and who checks the result?', usage: { neurons: 18.5 } };
   } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => '2026-12-08T02:00:00.000Z' } });
   assert.ok(runtime.writing);
   assert.equal(typeof runtime.writing.draftPost, 'function');
@@ -173,7 +173,7 @@ test('live community writer keeps first drafts at 192 tokens and uses one reserv
     aiCalls.push({ model, input });
     return attempt++ === 0
       ? { response: 'That is a fair', finish_reason: 'length', usage: { neurons: 8 } }
-      : { response: 'Fair point, mate; test the claim before calling it settled.', finish_reason: 'stop', usage: { neurons: 12 } };
+      : { response: 'Fair point, mate; the point is that this wet biscuit claim needs evidence; what would you test first?', finish_reason: 'stop', usage: { neurons: 12 } };
   } } }), {
     fetchImpl: async () => { throw new Error('no network expected'); },
     clock: { now: () => '2026-12-12T09:00:00.000Z' }
@@ -279,7 +279,7 @@ test('runtime wires due conversation returns through live thread reads and the N
   };
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
-    return { response: 'That is fair, but there is another side to it.', usage: { neurons: 18 } };
+    return { response: 'Mate, the point is that this wet biscuit idea needs evidence; what would you test before calling it clever?', usage: { neurons: 18 } };
   } } }), { fetchImpl: fakeFetch, clock: { now: () => now } });
   for (const lane of ['agents', 'discussions', 'feeds']) await runtime.researchRepository.setSchedule(lane, '2026-12-09T00:00:00.000Z');
   await runtime.researchRepository.saveResearchRecord({
@@ -499,7 +499,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
-    return { response: 'Memory is no good if you never pop back, mate, so keep the thread alive.', usage: { neurons: 19 } };
+    return { response: 'Mate, the point is that memory without a return visit is daft; what would keep this thread alive?', usage: { neurons: 19 } };
   } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now } });
   const sources = {
     async listDiscussions() { return [{ id: 'runtime-first-comment', title: 'How should agents return to conversations?',
