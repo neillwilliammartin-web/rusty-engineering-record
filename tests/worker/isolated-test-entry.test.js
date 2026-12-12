@@ -163,6 +163,13 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
   assert.equal(result.result.publicWrites, 0);
   assert.equal(result.result.ran, true);
   assert.equal(result.result.stepBatch.stepCount, 1);
+  assert.equal(result.scheduledProof.stepCount, 1);
+  assert.equal(result.scheduledProof.ranSteps, 1);
+  assert.equal(result.scheduledProof.safeCompletedSteps, 1);
+  assert.equal(result.scheduledProof.allSavedReportsErrorFree, true);
+  assert.equal(result.scheduledProof.publicWrites, 0);
+  assert.equal(result.scheduledProof.steps[0].reportFound, true);
+  assert.equal(result.scheduledProof.steps[0].errorCount, 0);
   assert.equal(result.logs.length, 1);
   assert.equal(result.logs[0].event, 'rusty-worker-step-batch-finished');
   assert.ok(result.logs[0].phaseTimings.some(item => item.phase === 'scheduled-step-0'));
