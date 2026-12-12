@@ -1473,7 +1473,8 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Return flat JSON fields: operandA, operandB, operator, confidence, aE, bE, opE, qE. Primitive values only.',
       correction,
       lessons,
-      'Puzzle:', JSON.stringify(puzzle)    ].filter(Boolean).join('\n');
+      'Puzzle:', JSON.stringify(puzzle)
+    ].filter(Boolean).join('\n');
 
     const r = await ai.run(model, {
       messages: [{ role: 'user', content: prompt }],
