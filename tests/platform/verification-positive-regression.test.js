@@ -230,3 +230,38 @@ test('the captured live noisy centimetres-per-second challenge preserves matchin
   assert.equal(submissions.length, 1);
   assert.equal(submissions[0].answer, '30.00');
 });
+
+test('the captured live two-claw force total remains quarantined without direction or a supported operation cue', async () => {
+  const challengeText = 'A] lOb-S tEr] ClAw^ ExErTs/ thIrT y FivE {nEu-T[oNs] aNd- tHe| OthEr^ ClAw/ ExErTs- tWElVe }nEu- ToNs, wHaT] Is^ tHe/ ToTaL- FoR|cE?';
+  const parse = {
+    operandA: 35,
+    operandB: 12,
+    operator: '+',
+    confidence: 0.98,
+    aE: 'thIrT y FivE {nEu-T[oNs]',
+    bE: 'tWElVe }nEu- ToNs',
+    opE: 'exerts',
+    qE: 'wHaT] Is^ tHe/ ToTaL- FoR|cE?'
+  };
+  let solverCalls = 0;
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-captured-live-ambiguous-force',
+    clock: () => Date.parse('2026-12-12T16:17:00.000Z'),
+    solveChallenge: async () => { solverCalls += 1; return { ...parse }; },
+    fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_offline_captured_force_case',
+    challenge_text: challengeText,
+    expires_at: '2026-12-12T17:00:00.000Z'
+  } } });
+
+  assert.equal(solverCalls, 2);
+  assert.equal(result.status, 'quarantined');
+  assert.equal(submissions, 0);
+  assert.ok(result.verificationAttempts.some(item =>
+    item.localCheckFailures?.includes('operation-evidence-not-recognised') ||
+    item.localCheckFailures?.includes('force-direction-ambiguous')
+  ), JSON.stringify(result.verificationAttempts));
+});
