@@ -1481,7 +1481,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       hasLearning && hasEvidenceLesson ? null : hasLearning
         ? 'Quote exact operand, unit and question evidence.'
         : 'Quote full number phrases and any explicit units exactly; compounds stay whole (twenty-five=25); tolerate case/punctuation noise; hold unclear OCR.',
-      'Factor of N means multiply, not add; “total” alone proves no operation. After rejection, re-parse the complete current challenge from the beginning.',
+      'Factor of N means multiply, not add; total alone proves no operation. After rejection, re-parse the complete current challenge from the beginning.',
       hasLearning && (hasEvidenceLesson || hasForceLesson || hasOperationLesson) ? null : hasLearning
         ? 'Speed changes inherit only one clear speed unit.'
         : 'A speed change explicitly phrased as accelerates/slows by X may inherit one unambiguous speed unit; never inherit across quantities or dimensions.',
