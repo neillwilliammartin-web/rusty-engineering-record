@@ -1,7 +1,7 @@
 import { createAiWritingProof } from './ai-writing-proof.js';
 import { countMoltbookCommentWords, inspectMoltbookCommentDraft, inspectMoltbookNotificationReplyDraft, inspectMoltbookWritingQuality, containsMoltbookSecret } from './moltbook-comment-draft.js';
 import { moltbookWritingPlaybook } from './moltbook-performance-guidance.js';
-import { scoreMoltbookEditorialDraft } from './writing-quality-spec.js';
+import { buildWritingLessonInstruction, scoreMoltbookEditorialDraft } from './writing-quality-spec.js';
 
 export const DEFAULT_WRITING_MODEL = '@cf/openai/gpt-oss-120b';
 export const DEFAULT_VERIFICATION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
@@ -414,7 +414,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : Math.min(maxOutputTokens, repairedCommentOutputLimit);
       const repairInstruction = failureReason === 'ai-response-output-limited'
         ? 'Complete the selected response; preserve its original point.'
-        : 'Fix: ' + (reasons.join(', ') || failureReason) + '. Repair once: one complete 8–18-word sentence; no preamble or second sentence; finish with punctuation.';
+        : 'Fix: ' + (reasons.join(', ') || failureReason) + '. ' + buildWritingLessonInstruction(reasons) + ' Repair once: one complete 8–18-word sentence; no preamble or second sentence; finish with punctuation.';
       const repaired = await draft({ kind, purpose: repairPurpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
         writingBrief: { ...brief, instruction: repairInstruction },
         maxOutputTokens: Math.min(repairOutputTokens, boundedRepairTokens),
