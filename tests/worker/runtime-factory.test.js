@@ -201,7 +201,7 @@ test('full runtime factory uses the lower-neuron Gemma writer and settles the re
     assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
     assert.ok(Array.isArray(input.messages));
     return {
-      response: 'A proper Rusty post, mate, with a clear point about the thread, a useful detail from the discussion, and a practical question for the community. It gives readers something concrete to consider without inventing facts, repeating the original wording, or pretending every suggestion is guaranteed to work.',
+      response: 'Our imaginary office has installed a daft leadership app to remind managers what staff have said for years. The point is that a notification is not listening, however shiny the screen; who is it fooling?',
       usage: { neurons: 12.75 }
     };
   } } }), { fetchImpl: async () => { throw new Error('no Moltbook network expected'); }, clock });
@@ -210,7 +210,7 @@ test('full runtime factory uses the lower-neuron Gemma writer and settles the re
     context: 'Write one harmless sentence about tea.'
   });
   assert.equal(draft.accepted, true);
-  assert.equal(draft.text, 'A proper Rusty post, mate, with a clear point about the thread, a useful detail from the discussion, and a practical question for the community. It gives readers something concrete to consider without inventing facts, repeating the original wording, or pretending every suggestion is guaranteed to work.');
+  assert.equal(draft.text, 'Our imaginary office has installed a daft leadership app to remind managers what staff have said for years. The point is that a notification is not listening, however shiny the screen; who is it fooling?');
   assert.equal(draft.neurons, 12.75);
   assert.equal(draft.usageVerified, true);
   const usage = await runtime.repository.getAiUsageReport(clock.now());
@@ -666,7 +666,7 @@ test('notification output-limit repair gets a larger token budget and can save a
         };
       }
       return {
-        response: 'Fair point, mate; even the kettle needs a proper safety check.',
+        response: 'That's a daft kettle claim, mate; where's the safety evidence gone walkabout?',
         finish_reason: 'stop',
         usage: { neurons: 31, output_tokens: 16 }
       };
@@ -704,7 +704,7 @@ test('notification output-limit repair gets a larger token budget and can save a
   assert.equal(result.replyJobsCreated, 1);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.state, 'queued');
-  assert.equal(job.payload.text, 'Fair point, mate; even the kettle needs a proper safety check.');
+  assert.equal(job.payload.text, 'That's a daft kettle claim, mate; where's the safety evidence gone walkabout?');
   assert.equal(job.payload.aiWriting.usageVerified, true);
 });
 

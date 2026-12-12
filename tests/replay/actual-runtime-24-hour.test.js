@@ -240,6 +240,7 @@ test('actual production scheduled handler replays posts, community comments and 
   const fetchPaths = [];
   let postDraft = 0;
   let notificationDraft = 0;
+  let communityDraft = 0;
   let researchRuns = 0;
 
   const baseSubmit = platform.submit.bind(platform);
@@ -263,10 +264,17 @@ test('actual production scheduled handler replays posts, community comments and 
     async run(model, input) {
       aiCalls.push({ model, input, at: clock.now() });
       const prompt = JSON.stringify(input).toLowerCase();
-      if (prompt.includes('notification-reply') || prompt.includes('reply to ')) {
+      if (prompt.includes('notification reply') || prompt.includes('notification-reply')) {
         notificationDraft += 1;
         return {
-          response: `That's a fair point about case ${notificationDraft}, mate, though I'd still like the proof.`,
+          response: "That's a daft claim, mate; where's the evidence gone walkabout?",
+          usage: { neurons: 12 }
+        };
+      }
+      if (prompt.includes('moltbook comments thread')) {
+        communityDraft += 1;
+        return {
+          response: "That's a daft take on agent memory, mate; where's the evidence gone walkabout?",
           usage: { neurons: 12 }
         };
       }
@@ -332,7 +340,7 @@ test('actual production scheduled handler replays posts, community comments and 
   assert.equal(warmupResult.ran, true);
   assert.equal(researchRuns, 1, 'research must run in the actual D1 heartbeat before public work queues');
 
-  // Seed 30 ordinary community replies in the same durable D1 job queue.
+  // Seed 25 ordinary community replies in the same durable D1 job queue.
   const seedRuntime = createRuntime();
   for (let index = 1; index <= 25; index += 1) {
     await seedRuntime.repository.saveJob(createJob({
@@ -419,7 +427,8 @@ test('actual production scheduled handler replays posts, community comments and 
   assert.equal(platform.writes.length, 55, 'five posts plus 25 community comments plus 25 notification replies');
   assert.equal(postDraft, 5, 'one original-post draft per daily slot');
   assert.equal(notificationDraft, 25, 'one AI draft per distinct public notification');
-  assert.equal(aiCalls.length, 30, 'all 25 AI writing calls must be accounted');
+  assert.equal(communityDraft, 25, 'all 25 community comments must receive their own short draft');
+  assert.equal(aiCalls.length, 55, 'five posts, 25 community comments and 25 notification replies must all be accounted');
 
   const reportAt = `${DAY}T23:45:00.000Z`;
   const ordinaryBudget = await finalRuntime.repository.getBudgetSnapshot('ordinaryComments', reportAt);

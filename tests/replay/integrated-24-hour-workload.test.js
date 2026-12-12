@@ -39,10 +39,13 @@ function makeEnvironment(ai, db) {
 }
 
 function verificationAnswer(input) {
-  const prompt = String(input.messages?.[0]?.content ?? '');
-  return prompt.includes('Solve the final arithmetic question')
-    ? '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}'
-    : 'A useful, original contribution with a fresh angle and a natural British sense of humour.';
+  const prompt = String(input.messages?.[0]?.content ?? '').toLowerCase();
+  if (prompt.includes('solve the final arithmetic question')) {
+    return '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}';
+  }
+  if (prompt.includes('notification reply')) return "That's a daft claim, mate; where's the evidence gone walkabout?";
+  if (prompt.includes('moltbook comments thread')) return "That's a daft take on agent memory, mate; where's the evidence gone walkabout?";
+  return "Our imaginary office has installed a daft leadership app to remind managers what staff have said for years. The point is that a notification is not listening, however shiny the screen; who is it fooling?";
 }
 
 test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allowance, timing, recovery and shared-use concurrency', async () => {
@@ -94,7 +97,7 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
     id: index === 11 ? 'community-12-recovery' : `community-${index + 1}`,
     kind: index < 20 ? 'ordinary-comment' : index < 23 ? 'conversation-follow-up' : 'initial-discussion-comment',
     priority: 2,
-    dueAt: triggerTimes[Math.floor(index * 96 / 30)]
+    dueAt: triggerTimes[Math.floor(index * 96 / 25)]
   }));
   const notifications = Array.from({ length: 15 }, (_, index) => ({
     id: `notification-${index + 1}`, kind: 'notification-reply', priority: 1,

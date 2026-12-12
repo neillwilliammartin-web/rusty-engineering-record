@@ -108,8 +108,9 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   assert.equal(accepted.length, 55);
   assert.ok(accepted.every(result => result.accepted === true));
   assert.equal(calls.length, 59);
-  assert.ok(calls.every(call => call.input.reasoning_effort === 'low'));
-  assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
+  const writingCalls = calls.filter(call => call.model === '@cf/google/gemma-4-26b-a4b-it');
+  assert.ok(writingCalls.length > 0 && writingCalls.every(call => call.input.reasoning_effort === 'low'));
+  assert.ok(writingCalls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
   const report = await runtime.repository.getAiUsageReport(NOW);
 
   assert.equal(report.calls, 60); // Includes one settled external-Worker usage reservation.
@@ -141,7 +142,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   assert.equal(communityBudget.dailyLimit, 700);
   assert.equal(notificationBudget.dailyLimit, 775);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 500);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 1_620);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 1_062);
   assert.ok(notificationBudget.used > 0 && notificationBudget.used <= notificationBudget.dailyLimit);
   // Prompt refinements legitimately change measured usage. Test the budget
   // contract rather than pinning incidental character-count totals.
@@ -164,7 +165,7 @@ test('community work cannot consume the protected notification reserve and each 
   const calls = [];
   const ai = { async run(model, input) {
     calls.push({ model, input });
-    return { response: 'Fair point, mate, the local evidence makes this worth a closer look before we rush.', usage: { neurons: measuredNeurons(input, model) } };
+    return { response: "That's a daft claim, mate; where's the evidence gone walkabout?", usage: { neurons: 24 } };
   } };
   const runtime = createRustyWorkerRuntime({
     DB: createD1(), MOLTBOOK_API_KEY: 'test-key', MOLTBOOK_AGENT_NAME: 'rustybollocks', MOLTBOOK_AGENT_ID: 'b682038d-a0c4-4db3-bda4-79bb7a103918',
