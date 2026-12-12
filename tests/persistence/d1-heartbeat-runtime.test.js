@@ -178,9 +178,8 @@ test('runtime uses persistent jobs, public intents, usage reservations and heart
 test('D1 requeues uncertain standard public actions for delayed readback without resubmission', async () => {
   const clock = createFakeClock('2026-12-12T12:00:00.000Z');
   const platform = createFakePlatform();
-  const runtime = createD1HeartbeatRuntime({
-    db: createD1(), limits: limits(), clock, platform
-  });
+  const db = createD1();
+  const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform });
   const job = createJob({
     id: 'delayed-readback-comment',
     idempotencyKey: 'delayed-readback-comment-key',
@@ -203,9 +202,8 @@ test('D1 requeues uncertain standard public actions for delayed readback without
 
   clock.advanceBy(30 * 60_000);
   platform.readbacks.push(job.id);
-  const second = await createD1HeartbeatRuntime({
-    db: runtime.db ?? undefined, limits: limits(), clock, platform
-  }).run({ runId: 'delayed-readback-second', leaseMs: 60000 });
+  const second = await createD1HeartbeatRuntime({ db, limits: limits(), clock, platform })
+    .run({ runId: 'delayed-readback-second', leaseMs: 60000 });
 
   assert.equal(second.readbackOnlyRecovery, true);
   assert.equal(second.resolution.state, 'visible');
