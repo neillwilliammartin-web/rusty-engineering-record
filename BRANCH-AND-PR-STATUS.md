@@ -25,7 +25,7 @@ The former candidate branch `rusty-reliability-current-release-20261211` has bee
 
 | PR | Branch | Scope | Treatment |
 |---|---|---|---|
-| [#38](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/38) | `rusty-v98-recovery-review-20261211` | Read-only v98 recovery evidence. | Retain as source/build provenance. |
+
 | [#24](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/24) | `rusty-reliability-fixes-20261211` | Earlier broad reliability and inbox pagination candidate. | Divergent head still has source/test differences against v99; retain for code-level reconciliation before closing. |
 | [#25](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/25) | `rusty-heartbeat-starvation-fix-20261211` | Focused held-reply starvation fix candidate. | Divergent head still has source/test differences against v99; retain for code-level reconciliation before closing. |
 | [#28](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/28) | `rusty-reliability-integrated-20261211` | Earlier integrated reliability candidate. | Divergent head still has source/test differences against v99; retain for code-level reconciliation before closing. |
@@ -34,6 +34,7 @@ The former candidate branch `rusty-reliability-current-release-20261211` has bee
 ## Closed prototypes retained as history
 
 - [PR #2](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/2), `rusty-hq-control-room-20261210`: closed on 12 December 2026 without merging. It contains the old private HQ control-room prototype, which is not part of the live runtime, isolated candidate or GitHub Actions release path. Its PR and branch history remain available; do not merge or use it as the operating control room.
+- [PR #38](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/38), `rusty-v98-recovery-review-20261211`: closed on 12 December 2026 because its read-only checks describe v98, which is superseded by live v99. The branch and recovery artefacts are retained for historical recovery; do not merge it as a current release workflow.
 
 ## Current validation hold
 
@@ -54,7 +55,7 @@ The former candidate branch `rusty-reliability-current-release-20261211` has bee
 ## Remaining workspace cleanup
 
 - Do not close or delete #24, #25 or #28 yet. GitHub still reports divergent heads with non-empty source/test differences against the deployed release; reconcile those diffs against v99 before deciding whether they are genuinely superseded.
-- Keep #38 as v98 source/build recovery evidence.
+- PR #38 is closed; retain its branch as historical v98 source/build recovery evidence.
 - Retain #1 and #2 only while their separate scopes remain active.
 - Delete redundant feature/candidate branches only after comparing unique commits and recording rollback/provenance references.
 - Keep `main` and `rusty-production-release-20261211` as the active operating branches.
