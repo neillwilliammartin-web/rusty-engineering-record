@@ -227,6 +227,10 @@ test('the captured live noisy centimetres-per-second challenge preserves matchin
 
   assert.equal(solverCalls, 2);
   assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(result.verificationAttempts[0].unitDiagnostics.operandA, '*centimetre|/second');
+  assert.equal(result.verificationAttempts[0].unitDiagnostics.operandB, '*centimetre|/second');
+  assert.equal(result.verificationAttempts[1].unitDiagnostics.operandA, '*centimetre|/second');
+  assert.equal(result.verificationAttempts[1].unitDiagnostics.operandB, '*centimetre|/second');
   assert.equal(submissions.length, 1);
   assert.equal(submissions[0].answer, '30.00');
 });

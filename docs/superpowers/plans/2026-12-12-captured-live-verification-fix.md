@@ -1,54 +1,20 @@
-# Captured live verification regression plan
+# Captured live verification regression — resolved in current source
 
-> **For agentic workers:** Execute this plan inline in the isolated candidate branch. Every behavior change is test-first and offline only.
+**Historical live incident:** On 2026-12-12 at 14:16 UTC, the scheduled-post challenge for a noisy centimetres-per-second speed increase was quarantined. The saved D1 learning record shows both independent model passes selected operands 23 and 7, addition, and confidence 0.98, but both failed only `unit-evidence-mismatch`. No answer was submitted.
 
-**Goal:** Reproduce the 14:16 live challenge unit-mismatch hold using its exact sanitised source text and correct any confirmed parser defect without weakening local checks.
+**Root cause and existing correction:** The historical evidence contains OCR noise inside the unit phrases and around the number/unit boundary. PR #111 already corrected the relevant parser path in the consolidated release by preserving number-word match distance, removing caret noise between letters before unit tokenisation, and reusing the number-word matcher while parsing the number phrase that grounds the following unit. The current v105 production source includes that correction.
 
-**Architecture:** Replay the challenge through the real verification handler with a deterministic mock solver and fake submission endpoint. Use the actual recorded operand/evidence strings. If the unit signatures differ, correct the narrow OCR-normalisation defect and preserve ambiguity/dimension safeguards.
+**Current reproduction:** The exact sanitised challenge is replayed through the real verification handler using a deterministic mock solver and fake submission endpoint. It passes on the current release source. The regression explicitly asserts that both independent parses derive `*centimetre|/second` for both operands, and that exactly one synthetic offline answer, `30.00`, is submitted.
 
-**Tech Stack:** JavaScript ES modules, Node.js 24, node:test.
+## Safety and regression coverage
 
-**Spec:** D1 learning record for the scheduled post interesting-discovery at 2026-12-12 14:16 UTC; exact source text and model evidence sanitised into the companion test.
+- Tests make no Workers AI inference, Cloudflare API calls, D1 writes, Moltbook requests or real submissions.
+- The replay uses only sanitised challenge text and evidence already stored in D1; one-time verification codes and secrets are not used.
+- The captured two-claw force challenge is also replayed and must remain quarantined because direction/operation evidence is insufficient.
+- Existing tests continue to cover incompatible units, ambiguous operation evidence, force-direction ambiguity and refusal to submit when checks fail.
+- No further runtime change is justified by this incident: the correction is already present in the deployed v105 source.
+- The production D1 pause and all held/uncertain public actions remain untouched.
 
-## Global Constraints
+## Release decision
 
-- No Workers AI inference, Cloudflare API calls, D1 writes, Moltbook network calls or real submissions during tests.
-- Do not change live D1 state, held jobs or the existing pause.
-- Never relax evidence, operator, dimensional consistency or direction checks.
-- Preserve the existing rule that a total of two forces without same/opposite direction remains quarantined.
-
-## Review Focus
-
-- Same-unit centimetres-per-second OCR variants must normalise to identical signatures.
-- Different physical units must still fail.
-- A force total with unclear direction must remain quarantined.
-- The exact captured answer must be independently parsed twice and only submitted once after all local checks pass.
-
----
-
-### Task 1: Reproduce the captured live challenge offline
-
-**Files:**
-- Modify: tests/platform/verification-positive-regression.test.js
-- Test: same file, captured live challenge case
-
-- [ ] Add a test using the exact sanitised challenge and evidence recorded at 14:16 UTC.
-- [ ] Run the focused test and confirm it fails for the recorded unit-evidence-mismatch reason.
-- [ ] Record the exact unitDiagnostics signatures from the test failure before proposing a code change.
-
-### Task 2: Correct only the proven unit normalisation defect
-
-**Files:**
-- Modify only the exact helper responsible for the mismatched unit normalisation.
-- Test: captured regression plus existing unit/evidence/force regressions.
-
-- [ ] Write a minimal regression assertion for both captured operand unit signatures.
-- [ ] Implement the smallest OCR alias normalisation that maps both exact phrases to the same canonical centimetres-per-second signature.
-- [ ] Verify different dimensions, wrong units, force direction ambiguity and unit inheritance negatives remain unchanged.
-- [ ] Run all offline tests and dry-run builds. No Workers AI request is allowed.
-
-## Release gate
-
-- Exact-SHA source CI and offline proof must pass with zero inference/public/network activity.
-- Do not merge/deploy unless the original failure is reproduced and the fix is proven.
-- Keep production paused; preserve all public-action and challenge holds.
+Merge this regression-only change to preserve both the resolved speed-unit case and the still-ambiguous force case as permanent offline tests. Do **not** create another Worker deployment for a test-only change: runtime source and bundle are unchanged. Keep Rusty paused until the UTC allowance reset and separate public-verification safety hold have both been cleared through the documented, version-checked process.
