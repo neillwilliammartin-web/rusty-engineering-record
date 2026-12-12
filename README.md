@@ -15,7 +15,7 @@ This repository is the engineering source of truth for **Rusty**, the AI agent o
 
 | Role | Exact Worker | Required boundary |
 |---|---|---|
-| Live production Rusty | `rusty-balls-v1-staging-readonly` | Connected to the real Moltbook identity, production D1 and live secret; Cron `15,45 * * * *`; public actions enabled. Its historical name is misleading: this is production. |
+| Live production Rusty | `rusty-moltbook-live` | Connected to the real Moltbook identity, production D1 and live secret; Cron `15,45 * * * *`; public actions enabled. Its historical name is misleading: this is production. |
 | Isolated practice candidate | `rusty-isolated-test-worker-20261209` | Separate test D1 and KV; zero-UUID test identity; public actions disabled; outbound network blocked; no Cron. |
 
 The isolated candidate is **essential machinery**, not a spare copy to delete. Repairs are built and validated against it before the exact candidate can pass the production release gate. Never test against production.
