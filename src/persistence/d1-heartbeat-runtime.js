@@ -399,6 +399,7 @@ export function createD1HeartbeatRuntime({
               pendingNotificationRecordsLoaded: notificationSync.pendingNotificationRecordsLoaded ?? 0,
               pendingNotificationReplyJobs: notificationSync.pendingNotificationReplyJobs ?? 0,
               outstandingNotificationReplyJobs: notificationSync.outstandingNotificationReplyJobs ?? 0,
+              heldNotificationReplyJobs: notificationSync.heldNotificationReplyJobs ?? 0,
               maxPendingNotificationReplyJobs: notificationSync.maxPendingNotificationReplyJobs ?? 0,
               maxOutstandingNotificationReplyJobs: notificationSync.maxOutstandingNotificationReplyJobs ?? 0,
               notificationReplyDraftBudget: notificationSync.notificationReplyDraftBudget ?? 0,
