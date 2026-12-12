@@ -26,7 +26,7 @@ test('exhausting verification-check AI allowance does not stop notification writ
   );
   assert.equal(verificationReservation.ok, true);
   const settledVerification = await runtime.repository.settleUsage(verificationReservation.reservation.id, 1180, { usageSource: 'measured' });
-  assert.equal(settledVerification.actual, 1800);
+  assert.equal(settledVerification.actual, 1180);
 
   const notificationDraft = await runtime.writing.draftComment({
     kind: 'comment',
