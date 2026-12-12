@@ -73,7 +73,13 @@ jobs:
           grep -Fq "inputs.confirmation == 'DEPLOY-ISOLATED'" "$workflow"
           grep -Fq "Assert isolated test Worker has no recurring Cron configuration" "$workflow"
           grep -Fq "Create exact-commit isolated validation proof" "$workflow"
-          echo "Verified manual-only isolated validation, explicit confirmation, no Cron and exact-commit proof."
+          grep -Fq "rusty-reliability-current-release-20261211" "$workflow"
+          grep -Fq "rusty-production-release-20261211" "$workflow"
+          if grep -Eq 'rusty-source-integrated-20261210|rusty-heartbeat-starvation-fix-20261211|rusty-heartbeat-split-20261211|rusty-post-output-retry-20261211|rusty-split-release-overlay-20261211|rusty-heartbeat-reliability-fixes-20261211|rusty-wakeslot-minute-normalization-20261211|rusty-inbox-pagination-overlay-20261211' "$workflow"; then
+            echo "::error::Isolated validation must not offer obsolete source branches."
+            exit 1
+          fi
+          echo "Verified manual-only isolated validation, explicit confirmation, no Cron, exact-commit proof and only current candidate/release branches."
 
       - name: Run full offline test suite
         if: ${{ hashFiles('package-lock.json') != '' }}
