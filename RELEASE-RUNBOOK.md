@@ -27,7 +27,7 @@ The Worker name contains the historical words `staging-readonly`; it is neverthe
 
 1. **Inspect and change source.** Work on a named candidate branch. Keep the changes focused and add regression tests for each reported failure.
 2. **Run source CI.** `.github/workflows/rusty-source-ci.yml` runs the offline suite, production and isolated dry-runs, a repeat build, normalized asset/archive comparison, live-v98 bundle drift check and exact candidate artifact upload. Require the successful run to name the exact commit.
-3. **Review the exact candidate.** Review source, regression tests, build manifest, recovered-v98 attestation, known risks and the exact source-CI result. Obtain the two required actual GitHub APPROVED reviews before merging. An offline pass does not replace isolated proof.
+3. **Owner-authorise the release.** The repository owner has sole release authority. No second or third human approval is required. Keep source CI, exact artifact identity and isolated proof as technical gates; an offline pass does not replace isolated proof.
 
 4. **Promote to the release branch.** After review, squash-merge the candidate PR into `rusty-production-release-20261211`. The resulting release-branch SHA is a new source identity. Read it from GitHub; never infer it from the PR head. A push on that branch triggers source CI, which must build the exact release SHA and upload the exact candidate artifact.
 
@@ -66,22 +66,9 @@ The recovered source was verified from a clean `git archive` of that exact commi
 The production workflow supports two provenance modes:
 
 1. Exact original commit object present in GitHub history and an ancestor of the release SHA; or
-2. The exact-tree/build-match attestation above, pinned to its Git blob SHA, plus an independently approved release record.
+2. The exact-tree/build-match attestation above, pinned byte-for-byte to the recovered v98 baseline.
 
-For the recovery mode, `recovery-artifacts/v98/RECONSTRUCTION-RELEASE-APPROVAL.txt` must be stored on **main** and contain:
-
-- `DECISION=APPROVE`
-- `SOURCE_RECOVERY_MODE=EXACT_TREE_AND_BUILD_MATCH`
-- `RECOVERED_SOURCE_COMMIT_SHA=ee2262315d860d401932d92d9d2ab43258eaf85c`
-- `RECOVERED_SOURCE_TREE_SHA=dcd6ea2fff1936d95cde2e4c47836ca619d01ae7`
-- `RECOVERED_SOURCE_BUILD_INDEX_SHA256=3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1`
-- `RECOVERED_SOURCE_ATTESTATION_BLOB_SHA=<exact Git blob SHA of RECOVERED-SOURCE-TREE.json on main>`
-- `LIVE_V98_BUNDLE_SHA256=3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1`
-- `REVIEWED_CANDIDATE_COMMIT=<exact release-branch head SHA>`
-- `CANDIDATE_INDEX_SHA256`, `CANDIDATE_SOURCE_MAP_SHA256`, and `CANDIDATE_BUNDLE_SHA256`
-- `REVIEWER_1` and `REVIEWER_2`, two distinct GitHub logins with current APPROVED reviews on the PR associated with the exact release commit.
-
-The release workflow reads the approval record from main so adding it does not change the release-branch SHA it approves. It checks the two reviewer logins against actual GitHub PR review states. Never invent reviewers, hashes, or approval. The exact-tree fallback is not a general reconstruction bypass: only the pinned original source tree and the byte-identical live v98 build qualify.
+For either mode, the owner-only manual workflow must be dispatched by `neillwilliammartin-web` from `rusty-production-release-20261211`. The owner supplies the exact current 40-character release SHA and confirms `DEPLOY-<exact SHA>`. The workflow obtains the source-CI artifact for that exact SHA, verifies its checksum manifest and deterministic bundle, requires the real-AI isolated proof for that exact SHA, checks production configuration and performs a Cloudflare read-back after deployment. No separate reviewer identities or hand-maintained approval file are required. The exact-tree fallback is not a general reconstruction bypass: only the pinned original source tree and the byte-identical live v98 build qualify.
 
 ## 4. Reliability acceptance criteria
 
