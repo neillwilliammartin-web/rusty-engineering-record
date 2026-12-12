@@ -681,9 +681,9 @@ export default {
       ];
       const runBenchmark = async (prompts, draft) => {
         const results = [];
-        for (const [subject, context] of prompts) {
+        for (const [subject, context, sourceText = context] of prompts) {
           try {
-            const result = await draft({ subject, context });
+            const result = await draft({ subject, context, sourceText });
             results.push({
               sample: String(subject ?? '').slice(0, 48),
               accepted: result?.accepted === true && result?.usageVerified === true,
@@ -707,13 +707,13 @@ export default {
           passRate: results.length ? passed / results.length : 0,
           minimumRequired: Math.ceil(results.length * 0.9),
           meetsTarget: results.length === 10 && passed >= 9,
-          failures: results.filter(result => !result.accepted).map(result => ({ sample: result.sample, reason: result.reason, responseDiagnostics: result.responseDiagnostics, repairAttempts: result.repairAttempts, neurons: result.neurons }))
+          failures: results.filter(result => !result.accepted).map(result => ({ sample: result.sample, reason: result.reason, firstAttemptFailure: result.firstAttemptFailure, firstAttemptDiagnostics: result.firstAttemptDiagnostics, responseDiagnostics: result.responseDiagnostics, repairAttempts: result.repairAttempts, neurons: result.neurons }))
         };
       };
       const runSmokeTest = async (prompts, draft) => {
-        const [subject, context] = prompts[0];
+        const [subject, context, sourceText = context] = prompts[0];
         try {
-          const result = await draft({ subject, context });
+          const result = await draft({ subject, context, sourceText });
           const accepted = result?.accepted === true && result?.usageVerified === true;
           return {
             status: 'completed',
