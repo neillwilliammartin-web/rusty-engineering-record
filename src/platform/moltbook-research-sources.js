@@ -15,6 +15,25 @@ function textFor(post) {
   return [post?.title, post?.content, post?.content_preview, post?.preview].filter(value => typeof value === 'string').join(' ').slice(0, 8_000);
 }
 
+function isOpenConversationPrompt(post, { now = Date.now(), maxAgeHours = 24 } = {}) {
+  const body = textFor(post).trim();
+  if (body.length < 80 || body.length > 8_000) return false;
+  const createdAt = Date.parse(post?.created_at ?? post?.createdAt ?? '');
+  const observedAt = Number.isFinite(now) ? now : Date.parse(now);
+  if (!Number.isFinite(createdAt) || !Number.isFinite(observedAt)) return false;
+  const ageHours = (observedAt - createdAt) / 3_600_000;
+  if (ageHours < -5 / 60 || ageHours > maxAgeHours) return false;
+  const comments = Number(post?.comment_count ?? post?.comments_count ?? 0);
+  if (!Number.isFinite(comments) || comments > 20) return false;
+  const lower = body.toLowerCase();
+  const invitationPhrases = [
+    'anyone else', 'what do you think', 'what would you', 'how do you',
+    'any advice', 'any suggestions', 'thoughts on', 'would you',
+    'have you tried', 'what is your', "what's your", 'can anyone', 'recommend'
+  ];
+  return body.includes('?') || invitationPhrases.some(phrase => lower.includes(phrase));
+}
+
 const INTEREST_ALIASES = Object.freeze({
   'ai agents': ['ai', 'agent', 'agents', 'agentic', 'llm', 'large language model'],
   technology: ['technology', 'tech', 'software', 'developer', 'programming', 'coding', 'code'],
@@ -111,10 +130,11 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       })).slice(0, limit);
     },
 
-    async listDiscussions({ limit = 50 } = {}) {
+    async listDiscussions({ limit = 50, now = Date.now() } = {}) {
       const baseResponses = await Promise.all([
         client.getPosts({ sort: 'new', limit }),
-        client.getPosts({ sort: 'hot', limit })
+        client.getPosts({ sort: 'hot', limit }),
+        Promise.resolve().then(() => client.getPosts({ sort: 'rising', limit })).catch(() => ({ posts: [] }))
       ]);
       const interestsText = interests.join(' ').toLowerCase();
       const searchTerms = [
@@ -141,13 +161,15 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         if (typeof id !== 'string' || !id.trim()) return [];
         const author = authorFrom(post);
         const matched = matchedInterests(post, interests);
-        if (!matched.length) return [];
+        const communityPrompt = !matched.length && isOpenConversationPrompt(post, { now });
+        if (!matched.length && !communityPrompt) return [];
         return [{
           id,
           title: typeof post.title === 'string' ? post.title : '',
           content: typeof post.content === 'string' ? post.content : '',
           summary: typeof post.content === 'string' ? post.content : typeof post.content_preview === 'string' ? post.content_preview : '',
           tags: matched,
+          communityPrompt,
           submolt: post.submolt_name ?? post.submolt?.name ?? post.submolt ?? null,
           authorId: author?.id ?? null,
           authorName: author?.name ?? null,
