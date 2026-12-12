@@ -3,6 +3,21 @@ import assert from 'node:assert/strict';
 import isolatedWorker from '../../src/worker/isolated-test-entry.js';
 import { createD1 } from '../helpers/d1.js';
 
+test('public isolated health reports token status without exposing the secret', async () => {
+  const env = { RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token' };
+  const healthUrl = 'https://isolated.test/health';
+  const unauthenticated = await isolatedWorker.fetch(new Request(healthUrl), env);
+  const unauthenticatedBody = await unauthenticated.json();
+  assert.equal(unauthenticatedBody.diagnosticTokenConfigured, true);
+  assert.equal(unauthenticatedBody.suppliedTokenMatches, false);
+  const authenticated = await isolatedWorker.fetch(new Request(healthUrl, {
+    headers: { 'x-rusty-isolated-test-token': 'test-only-token' }
+  }), env);
+  const authenticatedBody = await authenticated.json();
+  assert.equal(authenticatedBody.suppliedTokenMatches, true);
+  assert.equal(JSON.stringify(authenticatedBody).includes('test-only-token'), false);
+});
+
 test('isolated network proof endpoint exercises profile, notification and research readers without reaching fetch', async () => {
   const env = {
     DB: createD1(),
