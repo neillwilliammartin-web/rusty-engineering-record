@@ -86,7 +86,7 @@ jobs:
 
           expected_events = {
               ".github/workflows/deploy-isolated.yml": {"workflow_dispatch", "workflow_run"},
-              ".github/workflows/deploy-live-release.yml": {"workflow_dispatch"},
+              ".github/workflows/deploy-live-release.yml": {"workflow_dispatch", "workflow_run"},
           }
           for filename, expected in expected_events.items():
               with Path(filename).open(encoding="utf-8") as stream:
@@ -120,6 +120,23 @@ jobs:
               raise SystemExit("Isolated runtime config must not bind AI or Cron.")
           if runtime_config.get("vars", {}).get("RUSTY_PUBLIC_ACTIONS_ENABLED") != "false" or runtime_config.get("vars", {}).get("RUSTY_ISOLATED_NO_NETWORK") != "true":
               raise SystemExit("Isolated runtime config safety switches are invalid.")
+          release = yaml.load(Path(".github/workflows/deploy-live-release.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+          release_automatic = release["on"]["workflow_run"]
+          if release_automatic.get("workflows") != ["Rusty isolated runtime deployment"]:
+              raise SystemExit("Production release must follow the isolated runtime deployment workflow.")
+          if release_automatic.get("types") != ["completed"] or release_automatic.get("branches") != ["rusty-production-release-20261211"]:
+              raise SystemExit("Production workflow_run must be limited to completed isolated runs on the release branch.")
+          release_job = release["jobs"]["validate-and-deploy"]
+          release_condition = release_job.get("if", "")
+          for required in [
+              "github.event.workflow_run.conclusion == 'success'",
+              "github.event.workflow_run.event == 'push'",
+              "github.event.workflow_run.head_branch == 'rusty-production-release-20261211'",
+          ]:
+              if required not in release_condition:
+                  raise SystemExit(f"Production automatic trigger is missing condition: {required}")
+          if "Rusty isolated runtime deployment" not in "\n".join(step.get("name", "") for step in release_job["steps"]):
+              raise SystemExit("Production release must explicitly require the isolated runtime gate.")
           with Path(".github/workflows/deploy-isolated.yml").open(encoding="utf-8") as stream:
               offline = yaml.load(stream, Loader=yaml.BaseLoader)
           expected_sources = [
