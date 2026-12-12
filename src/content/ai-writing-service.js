@@ -305,9 +305,12 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       ? Math.min(maxOutputTokens, Math.max(1, Math.floor(requestedOutputTokens)))
       : maxOutputTokens;
     const baseCommentOutputLimit = 192;
-    const repairedCommentOutputLimit = 512;
+    const repairedCommentOutputLimit = 320;
+    const repairedCommunityCommentOutputLimit = 512;
     const outputTokenLimit = kind === 'comment'
-      ? Math.min(repairAttempt > 0 ? repairedCommentOutputLimit : baseCommentOutputLimit, requestedLimit)
+      ? Math.min(repairAttempt > 0 && purpose === 'community-comment-repair'
+        ? repairedCommunityCommentOutputLimit
+        : repairAttempt > 0 ? repairedCommentOutputLimit : baseCommentOutputLimit, requestedLimit)
       : requestedLimit;
     const rawBrief = compactNotificationPrompt ? {
       version: 'moltbook-notification-reply-compact-v1',
@@ -368,7 +371,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : ''
     };
     const brief = compactWritingBrief(sanitizeWritingBriefValue(rawBrief), kind, { compactNotificationPrompt, compactDiscussionPrompt });
-   const retryCommentOnce = async (diagnostics, failureReason, repairOutputTokens = Math.min(maxOutputTokens, repairedCommentOutputLimit)) => {
+   const retryCommentOnce = async (diagnostics, failureReason, repairOutputTokens = Math.min(maxOutputTokens,
+      purpose === 'community-comment' ? repairedCommunityCommentOutputLimit : repairedCommentOutputLimit)) => {
       if (kind !== 'comment' || repairAttempt >= 1 || diagnostics?.reasons?.includes('possible-secret-or-credential')) return null;
       const reasons = Array.isArray(diagnostics?.reasons) ? diagnostics.reasons.slice(0, 8) : [];
       const communityRepair = purpose === 'community-comment';
@@ -376,8 +380,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // Community repairs have their own tightly capped daily lane. Other
       // comment types never borrow that allocation or enlarge their own cap.
       const boundedRepairTokens = communityRepair
-        ? Math.min(maxOutputTokens, repairedCommentOutputLimit)
-        : Math.min(requestedLimit, repairedCommentOutputLimit);
+        ? Math.min(maxOutputTokens, repairedCommunityCommentOutputLimit)
+        : Math.min(maxOutputTokens, repairedCommentOutputLimit);
       const repairInstruction = 'Fix: ' + (reasons.join(', ') || failureReason) + '. Repair once: one complete 8–18-word sentence; no preamble or second sentence; finish with punctuation.';
       const repaired = await draft({ kind, purpose: repairPurpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
         writingBrief: { ...brief, instruction: repairInstruction },
@@ -500,7 +504,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       if (!draftDiagnostics.valid) {
         const reason = purpose === 'notification-reply' ? 'notification-reply-incomplete-or-too-long'
           : draftDiagnostics.reasons.includes('too-many-words') ? 'comment-too-long' : 'comment-incomplete-or-unpunctuated';
-        const repairOutputTokens = Math.min(maxOutputTokens, repairedCommentOutputLimit);
+        const repairOutputTokens = Math.min(maxOutputTokens,
+          purpose === 'community-comment' ? repairedCommunityCommentOutputLimit : repairedCommentOutputLimit);
         const repaired = await retryCommentOnce(draftDiagnostics, reason, repairOutputTokens);
         if (repaired) return repaired;
         return { accepted: false, reason, neurons: settled, wordCount, draftDiagnostics,
