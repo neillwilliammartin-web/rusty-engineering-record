@@ -56,9 +56,13 @@ concurrency:
 jobs:
   test-and-dry-run:
     runs-on: ubuntu-latest
+    env:
+      CANDIDATE_SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
-      - name: Check out source
+      - name: Check out exact source commit
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -160,7 +164,7 @@ jobs:
       - name: Upload exact production candidate and build manifest
         uses: actions/upload-artifact@v4
         with:
-          name: rusty-production-candidate-${{ github.sha }}
+          name: rusty-production-candidate-${{ github.event.pull_request.head.sha || github.sha }}
           path: artifacts/rusty-production-candidate/
           if-no-files-found: error
           retention-days: 30
