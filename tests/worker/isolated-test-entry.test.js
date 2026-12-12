@@ -35,6 +35,7 @@ test('isolated version probe confirms the secret-bearing Worker receives POST wi
   assert.equal(await authorised.text(), '');
 });
 
+// Challenge-solving AI is observed in live operation; this harness deliberately has no replay fixture or endpoint.
 test('isolated D1 replay executes a fresh proof for its supplied run id', async () => {
   const env = {
     DB: createD1(),
