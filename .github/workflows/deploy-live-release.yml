@@ -333,28 +333,50 @@ jobs:
           fi
           echo "No D1 migration changes. Existing production migrations were independently verified as applied."
 
-      - name: Determine whether this commit changes production runtime
+      - name: Compare the exact candidate bundle with the live production Worker
         id: runtime_diff
         shell: bash
         env:
-          BASE_SHA: ${{ github.event.before || '' }}
-          CANDIDATE_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+          EXPECTED_WORKER_SHA256: ${{ steps.candidate_bundle.outputs.sha256 }}
+          RUSTY_WORKER_NAME: "rusty-balls-v1-staging-readonly"
         run: |
           set -euo pipefail
-          if [[ ! "$BASE_SHA" =~ ^[a-f0-9]{40}$ || "$BASE_SHA" =~ ^0{40}$ ]]; then
-            BASE_SHA="$(git rev-parse "$CANDIDATE_COMMIT^")"
-          else
-            git fetch --no-tags origin "$BASE_SHA"
-          fi
-          changed_files="$(git diff --name-only "$BASE_SHA" "$CANDIDATE_COMMIT" -- src/ migrations/ package.json package-lock.json wrangler.production-live.jsonc wrangler.jsonc)"
-          if [[ -n "$changed_files" ]]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-            echo "Production runtime changes detected:"
-            printf '%s\n' "$changed_files"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "No production runtime files changed; skipping a redundant Worker upload."
-          fi
+          node --input-type=module <<'NODE'
+          import { createHash } from 'node:crypto';
+          import { appendFileSync } from 'node:fs';
+          import {
+            extractIndexJsFromMultipart,
+            canonicalizeWorkerModuleBytes
+          } from './scripts/verify-cloudflare-worker-bundle.mjs';
+
+          const url = `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/workers/scripts/${encodeURIComponent(process.env.RUSTY_WORKER_NAME)}/content/v2`;
+          const response = await fetch(url, {
+            headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` }
+          });
+          if (!response.ok) {
+            throw new Error(`Live Worker content read failed with HTTP ${response.status}; refusing to guess whether deployment is needed.`);
+          }
+          const contentType = response.headers.get('content-type') || '';
+          const moduleBytes = extractIndexJsFromMultipart(
+            Buffer.from(await response.arrayBuffer()),
+            contentType
+          );
+          const canonicalBytes = canonicalizeWorkerModuleBytes(moduleBytes);
+          const liveSha256 = createHash('sha256').update(canonicalBytes).digest('hex');
+          const candidateSha256 = process.env.EXPECTED_WORKER_SHA256;
+          if (!/^[a-f0-9]{64}$/i.test(candidateSha256 || '')) {
+            throw new Error('Candidate artifact SHA-256 is missing or invalid.');
+          }
+          const changed = liveSha256.toLowerCase() !== candidateSha256.toLowerCase();
+          appendFileSync(process.env.GITHUB_OUTPUT, `changed=${changed}\\n`);
+          console.log(`Live Worker SHA-256: ${liveSha256}`);
+          console.log(`Candidate SHA-256:   ${candidateSha256}`);
+          console.log(changed
+            ? 'Candidate bundle differs from production; exact validated artifact will be deployed.'
+            : 'Candidate bundle already matches production; redundant upload safely skipped.');
+          NODE
 
       - name: Recheck current release head immediately before deployment
         shell: bash
