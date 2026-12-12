@@ -38,10 +38,13 @@ test('verifies the deployed Worker bundle against the approved SHA-256', async (
 
 test('canonicalises Cloudflare CRLF content readback without accepting source changes', async () => {
   const boundary = 'rusty-crlf-boundary';
-  const approved = 'export default { fetch() { return new Response("approved"); } };\\n';
-  const cloudflareReadback = approved.replace(/\\n/g, '\\r\\n');
+  const approved = 'export default { fetch() { return new Response("approved"); } };\n';
+  const cloudflareReadback = approved.replace(/\n/g, '\r\n');
   const body = Buffer.from(
-    `--${boundary}\\r\\nContent-Disposition: form-data; name="index.js"; filename="index.js"\\r\\nContent-Type: application/javascript+module\\r\\n\\r\\n${cloudflareReadback}\\r\\n--${boundary}--\\r\\n`,
+    '--' + boundary + '\r\n' +
+    'Content-Disposition: form-data; name="index.js"; filename="index.js"\r\n' +
+    'Content-Type: application/javascript+module\r\n\r\n' +
+    cloudflareReadback + '\r\n--' + boundary + '--\r\n',
     'utf8'
   );
   const expected = createHash('sha256').update(Buffer.from(approved)).digest('hex');
@@ -52,7 +55,7 @@ test('canonicalises Cloudflare CRLF content readback without accepting source ch
     expectedSha256: expected,
     fetchImpl: async () => new Response(body, {
       status: 200,
-      headers: { 'content-type': `multipart/mixed; boundary=${boundary}` }
+      headers: { 'content-type': 'multipart/mixed; boundary=' + boundary }
     })
   });
   assert.equal(actual, expected);
