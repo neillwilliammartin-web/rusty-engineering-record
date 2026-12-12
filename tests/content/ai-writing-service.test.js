@@ -591,7 +591,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'comment-incomplete-or-unpunctuated');
   assert.match(inputs[1].messages[0].content, /do not reconsider whether to skip or return \[SKIP\]/u);
-  assert.match(inputs[1].messages[0].content, /single repair/u);
+  assert.match(inputs[1].messages[0].content, /Repair once/u);
   assert.match(result.text, /proper go/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
