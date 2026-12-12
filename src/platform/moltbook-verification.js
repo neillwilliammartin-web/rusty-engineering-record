@@ -1073,6 +1073,9 @@ function summarizeSolverOutput(value, pass, challengeText) {
     operator: item && ['+', '-', '*', '/'].includes(item.operator) ? item.operator : null,
     confidence: Number.isFinite(item?.confidence) ? item.confidence : null,
     solverDiagnostics: item ? {
+      errorCode: safeText(item._error, 80),
+      errorName: safeText(item._errorName, 80),
+      errorMessage: sanitisedFeedbackText(item._errorMessage, 240),
       responseKeys: Object.keys(item).filter(key => !key.startsWith('_')).slice(0, 16),
       operandAType: typeof item.operandA,
       operandBType: typeof item.operandB,
@@ -1371,7 +1374,7 @@ export function createMoltbookVerificationHandler({
       solveChallenge(challenge.challengeText, { pass: 2, previousFailures })
     ]);
     const rawOutputs = settled.map(result => result.status === 'fulfilled'
-      ? result.value : { _error: 'solver-call-failed', _rawResponse: safeText(result.reason?.message, 300) });
+      ? result.value : { _error: 'solver-call-failed', _errorName: safeText(result.reason?.name, 80), _errorMessage: safeText(result.reason?.message, 300), _rawResponse: safeText(result.reason?.message, 300) });
     let solverFailed = settled.some(result => result.status === 'rejected');
     const outputs = rawOutputs.map(value => deriveGroundedEvidence(normalizeChallengeSolverOutput(value), challenge.challengeText));
 
