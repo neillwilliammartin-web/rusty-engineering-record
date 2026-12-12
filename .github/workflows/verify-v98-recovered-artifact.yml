@@ -206,3 +206,76 @@ jobs:
           path: recovery-artifacts/v98/source-rebuild/
           if-no-files-found: error
           retention-days: 30
+
+  reproduce-current-candidate-bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      EXPECTED_BYTES: "838362"
+      EXPECTED_SHA256: "3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1"
+    steps:
+      - name: Check out the exact reviewed reliability candidate
+        uses: actions/checkout@v4
+        with:
+          repository: neillwilliammartin-web/rusty-engineering-record
+          ref: a3287a0e9fb22ccee398f54464fd91dcd73f81b6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Rebuild candidate production Worker without deployment
+        run: npx wrangler deploy --config wrangler.production-live.jsonc --dry-run --outdir /tmp/rusty-v98-candidate-build
+
+      - name: Compare candidate module with the exact live v98 bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p recovery-artifacts/v98/candidate-rebuild
+          cp -a /tmp/rusty-v98-candidate-build/. recovery-artifacts/v98/candidate-rebuild/
+          SOURCE_BASELINE_SHA="$(git rev-parse HEAD)" python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          root = Path("recovery-artifacts/v98/candidate-rebuild")
+          candidates = list(root.rglob("index.js"))
+          if len(candidates) != 1:
+              raise SystemExit(f"Expected exactly one rebuilt index.js, found {len(candidates)}")
+          module = candidates[0]
+          data = module.read_bytes()
+          actual_bytes = len(data)
+          actual_sha = hashlib.sha256(data).hexdigest()
+          expected_bytes = int(os.environ["EXPECTED_BYTES"])
+          expected_sha = os.environ["EXPECTED_SHA256"]
+          matches = actual_bytes == expected_bytes and actual_sha == expected_sha
+          metadata = {
+              "sourceBaseline": os.environ["SOURCE_BASELINE_SHA"],
+              "module": str(module),
+              "bytes": actual_bytes,
+              "sha256": actual_sha,
+              "liveV98Bytes": expected_bytes,
+              "liveV98Sha256": expected_sha,
+              "exactMatch": matches,
+          }
+          (root / "comparison.json").write_text(json.dumps(metadata, indent=2) + "\\n")
+          print(json.dumps(metadata, indent=2))
+          if matches:
+              print("EXACT CANDIDATE REPRODUCTION: this reviewed source rebuilds the exact live v98 module.")
+          else:
+              print("CANDIDATE DIVERGENCE: archive this source map and bundle for module-by-module reconciliation; no deployment was attempted.")
+          PY
+
+      - name: Archive reviewed candidate bundle and source map
+        uses: actions/upload-artifact@v4
+        with:
+          name: rusty-v98-reviewed-candidate-source-rebuild
+          path: recovery-artifacts/v98/candidate-rebuild/
+          if-no-files-found: error
+          retention-days: 30
