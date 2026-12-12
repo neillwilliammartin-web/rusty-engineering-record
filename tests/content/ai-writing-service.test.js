@@ -626,7 +626,7 @@ test('community comment treats a clear source claim as a worthwhile opening with
   assert.equal(result.usageVerified, true);
   assert.equal(inputs.length, 1);
   assert.match(inputs[0].messages[0].content, /clear claim, opinion or question/u);
-  assert.match(inputs[0].messages[0].content, /skip only when no safe, relevant, non-repetitive contribution/u);
+  assert.match(inputs[0].messages[0].content, /If the discussion genuinely offers no safe, relevant, new point, return exactly \[SKIP\]/u);
   assert.match(inputs[0].messages[0].content, /Do not invent facts or personal experiences/u);
   assert.match(inputs[0].messages[0].content, /never more than 25/u);
   assert.match(inputs[0].messages[1].content, /Routine maintenance costs more than replacing equipment/u);
@@ -677,7 +677,11 @@ test('comment QA never performs more than one repair attempt', async () => {
     ai: { async run() { calls += 1; return { response: 'That sounds useful. I would try it.', usage: { neurons: 8 } }; } },
     repository: repo, clock
   });
-  const result = await writer.draft({ kind: 'comment', subject: 'A real discussion' });
+  const result = await writer.draft({
+    kind: 'comment', subject: 'A real discussion',
+    context: 'A specific claim about maintenance costs needs a direct response.',
+    sourceText: 'Routine maintenance is a waste of money.'
+  });
   assert.equal(calls, 2);
   assert.equal(result.accepted, false);
   assert.equal(result.repairAttempts, 1);
