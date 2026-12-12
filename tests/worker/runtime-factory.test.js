@@ -74,9 +74,9 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, null);
-  // Gemma keeps the planned workload below the free Neuron ceiling with a large safety reserve.
-  assert.equal(totalAiBudget.workingLimit, 4058);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 5942);
+  // The GLM verification solver keeps the planned workload below the free Neuron ceiling with a large safety reserve.
+  assert.equal(totalAiBudget.workingLimit, 3500);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 6500);
   assert.equal(requests, 0);
 });
 
