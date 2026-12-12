@@ -227,7 +227,7 @@ test('an accepted uncertain transport is never resent after an authoritative not
     transportOutcome: 'accepted',
     publicReadback: 'unavailable',
     resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' },
-    submissionEvidence: { accepted: true, remoteId: 'comment-visible-pending' }
+    submissionEvidence: { accepted: true }
   });
   ports.storage.getPublicOutcome = async actionId =>
     [...ports.storage.outcomes].reverse().find(outcome => outcome.actionId === actionId) ?? null;
@@ -279,7 +279,7 @@ test('reused uncertain action completes when exact public readback finds it visi
     transportOutcome: 'accepted',
     publicReadback: 'unavailable',
     resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' },
-    submissionEvidence: { accepted: true }
+    submissionEvidence: { accepted: true, remoteId: 'comment-visible-pending' }
   });
   ports.storage.getPublicOutcome = async actionId =>
     [...ports.storage.outcomes].reverse().find(outcome => outcome.actionId === actionId) ?? null;
