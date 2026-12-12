@@ -576,19 +576,20 @@ function unitSignature(value) {
   let previousUnit = false;
   for (let index = 0; index < tokens.length; index += 1) {
     let token = tokens[index];
+    const normalizedToken = normalizeEvidence(token);
     if (collapseRepeatedLetters(token.replace(/ee+/gu, 'e')) === 'per' || token === '/' || (token.length === 1 && token.charCodeAt(0) === 92)) {
       if (previousUnit) denominator = true;
       previousNumber = false;
       previousUnit = false;
       continue;
     }
-    if (/^\d/u.test(token) || NUMBER_WORD_VALUES.has(token) || Object.hasOwn(TENS_NUMBER_WORDS, token)) {
+    if (/^\d/u.test(token) || NUMBER_WORD_VALUES.has(normalizedToken) || Object.hasOwn(TENS_NUMBER_WORDS, normalizedToken)) {
       previousNumber = true;
       previousUnit = false;
       continue;
     }
     // Decimal number words ("three point five") remain one numeric operand.
-    if (token === 'point' && previousNumber) continue;
+    if (normalizedToken === 'point' && previousNumber) continue;
     let canonical = canonicalUnitWord(token);
     // "in" is an ordinary preposition as well as the inch abbreviation.
     // Accept it as a unit only when it directly follows a numeric value.
