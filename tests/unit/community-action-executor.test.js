@@ -318,6 +318,7 @@ test('reused uncertain action completes when exact public readback finds it visi
 });
 
 
+// This regression deliberately proves recovery reads the original public item and never resubmits it.
 test('unknown-before-recovery thread participation is reconciled by readback only using its saved intent', async () => {
   const h = createHarness({ now });
   const { ports, repository, calls } = communityPorts(h, {
