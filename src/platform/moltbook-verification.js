@@ -626,11 +626,35 @@ function physicalDimension(value) {
   return null;
 }
 
-function finiteOperand(value) {
+function finiteNumericValue(value, wrapperKeys, depth = 0) {
   if (Number.isFinite(value)) return value;
-  if (typeof value !== 'string' || !/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(value.trim())) return null;
-  const parsed = Number(value.trim());
-  return Number.isFinite(parsed) ? parsed : null;
+  if (typeof value === 'string' && /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(value.trim())) {
+    const parsed = Number(value.trim());
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  const item = obj(value);
+  if (!item || depth >= 3) return null;
+  const matches = wrapperKeys.filter(key =>
+    Object.hasOwn(item, key) && item[key] !== undefined && item[key] !== null
+  );
+  // A wrapper is accepted only when it has one unambiguous numeric value.
+  if (matches.length !== 1) return null;
+  return finiteNumericValue(item[matches[0]], wrapperKeys, depth + 1);
+}
+
+const OPERAND_NUMERIC_WRAPPER_KEYS = Object.freeze([
+  'value', 'number', 'numericValue', 'numeric_value', 'amount', 'result', 'scalar', 'magnitude'
+]);
+
+function finiteOperand(value) {
+  return finiteNumericValue(value, OPERAND_NUMERIC_WRAPPER_KEYS);
+}
+
+function finiteConfidence(value) {
+  const parsed = finiteNumericValue(value, [
+    'value', 'score', 'confidence', 'probability', 'certainty', 'numericValue', 'numeric_value'
+  ]);
+  return parsed !== null && parsed > 1 && parsed <= 100 ? parsed / 100 : parsed;
 }
 
 const OPERATION_CUES = Object.freeze({
@@ -769,7 +793,7 @@ function normalizeChallengeSolverOutput(value) {
   const confidence = Number.isFinite(confidenceValue) ? confidenceValue
     : confidenceText && Number.isFinite(confidenceNumber)
       ? (confidenceNumber > 1 && confidenceNumber <= 100 ? confidenceNumber / 100 : confidenceNumber)
-      : null;
+      : finiteConfidence(confidenceValue);
   const rawOperandA = item.operandA ?? item.a;
   const rawOperandB = item.operandB ?? item.b;
   const operandA = rawOperandA === undefined || rawOperandA === null
@@ -1075,9 +1099,12 @@ function summarizeSolverOutput(value, pass, challengeText) {
     solverDiagnostics: item ? {
       responseKeys: Object.keys(item).filter(key => !key.startsWith('_')).slice(0, 16),
       operandAType: typeof item.operandA,
+      operandAKeys: Object.keys(obj(item.operandA) ?? {}).slice(0, 8),
       operandBType: typeof item.operandB,
+      operandBKeys: Object.keys(obj(item.operandB) ?? {}).slice(0, 8),
       operatorType: typeof item.operator,
       confidenceType: typeof item.confidence,
+      confidenceKeys: Object.keys(obj(item.confidence) ?? {}).slice(0, 8),
       confidenceValid: Number.isFinite(item.confidence) && item.confidence >= 0.95 && item.confidence <= 1,
       operandsFinite: finiteOperand(item.operandA) !== null && finiteOperand(item.operandB) !== null,
       operatorValid: ['+', '-', '*', '/'].includes(item.operator)
@@ -1215,7 +1242,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
       'Missing or conflicting cues mean confidence below 0.95; never guess or mix dimensions.',
       'Adding or subtracting force vectors needs stated same/opposite direction; scaling one force magnitude by a dimensionless number does not. Scalar gains add; losses subtract.',
       'Treat only complete, clearly stated operation phrases or symbols as cues; ignore unrelated names, OCR fragments and partial-word coincidences. Conflicts mean hold.',
-      'operandA and operandB are JSON numbers, never quoted strings. Return JSON only with numeric confidence and non-empty verbatim aE,bE,opE,qE evidence.',
+      'operandA, operandB and confidence must be scalar JSON numbers, never strings or nested objects. Return JSON only with non-empty verbatim aE,bE,opE,qE evidence.',
       correction,
       lessons,
       'Puzzle:', JSON.stringify(puzzle)

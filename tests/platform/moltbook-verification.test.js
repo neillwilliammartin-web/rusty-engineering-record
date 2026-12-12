@@ -55,6 +55,51 @@ test('normalises compact solver aliases and accepts calibrated 0.95 confidence o
   assert.equal(saved.verifiedInterpretation.confidenceBasis, 'two-independent-parses-and-local-evidence-checks');
 });
 
+test('normalises typed numeric wrappers returned by Workers AI without weakening evidence checks', async () => {
+  const wrapped = {
+    ...s,
+    operandA: { value: 20, unit: 'metres per second' },
+    operandB: { number: '5', unit: 'metres per second' },
+    confidence: { score: 0.99 }
+  };
+  let calls = 0;
+  let submitted = null;
+  let saved = null;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    saveAttempt: async record => { saved = record; return true; },
+    solveChallenge: async () => { calls += 1; return wrapped; },
+    fetchImpl: async (_url, options) => {
+      submitted = JSON.parse(options.body);
+      return response({ success: true, content_type: 'post', content_id: 'p1' });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: c } });
+  assert.equal(out.status, 'verified');
+  assert.equal(calls, 2);
+  assert.deepEqual(submitted, { verification_code: c.verification_code, answer: '15.00' });
+  assert.equal(saved.verifiedInterpretation.confidence, 0.99);
+  assert.equal(saved.solverAttempts[0].solverDiagnostics.operandsFinite, true);
+  assert.equal(saved.solverAttempts[0].solverDiagnostics.confidenceValid, true);
+});
+
+test('rejects ambiguous numeric wrapper objects and never submits an answer', async () => {
+  const ambiguous = { ...s, operandA: { value: 20, number: 20 } };
+  let calls = 0;
+  let writes = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async () => { calls += 1; return ambiguous; },
+    fetchImpl: async () => { writes += 1; return response({ success: true }); }
+  });
+  const out = await handler({ success: true, data: { verification: c } });
+  assert.equal(out.status, 'quarantined');
+  assert.equal(writes, 0);
+  assert.equal(calls, 4);
+});
+
 test('quarantines disagreement, low confidence, expired or missing solver without HTTP',async()=>{
  const cases=[
   [s,{...s,operandA:21},c.expires_at,'challenge-solution-failed-local-checks'],
