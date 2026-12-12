@@ -2,7 +2,7 @@ name: Rusty source CI
 
 on:
   pull_request:
-    branches: [main, rusty-source-integrated-20261210, rusty-production-release-20261211]
+    branches: [main, rusty-production-release-20261211]
     paths:
       - "src/**"
       - "tests/**"
@@ -19,16 +19,7 @@ on:
       - "recovery-artifacts/v98/**"
   push:
     branches:
-      - rusty-cpu-preflight-20261210
-      - rusty-source-integrated-20261210
-      - rusty-reliability-port-20261211
-      - rusty-heartbeat-starvation-fix-20261211
-      - rusty-split-release-overlay-20261211
-      - rusty-heartbeat-split-20261211
-      - rusty-post-output-retry-20261211
-      - rusty-heartbeat-reliability-fixes-20261211
-      - rusty-wakeslot-minute-normalization-20261211
-      - rusty-inbox-pagination-overlay-20261211
+      - main
       - rusty-reliability-current-release-20261211
       - rusty-production-release-20261211
     paths:
@@ -82,7 +73,7 @@ jobs:
           import yaml
 
           expected_events = {
-              ".github/workflows/deploy-isolated.yml": {"workflow_dispatch"},
+              ".github/workflows/deploy-isolated.yml": {"workflow_dispatch", "workflow_run"},
               ".github/workflows/deploy-live-release.yml": {"workflow_dispatch"},
           }
           for filename, expected in expected_events.items():
@@ -102,6 +93,14 @@ jobs:
           actual_sources = isolated["on"]["workflow_dispatch"]["inputs"]["source_branch"]["options"]
           if actual_sources != expected_sources:
               raise SystemExit(f"Isolated workflow allows unexpected source branches: {actual_sources}")
+
+          automatic = isolated["on"]["workflow_run"]
+          if automatic.get("workflows") != ["Rusty source CI"]:
+              raise SystemExit(f"Unexpected isolated workflow_run source: {automatic.get('workflows')}")
+          if automatic.get("types") != ["completed"]:
+              raise SystemExit(f"Unexpected isolated workflow_run types: {automatic.get('types')}")
+          if automatic.get("branches") != ["rusty-production-release-20261211"]:
+              raise SystemExit(f"Unexpected isolated workflow_run branches: {automatic.get('branches')}")
           PY
 
       - name: Ensure manual release workflows match the default-branch dispatch definitions
