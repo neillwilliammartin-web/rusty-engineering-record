@@ -645,9 +645,18 @@ function finiteNumericValue(value, wrapperKeys, depth = 0) {
   const matches = wrapperKeys.filter(key =>
     Object.hasOwn(item, key) && item[key] !== undefined && item[key] !== null
   );
-  // A wrapper is accepted only when it has one unambiguous numeric value.
-  if (matches.length !== 1) return null;
-  return finiteNumericValue(item[matches[0]], wrapperKeys, depth + 1);
+  // Prefer explicit numeric wrapper fields. If the provider uses an unfamiliar
+  // wrapper name, accept it only when the entire object contains one numeric
+  // scalar leaf; multiple numeric leaves remain ambiguous and are rejected.
+  if (matches.length > 1) return null;
+  if (matches.length === 1) return finiteNumericValue(item[matches[0]], wrapperKeys, depth + 1);
+  const numericLeaves = [];
+  for (const child of Object.values(item)) {
+    const candidate = finiteNumericValue(child, wrapperKeys, depth + 1);
+    if (candidate !== null) numericLeaves.push(candidate);
+    if (numericLeaves.length > 1) return null;
+  }
+  return numericLeaves.length === 1 ? numericLeaves[0] : null;
 }
 
 const OPERAND_NUMERIC_WRAPPER_KEYS = Object.freeze([
@@ -1106,6 +1115,11 @@ function summarizeSolverOutput(value, pass, challengeText) {
     confidence: Number.isFinite(item?.confidence) ? item.confidence : null,
     solverDiagnostics: item ? {
       responseKeys: Object.keys(item).filter(key => !key.startsWith('_')).slice(0, 16),
+      rawSolverShape: item._responseDiagnostics?.operandAShape || item._responseDiagnostics?.operandBShape || item._responseDiagnostics?.confidenceShape ? {
+        operandA: item._responseDiagnostics.operandAShape ?? null,
+        operandB: item._responseDiagnostics.operandBShape ?? null,
+        confidence: item._responseDiagnostics.confidenceShape ?? null
+      } : null,
       operandAType: typeof item.operandA,
       operandAKeys: Object.keys(obj(item.operandA) ?? {}).slice(0, 8),
       operandBType: typeof item.operandB,
@@ -1287,6 +1301,16 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
     const parsed = parseJson(raw);
     const usage = obj(r?.usage) ?? {};
     const messageContent = r?.choices?.[0]?.message?.content;
+    const shape = value => {
+      const item = obj(value);
+      return item ? {
+        type: 'object',
+        keys: Object.keys(item).slice(0, 8),
+        memberTypes: Object.fromEntries(Object.entries(item).slice(0, 8).map(([key, child]) => [
+          key, Array.isArray(child) ? 'array' : child === null ? 'null' : typeof child
+        ]))
+      } : { type: Array.isArray(value) ? 'array' : value === null ? 'null' : typeof value };
+    };
     const responseDiagnostics = {
       responseShape: typeof r === 'string' ? ['string'] : Object.keys(obj(r) ?? {}).slice(0, 8),
       messageContentType: Array.isArray(messageContent) ? 'array' : typeof messageContent,
@@ -1299,7 +1323,10 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
       outputTokens: Number.isSafeInteger(usage.completion_tokens) && usage.completion_tokens >= 0
         ? usage.completion_tokens : Number.isSafeInteger(usage.output_tokens) && usage.output_tokens >= 0
           ? usage.output_tokens : null,
-      structuredKeys: parsed ? Object.keys(parsed).filter(key => !key.startsWith('_')).slice(0, 12) : []
+      structuredKeys: parsed ? Object.keys(parsed).filter(key => !key.startsWith('_')).slice(0, 12) : [],
+      operandAShape: parsed ? shape(parsed.operandA) : null,
+      operandBShape: parsed ? shape(parsed.operandB) : null,
+      confidenceShape: parsed ? shape(parsed.confidence) : null
     };
     return parsed ? { ...parsed, _rawResponse: safeText(raw, 1200), _responseDiagnostics: responseDiagnostics }
       : { _rawResponse: safeText(raw, 1200), _parseFailed: true, _responseDiagnostics: responseDiagnostics };
