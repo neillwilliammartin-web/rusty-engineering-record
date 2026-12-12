@@ -29,7 +29,7 @@ jobs:
   deploy-isolated-runtime:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/rusty-production-release-20261211' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Check out the exact source-CI commit
         uses: actions/checkout@v4
@@ -124,35 +124,67 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
 
-      - name: Verify deployed isolated bindings and absence of Cron or public hostname
+      - name: Create a temporary diagnostic token and enable the isolated-only test hostname
+        id: test_access
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
         run: |
           set -euo pipefail
+          token="$(openssl rand -hex 32)"
+          echo "::add-mask::$token"
+          echo "RUSTY_ISOLATED_TEST_TOKEN=$token" >> "$GITHUB_ENV"
           root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-isolated-test-worker-20261209"
           auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
-          curl -fsS -H "$auth" "$root/settings" > "$RUNNER_TEMP/isolated-settings.json"
-          curl -fsS -H "$auth" "$root/schedules" > "$RUNNER_TEMP/isolated-schedules.json"
-          curl -fsS -H "$auth" "$root/subdomain" > "$RUNNER_TEMP/isolated-subdomain.json"
-          node --input-type=module <<'NODE'
-          import fs from 'node:fs';
-          const root = process.env.RUNNER_TEMP;
-          const settings = JSON.parse(fs.readFileSync(root + '/isolated-settings.json', 'utf8')).result;
-          const schedules = JSON.parse(fs.readFileSync(root + '/isolated-schedules.json', 'utf8')).result;
-          const subdomain = JSON.parse(fs.readFileSync(root + '/isolated-subdomain.json', 'utf8')).result;
-          const b = settings.bindings ?? [];
-          const d1 = b.filter(x => x.type === 'd1');
-          const kv = b.filter(x => x.type === 'kv_namespace');
-          const vars = Object.fromEntries(b.filter(x => x.type === 'plain_text').map(x => [x.name, x.text]));
-          const failures = [];
-          if (d1.length !== 1 || d1[0].id !== 'beef045c-1d5a-416d-b76b-0468a1065167') failures.push('deployed D1 mismatch');
-          if (kv.length !== 1 || kv[0].namespace_id !== 'f5d978ef948d4d09a92e8ef26c6a4c34') failures.push('deployed KV mismatch');
-          if (b.some(x => x.type === 'ai')) failures.push('unexpected AI binding');
-          if (vars.RUSTY_PUBLIC_ACTIONS_ENABLED !== 'false' || vars.RUSTY_ISOLATED_NO_NETWORK !== 'true') failures.push('safety variables mismatch');
-          if ((schedules.schedules ?? []).length) failures.push('Cron schedule unexpectedly present');
-          if (subdomain.enabled !== false || subdomain.previews_enabled !== false) failures.push('public hostname unexpectedly enabled');
-          if (failures.length) throw new Error(failures.join('; '));
-          console.log('Cloudflare confirms isolated D1/KV, no AI, no Cron, public actions off, outbound network guard on, and no public hostname.');
-          NODE
+          jq -n --arg text "$token" '{name:"RUSTY_ISOLATED_TEST_TOKEN",type:"secret_text",text:$text}' > "$RUNNER_TEMP/isolated-secret.json"
+          curl -fsS -X PUT -H "$auth" -H "Content-Type: application/json" --data-binary @"$RUNNER_TEMP/isolated-secret.json" "$root/secrets" > "$RUNNER_TEMP/secret-result.json"
+          jq -e '.success == true' "$RUNNER_TEMP/secret-result.json" >/dev/null
+          curl -fsS -X POST -H "$auth" -H "Content-Type: application/json" --data '{"enabled":true,"previews_enabled":false}' "$root/subdomain" > "$RUNNER_TEMP/subdomain-enable.json"
+          jq -e '.success == true and .result.enabled == true and .result.previews_enabled == false' "$RUNNER_TEMP/subdomain-enable.json" >/dev/null
+
+      - name: Run isolated D1, network-guard and scheduled-handler runtime proofs
+        shell: bash
+        env:
+          RUSTY_ISOLATED_TEST_TOKEN: ${{ env.RUSTY_ISOLATED_TEST_TOKEN }}
+        run: |
+          set -euo pipefail
+          base="https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev"
+          header="x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN"
+          curl -fsS "$base/health" > "$RUNNER_TEMP/isolated-health.json"
+          jq -e '.ok == true and .mode == "isolated-candidate-runtime" and .diagnosticTokenConfigured == true' "$RUNNER_TEMP/isolated-health.json" >/dev/null
+          status="$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H "$header" "$base/version-probe")"
+          [[ "$status" == "204" ]]
+
+          curl -fsS -H "$header" "$base/d1-replay" > "$RUNNER_TEMP/isolated-d1.json"
+          jq -e '.ok == true and .publicWritesEnabled == false and .externalFetchAttempts == 0 and ([.checks[]] | all)' "$RUNNER_TEMP/isolated-d1.json" >/dev/null
+
+          curl -fsS -H "$header" "$base/network-self-test" > "$RUNNER_TEMP/isolated-network.json"
+          jq -e '.ok == true and .publicWritesEnabled == false and .communityActionsDisabled == true and .networkGuardEnabled == true and .injectedFetchCalls == 0 and .blockedOutboundAttempts > 0' "$RUNNER_TEMP/isolated-network.json" >/dev/null
+
+          curl -fsS -X POST -H "$header" "$base/run-scheduled-now" > "$RUNNER_TEMP/isolated-scheduled.json"
+          jq -e '.ok == true and .scheduledHandlerExecuted == true and .scheduledAiStubbed == true and .publicWritesEnabled == false and .outboundNetwork == "blocked" and .scheduledProof.ranSteps >= 1 and .scheduledProof.safeCompletedSteps >= 1 and .scheduledProof.allSavedReportsErrorFree == true and .scheduledProof.publicWrites == 0' "$RUNNER_TEMP/isolated-scheduled.json" >/dev/null
+
+          echo "Isolated Cloudflare runtime proofs passed: D1 persistence/lease, blocked network, scheduled handler, no AI spend, and zero public writes."
+
+      - name: Disable the temporary test hostname and remove the diagnostic token
+        if: always()
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+          RUSTY_ISOLATED_TEST_TOKEN: ${{ env.RUSTY_ISOLATED_TEST_TOKEN }}
+        run: |
+          set +e
+          root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-isolated-test-worker-20261209"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          cleanup_failed=0
+          if [[ -n "$RUSTY_ISOLATED_TEST_TOKEN" ]]; then
+            curl -fsS -X POST -H "$auth" -H "Content-Type: application/json" --data '{"enabled":false,"previews_enabled":false}' "$root/subdomain" > "$RUNNER_TEMP/subdomain-disable.json" || cleanup_failed=1
+            curl -fsS -X DELETE -H "$auth" "$root/secrets/RUSTY_ISOLATED_TEST_TOKEN" > "$RUNNER_TEMP/secret-delete.json" || cleanup_failed=1
+          fi
+          if [[ "$cleanup_failed" -ne 0 ]]; then
+            echo "::error::Could not fully remove the temporary diagnostic exposure. Manual cleanup is required."
+            exit 1
+          fi
+          echo "Temporary workers.dev exposure disabled and diagnostic token removed."
