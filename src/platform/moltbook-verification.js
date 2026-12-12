@@ -1062,7 +1062,55 @@ function operatorSymbolBetweenEvidence(challengeText, operandAEvidence, operandB
   return false;
 }
 
-function summarizeSolverOutput(value, pass, challengeText) {
+function safeSolverValueShape(value) {
+  if (value === null) return { type: 'null' };
+  if (typeof value !== 'object') return { type: typeof value };
+  let tag = 'unavailable';
+  let constructorName = null;
+  let ownPropertyNames = [];
+  let ownPropertyTypes = {};
+  let symbolNames = [];
+  let boxedNumberRecognized = false;
+  try { tag = Object.prototype.toString.call(value); } catch {}
+  try {
+    ownPropertyNames = Object.getOwnPropertyNames(value).slice(0, 8);
+    ownPropertyTypes = Object.fromEntries(ownPropertyNames.map(key => {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      const type = !descriptor ? 'unavailable'
+        : !Object.hasOwn(descriptor, 'value') ? 'accessor'
+          : descriptor.value === null ? 'null'
+            : Array.isArray(descriptor.value) ? 'array' : typeof descriptor.value;
+      return [key, type];
+    }));
+  } catch {}
+  try {
+    symbolNames = Object.getOwnPropertySymbols(value).slice(0, 8)
+      .map(symbol => safeText(symbol.description ?? 'symbol', 48));
+  } catch {}
+  try {
+    const prototype = Object.getPrototypeOf(value);
+    const descriptor = prototype && Object.getOwnPropertyDescriptor(prototype, 'constructor');
+    if (typeof descriptor?.value === 'function') constructorName = safeText(descriptor.value.name, 64);
+  } catch {}
+  try {
+    const boxed = Number.prototype.valueOf.call(value);
+    boxedNumberRecognized = Number.isFinite(boxed);
+  } catch {}
+  return { type: 'object', tag, constructorName, ownPropertyNames, ownPropertyTypes, symbolNames, boxedNumberRecognized };
+}
+
+function safeSolverResponseShape(value) {
+  const item = obj(value);
+  if (!item) return safeSolverValueShape(value);
+  return {
+    topLevelKeys: Object.keys(item).filter(key => !key.startsWith('_')).slice(0, 16),
+    operandA: safeSolverValueShape(item.operandA),
+    operandB: safeSolverValueShape(item.operandB),
+    confidence: safeSolverValueShape(item.confidence)
+  };
+}
+
+function summarizeSolverOutput(value, pass, challengeText, rawShape = null) {
   const item = obj(value);
   const localCheckFailures = [];
   const localCheck = checkedSolution(value, challengeText, localCheckFailures);
@@ -1074,6 +1122,7 @@ function summarizeSolverOutput(value, pass, challengeText) {
     confidence: Number.isFinite(item?.confidence) ? item.confidence : null,
     solverDiagnostics: item ? {
       responseKeys: Object.keys(item).filter(key => !key.startsWith('_')).slice(0, 16),
+      rawSolverShape: rawShape,
       operandAType: typeof item.operandA,
       operandBType: typeof item.operandB,
       operatorType: typeof item.operator,
@@ -1374,6 +1423,7 @@ export function createMoltbookVerificationHandler({
     ]);
     const rawOutputs = settled.map(result => result.status === 'fulfilled'
       ? result.value : { _error: 'solver-call-failed', _rawResponse: safeText(result.reason?.message, 300) });
+    const rawShapes = rawOutputs.map(safeSolverResponseShape);
     let solverFailed = settled.some(result => result.status === 'rejected');
     const outputs = rawOutputs.map(value => deriveGroundedEvidence(normalizeChallengeSolverOutput(value), challenge.challengeText));
 
@@ -1381,8 +1431,8 @@ export function createMoltbookVerificationHandler({
     let second = checkedSolution(outputs[1], challenge.challengeText);
     let firstPass = 1;
     let secondPass = 2;
-    attempts.push(summarizeSolverOutput(outputs[0], 1, challenge.challengeText));
-    attempts.push(summarizeSolverOutput(outputs[1], 2, challenge.challengeText));
+    attempts.push(summarizeSolverOutput(outputs[0], 1, challenge.challengeText, rawShapes[0]));
+    attempts.push(summarizeSolverOutput(outputs[1], 2, challenge.challengeText, rawShapes[1]));
 
     // Rusty gets one bounded correction opportunity for each independent parse
     // that fails local checks. The failed checks are fed back as learning
@@ -1424,7 +1474,7 @@ export function createMoltbookVerificationHandler({
         };
       }
       const repaired = deriveGroundedEvidence(normalizeChallengeSolverOutput(repairOutput), challenge.challengeText);
-      attempts.push(summarizeSolverOutput(repaired, repairPass, challenge.challengeText));
+      attempts.push(summarizeSolverOutput(repaired, repairPass, challenge.challengeText, safeSolverResponseShape(repairOutput)));
       if (index === 0) {
         first = checkedSolution(repaired, challenge.challengeText);
         if (first) firstPass = repairPass;
