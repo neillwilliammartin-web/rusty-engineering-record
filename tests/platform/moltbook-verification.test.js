@@ -716,7 +716,7 @@ test('recovers clear obfuscated Moltbook force and speed challenge patterns from
       clock: () => Date.parse('2026-12-08T01:59:00Z'),
       solveChallenge: async (_text, { pass }) => {
         const corrected = item.name === 'explicit multiply-by scalar overrides a model sum guess and duplicated operand evidence'
-          ? { ...item.solution, operandB: 3, operator: '*', opE: 'multiplies by' }
+          ? { ...item.solution, operandB: 3, bE: 'tHrEe', operator: '*', opE: 'multiplies by' }
           : { ...item.solution };
         return pass <= 2 ? { ...item.solution } : corrected;
       },
