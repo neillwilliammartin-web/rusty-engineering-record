@@ -535,16 +535,27 @@ function singleGroundedSpeedUnitSignature(value) {
     [/miles?perhours?/u, '*mile|/hour']
   ];
   const matches = candidates.filter(([pattern]) => pattern.test(source)).map(([, signature]) => signature);
-  const unique = [...new Set(matches)];
-  if (unique.length === 1) return unique[0];
-
-  // The OCR-aware unit parser is the source of truth when repeated-letter
-  // noise defeats the specialised phrase patterns. Accept only one complete
-  // speed-unit signature; mixed or ambiguous unit systems still fail closed.
-  const signature = unitSignature(String(value ?? ''));
-  return /^\*(?:metre|kilometre|centimetre|mile)\|\/(?:second|minute|hour)$/u.test(signature)
-    ? signature
-    : '';
+  const tokens = String(value ?? '').toLocaleLowerCase('en-US')
+    .match(/\d+(?:\.\d+)?|[a-z]+|\/|\\\\/gu) ?? [];
+  const groundedPairs = [];
+  for (let index = 0; index < tokens.length; index += 1) {
+    const lengthUnit = canonicalUnitWord(tokens[index]);
+    if (!['metre', 'kilometre', 'centimetre', 'mile'].includes(lengthUnit)) continue;
+    const hasNumberImmediatelyBefore = Array.from({ length: Math.min(4, index) }, (_, offset) => offset + 1)
+      .some(size => parseLeadingNumberEvidence(tokens.slice(index - size, index).join(' ')) !== null);
+    if (!hasNumberImmediatelyBefore) continue;
+    let next = index + 1;
+    if (tokens[next] === '/' || tokens[next] === '\\\\' ||
+        tokens[next].replace(/([a-z])\\1+/gu, '$1') === 'per') next += 1;
+    const timeUnit = canonicalUnitWord(tokens[next] ?? '');
+    if (['second', 'minute', 'hour'].includes(timeUnit)) {
+      groundedPairs.push('*' + lengthUnit + '|/' + timeUnit);
+    }
+  }
+  // A single OCR-grounded number/unit/time sequence is accepted. Conflicting
+  // unit systems remain ambiguous even if one specialised spelling matched.
+  const unique = [...new Set([...matches, ...groundedPairs])];
+  return unique.length === 1 ? unique[0] : '';
 }
 
 function unitSignatureAfterEvidence(challengeText, evidence) {
