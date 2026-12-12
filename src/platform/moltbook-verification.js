@@ -1222,13 +1222,17 @@ export function classifyVerificationDecision({
   const uncertainSubmission = ['accepted', 'timeout', 'unknown', 'uncertain', 'response-unreadable']
     .includes(state);
   const previouslySubmitted = !['', 'not-submitted', 'not-sent'].includes(state);
+  // checkedSolution() already validates operation evidence. A valid symbol-only
+  // cue (for example "+") normalises to an empty word string, so do not reject
+  // that safe case here; operands and the requested result must remain grounded.
   const hasRecoverableEvidence = Boolean(solution &&
     Number.isFinite(solution.a) && Number.isFinite(solution.b) &&
     ['+', '-', '*', '/'].includes(solution.op) &&
     typeof solution.answer === 'string' &&
     solution.evidence && typeof solution.evidence === 'object' &&
-    ['operandA', 'operandB', 'operation', 'question'].every(key =>
-      typeof solution.evidence[key] === 'string' && solution.evidence[key].trim().length > 0));
+    ['operandA', 'operandB', 'question'].every(key =>
+      typeof solution.evidence[key] === 'string' && solution.evidence[key].trim().length > 0) &&
+    typeof solution.evidence.operation === 'string');
 
   if (uncertainSubmission) {
     return {
