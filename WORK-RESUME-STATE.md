@@ -25,6 +25,9 @@
 - The live release run `49002964941` is still from the previous commit and must fail closed; it cannot authorize this candidate. The previous isolated run `49003018990` used the old synthetic challenge and was blocked by provider quota; it is not accepted as real-challenge proof.
 - No new isolated run has been started for this authentic-challenge candidate. Its PR and offline CI must pass first. Do not merge to the release branch while Workers AI quota is exhausted.
 
+- Latest source-CI run `49004561918` confirmed the first captured velocity challenge (23 + 7 = 30 cm/s) passes both independent parses and the isolated fake verifier. The second (23 + 5 = 28 cm/s) exposed `unit-evidence-mismatch` because OCR punctuation inside “centimeters” and split number words were not handled by unit-signature tokenisation.
+- The candidate parser fix removes OCR carets inside unit words and reuses the strict number-phrase matcher when grounding unit evidence (e.g. “fI vE”). It does not relax dimension checks or operation evidence. Re-run the full suite before accepting it.
+
 ## Non-negotiable rules
 
 1. Before every work session, reread this file and fetch current branch, PR, workflow, and Cloudflare state.
