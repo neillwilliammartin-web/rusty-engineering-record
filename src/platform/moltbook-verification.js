@@ -1453,7 +1453,7 @@ function findStructuredSolverPayload(value, depth = 0) {
 export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_SOLVER_MODEL } = {}) {
   if (!ai || typeof ai.run !== 'function') return null;
   return async (challengeText, { pass = 1, previousFailures = [], repairAttempt = 0 } = {}) => {
-    const independent = pass === 1 ? 'Read independently.' : 'Solve independently; do not copy the first answer.';
+    const independent = pass === 1 ? 'Solve the final arithmetic question.' : 'Solve the final arithmetic question independently; do not copy the first answer.';
     const correction = repairAttempt === 1
       ? 'One controlled correction pass: fix the local-check failure from source evidence; return a complete fresh JSON solution.'
       : null;
