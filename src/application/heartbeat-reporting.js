@@ -304,7 +304,7 @@ export function formatHeartbeatReport(report) {
       `Status: LOCKED until 00:00 UTC on ${resetAt.slice(0, 10)}.`,
       `Reason: ${resource} is exhausted.`,
       'Next scheduled heartbeat: 00:15 UTC, only if any separate safety hold has cleared.'
-    ].join('\\n');
+    ].join('\n');
   }
   const lines = [
     "RUSTY'S HEARTBEAT REPORT",
