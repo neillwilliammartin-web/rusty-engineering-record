@@ -288,6 +288,12 @@ export default {
         return new Response('Not found', { status: 404 });
       }
     }
+    // Token-authenticated, side-effect-free readiness probe. Older Worker
+    // versions return 404 and cannot accidentally execute a heartbeat.
+    if (url.pathname === '/version-probe') {
+      if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+      return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
+    }
     if (url.pathname === '/run-scheduled-now') {
       if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
       if (Date.now() - lastScheduledDiagnosticAt < 60_000) {
