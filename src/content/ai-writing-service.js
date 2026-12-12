@@ -214,9 +214,11 @@ function fitCompactWritingBrief(value, maxChars) {
   if (JSON.stringify(compact).length > maxChars) delete compact.cockneyVocabulary;
   if (JSON.stringify(compact).length > maxChars) delete compact.inspiration;
   if (JSON.stringify(compact).length > maxChars) delete compact.writingFeedbackRules;
+  if (JSON.stringify(compact).length > maxChars) delete compact.ideaPromptPool;
   if (JSON.stringify(compact).length > maxChars) compact.research = compact.research.map(item => ({ title: briefText(item.title, 64), summary: briefText(item.summary, 24) }));
-  if (JSON.stringify(compact).length > maxChars) compact.instruction = briefText(compact.instruction, 32);
-  if (JSON.stringify(compact).length > maxChars) compact.ideaPromptPool = compact.ideaPromptPool.map(item => ({ premise: briefText(item.premise, 24) }));
+  if (JSON.stringify(compact).length > maxChars) compact.rules = briefStrings(compact.rules, 1, 24);
+  // Never truncate the actual repair instruction: the remaining user/source
+  // context is reduced later to fit the hard accounted prompt limit.
   return compact;
 }
 
