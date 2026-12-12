@@ -266,7 +266,7 @@ test('actual production scheduled handler replays posts, community comments and 
       if (prompt.includes('notification-reply') || prompt.includes('reply to ')) {
         notificationDraft += 1;
         return {
-          response: `That's a fair point about case ${notificationDraft}, mate, though I'd still like the proof.`,
+          response: `Fair point, mate, but that claim has the evidential strength of a wet biscuit.`,
           usage: { neurons: 12 }
         };
       }
