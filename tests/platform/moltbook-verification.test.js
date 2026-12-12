@@ -833,7 +833,7 @@ test('verification AI output has enough room for complete JSON and requests nume
  assert.equal(result.confidence, s.confidence);
  assert.ok(result._rawResponse.includes('operandA'));
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
-  assert.equal(captured.model, '@cf/zai-org/glm-4.7-flash');
+  assert.equal(captured.model, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(captured.input.max_tokens, 192);
   assert.match(captured.input.messages[0].content, /Primitive values only/u);
   assert.match(captured.input.messages[0].content, /no nested objects/u);
