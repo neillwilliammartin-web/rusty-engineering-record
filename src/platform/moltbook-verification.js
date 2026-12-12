@@ -1471,21 +1471,19 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Select two operands of the same physical quantity and dimension.',
       hasLearning
         ? 'Quote exact source evidence.'
-        : 'Quote full number phrases and any explicit units exactly; compounds stay whole (twenty-five=25).',
+        : 'Quote full number phrases and any explicit units exactly; compounds stay whole (twenty-five=25); tolerate case/punctuation noise; hold unclear OCR.',
       hasLearning
         ? 'Factor of N means multiply; total alone is not an operation. Re-parse after rejection.'
-        : 'Factor of N means multiply, not add; “total” alone proves no operation.',
+        : 'Factor of N means multiply, not add; “total” alone proves no operation. After rejection, re-parse.',
       hasLearning
         ? 'Speed changes inherit only one clear speed unit.'
         : 'A speed change explicitly phrased as accelerates/slows by X may inherit one unambiguous speed unit; never inherit across quantities or dimensions.',
       hasLearning
         ? 'Ambiguity means hold; confidence below 0.95.'
-        : 'Missing or conflicting cues mean confidence below 0.95; never guess or mix dimensions.',
-      hasFailureLesson('force-direction-ambiguous') ? null :
-        'Adding or subtracting force vectors needs stated same/opposite direction; scaling one force magnitude by a dimensionless number does not.',
-      hasFailureLesson('multiple-or-conflicting-operation-cues') ||
-      hasFailureLesson('operation-evidence-not-recognised') ? null :
-        'Treat only complete, clearly stated operation phrases or symbols as cues; ignore unrelated names, OCR fragments and partial-word coincidences.',
+        : 'Missing or conflicting cues: confidence below 0.95; never guess or mix dimensions.',
+      hasLearning ? 'Hold unclear force directions and conflicting operations.' :
+        'Force vectors need explicit same/opposite direction; scalar scaling needs none.',
+        'Use complete operation phrases/symbols only; ignore unrelated names, OCR fragments and partial words; conflicts mean hold.',
       'Flat JSON fields only: operandA, operandB, operator, confidence, aE, bE, opE, qE; Primitive values only; no nested objects, arrays or extras.',
       correction,
       'Puzzle:', JSON.stringify(puzzle)
