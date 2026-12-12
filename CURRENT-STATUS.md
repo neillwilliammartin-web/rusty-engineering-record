@@ -1,6 +1,6 @@
 # Rusty Current Engineering Status
 
-> **Authoritative snapshot — 12 December 2026, 23:39 UTC.** This snapshot supersedes the 22:57 UTC entry below. Production remains v122 on 100% traffic, source `efad64a3ca6f5c06d1907d4a3da0594c9523472d`, bundle SHA-256 `57db142e74d29e51d14e28cd92e86fa71f64fa0cd30543e04840ef13a657d488`, Cron `15,45 * * * *`. Production D1 is still paused (`allowance-exhausted`, operation version 622); no deployment, resume, production write, AI inference or public action was made in this audit.
+> **Authoritative snapshot — 12 December 2026, 23:39 UTC.** This snapshot supersedes the 22:57 UTC entry below. Production remains v122 on 100% traffic, source `efad64a3ca6f5c06d1907d4a3da0594c9523472d`, bundle SHA-256 `57db142e74d29e51d14e28cd92e86fa71f64fa0cd30543e04840ef13a657d488`, Cron `15,45 * * * *`. Production D1 is still paused (`allowance-exhausted`, operation version 622). This audit made no production writes, AI inferences or public actions and did not deploy/resume live Rusty. Separate system-side cleanup is recorded: the retired full-suite runner was redeployed at 23:36 without its rollback-lab service binding, post slots were skipped by 23:37, and the operation-mode pause note was updated at 23:42.
 
 ## Account-wide AI usage — historical test-path leak strongly implicated
 
