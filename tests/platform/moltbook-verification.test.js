@@ -603,6 +603,14 @@ test('explicit force totals pass when the same direction is stated', async () =>
         aE: 'thirty two newtons', bE: 'fourteen newtons', opE: 'total', qE: 'What is total force?' },
       expected: 'verified'
     }
+    {
+      name: 'live replay with repeated-letter centimetre-per-second evidence',
+      challenge: 'A] lOoObSsTtEeRr S^wImS[ aT/ tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD, aCcElErAtEs- bY^ sEvEn {cMmEeTtEeRrS}/pEr SeCoNd, wHaT<s> iS- tHe^ nEw- vElAwCiTy?',
+      solution: { operandA: 23, operandB: 7, operator: '+', confidence: 0.98,
+        aE: 'tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD',
+        bE: 'sEvEn {cMmEeTtEeRrS}/pEr SeCoNd', opE: 'aCcElErAtEs- bY^', qE: 'tHe^ nEw- vElAwCiTy?' },
+      answer: '30.00'
+    },
   ];
   for (const item of cases) {
     let submissions = 0;
