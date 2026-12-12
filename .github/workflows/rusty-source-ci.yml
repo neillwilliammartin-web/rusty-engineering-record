@@ -190,10 +190,30 @@ jobs:
                   raise SystemExit("Offline workflow contains a Worker deployment command.")
           with Path(".github/workflows/deploy-live-release.yml").open(encoding="utf-8") as stream:
               release_workflow = yaml.load(stream, Loader=yaml.BaseLoader)
+          if set((release_workflow.get("on") or {}).keys()) != {"workflow_dispatch"}:
+              raise SystemExit("Production releases must be manual-dispatch only; no push or workflow_run auto-deploy.")
           if release_workflow.get("concurrency", {}).get("group") != "rusty-controlled-production-release":
               raise SystemExit("Production releases must be serialized.")
-          release_steps = release_workflow["jobs"]["validate-and-deploy"]["steps"]
+          release_job = release_workflow["jobs"]["validate-and-deploy"]
+          release_condition = release_job.get("if", "")
+          for required in [
+              "github.event_name == 'workflow_dispatch'",
+              "github.ref == 'refs/heads/rusty-production-release-20261211'",
+              "github.actor == 'neillwilliammartin-web'",
+          ]:
+              if required not in release_condition:
+                  raise SystemExit(f"Production dispatch is missing owner/branch guard: {required}")
+          dispatch_inputs = release_workflow["on"]["workflow_dispatch"]["inputs"]
+          for name in ["release_sha", "confirmation"]:
+              if dispatch_inputs.get(name, {}).get("required") != "true" or dispatch_inputs.get(name, {}).get("type") != "string":
+                  raise SystemExit(f"Production dispatch must require string input '{name}'.")
+          release_steps = release_job["steps"]
           release_step_names = [step.get("name", "") for step in release_steps]
+          isolated_step = "Require successful isolated runtime validation for this exact candidate"
+          if release_step_names.count(isolated_step) != 1:
+              raise SystemExit("Production promotion must require exactly one successful isolated runtime proof for the same SHA.")
+          if release_step_names.index(isolated_step) >= release_step_names.index("Deploy the exact validated candidate artifact to the live Worker"):
+              raise SystemExit("Isolated runtime proof must precede production deployment.")
           if release_step_names.count("Recheck current release head immediately before deployment") != 1:
               raise SystemExit("Production workflow must recheck release-branch head immediately before deployment.")
           if release_step_names.count("Deploy the exact validated candidate artifact to the live Worker") != 1:
