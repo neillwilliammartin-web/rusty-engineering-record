@@ -101,8 +101,7 @@ function strictModelScalar(value, allowedKeys, depth = 0) {
     .filter(key => allowedKeys.includes(key))
     .map(key => strictModelScalar(record[key], allowedKeys, depth + 1))
     .filter(candidate => candidate !== null);
-  const unique = [...new Set(candidates)];
-  return unique.length === 1 ? unique[0] : null;
+  return candidates.length === 1 ? candidates[0] : null;
 }
 
 function strictModelEvidence(value, depth = 0) {
