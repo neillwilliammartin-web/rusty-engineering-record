@@ -118,6 +118,64 @@ test('AI post drafts keep the approved idea provenance, validate the generated t
 });
 
 
+test('saved AI post drafts are rechecked against the current 9/10 editorial gate', () => {
+  const card = ideaCards[0];
+  const createdAt = '2026-12-12T09:00:00.000Z';
+  const postSlotKey = 'legacy-editorial-score-slot';
+  const base = selectPostDraft(card, { createdAt, postSlotKey });
+  const weakText = 'The office has added another dashboard for every meeting. The calendar has a new colour, the printer has a new label, and the kettle has a new reminder. Everyone seems very pleased with the new system.';
+  const legacy = {
+    ...base,
+    draftId: 'AI-legacy-below-current-editorial-score',
+    text: weakText,
+    contentHash: createHash('sha256').update(weakText).digest('hex'),
+    aiGenerated: true,
+    editorialReview: {
+      scores: { originality: 2, specificity: 2, personality: 1, readerValue: 1, witAndEdge: 1 },
+      total: 7, maximum: 10, failedCategories: [], passed: true, tier: 'silver'
+    }
+  };
+
+  const rechecked = selectPostDraft(card, {
+    history: [legacy], createdAt, postSlotKey
+  });
+
+  assert.equal(rechecked.status, 'held');
+  assert.equal(rechecked.reason, 'saved-ai-post-failed-current-editorial-gate');
+  assert.equal(rechecked.editorialReview.passed, false);
+  assert.ok(rechecked.editorialReview.total < 9);
+  assert.ok(rechecked.validationErrors.includes('editorial-score-below-threshold'));
+  assert.ok(rechecked.validationErrors.includes('editorial-wit-and-edge-below-minimum'));
+});
+
+test('saved AI post drafts that pass current rules refresh their stale stored score', () => {
+  const card = ideaCards[0];
+  const createdAt = '2026-12-12T09:00:00.000Z';
+  const postSlotKey = 'legacy-editorial-score-pass-slot';
+  const base = selectPostDraft(card, { createdAt, postSlotKey });
+  const text = 'A robot can organise the office, but apparently nobody has told it where the kettle lives. We have automated everything except the one machine that actually matters. What would you delegate first?';
+  const current = createAiPostDraft(card, base, text, { createdAt });
+  assert.equal(current.status, 'ready');
+
+  const legacy = {
+    ...current,
+    editorialReview: {
+      ...current.editorialReview,
+      total: 7,
+      passed: true,
+      tier: 'silver'
+    }
+  };
+  const rechecked = selectPostDraft(card, {
+    history: [legacy], createdAt, postSlotKey
+  });
+
+  assert.equal(rechecked.status, 'ready');
+  assert.equal(rechecked.editorialReview.passed, true);
+  assert.equal(rechecked.editorialReview.total, current.editorialReview.total);
+  assert.ok(rechecked.editorialReview.total >= 9);
+});
+
 test('AI post repetition checks creative structure and premise even when the final wording changes', () => {
   const card = ideaCards[0];
   const firstBase = selectPostDraft(card, { createdAt: '2026-12-08T03:00:00.000Z', postSlotKey: 'slot-pattern-a' });
