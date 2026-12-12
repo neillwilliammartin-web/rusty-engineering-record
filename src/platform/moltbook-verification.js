@@ -840,13 +840,18 @@ function deriveGroundedEvidence(value, challengeText) {
     return { ...item, operator: groundedOperator, qE: questionEvidence, _evidenceDerivedFromSource: true };
   }
   const sourceOperator = detectedOperations.length === 1 ? detectedOperations[0] : null;
-  // If the model's operation evidence is ungrounded or contradicts the
-  // unique operation family in the complete challenge, recover both the
-  // operator and its verbatim cue from that source. Conflicting source cues
-  // still fail closed, and checkedSolution validates all operands and units.
+  // Recover a missing operation cue, or correct a wrong model operator only
+  // when its quoted operation evidence is itself grounded and supports the
+  // source's unique cue. Never replace an explicit, ungrounded model quote:
+  // that must fail local checks and trigger the bounded correction pass.
+  const existingOperationEvidenceSupportsSourceCue = Boolean(sourceOperator &&
+    existingOperationGrounded && existing.opE &&
+    operationCueMatches(OPERATION_CUES[sourceOperator], existing.opE));
   if (existing.aE && existing.bE && questionEvidence && sourceOperator &&
-      (!existingOperationGrounded || !existingOperationSupportsModelOperator)) {
-    const operation = findOperationCue(OPERATOR_INFERENCE_CUES[sourceOperator], challengeText);
+      !existingOperationSupportsModelOperator &&
+      (!existing.opE || existingOperationEvidenceSupportsSourceCue)) {
+    const operation = existingOperationGrounded ? existing.opE :
+      findOperationCue(OPERATOR_INFERENCE_CUES[sourceOperator], challengeText);
     if (operation) return { ...item, operator: sourceOperator, opE: operation, qE: questionEvidence, _evidenceDerivedFromSource: true };
   }
   if (existing.aE && existing.bE && questionEvidence && groundedOperator && operationAlias) {
