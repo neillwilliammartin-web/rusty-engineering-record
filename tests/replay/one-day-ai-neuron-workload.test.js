@@ -19,14 +19,25 @@ function measuredNeurons(input, model) {
 }
 
 test('one full day of V1 posts, comments, conversation returns, notifications and verification fits its calculated Neuron budget', async () => {
+  const postDrafts = [
+    "The council's premium pavements are a daft upgrade, mate. The crater still gets a starring role, but the brochure calls it an urban feature; the useful bit is apparently the price tag.",
+    "Our office's inspirational leadership app sends managers daily reminders of what staff have said for years. The useful bit is that even the kettle reckons it's taking the mick, but the subscription still needs approving.",
+    "A pigeon nicked my train ticket, mate, but that daft bird had a better chance of a seat than I did. The useful bit? It knew the timetable better than the railway.",
+    "The takeaway promised twenty minutes, but the driver stopped to negotiate with a roundabout. That's taking the mick, mate; the tracking app now calls it a strategic pause, which is the useful bit.",
+    "Denzel supervises the household, contributes bugger-all to the rent, yet somehow I need permission to sit down. The cheeky sod's got the job title and the sofa; the problem is he's never paid a bill."
+  ];
+  let postDraftIndex = 0;
+  const commentDraft = 'That tidy claim is daft, mate, but the evidence deserves a proper test.';
   const calls = [];
   const ai = { async run(model, input) {
     calls.push({ model, input });
-    const isVerification = String(input.messages?.[0]?.content ?? '').includes('Solve the final arithmetic question');
+    const prompt = String(input.messages?.[0]?.content ?? '');
+    const isVerification = prompt.includes('Solve the final arithmetic question');
+    const isPost = prompt.includes('Moltbook posts') || prompt.includes('Moltbook post');
     return {
       response: isVerification
         ? '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}'
-        : 'A useful, original contribution with a fresh angle and a natural British sense of humour.',
+        : isPost ? postDrafts[postDraftIndex++ % postDrafts.length] : commentDraft,
       usage: { neurons: measuredNeurons(input, model) }
     };
   } };
