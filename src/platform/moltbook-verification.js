@@ -89,25 +89,27 @@ function parseJson(s) {
     return parsePartialJsonObject(s);
   }
 }
-function strictModelScalar(value, allowedKeys) {
-  if (Number.isFinite(value)) return value;
-  if (typeof value === 'string' && /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(value.trim())) {
-    const parsed = Number(value.trim());
-    return Number.isFinite(parsed) ? parsed : null;
+function strictModelScalar(value, allowedKeys, { percentage = false } = {}, depth = 0) {
+  let scalar = Number.isFinite(value) ? value : null;
+  if (scalar === null && typeof value === 'string') {
+    const text = value.trim();
+    if (percentage && /^\d+(?:\.\d+)?\s*%$/u.test(text)) {
+      const parsed = Number.parseFloat(text);
+      scalar = Number.isFinite(parsed) && parsed <= 100 ? parsed / 100 : null;
+    } else if (/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(text)) {
+      const parsed = Number(text);
+      scalar = Number.isFinite(parsed) ? parsed : null;
+    }
   }
+  if (scalar !== null) {
+    return percentage && scalar > 1 && scalar <= 100 ? scalar / 100 : scalar;
+  }
+
   const record = obj(value);
-  if (!record) return null;
+  if (!record || depth >= 3) return null;
   const candidates = allowedKeys
     .filter(key => Object.hasOwn(record, key))
-    .map(key => record[key])
-    .map(candidate => {
-      if (Number.isFinite(candidate)) return candidate;
-      if (typeof candidate === 'string' && /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(candidate.trim())) {
-        const parsed = Number(candidate.trim());
-        return Number.isFinite(parsed) ? parsed : null;
-      }
-      return null;
-    })
+    .map(key => strictModelScalar(record[key], allowedKeys, { percentage }, depth + 1))
     .filter(candidate => candidate !== null);
   return candidates.length === 1 ? candidates[0] : null;
 }
@@ -125,17 +127,40 @@ function strictModelEvidence(value) {
   return unique.length === 1 ? unique[0] : null;
 }
 
+function solverValueShape(value, allowedKeys) {
+  const record = obj(value);
+  if (!record) return { keys: [], childKeys: [] };
+  const childRecords = allowedKeys
+    .filter(key => Object.hasOwn(record, key))
+    .map(key => obj(record[key]))
+    .filter(Boolean);
+  return {
+    keys: Object.keys(record).slice(0, 10),
+    childKeys: childRecords.flatMap(child => Object.keys(child).slice(0, 10)).slice(0, 16)
+  };
+}
+
 function normalizeWorkersAiInterpretation(value) {
   const record = obj(value);
   if (!record) return value;
-  const operandA = strictModelScalar(record.operandA, ['value', 'number', 'numericValue', 'amount', 'operand']);
-  const operandB = strictModelScalar(record.operandB, ['value', 'number', 'numericValue', 'amount', 'operand']);
-  const confidence = strictModelScalar(record.confidence, ['value', 'score', 'confidence', 'probability']);
+  const operandKeys = ['value', 'number', 'numericValue', 'numeric_value', 'amount', 'magnitude', 'operand', 'scalar', 'result', 'answer'];
+  const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty'];
+  const operandAShape = solverValueShape(record.operandA, operandKeys);
+  const operandBShape = solverValueShape(record.operandB, operandKeys);
+  const confidenceShape = solverValueShape(record.confidence, confidenceKeys);
+  const operandA = strictModelScalar(record.operandA, operandKeys);
+  const operandB = strictModelScalar(record.operandB, operandKeys);
+  const confidence = strictModelScalar(record.confidence, confidenceKeys, { percentage: true });
   return {
     ...record,
     operandA,
     operandB,
     confidence,
+    _solverValueShapes: {
+      operandA: operandAShape,
+      operandB: operandBShape,
+      confidence: confidenceShape
+    },
     aE: strictModelEvidence(record.aE ?? record.operandAEvidence) ??
       strictModelEvidence(record.operandA),
     bE: strictModelEvidence(record.bE ?? record.operandBEvidence) ??
@@ -1136,7 +1161,13 @@ function summarizeSolverOutput(value, pass, challengeText) {
       confidenceType: typeof item.confidence,
       confidenceValid: Number.isFinite(item.confidence) && item.confidence >= 0.95 && item.confidence <= 1,
       operandsFinite: finiteOperand(item.operandA) !== null && finiteOperand(item.operandB) !== null,
-      operatorValid: ['+', '-', '*', '/'].includes(item.operator)
+      operatorValid: ['+', '-', '*', '/'].includes(item.operator),
+      operandAObjectKeys: item._solverValueShapes?.operandA?.keys ?? [],
+      operandAChildKeys: item._solverValueShapes?.operandA?.childKeys ?? [],
+      operandBObjectKeys: item._solverValueShapes?.operandB?.keys ?? [],
+      operandBChildKeys: item._solverValueShapes?.operandB?.childKeys ?? [],
+      confidenceObjectKeys: item._solverValueShapes?.confidence?.keys ?? [],
+      confidenceChildKeys: item._solverValueShapes?.confidence?.childKeys ?? []
     } : null,
     acceptedByLocalChecks: Boolean(localCheck),
     localCheckFailures: [...new Set(localCheckFailures)],
