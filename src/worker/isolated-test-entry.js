@@ -684,7 +684,7 @@ export default {
       } catch (error) {
         return Response.json({
           ok: false,
-          mode: 'isolated-real-workers-ai-verification',
+          mode: 'isolated-grounded-verification',
           error: String(error?.message ?? error).slice(0, 240),
           aiCalls,
           verificationCalls,
