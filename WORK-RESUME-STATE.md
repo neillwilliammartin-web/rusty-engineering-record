@@ -31,6 +31,8 @@ Read-only D1 shows `mode=paused`, `pausedFromMode=normal`, `stopReason=allowance
 
 The last saved usage snapshot (16:17 UTC) reported 1,935.7/10,000 Neurons used and 7,741.3 remaining, with purpose budgets available. It is stale and conflicts with the current pause reason; no newer heartbeat report exists after 16:17. Obtain fresh allowance evidence without making an AI inference call. Do not automatically unpause at midnight or at the next Cron.
 
+A separate read-only Cloudflare GraphQL account-analytics query for 2026-12-12, made at approximately 22:00 UTC, reports **11,407.7 Neurons** (10,675.5 from `@cf/openai/gpt-oss-120b`, 732.2 from `@cf/google/gemma-4-26b-a4b-it`; the other 13 requests reported zero). This exceeds the 10,000 daily free allowance and corroborates the exhausted pause. Attribution is not available: 647 requests are `requestSource=unknown`, 4 are `rest api`, and all have a blank `tag`; the dataset exposes no Worker/script identity. Do not claim this usage was all caused by Rusty. Re-read after 00:00 UTC without sending an inference request.
+
 The v119 code clears stale allowance-stop metadata only when a manually paused normal/observation mode is deliberately resumed. Genuine automatic daily locks use `mode=off` and remain locked until their UTC reset. The v119 deployment did not change the live D1 operation state.
 
 The active logical heartbeat still points to `rusty-normal-20261212154500000`; its last report completed-with-holds with 4 worker runs, 4 held items and 0 errors. The latest heartbeat event is 16:17 UTC. Confirm this old logical heartbeat is safely recoverable before resuming.
@@ -39,10 +41,10 @@ The four deterministic offline 10-case benchmarks met their 9/10 thresholds (ari
 
 ## Next controlled actions
 
-1. Read the current Workers AI allowance and operation record again; do not probe with an inference call.
-2. Reconcile the 29 uncertain actions using read-only public evidence. Keep accepted/unknown submissions held unless exact public readback confirms them.
+1. Keep the pause in place until after the 00:00 UTC allowance reset, then re-read account-wide Workers AI usage and D1 operation mode. Do not probe with inference or assume the analytics identify a particular Worker.
+2. Reconcile the 29 uncertain actions using fresh, authoritative public evidence. Keep 27 held and 2 deferred unless exact item readback resolves them; never retry an accepted/unknown submission blindly.
 3. Confirm the old logical heartbeat can safely continue without duplicate public actions.
-4. Only then use the controlled resume path. On the first scheduled run, record the visitor-rendered profile Posts tab and exact item readbacks before any new public write.
+4. Only after allowance and verification/drafting gates clear, use the controlled resume path. On the first scheduled run, record the visitor-rendered profile Posts tab and exact item readbacks before any new public write.
 
 
 ## 0.2 Verification / owner-visible candidate — CI passed, not deployed (2026-12-12 21:03 UTC)
