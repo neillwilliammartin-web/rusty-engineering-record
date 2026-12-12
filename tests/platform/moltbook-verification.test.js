@@ -105,6 +105,30 @@ test('the solver prompt warns against repeating an answer from a recorded failur
   assert.equal(prompt.includes('99.00'), false);
 });
 
+test('controlled correction prompt includes the current local-check lesson and asks for a fresh solution', async () => {
+  let prompt = '';
+  const solver = createWorkersAiChallengeSolver({
+    async run(_model, request) {
+      prompt = request.messages[0].content;
+      return { response: JSON.stringify(s) };
+    }
+  });
+  await solver(c.challenge_text, {
+    pass: 3,
+    repairAttempt: 1,
+    previousFailures: [{
+      status: 'failed',
+      reason: 'challenge-solution-failed-local-checks',
+      solverAttempts: [{
+        localCheckFailures: ['operand-or-question-evidence-not-grounded']
+      }]
+    }]
+  });
+  assert.match(prompt, /one controlled correction pass/iu);
+  assert.match(prompt, /operand evidence must be quoted from the current challenge/iu);
+  assert.match(prompt, /return a complete fresh JSON solution/iu);
+});
+
 test('an explicit verification-required flag without a challenge is held and recorded', async () => {
   let saved = null;
   const handler = createMoltbookVerificationHandler({
