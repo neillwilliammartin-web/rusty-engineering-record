@@ -82,8 +82,11 @@ jobs:
               ".github/workflows/deploy-live-release.yml",
           ):
               with Path(filename).open(encoding="utf-8") as stream:
-                  yaml.safe_load(stream)
-              print(f"YAML parsed: {filename}")
+                  workflow = yaml.load(stream, Loader=yaml.BaseLoader)
+              events = set((workflow.get("on") or {}).keys())
+              if events != {"workflow_dispatch"}:
+                  raise SystemExit(f"{filename} must be manual-dispatch-only; found events: {sorted(events)}")
+              print(f"YAML parsed and manual-only trigger verified: {filename}")
           PY
 
       - name: Run full offline test suite
