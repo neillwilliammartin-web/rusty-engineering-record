@@ -1,6 +1,6 @@
 # Rusty Current Engineering Status
 
-> **Authoritative snapshot — 2026-12-12 18:51 UTC.** This section supersedes older snapshots below. The current operator handover is [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md); release procedure is [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md).
+> **Authoritative snapshot — 2026-12-12 18:55 UTC.** This section supersedes older snapshots below. The current operator handover is [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md); release procedure is [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md).
 
 ## Production — version 105 deployed, operation paused
 
