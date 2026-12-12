@@ -423,3 +423,12 @@ No Cloudflare settings, bindings, schedules, secrets, Worker versions, or deploy
 
 
 Artifact inspection addendum: downloaded CI artifact `16638348316` and inspected its archive contents. It contains the production `rusty-moltbook-live` build output (`index.js`, source map, and a tar containing those same two files), not a separately built `isolated-test-entry.js` bundle. Its embedded source commit is the expected `213c2d98ef48a0ba5bfdfe07e2df9666c5a3c1e8`, and the candidate bundle digest matches the recorded `cb8a9de1384bded20fdb0f83c93f0cbbf8f063c8b5862bd4ead63cc6c4ce09be`. Therefore this artifact must not be uploaded to the isolated harness as though it were the test entrypoint. A separate isolated-entry build artifact is still required for the next runtime gate.
+
+
+## 0.4 Live AI verification policy clarification — 2026-12-12
+
+Owner decision: do not run the AI-backed challenge replay/benchmark. Remove it from the remaining release gates and do not provision a separate Workers AI binding or spend production Workers AI allowance for replay testing. The challenge solver will instead be observed during real-world operation after a safe release; any failure, ambiguous decision, bad answer, empty output, or verification rejection must be investigated promptly and corrected through the normal candidate/test/release process.
+
+This does not waive deterministic safety controls: ambiguous evidence remains held, uncertain public submissions must be reconciled before any retry, and exact public readback remains distinct from platform verification. The isolated runtime gate is limited to non-AI-stubbed scheduled-handler execution, D1 persistence/lease checks, no-public-write proof, and blocked-outbound-network proof. Do not invoke `/verification-self-test` or any challenge replay route as a release gate.
+
+The isolated runtime build/deployment is still outstanding. No production release is authorized by this policy clarification alone.
