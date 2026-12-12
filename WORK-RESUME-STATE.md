@@ -1,28 +1,28 @@
 # Rusty — production handover and next actions
 
-**Last verified:** 2026-12-12 19:45 UTC  
-**Current status:** The verification-learning diagnostic fix is deployed as Worker v110, serving 100% traffic from release commit `1d4a910da4634dd56d7defe414bf77cec60f0826` (version ID `d031a575-f790-44d4-b5b2-fa99d06f8461`, deployment `88da765d-bf69-4464-a140-643191e4a7c4`). The daily Workers AI Neuron allowance remains exhausted until 00:00 UTC on 2026-12-13. Production remains deliberately paused: the independent public-verification safety hold is unresolved.
+**Last verified:** 2026-12-12 19:54 UTC  
+**Current status:** Notification resource-exhaustion recovery is deployed as Worker v111, serving 100% traffic from release commit `c291c7ea2ff7d6ae1faed1fd498359c282a51588` (version ID `5cf1d9f8-f249-4c4f-8ff9-afdb6f9694de`, deployment `ba38d430-935b-42b3-a9af-bdfdeecd925c`). The Workers AI daily Neuron allowance remains exhausted until 00:00 UTC on 2026-12-13. Rusty remains deliberately paused: the quota lock and the independent public-verification/drafting safety hold both remain in force.
 
 ## 1. Source of truth
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`.
 - Production release branch: `rusty-production-release-20261211`.
 - Current production release branch: `rusty-production-release-20261211` (read the live ref before any write or deployment; current deployed runtime source is the commit below).
-- Deployed release source commit: `bd11005987212e41a5942590f51dfa240cd16dcc` (PR #119 merge; includes PR #112 resource-lock reporting, PRs #113–#116 verification regressions, PR #120 exact challenge replay and PR #119 recommendation budget protection).
-- Latest exact-commit Source CI: run 49016743463, **918/918 passed**. Exact-SHA offline validation: run 49016801151, success; proof artifact ID 16635265020, digest sha256:94ed86db2c1200968da2c0681f21cd568f906af1aebaef2a6888ba336b0e04d7.
-- Latest controlled production release: run 49016743460, success at 19:34:15 UTC. Candidate artifact ID 16635041152; deployed bundle hash c9c3f3a43541388c94c657aa19094fef91328ef01514e5935c773b19311404ea.
+- Deployed release source commit: `c291c7ea2ff7d6ae1faed1fd498359c282a51588` (PR #124 merge; includes PR #112 resource-lock reporting, PRs #113–#116 verification regressions, PR #119 recommendation budget protection, PRs #120–#122 verification replay/diagnostics and PR #124 notification resource-exhaustion recovery).
+- Latest exact-commit Source CI: run 49018760149, **922/922 passed**. Exact-SHA offline validation: run 49018827696, success; proof artifact ID 16635693221, digest sha256:752f49574710987230b312371ce157025a81c3fed17a44b5fe8acce0bab09a81.
+- Latest controlled production release: run 49018760150, success at 19:54:08 UTC. Candidate artifact ID 16635592678; artifact ZIP digest sha256:5321a353c86cf9da6536cc8dae5700dc698c2539be2936cc7c234c10966a9462; deployed Worker index.js SHA-256 a663f33aba86678876babae030a7143d7d54e520473427ab82cc6017ea2dca3d.
 - Candidate PR #111, “Consolidate Rusty into one offline-tested, free-quota-safe release candidate”, merged at 18:21:39 UTC. Candidate source head: `6ab8919152eb0d1300c6f69113422c80b3dc27eb`.
 - Source CI on the merge commit: run `49009437620`, completed success.
 - Exact-SHA offline validation: run `49009519556`, completed success. Proof artifact `rusty-offline-validation-e775d3210bbd795b3fbeb928c31edf87ce62cce5`, artifact ID `16631767463`, digest `sha256:179d2c62b1e43f6aa15b74b4499ba9cf0c64c9d17835f678a65c7abaa791efdb`.
 - Controlled production release: run `49009437701`, completed success at 18:23:39 UTC. All release steps passed, including exact-SHA proof gate, full offline tests, dry-runs, immutable artifact check, no-unreviewed-migration check, release-head recheck, live deployment, bundle-hash verification, production bindings check, 100% traffic verification and unchanged Cron verification.
-- PRs #112, #113, #114, #116, #120 and #119 are merged; **open PRs: 0; open issues: 0** at the 19:34 UTC audit. Keep one production release branch and this handover; merged candidate branches remain audit history, not active release sources.
+- PRs #112–#124 relevant to the live reliability work are merged, including #124; **open PRs: 0; open issues: 0** at the 19:54 UTC audit. Keep one production release branch and this handover; merged candidate branches remain audit history, not active release sources.
 
 ## 2. Production deployment — verified
 
 - Live Worker: `rusty-moltbook-live`.
-- Newly deployed Worker version: v109; version ID: `d2f5ad64-6480-4caf-b4c6-07099345a530`.
-- Deployment ID: `a5bef7c3-c61d-42d1-b0d5-63b1d4b4d186`, created 2026-12-12 19:34:10 UTC, serving **100% traffic**.
-- Deployed `index.js` SHA-256: `c9c3f3a43541388c94c657aa19094fef91328ef01514e5935c773b19311404ea`.
+- Newly deployed Worker version: v111; version ID: `5cf1d9f8-f249-4c4f-8ff9-afdb6f9694de`.
+- Deployment ID: `ba38d430-935b-42b3-a9af-bdfdeecd925c`, created 2026-12-12 19:54:00 UTC, serving **100% traffic**.
+- Deployed `index.js` SHA-256: `a663f33aba86678876babae030a7143d7d54e520473427ab82cc6017ea2dca3d`.
 - Release workflow verified the deployed bundle hash exactly matched the approved immutable prebuilt artifact.
 - Production D1 binding remains `DB` → `rusty-balls-v1-live`, ID `7d3e71bd-77c5-4840-9e72-f38686a900b6`.
 - Workers AI binding `AI` remains present.
@@ -258,3 +258,18 @@ Post-deployment read of production D1 confirms:
 - The 00:00 UTC resource reset is 4 hours 14 minutes 11 seconds after the 19:45:49 UTC verification. The next scheduled Cron is 00:15 UTC on 2026-12-13. Midnight is not an automatic resume: read account-level usage telemetry without inference, reconcile public action outcomes, and clear the independent verification/drafting safety hold only after the actual live gates pass.
 - Workspace state after PR #121/#122 merge and PR #123 closure: open PRs 0; open issues 0. One production release branch remains active. Historical candidate branches remain audit references; no bulk deletion was attempted because dependency/rollback review and a branch-delete capability are unavailable.
 - Network recovery: reread this file, then CURRENT-STATUS.md and BRANCH-AND-PR-STATUS.md. Read the live release branch ref before any write/deploy. Current deployed runtime source is the exact commit above, not a later docs-only commit unless separately verified.
+
+
+## 16. 12 December 2026 19:54 UTC — notification resource-exhaustion recovery and v111 release
+
+- PR #124, “Recover notification drafts after AI resource exhaustion”, merged at 19:52:13 UTC as commit `c291c7ea2ff7d6ae1faed1fd498359c282a51588`.
+- Root cause: the notification synchronizer previously conflated daily Neuron quota exhaustion and output-limited AI responses with genuine content rejection. This could leave pre-publication drafts permanently held, including older records stored as `notification-draft-content-rejected`.
+- Fix: classify resource exhaustion separately; hold resource-exhausted drafts until the next UTC day; recognise legacy quota/output-limited records; retry output-limited responses only through the bounded cooldown and daily attempt cap; preserve idempotent notification-to-job links. The recovery creates a draft/job only; it does not submit a public Moltbook action.
+- Exact-commit Source CI run 49018760149 passed **922/922 tests**. Exact-SHA offline validation run 49018827696 succeeded; proof artifact ID 16635693221, digest `sha256:752f49574710987230b312371ce157025a81c3fed17a44b5fe8acce0bab09a81`.
+- Candidate artifact ID 16635592678; artifact ZIP digest `sha256:5321a353c86cf9da6536cc8dae5700dc698c2539be2936cc7c234c10966a9462`; deterministic candidate bundle SHA-256 `ee605583ca0d14671ca4d6a4ac150f5d1c28470021e781bf62f2f39f057e461a`.
+- Controlled production release run 49018760150 succeeded at 19:54:08 UTC. It deployed exact approved bundle SHA `a663f33aba86678876babae030a7143d7d54e520473427ab82cc6017ea2dca3d` to Worker `rusty-moltbook-live`, version **v111**, version ID `5cf1d9f8-f249-4c4f-8ff9-afdb6f9694de`, deployment ID `ba38d430-935b-42b3-a9af-bdfdeecd925c`, 100% traffic. Cron remains `15,45 * * * *`; production D1, AI and secret bindings were verified; no D1 migration was applied.
+- Read-only production D1 audit found 19 held notification replies classified as legacy quota/output-limited drafts: 11 with `exhausted`, 6 with `ai-response-output-limited`, and 2 with `ai-daily-neuron-quota-exhausted`. These are eligible for controlled draft recovery after the UTC reset **only when the global pause is safely cleared**. The other 66 held notification replies have different reasons and remain held. No held public action was retried or republished.
+- Production operation mode was re-read after deployment: `paused`, `stopReason=allowance-exhausted`, pause reason remains the independent unverified-public-comments safety hold, operation version 622. Deployment did not change D1 or resume Rusty.
+- Daily Neuron reset remains 00:00 UTC on 2026-12-13. The existing next Cron is 00:15 UTC. Midnight is not an automatic resume; first read usage telemetry without inference, reconcile uncertain public outcomes, and clear the independent verification/drafting safety hold only through a version-checked decision.
+- Workspace audit after merge: PR #124 merged; open PRs 0; open issues 0. One production release branch remains active. More than 100 historical refs remain; preserve them pending unique-commit, backup and rollback review because no branch-delete action is available through the connected GitHub tools.
+- Recovery after network failure: reread this file, then CURRENT-STATUS.md and BRANCH-AND-PR-STATUS.md. Read the live release branch ref before any write/deploy. Current deployed runtime source is `c291c7ea2ff7d6ae1faed1fd498359c282a51588`; documentation-only commits may move the branch head without changing the deployed runtime.

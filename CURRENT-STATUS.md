@@ -1,19 +1,25 @@
 # Rusty Current Engineering Status
 
-> Authoritative snapshot — 2026-12-12 19:45 UTC. This section supersedes older snapshots below. WORK-RESUME-STATE.md is the authoritative operator handover; RELEASE-RUNBOOK.md is the release procedure.
+> Authoritative snapshot — 2026-12-12 19:54 UTC. This section supersedes older snapshots below. WORK-RESUME-STATE.md is the authoritative operator handover; RELEASE-RUNBOOK.md is the release procedure.
 
-## Production — version 110 deployed, operation paused
+## Production — version 111 deployed, operation paused
 
 - Live Cloudflare Worker: rusty-moltbook-live.
-- Active version: v110, ID d031a575-f790-44d4-b5b2-fa99d06f8461; deployment ID 88da765d-bf69-4464-a140-643191e4a7c4; created 2026-12-12 19:45:09 UTC; 100% traffic.
-- Exact deployed release source commit: 1d4a910da4634dd56d7defe414bf77cec60f0826; deployed Worker index.js SHA-256 c4d2473f4584bf7177275b847fb8543ff3aad0ec3acdeb114b7978e5611133a4.
-- Controlled production release 49017878134 completed successfully; exact artifact hash, production bindings, 100% traffic and Cron were verified.
+- Active version: v111, ID 5cf1d9f8-f249-4c4f-8ff9-afdb6f9694de; deployment ID ba38d430-935b-42b3-a9af-bdfdeecd925c; created 2026-12-12 19:54:00 UTC; 100% traffic.
+- Exact deployed release source commit: c291c7ea2ff7d6ae1faed1fd498359c282a51588; deployed Worker index.js SHA-256 a663f33aba86678876babae030a7143d7d54e520473427ab82cc6017ea2dca3d.
+- Controlled production release 49018760150 completed successfully; exact artifact hash, production bindings, 100% traffic and Cron were verified.
 - Production D1: DB → rusty-balls-v1-live, ID 7d3e71bd-77c5-4840-9e72-f38686a900b6.
 - Workers AI binding AI and existing MOLTBOOK_API_KEY secret binding remain present. The secret value was not read and must never be read or printed.
 - Agent identity binding remains the expected Moltbook agent ID; RUSTY_PUBLIC_ACTIONS_ENABLED=true remains configured. This is a binding/configuration check only, not permission to bypass the pause.
 - Cron remains 15,45 * * * *. Production workers.dev and preview URLs remain disabled.
 - No D1 migration was deployed.
 - Operation mode remains paused: stopReason=allowance-exhausted, pausedAt=2026-12-12T16:29:42.912Z, version 622. The separate pause reason remains the unverified-public-comments safety hold. The v110 release did not modify D1 or resume the heartbeat.
+
+## Latest notification resource recovery — PR #124
+
+- PR #124 merged as `c291c7ea2ff7d6ae1faed1fd498359c282a51588`; Source CI 49018760149 passed 922/922 tests; exact-SHA offline validation 49018827696 passed; controlled production release 49018760150 deployed v111.
+- Quota exhaustion and output truncation are no longer misclassified as terminal content rejection. Legacy quota/output-limited notification drafts can be retried only after the UTC day changes; retry limits and idempotency remain enforced.
+- Read-only D1 audit found 19 legacy quota/output-limited notification drafts eligible for controlled recovery after midnight; 66 other held notification replies remain held for unrelated reasons. The global pause still prevents work from resuming.
 
 ## Latest verification-learning diagnostic fix — PRs #121 and #122
 
@@ -4202,3 +4208,11 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 - The persistent isolated D1 had only 300/1,200 Neurons remaining in the community-comment lane and 2,735/3,575 in the notification lane. Therefore the ten-plus-ten live AI benchmark was explicitly **skipped**, with zero benchmark attempts, rather than falsely reported as a pass or failure. A previous clean-budget isolated run on candidate `14ff992a60f6afe48970c9d4f3f3afc8f4a88eae` recorded **10/10 community drafts and 10/10 notification replies** (run [48859080987](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48859080987)). The latest change is isolated to pacing, persistence rollback, tests and budget-aware self-test orchestration; the writer prompts/validators are unchanged.
 - The D1 replay endpoint returned the existing completed-today marker with all 11 checks true; it did not insert duplicate replay records.
 - **Production unchanged:** live Worker remains v98, commit `ee2262315d860d401932d92d9d2ab43258eaf85c`, version `1db9729f-c919-42e4-96b5-a154e26d651b`, 100%. Production D1/AI/secret bindings, identity, public-action setting and Cron `15,45 * * * *` were re-read and remain unchanged. PR #35 has not been deployed or merged to production; explicit approval remains required.
+
+
+## Notification recovery and current operational lock — 2026-12-12 19:54 UTC
+
+- Latest deployed Worker is v111, version ID `5cf1d9f8-f249-4c4f-8ff9-afdb6f9694de`, deployment `ba38d430-935b-42b3-a9af-bdfdeecd925c`, 100% traffic. Deployed source `c291c7ea2ff7d6ae1faed1fd498359c282a51588`; bundle SHA-256 `a663f33aba86678876babae030a7143d7d54e520473427ab82cc6017ea2dca3d`.
+- PR #124 merged and released. Exact source CI 922/922, offline proof successful, production release run 49018760150 successful. The release did not call Workers AI or perform public writes; no D1 migration.
+- Current production D1 operation mode: paused; stopReason allowance-exhausted; separate pause reason is unresolved public verification/drafting; operation version 622. The lock is not cleared by deployment or by midnight.
+- At the release readback, the AI quota refresh was due at 00:00 UTC; next Cron remains 00:15 UTC. Check telemetry without inference after reset, reconcile uncertain public outcomes, and only resume through a version-checked update after the independent safety gate clears.
