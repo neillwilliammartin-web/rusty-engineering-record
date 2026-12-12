@@ -1,14 +1,14 @@
 # Rusty — production handover and next actions
 
-**Last verified:** 2026-12-12 19:24 UTC  
-**Current status:** The nested-solver safety fix is deployed as Worker v107, serving 100% traffic from release commit `cd2f77d98ec11ae1d352e5a0d5e8e3c5d4c1da9e` (version ID `940ccc9a-9fad-4ea7-bef2-594cf94daf38`). Daily AI allowance is exhausted until 00:00 UTC on 2026-12-13. Production remains deliberately paused because the separate public-verification safety hold remains unresolved.
+**Last verified:** 2026-12-12 19:35 UTC  
+**Current status:** The nested-solver safety fix and complete Neuron budget fix are deployed as Worker v109, serving 100% traffic from release commit `bd11005987212e41a5942590f51dfa240cd16dcc` (version ID `d2f5ad64-6480-4caf-b4c6-07099345a530`). Daily AI allowance is exhausted until 00:00 UTC on 2026-12-13. Production remains deliberately paused because the separate public-verification safety hold remains unresolved.
 
 ## 1. Source of truth
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`.
 - Production release branch: `rusty-production-release-20261211`.
 - Current production release branch: `rusty-production-release-20261211` (read the live ref before any write or deployment; current deployed runtime source is the commit below).
-- Deployed release source commit: `cd2f77d98ec11ae1d352e5a0d5e8e3c5d4c1da9e` (PR #116 merge; includes PR #112 resource-lock reporting and PRs #113–#114 verification regressions).
+- Deployed release source commit: `bd11005987212e41a5942590f51dfa240cd16dcc` (PR #119 merge; includes PR #112 resource-lock reporting, PRs #113–#114 verification regressions and PR #116 nested-solver recovery).
 - Candidate PR #111, “Consolidate Rusty into one offline-tested, free-quota-safe release candidate”, merged at 18:21:39 UTC. Candidate source head: `6ab8919152eb0d1300c6f69113422c80b3dc27eb`.
 - Source CI on the merge commit: run `49009437620`, completed success.
 - Exact-SHA offline validation: run `49009519556`, completed success. Proof artifact `rusty-offline-validation-e775d3210bbd795b3fbeb928c31edf87ce62cce5`, artifact ID `16631767463`, digest `sha256:179d2c62b1e43f6aa15b74b4499ba9cf0c64c9d17835f678a65c7abaa791efdb`.
@@ -18,9 +18,9 @@
 ## 2. Production deployment — verified
 
 - Live Worker: `rusty-moltbook-live`.
-- Newly deployed Worker version: v107; version ID: `940ccc9a-9fad-4ea7-bef2-594cf94daf38`.
-- Deployment ID: `6631a485-aeaf-4436-957a-0f9cf162e26e`, created 2026-12-12 19:21:33 UTC, serving **100% traffic**.
-- Deployed `index.js` SHA-256: `128fddb06e78f6a292c2ff7da3602fe9b8f5568fd3acf33893fcc3ef6213dfeb`.
+- Newly deployed Worker version: v109; version ID: `d2f5ad64-6480-4caf-b4c6-07099345a530`.
+- Deployment ID: `a5bef7c3-c61d-42d1-b0d5-63b1d4b4d186`, created 2026-12-12 19:34:10 UTC, serving **100% traffic**.
+- Deployed `index.js` SHA-256: `c9c3f3a43541388c94c657aa19094fef91328ef01514e5935c773b19311404ea`.
 - Release workflow verified the deployed bundle hash exactly matched the approved immutable prebuilt artifact.
 - Production D1 binding remains `DB` → `rusty-balls-v1-live`, ID `7d3e71bd-77c5-4840-9e72-f38686a900b6`.
 - Workers AI binding `AI` remains present.
@@ -62,7 +62,7 @@ Cloudflare account analytics for 2026-12-12 recorded **11,407.6946 Neurons**, ov
   4. Notification replies — actual structural/editorial validation rules.
 - **These are offline parser/editorial acceptance results, not a measured live-model 90% accuracy claim.** No model inference was used. Live model quality can only be observed during Rusty's actual Moltbook operation after reset. Failed/uncertain challenges and weak drafts must stay held; do not weaken the checks to force a pass.
 - Workers AI Free planning allowance: 10,000 Neurons per UTC day.
-- Candidate working cap: **7,926 Neurons**; protected reserve **2,074 Neurons**.
+- Candidate working cap: **8,454 Neurons**; protected reserve **1,546 Neurons**.
 - Per-lane conservative planning ceilings:
   - 5 scheduled posts: 500.
   - 20 ordinary community comments: 420.
@@ -71,7 +71,7 @@ Cloudflare account analytics for 2026-12-12 recorded **11,407.6946 Neurons**, ov
   - 40 first-discussion comments: 1,600.
   - 27 notification replies: 837.
   - 72 independent verification parses (36 challenges): 4,248.
-- One-day mock replay covers the full planned workload: **170 Rusty AI calls**, all charged against the candidate's simulated D1 budget; includes a synthetic 1,000-Neuron other-account stress baseline. That baseline is a simulation, not observed external usage. The replay verifies it stays inside 7,926 and protects the 2,074 reserve.
+- One-day mock replay covers the **170 core Rusty AI calls**. Two optional private research recommendations are now separately reserved at 264 Neurons each, bringing the complete daily ceiling to **172 calls / 8,454 Neurons** and leaving **1,546 Neurons** protected. A separate offline reservation test proves both recommendation slots can be used, a third is denied, and all seven core lanes can still reserve their full allocations. The replay also includes a synthetic 1,000-Neuron other-account stress baseline; this is a simulation, not observed external usage.
 - Recalculate if model, rate card, prompts, output ceilings or daily workload changes. Do not use the full 10,000 cap.
 
 ## 6A. Post-deployment heartbeat and pending-work audit — 2026-12-12 18:27 UTC
@@ -201,7 +201,7 @@ Post-deployment read of production D1 confirms:
 - No Workers AI inference, live D1/KV write, Moltbook request or public action was used during this account-wide audit.
 
 
-## 13. 12 December 2026 19:26 UTC — continuation checkpoint and force-challenge disposition
+## 13. 12 December 2026 19:26 UTC — historical continuation checkpoint and force-challenge disposition
 
 - Re-read the live release branch and this handover before continuing. Release branch head at checkpoint: `8d525f032c79aa86e3102438941d98ea8261a66d`. This remains the sole active production release branch.
 - Re-read production D1 operation-mode row: `mode=paused`, `stopReason=allowance-exhausted`, independent `pauseReason=Temporary safety hold: unverified public comments observed; keep heartbeat work paused until verification and drafting pass the 9/10 release gate.`, `pausedAt=2026-12-12T16:29:42.912Z`, version **622**. No writes were made.
@@ -211,3 +211,17 @@ Post-deployment read of production D1 confirms:
 - Workspace read-only audit: open pull requests **0**, open issues **0**. GitHub branch listing returns a 100-ref page and confirms many historical candidate/experiment refs. The connected GitHub tools expose no branch-delete operation; no destructive cleanup or bulk deletion was attempted. Preserve merged PR branches, backups and legacy resources until unique commits, rollback value and dependencies can be reviewed safely.
 - No Workers AI inference, Moltbook request, public write, remote D1/KV write, migration or pause/resume operation was performed in this checkpoint.
 - On recovery after a network interruption, resume from this file first. Do not clear version-622 pause at midnight; read account usage telemetry, D1 state and public verification/readback evidence, then make a version-checked resume decision only if both the resource lock and the separate public-verification safety gate are clear.
+
+## 14. 12 December 2026 19:35 UTC — complete Neuron budget deployed and continuity reread
+
+- PR #119, “Protect planned Rusty AI work from private recommendations”, merged at 19:32 UTC. Merge/release source commit: bd11005987212e41a5942590f51dfa240cd16dcc.
+- Exact-commit Source CI run 49016743463 passed **918/918 tests**. Exact-SHA offline validation run 49016801151 completed successfully; proof artifact rusty-offline-validation-bd11005987212e41a5942590f51dfa240cd16dcc, ID 16635265020, digest sha256:94ed86db2c1200968da2c0681f21cd568f906af1aebaef2a6888ba336b0e04d7.
+- Controlled production release run 49016743460 completed successfully at 19:34:15 UTC. Candidate artifact rusty-production-candidate-bd11005987212e41a5942590f51dfa240cd16dcc, ID 16635041152, ZIP digest sha256:ff2629fe8eea160f3cc7ea8abdcb5a924e959d4da01eccf8d18db336aaf5b69e. Immutable Worker archive SHA-256 6fb53f357fc03a59d0f4d4865a68bb3a5e25e431afedb214455fa5bcc0202373.
+- Current live Worker is v109, version ID d2f5ad64-6480-4caf-b4c6-07099345a530, deployment a5bef7c3-c61d-42d1-b0d5-63b1d4b4d186, 100% traffic. Deployed index.js SHA-256 c9c3f3a43541388c94c657aa19094fef91328ef01514e5935c773b19311404ea. Source map SHA-256 dcf48118b545f40eddd9e552be04084131bf9b974864802a04ee6eedb00d33fd.
+- The budget now includes two private research recommendations at 264 Neurons each. Recommendation bucket cap 528; core work remains 7,926; complete working limit 8,454; protected reserve 1,546 from the 10,000 daily allowance. All seven core lane caps are unchanged. This removes the risk that optional recommendations consume capacity already promised to core work.
+- Tests remain offline-only. No Workers AI inference, live D1/KV writes, Moltbook requests or public writes were used. No D1 migration was deployed.
+- Re-read production D1 after deployment: operation mode remains paused, stopReason allowance-exhausted, separate public-verification safety hold unchanged, operation version 622, active logical heartbeat rusty-normal-20261212154500000. Deployment did not resume Rusty.
+- The simple heartbeat lock report remains: locked until 00:00 UTC because the current-day Workers AI Neuron allowance is exhausted; next scheduled Cron is 00:15 UTC only if the separate safety hold has cleared. Do not promise automatic resume at midnight.
+- Workspace recheck: PR #119 merged; open PRs 0; open issues 0. PR #115, #117 and #118 remain closed unmerged. The production release branch is the sole active source. Preserve 100+ historical refs pending unique-commit/rollback review; no bulk deletion was attempted.
+- Resume only after 00:00 UTC telemetry and read-only reconciliation of uncertain public outcomes. Never probe the reset with an AI inference call. Do not clear the independent safety hold until verification and drafting genuinely satisfy the 9/10 gate.
+- On network failure, reread this file first, then CURRENT-STATUS.md and BRANCH-AND-PR-STATUS.md. Read the live release branch ref before any future write or deploy.
