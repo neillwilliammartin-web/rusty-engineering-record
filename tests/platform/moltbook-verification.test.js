@@ -90,12 +90,18 @@ test('the solver prompt warns against repeating an answer from a recorded failur
       challengeText: 'Six marbles and two removed',
       answerSubmitted: '99.00',
       reason: 'challenge-solution-failed-local-checks',
-      solverAttempts: [{ candidateAnswer: '99.00', acceptedByLocalChecks: false }],
+      solverAttempts: [{
+        candidateAnswer: '99.00',
+        acceptedByLocalChecks: false,
+        localCheckFailures: ['force-direction-ambiguous', 'multiple-or-conflicting-operation-cues']
+      }],
       platformFeedback: { hint: 'The candidate answer failed the local evidence check.' }
     }]
   });
   assert.match(prompt, /A previous challenge was held because its interpretation was not proven/iu);
   assert.match(prompt, /local evidence check/u);
+  assert.match(prompt, /Multiplying one force magnitude by a dimensionless scalar is valid scaling/u);
+  assert.match(prompt, /Ignore unrelated names, OCR fragments and partial-word coincidences/u);
   assert.equal(prompt.includes('99.00'), false);
 });
 
