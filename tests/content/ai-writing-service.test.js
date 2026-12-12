@@ -154,6 +154,23 @@ test('failed AI request keeps the reservation charged rather than releasing unce
   assert.equal(repo.calls[1][2], repo.calls[0][2]);
 });
 
+test('daily Workers AI free-quota exhaustion is diagnosed without retaining provider text', async () => {
+  const repo = repository();
+  const writer = createAccountedAiWritingService({
+    ai: { async run() {
+      throw new Error("AiError: you have used up your daily free allocation of 10,000 neurons");
+    } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'comment', subject: 'A thread' });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'ai-daily-neuron-quota-exhausted');
+  assert.equal(result.responseDiagnostics.failureClass, 'provider-error');
+  assert.equal(result.responseDiagnostics.providerCode, 'daily-neuron-quota-exhausted');
+  assert.equal(JSON.stringify(result.responseDiagnostics).includes('10,000'), false);
+  assert.equal(repo.calls[1][2], repo.calls[0][2]);
+});
+
 test('writer refuses to call AI when durable reservation is denied', async () => {
   const repo = repository({ reservation: { ok: false, reason: 'daily-limit' } });
   let calls = 0;
