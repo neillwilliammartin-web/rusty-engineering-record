@@ -15,6 +15,7 @@ on:
 permissions:
   contents: read
   actions: read
+  pull-requests: read
 
 concurrency:
   group: rusty-controlled-production-release
@@ -62,33 +63,62 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
-      - name: Require exact original v98 provenance and independently approved candidate
+      - name: Verify recovered v98 source and independently approved exact candidate
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           RELEASE_SHA: ${{ inputs.release_sha }}
         run: |
           set -euo pipefail
           v98_source_sha="ee2262315d860d401932d92d9d2ab43258eaf85c"
-          approval="recovery-artifacts/v98/RECONSTRUCTION-RELEASE-APPROVAL.txt"
+          v98_tree_sha="dcd6ea2fff1936d95cde2e4c47836ca619d01ae7"
+          live_bundle_sha="3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1"
+          provenance_path="recovery-artifacts/v98/RECOVERED-SOURCE-TREE.json"
+          approval_path="recovery-artifacts/v98/RECONSTRUCTION-RELEASE-APPROVAL.txt"
 
-          if ! git cat-file -e "${v98_source_sha}^{commit}" 2>/dev/null; then
-            echo "::error::The exact v98 source commit is not present in repository history. Production deployment is blocked."
-            echo "::error::A compiled bundle or partial reconstruction cannot replace the original editable source baseline."
+          git fetch --no-tags origin main --depth=1
+          git show "origin/main:$approval_path" > "$RUNNER_TEMP/rusty-release-approval.txt" || {
+            echo "::error::No independently approved release record exists on main."
             exit 1
-          fi
-          if ! git merge-base --is-ancestor "$v98_source_sha" "$RELEASE_SHA"; then
-            echo "::error::The requested release does not descend from the exact v98 source commit."
+          }
+          git show "$RELEASE_SHA:$provenance_path" > "$RUNNER_TEMP/rusty-v98-source.json" || {
+            echo "::error::The reviewed release commit does not contain the recovered v98 source attestation."
             exit 1
-          fi
-          echo "Verified exact original v98 source provenance."
+          }
+          git show "origin/main:$provenance_path" > "$RUNNER_TEMP/rusty-v98-source-main.json"
+          cmp "$RUNNER_TEMP/rusty-v98-source.json" "$RUNNER_TEMP/rusty-v98-source-main.json"
+          provenance_blob_sha="$(git rev-parse "origin/main:$provenance_path")"
 
-          if [[ ! -f "$approval" ]]; then
-            echo "::error::The exact candidate and recovered baseline have not received independent production approval."
+          jq -e --arg commit "$v98_source_sha" --arg tree "$v98_tree_sha" --arg live "$live_bundle_sha" '
+            .schemaVersion == 1 and
+            .recordType == "exact-v98-source-tree-and-build-attestation" and
+            .originalSource.commitSha == $commit and
+            .originalSource.treeSha == $tree and
+            .originalSource.originalCommitObjectVerifiedInAuthoritativeVercelWorkspace == true and
+            .validation.offlineTests.passed == 732 and
+            .validation.offlineTests.failed == 0 and
+            .validation.offlineTests.skipped == 0 and
+            .validation.productionDryRun.success == true and
+            .validation.builtIndexJs.bytes == 838362 and
+            .validation.builtIndexJs.sha256 == $live and
+            .validation.liveV98IndexJs.bytes == 838362 and
+            .validation.liveV98IndexJs.sha256 == $live and
+            .validation.exactLiveBundleMatch == true and
+            .sourceWorkspace.validationMethod == "git archive of originalSource.commitSha into a clean temporary directory; no dirty working-tree files included"
+          ' "$RUNNER_TEMP/rusty-v98-source.json" >/dev/null || {
+            echo "::error::Recovered source tree/build attestation does not match the exact v98 baseline."
             exit 1
-          fi
-          grep -Fxq "LIVE_V98_BUNDLE_SHA256=3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1" "$approval"
+          }
+
+          approval="$RUNNER_TEMP/rusty-release-approval.txt"
+          grep -Fxq "LIVE_V98_BUNDLE_SHA256=$live_bundle_sha" "$approval"
+          grep -Fxq "RECOVERED_SOURCE_COMMIT_SHA=$v98_source_sha" "$approval"
+          grep -Fxq "RECOVERED_SOURCE_TREE_SHA=$v98_tree_sha" "$approval"
+          grep -Fxq "RECOVERED_SOURCE_BUILD_INDEX_SHA256=$live_bundle_sha" "$approval"
+          grep -Fxq "RECOVERED_SOURCE_ATTESTATION_BLOB_SHA=$provenance_blob_sha" "$approval"
           grep -Fxq "REVIEWED_CANDIDATE_COMMIT=$RELEASE_SHA" "$approval"
           grep -Fxq "DECISION=APPROVE" "$approval"
+          grep -Fxq "SOURCE_RECOVERY_MODE=EXACT_TREE_AND_BUILD_MATCH" "$approval"
 
           candidate_index_sha="$(sed -n 's/^CANDIDATE_INDEX_SHA256=//p' "$approval" | tail -n 1)"
           candidate_map_sha="$(sed -n 's/^CANDIDATE_SOURCE_MAP_SHA256=//p' "$approval" | tail -n 1)"
@@ -107,13 +137,23 @@ jobs:
             exit 1
           fi
 
+          associated_prs="$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_SHA/pulls")"
+          pr_number="$(jq -r '.[0].number // empty' <<< "$associated_prs")"
+          if [[ -z "$pr_number" ]]; then
+            echo "::error::No pull request is associated with the exact release commit."
+            exit 1
+          fi
+          reviews="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr_number/reviews")"
+          approved_reviewers="$(jq -r '[group_by(.user.login)[] | sort_by(.submitted_at) | last | select(.state == "APPROVED") | .user.login] | unique | .[]' <<< "$reviews")"
+          grep -Fxq "$reviewer_one" <<< "$approved_reviewers"
+          grep -Fxq "$reviewer_two" <<< "$approved_reviewers"
+
           {
             echo "CANDIDATE_INDEX_SHA256=$candidate_index_sha"
             echo "CANDIDATE_SOURCE_MAP_SHA256=$candidate_map_sha"
             echo "CANDIDATE_BUNDLE_SHA256=$candidate_bundle_sha"
           } >> "$GITHUB_ENV"
-          echo "Verified original v98 provenance, exact candidate SHA, artifact hashes and two distinct reviewers."
-
+          echo "Verified exact v98 source tree and live build match, pinned candidate assets, exact release SHA and two distinct GitHub approvals."
       - name: Wait for successful source CI and download the artifact for this exact commit
         shell: bash
         env:
