@@ -1,13 +1,13 @@
 # Rusty branch and pull-request register
 
-**Snapshot:** 2026-12-12 03:34 UTC. This is an inventory, not a deployment instruction. [CURRENT-STATUS.md](CURRENT-STATUS.md) is the authoritative production state; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the canonical procedure.
+**Snapshot:** 2026-12-12 03:36 UTC. This is an inventory, not a deployment instruction. [CURRENT-STATUS.md](CURRENT-STATUS.md) is the authoritative production state; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the canonical procedure.
 
 ## Active operating branches
 
 | Role | Branch | Verified SHA | Rule |
 |---|---|---|---|
-| Default | `main` | Current default-branch head; read live ref when needed. | Canonical documentation and workflow definitions matching the release branch. |
-| Production release | `rusty-production-release-20261211` | `1c182b987a7f9791f6819983c15de6c470fe4459` | Only permitted production source. Owner pushes trigger automated exact-SHA CI and controlled promotion. |
+| Default | `main` | `5420c623bfcbee0d87f09c1af7fdb7b98cf2550d` | Canonical documentation and workflow definitions matching the release branch. |
+| Production release | `rusty-production-release-20261211` | `ebcdcd601afeea13a487d86495c1e40308f844c2` | Only permitted production source. Owner pushes trigger automated exact-SHA CI and controlled promotion. |
 
 The former candidate branch `rusty-reliability-current-release-20261211` has been merged via PR #35. Retain it until unique-commit audit and final workspace cleanup; it is not an active release source.
 
@@ -18,7 +18,7 @@ The former candidate branch `rusty-reliability-current-release-20261211` has bee
 - Deployed bundle SHA-256: `d6d39ebfc3d46ff6795744788a5cd3f58e71c8964a85b6a1ef48b2c8bf956669`.
 - Source CI [48925390830](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48925390830): **865 passed, 0 failed**; candidate artifact ID `16595197211`.
 - Controlled release [48925390770](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48925390770): success; exact bundle, bindings, 100% traffic and Cron all verified.
-- Latest workflow-only verification [48925715181](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48925715181): success; idempotency check confirmed the already-live bytes and skipped a duplicate deployment.
+- Latest workflow-gate verification [48925900054](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48925900054), with source CI [48925900091](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48925900091): both succeeded on `ebcdcd601afeea13a487d86495c1e40308f844c2`; the full release gate passed and idempotency skipped a duplicate deployment.
 - Production Cron: `15,45 * * * *`. Previous v98 version remains available for rollback.
 
 ## Open pull requests

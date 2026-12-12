@@ -1,6 +1,6 @@
 # Rusty Current Engineering Status
 
-> **Authoritative snapshot — 2026-12-12 03:34 UTC.** Historical notes below are retained for audit; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the canonical operating procedure.
+> **Authoritative snapshot — 2026-12-12 03:36 UTC.** Historical notes below are retained for audit; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the canonical operating procedure.
 
 ## Production — v99 active
 
@@ -16,13 +16,14 @@
 - Production source commit: `af169613c6e809b066c747def1382e48771e9687`; exact release workflow run [48925390770](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48925390770) completed successfully.
 - Source CI [48925390830](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48925390830) passed **865 tests, 0 failures** and generated candidate artifact ID `16595197211`, digest `sha256:6b517cd3162356743847afe6ed9eaa20b8bc8029d39e785ee749d409f652879d`.
 - The deployed candidate's bundle hash exactly matched the approved artifact. Production bindings, 100% traffic and Cron were read back successfully.
-- A later workflow-only candidate `1c182b987a7f9791f6819983c15de6c470fe4459` passed source CI [48925715239](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48925715239) and release verification [48925715181](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48925715181). The idempotency check correctly avoided a redundant deployment because the live Worker bytes already matched.
+- Later workflow-only candidate `1c182b987a7f9791f6819983c15de6c470fe4459` passed source CI [48925715239](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48925715239) and release verification [48925715181](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48925715181). The idempotency check correctly avoided a redundant deployment because the live Worker bytes already matched.
+- Latest workflow-gate commit `ebcdcd601afeea13a487d86495c1e40308f844c2` passed source CI [48925900091](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48925900091) and controlled release verification [48925900054](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48925900054). The full release gate passed and again skipped a redundant deployment; production remains v99.
 - The real-AI isolated proof was previously completed for candidate `6b558da626f85ef3146e6e49fc562c3480d446a8`: run [48923410300](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48923410300), proof artifact ID `16594339074`. It recorded successful real Workers AI verification, writing smoke, network blocking, zero public writes, scheduled-handler execution and D1 replay.
 - Cloudflare's daily free Workers AI allocation was exhausted during repeat verification attempts. The release gate reused the earlier proof only because the deployable production Worker SHA-256 was byte-for-byte identical (`d6d39...`) and Cloudflare independently confirmed that the isolated Worker had no diagnostic-token secret binding. No paid browser service or account upgrade was used. A future candidate with different deployable bytes still requires fresh real-AI proof; quota failure must block that release.
 
 ## Automated release process
 
-- Owner pushes to `rusty-production-release-20261211` automatically trigger exact-SHA source CI and the controlled production release workflow. The normal path no longer requires manual workflow dispatch, copying commit hashes or typing confirmation strings.
+- Owner pushes to `rusty-production-release-20261211` automatically trigger exact-SHA source CI and the controlled production release workflow. The source-CI workflow also has an owner-usable manual dispatch path for recovery. The normal path requires no manual workflow dispatch, copying commit hashes or typing confirmation strings.
 - The workflow verifies the owner push is the current branch head, source-CI artifact checksums, the isolated proof or the narrowly scoped identical-bundle proof fallback, no unreviewed D1 migration, production bindings, deployed bundle hash, 100% traffic and unchanged Cron.
 - A manual dispatch remains available for exceptional diagnostics. No second human approval is required.
 - The production workflow now avoids a redundant deployment when the exact candidate bytes are already live.
