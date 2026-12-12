@@ -270,6 +270,12 @@ test('actual production scheduled handler replays posts, community comments and 
           usage: { neurons: 12 }
         };
       }
+      if (prompt.includes('moltbook comments') || prompt.includes('first comment on a real moltbook discussion')) {
+        return {
+          response: 'That claim needs a proper test, mate; otherwise we are guessing.',
+          usage: { neurons: 12 }
+        };
+      }
       postDraft += 1;
       return {
         response: DISTINCT_POSTS[postDraft - 1] ?? `A fresh, distinct observation about everyday absurdity number ${postDraft}, with a sharp punchline.`,
