@@ -851,3 +851,27 @@ test('Rusty never exceeds one correction pass per independent parse', async () =
   assert.equal(out.verificationAttemptCount, 4);
   assert.equal(submissions, 0);
 });
+
+test('repairs null and empty-object numeric fields instead of stopping after two parses', async () => {
+  const passes = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async (_challenge, context) => {
+      passes.push(context.pass);
+      return context.pass <= 2
+        ? { ...s, operandA: null, operandB: {}, confidence: null }
+        : { ...s };
+    },
+    fetchImpl: async () => {
+      submissions += 1;
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: c } });
+  assert.equal(out.status, 'verified');
+  assert.deepEqual(passes, [1, 2, 3, 4]);
+  assert.equal(out.verificationAttemptCount, 4);
+  assert.equal(submissions, 1);
+});
