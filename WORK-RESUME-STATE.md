@@ -31,7 +31,7 @@ This is the newest verified handover and supersedes the older 22:56 checkpoint b
 ## Drafts and post slots
 
 - Current editorial rubric re-score: **7/18** saved original-post drafts pass; **11/18** fail. Saved notification reply texts: **1/20** pass; **19/20** fail. No draft text was edited or published.
-- All 25 post-slot records now show state `skipped`; 20 stale queued slots dated 9–12 December were closed as skipped at 23:37 UTC and the five pre-launch slots were already skipped. Scheduled-post jobs remain held/completed as recorded; nothing was published. There are 18 saved original-post drafts. The D1 state change is visible in read-back; this audit did not write those rows.
+- All 25 post-slot records now show state `skipped`; 20 stale queued slots dated 9–12 December were closed as skipped at 23:37 UTC and the five pre-launch slots were already skipped. Scheduled-post jobs are now 18 held, 6 completed and 1 failed, with **zero queued**; nothing was published during this audit. There are 18 saved original-post drafts. The D1 state change is visible in read-back; this audit did not write those rows.
 
 ## Profiles and isolated restart
 
