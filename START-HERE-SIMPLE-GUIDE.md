@@ -25,9 +25,12 @@ Live Rusty currently runs on its scheduled 15- and 45-minute marks. Do not chang
 ### 1. Cloudflare — where Rusty runs
 - **Live Rusty** is the real production agent.
 - **Safe Test Rusty** is the isolated practice area.
-- The 49 other Rusty workers are labelled retired and quarantined. Their workers.dev addresses and preview addresses have been checked and disabled. They have no scheduled runs.
+- The 50 other Rusty workers are labelled retired and quarantined. Their workers.dev addresses and preview addresses have been checked and disabled. They have no scheduled runs.
 - The old HQ Worker, `rusty-balls-v1-hq`, is also quarantined: its public and preview addresses are disabled. Its database and credentials are retained, not deleted.
-- Some retired workers still have old credentials, databases, shared Durable Objects or service connections. Do not delete them until each dependency and any stored data have been checked. A retired label alone is not proof that deletion is safe.
+- Some retired workers still have old credentials, databases, shared Durable Objects or service connections. The dependency audit confirmed that one retired worker still binds the live production D1 database, the old HQ worker also binds that same database, and several retired test/recovery workers share service bindings, Durable Objects and KV namespaces. Do not delete them until each dependency, source backup and stored data have been checked. A retired label alone is not proof that deletion is safe.
+- The inventory found 50 retired Rusty Workers, all without Cron schedules. Their public/preview endpoints remain disabled.
+- Several KV namespaces still contain substantial Rusty memory, legacy-import or recovery data. Some namespaces have more than one page of keys. They must be preserved until contents and backup completeness are verified.
+- The available D1 archive manifest describes an isolated test database, not the current live production database. Do not treat it as proof that production data has a verified backup.
 
 ### 2. GitHub — the Workshop
 Repository: `neillwilliammartin-web/rusty-engineering-record`
