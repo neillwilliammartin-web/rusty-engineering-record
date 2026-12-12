@@ -91,7 +91,7 @@ function parseJson(s) {
 }
 function strictModelScalar(value, allowedKeys) {
   if (Number.isFinite(value)) return value;
-  if (typeof value === 'string' && /^[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)$/u.test(value.trim())) {
+  if (typeof value === 'string' && /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(value.trim())) {
     const parsed = Number(value.trim());
     return Number.isFinite(parsed) ? parsed : null;
   }
@@ -102,7 +102,7 @@ function strictModelScalar(value, allowedKeys) {
     .map(key => record[key])
     .map(candidate => {
       if (Number.isFinite(candidate)) return candidate;
-      if (typeof candidate === 'string' && /^[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)$/u.test(candidate.trim())) {
+      if (typeof candidate === 'string' && /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(candidate.trim())) {
         const parsed = Number(candidate.trim());
         return Number.isFinite(parsed) ? parsed : null;
       }
