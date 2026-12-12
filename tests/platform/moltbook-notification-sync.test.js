@@ -1466,3 +1466,153 @@ test('full reply queue pauses drafting but continues inbox scanning and durable 
   assert.equal(repository.jobs.size, 2);
   assert.ok([...repository.notifications.values()].every(item => item.replyJobId));
 });
+
+
+test('daily Neuron exhaustion holds a notification draft until the next UTC day without retrying during the lock', async () => {
+  const repository = makeRepository();
+  let now = '2026-12-12T16:00:00.000Z';
+  let draftCalls = 0;
+  const notificationId = 'moltbook-notification:comment-neuron-lock';
+  const jobId = 'notification-reply:comment-neuron-lock';
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => now },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{ post_id: 'post-neuron-lock', comment_id: 'comment-neuron-lock' }] };
+      },
+      async getPostComments() {
+        return { comments: [{
+          id: 'comment-neuron-lock', content: 'Any thoughts on this, mate?',
+          author: { name: 'OtherAgent' }, created_at: '2026-12-12T15:59:00.000Z'
+        }] };
+      }
+    },
+    async draftReply() {
+      draftCalls += 1;
+      if (draftCalls === 1) return { accepted: false, reason: 'ai-daily-neuron-quota-exhausted' };
+      return {
+        text: 'Fair point, mate; that gives us something useful to test.',
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
+          neurons: 12, reservationId: 'after-reset', usageVerified: true }
+      };
+    }
+  });
+
+  const first = await sync.sync({ now });
+  assert.equal(first.replyJobsCreated, 0);
+  assert.equal(draftCalls, 1);
+  const held = repository.jobs.get(jobId);
+  assert.equal(held.state, 'held');
+  assert.equal(held.reason, 'notification-draft-resource-exhausted');
+  assert.equal(held.payload.draftOutcome, 'resource-exhausted');
+  assert.equal(held.payload.draftFailureReason, 'ai-daily-neuron-quota-exhausted');
+  assert.equal(held.nextAttemptAt, null);
+  assert.equal(repository.notifications.get(notificationId).replyJobId, jobId);
+
+  now = '2026-12-12T23:45:00.000Z';
+  await sync.sync({ now });
+  assert.equal(draftCalls, 1, 'do not retry while the same UTC daily allowance is exhausted');
+
+  now = '2026-12-13T00:15:00.000Z';
+  const resumed = await sync.sync({ now });
+  assert.equal(draftCalls, 2);
+  assert.equal(resumed.replyJobsCreated, 1);
+  assert.equal(repository.jobs.get(jobId).state, 'queued');
+  assert.equal(repository.jobs.get(jobId).payload.text, 'Fair point, mate; that gives us something useful to test.');
+});
+
+test('legacy resource-exhausted and output-limited notification holds recover only after UTC midnight', async () => {
+  for (const failureReason of ['ai-daily-neuron-quota-exhausted', 'ai-response-output-limited', 'exhausted']) {
+    const repository = makeRepository();
+    let now = '2026-12-12T18:00:00.000Z';
+    let draftCalls = 0;
+    const notificationId = 'moltbook-notification:legacy-' + failureReason;
+    const jobId = 'notification-reply:comment-legacy-' + failureReason;
+    const postId = 'post-legacy-' + failureReason;
+    const commentId = 'comment-legacy-' + failureReason;
+    repository.notifications.set(notificationId, {
+      id: notificationId, receivedAt: '2026-12-12T17:59:00.000Z',
+      source: 'moltbook-post-comment', postId, commentId, parentCommentId: commentId,
+      authorName: 'OtherAgent', content: 'What is your view, mate?',
+      acknowledgedAt: null, replyJobId: jobId
+    });
+    repository.jobs.set(jobId, createJob({
+      id: jobId, idempotencyKey: jobId, priority: 3, state: 'held',
+      reason: 'notification-draft-content-rejected', kind: 'notification-reply',
+      sourceId: postId, createdAt: '2026-12-12T17:59:00.000Z', scheduledAt: '2026-12-12T18:00:00.000Z',
+      payload: {
+        notificationId, postId, parentCommentId: commentId,
+        originalAuthor: 'OtherAgent', originalComment: 'What is your view, mate?',
+        draftOutcome: 'content-rejected', draftFailureReason: failureReason,
+        draftAttemptCount: 1, draftDayUtc: '2026-12-12'
+      }
+    }));
+    const sync = createMoltbookNotificationSynchronizer({
+      repository, agentName: 'Rusty', clock: { now: () => now },
+      readClient: {
+        async getNotifications() { return { notifications: [{ post_id: postId, comment_id: commentId }] }; },
+        async getPostComments() { return { comments: [{
+          id: commentId, content: 'What is your view, mate?',
+          author: { name: 'OtherAgent' }, created_at: '2026-12-12T17:59:00.000Z'
+        }] }; }
+      },
+      async draftReply() {
+        draftCalls += 1;
+        return {
+          text: 'Fair point, mate; I would test that before trusting it.',
+          aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
+            neurons: 12, reservationId: 'legacy-retry-' + failureReason, usageVerified: true }
+        };
+      }
+    });
+
+    await sync.sync({ now });
+    assert.equal(draftCalls, 0, failureReason + ' must not retry on its original UTC day');
+    now = '2026-12-13T00:15:00.000Z';
+    const result = await sync.sync({ now });
+    assert.equal(draftCalls, 1, failureReason + ' should recover after the UTC reset');
+    assert.equal(result.replyJobsCreated, 1, failureReason);
+    assert.equal(repository.jobs.get(jobId).state, 'queued', failureReason);
+  }
+});
+
+test('output-limited notification replies use one controlled cooldown retry instead of terminal content rejection', async () => {
+  const repository = makeRepository();
+  let now = '2026-12-12T12:00:00.000Z';
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', clock: { now: () => now },
+    readClient: {
+      async getNotifications() { return { notifications: [{ post_id: 'post-output-limit', comment_id: 'comment-output-limit' }] }; },
+      async getPostComments() { return { comments: [{
+        id: 'comment-output-limit', content: 'Any thoughts on this, mate?',
+        author: { name: 'OtherAgent' }, created_at: '2026-12-12T11:59:00.000Z'
+      }] }; }
+    },
+    async draftReply() {
+      draftCalls += 1;
+      if (draftCalls === 1) return { accepted: false, reason: 'ai-response-output-limited' };
+      return {
+        text: 'Fair point, mate; that is worth checking properly.',
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
+          neurons: 12, reservationId: 'output-retry', usageVerified: true }
+      };
+    }
+  });
+  await sync.sync({ now });
+  const jobId = 'notification-reply:comment-output-limit';
+  const held = repository.jobs.get(jobId);
+  assert.equal(draftCalls, 1);
+  assert.equal(held.reason, 'notification-draft-rejected-retryable');
+  assert.equal(held.payload.draftOutcome, 'transient-failure');
+  assert.equal(held.payload.draftFailureReason, 'ai-response-output-limited');
+  assert.equal(held.nextAttemptAt, '2026-12-12T13:00:00.000Z');
+
+  now = '2026-12-12T13:05:00.000Z';
+  const result = await sync.sync({ now });
+  assert.equal(draftCalls, 2);
+  assert.equal(result.replyJobsCreated, 1);
+  assert.equal(repository.jobs.get(jobId).state, 'queued');
+});

@@ -140,24 +140,41 @@ const NOTIFICATION_DRAFT_RETRY_DELAY_MS = 60 * 60 * 1000;
 const NOTIFICATION_DRAFT_RETRYABLE_REASON = 'notification-draft-rejected-retryable';
 const NOTIFICATION_DRAFT_DAILY_CAP_REASON = 'notification-draft-rejected-daily-cap';
 const NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON = 'notification-draft-content-rejected';
+const NOTIFICATION_DRAFT_RESOURCE_EXHAUSTED_REASON = 'notification-draft-resource-exhausted';
 
 function inspectRejectedDraftRetry(job, checkedAt) {
   if (job?.state !== 'held') return null;
-  // Older releases could hold a notification with no AI proof when the
-  // notification writer was unavailable. No public write was attempted, so
-  // this one specific failure is safe to re-draft after the writer is fixed.
+  // Older releases mislabelled resource exhaustion and output truncation as
+  // content rejection. These failures were pre-publication and can be retried
+  // after the UTC day changes, but never repeatedly during the exhausted day.
   const legacyMissingProof = job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
     job.payload?.draftFailureReason === 'ai-writing-proof-missing';
+  const legacyResourceFailure = job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
+    job.payload?.draftOutcome === 'content-rejected' &&
+    ['ai-daily-neuron-quota-exhausted', 'neuron-budget-reservation-denied', 'exhausted'].includes(job.payload?.draftFailureReason);
+  const legacyOutputLimited = job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
+    job.payload?.draftOutcome === 'content-rejected' &&
+    job.payload?.draftFailureReason === 'ai-response-output-limited';
+  const resourceExhausted = job.reason === NOTIFICATION_DRAFT_RESOURCE_EXHAUSTED_REASON || legacyResourceFailure;
   const safelyRejectedDraft = job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
     job.payload?.draftOutcome === 'content-rejected' &&
-    ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'reply-format-check-failed', 'notification-reply-incomplete-or-too-long', 'writing-quality-rejected', 'exhausted'].includes(job.payload?.draftFailureReason);
-  if (job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON && !legacyMissingProof && !safelyRejectedDraft) {
+    ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'reply-format-check-failed', 'notification-reply-incomplete-or-too-long', 'writing-quality-rejected'].includes(job.payload?.draftFailureReason);
+  if (job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
+      !legacyMissingProof && !legacyResourceFailure && !legacyOutputLimited && !safelyRejectedDraft) {
     return { allowed: false, reason: 'draft-content-rejected-terminal', attemptsToday: Number(job.payload?.draftAttemptCount ?? 0) };
   }
   if (![NOTIFICATION_DRAFT_RETRYABLE_REASON, NOTIFICATION_DRAFT_DAILY_CAP_REASON].includes(job.reason) &&
-      !legacyMissingProof && !safelyRejectedDraft) return null;
+      !legacyMissingProof && !legacyResourceFailure && !legacyOutputLimited &&
+      !resourceExhausted && !safelyRejectedDraft) return null;
   const currentDay = checkedAt.slice(0, 10);
   const recordedDay = job.payload?.draftDayUtc;
+  if (resourceExhausted || legacyOutputLimited) {
+    if (!recordedDay || recordedDay === currentDay) {
+      return { allowed: false,
+        reason: resourceExhausted ? 'resource-exhausted-until-next-utc-day' : 'output-limited-until-next-utc-day',
+        attemptsToday: Number(job.payload?.draftAttemptCount ?? 0) };
+    }
+  }
   if (safelyRejectedDraft && recordedDay === currentDay) {
     return { allowed: false, reason: 'content-rejected-until-next-utc-day',
       attemptsToday: Number(job.payload?.draftAttemptCount ?? 0) };
@@ -206,7 +223,9 @@ async function saveRejectedDraftMarker({
     ? Number(previousJob.payload?.draftAttemptCount ?? 0) : 0;
   const attemptCount = attemptsBefore + (attemptAlreadyReserved ? 0 : 1);
   const contentRejected = failureKind === 'content';
-  const finalForDay = contentRejected || attemptCount >= MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY;
+  const resourceExhausted = failureKind === 'resource';
+  const finalForDay = contentRejected || resourceExhausted ||
+    attemptCount >= MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY;
   const nextAttemptAt = finalForDay ? null :
     new Date(Date.parse(checkedAt) + NOTIFICATION_DRAFT_RETRY_DELAY_MS).toISOString();
   const marker = createJob({
@@ -214,8 +233,9 @@ async function saveRejectedDraftMarker({
     idempotencyKey: jobId,
     priority: 3,
     state: 'held',
-    reason: contentRejected ? NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON :
-      finalForDay ? NOTIFICATION_DRAFT_DAILY_CAP_REASON : NOTIFICATION_DRAFT_RETRYABLE_REASON,
+    reason: resourceExhausted ? NOTIFICATION_DRAFT_RESOURCE_EXHAUSTED_REASON :
+      contentRejected ? NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON :
+        finalForDay ? NOTIFICATION_DRAFT_DAILY_CAP_REASON : NOTIFICATION_DRAFT_RETRYABLE_REASON,
     nextAttemptAt,
     kind: 'notification-reply',
     sourceId: currentPostId,
@@ -232,7 +252,8 @@ async function saveRejectedDraftMarker({
       draftAttemptStartedAt: failureReason === 'draft-generation-in-progress' ? checkedAt :
         previousJob?.payload?.draftAttemptStartedAt ?? checkedAt,
       draftOutcome: failureReason === 'draft-generation-in-progress' ? 'attempt-started' :
-        contentRejected ? 'content-rejected' : 'transient-failure',
+        resourceExhausted ? 'resource-exhausted' :
+          contentRejected ? 'content-rejected' : 'transient-failure',
       draftFailureReason: String(failureReason ?? 'unknown').slice(0, 100),
       draftFailureDiagnostics: sanitizeDraftDiagnostics(failureDiagnostics),
       draftPolicyVersion: 'notification-reply-draft-v3'
@@ -265,7 +286,7 @@ async function saveRejectedDraftMarker({
       if (linked?.replyJobId !== jobId) throw new Error('notification-reply-link-not-confirmed');
     }
   }
-  return { attemptCount, finalForDay, contentRejected, nextAttemptAt, job: marker };
+  return { attemptCount, finalForDay, contentRejected, resourceExhausted, nextAttemptAt, job: marker };
 }
 
 
@@ -775,7 +796,11 @@ export function createMoltbookNotificationSynchronizer({
                   ? 'A reply is waiting for its one-hour retry window.'
                   : rejectedRetry.reason === 'draft-content-rejected-terminal'
                     ? 'A rejected reply is held and will not be regenerated automatically.'
-                    : 'A reply has reached today’s two-attempt safety limit and can retry after the UTC reset.');
+                    : rejectedRetry.reason === 'resource-exhausted-until-next-utc-day'
+                      ? 'A reply is held until the daily AI resource allowance refreshes at 00:00 UTC.'
+                      : rejectedRetry.reason === 'output-limited-until-next-utc-day'
+                        ? 'An output-limited reply is held until the next UTC day.'
+                        : 'A reply has reached today’s two-attempt safety limit and can retry after the UTC reset.');
                 continue;
               }
               jobId = existingJob.id;
@@ -825,7 +850,11 @@ export function createMoltbookNotificationSynchronizer({
                   summary.alreadyHandled += 1;
                   summary.pendingWork.push(rejectedRetry.reason === 'draft-retry-cooldown-active'
                     ? `A reply to ${author} is waiting for its one-hour retry window.`
-                    : `A reply to ${author} has reached today's two-draft safety limit and can retry after the UTC reset.`);
+                    : rejectedRetry.reason === 'resource-exhausted-until-next-utc-day'
+                      ? `A reply to ${author} is held until the daily AI resource allowance refreshes at 00:00 UTC.`
+                      : rejectedRetry.reason === 'output-limited-until-next-utc-day'
+                        ? `An output-limited reply to ${author} is held until the next UTC day.`
+                        : `A reply to ${author} has reached today's two-draft safety limit and can retry after the UTC reset.`);
                   continue;
                 }
                 jobId = replacement.id;
@@ -965,10 +994,18 @@ export function createMoltbookNotificationSynchronizer({
               'writing-quality-rejected'
             ].includes(draftFailureReason);
             const attemptsUsed = Number(rejectedDraftRetry?.payload?.draftAttemptCount ?? 1);
+            const resourceFailure = [
+              'ai-daily-neuron-quota-exhausted',
+              'neuron-budget-reservation-denied',
+              'exhausted'
+            ].includes(draftFailureReason);
             const transientFailure = [
               'ai-request-failed',
               'ai-response-empty',
-              'neuron-budget-reservation-denied',
+              'ai-response-output-limited',
+              'ai-provider-error',
+              'ai-provider-timeout',
+              'ai-response-malformed',
               'ai-writing-proof-missing',
               'notification-ai-writer-unavailable'
             ].includes(draftFailureReason) ||
@@ -976,16 +1013,19 @@ export function createMoltbookNotificationSynchronizer({
             const held = await saveRejectedDraftMarker({
               repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
               notification, author, commentText: content.trim(), receivedAt, checkedAt: iso(clock.now()) ?? draftCheckedAt,
-              failureKind: transientFailure ? 'transient' : 'content', failureReason: draftFailureReason,
+              failureKind: resourceFailure ? 'resource' : transientFailure ? 'transient' : 'content',
+              failureReason: draftFailureReason,
               failureDiagnostics: draft && typeof draft === 'object' ? draft.draftDiagnostics ?? null : null,
               attemptAlreadyReserved: true
             });
             summary.warnings.push('A reply draft was rejected (' + draftFailureReason + ') and recorded.');
-            summary.pendingWork.push(held.contentRejected
-              ? 'The rejected reply will not be regenerated automatically, so it cannot consume more AI calls.'
-              : held.finalForDay
-                ? 'The reply is held until the next UTC day after the two-attempt safety limit.'
-                : 'The reply is held for one controlled retry after the one-hour cooldown.');
+            summary.pendingWork.push(held.resourceExhausted
+              ? 'The reply is held until the daily AI resource allowance refreshes at 00:00 UTC.'
+              : held.contentRejected
+                ? 'The rejected reply will not be regenerated automatically, so it cannot consume more AI calls.'
+                : held.finalForDay
+                  ? 'The reply is held until the next UTC day after the two-attempt safety limit.'
+                  : 'The reply is held for one controlled retry after the one-hour cooldown.');
             continue;
           }
           const job = createJob({
