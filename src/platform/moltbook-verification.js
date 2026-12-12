@@ -89,38 +89,35 @@ function parseJson(s) {
     return parsePartialJsonObject(s);
   }
 }
-function strictModelScalar(value, allowedKeys) {
+function strictModelScalar(value, allowedKeys, depth = 0) {
   if (Number.isFinite(value)) return value;
   if (typeof value === 'string' && /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(value.trim())) {
     const parsed = Number(value.trim());
     return Number.isFinite(parsed) ? parsed : null;
   }
   const record = obj(value);
-  if (!record) return null;
-  const candidates = allowedKeys
-    .filter(key => Object.hasOwn(record, key))
-    .map(key => record[key])
-    .map(candidate => {
-      if (Number.isFinite(candidate)) return candidate;
-      if (typeof candidate === 'string' && /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(candidate.trim())) {
-        const parsed = Number(candidate.trim());
-        return Number.isFinite(parsed) ? parsed : null;
-      }
-      return null;
-    })
+  if (!record || depth >= 4) return null;
+  const candidates = Object.keys(record)
+    .filter(key => allowedKeys.includes(key))
+    .map(key => strictModelScalar(record[key], allowedKeys, depth + 1))
     .filter(candidate => candidate !== null);
-  return candidates.length === 1 ? candidates[0] : null;
+  const unique = [...new Set(candidates)];
+  return unique.length === 1 ? unique[0] : null;
 }
 
-function strictModelEvidence(value) {
+function strictModelEvidence(value, depth = 0) {
   if (typeof value === 'string' && value.trim()) return value.trim().slice(0, 140);
   const record = obj(value);
-  if (!record) return null;
-  const candidates = ['text', 'quote', 'verbatim', 'evidence', 'sourceText', 'phrase', 'raw']
-    .filter(key => Object.hasOwn(record, key))
-    .map(key => record[key])
-    .filter(candidate => typeof candidate === 'string' && candidate.trim())
-    .map(candidate => candidate.trim().slice(0, 140));
+  if (!record || depth >= 4) return null;
+  const allowedKeys = [
+    'text', 'quote', 'verbatim', 'evidence', 'sourceText', 'source_text',
+    'phrase', 'raw', 'value', 'content', 'text_content', 'quoted_text',
+    'verbatim_text', 'evidence_text', 'source'
+  ];
+  const candidates = Object.keys(record)
+    .filter(key => allowedKeys.includes(key))
+    .map(key => strictModelEvidence(record[key], depth + 1))
+    .filter(Boolean);
   const unique = [...new Set(candidates)];
   return unique.length === 1 ? unique[0] : null;
 }
@@ -128,9 +125,14 @@ function strictModelEvidence(value) {
 function normalizeWorkersAiInterpretation(value) {
   const record = obj(value);
   if (!record) return value;
-  const operandA = strictModelScalar(record.operandA, ['value', 'number', 'numericValue', 'amount', 'operand']);
-  const operandB = strictModelScalar(record.operandB, ['value', 'number', 'numericValue', 'amount', 'operand']);
-  const confidence = strictModelScalar(record.confidence, ['value', 'score', 'confidence', 'probability']);
+  const scalarKeys = [
+    'value', 'number', 'numericValue', 'numeric_value', 'number_value',
+    'amount', 'operand', 'result', 'rawValue', 'raw_value',
+    'score', 'confidence', 'probability', 'confidenceScore', 'confidence_score'
+  ];
+  const operandA = strictModelScalar(record.operandA, scalarKeys);
+  const operandB = strictModelScalar(record.operandB, scalarKeys);
+  const confidence = strictModelScalar(record.confidence, scalarKeys);
   return {
     ...record,
     operandA,
@@ -1306,7 +1308,8 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
       outputText
     ];
     const raw = candidates.map(contentText).find(value => value) ?? '';
-    const parsed = normalizeWorkersAiInterpretation(parseJson(raw));
+    const rawParsed = parseJson(raw);
+    const parsed = normalizeWorkersAiInterpretation(rawParsed);
     const usage = obj(r?.usage) ?? {};
     const messageContent = r?.choices?.[0]?.message?.content;
     const responseDiagnostics = {
@@ -1322,10 +1325,10 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
         ? usage.completion_tokens : Number.isSafeInteger(usage.output_tokens) && usage.output_tokens >= 0
           ? usage.output_tokens : null,
       structuredKeys: parsed ? Object.keys(parsed).filter(key => !key.startsWith('_')).slice(0, 12) : [],
-      nestedFieldKeys: parsed ? Object.fromEntries(
+      nestedFieldKeys: rawParsed ? Object.fromEntries(
         ['operandA', 'operandB', 'confidence', 'aE', 'bE', 'opE', 'qE']
-          .filter(key => obj(parseJson(raw)?.[key]))
-          .map(key => [key, Object.keys(obj(parseJson(raw)?.[key]) ?? {}).slice(0, 8)])
+          .filter(key => obj(rawParsed[key]))
+          .map(key => [key, Object.keys(obj(rawParsed[key]) ?? {}).slice(0, 8)])
       ) : {}
     };
     return parsed ? { ...parsed, _rawResponse: safeText(raw, 1200), _responseDiagnostics: responseDiagnostics }
