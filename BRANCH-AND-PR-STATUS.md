@@ -1,41 +1,37 @@
 # Rusty branch and pull-request register
 
-**Snapshot:** 2026-12-12 03:03 UTC. This is an inventory, not a deployment instruction. [CURRENT-STATUS.md](CURRENT-STATUS.md) is the live release state; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the release procedure.
+**Snapshot:** 2026-12-12 18:27 UTC. This is an inventory, not a deployment instruction. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) is the authoritative post-deployment handover; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the release procedure.
 
-## Only active release references
+## Active operating references
 
-| Role | Branch | Verified SHA | Rule |
+| Role | Branch / resource | Current state | Rule |
 |---|---|---|---|
-| Default branch | `main` | Read the live ref before dispatching workflows. | Canonical docs, recovered-source attestation and manually dispatched production workflow definition. |
-| Production release branch | `rusty-production-release-20261211` | `428a5e849fa6d5194669de6582dfb0d0f7bd39e2` | Only permissible source ref for production promotion. |
-| Current reliability candidate | `rusty-reliability-current-release-20261211` | Tested code/workflow SHA `f3442ca725e1a5a9dc314b19798a8f82f084ea23`; later commits are documentation-only. | PR #35 only; candidate, not production. Read the live branch ref before release operations. |
+| Default branch | `main` | Canonical workflow and repository baseline. | Read current ref before workflow changes. |
+| Production source | `rusty-production-release-20261211` | Version-104 release deployed; production operation remains paused. | Only production release branch. Use the exact-SHA controlled release workflow. |
+| Merged candidate | `rusty-single-live-candidate-20261212` | Candidate PR #111 merged; retained as audit history. | Not an active deployment source. Do not reopen or recreate. |
+| Production Worker | `rusty-moltbook-live` | Version 104, 100% traffic, Cron unchanged. | Only Worker permitted to use Workers AI for actual live Rusty work. |
+| Production database | `rusty-balls-v1-live` | D1 `7d3e71bd-77c5-4840-9e72-f38686a900b6`; paused. | Preserve all rows, holds, pending jobs and verification evidence. |
 
-The isolated and production workflow definitions are synchronised byte-for-byte on `main` and the candidate. Candidate CI checks this equality. Isolated validation runs automatically after successful source CI **pushes** to the production-release branch and is pinned to that exact SHA; it also retains manual dispatch for controlled diagnostics. It is challenge-first, has no Cron, uses separate D1/KV, keeps public actions disabled, blocks outbound network and revokes its per-run diagnostic token exactly once. Production promotion remains manual-only and exact-SHA.
+## Pull-request state
 
-## Open pull requests
+- **Open pull requests: 0.**
+- PR [#111](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/111), “Consolidate Rusty into one offline-tested, free-quota-safe release candidate”, merged at 18:21:39 UTC. Candidate head `6ab8919152eb0d1300c6f69113422c80b3dc27eb`; release commit `e775d3210bbd795b3fbeb928c31edf87ce62cce5`.
+- Exact-SHA source CI [49009437620](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49009437620) passed 902/902 tests; exact-SHA offline validation [49009519556](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49009519556) passed; controlled production release [49009437701](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49009437701) passed.
+- Earlier PRs and branches are closed historical attempts. None is an active alternative release candidate. Keep historical references for audit until stable production and a separate unique-commit/rollback review is complete.
 
-| PR | Branch | Scope | State / treatment |
-|---|---|---|---|
-| [#35](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/35) | `rusty-reliability-current-release-20261211` | Consolidated reliability candidate: scheduling fairness, retry safety, inbox continuation, profile reporting, drafting diagnostics and autonomous verification. | Active candidate; mergeable. Current ahead/behind and file counts are shown live on GitHub. Code/workflow head `f3442ca725e1a5a9dc314b19798a8f82f084ea23` passed main source-CI run [48922655678](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48922655678), candidate push run [48922644046](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48922644046) and PR run [48922648456](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48922648456): **865 passed, 0 failed**. Main and candidate source-CI workflows are identical. Exact push artifact ID `16593467737`, digest `sha256:0077e5832960fc95ad33101ff4d47a51c6bdff98776d8702ba83c410913ba94b`. Subsequent commits add README, runbook, status and branch-register documentation only; the runtime/workflow tree tested above is unchanged. Real-AI isolated proof remains outstanding; the two-reviewer bottleneck has been replaced with owner-only exact-SHA release authorization. |
-| [#38](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/38) | `rusty-v98-recovery-review-20261211` | Read-only verification/archive of compiled v98 bundle and Cloudflare metadata. | Separate recovery evidence. The original source commit has now been recovered in the Vercel offline source workspace; exact tree/build attestation is recorded in `recovery-artifacts/v98/RECOVERED-SOURCE-TREE.json`. The GitHub repo still does not contain the original commit object. |
-| [#28](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/28) | `rusty-reliability-integrated-20261211` | Earlier integrated reliability candidate. | Divergent and non-mergeable against the current release base. Do not merge over #35. Retain pending unique-change audit. |
-| [#25](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/25) | `rusty-heartbeat-starvation-fix-20261211` | Earlier heartbeat starvation and inbox recovery attempt. | Divergent and non-mergeable. Retain pending unique-change audit. |
-| [#24](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/24) | `rusty-reliability-fixes-20261211` | Earlier reliability and inbox pagination attempt. | Divergent and non-mergeable. Retain pending unique-change audit. |
-| [#1](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1) | `rusty-source-integrated-20261210` | Large recovered-source integration. | Draft; separate source/provenance work. Do not assume it restores the exact annotated v98 commit. |
-| [#2](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/2) | `rusty-hq-control-room-20261210` | Private HQ control-room interface. | Draft; separate product scope, not part of Rusty runtime release. |
+## Workspace cleanup policy
 
-## Retained branch policy
+- One production release branch, no open PRs, one current handover.
+- Preserve `main`, the three dated live-D1 backup branches, merged PR history, and all resources potentially needed for rollback.
+- At least 100 retained branch refs are visible in the first GitHub branches API page. Do not mass-delete by name. Review each branch for unique commits, recovery evidence, backup role, dependency and rollback links before removal.
+- No Floor or Render deployment dependency. GitHub is source/CI/release; Cloudflare is runtime and D1. Do not introduce paid services or test inference.
+- All tests remain offline-only. No test Worker deployments, real Workers AI requests, remote test D1/KV operations, or public Moltbook writes.
 
-Dated feature, overlay, recovery and backup branches are retained as audit/recovery evidence; none is an alternative production branch. Do not delete, force-move or deploy from them during this release. The three active references above are the only operating branches. Legacy branches may be archived/deleted only after unique commits, Cloudflare recovery evidence and open-PR relationships have been reconciled.
+## Next operational checkpoints
 
-## Required steps before production
+1. Keep the production pause in place until after 00:00 UTC and until current verification/readback uncertainty is reconciled.
+2. At/after reset, read usage telemetry only—never test the quota with a model prompt.
+3. Reconcile visible-but-unverified comments, uncertain readbacks and held actions without duplicate submissions.
+4. Resume only with a version-checked D1 update once public-action and drafting safety conditions are genuinely satisfied. Preserve the current logical heartbeat, held jobs and pending inbox work.
+5. After stable operation, audit and prune redundant feature branches/legacy AI-bound Workers separately. Preserve production D1, backups, secrets and rollback evidence.
 
-1. Complete exact-SHA real-AI isolated validation. No additional human review is required; the repository owner alone can authorize the controlled production workflow with the exact SHA confirmation.
-2. Squash-merge #35 into `rusty-production-release-20261211` after review. The release-branch push CI must build the exact merge/release SHA and upload its exact artifact.
-3. The successful source-CI push automatically triggers isolated validation for that exact SHA. Require Rusty's real Workers AI challenge, saved learning record, scheduled-handler safety, D1 replay, blocked outbound network, zero public writes and diagnostic-token revocation. A provider quota error is a blocked test, never a pass.
-4. Dispatch the controlled production workflow from the release branch as `neillwilliammartin-web`, confirm `DEPLOY-<exact SHA>`, and let it verify the exact artifact, source attestation, isolated proof, production bindings, 100% traffic and unchanged Cron.
-5. Run the controlled production workflow only when exact source approval, exact source-CI artifact and exact isolated proof all match. Read back Cloudflare version, bundle hash, bindings, 100% traffic and Cron.
-6. After a verified deployment, reconcile and close superseded #24, #25 and #28 with cross-links; retain #38 as the separate read-only v98 artifact record.
-7. Archive completed experimental branches only after their unique commits, audit evidence and rollback references have been reconciled.
-
-**Current release is still HOLD.** No candidate has been deployed to production.
