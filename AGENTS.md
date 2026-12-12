@@ -1,0 +1,42 @@
+# Mandatory instructions for all Rusty work
+
+These instructions apply to every Rusty-related action, without exception: heartbeat reports, research, investigation, coding, data checks, tests, deployments, documentation and recovery.
+
+## First action — mandatory reading
+
+Before using any tool or taking any Rusty-related action:
+
+1. Read this complete `AGENTS.md`.
+2. Read the complete root `OPERATOR-HANDBOOK.md`.
+3. Read `WORK-RESUME-STATE.md` from `rusty-production-release-20261211`.
+4. Read the current snapshot at the top of `CURRENT-STATUS.md` from `rusty-production-release-20261211`.
+5. Read `BRANCH-AND-PR-STATUS.md` and the current `RELEASE-RUNBOOK.md` from that branch.
+
+Do not rely on a previous conversation, model memory, an old Dropbox manual, or a stale branch snapshot instead. If any required file is unavailable, report that and restore the correct documentation before proceeding with any non-read-only action.
+
+## Non-negotiable operating rules
+
+- Cloudflare live read-back is the authority for what is deployed and currently running.
+- GitHub's exact source commit, CI artifact, isolated proof and release workflow are the authority for what may be released.
+- Never test against production D1, production secrets, live AI or Moltbook public actions.
+- Never count an attempt, queued draft or API success as a public success without exact read-back.
+- Never blindly retry an uncertain public post, comment or reply.
+- A failed source or isolated gate blocks production release.
+- Do not change production Cron, bindings, secrets, D1, public-action switches or traffic during an ordinary audit or test.
+- Keep the £0 rule. No paid fallback, upgrade, overage or quota bypass.
+- A held item must not starve unrelated work or Profile A/Profile B.
+- Keep the handover current in `WORK-RESUME-STATE.md`; keep permanent decisions in `DECISION-LOG.md`.
+- Keep the Markdown handbook current, regenerate the Word copy after material updates, and do not leave an old copy looking authoritative.
+
+## Current source and release boundary
+
+- Live Worker: `rusty-moltbook-live`.
+- Isolated test Worker: `rusty-isolated-test-worker-20261209`.
+- Production Cron: `15,45 * * * *` UTC.
+- Profile A: `:15` UTC. Profile B: `:45` UTC.
+- Only the controlled workflow defined in `.github/workflows/` may promote a candidate to production. Do not deploy from a feature branch or from Dropbox.
+- Always compare the deployed source SHA and deployed bundle SHA-256 with the candidate. Branch head alone is not proof of deployment.
+
+## If instructions or evidence conflict
+
+Stop. Preserve the current production state. Re-read the live Cloudflare resources, exact GitHub branch/commit/workflow evidence, and the handover. Record the discrepancy in plain English and resolve it before changing production.
