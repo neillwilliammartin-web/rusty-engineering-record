@@ -49,6 +49,66 @@ function sumNotificationDiagnosticDetail(events, key) {
   }, 0);
 }
 
+function buildScheduledWakeSummaries(events) {
+  const bySlot = new Map();
+  for (const event of events) {
+    const slot = event.details?.wakeSlot;
+    if (typeof slot !== 'string' || !Number.isFinite(Date.parse(slot))) continue;
+    let wake = bySlot.get(slot);
+    if (!wake) {
+      wake = {
+        wakeSlot: new Date(Date.parse(slot)).toISOString(),
+        workerRunIds: [],
+        workerSteps: 0,
+        profileChecks: 0,
+        researchProfiles: [],
+        notificationChecks: 0,
+        notificationsSeen: 0,
+        notificationPagesRead: 0,
+        notificationPostsChecked: 0,
+        notificationCommentsChecked: 0,
+        publicActionsAttempted: 0,
+        publicActionsConfirmed: 0,
+        publicActionsHeld: 0,
+        errors: 0
+      };
+      bySlot.set(slot, wake);
+    }
+    const runId = event.details?.workerRunId;
+    if (typeof runId === 'string' && runId && !wake.workerRunIds.includes(runId)) {
+      wake.workerRunIds.push(runId);
+    }
+    if (event.type === 'worker-step-finished') wake.workerSteps += 1;
+    if (['profile-check-completed', 'profile-check-unavailable'].includes(event.type)) wake.profileChecks += 1;
+    if (['research-profile-completed', 'research-profile-failed'].includes(event.type)) {
+      wake.researchProfiles.push({
+        profile: event.details?.profile ?? event.details?.workProfile ?? null,
+        outcome: event.details?.status ?? (event.type === 'research-profile-completed' ? 'completed' : 'failed')
+      });
+    }
+    if (event.type === 'notification-inbox-checked') {
+      wake.notificationChecks += 1;
+      wake.notificationPagesRead += Number(event.details?.notificationPagesRead ?? 0);
+      wake.notificationPostsChecked += Number(event.details?.postsChecked ?? 0);
+      wake.notificationCommentsChecked += Number(event.details?.commentsChecked ?? 0);
+    }
+    if (event.type === 'notification-seen') wake.notificationsSeen += 1;
+    if (['public-action-attempted', 'public-action-confirmed', 'public-action-held'].includes(event.type)) {
+      if (event.details?.attempted === true || event.type !== 'public-action-held') wake.publicActionsAttempted += 1;
+      if (event.type === 'public-action-confirmed' || event.details?.confirmed === true) wake.publicActionsConfirmed += 1;
+      if (event.type === 'public-action-held') wake.publicActionsHeld += 1;
+    }
+    if (event.type === 'error-detected' || event.details?.error === true) wake.errors += 1;
+  }
+  return [...bySlot.values()]
+    .sort((left, right) => Date.parse(left.wakeSlot) - Date.parse(right.wakeSlot))
+    .map(wake => ({
+      ...wake,
+      workerRunIds: [...wake.workerRunIds],
+      researchProfiles: [...wake.researchProfiles]
+    }));
+}
+
 export function createHeartbeatEvent({ id, heartbeatId, at, type, description, details = {} }) {
   if (typeof id !== 'string' || !id.trim()) throw new TypeError('event id required');
   if (typeof heartbeatId !== 'string' || !heartbeatId.trim()) throw new TypeError('heartbeat id required');
@@ -132,6 +192,7 @@ export function buildHeartbeatReport({
   const descriptions = normalizedEvents
     .filter((event) => ['worker-step-finished', 'research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed', 'public-action-confirmed', 'public-action-held', 'error-detected'].includes(event.type))
     .map((event) => event.description);
+  const scheduledWakes = buildScheduledWakeSummaries(normalizedEvents);
   const cleanPending = pendingWork.map(cleanLine).filter(Boolean);
   const cleanProblems = problems.map(cleanLine).filter(Boolean);
   const resourceSnapshot = structuredClone(resourceUsage ?? {});
@@ -186,6 +247,7 @@ export function buildHeartbeatReport({
           warningCount: event.details?.warningCount ?? summary.warningCount ?? summary.warnings ?? 0
         };
       }),
+    scheduledWakes: structuredClone(scheduledWakes),
     workerRunIds: normalizedEvents.map((event) => event.details?.workerRunId).filter(Boolean),
     actionIds: normalizedEvents.map((event) => event.details?.actionId).filter(Boolean),
     jobIds: normalizedEvents.map((event) => event.details?.jobId).filter(Boolean),
@@ -202,6 +264,7 @@ export function buildHeartbeatReport({
     statusText: STATUS_TEXT[status],
     counts,
     whatHappened: descriptions,
+    scheduledWakes,
     stillWaiting: cleanPending,
     problems: cleanProblems,
     resourceUsage: resourceSnapshot,
@@ -229,6 +292,18 @@ export function formatHeartbeatReport(report) {
   ];
   const did = Array.isArray(report.whatHappened) ? report.whatHappened : [];
   lines.push(...(did.length ? did.map((line) => `- ${line}`) : ['- No completed work has been recorded yet.']));
+  lines.push('', 'SCHEDULED WAKE ACTIVITY');
+  const wakes = Array.isArray(report.scheduledWakes) ? report.scheduledWakes : [];
+  if (wakes.length) {
+    for (const wake of wakes) {
+      const profiles = (wake.researchProfiles ?? []).map(item =>
+        `Profile ${String(item.profile ?? '?').toUpperCase()} ${item.outcome ?? 'unknown'}`
+      );
+      lines.push(`- ${wake.wakeSlot}: ${wake.workerSteps ?? 0} worker step(s); ${profiles.length ? profiles.join(', ') : 'no research profile recorded'}; ${wake.notificationChecks ?? 0} inbox check(s), ${wake.notificationsSeen ?? 0} notifications seen; ${wake.publicActionsAttempted ?? 0} public action(s) attempted, ${wake.publicActionsConfirmed ?? 0} confirmed, ${wake.publicActionsHeld ?? 0} held.`);
+    }
+  } else {
+    lines.push('- No separate scheduled-wake details were recorded.');
+  }
   lines.push('', 'STILL WAITING');
   const waiting = Array.isArray(report.stillWaiting) ? report.stillWaiting : [];
   lines.push(...(waiting.length ? waiting.map((line) => `- ${line}`) : ['- No waiting work was reported.']));
