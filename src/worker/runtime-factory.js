@@ -314,7 +314,7 @@ export function createRustyWorkerRuntime(env, {
   const draftWithSharedWritingMaterials = async (input = {}, kind, lane) => {
     const { sharedCreativeContext: precomputedContext, ...draftInput } = input;
     const includeSharedBrief = input.compactPrompt === 'initial-discussion' ||
-      input.purpose === 'conversation-follow-up' || lane === 'scheduled-post';
+      input.purpose === 'conversation-follow-up' || ['scheduled-post', 'community-comment', 'research-cycle-comment'].includes(lane);
     const laneCreativeLimits = {
       'scheduled-post': { maxInspiration: 1, maxResearch: 1, maxVocabulary: 2, maxIdeaPromptPool: 1 },
       'community-comment': { maxInspiration: 1, maxResearch: 0, maxVocabulary: 1, maxIdeaPromptPool: 1 },
