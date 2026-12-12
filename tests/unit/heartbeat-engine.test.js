@@ -542,7 +542,7 @@ test('post heartbeat holds a legacy saved AI draft below the current editorial g
   const baseDraft = selectPostDraft(selected.card, {
     createdAt: now, postSlotKey: slot.key
   });
-  const weakText = 'The office has added another dashboard for every meeting. The calendar has a new colour, the printer has a new label, and the kettle has a new reminder. Everyone seems very pleased with the new system.';
+  const weakText = 'The office has added another dashboard for every meeting. The calendar has a new colour, the printer has a new label, and the filing cabinet has a new reminder. Everyone seems very pleased with the new system.';
   await ideaRepository.savePostDraft({
     ...baseDraft,
     draftId: 'AI-legacy-below-current-editorial-score',
