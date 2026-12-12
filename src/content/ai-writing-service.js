@@ -302,7 +302,6 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const outputTokenLimit = kind === 'comment'
       ? Math.min(repairAttempt > 0 ? repairedCommentOutputLimit : baseCommentOutputLimit, requestedLimit)
       : requestedLimit;
-    if (!cleanSubject && !cleanContext && !cleanSource) throw new TypeError('real discussion or subject context is required');
     const rawBrief = compactNotificationPrompt ? {
       version: 'moltbook-notification-reply-compact-v1',
       kind: 'comment',
