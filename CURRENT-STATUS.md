@@ -12,7 +12,7 @@
 
 ## Public actions, drafts and heartbeat evidence
 
-- Of the 29 historical uncertain actions, **27 are now reconciled by exact individual public GETs**: 18 comments/replies match exact comment ID, content, author, parent comment and parent post; 9 scheduled posts match exact post ID, full saved content and author ID. All 27 remain verification-pending (the 9 posts also await visitor profile-card confirmation), so they are visible-but-unverified, not verified. **2 scheduled posts remain uncertain** with no remote ID and no exact public match; keep them held and do not retry.
+- Reconstructed the exact 29 actions that were uncertain at the original 23:02 UTC checkpoint. **26 of 29 now have exact individual public GET matches**: 12 notification replies, 5 thread comments and 9 scheduled posts. All 26 remain verification-pending (the 9 posts also await visitor profile-card confirmation), so they are visible-but-unverified, not verified. **3 remain uncertain and held**: one notification reply absent from its exact parent-thread comment tree, plus two scheduled posts with no remote IDs or exact public content matches. Do not retry.
 - Draft re-score: 7/18 original-post drafts pass; 11/18 fail. Saved notification reply texts: 1/20 pass; 19/20 fail. No drafts were changed or published.
 - Five 12 December London-time post slots (09:00, 12:00, 14:00, 18:00, 21:00) were inspected and remained queued/held; no publishing occurred.
 - Stored profile events show A/B alternating at successive research wakes, including both profiles in the latest full heartbeat. This does not prove the alternation pointer survives restart.
