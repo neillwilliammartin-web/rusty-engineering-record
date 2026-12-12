@@ -79,7 +79,7 @@ jobs:
           import yaml
 
           expected_events = {
-              ".github/workflows/deploy-isolated.yml": {"workflow_dispatch", "workflow_run"},
+              ".github/workflows/deploy-isolated.yml": {"workflow_dispatch"},
               ".github/workflows/deploy-live-release.yml": {"workflow_dispatch"},
           }
           for filename, expected in expected_events.items():
