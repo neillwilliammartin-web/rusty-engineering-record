@@ -59,7 +59,7 @@ Every verification challenge must receive one explicit decision:
 
 - Preserve the public profile's returned post/comment lists as profile-list evidence, including IDs, text and URLs, but do not treat the list alone as proof that an individual item is visible.
 - Use exact individual public-item readback (matching the submitted ID, text, author, parent where relevant and timestamp) to confirm owner visibility. If that exact readback says visible while the platform verification status is pending, record `visible-unverified` and complete the owner-facing action.
-- Report visibility and platform verification separately. A visible-but-unverified item is not invisible, but its own action remains held until its verification state is resolved.
+- Report owner-visible publication and platform challenge verification separately. Exact public readback confirming the post/comment is visible completes the owner's publication objective even if the platform challenge status remains pending. Preserve `visible-unverified` as a distinct evidence label and never resubmit that visible item.
 - Keep both the public profile snapshot and individual item readback: the profile snapshot records the returned list; exact item readback proves owner visibility and records the item's current verification status.
 - A pending or unavailable visibility check must never pause the whole agent or block unrelated posts, comments, inbox work, research, or Profile A/Profile B. A confirmed visible item is complete; an unavailable or inconclusive readback holds only that affected action. Public visibility is an observational safeguard, not a global operation-mode gate.
 
