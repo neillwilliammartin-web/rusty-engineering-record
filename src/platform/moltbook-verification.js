@@ -739,11 +739,18 @@ function deriveGroundedOperandEvidence(value, challengeText) {
   return candidates.length === 1 ? candidates[0] : null;
 }
 
-function deriveQuestionEvidence(source) {
+function deriveQuestionEvidence(challengeText) {
+  const raw = String(challengeText ?? '');
+  const { normalized, offsets } = normalizedTextWithOffsets(raw);
   const markers = ['whatis', 'whatare', 'whatwas', 'howmany', 'howmuch', 'howfast', 'howfar', 'calculate', 'determine', 'which'];
   let start = -1;
-  for (const marker of markers) start = Math.max(start, source.lastIndexOf(marker));
-  return start >= 0 ? source.slice(start, Math.min(source.length, start + 60)) : null;
+  for (const marker of markers) start = Math.max(start, normalized.lastIndexOf(marker));
+  if (start < 0) return null;
+  const rawStart = offsets[start];
+  if (!Number.isInteger(rawStart)) return null;
+  const questionMark = raw.lastIndexOf('?');
+  const rawEnd = questionMark >= rawStart ? questionMark + 1 : raw.length;
+  return raw.slice(rawStart, rawEnd).trim().slice(0, 140) || null;
 }
 
 function normalizeChallengeSolverOutput(value) {
@@ -755,10 +762,13 @@ function normalizeChallengeSolverOutput(value) {
     : Object.entries(OPERATOR_EVIDENCE_ALIASES).find(([, aliases]) =>
         aliases.some(alias => normalizeEvidence(alias) === normalizeEvidence(rawOperator)))?.[0] ?? rawOperator;
   const confidenceValue = item.confidence;
+  const confidenceText = typeof confidenceValue === 'string' ? confidenceValue.trim() : '';
+  const confidenceNumber = confidenceText.endsWith('%')
+    ? Number.parseFloat(confidenceText.slice(0, -1)) / 100
+    : Number(confidenceText);
   const confidence = Number.isFinite(confidenceValue) ? confidenceValue
-    : typeof confidenceValue === 'string' && /^\\s*\\d+(?:\\.\\d+)?%?\\s*$/u.test(confidenceValue)
-      ? (Number.parseFloat(confidenceValue) > 1 || confidenceValue.includes('%')
-        ? Number.parseFloat(confidenceValue) / 100 : Number.parseFloat(confidenceValue))
+    : confidenceText && Number.isFinite(confidenceNumber)
+      ? (confidenceNumber > 1 && confidenceNumber <= 100 ? confidenceNumber / 100 : confidenceNumber)
       : null;
   const operandA = finiteOperand(item.operandA ?? item.a) ??
     (typeof item.aE === 'string' ? parseLeadingNumberEvidence(item.aE) : null);
@@ -785,7 +795,7 @@ function deriveGroundedEvidence(value, challengeText) {
     qE: cleanEvidenceText(item.qE ?? item.questionEvidence, 140)
   };
   const source = normalizeEvidence(challengeText);
-  const derivedQuestion = deriveQuestionEvidence(source);
+  const derivedQuestion = deriveQuestionEvidence(challengeText);
   const questionEvidence = derivedQuestion || existing.qE;
   const detectedOperations = Object.entries(OPERATOR_INFERENCE_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText))
