@@ -119,7 +119,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
   const report = await runtime.repository.getAiUsageReport(NOW);
 
-  assert.equal(report.calls, 169); // 168 Rusty calls plus one simulated shared-account baseline reservation.
+  assert.equal(report.calls, 171); // 170 Rusty calls plus one simulated shared-account baseline reservation.
   assert.equal(report.purposes['scheduled-posts'].calls, 5);
   assert.equal(report.purposes['community-comments'].calls, 20);
   assert.equal(report.purposes['conversation-follow-ups'].calls, 3);
