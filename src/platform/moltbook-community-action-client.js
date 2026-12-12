@@ -275,7 +275,11 @@ export function createMoltbookCommunityActionClient({
         return { available: false, authoritative: false, visible: false, evidence: 'comment-readback-shape-or-identity-unavailable' };
       }
       const submittedAt = Date.parse(intent.createdAt);
-      const expectedCommentId = typeof submission?.remoteId === 'string' ? submission.remoteId : null;
+      const submittedResult = submission?.result?.data ?? submission?.result ?? {};
+      const submittedComment = submittedResult?.comment ?? submittedResult?.data?.comment ?? null;
+      const submittedId = submission?.remoteId ?? submittedComment?.id ?? submittedResult?.comment_id ?? null;
+      const expectedCommentId = typeof submittedId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(submittedId)
+        ? submittedId : null;
       const match = flattenComments(rows).find(comment => {
         if (comment.content !== content) return false;
         if (expectedCommentId && String(comment.id ?? '') !== expectedCommentId) return false;
@@ -291,9 +295,11 @@ export function createMoltbookCommunityActionClient({
       if (match) {
         const apiVerificationStatus = typeof match.verification_status === 'string'
           ? match.verification_status : 'unknown';
-        const verified = apiVerificationStatus === 'verified' || submissionVerified;
+        const noChallengeConfirmed = noChallengeRequired &&
+          ['unknown', 'not-required'].includes(apiVerificationStatus);
+        const verified = apiVerificationStatus === 'verified' || noChallengeConfirmed || challengeVerified;
         const verificationStatus = apiVerificationStatus === 'verified' ? 'verified'
-          : noChallengeRequired && apiVerificationStatus !== 'pending' ? 'not-required'
+          : noChallengeConfirmed ? 'not-required'
             : challengeVerified ? 'verified' : apiVerificationStatus;
         return {
           available: true,
