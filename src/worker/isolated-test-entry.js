@@ -177,7 +177,11 @@ async function runD1Replay(env, diagnosticRunId = null) {
   const now = new Date().toISOString();
   const day = now.slice(0, 10);
   const markerId = 'd1-replay-' + (diagnosticRunId || day);
-  const markerPayload = { day, runId: diagnosticRunId, startedAt: now, status: 'running' };
+  const markerPayload = {
+    day, runId: diagnosticRunId, startedAt: now, status: 'running',
+    isolateInstanceId: ISOLATE_INSTANCE_ID,
+    deploymentMarker: env.RUSTY_ISOLATED_DEPLOYMENT_MARKER ?? null
+  };
   const marker = await env.DB.prepare(`INSERT INTO rusty_runtime_records
     (record_type,record_id,created_at,updated_at,payload_json)
     VALUES ('isolated_d1_replay',?,?,?,?)
@@ -459,7 +463,8 @@ export default {
         scheduled: false,
         diagnosticTokenConfigured: typeof diagnosticToken === 'string' && diagnosticToken.length > 0,
         suppliedTokenMatches: Boolean(diagnosticToken && request.headers.get('x-rusty-isolated-test-token') === diagnosticToken),
-        isolateInstanceId: ISOLATE_INSTANCE_ID
+        isolateInstanceId: ISOLATE_INSTANCE_ID,
+        deploymentMarker: env.RUSTY_ISOLATED_DEPLOYMENT_MARKER ?? null
       });
     }
     if (url.pathname === '/restart-check') {
@@ -467,9 +472,7 @@ export default {
         return Response.json({ ok: false, error: 'Isolated D1 binding missing' }, { status: 500 });
       }
       const diagnosticRunId = url.searchParams.get('run_id');
-      const previousInstanceId = url.searchParams.get('previous_instance_id');
-      if (!diagnosticRunId || !/^[A-Za-z0-9_-]{1,80}$/u.test(diagnosticRunId) ||
-          !previousInstanceId || !/^[0-9a-f-]{36}$/iu.test(previousInstanceId)) {
+      if (!diagnosticRunId || !/^[A-Za-z0-9_-]{1,80}$/u.test(diagnosticRunId)) {
         return Response.json({ ok: false, error: 'Invalid restart-persistence proof parameters' }, { status: 400 });
       }
       const markerId = 'd1-replay-' + diagnosticRunId;
@@ -481,15 +484,20 @@ export default {
       const checks = marker?.checks && typeof marker.checks === 'object' ? marker.checks : {};
       const checksPassed = Object.keys(checks).length > 0 && Object.values(checks).every(value => value === true);
       const persisted = marker?.status === 'completed' && checksPassed;
-      const instanceChanged = previousInstanceId !== ISOLATE_INSTANCE_ID;
+      const writerInstanceId = typeof marker?.isolateInstanceId === 'string' ? marker.isolateInstanceId : null;
+      const instanceChanged = Boolean(writerInstanceId && writerInstanceId !== ISOLATE_INSTANCE_ID);
+      const markerFromPhaseOne = marker?.deploymentMarker === 'phase-one';
+      const runningPhaseTwo = env.RUSTY_ISOLATED_DEPLOYMENT_MARKER === 'phase-two';
       return Response.json({
-        ok: persisted && instanceChanged,
+        ok: persisted && instanceChanged && markerFromPhaseOne && runningPhaseTwo,
         mode: 'isolated-restart-persistence',
         markerId,
         markerStatus: marker?.status ?? 'missing',
         markerChecksPassed: checksPassed,
+        markerFromPhaseOne,
+        runningPhaseTwo,
         instanceChanged,
-        previousInstanceId,
+        writerInstanceId,
         isolateInstanceId: ISOLATE_INSTANCE_ID,
         publicWritesEnabled: false,
         outboundNetwork: 'blocked'
