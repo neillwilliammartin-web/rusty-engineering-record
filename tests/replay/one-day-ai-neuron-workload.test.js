@@ -131,9 +131,9 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   assert.equal(report.estimated, 0);
   assert.equal(report.unverified, 0);
   assert.equal(report.pending, 0);
-  assert.equal(report.workingLimit, 7_926);
+  assert.equal(report.workingLimit, 8_454);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 2_074);
+  assert.equal(report.protectedReserve, 1_546);
   const sharedParentBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', NOW);
   assert.ok(sharedParentBudget.used >= 1_000,
     'the shared parent budget must include the simulated other-Worker baseline');

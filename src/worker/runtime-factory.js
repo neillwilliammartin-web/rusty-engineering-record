@@ -62,7 +62,10 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 27, maxInputChars: 1_280, maxOutputTokens: 112 },
   // The one controlled community-comment repair uses the compact 689-character prompt and its full 512-token output reservation.
   // Up to thirty-six daily verification challenges receive two independent parses each.
-  { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 72, maxInputChars: 2_500, maxOutputTokens: 192 }
+  { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 72, maxInputChars: 2_500, maxOutputTokens: 192 },
+  // Reserve two low-priority private recommendations separately so they cannot
+  // consume capacity already allocated to the scheduled public work lanes.
+  { bucket: 'aiResearchRecommendations', purpose: 'research-recommendation', model: DEFAULT_WRITING_MODEL, calls: 2, maxInputChars: 12_000, maxOutputTokens: 400 }
 ]);
 
 function calculateAiDailyBudget() {
@@ -98,7 +101,7 @@ function createLimits() {
     aiVerificationChecks: { dailyLimit: AI_DAILY_BUDGET.aiVerificationChecks, parent: 'aiNeurons' },
     // Private recommendations are low priority and use only spare capacity
     // beneath the tested shared Neuron working ceiling.
-    aiResearchRecommendations: { dailyLimit: null, parent: 'aiNeurons' },
+    aiResearchRecommendations: { dailyLimit: AI_DAILY_BUDGET.aiResearchRecommendations, parent: 'aiNeurons' },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: COMMENT_POLICY.ORDINARY_AND_JOINED_PER_DAY, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: COMMENT_POLICY.NOTIFICATION_RESERVED_PER_DAY, parent: 'commentReplyAttempts' },
