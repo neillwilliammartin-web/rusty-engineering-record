@@ -1,6 +1,9 @@
 name: Rusty controlled production release
 
 on:
+  push:
+    branches:
+      - rusty-production-release-20261211
   workflow_dispatch:
     inputs:
       release_sha:
@@ -23,7 +26,7 @@ concurrency:
 
 jobs:
   validate-and-deploy:
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
+    if: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: production
@@ -31,13 +34,14 @@ jobs:
       - name: Check out the exact requested release commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_sha }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.sha }}
           fetch-depth: 0
 
       - name: Require explicit confirmation and exact current release-branch head
+        if: github.event_name == 'workflow_dispatch'
         shell: bash
         env:
-          RELEASE_SHA: ${{ inputs.release_sha }}
+          RELEASE_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.sha }}
           CONFIRMATION: ${{ inputs.confirmation }}
           RELEASE_BRANCH: rusty-production-release-20261211
         run: |
@@ -54,6 +58,22 @@ jobs:
           }
           echo "Explicit confirmation and exact branch-head identity verified: $RELEASE_SHA"
 
+      - name: Verify owner push is the exact current release-branch head
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+          RELEASE_BRANCH: rusty-production-release-20261211
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$RELEASE_BRANCH"
+          branch_sha="$(git rev-parse FETCH_HEAD)"
+          [[ "$RELEASE_SHA" == "$branch_sha" ]] || {
+            echo "::error::Push is no longer the current release-branch head; refusing stale deployment."
+            exit 1
+          }
+          echo "Owner-authenticated push and exact branch-head identity verified: $RELEASE_SHA"
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -66,7 +86,7 @@ jobs:
       - name: Verify recovered v98 source and owner-authorized exact candidate
         shell: bash
         env:
-          RELEASE_SHA: ${{ inputs.release_sha }}
+          RELEASE_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.sha }}
         run: |
           set -euo pipefail
           v98_source_sha="ee2262315d860d401932d92d9d2ab43258eaf85c"
@@ -107,7 +127,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          CANDIDATE_COMMIT: ${{ inputs.release_sha }}
+          CANDIDATE_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.sha }}
         run: |
           set -euo pipefail
           run_id=""
@@ -143,7 +163,7 @@ jobs:
       - name: Verify the exact candidate artifact and extract the immutable bundle
         shell: bash
         env:
-          RELEASE_SHA: ${{ inputs.release_sha }}
+          RELEASE_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.sha }}
         run: |
           set -euo pipefail
           bundle_dir="artifacts/rusty-production-candidate"
@@ -169,7 +189,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          CANDIDATE_COMMIT: ${{ inputs.release_sha }}
+          CANDIDATE_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.sha }}
         run: |
           set -euo pipefail
           artifact_name="rusty-isolated-validation-$CANDIDATE_COMMIT"
