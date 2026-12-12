@@ -193,16 +193,25 @@ jobs:
         run: |
           set -euo pipefail
           artifact_name="rusty-isolated-validation-$CANDIDATE_COMMIT"
-          artifacts="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artifact_name&per_page=100")"
-          artifact="$(jq -c '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last // empty' <<< "$artifacts")"
+          artifact=""
+          for attempt in $(seq 1 120); do
+            artifacts="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artifact_name&per_page=100")"
+            artifact="$(jq -c '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last // empty' <<< "$artifacts")"
+            if [[ -n "$artifact" ]]; then
+              break
+            fi
+            echo "Waiting for isolated validation proof for exact candidate $CANDIDATE_COMMIT (attempt $attempt/120)."
+            sleep 15
+          done
           if [[ -z "$artifact" ]]; then
-            echo "::error::No unexpired isolated validation proof exists for exact release commit $CANDIDATE_COMMIT."
+            echo "::error::Isolated validation proof did not arrive within 30 minutes for exact release commit $CANDIDATE_COMMIT."
             exit 1
           fi
           isolated_run_id="$(jq -r '.workflow_run.id // empty' <<< "$artifact")"
           test -n "$isolated_run_id"
           isolated_run="$(gh run view "$isolated_run_id" --json status,conclusion,event,name,headSha)"
           jq -e --arg sha "$CANDIDATE_COMMIT" '
+            .headSha == $sha and
             .status == "completed" and
             .conclusion == "success" and
             (.event == "workflow_dispatch" or .event == "workflow_run") and
