@@ -1863,7 +1863,7 @@ export function createMoltbookVerificationHandler({
     const decision = classifyVerificationDecision({ solution: first, expiresAt: challenge.expiresAt, now: clock() });
     if (!decision.submitAllowed) {
       return finish({
-        status: 'quarantined',
+        status: decision.decision === 'fresh-challenge-required' ? 'fresh-challenge-required' : 'quarantined',
         verified: false,
         ...decision
       });
@@ -1917,7 +1917,7 @@ export function createMoltbookVerificationHandler({
     }
     platformFeedback = summarizePlatformFeedback(body, verificationResponse.status);
     return finish({
-      status: verificationResponse.status === 410 ? 'expired' : 'failed',
+      status: verificationResponse.status === 410 ? 'fresh-challenge-required' : 'failed',
       verified: false,
       decision: verificationResponse.status === 410 ? 'fresh-challenge-required' : 'must-remain-held',
       reconciliationRequired: false,
