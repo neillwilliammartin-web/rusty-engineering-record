@@ -506,6 +506,87 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.equal(Object.hasOwn(savedDraft, 'reviewStatus'), false);
 });
 
+test('post heartbeat holds a legacy saved AI draft below the current editorial gate and records the lesson', async () => {
+  const { createHash } = await import('node:crypto');
+  const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
+  const { createLimitTable } = await import('../../src/domain/limits.js');
+  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const { ideaCards } = await import('../../src/content/idea-cards.js');
+  const { reserveIdeaForPost } = await import('../../src/content/idea-service.js');
+  const { selectPostDraft } = await import('../../src/content/post-writer.js');
+  const now = '2026-12-07T09:00:00.000Z';
+  const h = createHarness({ now });
+  const slot = createDailyPostSlots('2026-12-07')[0];
+  const post = createJob({
+    id: 'post-legacy-low-editorial-score',
+    idempotencyKey: 'moltbook:legacy-low-editorial-score',
+    priority: 1,
+    reason: 'scheduled original post',
+    kind: 'post',
+    sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key },
+    scheduledAt: now,
+    createdAt: now
+  });
+  const limits = createLimitTable({
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiCalls: { dailyLimit: null },
+    ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 45 }
+  });
+  const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
+  const selected = await reserveIdeaForPost(ideaRepository, ideaCards, {
+    theme: slot.name, postSlotKey: slot.key, selectedAt: now
+  });
+  const baseDraft = selectPostDraft(selected.card, {
+    createdAt: now, postSlotKey: slot.key
+  });
+  const weakText = 'The office has added another dashboard for every meeting. The calendar has a new colour, the printer has a new label, and the kettle has a new reminder. Everyone seems very pleased with the new system.';
+  await ideaRepository.savePostDraft({
+    ...baseDraft,
+    draftId: 'AI-legacy-below-current-editorial-score',
+    text: weakText,
+    contentHash: createHash('sha256').update(weakText).digest('hex'),
+    aiGenerated: true,
+    editorialReview: {
+      scores: { originality: 2, specificity: 2, personality: 1, readerValue: 1, witAndEdge: 1 },
+      total: 7, maximum: 10, failedCategories: [], passed: true, tier: 'silver'
+    }
+  });
+
+  let writingCalls = 0;
+  const learningRecords = [];
+  const result = await engine.runHeartbeat({
+    runId: 'run-legacy-low-editorial-score',
+    leaseMs: 60_000,
+    jobs: [post],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, {
+    ...h.ports,
+    ideaRepository,
+    ideaCards,
+    writing: { async draftPost() { writingCalls += 1; throw new Error('legacy draft should be held before AI generation'); } },
+    researchRepository: {
+      async saveResearchRecord(record) { learningRecords.push(record); return record; },
+      async listResearchRecords() { return []; }
+    }
+  });
+
+  assert.equal(result.status, 'held');
+  assert.equal(result.reason, 'saved-ai-post-failed-current-editorial-gate');
+  assert.equal(result.job.state, 'held');
+  assert.equal(writingCalls, 0);
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.events.includes('save-intent'), false);
+  assert.equal(h.events.includes('submit'), false);
+  assert.equal(learningRecords.length, 1);
+  assert.equal(learningRecords[0].kind, 'writing-draft-learning');
+  assert.ok(learningRecords[0].diagnosticReasons.includes('editorial-score-below-threshold'));
+  assert.ok(learningRecords[0].diagnosticReasons.includes('editorial-wit-and-edge-below-minimum'));
+});
+
 test('post heartbeat holds safely when no fresh theme-matched idea exists', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
