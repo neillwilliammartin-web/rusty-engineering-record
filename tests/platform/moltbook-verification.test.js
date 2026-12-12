@@ -1440,3 +1440,52 @@ test('bounded nested-value recovery rejects wrappers that exceed traversal limit
     assert.equal(submissions, 0);
   }
 });
+
+test('persists bounded unit-check diagnostics for a quarantined mixed-speed-unit challenge', async () => {
+  const challengeText = 'A runner travels twenty metres per second, then accelerates by five kilometres per hour. What is the new velocity?';
+  const solverAnswer = {
+    operandA: 20,
+    operandB: 5,
+    operator: '+',
+    confidence: 0.99,
+    aE: 'twenty metres per second',
+    bE: 'five kilometres per hour',
+    opE: 'accelerates by',
+    qE: 'What is the new velocity?'
+  };
+  let saved = null;
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-unit-diagnostic-test',
+    clock: () => Date.parse('2026-12-12T19:40:00.000Z'),
+    saveAttempt: async record => { saved = record; return true; },
+    solveChallenge: async () => solverAnswer,
+    fetchImpl: async () => {
+      submissions += 1;
+      throw new Error('a mixed-unit challenge must never be submitted');
+    }
+  });
+  const result = await handler({
+    success: true,
+    data: {
+      verification_required: true,
+      verification: {
+        verification_code: 'moltbook_verify_unit_mismatch_diagnostics',
+        challenge_text: challengeText,
+        expires_at: '2026-12-12T20:30:00.000Z'
+      }
+    }
+  });
+
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
+  assert.equal(submissions, 0);
+  assert.ok(saved);
+  assert.ok(saved.solverAttempts.length > 0);
+  const failed = saved.solverAttempts.find(item => item.localCheckFailures.includes('unit-evidence-mismatch'));
+  assert.ok(failed);
+  assert.equal(failed.unitDiagnostics.check.unitsA, '*metre|/second');
+  assert.equal(failed.unitDiagnostics.check.unitsB, '*kilometre|/hour');
+  assert.equal(failed.unitDiagnostics.check.inheritedSpeedUnit, false);
+  assert.equal(Object.hasOwn(failed.unitDiagnostics, 'rawChallengeText'), false);
+});
