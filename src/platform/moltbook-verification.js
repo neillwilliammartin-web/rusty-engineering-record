@@ -90,6 +90,33 @@ function parseJson(s) {
     return parsePartialJsonObject(s);
   }
 }
+function uniqueStrictNumericLeaves(value, { percentage = false } = {}, depth = 0) {
+  if (depth >= 4) return [];
+  if (Number.isFinite(value)) {
+    return [percentage && value > 1 && value <= 100 ? value / 100 : value];
+  }
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (percentage && /^\\d+(?:\\.\\d+)?\\s*%$/u.test(text)) {
+      const parsed = Number.parseFloat(text);
+      return Number.isFinite(parsed) && parsed <= 100 ? [parsed / 100] : [];
+    }
+    if (/^[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)$/u.test(text)) {
+      const parsed = Number(text);
+      return Number.isFinite(parsed) ? [parsed] : [];
+    }
+    return [];
+  }
+  if (Array.isArray(value)) {
+    return value.slice(0, 16).flatMap(item =>
+      uniqueStrictNumericLeaves(item, { percentage }, depth + 1));
+  }
+  const record = obj(value);
+  if (!record) return [];
+  return Object.values(record).slice(0, 24).flatMap(item =>
+    uniqueStrictNumericLeaves(item, { percentage }, depth + 1));
+}
+
 function strictModelScalar(value, allowedKeys, { percentage = false } = {}, depth = 0) {
   let scalar = Number.isFinite(value) ? value : null;
   if (scalar === null && typeof value === 'string') {
@@ -114,11 +141,17 @@ function strictModelScalar(value, allowedKeys, { percentage = false } = {}, dept
   }
   const record = obj(value);
   if (!record) return null;
-  const candidates = allowedKeys
-    .filter(key => Object.hasOwn(record, key))
+  const matchingKeys = allowedKeys.filter(key => Object.hasOwn(record, key));
+  const candidates = matchingKeys
     .map(key => strictModelScalar(record[key], allowedKeys, { percentage }, depth + 1))
     .filter(candidate => candidate !== null);
-  return candidates.length === 1 ? candidates[0] : null;
+  if (matchingKeys.length > 0) return candidates.length === 1 ? candidates[0] : null;
+
+  // New model wrappers sometimes rename their single scalar leaf. Recover it
+  // only when no known wrapper key is present and the entire object contains
+  // exactly one numeric leaf. Multiple values remain ambiguous and are rejected.
+  const fallback = uniqueStrictNumericLeaves(record, { percentage }, depth + 1);
+  return fallback.length === 1 ? fallback[0] : null;
 }
 
 function strictModelEvidence(value, depth = 0) {

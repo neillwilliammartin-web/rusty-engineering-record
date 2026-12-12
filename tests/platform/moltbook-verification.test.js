@@ -1301,3 +1301,43 @@ test('replays the exact noisy centimetres-per-second challenge captured from liv
   assert.equal(submissions, 1);
   assert.equal(submittedAnswer, '30.00');
 });
+
+test('recovers uniquely wrapped numeric leaves with unfamiliar model field names from a live force challenge', async () => {
+  const challengeText = 'A] lOb-S tEr] ClAw^ ExErTs/ thIrT y FivE {nEu-T[oNs] aNd- tHe| OthEr^ ClAw/ ExErTs- tWElVe }nEu- ToNs, wH-aT] Is^ tHe/ ToTaL- FoR|cE?';
+  const structured = {
+    operandA: { parsed_magnitude: '35', unit: 'newtons' },
+    operandB: { computed_quantity: '12', unit: 'newtons' },
+    operator: '+',
+    confidence: { confidence_estimate: '99%' }
+  };
+  const solver = createWorkersAiChallengeSolver({
+    async run() { return { response: { result: structured } }; }
+  });
+  let submitted = null;
+  let calls = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'isolated-test-key',
+    clock: () => Date.parse('2026-12-12T16:17:00.000Z'),
+    solveChallenge: async (_text, { pass }) => solver(challengeText, { pass }),
+    fetchImpl: async (_url, options) => {
+      calls += 1;
+      submitted = JSON.parse(options.body);
+      return response({ success: true, content_type: 'comment', content_id: 'nested-wrapper-test' });
+    }
+  });
+  const result = await handler({
+    success: true,
+    data: {
+      verification_required: true,
+      verification: {
+        verification_code: 'moltbook_verify_nested_unique_20261212',
+        challenge_text: challengeText,
+        expires_at: '2026-12-12T16:20:00.000Z'
+      }
+    }
+  });
+  assert.equal(result.status, 'verified', JSON.stringify(result));
+  assert.equal(submitted.answer, '47.00');
+  assert.equal(calls, 1);
+  assert.equal(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks), true);
+});
