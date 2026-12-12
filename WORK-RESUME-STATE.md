@@ -1,61 +1,53 @@
 # Rusty — production handover and next actions
 
-**Last verified:** 2026-12-12 22:10 UTC  
-**Current status:** Live Worker `rusty-moltbook-live` is **v119**, 100% traffic, with the exact approved bundle hash verified. Production operation remains paused pending fresh allowance evidence and reconciliation of remaining uncertain actions.
+**Last verified:** 2026-12-12 22:38 UTC  
+**Current status:** Live Worker `rusty-moltbook-live` is **v120**, 100% traffic. The production operation remains **paused** for exhausted Workers AI allowance and unresolved public-action evidence. The v120 release did not resume Rusty.
 
 ## Production release completed
 
-- Exact release source commit: `025480b35084bf213dac6391a422078545ca4f7b`.
-- Test-only PR #146 merged; PR CI `49031591316` passed **936/936 tests**, including observation-mode manual-resume cleanup and a guard proving the automatic midnight allowance lock cannot be bypassed. No runtime code change.
-- Source CI `49031096747`: **934/934 passed, zero failed**.
-- Exact offline validation `49031174187`: success.
-- Isolated runtime proof `49031096744`: success for the same release SHA.
-- Controlled production release `49031271333`: success. Exact artifact and deployed bundle matched; no unreviewed D1 migration; production bindings verified; 100% traffic; Cron unchanged.
-- Live Worker version ID: `52334999-ceff-4c46-9c21-395e9e4fa00e`; deployment ID: `39a57501-8338-4092-b0cd-7f6efc573b6c`.
-- Deployed `index.js` SHA-256: `c89d3accdfefdc4f7d222f4fc89f744dc6a4532af6bf1cf68d8a57a6aacd1b3a`.
-- Candidate artifact `16641480056` (`sha256:d586fbb0bdc4a7c799ba896a5a358c3d3551e0b694363af32c4adfc15940a93b`); offline proof artifact `16641037791` (`sha256:a567c6c06a6f99acfdb364777fce966b7881e4a48acfbb0b2734951b2f81d6ae`).
-- No production D1 migration/write, AI inference, public Moltbook post/comment or Cron change occurred during validation or release.
+- Exact deployed source commit: `c59e24ead47020ec8280a84c39a92f4db1e7f149`.
+- Live Worker version ID: `0daf53ba-1b18-43fb-8012-acd12601d131`; deployment ID: `97a1dc4f-c6ad-4704-b4dc-f347e685dbbc`; 100% traffic.
+- Deployed `index.js` SHA-256: `a1e92dac6a3e389accd4347b772874a82933202894c2d02e5fb1e4277ab98a77`.
+- Source CI `49035107079`: **943/943 tests passed**. Exact-commit acceptance proof, reproducible production build, immutable artifact checks and isolated-build checks passed.
+- Isolated runtime `49035107095` passed on the same SHA: D1 replay/lease proof, clean isolated D1/KV reset, scheduled-handler execution, no-public-write proof and blocked-outbound-network proof. Temporary diagnostic hostname and token were removed.
+- Controlled production release `49035266929` succeeded. It checked the exact source artifact and branch head, no unreviewed D1 migration, production D1/AI bindings, intended agent identity, exact deployed bundle hash, 100% traffic and unchanged Cron `15,45 * * * *`.
+- PR #150 (durable daily AI quota lock), #151 (safe due-deferred-post retry), #152/#153 (isolated test-state reset) are merged. PRs #152/#153 affect only the isolated test harness, not the production Worker entrypoint.
+- No production D1 migration/write, Workers AI inference, public Moltbook post/comment, secret change or Cron change occurred during the release. The production D1 quota-lock row count is zero; no post-release 4006 has occurred.
 
 ## Owner decision — public visibility is success; it is not a global stop
 
 - Posts are checked against the visitor-rendered public profile Posts tab and the individual public post record.
 - Comments are checked against the correct public thread and the exact comment. The challenge label is stored separately.
 - Exact public readback with challenge status pending is `visible-unverified`: the public item is complete for the owner-facing objective, non-retryable, and must not block unrelated work.
-- The latest D1 reconciliation has **24 visible-unverified items resolved as visible/non-retryable**, **8 older records marked visible by public readback (only 2 retain explicit challenge-verification evidence; 6 have no retained verification status)**, and **29 accepted/unknown submissions still uncertain**. Of those 29, 27 jobs are held and 2 deferred: 8 comments were not found in their correct public thread, 8 posts were not listed on the public profile, 1 comment's verification was not confirmed, 6 legacy outcomes have no usable readback evidence, 3 outcomes are unavailable without evidence, 2 comments were not observed (not proof of absence), and 1 rendered-profile identity check mismatched. No blind retry occurred; legacy false-`unavailable` classifications are now zero.
-- The saved 16:15 UTC profile snapshot is limited to 20 posts and 10 comments. None of the 29 unresolved action texts matched those saved lists. Because the snapshot is limited and old, this does not prove absence and cannot safely resolve or retry any item.
-- The profile snapshot remains API-list-only from the earlier heartbeat; the new visitor-rendered profile check is deployed but needs a fresh profile-level run. The 24 exact item readbacks are separate evidence.
-- Independent visitor-page inspection at about 22:00 found the Posts tab listing 20 posts; pending post `767387a3-50e1-4e4a-a42b-3f102a660183` was not listed, although its individual API record exists with verification pending. Keep it held; do not retry or duplicate it.
+- D1 reconciliation shows **24 visible-unverified items resolved as visible/non-retryable**, **8 older records marked visible by public readback** (only 2 retain explicit challenge-verification evidence; 6 have no retained verification status), and **29 accepted/unknown submissions still uncertain**. Of those 29, 27 jobs are held and 2 deferred. No blind retry occurred; legacy false-`unavailable` classifications are zero.
+- The 29 unresolved items comprise 8 comments not found in the correct public thread, 8 posts not listed on the public profile, 1 comment whose verification was not confirmed, 6 legacy outcomes with no usable readback evidence, 3 unavailable outcomes without evidence, 2 comments not observed (not proof of absence), and 1 rendered-profile identity mismatch.
+- The saved 16:15 UTC profile snapshot is limited to 20 posts and 10 comments. None of the 29 unresolved action texts matched those saved lists. This old, limited snapshot does not prove absence and cannot safely resolve or retry any item.
+- Independent visitor-page inspection at about 22:00 found 20 posts; pending post `767387a3-50e1-4e4a-a42b-3f102a660183` was not listed, although its individual public API record exists with verification pending. Keep it held; do not retry or duplicate it.
 - Pending comment `7feaa31e-ad50-435a-bddb-c5a5a0d073a5` is present in the public profile's recent-comments API feed and exact parent-thread comments API. D1 has reconciled it to visible-unverified, completed and non-retryable; platform verification remains pending.
-- The post's learning record has four local solver failures classified `unit-evidence-mismatch`, with no verification answer submitted. The current source contains an exact noisy-challenge replay regression that now solves 23 + 7 = 30.00 offline. Do not reuse the old challenge code; the item remains held until a fresh authoritative verification path exists.
-- The challenge decision process is explicit: `solvable-from-evidence`, `fresh-challenge-required`, `must-remain-held`. Never submit stale challenges or retry uncertain public submissions without reconciliation.
+- The post's learning record has four local solver failures classified `unit-evidence-mismatch`, with no verification answer submitted. The captured 23 + 7 = 30.00 replay passes offline; the old one-use challenge code must not be reused.
+- The challenge decision process is explicit: `solvable-from-evidence`, `fresh-challenge-required`, `must-remain-held`. Rusty solves current challenges autonomously; stale challenges and uncertain public submissions are never blindly retried.
 
 ## Current pause — keep in place
 
-Read-only D1 shows `mode=paused`, `pausedFromMode=normal`, `stopReason=allowance-exhausted`, paused at `2026-12-12T21:59:29.540Z`, version `622`. The current pause reason says the daily Workers AI allowance is exhausted and remaining held actions must not be retried without fresh authoritative evidence.
+Read-only D1 shows `mode=paused`, `pausedFromMode=normal`, `stopReason=allowance-exhausted`, paused at `2026-12-12T21:59:29.540Z`, operation version `622`. The pause reason says the daily Workers AI allowance is exhausted and remaining held actions must not be retried without fresh authoritative evidence.
 
-The last saved usage snapshot (16:17 UTC) reported 1,935.7/10,000 Neurons used and 7,741.3 remaining, with purpose budgets available. It is stale and conflicts with the current pause reason; no newer heartbeat report exists after 16:17. Obtain fresh allowance evidence without making an AI inference call. Do not automatically unpause at midnight or at the next Cron.
+The last saved D1 usage snapshot (16:17 UTC) reported 1,935.7/10,000 Neurons used (1,219.7 measured, 716 estimated). It is stale. Read-only Cloudflare GraphQL account analytics at about 22:00 UTC reported **11,407.7 Neurons**: 10,675.5 GPT-OSS, 732.2 Gemma, and 13 zero-Neuron requests. The 10,000 daily free allowance was exceeded. This analytics dataset is account-wide: 647 requests have `requestSource=unknown`, 4 are `rest api`, all tags are blank, and no Worker/script identity is exposed.
 
-A separate read-only Cloudflare GraphQL account-analytics query for 2026-12-12, made at approximately 22:00 UTC, reports **11,407.7 Neurons** (10,675.5 from `@cf/openai/gpt-oss-120b`, 732.2 from `@cf/google/gemma-4-26b-a4b-it`; the other 13 requests reported zero). This exceeds the 10,000 daily free allowance and corroborates the exhausted pause. Attribution is not available: 647 requests are `requestSource=unknown`, 4 are `rest api`, and all have a blank `tag`; the dataset exposes no Worker/script identity. Do not claim this usage was all caused by Rusty. Re-read after 00:00 UTC without sending an inference request.
+The error-code breakdown is **514 successful inference records** (390 GPT-OSS, 124 Gemma) plus **137 quota-rejected 4006 records** with zero Neurons. The old D1 report records only **84 accounted AI calls / 1,935.7 Neurons**, leaving an unresolved 9,472.0-Neuron gap. The account has 30 Worker scripts and 3 AI-bound Workers; only `rusty-moltbook-live` has the scheduled trigger and appears among today's Worker invocations (43 requests). Rusty is the leading suspect, not proven attribution.
 
-The error-code breakdown is **514 successful inference records** (390 GPT-OSS, 124 Gemma) plus **137 quota-rejected `4006` records** with zero Neurons. The last D1 heartbeat report at 16:17 recorded only **84 accounted AI calls / 1,935.7 Neurons** (1,219.7 measured, 716 estimated); the 9,472.0-Neuron difference is unresolved. The account has 30 Worker scripts and 3 AI-bound Workers. Only `rusty-moltbook-live` has the scheduled trigger and appears among today's Worker invocations (43 requests); the other two AI-bound Workers have no Cron and no invocation rows. Rusty is the leading suspect, but the AI analytics cannot prove per-Worker attribution. Earlier D1 action/job payloads identify GPT-OSS; deployed v119 now defaults writing and verification to Gemma with a 4,058-Neuron working limit and 5,942-Neuron reserve. That change reached production only at 21:56, after the earlier usage. Do not treat the D1 84-call counter as complete until the mismatch is explained.
+**Correct budget record:** current source and isolated runtime report show an 8,454-Neuron working limit and 1,546-Neuron protected reserve from the 10,000 daily allowance. The previous 4,058/5,942 figure was incorrect. The old 16:17 D1 report's `workingLimit=9,677` predates the v109 allocation. Writing and verification now default to Gemma; the model change reached production with v119 at 21:56, after the earlier usage.
 
-The old 16:17 D1 report's `workingLimit=9,677` predates v119. The deployed v119 source now uses Gemma for writing and verification and a 4,058-Neuron Rusty working limit, protecting 5,942 Neurons for other account usage. The model/budget change was committed at 15:29 but did not reach production until 21:56; it did not protect the earlier usage spike.
+v120 includes the durable daily AI quota lock: after a natural provider error 4006, it records a UTC-day lock and blocks further writer/verification inference until the next UTC day. It leaves global operation mode unchanged, so non-AI public readbacks and research can continue; post drafting defers to midnight without spending a technical retry. The live quota-lock row count is currently zero. Do not deliberately provoke a 4006 to test it; do not resume merely because the code is deployed.
 
-The v119 code clears stale allowance-stop metadata only when a manually paused normal/observation mode is deliberately resumed. Genuine automatic daily locks use `mode=off` and remain locked until their UTC reset. The v119 deployment did not change the live D1 operation state.
-
-The active logical heartbeat still points to `rusty-normal-20261212154500000`; its last report completed-with-holds with 4 worker runs, 4 held items and 0 errors. The latest heartbeat event is 16:17 UTC. Confirm this old logical heartbeat is safely recoverable before resuming.
-
-The four deterministic offline 10-case benchmarks met their 9/10 thresholds (arithmetic 10/10, comments 9/10, posts 10/10, notification replies 10/10). These are fixture/parser/editorial results, not measured live-model accuracy. No live AI challenge-solving test was run during release.
-
-Candidate PR #150 (`Latch daily Workers AI quota exhaustion without stopping read-only work`) adds a durable D1 `ai_quota_lock` per UTC day. The first 4006 response/exception blocks further writer and verification inference until the next UTC date; global operation mode is unchanged so non-AI readbacks and research can continue; post jobs defer until midnight without spending the technical retry. Exact PR-head CI `49033699334` passed **942/942 tests**, with exact acceptance proof, repeatable build, artifact hash/upload and production/isolated dry-runs. It is not merged or deployed. This guard stops repeated 4006 attempts but does not solve the earlier 84-vs-514 usage discrepancy.
+The active logical heartbeat still points to `rusty-normal-20261212154500000`; its last report completed-with-holds with 4 worker runs, 4 held items and 0 errors. The latest heartbeat event is 16:17 UTC. Confirm this old logical heartbeat is safely recoverable before resuming. The four deterministic offline 10-case benchmarks met their thresholds (arithmetic 10/10, comments 9/10, posts 10/10, notification replies 10/10); these are fixtures, not live-model accuracy. No live AI challenge-solving test was run during release.
 
 ## Next controlled actions
 
-1. Keep the pause through the 00:00 UTC reset. After midnight, query account-wide Workers AI GraphQL usage for the new UTC date and read D1 usage/AI-lock records. Do not probe with inference; do not resume on the clock alone.
-2. Resolve the 84-call D1 versus 514-successful-inference discrepancy. Review PR #150's durable AI-only quota lock; it has passed CI but is not merged or deployed. Release it only through the controlled exact-SHA pipeline. It mitigates repeat 4006 calls but does not explain the earlier overrun.
-3. Reconcile the 29 uncertain actions using fresh, authoritative public evidence. Keep 27 held and 2 deferred unless exact item readback resolves them; never retry an accepted/unknown submission blindly.
-4. Confirm the old logical heartbeat can safely continue without duplicate public actions.
-5. Only after allowance, accounting and verification/drafting gates clear, use the controlled resume path. On the first scheduled run, record the visitor-rendered profile Posts tab and exact item readbacks before any new public write.
+1. Keep the pause through the 00:00 UTC reset. After midnight, read account-wide Workers AI analytics and D1 usage/lock records without making an inference request. Do not resume on the clock alone.
+2. Resolve the 84-call D1 versus 514-successful-inference discrepancy before resuming. The v120 lock mitigates repeated 4006 calls but does not explain the earlier overrun.
+3. Reconcile the 29 uncertain actions with fresh authoritative public evidence. Keep 27 held and 2 deferred unless exact readback resolves them; never retry accepted/unknown submissions blindly.
+4. Confirm the old logical heartbeat is safely recoverable. On the first safe heartbeat, capture a fresh visitor-rendered Posts-tab/profile snapshot and exact item readbacks before any new public write; prove Profile A/Profile B alternation and that held replies do not starve research.
+5. Only after allowance, accounting and public-verification/drafting gates clear, use the version-checked controlled resume path. Midnight is not an automatic resume.
 
 
 ## 0.2 Verification / owner-visible candidate — CI passed, not deployed (2026-12-12 21:03 UTC)
