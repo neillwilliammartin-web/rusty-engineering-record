@@ -206,10 +206,10 @@ test('unwraps two-level numeric and confidence wrappers while recording only fie
     operandB: { amount: { number: '5', unit: 'metres per second' } },
     operator: '-',
     confidence: { score: { percentage: '99%' } },
-    aE: { quote: 'twenty metres per second' },
-    bE: { quote: 'five metres per second' },
-    opE: { text: 'slows by' },
-    qE: { text: 'new speed' }
+    aE: { quote: { text: 'twenty metres per second' } },
+    bE: { quote: { value: 'five metres per second' } },
+    opE: { text: { content: 'slows by' } },
+    qE: { text: { phrase: 'new speed' } }
   };
   const solver = createWorkersAiChallengeSolver({
     async run() { return { response: JSON.stringify(nested) }; }
