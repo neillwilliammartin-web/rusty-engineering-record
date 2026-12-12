@@ -201,7 +201,8 @@ export function createRustyWorkerRuntime(env, {
       await runtime.researchRepository.saveResearchRecord({
         ...record,
         id: 'verification-learning:' + recordKey + ':' +
-          String(record.learningEventId ?? record.recordedAt).replace(/[^0-9A-Za-z]/gu, '-'),
+          String(record.learningEventId ?? 'final').replace(/[^0-9A-Za-z]/gu, '-') + ':' +
+          record.recordedAt.replace(/[^0-9A-Za-z]/gu, '-'),
         kind: 'verification-challenge-learning',
         lane: 'owner_other',
         subjectId: record.contentId ?? record.actionId,
