@@ -27,11 +27,15 @@ The Worker name contains the historical words `staging-readonly`; it is neverthe
 
 1. **Inspect and change source.** Work on a named candidate branch. Keep the changes focused and add regression tests for each reported failure.
 2. **Run source CI.** `.github/workflows/rusty-source-ci.yml` runs the offline suite, production and isolated dry-runs, a repeat build, normalized asset/archive comparison, live-v98 bundle drift check and exact candidate artifact upload. Require the successful run to name the exact commit.
-3. **Validate in isolation.** Run `.github/workflows/deploy-isolated.yml` from the default branch, selecting the intended candidate/release branch. Pin the exact commit shown by the run. The workflow must:
-   - run the full offline suite;
+3. **Review the exact candidate.** Review source, regression tests, build manifest, recovered-v98 attestation, known risks and the exact source-CI result. Obtain the two required actual GitHub APPROVED reviews before merging. An offline pass does not replace isolated proof.
+
+4. **Promote to the release branch.** After review, squash-merge the candidate PR into `rusty-production-release-20261211`. The resulting release-branch SHA is a new source identity. Read it from GitHub; never infer it from the PR head. A push on that branch triggers source CI, which must build the exact release SHA and upload the exact candidate artifact.
+
+5. **Validate automatically in isolation.** A successful source-CI **push** on the production-release branch automatically triggers `.github/workflows/deploy-isolated.yml` from the default branch. The workflow checks out the exact `workflow_run.head_sha`; it does not rely on a moving branch pointer. No user answer or manual challenge handoff is involved. The workflow must:
+   - run the full offline suite against the exact release SHA;
    - apply migrations only to isolated D1;
    - deploy only the isolated Worker;
-   - verify its isolated D1/KV, zero-UUID identity, public-actions-off and network-block settings;
+   - verify isolated D1/KV, zero-UUID identity, public-actions-off and network-block settings;
    - remove and verify the absence of Cron;
    - invoke the scheduled handler and runtime self-test;
    - ask Rusty to solve a real verification challenge using Workers AI **before** any real-AI draft-writing smoke test, so draft calls cannot consume the challenge budget;
@@ -39,8 +43,9 @@ The Worker name contains the historical words `staging-readonly`; it is neverthe
    - run optional real-AI writing smoke checks after challenge verification; skip them only for a positively identified daily-quota error, while keeping other writer errors as failures;
    - revoke the per-run diagnostic secret and verify its binding is absent even when a test fails;
    - save a proof artifact whose source SHA exactly matches the release SHA.
-4. **Review the exact candidate.** Review source, tests, build manifest, isolated proof and known risks. A green offline suite does not replace isolated proof. A challenge not run because of quota/provider failure is **not** a pass and is **not** evidence that the solver failed.
-5. **Promote to the release branch.** Only after review, merge the candidate PR. The merge/release-branch commit is a new source identity and must receive its own successful source CI artifact and exact-commit isolated proof.
+
+   Manual dispatch remains available for controlled diagnostics. It is not the normal release proof path. A quota/provider failure means the challenge did not pass; do not invent a pass or retry in an unbounded loop.
+
 6. **Use the controlled production workflow.** `.github/workflows/deploy-live-release.yml` is manual-only and must run from the release branch. It checks the exact release-branch head, the full SHA confirmation, candidate artifact hashes, exact-commit isolated proof, absence of unreviewed D1 migrations, and the `production` environment. It uploads the exact prebuilt artifact without rebundling.
 7. **Read back Cloudflare.** Verify the newly active version ID, deployed bundle hash, 100% traffic allocation, expected bindings and unchanged Cron. Record the workflow run, source commit, artifact SHA-256 values, Worker version/deployment IDs and the read-back result in CURRENT-STATUS.md.
 8. **Remove test credentials.** On every exit path, delete the per-run `RUSTY_ISOLATED_TEST_TOKEN` secret and read back Worker settings to prove the binding is absent. Never leave a diagnostic credential deployed between runs.
