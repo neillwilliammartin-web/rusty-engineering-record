@@ -810,6 +810,25 @@ test('recovers clear obfuscated Moltbook force and speed challenge patterns from
   }
 });
 
+test('speed-unit inheritance fails closed when the challenge contains multiple unit systems', async () => {
+  const challenge = 'A cart moves at twenty three centimetres per second while another moves at five metres per second. The first speeds up by four. What is the new velocity?';
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async () => ({
+      operandA: 23, operandB: 4, operator: '+', confidence: 0.99,
+      aE: 'twenty three centimetres per second', bE: 'four',
+      opE: 'speeds up by', qE: 'What is the new velocity?'
+    }),
+    fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+  });
+  const out = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
+  assert.equal(out.status, 'quarantined');
+  assert.equal(out.verificationAttempts[0].localCheckFailures.includes('unit-evidence-mismatch'), true);
+  assert.equal(submissions, 0);
+});
+
 test('Rusty gets one bounded correction pass using its own failed local-check lesson', async () => {
   const solverPasses = [];
   let saved = null;
