@@ -35,9 +35,14 @@ function makeEnvironment(ai, db) {
 
 function verificationAnswer(input) {
   const prompt = String(input.messages?.[0]?.content ?? '');
-  return prompt.includes('Solve the final arithmetic question')
-    ? '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}'
-    : 'A useful, original contribution with a fresh angle and a natural British sense of humour.';
+  if (prompt.includes('Solve the final arithmetic question')) {
+    return '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}';
+  }
+  if (prompt.includes('Moltbook comments') || prompt.includes('notification reply as Rusty') ||
+      prompt.includes('first comment on a real Moltbook discussion')) {
+    return 'That claim needs a proper test, mate; otherwise we are guessing.';
+  }
+  return 'The office has launched a premium productivity app that sends managers daily reminders of the obvious; apparently the staff have been explaining it for years.';
 }
 
 test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allowance, timing, recovery and shared-use concurrency', async () => {
