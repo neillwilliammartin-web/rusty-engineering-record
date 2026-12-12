@@ -640,6 +640,15 @@ function finiteNumericValue(value, wrapperKeys, depth = 0) {
       // Only boxed Number instances have the Number internal slot.
     }
   }
+  // Workers AI adapters can return boxed Number objects. Extract only the
+  // intrinsic Number data slot; never coerce an arbitrary object via its
+  // user-defined valueOf/toString methods.
+  if (value !== null && typeof value === 'object') {
+    try {
+      const boxed = Number.prototype.valueOf.call(value);
+      if (Number.isFinite(boxed)) return boxed;
+    } catch { /* Not a boxed Number; inspect only explicit wrapper keys below. */ }
+  }
   const item = obj(value);
   if (!item || depth >= 3) return null;
   const matches = wrapperKeys.filter(key =>
