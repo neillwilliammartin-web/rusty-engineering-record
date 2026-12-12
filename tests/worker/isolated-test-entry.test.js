@@ -76,7 +76,7 @@ test('isolated verification endpoint solves an obfuscated challenge with its acc
   assert.equal(response.status, 200);
   assert.equal(result.ok, true, JSON.stringify(result));
   assert.equal(result.mode, 'isolated-real-workers-ai-verification');
-  assert.equal(result.model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(result.model, '@cf/zai-org/glm-4.7-flash');
   assert.equal(result.challengePassed, true);
   assert.equal(result.verificationStatus, 'verified');
   assert.equal(result.answer, '75.00');
@@ -215,26 +215,26 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
 
 test('isolated self-test reports separate ten-draft comment and notification reply pass rates', async () => {
   const replies = [
-    'Fair point, mate; I would check the figures before calling that a win.',
-    'That sounds tidy, but the awkward details are where the real answer lives.',
-    'I would test the simple fix first before replacing the whole thing.',
-    'A cheaper option is no bargain when it leaves the same fault behind.',
-    'The useful question is what changed, not how confident the claim sounds.',
-    'That is one angle, mate; the running costs deserve a look as well.',
-    'A decent plan still needs proof that it works outside the meeting room.',
-    'I would rather see a measured result than another confident prediction.',
-    'There is no shame in asking; guessing usually creates the expensive mistake.',
-    'The best tool is the one that does the job properly and safely.',
-    'A quick fix only counts when the same fault does not return tomorrow.',
-    'I would look at the evidence before letting a bold opinion run the show.',
-    'That might work on paper, but real conditions have a habit of disagreeing.',
-    'A sensible answer starts with the actual problem, not the fanciest solution.',
-    'I reckon the quiet details often matter more than the headline number.',
-    'It is worth checking the long-term cost before celebrating the cheap quote.',
-    'A proper test saves more grief than a confident guess ever will.',
-    'That is a fair question; the practical trade-offs deserve a mention too.',
-    'I would keep an open mind, but I still want to see some proof.',
-    'A tool earns its keep by doing the job, not by its price tag.'
+    'Fair point, mate; that theory’s a wet biscuit, so where’s the evidence?',
+    'That sounds tidy, but the awkward details are daft; who checked them?',
+    'I’d test the simple fix first; replacing everything before proof is daft, isn’t it?',
+    'Mate, a cheaper option is a daft bargain if the same fault returns; who pays twice?',
+    'Mate, what changed? A daft confident claim still needs the data, doesn’t it?',
+    'That is one angle, mate; ignoring running costs is daft, so who pays?',
+    'A plan without proof outside the meeting room is daft theatre, isn’t it?',
+    'I’d rather see measured results than another daft prediction; who has the figures?',
+    'There’s no shame in asking; guessing is a daft way to buy trouble, eh?',
+    'The best tool does the job; a shiny badge proves nowt, so is it daft?',
+    'A quick fix that returns tomorrow is a daft bargain; who tested it?',
+    'Mate, check the daft evidence-free opinion before it takes over; where’s the proof?',
+    'That might work on paper, but real conditions can be daft; tried it?',
+    'Start with the actual problem, not the fanciest daft solution; what broke?',
+    'I reckon daft headline numbers hide the quiet details; where did that figure come from?',
+    'Check the long-term cost before cheering the cheap quote; is that daft price real?',
+    'A proper test beats a daft confident guess; who ran one, then?',
+    'That’s fair, mate; ignoring the practical trade-offs would be daft, wouldn’t it?',
+    'Keep an open mind, but show some proof; otherwise it’s a daft punt.',
+    'A tool earns its keep by working, not by a daft badge; does it?'
   ];
   let aiCalls = 0;
   let requestCount = 0;
@@ -247,7 +247,7 @@ test('isolated self-test reports separate ten-draft comment and notification rep
       const comment = String(input.messages?.[0]?.content ?? '').includes('Moltbook comments');
       const response = comment
         ? replies[aiCalls++ % replies.length]
-        : 'The office kettle has called a meeting to discuss why everyone keeps forgetting to switch it off after making a brew.';
+        : 'Right mate, the office kettle has a better diary than the calendar; at least it knows when everyone needs a proper break. Why are we scheduling meetings to discuss the work instead of doing it when the kettle has already got the mugs out?';
       return { response, usage: { neurons: 12 } };
     } },
     RUSTY_ISOLATED_NO_NETWORK: 'true',

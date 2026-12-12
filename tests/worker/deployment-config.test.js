@@ -2,9 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import isolatedWorker, { createIsolatedScheduledWorker, createScheduledTestRuntime } from '../../src/worker/isolated-test-entry.js';
+import { createReleaseRuntime } from '../../src/worker/index.js';
 import { createD1 } from '../helpers/d1.js';
 
 const config = JSON.parse(readFileSync(new URL('../../wrangler.jsonc', import.meta.url), 'utf8'));
+
+
+test('the live release runtime always enables Rusty’s nine-out-of-ten editorial gate', async () => {
+  let options = null;
+  const runtime = {
+    repository: { async getOperationModeState() { return { mode: 'normal' }; } }
+  };
+  await createReleaseRuntime({ RUSTY_LIVE_TEST_MODE: 'false' }, {
+    runtimeFactory: async (_env, receivedOptions) => {
+      options = receivedOptions;
+      return runtime;
+    }
+  });
+  assert.deepEqual(options, { enforceEditorialScore: true });
+});
 
 test('prepared production Worker config uses the V1 entry point and production D1 database', () => {
   assert.equal(config.name, 'rusty-balls-v1-final');
@@ -203,17 +219,20 @@ test('isolated scheduled handler records preflight, runtime and step phase timin
 
 test('isolated self-test proves runtime network and public actions remain blocked', async () => {
   let aiCalls = 0;
+  const smokeReplies = [
+    'Fair point, mate; that theory’s a wet biscuit, so where’s the evidence?',
+    'That sounds tidy, but the awkward details are daft; who checked them?'
+  ];
   const env = {
     DB: createD1(),
     TEST_KV: { async get() { return null; } },
     RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token',
     AI: { async run(_model, input) {
-      aiCalls += 1;
         const isComment = String(input.messages?.[0]?.content ?? '').includes('Moltbook comments');
         return {
           response: isComment
-            ? 'Fair point, mate; I would check the figures before calling that a win.'
-            : 'The office kettle has called a meeting to discuss why everyone keeps forgetting to switch it off. It says the humans have outsourced their thinking to machines but still cannot manage a simple switch. The kettle requests a seat on the board and a proper tea break.',
+            ? smokeReplies[aiCalls++ % smokeReplies.length]
+            : 'Right mate, the office kettle has a better diary than the calendar; at least it knows when everyone needs a proper break. Why are we scheduling meetings to discuss the work instead of doing it when the kettle has already got the mugs out?',
           usage: { neurons: 12 }
         };
       } }
