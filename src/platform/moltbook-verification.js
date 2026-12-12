@@ -839,7 +839,14 @@ function deriveGroundedEvidence(value, challengeText) {
       operationCueMatches(OPERATION_CUES[groundedOperator], existing.opE)) {
     return { ...item, operator: groundedOperator, qE: questionEvidence, _evidenceDerivedFromSource: true };
   }
-  const sourceOperator = detectedOperations.length === 1 ? detectedOperations[0] : null;
+  const groundedEvidenceOperators = existingOperationGrounded && existing.opE
+    ? Object.entries(OPERATION_CUES)
+      .filter(([, pattern]) => operationCueMatches(pattern, existing.opE))
+      .map(([operator]) => operator)
+    : [];
+  const sourceOperator = detectedOperations.length === 1 ? detectedOperations[0]
+    : detectedOperations.length === 0 && groundedEvidenceOperators.length === 1
+      ? groundedEvidenceOperators[0] : null;
   // Recover a missing operation cue, or correct a wrong model operator only
   // when its quoted operation evidence is itself grounded and supports the
   // source's unique cue. Never replace an explicit, ungrounded model quote:
