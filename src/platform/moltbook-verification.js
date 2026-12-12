@@ -1008,7 +1008,8 @@ function summarizeSolverOutput(value, pass, challengeText) {
       operation: cleanEvidenceText(item.opE ?? item.operationEvidence, 100),
       question: cleanEvidenceText(item.qE ?? item.questionEvidence, 140)
     } : null,
-    evidenceDerivedFromSource: item?._evidenceDerivedFromSource === true
+    evidenceDerivedFromSource: item?._evidenceDerivedFromSource === true,
+    responseDiagnostics: item?._responseDiagnostics ?? null
   };
 }
 
@@ -1106,7 +1107,8 @@ function sanitiseLearningAttempt(item) {
     acceptedByLocalChecks: item.acceptedByLocalChecks,
     localCheckFailures: Array.isArray(item.localCheckFailures) ? item.localCheckFailures.slice(0, 8) : [],
     evidence: item.evidence ?? null,
-    evidenceDerivedFromSource: item.evidenceDerivedFromSource === true
+    evidenceDerivedFromSource: item.evidenceDerivedFromSource === true,
+    responseDiagnostics: item.responseDiagnostics ?? null
   };
 }
 
@@ -1144,11 +1146,45 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
       reasoning_effort: 'low',
       chat_template_kwargs: { enable_thinking: false }
     });
-    const raw = typeof r === 'string' ? r : typeof r?.response === 'string' ? r.response :
-      typeof r?.choices?.[0]?.message?.content === 'string' ? r.choices[0].message.content : '';
+    const contentText = value => {
+      if (typeof value === 'string') return value.trim();
+      if (!Array.isArray(value)) return '';
+      return value.filter(part => part && typeof part === 'object' &&
+        ['text', 'output_text'].includes(part.type) && typeof part.text === 'string')
+        .map(part => part.text.trim()).filter(Boolean).join('\\n');
+    };
+    const outputText = Array.isArray(r?.output) ? r.output
+      .filter(item => item && typeof item === 'object' &&
+        (!item.type || item.type === 'message') && (!item.role || item.role === 'assistant'))
+      .map(item => contentText(item.content)).filter(Boolean).join('\\n') : '';
+    const candidates = [
+      typeof r === 'string' ? r : null,
+      r?.response,
+      r?.result?.response,
+      r?.choices?.[0]?.message?.content,
+      r?.output_text,
+      outputText
+    ];
+    const raw = candidates.map(contentText).find(value => value) ?? '';
     const parsed = parseJson(raw);
-    return parsed ? { ...parsed, _rawResponse: safeText(raw, 1200) }
-      : { _rawResponse: safeText(raw, 1200), _parseFailed: true };
+    const usage = obj(r?.usage) ?? {};
+    const messageContent = r?.choices?.[0]?.message?.content;
+    const responseDiagnostics = {
+      responseShape: typeof r === 'string' ? ['string'] : Object.keys(obj(r) ?? {}).slice(0, 8),
+      messageContentType: Array.isArray(messageContent) ? 'array' : typeof messageContent,
+      rawResponseLength: raw.length,
+      parseFailed: !parsed,
+      finishReason: safeText(r?.finish_reason ?? r?.choices?.[0]?.finish_reason ?? r?.stop_reason, 40),
+      inputTokens: Number.isSafeInteger(usage.prompt_tokens) && usage.prompt_tokens >= 0
+        ? usage.prompt_tokens : Number.isSafeInteger(usage.input_tokens) && usage.input_tokens >= 0
+          ? usage.input_tokens : null,
+      outputTokens: Number.isSafeInteger(usage.completion_tokens) && usage.completion_tokens >= 0
+        ? usage.completion_tokens : Number.isSafeInteger(usage.output_tokens) && usage.output_tokens >= 0
+          ? usage.output_tokens : null,
+      structuredKeys: parsed ? Object.keys(parsed).filter(key => !key.startsWith('_')).slice(0, 12) : []
+    };
+    return parsed ? { ...parsed, _rawResponse: safeText(raw, 1200), _responseDiagnostics: responseDiagnostics }
+      : { _rawResponse: safeText(raw, 1200), _parseFailed: true, _responseDiagnostics: responseDiagnostics };
   };
 }
 

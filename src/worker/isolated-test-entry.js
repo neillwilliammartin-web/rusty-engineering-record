@@ -556,8 +556,14 @@ export default {
           learningRecordSaved: result.learningRecordSaved === true,
           attempts: (result.verificationAttempts ?? []).map(item => ({
             pass: item.pass,
+            operandA: item.operandA,
+            operandB: item.operandB,
+            operator: item.operator,
+            confidence: item.confidence,
             acceptedByLocalChecks: item.acceptedByLocalChecks,
             localCheckFailures: item.localCheckFailures,
+            evidence: item.evidence,
+            responseDiagnostics: item.responseDiagnostics,
             evidenceDerivedFromSource: item.evidenceDerivedFromSource === true
           })),
           publicWritesEnabled: runtime.publicWritesEnabled,

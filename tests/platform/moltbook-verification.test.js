@@ -105,6 +105,28 @@ test('the solver prompt warns against repeating an answer from a recorded failur
   assert.equal(prompt.includes('99.00'), false);
 });
 
+test('challenge solver extracts structured text responses and records bounded response metadata', async () => {
+  const raw = JSON.stringify(s);
+  const solver = createWorkersAiChallengeSolver({
+    async run() {
+      return {
+        choices: [{ message: { content: [{ type: 'text', text: raw }] }, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 123, completion_tokens: 45 }
+      };
+    }
+  });
+  const parsed = await solver(c.challenge_text, { pass: 1 });
+  assert.equal(parsed.operandA, 20);
+  assert.equal(parsed._responseDiagnostics.messageContentType, 'array');
+  assert.equal(parsed._responseDiagnostics.rawResponseLength, raw.length);
+  assert.equal(parsed._responseDiagnostics.parseFailed, false);
+  assert.equal(parsed._responseDiagnostics.finishReason, 'stop');
+  assert.equal(parsed._responseDiagnostics.inputTokens, 123);
+  assert.equal(parsed._responseDiagnostics.outputTokens, 45);
+  assert.ok(parsed._responseDiagnostics.structuredKeys.includes('operandA'));
+  assert.equal(Object.hasOwn(parsed._responseDiagnostics, 'rawResponse'), false);
+});
+
 test('controlled correction prompt includes the current local-check lesson and asks for a fresh solution', async () => {
   let prompt = '';
   const solver = createWorkersAiChallengeSolver({
