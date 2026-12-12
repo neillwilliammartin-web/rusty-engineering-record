@@ -4,7 +4,7 @@ import { moltbookWritingPlaybook } from './moltbook-performance-guidance.js';
 
 export const DEFAULT_WRITING_MODEL = '@cf/openai/gpt-oss-120b';
 export const DEFAULT_VERIFICATION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
-export const DEFAULT_WRITING_MAX_OUTPUT_TOKENS = 400;
+export const DEFAULT_WRITING_MAX_OUTPUT_TOKENS = 640;
 export const DEFAULT_WRITING_MAX_INPUT_CHARS = 12_000;
 
 // Cloudflare's published Neuron rates, per million tokens. Keep estimates
