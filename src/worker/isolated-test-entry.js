@@ -550,6 +550,8 @@ export default {
           maxOutputTokens: 512
         });
         const solver = createWorkersAiChallengeSolver(accountedAi, { model: DEFAULT_VERIFICATION_MODEL });
+        const challengeText = 'A] lOoObSsStErr ExE^rTs Lo.bSsSt Errr FiFfTy NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?';
+        let solveWrapperCalls = 0;
         const describeShape = value => {
           if (Array.isArray(value)) return {
             type: 'array', length: value.length,
@@ -577,6 +579,7 @@ export default {
           return { category, name, code, status, messageLength: message.length };
         };
         const solveAndRecord = async (...args) => {
+          solveWrapperCalls += 1;
           try {
             const output = await solver(...args);
             let rawParsed = null;
@@ -601,6 +604,28 @@ export default {
             throw error;
           }
         };
+        let directSolverPreflight = { attempted: false, solverAvailable: typeof solver === 'function' };
+        if (typeof solver === 'function') {
+          directSolverPreflight = { attempted: true, solverAvailable: true };
+          try {
+            const output = await solver(challengeText, { pass: 0 });
+            let rawParsed = null;
+            try { rawParsed = typeof output?._rawResponse === 'string' ? JSON.parse(output._rawResponse) : null; } catch { rawParsed = null; }
+            directSolverPreflight = {
+              attempted: true, solverAvailable: true, outputKeys: Object.keys(output && typeof output === 'object' ? output : {}).slice(0, 20),
+              responseDiagnosticsPresent: Boolean(output?._responseDiagnostics),
+              rawResponseLength: typeof output?._rawResponse === 'string' ? output._rawResponse.length : null,
+              parseFailed: output?._parseFailed === true,
+              operandA: describeShape(output?.operandA), operandB: describeShape(output?.operandB),
+              confidence: describeShape(output?.confidence),
+              rawResponseKeys: Object.keys(rawParsed && typeof rawParsed === 'object' ? rawParsed : {}).slice(0, 12),
+              rawOperandA: describeShape(rawParsed?.operandA), rawOperandB: describeShape(rawParsed?.operandB),
+              rawConfidence: describeShape(rawParsed?.confidence)
+            };
+          } catch (error) {
+            directSolverPreflight = { attempted: true, solverAvailable: true, threw: classifySolverError(error) };
+          }
+        }
         const handler = createMoltbookVerificationHandler({
           apiKey: 'ISOLATED_TEST_ONLY_NOT_A_REAL_KEY',
           solveChallenge: solveAndRecord,
@@ -621,7 +646,6 @@ export default {
             }), { status: 200, headers: { 'content-type': 'application/json' } });
           }
         });
-        const challengeText = 'A] lOoObSsStErr ExE^rTs Lo.bSsT Errr FiFfTy NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?';
         const result = await handler({
           success: true,
           data: {
@@ -659,6 +683,10 @@ export default {
           finalIndependentParsesAccepted: (result.verificationAttempts ?? []).slice(-2).length === 2 &&
             (result.verificationAttempts ?? []).slice(-2).every(item => item.acceptedByLocalChecks === true),
           rawSolverDiagnostics,
+          directSolverPreflight,
+          solverAvailable: typeof solver === 'function',
+          accountedAiRunType: typeof accountedAi.run,
+          solveWrapperCalls,
           solverDiagnostics: (result.verificationAttempts ?? []).map(item => ({
             pass: item.pass,
             acceptedByLocalChecks: item.acceptedByLocalChecks,
