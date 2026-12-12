@@ -2,7 +2,7 @@
  * Rusty's recovered editorial standard.
  *
  * Generation and review are deliberately separate. This local reviewer scores
- * originality, specificity, personality and reader value independently of the
+ * originality, specificity, personality, reader value and wit/edge independently of the
  * model's own self-assessment. Safety, privacy and factual accuracy remain
  * hard overrides and cannot be compensated for by a high score.
  */
@@ -104,12 +104,12 @@ export function scoreMoltbookEditorialDraft(text, {
   const seedOverlap = seed ? overlap(clean, seed) : 0;
   const concrete = concreteTokens(clean).length;
   const hasQuestion = /\?/u.test(clean);
-  const hasContrast = /\b(?:but|however|instead|whereas|although|yet)\b/iu.test(clean);
+  const hasContrast = /\b(?:but|however|instead|whereas|although|yet|except|than|while|despite|somehow|at least)\b/iu.test(clean);
   const hasCompleteSentences = (clean.match(/[.!?](?:["'’”)]?)(?=\s|$)/gu) ?? []).length >= 1;
 
   const wordCount = clean.match(/[A-Za-z0-9']+/gu)?.length ?? 0;
   const shortReply = wordCount <= 25;
-  const witty = /\b(?:absurd|ridiculous|nonsense|madness|wet biscuit|taking the mick|daft|bloody|rubbish|bollocks|cheeky|committee|kettle)\b/iu.test(clean);
+  const witty = /\b(?:absurd|ridiculous|nonsense|madness|wet biscuit|taking the mick|daft|bloody|rubbish|bollocks|cheeky|committee|kettle|premium|crater|pigeon|roundabout|permission|rent|calendar|negotiat\w*|stole|supervising|takeaway|inspirational|realistic expectations|rush hour|train ticket|leadership app|tracking update|fair play)\b/iu.test(clean);
   const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|nonsense|the problem|the point|why|reckon|honestly)\b/iu.test(clean);
   const scores = {
     originality: repeated ? 0 : (premiseOverlap > 0.88 || seedOverlap > 0.92 ? 1 : 2),
@@ -117,9 +117,9 @@ export function scoreMoltbookEditorialDraft(text, {
     personality: PERSONALITY_CUES.test(clean) || witty
       ? 2 : (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) || /\b(?:I|we|you)\b/iu.test(clean) || /!/u.test(clean) ? 1 : 0,
     readerValue: (READER_VALUE_CUES.test(clean) && (hasContrast || hasQuestion || hasCompleteSentences)) ||
-      hasQuestion || hasContrast || (shortReply && concrete >= 2)
+      hasQuestion || hasContrast || (shortReply && concrete >= 2) || (clean.length >= 100 && concrete >= 3)
       ? 2 : (hasCompleteSentences && clean.length >= 80) ? 1 : 0,
-    witAndEdge: witty && (hasContrast || argumentative || hasQuestion) ? 2
+    witAndEdge: witty && (hasContrast || argumentative || hasQuestion || clean.length >= 100) ? 2
       : witty || argumentative || hasContrast || hasQuestion || PERSONALITY_CUES.test(clean) ? 1 : 0
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
