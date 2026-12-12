@@ -91,7 +91,6 @@ function parseJson(s) {
   }
 }
 function uniqueStrictNumericLeaves(value, { percentage = false } = {}, depth = 0) {
-  if (depth >= 4) return [];
   if (Number.isFinite(value)) {
     return [percentage && value > 1 && value <= 100 ? value / 100 : value];
   }
@@ -107,14 +106,31 @@ function uniqueStrictNumericLeaves(value, { percentage = false } = {}, depth = 0
     }
     return [];
   }
+
+  // If a container would exceed a traversal bound, fail closed instead of
+  // treating an uninspected numeric value as though it did not exist.
+  if (depth >= 4) return null;
   if (Array.isArray(value)) {
-    return value.slice(0, 16).flatMap(item =>
-      uniqueStrictNumericLeaves(item, { percentage }, depth + 1));
+    if (value.length > 16) return null;
+    const leaves = [];
+    for (const item of value) {
+      const nested = uniqueStrictNumericLeaves(item, { percentage }, depth + 1);
+      if (nested === null) return null;
+      leaves.push(...nested);
+    }
+    return leaves;
   }
   const record = obj(value);
   if (!record) return [];
-  return Object.values(record).slice(0, 24).flatMap(item =>
-    uniqueStrictNumericLeaves(item, { percentage }, depth + 1));
+  const values = Object.values(record);
+  if (values.length > 24) return null;
+  const leaves = [];
+  for (const item of values) {
+    const nested = uniqueStrictNumericLeaves(item, { percentage }, depth + 1);
+    if (nested === null) return null;
+    leaves.push(...nested);
+  }
+  return leaves;
 }
 
 function strictModelScalar(value, allowedKeys, { percentage = false } = {}, depth = 0) {
@@ -151,7 +167,7 @@ function strictModelScalar(value, allowedKeys, { percentage = false } = {}, dept
   // exactly one numeric leaf. Local source-evidence, unit and arithmetic checks
   // still have to pass before any verification answer can be submitted.
   const fallback = uniqueStrictNumericLeaves(record, { percentage }, depth + 1);
-  return fallback.length === 1 ? fallback[0] : null;
+  return Array.isArray(fallback) && fallback.length === 1 ? fallback[0] : null;
 }
 
 function strictModelEvidence(value, depth = 0) {

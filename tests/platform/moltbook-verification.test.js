@@ -1386,3 +1386,49 @@ test('uniquely wrapped values do not bypass the ambiguous live force-direction h
     attempt.localCheckFailures?.includes('force-direction-ambiguous')
   ), JSON.stringify(result.verificationAttempts));
 });
+
+test('bounded nested-value recovery rejects wrappers that exceed traversal limits', async () => {
+  const challengeText = 'A runner travels at twenty three centimetres per second and gains five centimetres per second. What is the new velocity?';
+  const overWide = { parsed_magnitude: '23' };
+  for (let index = 0; index < 24; index += 1) overWide['metadata_' + index] = 'not numeric';
+  const overDeep = {
+    parsed_magnitude: '23',
+    metadata: { deep: { further: { hidden_numeric_value: '24' } } }
+  };
+  for (const operandA of [overWide, overDeep]) {
+    const structured = {
+      operandA,
+      operandB: { computed_quantity: '5' },
+      operator: '+',
+      confidence: { confidence_estimate: '99%' },
+      aE: 'twenty three centimetres per second',
+      bE: 'five centimetres per second',
+      opE: 'gains',
+      qE: 'new velocity'
+    };
+    const solver = createWorkersAiChallengeSolver({
+      async run() { return { response: { result: structured } }; }
+    });
+    let submissions = 0;
+    const handler = createMoltbookVerificationHandler({
+      apiKey: 'offline-overflow-wrapper-regression',
+      clock: () => Date.parse('2026-12-12T19:10:00.000Z'),
+      solveChallenge: async (_text, { pass }) => solver(challengeText, { pass }),
+      fetchImpl: async () => {
+        submissions += 1;
+        return response({ success: true });
+      }
+    });
+    const result = await handler({ success: true, data: {
+      verification_required: true,
+      verification: {
+        verification_code: 'moltbook_verify_overflow_wrapper',
+        challenge_text: challengeText,
+        expires_at: '2026-12-12T20:00:00.000Z'
+      }
+    } });
+
+    assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
+    assert.equal(submissions, 0);
+  }
+});
