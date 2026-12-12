@@ -1,0 +1,4 @@
+state=prepared
+purpose=one-shot isolated validation trigger
+trigger=commit message contains [VALIDATE-ISOLATED]
+source=successful Rusty source CI run on this exact commit
