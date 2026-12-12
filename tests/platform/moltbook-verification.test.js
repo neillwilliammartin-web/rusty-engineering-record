@@ -832,9 +832,11 @@ test('verification AI output has enough room for complete JSON and requests nume
  assert.equal(result.operator, s.operator);
  assert.equal(result.confidence, s.confidence);
  assert.ok(result._rawResponse.includes('operandA'));
-  assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
-  assert.equal(captured.model, '@cf/zai-org/glm-4.7-flash');
   assert.equal(captured.input.max_tokens, 192);
+  assert.equal(captured.input.response_format, undefined, 'Gemma uses the supported plain-text chat response path');
+  assert.equal(captured.input.messages[0].role, 'system');
+  assert.equal(captured.input.messages[1].role, 'user');
+  assert.ok(captured.input.messages[1].content.includes(c.challenge_text));
   assert.match(captured.input.messages[0].content, /Primitive values only/u);
   assert.match(captured.input.messages[0].content, /no nested objects/u);
 });

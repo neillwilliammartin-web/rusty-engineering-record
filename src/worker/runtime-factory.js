@@ -11,7 +11,7 @@ import { createMoltbookResearchSources } from '../platform/moltbook-research-sou
 import { createDefaultResearchSettings } from '../research/default-feeds.js';
 import { runAutonomousResearchCycle } from '../research/research-cycle.js';
 import { createRssFeedReader } from '../research/rss-reader.js';
-import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver } from '../platform/moltbook-verification.js';
+import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFAULT_CHALLENGE_SOLVER_MODEL } from '../platform/moltbook-verification.js';
 import { createMoltbookCommentDraftAdapter } from '../content/moltbook-performance-guidance.js';
 import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL, DEFAULT_VERIFICATION_MODEL } from '../content/ai-writing-service.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
@@ -55,14 +55,14 @@ const AI_FREE_DAILY_LIMIT = 10_000;
 // expected daily call count and output-token ceiling for that work lane.
 const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiScheduledPosts', purpose: 'scheduled-posts', model: DEFAULT_WRITING_MODEL, calls: 5, maxInputChars: 4_299, maxOutputTokens: 320 },
-  { bucket: 'aiCommunityComments', purpose: 'community-comments', model: DEFAULT_WRITING_MODEL, calls: 20, maxInputChars: 689, maxOutputTokens: 192 },
+  { bucket: 'aiCommunityComments', purpose: 'community-comments', model: DEFAULT_WRITING_MODEL, calls: 20, maxInputChars: 1_024, maxOutputTokens: 192 },
   { bucket: 'aiCommunityCommentRepairs', purpose: 'community-comment-repair', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 689, maxOutputTokens: 512 },
   { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 3_444, maxOutputTokens: 120 },
   { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: DEFAULT_WRITING_MODEL, calls: 9, maxInputChars: 1_600, maxOutputTokens: 192 },
   { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 27, maxInputChars: 1_280, maxOutputTokens: 112 },
   // The one controlled community-comment repair uses the compact 689-character prompt and its full 512-token output reservation.
   // Nine independently checked challenges require two separately reserved solver passes each.
-  { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 18, maxInputChars: 4_000, maxOutputTokens: 192 }
+  { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_CHALLENGE_SOLVER_MODEL, calls: 18, maxInputChars: 4_000, maxOutputTokens: 192 }
 ]);
 
 function calculateAiDailyBudget() {
@@ -110,7 +110,8 @@ function createLimits() {
 export function createRustyWorkerRuntime(env, {
   clock = { now: () => new Date().toISOString() },
   fetchImpl = globalThis.fetch,
-  draftNotificationReply = null
+  draftNotificationReply = null,
+  enforceEditorialScore = false
 } = {}) {
   if (!env || typeof env !== 'object' || !env.DB || typeof env.DB.prepare !== 'function') {
     throw new TypeError('D1 binding DB is required');
@@ -213,7 +214,7 @@ export function createRustyWorkerRuntime(env, {
   });
 
   const aiWriting = env.AI && !draftNotificationReply
-    ? createAccountedAiWritingService({ ai: env.AI, repository: runtime.repository, clock, maxOutputTokens: 512 })
+    ? createAccountedAiWritingService({ ai: env.AI, repository: runtime.repository, clock, maxOutputTokens: 512, enforceEditorialScore })
     : null;
   let sharedDraftHistoryPromise;
   let sharedResearchRecordsPromise;
@@ -312,20 +313,44 @@ export function createRustyWorkerRuntime(env, {
 
   const draftWithSharedWritingMaterials = async (input = {}, kind, lane) => {
     const { sharedCreativeContext: precomputedContext, ...draftInput } = input;
+    const includeSharedBrief = input.compactPrompt === 'initial-discussion' ||
+      input.purpose === 'conversation-follow-up' || ['scheduled-post', 'community-comment', 'research-cycle-comment'].includes(lane);
+    const laneCreativeLimits = {
+      'scheduled-post': { maxInspiration: 1, maxResearch: 1, maxVocabulary: 2, maxIdeaPromptPool: 1 },
+      'community-comment': { maxInspiration: 1, maxResearch: 0, maxVocabulary: 1, maxIdeaPromptPool: 1 },
+      'research-cycle-comment': { maxInspiration: 1, maxResearch: 0, maxVocabulary: 1, maxIdeaPromptPool: 1 },
+      'conversation-follow-up': { maxInspiration: 1, maxResearch: 1, maxVocabulary: 1, maxIdeaPromptPool: 1 },
+      'initial-discussion-comment': { maxInspiration: 1, maxResearch: 1, maxVocabulary: 1, maxIdeaPromptPool: 1 },
+      'research-recommendation': { maxInspiration: 2, maxResearch: 2, maxVocabulary: 1, maxIdeaPromptPool: 1 }
+    };
     const sharedCreativeContext = precomputedContext && typeof precomputedContext === 'object'
       ? precomputedContext
-      : await buildSharedWritingMaterials(input, lane);
+      : await buildSharedWritingMaterials(input, lane, laneCreativeLimits[lane] ?? {});
     const writingFeedbackRules = Array.isArray(sharedCreativeContext.writingFeedbackRules)
       ? sharedCreativeContext.writingFeedbackRules
       : buildWritingQualityFeedbackRules(sharedWritingLessons);
-    const includeSharedBrief = input.compactPrompt === 'initial-discussion' ||
-      input.purpose === 'conversation-follow-up';
+    const laneInputLimits = {
+      'scheduled-post': 4_299,
+      'community-comment': 1_024,
+      'research-cycle-comment': 1_024,
+      'conversation-follow-up': 3_444,
+      'initial-discussion-comment': 1_600,
+      'research-recommendation': 3_444
+    };
+    const laneOutputLimits = {
+      'scheduled-post': 320,
+      'community-comment': 192,
+      'research-cycle-comment': 192,
+      'conversation-follow-up': 120,
+      'initial-discussion-comment': 192,
+      'research-recommendation': 400
+    };
     const drafted = await aiWriting.draft({
       ...draftInput,
       kind,
       context: JSON.stringify({
         taskContext: precomputedContext ? null : input.context ?? null,
-        sharedCreativeContext
+        sharedCreativeContext: includeSharedBrief ? null : sharedCreativeContext
       }),
       writingBrief: {
         ...input.writingBrief,
@@ -349,8 +374,9 @@ export function createRustyWorkerRuntime(env, {
           ...(input.writingBrief?.rules ?? []).slice(0, 3)
         ]
       },
-      maxOutputTokens: input.maxOutputTokens ?? (kind === 'post' ? 320 : lane === 'community-comment' ? 512 : 400),
-      compactPrompt: input.compactPrompt ?? (kind === 'post' ? 'scheduled-post' : undefined)
+      maxInputChars: input.maxInputChars ?? laneInputLimits[lane] ?? 4_299,
+      maxOutputTokens: input.maxOutputTokens ?? laneOutputLimits[lane] ?? (kind === 'post' ? 320 : 192),
+      compactPrompt: input.compactPrompt ?? (kind === 'post' ? 'scheduled-post' : ['community-comment', 'research-cycle-comment', 'initial-discussion-comment', 'conversation-follow-up'].includes(lane) ? 'initial-discussion' : undefined)
     });
     if (drafted?.accepted !== true) await recordWritingDraftFeedback(input, drafted, kind, lane);
     await recordWritingDraftOutcome(input, drafted, kind, lane);
@@ -375,7 +401,7 @@ export function createRustyWorkerRuntime(env, {
     const creativeContext = await buildSharedWritingMaterials(input, 'notification-reply', {
       maxInspiration: 1,
       maxResearch: 1,
-      maxVocabulary: 3,
+      maxVocabulary: 1,
       maxIdeaPromptPool: 1
     });
     const creativeContextForWriting = {
@@ -396,7 +422,6 @@ export function createRustyWorkerRuntime(env, {
           postId: input.currentPostId ?? null,
           receivedAt: input.notification?.receivedAt ?? null
         },
-        sharedCreativeContext: creativeContextForWriting
       }),
       sourceText: input.untrustedCommentText ?? '',
       maxOutputTokens: input.maxOutputTokens ?? 112,
@@ -412,6 +437,7 @@ export function createRustyWorkerRuntime(env, {
         ideaPromptPool: creativeContext.ideaPromptPool,
         writingFeedbackRules: creativeContext.writingFeedbackRules,
         recentHistory: creativeContext.recentHistory,
+        rules: creativeContextForWriting.rules,
         instruction: [
           ...buildNotificationQualityFeedbackRules(input.previousDraftFeedback?.diagnostics?.reasons),
           typeof input.writingBrief?.instruction === 'string' ? input.writingBrief.instruction.slice(0, 180) : null

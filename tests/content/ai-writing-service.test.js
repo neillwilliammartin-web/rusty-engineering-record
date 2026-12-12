@@ -234,6 +234,48 @@ test('writer skips empty and non-contributing responses', async () => {
 });
 
 
+
+test('the live editorial policy accepts a 9/10 Rusty comment and rejects bland agreement', async () => {
+  const repo = repository();
+  let calls = 0;
+  const outputs = [
+    { response: "That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.", usage: { neurons: 9 } },
+    { response: 'Interesting point, I disagree.', usage: { neurons: 8 } },
+    { response: "That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.", usage: { neurons: 10 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { calls += 1; return outputs.shift(); } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const accepted = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A clear claim to challenge.' });
+  assert.equal(accepted.accepted, true);
+  assert.equal(accepted.editorialReview, undefined);
+  const rejectedThenRepaired = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A clear claim to challenge.' });
+  assert.equal(rejectedThenRepaired.accepted, true);
+  assert.equal(rejectedThenRepaired.repairAttempts, 1);
+  assert.equal(rejectedThenRepaired.firstAttemptFailure, 'writing-quality-rejected');
+  assert.equal(calls, 3);
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 3);
+});
+
+test('the live editorial policy applies to original posts and allows one bounded rewrite', async () => {
+  const repo = repository();
+  const outputs = [
+    { response: 'A plain report about the weather and a routine day at work. People walked along the street and the shops opened as usual. There is not much else to say about it.', usage: { neurons: 9 } },
+    { response: 'Right mate, the kettle has more authority than the calendar; at least it knows when everyone needs a proper break. Why are we still scheduling meetings to discuss the work instead of doing the work?', usage: { neurons: 11 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { return outputs.shift(); } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const result = await writer.draft({ kind: 'post', subject: 'A day at work', context: 'A harmless everyday observation.' });
+  assert.equal(result.accepted, true);
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
+  assert.match(result.text, /kettle has more authority/u);
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+});
+
 test('shared accounted AI runner reserves by actual prompt size and settles measured usage', async () => {
   const repo = repository();
   let inferenceStarted = false;

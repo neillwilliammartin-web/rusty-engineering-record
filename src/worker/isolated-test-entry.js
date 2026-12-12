@@ -35,7 +35,7 @@ function testRuntime(env, { offlineNotifications = false, clock = null, useBound
     RUSTY_ISOLATED_NO_NETWORK: env.RUSTY_ISOLATED_NO_NETWORK ?? 'true',
     RUSTY_LIVE_STARTED_AT: env.RUSTY_LIVE_STARTED_AT ?? null,
     AI: ai
-  }, { fetchImpl: blockedFetch, clock: clock ?? { now: () => env.RUSTY_TEST_NOW ?? new Date().toISOString() } });
+  }, { fetchImpl: blockedFetch, clock: clock ?? { now: () => env.RUSTY_TEST_NOW ?? new Date().toISOString() }, enforceEditorialScore: useBoundAi });
   if (offlineNotifications) {
     runtime.ports.notifications = {
       async sync() {
