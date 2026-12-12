@@ -163,6 +163,26 @@ test('a trial stopped just after midnight stays off until the next midnight', ()
   assert.equal(decideWorkerSchedule(midnight.state, '2026-12-09T00:15:00.000Z').action, 'start-normal-heartbeat');
 });
 
+test('manual resume clears stale allowance lock metadata before the D1 preflight', () => {
+  const normalWithStaleLock = {
+    ...createOperationModeState(),
+    stopReason: 'allowance-exhausted'
+  };
+  const paused = pauseOperationMode(
+    normalWithStaleLock,
+    '2026-12-12T16:29:42.912Z',
+    'Temporary safety hold'
+  );
+  assert.equal(paused.mode, 'paused');
+  assert.equal(paused.stopReason, 'allowance-exhausted');
+
+  const resumed = resumeOperationMode(paused, '2026-12-12T21:55:00.000Z');
+  assert.equal(resumed.mode, 'normal');
+  assert.equal(resumed.stopReason, null);
+  assert.equal(resumed.pauseReason, null);
+  assert.equal(decideWorkerSchedule(resumed, '2026-12-12T22:15:00.000Z').action, 'start-normal-heartbeat');
+});
+
 test('the paused mode remembers whether it was normal or observation before the fix', () => {
   let state = startObservationMode(createOperationModeState(), '2026-12-07T13:00:00.000Z');
   state = pauseObservationMode(state, '2026-12-07T13:01:00.000Z', 'Real Moltbook check failed.');
