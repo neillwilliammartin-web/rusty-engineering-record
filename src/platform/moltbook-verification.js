@@ -545,6 +545,9 @@ function canonicalUnitWord(token) {
   // Preserve known noisy spellings before collapsing repeated letters.
   if (token === 'cennmms' || token === 'cennms') return 'centimetre';
   const compact = token.replace(/([a-z])\1+/gu, '$1');
+  // OCR can collapse “centimetres” to the stable c + meters form.
+  // Keep it distinct from metres so the unit check remains dimensionally sound.
+  if (compact === 'cmeters' || compact === 'cmeter') return 'centimetre';
   if (['nooton', 'nootons', 'nootton', 'noottons', 'noton', 'notons'].includes(compact)) return 'newton';
   if (['cementer', 'cementers'].includes(compact)) return 'centimetre';
   if (compact.length >= 3 && Object.hasOwn(UNIT_WORDS, compact)) return UNIT_WORDS[compact];
