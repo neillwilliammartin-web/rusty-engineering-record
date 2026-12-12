@@ -1,6 +1,25 @@
 # Rusty Current Engineering Status
 
-> Authoritative snapshot — 2026-12-12 19:54 UTC. This section supersedes older snapshots below. WORK-RESUME-STATE.md is the authoritative operator handover; RELEASE-RUNBOOK.md is the release procedure.
+> Authoritative snapshot — 2026-12-12 20:23 UTC. This section supersedes older snapshots below. WORK-RESUME-STATE.md is the authoritative operator handover; RELEASE-RUNBOOK.md is the release procedure.
+
+## Production — verification-learning update deployed; operation remains paused
+
+- Live Worker: `rusty-moltbook-live`.
+- Deployed source commit: `ac5b04f1860470b6831bea18e0ab10f6742c87c9` (PR #125).
+- Active Worker version ID: `9992a737-e4ab-41aa-a8a1-472be7e71b09`; 100% traffic.
+- Deployed `index.js` SHA-256: `8284735e7a95f4e94c53b7e3f17764c03572e662d315c595c304f8b182dbb30a`.
+- Source CI run 49021714231 and controlled release 49021714225 succeeded; exact-commit offline validation run 49021777058 succeeded. **923/923 tests passed, zero failed, and zero Workers AI calls were made.**
+- Production D1 remains `rusty-balls-v1-live`; AI binding remains present; Cron unchanged at `15,45 * * * *`. No D1 migration and no operation-mode change.
+- Rusty remains paused by the exhausted Workers AI allowance and the separate public-verification/drafting safety hold. Deployment is code-only, not permission to resume.
+- Prompt guidance now covers distorted compound numbers, factor-of-N multiplication, re-parsing after definite rejection, operation cue conflicts and force direction. This is not proof of actual live AI accuracy.
+- The 45 sanitised archived challenge records still lack the original challenge text/answers and remain quarantined. Two sanitised live examples and targeted historical lessons are covered by deterministic regression tests. Do not claim all 45 were solved.
+
+## Latest release — PR #125 verification learning
+
+- PR #125 merged as `ac5b04f1860470b6831bea18e0ab10f6742c87c9`.
+- Candidate artifact ID 16637191173, ZIP digest `sha256:498cbeea2859587e59880551302e9a19d40df480686e9d64a0f5ddff8b706df4`; offline proof artifact ID 16636574957, digest `sha256:8343758e0cd998823707e1eb27ba6860e9dfd044773e7ff7e8f124c81349551b`.
+- Deployed Worker version `9992a737-e4ab-41aa-a8a1-472be7e71b09`; deployed bundle SHA-256 `8284735e7a95f4e94c53b7e3f17764c03572e662d315c595c304f8b182dbb30a`.
+- No live AI inference, D1 migration, or pause reset.
 
 ## Production — version 111 deployed, operation paused
 
