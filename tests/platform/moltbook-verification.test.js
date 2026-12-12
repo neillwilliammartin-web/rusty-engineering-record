@@ -1301,3 +1301,42 @@ test('replays the exact noisy centimetres-per-second challenge captured from liv
   assert.equal(submissions, 1);
   assert.equal(submittedAnswer, '30.00');
 });
+
+test('replays the exact captured OCR speed-increase challenge without weakening unit checks', async () => {
+  const challenge = String.raw\`A] lOoObSsTtEeRr S^wImS[ aT/ tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD, aCcElErAtEs- bY^ sEvEn {cMmEeTtEeRrS}/pEr SeCoNd, wHaT<s> iS- tHe^ nEw- vElAwCiTy?\`;
+  const solution = {
+    operandA: 23,
+    operandB: 7,
+    operator: '+',
+    confidence: 0.98,
+    aE: String.raw\`tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD\`,
+    bE: String.raw\`sEvEn {cMmEeTtEeRrS}/pEr SeCoNd\`,
+    opE: 'aCcElErAtEs- bY^',
+    qE: 'tHe^ nEw- vElAwCiTy?'
+  };
+  const passes = [];
+  let submissions = 0;
+  let submittedAnswer = null;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async (_text, { pass }) => {
+      passes.push(pass);
+      return { ...solution };
+    },
+    fetchImpl: async (_url, init) => {
+      submissions += 1;
+      submittedAnswer = JSON.parse(init.body).answer;
+      return response({ success: true });
+    }
+  });
+  const out = await handler({
+    success: true,
+    data: { verification: { ...c, challenge_text: challenge } }
+  });
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.deepEqual(passes, [1, 2]);
+  assert.equal(submissions, 1);
+  assert.equal(submittedAnswer, '30.00');
+  assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+});
