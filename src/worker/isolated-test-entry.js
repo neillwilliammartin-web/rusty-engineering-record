@@ -352,6 +352,47 @@ export default {
           cron: '15,45 * * * *',
           scheduledTime
         }, scheduledEnv);
+
+        // Prove the scheduled handler's result was actually saved to the
+        // isolated D1 database, rather than trusting only its in-memory reply.
+        const executedSteps = (result.steps ?? []).filter((step) => step?.ran === true);
+        const safeCompletedSteps = executedSteps.filter((step) =>
+          ['completed', 'completed-with-holds'].includes(
+            step.heartbeatStatus ?? step.status ?? step.heartbeatReport?.status
+          ) && Number(step.publicWrites ?? 0) === 0
+        );
+        const heartbeatIdFor = (step) =>
+          step.logicalHeartbeatId ??
+          step.result?.logicalHeartbeatId ??
+          step.heartbeatReport?.heartbeatId ??
+          step.result?.heartbeatReport?.heartbeatId ??
+          null;
+        const completedHeartbeatIds = [...new Set(
+          safeCompletedSteps.map(heartbeatIdFor).filter(Boolean)
+        )];
+        const savedReportRows = await env.DB.prepare(
+          "SELECT record_id, payload_json FROM rusty_runtime_records WHERE record_type=? ORDER BY updated_at DESC LIMIT 20"
+        ).bind('heartbeat_report').all();
+        const savedReportsById = new Map((savedReportRows.results ?? []).map((row) => {
+          try {
+            return [row.record_id, JSON.parse(row.payload_json)];
+          } catch {
+            return [row.record_id, null];
+          }
+        }));
+        const allSavedReportsErrorFree = completedHeartbeatIds.length > 0 &&
+          completedHeartbeatIds.every((id) => {
+            const report = savedReportsById.get(id);
+            return report && Number(report.counts?.errors ?? 0) === 0;
+          });
+        const scheduledProof = {
+          stepCount: Number(result.stepBatch?.stepCount ?? 0),
+          ranSteps: executedSteps.length,
+          safeCompletedSteps: safeCompletedSteps.length,
+          allSavedReportsErrorFree,
+          publicWrites: Number(result.stepBatch?.publicWrites ?? 0),
+          savedHeartbeatIds: completedHeartbeatIds.filter((id) => savedReportsById.has(id))
+        };
         return Response.json({
           ok: true,
           mode: 'on-demand-isolated-scheduled-handler',
@@ -362,6 +403,7 @@ export default {
           publicWritesEnabled: false,
           outboundNetwork: 'blocked',
           result,
+          scheduledProof,
           logs: logEvents
         });
       } catch (error) {
