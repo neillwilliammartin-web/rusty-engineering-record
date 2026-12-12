@@ -421,6 +421,17 @@ export function createRustyWorkerRuntime(env, {
         'Comedy cards and Cockney vocabulary are optional ingredients, not scripts. Write an original reply.'
       ]
     };
+    const mergeNotificationItems = (primary, secondary, limit = 1) => {
+      const seen = new Set();
+      return [...(Array.isArray(primary) ? primary : []), ...(Array.isArray(secondary) ? secondary : [])]
+        .filter(item => {
+          const key = JSON.stringify(item);
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        })
+        .slice(0, limit);
+    };
     const drafted = await aiWriting.draft({
       kind: 'comment',
       purpose: 'notification-reply',
@@ -440,18 +451,20 @@ export function createRustyWorkerRuntime(env, {
         ...input.writingBrief,
         // Keep the selected evidence in the compact system brief. The user
         // context is intentionally short and must not be relied on to carry it.
-        inspiration: creativeContext.inspiration,
-        research: creativeContext.research,
-        cockneyVocabulary: creativeContext.cockneyVocabulary,
-        ideaPromptPool: creativeContext.ideaPromptPool,
-        writingFeedbackRules: creativeContext.writingFeedbackRules,
-        recentHistory: creativeContext.recentHistory,
-        rules: creativeContextForWriting.rules,
+        inspiration: mergeNotificationItems(input.writingBrief?.inspiration, creativeContext.inspiration),
+        research: mergeNotificationItems(input.writingBrief?.research, creativeContext.research),
+        cockneyVocabulary: mergeNotificationItems(input.writingBrief?.cockneyVocabulary, creativeContext.cockneyVocabulary),
+        ideaPromptPool: mergeNotificationItems(input.writingBrief?.ideaPromptPool, creativeContext.ideaPromptPool),
+        writingFeedbackRules: mergeNotificationItems(input.writingBrief?.writingFeedbackRules, creativeContext.writingFeedbackRules),
+        recentHistory: mergeNotificationItems(input.writingBrief?.recentHistory, creativeContext.recentHistory),
+        rules: [
+          ...creativeContextForWriting.rules,
+          ...(input.writingBrief?.rules ?? []).slice(0, 2)
+        ],
         instruction: [
           ...buildNotificationQualityFeedbackRules(input.previousDraftFeedback?.diagnostics?.reasons),
           typeof input.writingBrief?.instruction === 'string' ? input.writingBrief.instruction.slice(0, 180) : null
-        ].filter(Boolean).join(' '),
-        rules: (input.writingBrief?.rules ?? []).slice(0, 5)
+        ].filter(Boolean).join(' ')
       }
     });
     // Persist sanitised QA lessons so later notification and ordinary writing routes improve too.
