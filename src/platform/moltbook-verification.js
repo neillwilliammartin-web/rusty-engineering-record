@@ -1112,8 +1112,11 @@ function sanitiseLearningAttempt(item) {
 
 export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATION_MODEL } = {}) {
   if (!ai || typeof ai.run !== 'function') return null;
-  return async (challengeText, { pass = 1, previousFailures = [] } = {}) => {
+  return async (challengeText, { pass = 1, previousFailures = [], repairAttempt = 0 } = {}) => {
     const independent = pass === 1 ? 'Read independently.' : 'Solve independently; do not copy the first answer.';
+    const correction = repairAttempt === 1
+      ? 'This is the one controlled correction pass for a previous locally rejected parse. Re-read the entire current puzzle, fix the recorded local-check failure using only source evidence, and return a complete fresh JSON solution.'
+      : null;
     const lessons = buildVerificationLearningGuidance(previousFailures);
     const puzzle = String(challengeText ?? '');
     if (!puzzle.trim() || puzzle.length > 2200) return null;
@@ -1128,6 +1131,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
       'Adding or subtracting force vectors needs stated same/opposite direction; scaling one force magnitude by a dimensionless number does not. Scalar gains add; losses subtract.',
       'Treat only complete, clearly stated operation phrases or symbols as cues; ignore unrelated names, OCR fragments and partial-word coincidences. Conflicts mean hold.',
       'operandA and operandB are JSON numbers, never quoted strings. Return JSON only with numeric confidence and non-empty verbatim aE,bE,opE,qE evidence.',
+      correction,
       lessons,
       'Puzzle:', JSON.stringify(puzzle)
     ].filter(Boolean).join('\n');
@@ -1254,6 +1258,8 @@ export function createMoltbookVerificationHandler({
 
     let first = checkedSolution(outputs[0], challenge.challengeText);
     let second = checkedSolution(outputs[1], challenge.challengeText);
+    let firstPass = 1;
+    let secondPass = 2;
     attempts.push(summarizeSolverOutput(outputs[0], 1, challenge.challengeText));
     attempts.push(summarizeSolverOutput(outputs[1], 2, challenge.challengeText));
 
@@ -1287,8 +1293,13 @@ export function createMoltbookVerificationHandler({
       }
       const repaired = deriveGroundedEvidence(repairOutput, challenge.challengeText);
       attempts.push(summarizeSolverOutput(repaired, repairPass, challenge.challengeText));
-      if (index === 0) first = checkedSolution(repaired, challenge.challengeText);
-      else second = checkedSolution(repaired, challenge.challengeText);
+      if (index === 0) {
+        first = checkedSolution(repaired, challenge.challengeText);
+        if (first) firstPass = repairPass;
+      } else {
+        second = checkedSolution(repaired, challenge.challengeText);
+        if (second) secondPass = repairPass;
+      }
     }
 
     if (!first || !second) {
@@ -1310,7 +1321,8 @@ export function createMoltbookVerificationHandler({
       operandA: first.a,
       operandB: first.b,
       operator: first.op,
-      evidence: attempts[0]?.evidence ?? null
+      solverPasses: [firstPass, secondPass],
+      evidence: attempts.find(item => item.pass === firstPass)?.evidence ?? null
     };
     let verificationResponse;
     try {
