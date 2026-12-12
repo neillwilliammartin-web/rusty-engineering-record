@@ -457,10 +457,21 @@ jobs:
             echo "::error::Could not revoke the one-run isolated diagnostic token (HTTP $status)."
             exit 1
           fi
-          settings="$(curl --fail --silent --show-error \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$root/settings")"
-          jq -e '((.result.bindings // []) | map(select(.name == "RUSTY_ISOLATED_TEST_TOKEN")) | length) == 0' \
-            <<< "$settings" >/dev/null
+          token_binding_absent=false
+          for attempt in $(seq 1 15); do
+            settings="$(curl --fail --silent --show-error \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$root/settings")"
+            if jq -e '.success == true and ((.result.bindings // []) | map(select(.name == "RUSTY_ISOLATED_TEST_TOKEN")) | length) == 0' \
+              <<< "$settings" >/dev/null; then
+              token_binding_absent=true
+              break
+            fi
+            sleep 2
+          done
+          if [[ "$token_binding_absent" != true ]]; then
+            echo "::error::The isolated diagnostic token binding did not disappear after revocation."
+            exit 1
+          fi
           echo "The one-run diagnostic token has been revoked and its binding is absent."
           echo "RUSTY_ISOLATED_TOKEN_REVOKED=true" >> "$GITHUB_ENV"
       - name: Create exact-commit isolated validation proof
