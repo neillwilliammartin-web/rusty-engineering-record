@@ -310,6 +310,61 @@ function positiveNeuronUsage(result) {
   return Number.isFinite(value) && value >= 0 ? value : null;
 }
 
+function utcDay(value) {
+  const milliseconds = Date.parse(value);
+  if (!Number.isFinite(milliseconds)) throw new TypeError('AI quota lock time must be valid');
+  return new Date(milliseconds).toISOString().slice(0, 10);
+}
+
+function nextUtcMidnight(value) {
+  const date = new Date(Date.parse(value));
+  if (!Number.isFinite(date.getTime())) throw new TypeError('AI quota lock time must be valid');
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 1)).toISOString();
+}
+
+async function hasDailyAiQuotaLock(repository, at) {
+  if (typeof repository.getAiQuotaLock !== 'function') return false;
+  return Boolean(await repository.getAiQuotaLock(utcDay(at)));
+}
+
+async function persistDailyAiQuotaLock(repository, at, model) {
+  if (typeof repository.saveAiQuotaLock !== 'function') return false;
+  const lockedAt = new Date(Date.parse(at)).toISOString();
+  const saved = await repository.saveAiQuotaLock({
+    dayUtc: utcDay(lockedAt),
+    lockedAt,
+    resetAt: nextUtcMidnight(lockedAt),
+    reason: 'cloudflare-daily-neuron-quota-exhausted',
+    model: typeof model === 'string' ? model.slice(0, 120) : null
+  });
+  if (saved?.saved !== true) throw new Error('AI daily quota lock save was not confirmed');
+  return true;
+}
+
+function dailyAiQuotaBlockedResult() {
+  return {
+    accepted: false,
+    reason: 'ai-daily-neuron-quota-exhausted',
+    responseDiagnostics: {
+      responseShape: 'none',
+      failureClass: 'provider-error',
+      completionState: 'provider-error',
+      providerCode: 'daily-neuron-quota-exhausted',
+      textReturned: false,
+      textCharacters: 0,
+      inputTokens: null,
+      outputTokens: null
+    }
+  };
+}
+
+function dailyAiQuotaBlockedError() {
+  const error = new Error('ai-daily-neuron-quota-exhausted');
+  error.code = 4006;
+  error.notSent = true;
+  return error;
+}
+
 function safeContext(value, maxChars) {
   if (typeof value !== 'string') return '';
   const clean = value.trim();
