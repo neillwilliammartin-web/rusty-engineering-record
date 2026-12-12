@@ -64,9 +64,12 @@ test('isolated verification endpoint replays two captured Moltbook challenges wi
       async run(_model, input) {
         aiCalls += 1;
         const prompt = input.messages[0].content;
-        const fixture = REAL_MOLTBOOK_CHALLENGE_REPLAYS.find(item => prompt.includes(item.challengeText));
-        assert.ok(fixture, 'the model must receive one of the captured challenge texts');
         assert.match(prompt, /Solve the final arithmetic question/u);
+        const puzzleMarker = prompt.lastIndexOf('Puzzle:');
+        assert.notEqual(puzzleMarker, -1, 'the solver prompt must include the puzzle payload');
+        const puzzleText = JSON.parse(prompt.slice(puzzleMarker + 'Puzzle:'.length).trim());
+        const fixture = REAL_MOLTBOOK_CHALLENGE_REPLAYS.find(item => item.challengeText === puzzleText);
+        assert.ok(fixture, 'the model must receive one of the captured challenge texts');
         assert.equal(prompt.includes(fixture.expected.answer), false, 'the expected answer must not be disclosed to the model');
         const solution = fixture.id === 'live-velocity-20261212-1416'
           ? accelerationSolution : gainSolution;
