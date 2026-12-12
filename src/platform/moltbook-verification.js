@@ -521,7 +521,7 @@ function unitSignature(value) {
   return [...new Set(units)].join('|');
 }
 
-function singleGroundedSpeedUnitSignature(value) {
+export function singleGroundedSpeedUnitSignature(value) {
   const source = normalizeEvidence(value)
     .replace(/cem(?:e{1,2})nts?/gu, 'centimetres')
     .replace(/seec/gu, 'second');
