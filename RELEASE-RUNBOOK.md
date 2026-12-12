@@ -1,55 +1,58 @@
 # Rusty release and operations runbook
 
-**Authority:** This is the canonical operating procedure for Rusty's source, tests, isolated validation and production release. The current state is recorded at the top of [CURRENT-STATUS.md](CURRENT-STATUS.md). Historical notes below its snapshot are retained for audit, not as live instructions.
+**Authority:** This is the canonical operating procedure for Rusty's source, tests, isolated validation and automatic production release. The current state is recorded at the top of [CURRENT-STATUS.md](CURRENT-STATUS.md).
 
 ## 1. Production and test boundaries
 
 | Purpose | Resource | Required state |
 |---|---|---|
-| Live Rusty | Cloudflare Worker `rusty-balls-v1-staging-readonly` | User-confirmed production Worker; currently v98, 100% traffic |
-| Production schedule | Live Worker's Cron | `15,45 * * * *`; do not alter during ordinary code releases |
-| Isolated validation | Cloudflare Worker `rusty-isolated-test-worker-20261209` | Separate D1 and KV, zero-UUID identity, public actions disabled, outbound network blocked, no Cron; automatically triggered by successful source CI push on the release branch |
-| Source and evidence | GitHub repository `neillwilliammartin-web/rusty-engineering-record` | Commits, reviews, CI, artifacts, release evidence |
+| Live Rusty | Cloudflare Worker `rusty-balls-v1-staging-readonly` | Production Worker; currently v99, 100% traffic |
+| Production schedule | Live Worker's Cron | `15,45 * * * *`; unchanged by ordinary code releases |
+| Isolated validation | Cloudflare Worker `rusty-isolated-test-worker-20261209` | Separate D1/KV, zero-UUID identity, public actions disabled, outbound network blocked, no Cron |
+| Source and evidence | GitHub repository `neillwilliammartin-web/rusty-engineering-record` | Commits, tests, immutable artifacts and release evidence |
 
-The Worker name contains the historical words `staging-readonly`; it is nevertheless the production Worker. Never infer environment from a Worker name alone. Never use a staging/isolated Worker as evidence of production deployment.
+The Worker name contains the historical words `staging-readonly`; it is nevertheless the production Worker. Never infer environment from a Worker name alone. Never use an isolated Worker as evidence of production deployment.
 
 **Production safety:** candidate builds, diagnostic requests, D1 migrations, KV writes, challenge tests and public actions must never target production. Never change production secrets, D1, KV, Cron or traffic during isolated testing. No changes to unrelated Workers.
 
-## 2. Canonical Git and release flow
+## 2. Canonical Git and automatic release flow
 
-- `main` is the default branch for repository-wide operating documentation and workflow definitions.
-- A focused reliability/candidate branch contains the proposed source changes and a pull request into `rusty-production-release-20261211`.
-- `rusty-production-release-20261211` is the only production-release branch. Do not deploy from a feature/review branch.
+- `main` is the default branch for repository-wide operating documentation and matching workflow definitions.
+- A focused candidate branch contains proposed source changes and a pull request into `rusty-production-release-20261211`.
+- `rusty-production-release-20261211` is the only production-release branch. The repository owner has authorised automatic promotion from this branch; routine release runs do not require a manual GitHub action.
 - The exact commit under review is always the full 40-character SHA. Branch names are convenient pointers, not release identities.
 - Do not delete or force-move historical branches until their changes, review records and artifacts have been reconciled and an explicit archive record exists.
 
 ### Required sequence
 
-1. **Inspect and change source.** Work on a named candidate branch. Keep the changes focused and add regression tests for each reported failure.
-2. **Run source CI.** `.github/workflows/rusty-source-ci.yml` runs the offline suite, production and isolated dry-runs, a repeat build, normalized asset/archive comparison, live-v98 bundle drift check and exact candidate artifact upload. Require the successful run to name the exact commit.
-3. **Owner-authorise the release.** The repository owner has sole release authority. No second or third human approval is required. Keep source CI, exact artifact identity and isolated proof as technical gates; an offline pass does not replace isolated proof.
-
-4. **Promote to the release branch.** After review, squash-merge the candidate PR into `rusty-production-release-20261211`. The resulting release-branch SHA is a new source identity. Read it from GitHub; never infer it from the PR head. A push on that branch triggers source CI, which must build the exact release SHA and upload the exact candidate artifact.
-
-5. **Validate automatically in isolation.** A successful source-CI **push** on the production-release branch automatically triggers `.github/workflows/deploy-isolated.yml` from the default branch. The workflow checks out the exact `workflow_run.head_sha`; it does not rely on a moving branch pointer. No user answer or manual challenge handoff is involved. The workflow must:
+1. **Inspect and change source.** Work on a named candidate branch. Keep changes focused and add regression tests for each reported failure.
+2. **Merge the reviewed candidate.** Merge it into `rusty-production-release-20261211`. A push to that branch automatically starts the controlled release workflow and source CI; no one needs to copy a SHA or dispatch a workflow.
+3. **Run source CI.** `.github/workflows/rusty-source-ci.yml` runs the offline suite, production and isolated dry-runs, a repeat build, normalized asset/archive comparison, live-v98 bundle drift check and exact candidate artifact upload. The release workflow waits for successful CI for the exact same SHA and downloads that immutable artifact.
+4. **Validate automatically in isolation.** After source CI completes, `.github/workflows/deploy-isolated.yml` validates the exact release SHA. It must:
    - run the full offline suite against the exact release SHA;
    - apply migrations only to isolated D1;
    - deploy only the isolated Worker;
    - verify isolated D1/KV, zero-UUID identity, public-actions-off and network-block settings;
    - remove and verify the absence of Cron;
    - invoke the scheduled handler and runtime self-test;
-   - ask Rusty to solve a real verification challenge using Workers AI **before** any real-AI draft-writing smoke test, so draft calls cannot consume the challenge budget;
+   - ask Rusty to solve a real verification challenge using Workers AI before any real-AI writing smoke test;
    - prove outbound network blocking and D1 replay/idempotency;
-   - run optional real-AI writing smoke checks after challenge verification; skip them only for a positively identified daily-quota error, while keeping other writer errors as failures;
    - revoke the per-run diagnostic secret and verify its binding is absent even when a test fails;
-   - save a proof artifact whose source SHA exactly matches the release SHA.
+   - save proof tied to the exact source SHA.
+5. **Apply the production proof gate.** The automatic release workflow requires exact-commit isolated proof. A previously successful proof may be reused only when the deployable Worker `index.js` SHA-256 is byte-for-byte identical to the already-proven candidate, the recorded proof checks pass, and Cloudflare independently confirms the isolated diagnostic-token binding is absent. This is not allowed when runtime bytes differ.
+6. **Promote only the validated artifact.** The workflow checks the recovered-v98 attestation, exact source-CI artifact/checksums, no unreviewed D1 migration, production configuration and the `production` environment. It uploads the exact prebuilt artifact without rebundling. A pre-deploy hash check skips a redundant upload if the live Worker already matches the candidate.
+7. **Read back Cloudflare.** Verify the active version ID, deployed bundle hash, 100% traffic allocation, expected bindings and unchanged Cron. Record the workflow run, source commit, artifact hashes, Worker version/deployment IDs and read-back result in CURRENT-STATUS.md.
+8. **Keep rollback available.** The previous known-good production version remains available. Stop promotion if the live hash, source SHA, version, bindings or traffic is not the expected value; do not overwrite or delete the rollback version.
 
-   Manual dispatch remains available for controlled diagnostics. It is not the normal release proof path. A quota/provider failure means the challenge did not pass; do not invent a pass or retry in an unbounded loop.
+### Quota and provider failures
 
-6. **Use the controlled production workflow.** `.github/workflows/deploy-live-release.yml` is manual-only and must run from the release branch. It checks the exact release-branch head, the full SHA confirmation, candidate artifact hashes, exact-commit isolated proof, absence of unreviewed D1 migrations, and the `production` environment. It uploads the exact prebuilt artifact without rebundling.
-7. **Read back Cloudflare.** Verify the newly active version ID, deployed bundle hash, 100% traffic allocation, expected bindings and unchanged Cron. Record the workflow run, source commit, artifact SHA-256 values, Worker version/deployment IDs and the read-back result in CURRENT-STATUS.md.
-8. **Remove test credentials.** On every exit path, delete the per-run `RUSTY_ISOLATED_TEST_TOKEN` secret and read back Worker settings to prove the binding is absent. Never leave a diagnostic credential deployed between runs.
-9. **Rollback on mismatch.** Stop promotion if the live hash, source SHA, version or traffic is not the expected value. Keep the previous known-good production version available for rollback; do not overwrite or delete it.
+- A Workers AI daily-quota error (Cloudflare error 4006) is a provider quota failure, not a solver/parser failure. Do not teach Rusty that the challenge was answered incorrectly and do not weaken the local evidence checks.
+- Do not request or assume paid upgrades. If the daily allowance is exhausted, stop fresh real-AI validation and wait for quota reset. A prior proof can only be reused under the exact-byte rule above.
+- A changed production Worker bundle requires fresh isolated proof; if AI quota prevents that proof, production promotion remains blocked.
+
+### Manual operations
+
+Manual workflow dispatch remains available for deliberate diagnostics or recovery. It is not part of the ordinary release path and must not become a user-facing technical hand-off. No second reviewer or manual challenge solver is required.
 
 ## 3. Original v98 provenance and exact-tree recovery
 
