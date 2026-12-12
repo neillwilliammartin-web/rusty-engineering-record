@@ -118,9 +118,9 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   assert.equal(report.estimated, 0);
   assert.equal(report.unverified, 0);
   assert.equal(report.pending, 0);
-  assert.equal(report.workingLimit, 9_314);
+  assert.equal(report.workingLimit, 9_409);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 686);
+  assert.equal(report.protectedReserve, 591);
   const sharedParentBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', NOW);
   assert.ok(sharedParentBudget.used >= 1_000,
     'the shared parent budget must include the simulated other-Worker baseline');
@@ -135,7 +135,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   const notificationBudget = laneUsage.aiNotificationReplies;
   assert.equal(communityBudget.dailyLimit, 1_200);
   assert.equal(notificationBudget.dailyLimit, 2_781);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 1_730);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 1_825);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 1_620);
   assert.ok(notificationBudget.used > 0 && notificationBudget.used <= notificationBudget.dailyLimit);
   // Prompt refinements legitimately change measured usage. Test the budget
@@ -181,9 +181,9 @@ test('community work cannot consume the protected notification reserve and each 
   let report = await runtime.repository.getAiUsageReport(now);
   const communityUsed = calls.reduce((sum, call) => sum + measuredNeurons(call.input), 0);
   assert.equal(report.used, communityUsed);
-  assert.equal(report.workingLimit, 9_314);
+  assert.equal(report.workingLimit, 9_409);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 686);
+  assert.equal(report.protectedReserve, 591);
   assert.equal(report.pending, 0);
 
   let communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
