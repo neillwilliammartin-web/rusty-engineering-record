@@ -1,25 +1,30 @@
-# Operator handbook and verified checkpoint — 2026-12-12 22:30 UTC
+# Current operator checkpoint — 12 December 2026, after 22:38 UTC
 
-The root `AGENTS.md` and `OPERATOR-HANDBOOK.md` are now the mandatory first read for every Rusty-related task, including heartbeat checks. Read both in full before acting. The Markdown handbook is the master; the Word edition is a reader's copy. Keep both copies on `main` and `rusty-production-release-20261211` aligned whenever material instructions change.
+The older 22:30 checkpoint below was superseded by the completed v120 release and the read-backs recorded here. Do not follow its v119 deployment or failed-candidate instructions as current state.
 
-## Live and candidate boundary
+## Live production boundary
 
-- Cloudflare production remains `rusty-moltbook-live` v119, version `52334999-ceff-4c46-9c21-395e9e4fa00e`, deployment `39a57501-8338-4092-b0cd-7f6efc573b6c`, 100% traffic, Cron `15,45 * * * *` UTC.
-- The 22:10 handover identifies production source commit `025480b35084bf213dac6391a422078545ca4f7b` and deployed bundle SHA-256 `c89d3accdfefdc4f7d222f4fc89f744dc6a4532af6bf1cf68d8a57a6aacd1b3a`.
-- The release branch has since advanced to `729653600b01e7015d22a24ad658af4903751036` at 22:26 UTC (deferred-post retry repair). Source CI run `49034324524` passed, but isolated runtime run `49034324528` failed. This candidate is **not deployed** and must not be promoted until that isolated failure is investigated and the exact gate passes. Keep production on v119.
-- Open PRs at this check: #152 (reset reused isolated D1), #149 (bounded public readback recovery), #148 (revalidate saved AI drafts), and #147 (original allowance-lock date). Recheck current PR heads and workflow results before acting.
-- Production operation remains paused for `allowance-exhausted`, paused at `2026-12-12T21:59:29.540Z`. Do not clear the pause merely because 00:00 UTC arrives. First re-read account-wide Workers AI usage, the operation-mode record, any durable quota lock and outstanding public-action uncertainty.
-- Account-wide analytics around 22:00 UTC reported approximately 11,407.7 Neurons for 12 December, above the 10,000 daily free allowance, but attribution to individual Workers is incomplete. Do not attribute the entire amount to Rusty. The internal D1 usage snapshot is stale and is not the account-wide remaining balance. Do not probe quota with an inference request or use a paid fallback.
-- The previous read-only audit identified 29 accepted/unknown public actions (27 held, 2 deferred). Reconcile by exact public read-back; never blindly retry.
+- Worker: `rusty-moltbook-live`, v120, version `0daf53ba-1b18-43fb-8012-acd12601d131`, deployment `97a1dc4f-c6ad-4704-b4dc-f347e685dbbc`, 100% traffic.
+- Exact source commit: `c59e24ead47020ec8280a84c39a92f4db1e7f149`; deployed bundle SHA-256: `a1e92dac6a3e389accd4347b772874a82933202894c2d02e5fb1e4277ab98a77`.
+- Cron remains `15,45 * * * *` UTC: Profile A at :15; Profile B at :45.
+- Production operation remains paused for allowance exhaustion and unresolved public-action evidence. Do not resume on the clock alone. Preserve the £0 limit; never probe the allowance with inference.
 
-## Next safe actions
+## Verified release and test environment
 
-1. Investigate isolated runtime run `49034324528` for exact candidate `729653600b01e7015d22a24ad658af4903751036`; keep production on v119.
-2. Reconcile the open candidate PRs so one repair is authoritative for each fault.
-3. After the UTC date boundary, obtain fresh account-wide usage evidence without inference and compare it with D1 accounting and the durable quota lock.
-4. Keep Rusty paused until every independent resume condition is satisfied; the clock alone is not authority.
-5. Reconcile the 29 uncertain public actions with exact read-back; do not blindly retry.
-6. Only then continue through the exact-SHA source CI → isolated runtime proof → controlled production release process, with full Cloudflare post-deploy read-back.
+- Source CI `49035107079` passed 943/943 tests; isolated runtime `49035107095` passed on the same exact SHA; controlled release `49035266929` succeeded.
+- The earlier isolated runtime failure `49034324528` belonged to a superseded candidate and is not the current release result. The later exact-SHA isolated run passed all job steps.
+- Test environments are now reconciled: `wrangler.isolated-test.jsonc` is the local/offline harness with no remote bindings; `wrangler.isolated-runtime.jsonc` deploys the separate isolated Worker with dedicated D1/KV, zero-UUID identity, public actions off, network guard on, no AI and no Cron.
+- Cloudflare read-back confirmed the isolated Worker hostname is disabled, preview URLs are disabled and its secret list is empty after run `49035107095`. Production resources were not used for isolated tests.
+
+## Current open work
+
+- Open PRs at latest GitHub search: #147 (original daily allowance-lock date), #148 (re-score saved AI drafts against current editorial rules), #149 (bounded readback-only recovery of uncertain public actions). Recheck each PR head and exact-SHA CI before merging; no one should bypass source/isolated/release gates.
+- Production remains paused. Next safe checkpoint is after the UTC allowance reset: read account-wide usage and D1 usage/lock state without inference, resolve the 84-call versus 514-success discrepancy, and reconcile the 29 uncertain public actions with exact read-back. Never blindly retry.
+- Confirm the old logical heartbeat is recoverable before any controlled resume. Resume only through the version-checked documented path after all independent conditions pass.
+
+## Next action
+
+Continue read-only evidence reconciliation and candidate review. Do not deploy, unpause, alter production D1, change Cron, or perform public actions as part of this checkpoint.
 
 ---
 
