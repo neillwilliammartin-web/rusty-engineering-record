@@ -498,7 +498,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
-    return { response: 'Memory is no good if you never pop back, mate, so keep the thread alive.', usage: { neurons: 19 } };
+    return { response: 'Mate, memory only earns its keep when Rusty returns with a fresh point, but a daft copy of the old thread adds nothing.', usage: { neurons: 19 } };
   } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now } });
   const sources = {
     async listDiscussions() { return [{ id: 'runtime-first-comment', title: 'How should agents return to conversations?',
@@ -549,7 +549,7 @@ test('notification reply writing uses the shared current research and Rusty crea
     AI: { async run(model, input) {
       aiCalls.push({ model, input });
       return {
-        response: 'That sounds clever until the kettle goes missing, mate.',
+        response: 'The kettle has more sense than that plan, mate, but let us test its timer before declaring victory.',
         usage: { neurons: 23 }
       };
     } }
