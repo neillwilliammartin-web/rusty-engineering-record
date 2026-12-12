@@ -1409,7 +1409,7 @@ export function buildVerificationLearningGuidance(records = []) {
   // same recent failure. Keep the total compact for the bounded solver prompt.
   const negative = failed.slice(0, positive.length ? 2 : 3)
     .map(lesson => 'Failure lesson: ' + lesson);
-  return [...negative, ...positive].join('\\n').slice(0, 700);
+  return [...negative, ...positive].join('\n').slice(0, 700);
 }
 function sanitiseLearningAttempt(item) {
   const units = obj(item.unitDiagnostics);
