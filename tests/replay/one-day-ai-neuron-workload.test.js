@@ -28,7 +28,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
     return {
       response: isVerification
         ? '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}'
-        : 'A useful, original contribution with a fresh angle and a natural British sense of humour.',
+        : Mate, the point is that this wet biscuit claim needs evidence; what would you test before believing it?,
       usage: { neurons: measuredNeurons(input, model) }
     };
   } };
