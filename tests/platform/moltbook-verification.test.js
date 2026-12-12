@@ -525,6 +525,32 @@ test('replays the exact quarantined scalar-force challenge without owner interve
   assert.equal(submittedAnswer, '45.00');
 });
 
+test('replaces an ungrounded operation phrase when the model chose the right operator', async () => {
+  const challenge = 'A] lOoBsT Errr FiFfFtY NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?';
+  const solution = {
+    operandA: 50, operandB: 25, operator: '+', confidence: 0.99,
+    aE: 'FiFfFtY NooToNs', bE: 'TwEnTtY FiV e',
+    opE: 'subtract and add', qE: 'WhAt Is ThE ToTaL FoRcE?'
+  };
+  let calls = 0;
+  let submittedAnswer = null;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async () => { calls += 1; return { ...solution }; },
+    fetchImpl: async (_url, init) => {
+      submittedAnswer = JSON.parse(init.body).answer;
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.equal(calls, 2, 'the unique source cue should repair both independent parses without extra AI retries');
+  assert.equal(submittedAnswer, '75.00');
+  assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+  assert.ok(out.verificationAttempts.every(attempt => attempt.evidenceDerivedFromSource));
+});
+
 test('corrects a wrong model operation from the unique grounded gain cue without owner intervention', async () => {
   const challenge = 'A] lOoBsT Errr FiFfFtY NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?';
   const wrong = {
