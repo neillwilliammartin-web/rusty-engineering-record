@@ -18,6 +18,14 @@ The owner has clarified that the key outcome is whether the exact post/comment i
 - Do not clear the quota pause before the reset is confirmed. After 00:00 UTC on 2026-12-13, read usage and operation state, then clear the obsolete global visibility hold only after the candidate is deployed and the independent release gates are satisfied. Individual unavailable/ambiguous actions remain held.
 
 
+## 0.3 Visitor-rendered public post visibility restored — candidate in validation
+
+The profile-list-only readback was insufficient to prove what the owner can actually see. The new candidate restores the historical visitor-facing check: fetch Rusty's rendered public profile page, parse its Posts tab, match the exact post card ID/title, then match the individual public post record for exact text, author identity and timestamp. The rendered badge is used only for platform challenge verification, not for the visibility decision.
+
+Comments continue to use the public recent-comments listing plus exact individual comment readback (ID, text, author, parent and timestamp). A matching visible item with a pending challenge is complete for the owner as `visible-unverified`; a missing/mismatched readback holds only that action and is never blindly retried.
+
+The code and regression tests have been moved onto fresh branch `candidate/rendered-public-profile-current-base-20261212`, based on the latest release branch rather than the older PR branch. The earlier PR branch's offline suite passed 932/932 tests after the fixture corrections; this fresh branch still needs its own exact-commit source CI and the existing isolated runtime gate. It is not production-deployed.
+
 ## 0.2 Verification / owner-visible candidate — CI passed, not deployed (2026-12-12 21:03 UTC)
 
 PR #133 (`Make verification decisions explicit and complete owner-visible posts`) has merged into `rusty-production-release-20261211`. The exact merged source commit is `213c2d98ef48a0ba5bfdfe07e2df9666c5a3c1e8`. Exact-commit Rusty source CI run `49025824901` completed successfully:
