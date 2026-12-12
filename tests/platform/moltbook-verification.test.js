@@ -593,16 +593,16 @@ test('recovers a missing or conflicting operator only from the symbol between th
       name: 'missing operator',
       solution: {
         operandA: 35, operandB: 12, operator: null, confidence: 0.99,
-        aE: '35 apples', bE: '12 apples', opE: '+',
-        qE: 'find the total number of apples'
+        aE: '35 metres', bE: '12 metres', opE: '+',
+        qE: 'find the total distance'
       }
     },
     {
       name: 'model chose subtraction but quoted the plus symbol',
       solution: {
         operandA: 35, operandB: 12, operator: '-', confidence: 0.99,
-        aE: '35 apples', bE: '12 apples', opE: '+',
-        qE: 'find the total number of apples'
+        aE: '35 metres', bE: '12 metres', opE: '+',
+        qE: 'find the total distance'
       }
     }
   ];
