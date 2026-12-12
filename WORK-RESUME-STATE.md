@@ -5,10 +5,23 @@
 
 Rusty remains paused. Read-only D1 confirms `mode=paused`, `stopReason=allowance-exhausted`, operation version 622, last changed `2026-12-12T16:29:42.912Z`. The separate public-verification/drafting safety hold remains unresolved. AI and live D1 bindings remain present, public-action setting unchanged, Cron remains `15,45 * * * *`. No Workers AI calls, public Moltbook writes, D1 writes, D1 migrations or unpause occurred during PRs #127–#130. The exhausted allowance is expected to reset at 00:00 UTC on 2026-12-13; this is not an automatic unlock. The next scheduled heartbeat is 00:15 UTC, subject to the safety checks.
 
+## Owner decision — exact public visibility is success; it is not a global stop (2026-12-12)
+
+The owner has clarified that the key outcome is whether the exact post/comment is visible to them. Keep public visibility and platform challenge verification as separate facts.
+
+- The public profile snapshot is useful inventory evidence. A profile-list row alone does not prove an individual item is visible.
+- Exact individual public-item readback must match the submitted ID (where available), exact text, Rusty's author identity, parent post/comment where relevant, and a plausible timestamp. That confirms the owner-facing item is visible.
+- If exact readback confirms visibility but Moltbook still labels the challenge pending, record `visible-unverified`, complete the user-facing action and settle its original reservation. Never submit that visible item again.
+- If exact readback is unavailable or inconclusive, keep only that action held and reconcile it later. Never treat missing readback as proof of absence.
+- Neither pending verification nor unavailable readback may pause the whole Worker or block unrelated posts, comments, inbox work, research, or Profile A/Profile B.
+- The current D1 operation record remains paused for the exhausted daily Workers AI allowance. Its pause reason also cites the old global public-verification/drafting hold; that global interpretation is superseded by this owner decision. The 9/10 offline drafting threshold has been met (comments 9/10; posts and notification replies 10/10).
+- Do not clear the quota pause before the reset is confirmed. After 00:00 UTC on 2026-12-13, read usage and operation state, then clear the obsolete global visibility hold only after the candidate is deployed and the independent release gates are satisfied. Individual unavailable/ambiguous actions remain held.
+
+
 ## 0. Latest hold-classification improvements — PRs #129 and #130
 
-- PR #129, “Separate visible-but-unverified comments from unavailable readback”, added a distinct `visible-unverified` state. A visible comment awaiting verification remains uncertain and held; its reservation stays charged and it is never resubmitted.
-- PR #130, “Recognise stored visible comments awaiting verification”, extended that classification to older stored evidence where `available=true`, `visible=true`, and `verificationStatus=pending` but the newer `authoritative` flag is absent. This is classification only: it does not complete the action or release its reservation.
+- PR #129, “Separate visible-but-unverified comments from unavailable readback”, added a distinct `visible-unverified` state. Decision 030 now supersedes the previous hold interpretation: exact public readback showing the comment visible completes the owner-facing action, while the pending platform-verification label remains recorded separately.
+- PR #130, “Recognise stored visible comments awaiting verification”, extended that classification to older stored evidence where `available=true`, `visible=true`, and `verificationStatus=pending` but the newer `authoritative` flag is absent. The new owner decision makes exact matching public visibility sufficient for user-facing completion; it still does not permit resubmission.
 - PR #129 merged as `6be659adf3f06d83d25d2b7ec55f3eedc8530fa0`; PR #130 merged as `e167f1cda604789fd6057783ecc572b85efc0467`. Both releases were code-only and passed exact-SHA source, offline and production-release gates. PR #130 CI passed 927/927 tests.
 - This complements PR #127's learning-prompt improvement: deduplicate by actual failed evidence check, retain the general reason, supply several distinct failure lessons, and keep factor-of-N and re-parse-after-rejection rules explicit.
 
@@ -16,26 +29,26 @@ Rusty remains paused. Read-only D1 confirms `mode=paused`, `stopReason=allowance
 
 Latest D1 queue snapshot (no rows changed):
 - 105 held jobs: 85 notification replies, 16 posts and 4 thread-participation actions; 13 deferred, 6 queued, 8 completed and 1 old failed slot.
-- Of the 23 notification replies previously labelled `public-readback-unavailable`, retained evidence says `available=true`, `visible=true`, `verificationStatus=pending`, with evidence text `public-comment-visible-but-verification-not-confirmed`. The older records lack the authoritative flag. They are now recognised as visible-but-pending when read again, but remain held until a fresh read-only reconciliation confirms verification.
+- Of the 23 notification replies previously labelled `public-readback-unavailable`, retained evidence says `available=true`, `visible=true`, `verificationStatus=pending`, with evidence text `public-comment-visible-but-verification-not-confirmed`. The older records lack the authoritative flag. Re-read the exact item using the saved ID/text/author/parent/time: if it remains visible, complete it for the owner while preserving the pending label; if readback is unavailable or mismatched, keep that item held. Never resubmit.
 - Three held thread-participation actions have no usable public-readback evidence; one additional thread action has a reused-reservation readback that is unavailable or non-authoritative. One held post has a profile identity mismatch. These remain unavailable/ambiguous; do not infer absence or resend.
 - Another 13 notification replies and 10 posts are held as `public-readback-not-confirmed`. They remain uncertain and must not be resubmitted.
 - Other held items are not verification puzzles: 20 rejected notification drafts, 18 superseded by a short draft, 11 superseded by an incomplete short draft, 3 expired post slots and 2 post-draft validation failures. Keep these separate from challenge-solver failures.
 - Challenge-learning history contains 45 quarantined final challenge outcomes and two verified outcomes. The overlapping local failure categories are recorded in CURRENT-STATUS.md and Decision 028. Two captured speed examples are covered offline (23+7=30 cm/s; 23+5=28 cm/s). Ambiguous force direction, mixed dimensions, conflicting operation cues, weak evidence and missing diagnostics remain held.
 - A separate retired archive of 45 records has its original challenge text/answers removed. Those records remain unprovable and must not be confused with the 45 current D1 quarantined outcomes.
 
-## 2. Next engineering task — bounded read-only reconciliation
+## 2. Next engineering task — explicit decisions and owner-visible readback
 
-Build a small, bounded read-only reconciliation pass for eligible held public actions. It must:
-1. Re-read the existing public object using its saved action intent and exact remote ID where available.
-2. Complete an action only when fresh authoritative readback explicitly reports it visible and verified (or explicitly not requiring verification).
-3. Label visible-but-pending separately; keep its reservation charged and job held.
-4. Keep unavailable, ambiguous, identity-mismatched and not-observed outcomes held. A missing readback is never proof of absence.
-5. Never call the public submit endpoint, never reuse a one-use verification code, and never create a replacement post/comment during reconciliation.
-6. Have a strict per-heartbeat cap and yield to Profile A/Profile B research and other independent work. Held notification work must not starve research.
-7. Use deterministic fixtures and mocked reads in tests; no Workers AI inference.
+Implement and validate the explicit decision process in `docs/verification-decision-process.md` and the candidate code:
 
-Only after the allowance reset is confirmed and the separate public-verification/drafting hold is independently cleared should the read-only reconciliation run against live Moltbook data. Do not unpause automatically at midnight.
+1. **Solvable from evidence:** exact operands, units/dimensions, operation, direction where relevant, source quotes, two independent parses and local confidence checks all agree. Only a fresh challenge may be submitted, once.
+2. **Fresh challenge required:** if the original challenge is expired/near expiry, recover its interpretation from the retained challenge text where possible, but never submit the stale one-use code. If the prior submission outcome is uncertain, reconcile the original public item first; only then may a new challenge be obtained.
+3. **Must remain held:** missing/ambiguous direction, operation, units, operands, source evidence, expiry or disagreeing parses. Preserve the item and learning record; do not guess.
+4. **Never retry blindly:** accepted, timed-out, unreadable or otherwise uncertain submissions require read-only reconciliation against the exact public item. A visible item completes the owner-facing action; an unavailable/mismatched item remains held. Never repeat the public write.
+5. **Visibility is non-blocking:** public profile snapshots remain useful inventory evidence; exact item readback proves owner visibility. A pending verification label is separate from visibility. Neither pending nor unavailable readback may pause unrelated heartbeat, inbox, research or Profile A/Profile B work.
+6. Run exact-commit offline CI and the existing isolated release gates without Workers AI inference or public writes. Deploy only after they pass and preserve the current rollback/release controls.
+7. After the allowance reset and safe deployment, reconcile existing held items read-only in bounded batches. Complete exact visible items, keep unavailable/ambiguous ones held, and never resubmit them.
 
+The daily allowance pause remains until reset confirmation. The superseded global public-visibility hold is not a valid reason to keep unrelated Rusty work paused.
 ---
 
 
