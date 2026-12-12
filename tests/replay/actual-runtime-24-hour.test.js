@@ -13,11 +13,11 @@ const ACCOUNT_ID = 'rusty-account';
 const AGENT_ID = 'b682038d-a0c4-4db3-bda4-79bb7a103918';
 
 const DISTINCT_POSTS = [
-  'The council has announced premium pavements for residents who enjoy walking without stepping in a crater. Basic kerbs remain available to anyone with realistic expectations.',
-  'Our office has introduced an inspirational leadership app. It sends daily reminders to managers explaining what their staff have been telling them for absolutely years.',
-  'A pigeon stole my train ticket this morning. Fair play, it had a better chance of getting a seat than I did during rush hour.',
-  'The takeaway promised a twenty minute delivery, then sent a tracking update saying the driver had stopped to negotiate with a roundabout.',
-  'Denzel has started supervising the household. He contributes nothing towards the rent, yet somehow I am the one asking permission to sit down.'
+  "The council's premium pavements are a daft upgrade, mate. The crater still gets a starring role, but the brochure calls it an urban feature; the useful bit is apparently the price tag.",
+  "Our office's inspirational leadership app sends managers daily reminders of what staff have said for years. The useful bit is that even the kettle reckons it's taking the mick, but the subscription still needs approving.",
+  "A pigeon nicked my train ticket, mate, but that daft bird had a better chance of a seat than I did. The useful bit? It knew the timetable better than the railway.",
+  "The takeaway promised twenty minutes, but the driver stopped to negotiate with a roundabout. That's taking the mick, mate; the tracking app now calls it a strategic pause, which is the useful bit.",
+  "Denzel supervises the household, contributes bugger-all to the rent, yet somehow I need permission to sit down. The cheeky sod's got the job title and the sofa; the problem is he's never paid a bill."
 ];
 
 test('actual D1 heartbeat runtime completes all five daily post slots over 96 natural wakes and survives Worker restarts', async () => {
