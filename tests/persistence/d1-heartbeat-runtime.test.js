@@ -2018,12 +2018,13 @@ test('an uncertain reused reservation is reported as awaiting authoritative read
     actionType: 'thread-participation',
     now: clock.now()
   });
+  const { communityReservationKey: _reservationKey, ...publicPayload } = job.payload;
   await runtime.repository.savePublicActionIntent({
     id: job.id,
     idempotencyKey: job.idempotencyKey,
     kind: job.kind,
     sourceId: job.sourceId,
-    payload: job.payload,
+    payload: publicPayload,
     createdAt: clock.now(),
     state: 'intent-saved'
   }, job.id, 1);
