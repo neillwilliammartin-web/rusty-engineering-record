@@ -138,6 +138,30 @@ test('the solver prompt warns against repeating an answer from a recorded failur
   assert.equal(prompt.includes('99.00'), false);
 });
 
+test('solves the obfuscated force-gain challenge locally before spending Workers AI quota', async () => {
+  const challenge = 'A] lOoObSsStErr ExE^rTs Lo.bSsSt Errr FiFfTy NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?';
+  let aiCalls = 0;
+  const solver = createWorkersAiChallengeSolver({
+    async run() { aiCalls += 1; return { response: '{}' }; }
+  });
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: solver,
+    fetchImpl: async (_url, init) => {
+      assert.equal(JSON.parse(init.body).answer, '75.00');
+      return response({ success: true, content_type: 'post', content_id: 'local-verification' });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.equal(out.verificationAttemptCount, 2);
+  assert.equal(aiCalls, 0);
+  assert.equal(out.verificationAttempts.every(attempt =>
+    attempt.solverDiagnostics?.solverMode === 'deterministic-source-grounded' &&
+    attempt.acceptedByLocalChecks === true), true);
+});
+
 test('challenge solver extracts structured text responses and records bounded response metadata', async () => {
   const raw = JSON.stringify(s);
   const solver = createWorkersAiChallengeSolver({
