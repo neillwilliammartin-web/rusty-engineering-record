@@ -488,8 +488,11 @@ export default {
       const instanceChanged = Boolean(writerInstanceId && writerInstanceId !== ISOLATE_INSTANCE_ID);
       const markerFromPhaseOne = marker?.deploymentMarker === 'phase-one';
       const runningPhaseTwo = env.RUSTY_ISOLATED_DEPLOYMENT_MARKER === 'phase-two';
+      const publicWritesEnabled = env.RUSTY_PUBLIC_ACTIONS_ENABLED === 'true';
+      const outboundNetwork = env.RUSTY_ISOLATED_NO_NETWORK === 'true' ? 'blocked' : 'not-guarded';
       return Response.json({
-        ok: persisted && instanceChanged && markerFromPhaseOne && runningPhaseTwo,
+        ok: persisted && instanceChanged && markerFromPhaseOne && runningPhaseTwo &&
+          !publicWritesEnabled && outboundNetwork === 'blocked',
         mode: 'isolated-restart-persistence',
         markerId,
         markerStatus: marker?.status ?? 'missing',
@@ -499,8 +502,8 @@ export default {
         instanceChanged,
         writerInstanceId,
         isolateInstanceId: ISOLATE_INSTANCE_ID,
-        publicWritesEnabled: false,
-        outboundNetwork: 'blocked'
+        publicWritesEnabled,
+        outboundNetwork
       });
     }
     // GET-only diagnostic: proves replay/idempotency and lease behavior against isolated D1; no public writes.
