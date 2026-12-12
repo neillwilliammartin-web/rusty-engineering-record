@@ -45,7 +45,7 @@ test('AI writer reads text content parts in OpenAI-compatible message responses'
     return {
       choices: [{ message: { content: [
         { type: 'thinking', thinking: 'not user-facing text' },
-        { type: 'text', text: 'That claim needs a proper test, mate; otherwise we're guessing.' }
+        { type: 'text', text: 'That claim needs a proper test, mate; otherwise it is guesswork wearing a lab coat.' }
       ] } }],
       usage: { neurons: 9 }
     };
