@@ -65,7 +65,31 @@ jobs:
         run: npm test
 
       - name: Dry-run production build (no deployment)
-        run: npx wrangler deploy --config wrangler.production-live.jsonc --dry-run
+        run: npx wrangler deploy --config wrangler.production-live.jsonc --dry-run --outdir artifacts/rusty-production-candidate
+
+      - name: Hash the complete production candidate bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle_dir="artifacts/rusty-production-candidate"
+          test -d "$bundle_dir"
+          mapfile -t bundle_files < <(find "$bundle_dir" -type f ! -name 'SHA256SUMS' ! -name 'candidate-bundle.tar' | LC_ALL=C sort)
+          test "${#bundle_files[@]}" -gt 0
+          : > "$bundle_dir/SHA256SUMS"
+          for file in "${bundle_files[@]}"; do
+            sha256sum "$file" >> "$bundle_dir/SHA256SUMS"
+          done
+          tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner -cf "$bundle_dir/candidate-bundle.tar" -C "$bundle_dir" "${bundle_files[@]#"$bundle_dir"/}"
+          printf 'SOURCE_COMMIT=%s\n' "$GITHUB_SHA" > "$bundle_dir/CANDIDATE-METADATA.txt"
+          sha256sum "$bundle_dir/candidate-bundle.tar" | tee "$bundle_dir/CANDIDATE-BUNDLE-SHA256.txt"
+
+      - name: Upload exact production candidate and build manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: rusty-production-candidate-${{ github.sha }}
+          path: artifacts/rusty-production-candidate/
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Dry-run isolated build (no deployment)
         run: npx wrangler deploy --config wrangler.isolated-test.jsonc --dry-run
