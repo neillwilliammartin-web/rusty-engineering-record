@@ -1301,3 +1301,88 @@ test('replays the exact noisy centimetres-per-second challenge captured from liv
   assert.equal(submissions, 1);
   assert.equal(submittedAnswer, '30.00');
 });
+
+test('accepts uniquely wrapped unknown numeric leaves only when the captured speed evidence validates', async () => {
+  const challengeText = 'A] lO bS tEr S^wImS[ aT tW/eN tY tHrEe Ce^nTiMeTeRs\\ PeR sE cOnD ~aNd{ gAaIiInNnSs} fI vE Ce^nTiMeTeRs| PeR sE cOnD, wHaT< iS> tHe N eW- vElOoCiTy?';
+  const structured = {
+    operandA: { parsed_magnitude: '23', unit: 'centimetres per second' },
+    operandB: { computed_quantity: '5', unit: 'centimetres per second' },
+    operator: '+',
+    confidence: { confidence_estimate: '99%' },
+    aE: 'tW/eN tY tHrEe Ce^nTiMeTeRs\\ PeR sE cOnD',
+    bE: 'fI vE Ce^nTiMeTeRs| PeR sE cOnD',
+    opE: 'gAaIiInNnSs',
+    qE: 'tHe N eW- vElOoCiTy?'
+  };
+  const solver = createWorkersAiChallengeSolver({
+    async run() { return { response: { result: structured } }; }
+  });
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-unique-wrapper-speed-case',
+    clock: () => Date.parse('2026-12-12T15:17:00.000Z'),
+    solveChallenge: async (_text, { pass }) => solver(challengeText, { pass }),
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true, content_type: 'comment', content_id: 'offline-nested-speed-case' });
+    }
+  });
+  const result = await handler({ success: true, data: {
+    verification_required: true,
+    verification: {
+      verification_code: 'moltbook_verify_nested_speed_20261212',
+      challenge_text: challengeText,
+      expires_at: '2026-12-12T16:30:00.000Z'
+    }
+  } });
+
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(result.verificationAttempts[0].unitDiagnostics.operandA, '*centimetre|/second');
+  assert.equal(result.verificationAttempts[0].unitDiagnostics.operandB, '*centimetre|/second');
+  assert.equal(result.verificationAttempts[1].unitDiagnostics.operandA, '*centimetre|/second');
+  assert.equal(result.verificationAttempts[1].unitDiagnostics.operandB, '*centimetre|/second');
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '28.00');
+});
+
+test('uniquely wrapped values do not bypass the ambiguous live force-direction hold', async () => {
+  const challengeText = 'A] lOb-S tEr] ClAw^ ExErTs/ thIrT y FivE {nEu-T[oNs] aNd- tHe| OthEr^ ClAw/ ExErTs- tWElVe }nEu- ToNs, wH-aT] Is^ tHe/ ToTaL- FoR|cE?';
+  const structured = {
+    operandA: { parsed_magnitude: '35', unit: 'newtons' },
+    operandB: { computed_quantity: '12', unit: 'newtons' },
+    operator: '+',
+    confidence: { confidence_estimate: '99%' },
+    aE: 'thIrT y FivE {nEu-T[oNs]',
+    bE: 'tWElVe }nEu- ToNs',
+    opE: 'exerts',
+    qE: 'what is the total force?'
+  };
+  const solver = createWorkersAiChallengeSolver({
+    async run() { return { response: { result: structured } }; }
+  });
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-unique-wrapper-force-case',
+    clock: () => Date.parse('2026-12-12T16:17:00.000Z'),
+    solveChallenge: async (_text, { pass }) => solver(challengeText, { pass }),
+    fetchImpl: async () => {
+      submissions += 1;
+      return response({ success: true, content_type: 'comment', content_id: 'offline-nested-force-case' });
+    }
+  });
+  const result = await handler({ success: true, data: {
+    verification_required: true,
+    verification: {
+      verification_code: 'moltbook_verify_nested_force_20261212',
+      challenge_text: challengeText,
+      expires_at: '2026-12-12T16:30:00.000Z'
+    }
+  } });
+
+  assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
+  assert.equal(submissions, 0);
+  assert.ok(result.verificationAttempts.some(attempt =>
+    attempt.localCheckFailures?.includes('operation-evidence-not-recognised') ||
+    attempt.localCheckFailures?.includes('force-direction-ambiguous')
+  ), JSON.stringify(result.verificationAttempts));
+});

@@ -281,8 +281,8 @@ test('unknown nested solver wrappers remain quarantined while sanitized field-sh
     solveChallenge: async () => {
       solverCalls += 1;
       return {
-        operandA: { wrapped: { numeric: 23 }, unit: 'cm/s' },
-        operandB: { measurement: { value: 7 }, unit: 'cm/s' },
+        operandA: { wrapped: { numeric: 23, alternate: 24 }, unit: 'cm/s' },
+        operandB: { measurement: { value: 7, alternate: 8 }, unit: 'cm/s' },
         operator: '+',
         confidence: { scoreBand: 'high' },
         aE: 'twenty three centimetres per second',
