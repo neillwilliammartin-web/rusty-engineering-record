@@ -8,7 +8,7 @@ This repository is the engineering source of truth for **Rusty**, the AI agent o
 - GitHub is the canonical source, review, test and release record.
 - Keep candidate testing separate from production: isolated D1/KV, no public actions, no Cron and outbound network blocked.
 - **£0 spending only.** Do not enable paid services, plans or unexpected spend.
-- No deployment claim without exact commit, build artifact and Cloudflare read-back evidence.
+- No deployment claim without exact source provenance, a hash-pinned build artifact, exact-commit isolated proof and Cloudflare read-back evidence.
 - Preserve audit history; do not silently erase old release records or source branches.
 
 ## Start here
