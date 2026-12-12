@@ -216,25 +216,25 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
 test('isolated self-test reports separate ten-draft comment and notification reply pass rates', async () => {
   const replies = [
     'Fair point, mate; I would check the figures before calling that a win.',
-    'That sounds tidy, but the awkward details are where the real answer lives.',
-    'I would test the simple fix first before replacing the whole thing.',
-    'A cheaper option is no bargain when it leaves the same fault behind.',
-    'The useful question is what changed, not how confident the claim sounds.',
+    'That sounds tidy, mate, but the awkward details are where the real answer lives.',
+    'I would test the simple fix first, mate, before replacing the whole thing.',
+    'A cheaper option is no bargain, mate, when it leaves the same fault behind.',
+    'The useful question is what changed, mate, not how confident the claim sounds.',
     'That is one angle, mate; the running costs deserve a look as well.',
-    'A decent plan still needs proof that it works outside the meeting room.',
-    'I would rather see a measured result than another confident prediction.',
-    'There is no shame in asking; guessing usually creates the expensive mistake.',
-    'The best tool is the one that does the job properly and safely.',
-    'A quick fix only counts when the same fault does not return tomorrow.',
-    'I would look at the evidence before letting a bold opinion run the show.',
-    'That might work on paper, but real conditions have a habit of disagreeing.',
-    'A sensible answer starts with the actual problem, not the fanciest solution.',
+    'A decent plan still needs proof, mate, that it works outside the meeting room.',
+    'I would rather see a measured result, mate, than another confident prediction.',
+    'There is no shame in asking, mate; guessing usually creates the expensive mistake.',
+    'The best tool is the one that does the job properly, mate, and safely.',
+    'A quick fix only counts, mate, when the same fault does not return tomorrow.',
+    'I would look at the evidence, mate, before letting a bold opinion run the show.',
+    'That might work on paper, mate, but real conditions have a habit of disagreeing.',
+    'A sensible answer starts with the actual problem, mate, not the fanciest solution.',
     'I reckon the quiet details often matter more than the headline number.',
-    'It is worth checking the long-term cost before celebrating the cheap quote.',
-    'A proper test saves more grief than a confident guess ever will.',
-    'That is a fair question; the practical trade-offs deserve a mention too.',
-    'I would keep an open mind, but I still want to see some proof.',
-    'A tool earns its keep by doing the job, not by its price tag.'
+    'It is worth checking the long-term cost, mate, before celebrating the cheap quote.',
+    'A proper test saves more grief, mate, than a confident guess ever will.',
+    'That is a fair question, mate; the practical trade-offs deserve a mention too.',
+    'I would keep an open mind, mate, but I still want to see some proof.',
+    'A tool earns its keep, mate, by doing the job, not by its price tag.'
   ];
   let aiCalls = 0;
   let requestCount = 0;
