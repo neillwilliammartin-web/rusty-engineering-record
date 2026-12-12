@@ -1,7 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import isolatedWorker from '../../src/worker/isolated-test-entry.js';
 import { createD1 } from '../helpers/d1.js';
+
+test('isolated deployment configs cannot bind shared Workers AI', () => {
+  const localConfig = JSON.parse(readFileSync(new URL('../../wrangler.isolated-test.jsonc', import.meta.url), 'utf8'));
+  const runtimeConfig = JSON.parse(readFileSync(new URL('../../wrangler.isolated-runtime.jsonc', import.meta.url), 'utf8'));
+  const isolatedSource = readFileSync(new URL('../../src/worker/isolated-test-entry.js', import.meta.url), 'utf8');
+  assert.equal(Object.hasOwn(localConfig, 'ai'), false);
+  assert.equal(Object.hasOwn(runtimeConfig, 'ai'), false);
+  assert.equal(runtimeConfig.vars.RUSTY_PUBLIC_ACTIONS_ENABLED, 'false');
+  assert.equal(runtimeConfig.vars.RUSTY_ISOLATED_NO_NETWORK, 'true');
+  assert.equal(runtimeConfig.preview_urls, false);
+  assert.notEqual(runtimeConfig.d1_databases[0].database_id, '7d3e71bd-77c5-4840-9e72-f38686a900b6');
+  assert.doesNotMatch(isolatedSource, /\benv\.AI\b/u);
+  assert.doesNotMatch(isolatedSource, /useBoundAi|RUSTY_SCHEDULED_AI_STUB/u);
+});
 
 test('public isolated health reports token status without exposing the secret', async () => {
   const env = { RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token' };
@@ -187,7 +202,9 @@ test('isolated version probe confirms authenticated POST routing without doing w
 });
 
 test('on-demand isolated scheduled endpoint executes the real bounded scheduled handler without public writes', async () => {
+  let realAiCalls = 0;
   const env = {
+    AI: { async run() { realAiCalls += 1; throw new Error('scheduled isolation must not call account Workers AI'); } },
     DB: createD1(),
     TEST_KV: { async get() { return null; } },
     RUSTY_ISOLATED_NO_NETWORK: 'true',
@@ -253,6 +270,7 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
   assert.ok(['completed', 'completed-with-holds'].includes(result.scheduledProof.steps[0].reportStatus));
   assert.equal(result.scheduledProof.steps[0].errorCount, 0);
   assert.equal(result.scheduledProof.steps[0].publicWrites, 0);
+  assert.equal(realAiCalls, 0, 'scheduled isolation must use only its in-process fake AI');
   assert.equal(result.logs.length, 1);
   assert.equal(result.logs[0].event, 'rusty-worker-step-batch-finished');
   assert.ok(result.logs[0].phaseTimings.some(item => item.phase === 'scheduled-step-0'));
@@ -292,12 +310,14 @@ test('isolated self-test reports separate ten-draft comment and notification rep
     'A tool earns its keep by working, not by a daft badge; does it?'
   ];
   let aiCalls = 0;
+  let liveAiCalls = 0;
   let requestCount = 0;
   let postOutputLimit = null;
   const env = {
     DB: createD1(),
     TEST_KV: { async get() { return null; } },
-    AI: { async run(_model, input) {
+    AI: { async run() { liveAiCalls += 1; throw new Error('real Workers AI must never be used by isolated tests'); } },
+    TEST_AI: { async run(_model, input) {
       if (requestCount++ === 0) postOutputLimit = input.max_tokens;
       const comment = String(input.messages?.[0]?.content ?? '').includes('Moltbook comments');
       const response = comment
@@ -322,4 +342,7 @@ test('isolated self-test reports separate ten-draft comment and notification rep
   assert.equal(result.ok, true);
   assert.equal(result.publicWritesEnabled, false);
   assert.equal(result.externalFetchAttempts, 0);
+  assert.equal(result.realAiBindingUsed, false);
+  assert.equal(result.testAiProvider, 'injected-test-double');
+  assert.equal(liveAiCalls, 0, 'the isolated test must never call the account-level Workers AI binding');
 });
