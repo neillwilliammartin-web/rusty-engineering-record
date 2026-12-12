@@ -31,6 +31,8 @@ Live Rusty currently runs on its scheduled 15- and 45-minute marks. Do not chang
 - The inventory found 50 retired Rusty Workers, all without Cron schedules. Their public/preview endpoints remain disabled.
 - Several KV namespaces still contain substantial Rusty memory, legacy-import or recovery data. Some namespaces have more than one page of keys. They must be preserved until contents and backup completeness are verified.
 - The available D1 archive manifest describes an isolated test database, not the current live production database. Do not treat it as proof that production data has a verified backup.
+- A reverse dependency check found 27 retired Workers with no deployed resource bindings and no inbound service or Durable Object references. They are only **possible cleanup candidates**, not approved deletions: their source code, unique diagnostic value and any non-binding dependencies still need to be archived and checked first.
+- The remaining retired Workers include shared recovery/test service chains, Durable Object owners and callers, KV-backed test state, and Workers still bound to production or candidate D1 databases. These groups must be handled separately; deleting a Durable Object owner can destroy its namespace and stored state.
 
 ### 2. GitHub — the Workshop
 Repository: `neillwilliammartin-web/rusty-engineering-record`
