@@ -77,7 +77,7 @@ test('heartbeat executes a self-checked discussion job with intent-before-send, 
   assert.equal(h.heartbeatState.lastPublicWriteAt, now);
 });
 
-test('visible but unverified comments are held as verification-pending, not mislabelled unavailable or resent', async () => {
+test('publicly visible comments complete for the owner while retaining pending platform verification', async () => {
   const h = createHarness({ now });
   const { ports, calls, repository } = communityPorts(h, {
     submit: async () => ({
@@ -106,14 +106,15 @@ test('visible but unverified comments are held as verification-pending, not misl
     heartbeatState: h.heartbeatState
   }, ports);
 
-  assert.equal(result.job.state, 'held');
-  assert.equal(result.job.reason, 'public-comment-visible-verification-pending');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.job.reason, 'public-readback-confirmed-verification-pending');
   assert.equal(result.publicReadback, 'visible-unverified');
-  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.resolution.state, 'visible');
   assert.equal(result.resolution.retryable, false);
-  assert.equal(calls.submits.length, 1, 'the original comment is never submitted again');
+  assert.equal(calls.submits.length, 1, 'the visible comment is never submitted again');
   const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
-  assert.equal(snapshot.buckets.ordinary_comment.uncertain, 1, 'uncertain visible work keeps its reservation charged');
+  assert.equal(snapshot.buckets.ordinary_comment.used, 1, 'the owner-visible action consumes its original reservation');
+  assert.equal(snapshot.buckets.ordinary_comment.uncertain, 0);
   assert.equal(snapshot.buckets.ordinary_comment.remaining, 24);
 });
 
