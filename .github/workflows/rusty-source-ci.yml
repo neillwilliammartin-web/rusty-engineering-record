@@ -94,50 +94,73 @@ jobs:
               print(f"YAML parsed and safe trigger policy verified: {filename}")
 
           with Path(".github/workflows/deploy-isolated.yml").open(encoding="utf-8") as stream:
-              isolated = yaml.load(stream, Loader=yaml.BaseLoader)
+              offline = yaml.load(stream, Loader=yaml.BaseLoader)
           expected_sources = [
               "rusty-reliability-current-release-20261211",
               "rusty-production-release-20261211",
           ]
-          actual_sources = isolated["on"]["workflow_dispatch"]["inputs"]["source_branch"]["options"]
+          actual_sources = offline["on"]["workflow_dispatch"]["inputs"]["source_branch"]["options"]
           if actual_sources != expected_sources:
-              raise SystemExit(f"Isolated workflow allows unexpected source branches: {actual_sources}")
+              raise SystemExit(f"Offline validation allows unexpected source branches: {actual_sources}")
 
-          automatic = isolated["on"]["workflow_run"]
+          automatic = offline["on"]["workflow_run"]
           if automatic.get("workflows") != ["Rusty source CI"]:
-              raise SystemExit(f"Unexpected isolated workflow_run source: {automatic.get('workflows')}")
+              raise SystemExit(f"Unexpected offline workflow_run source: {automatic.get('workflows')}")
           if automatic.get("types") != ["completed"]:
-              raise SystemExit(f"Unexpected isolated workflow_run types: {automatic.get('types')}")
+              raise SystemExit(f"Unexpected offline workflow_run types: {automatic.get('types')}")
           if automatic.get("branches") != ["rusty-production-release-20261211"]:
-              raise SystemExit(f"Unexpected isolated workflow_run branches: {automatic.get('branches')}")
+              raise SystemExit(f"Unexpected offline workflow_run branches: {automatic.get('branches')}")
 
-          job_condition = isolated["jobs"]["validate-and-deploy"].get("if", "")
+          job = offline["jobs"]["validate-offline"]
+          job_condition = job.get("if", "")
           for required in [
               "github.event.workflow_run.conclusion == 'success'",
               "github.event.workflow_run.event == 'push'",
               "github.event.workflow_run.head_branch == 'rusty-production-release-20261211'",
           ]:
               if required not in job_condition:
-                  raise SystemExit(f"Isolated automatic trigger is missing condition: {required}")
+                  raise SystemExit(f"Offline automatic trigger is missing condition: {required}")
 
-          steps = isolated["jobs"]["validate-and-deploy"]["steps"]
+          steps = job["steps"]
           step_names = [step.get("name", "") for step in steps]
-          if step_names.count("Revoke the one-run isolated diagnostic secret") != 1:
-              raise SystemExit("Isolated workflow must revoke the diagnostic token exactly once.")
-          if "Remove the one-run diagnostic secret" in step_names:
-              raise SystemExit("Duplicate isolated diagnostic secret cleanup step remains.")
-          challenge_step = "Prove Rusty solves an obfuscated verification challenge with real Workers AI"
-          draft_step = "Exercise isolated runtime departments and draft generation"
-          if challenge_step not in step_names or draft_step not in step_names:
-              raise SystemExit("Isolated challenge and draft smoke steps must both exist.")
-          if step_names.index(challenge_step) >= step_names.index(draft_step):
-              raise SystemExit("The real verification challenge must run before optional draft smoke traffic.")
+          required_steps = [
+              "Reject superseded offline candidates before tests",
+              "Run the full offline test suite",
+              "Build production Worker locally without deployment",
+              "Build offline test harness locally without deployment",
+              "Create exact-commit offline validation proof",
+              "Upload exact-commit offline validation proof",
+          ]
+          for name in required_steps:
+              if step_names.count(name) != 1:
+                  raise SystemExit(f"Offline workflow must contain exactly one '{name}' step.")
+          if step_names.index("Run the full offline test suite") >= step_names.index("Create exact-commit offline validation proof"):
+              raise SystemExit("Offline proof must be created only after the full test suite passes.")
+          if offline.get("concurrency", {}).get("group") != "rusty-offline-validation":
+              raise SystemExit("Offline validation must serialize access to its proof artifact.")
 
-          if isolated.get("concurrency", {}).get("group") != "rusty-isolated-worker-deploy":
-              raise SystemExit("Isolated validation must serialize access to its shared Worker and D1 test resources.")
-          if step_names.count("Reject superseded isolated candidates before shared test resources") != 1:
-              raise SystemExit("Isolated workflow must reject stale candidates before touching shared test resources.")
+          with Path(".github/workflows/rusty-source-ci.yml").open(encoding="utf-8") as stream:
+              source_ci = yaml.load(stream, Loader=yaml.BaseLoader)
+          source_steps = source_ci["jobs"]["test-and-dry-run"]["steps"]
+          source_step_names = [step.get("name", "") for step in source_steps]
+          proof_step = "Verify exact-commit offline acceptance proof generation"
+          if source_step_names.count(proof_step) != 1:
+              raise SystemExit("Source CI must validate the exact offline proof generator exactly once.")
+          if source_step_names.index("Run full offline test suite") >= source_step_names.index(proof_step):
+              raise SystemExit("Offline proof generation must follow the full offline test suite.")
 
+          offline_text = Path(".github/workflows/deploy-isolated.yml").read_text(encoding="utf-8")
+          forbidden = [
+              "CLOUDFLARE_API_TOKEN", "api.cloudflare.com", "workers.dev",
+              "wrangler d1", "wrangler secret", "curl "
+          ]
+          found = [item for item in forbidden if item in offline_text]
+          if found:
+              raise SystemExit(f"Offline validation must not access Cloudflare resources: {found}")
+          for step in steps:
+              command = step.get("run", "")
+              if "wrangler deploy" in command and "--dry-run" not in command:
+                  raise SystemExit("Offline workflow contains a Worker deployment command.")
           with Path(".github/workflows/deploy-live-release.yml").open(encoding="utf-8") as stream:
               release_workflow = yaml.load(stream, Loader=yaml.BaseLoader)
           if release_workflow.get("concurrency", {}).get("group") != "rusty-controlled-production-release":
@@ -181,6 +204,42 @@ jobs:
       - name: Run full offline test suite
         if: hashFiles('package-lock.json') != ''
         run: npm test
+
+      - name: Verify exact-commit offline acceptance proof generation
+        if: hashFiles('package-lock.json') != ''
+        shell: bash
+        env:
+          CANDIDATE_SOURCE_COMMIT: ${{ env.CANDIDATE_SOURCE_COMMIT }}
+          VALIDATION_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          proof="$RUNNER_TEMP/rusty-offline-validation-proof.json"
+          node scripts/create-offline-validation-proof.mjs "$proof"
+          jq -e --arg sha "$CANDIDATE_SOURCE_COMMIT" '
+            .candidateSourceCommit == $sha and
+            .validationMode == "offline-only" and
+            .testSuitePassed == true and
+            .arithmeticChallengeBenchmark.attempts == 10 and
+            .arithmeticChallengeBenchmark.minimumPassed == 9 and
+            .arithmeticChallengeBenchmark.meetsTarget == true and
+            .commentDraftBenchmark.attempts == 10 and
+            .commentDraftBenchmark.minimumPassed == 9 and
+            .commentDraftBenchmark.meetsTarget == true and
+            .postDraftBenchmark.attempts == 10 and
+            .postDraftBenchmark.minimumPassed == 9 and
+            .postDraftBenchmark.meetsTarget == true and
+            .notificationReplyDraftBenchmark.attempts == 10 and
+            .notificationReplyDraftBenchmark.minimumPassed == 9 and
+            .notificationReplyDraftBenchmark.meetsTarget == true and
+            .resourceUsage.workersAiCalls == 0 and
+            .resourceUsage.cloudflareApiCalls == 0 and
+            .resourceUsage.remoteWorkerDeployments == 0 and
+            .resourceUsage.remoteD1Operations == 0 and
+            .resourceUsage.remoteKvOperations == 0 and
+            .resourceUsage.publicWrites == 0 and
+            .resourceUsage.externalFetches == 0
+          ' "$proof" >/dev/null
+          echo "Exact-SHA offline proof generated successfully; all four 9/10 benchmarks met their targets with zero Cloudflare resource use."
 
       - name: Dry-run production build (no deployment)
         if: hashFiles('package-lock.json') != ''

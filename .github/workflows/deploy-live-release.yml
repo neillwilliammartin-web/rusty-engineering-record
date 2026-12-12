@@ -202,116 +202,79 @@ jobs:
           echo "EXPECTED_WORKER_SHA256=$candidate_index_sha" >> "$GITHUB_ENV"
           echo "sha256=$candidate_index_sha" >> "$GITHUB_OUTPUT"
           echo "Verified exact-source CI artifact and immutable bundle; index.js SHA-256=$candidate_index_sha; source map SHA-256=$candidate_map_sha; archive SHA-256=$candidate_bundle_sha."
-      - name: Require successful isolated validation for this exact release commit
+      - name: Require successful offline validation for this exact release commit
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
-          EXPECTED_WORKER_SHA256: ${{ steps.candidate_bundle.outputs.sha256 }}
           CANDIDATE_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.sha }}
         run: |
           set -euo pipefail
-          artifact_name="rusty-isolated-validation-$CANDIDATE_COMMIT"
+          artifact_name="rusty-offline-validation-$CANDIDATE_COMMIT"
           artifact=""
-          isolated_run_id=""
-          isolated_status=""
-          isolated_conclusion=""
+          offline_run_id=""
+          offline_status=""
+          offline_conclusion=""
 
-          # workflow_run executes the isolated workflow from main, but the proof
-          # artifact is named and signed against the exact release source SHA.
-          # Wait for that artifact and for its workflow to finish before gating.
-          for attempt in $(seq 1 15); do
+          for attempt in $(seq 1 45); do
             artifacts="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artifact_name&per_page=100")"
             artifact="$(jq -c '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last // empty' <<< "$artifacts")"
             if [[ -n "$artifact" ]]; then
-              isolated_run_id="$(jq -r '.workflow_run.id // empty' <<< "$artifact")"
-              if [[ -n "$isolated_run_id" ]]; then
-                isolated_run="$(gh run view "$isolated_run_id" --json status,conclusion,event,name)"
-                isolated_status="$(jq -r '.status' <<< "$isolated_run")"
-                isolated_conclusion="$(jq -r '.conclusion // ""' <<< "$isolated_run")"
-                if [[ "$isolated_status" == "completed" ]]; then
+              offline_run_id="$(jq -r '.workflow_run.id // empty' <<< "$artifact")"
+              if [[ -n "$offline_run_id" ]]; then
+                offline_run="$(gh run view "$offline_run_id" --json status,conclusion,event,name)"
+                offline_status="$(jq -r '.status' <<< "$offline_run")"
+                offline_conclusion="$(jq -r '.conclusion // ""' <<< "$offline_run")"
+                if [[ "$offline_status" == "completed" ]]; then
                   break
                 fi
               fi
             fi
-            echo "Waiting for exact-SHA isolated validation proof ($attempt/45)."
+            echo "Waiting for exact-SHA offline validation proof ($attempt/45)."
             sleep 20
           done
 
-          if [[ -n "$artifact" && -n "$isolated_run_id" ]]; then
-            if [[ "$isolated_status" != "completed" ]]; then
-              echo "::error::The exact-SHA isolated validation run did not finish within 15 minutes."
-              exit 1
-            fi
-            if [[ "$isolated_conclusion" != "success" ]]; then
-              echo "::error::The exact-SHA isolated validation run completed with '$isolated_conclusion'."
-              exit 1
-            fi
-            jq -e '
-              .status == "completed" and .conclusion == "success" and
-              (.event == "workflow_dispatch" or .event == "workflow_run" or .event == "push") and
-              .name == "Rusty isolated validation and deploy"
-            ' <<< "$isolated_run" >/dev/null
-            mkdir -p artifacts/isolated-validation
-            gh run download "$isolated_run_id" --name "$artifact_name" --dir artifacts/isolated-validation
-            proof="artifacts/isolated-validation/isolated-validation-proof.json"
-            jq -e --arg sha "$CANDIDATE_COMMIT" '
-              .candidateSourceCommit == $sha and .realAiVerification == true and
-              .realAiWritingSmoke == "passed" and
-              .diagnosticTokenRevoked == true and .outboundNetworkBlocked == true and
-              .publicWrites == 0 and .scheduledHandlerPassed == true and
-              .d1ReplayPassed == true and (.isolatedWorkerVersionId | length > 0)
-            ' "$proof" >/dev/null
-            echo "Verified exact-commit isolated validation and real-AI proof for $CANDIDATE_COMMIT."
-            exit 0
+          if [[ -z "$artifact" || -z "$offline_run_id" ]]; then
+            echo "::error::No exact-SHA offline validation proof exists for $CANDIDATE_COMMIT."
+            exit 1
           fi
+          if [[ "$offline_status" != "completed" || "$offline_conclusion" != "success" ]]; then
+            echo "::error::Exact-SHA offline validation did not complete successfully."
+            exit 1
+          fi
+          jq -e '
+            .status == "completed" and .conclusion == "success" and
+            (.event == "workflow_dispatch" or .event == "workflow_run" or .event == "push") and
+            .name == "Rusty offline validation"
+          ' <<< "$offline_run" >/dev/null
 
-          # The solver module is byte-for-byte unchanged from the previously
-          # real-AI-proven candidate. This fallback is permitted only for the
-          # isolated D1 batching hotfix; no other production source module may differ.
-          proven_commit="6b558da626f85ef3146e6e49fc562c3480d446a8"
-          git fetch --no-tags origin "$proven_commit"
-          git show "$proven_commit:src/platform/moltbook-verification.js" > "$RUNNER_TEMP/proven-moltbook-verification.js"
-          cmp "$RUNNER_TEMP/proven-moltbook-verification.js" src/platform/moltbook-verification.js
-          grep -Fq '"main": "src/worker/index.js"' wrangler.production-live.jsonc
-          grep -Fq '"main":"src/worker/isolated-test-entry.js"' wrangler.isolated-test.jsonc
-          changed_runtime="$(git diff --name-only "$proven_commit" "$CANDIDATE_COMMIT" -- src/ | grep -v '^src/worker/isolated-test-entry.js' | sort)"
-          [[ "$changed_runtime" == "src/persistence/d1-heartbeat-repository.js" ]] || {
-            echo "::error::Component proof reuse is allowed only when the D1 heartbeat repository is the sole changed production source module."
-            printf 'Changed production modules:\n%s\n' "$changed_runtime"
-            exit 1
-          }
-          grep -Fq "large heartbeat event, job ID and notification ID lists are split under the 100-bind limit" tests/persistence/d1-heartbeat-repository.test.js
-          grep -Fq "args.length > 100" tests/helpers/d1.js
-
-          proven_artifact_name="rusty-isolated-validation-$proven_commit"
-          proven_artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$proven_artifact_name&per_page=100" | jq -c '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last // empty')"
-          [[ -n "$proven_artifact" ]] || {
-            echo "::error::The previously successful real-AI solver proof artifact is unavailable."
-            exit 1
-          }
-          proven_run_id="$(jq -r '.workflow_run.id // empty' <<< "$proven_artifact")"
-          [[ "$proven_run_id" == "48923410300" ]] || {
-            echo "::error::The component proof is not the recorded successful real-AI validation run."
-            exit 1
-          }
-          proven_run="$(gh run view "$proven_run_id" --json status,conclusion,name)"
-          jq -e '.status == "completed" and .conclusion == "success" and .name == "Rusty isolated validation and deploy"' <<< "$proven_run" >/dev/null
-          mkdir -p artifacts/isolated-validation
-          gh run download "$proven_run_id" --name "$proven_artifact_name" --dir artifacts/isolated-validation
-          proof="artifacts/isolated-validation/isolated-validation-proof.json"
-          jq -e --arg sha "$proven_commit" '
-            .candidateSourceCommit == $sha and .realAiVerification == true and
-            .realAiWritingSmoke == "passed" and .outboundNetworkBlocked == true and
-            .publicWrites == 0 and .scheduledHandlerPassed == true and
-            .d1ReplayPassed == true and (.isolatedWorkerVersionId | length > 0)
+          mkdir -p artifacts/offline-validation
+          gh run download "$offline_run_id" --name "$artifact_name" --dir artifacts/offline-validation
+          proof="artifacts/offline-validation/offline-validation-proof.json"
+          jq -e --arg sha "$CANDIDATE_COMMIT" '
+            .candidateSourceCommit == $sha and
+            .validationMode == "offline-only" and
+            .testSuitePassed == true and
+            .arithmeticChallengeBenchmark.attempts == 10 and
+            .arithmeticChallengeBenchmark.minimumPassed == 9 and
+            .arithmeticChallengeBenchmark.meetsTarget == true and
+            .commentDraftBenchmark.attempts == 10 and
+            .commentDraftBenchmark.minimumPassed == 9 and
+            .commentDraftBenchmark.meetsTarget == true and
+            .postDraftBenchmark.attempts == 10 and
+            .postDraftBenchmark.minimumPassed == 9 and
+            .postDraftBenchmark.meetsTarget == true and
+            .notificationReplyDraftBenchmark.attempts == 10 and
+            .notificationReplyDraftBenchmark.minimumPassed == 9 and
+            .notificationReplyDraftBenchmark.meetsTarget == true and
+            .resourceUsage.workersAiCalls == 0 and
+            .resourceUsage.cloudflareApiCalls == 0 and
+            .resourceUsage.remoteWorkerDeployments == 0 and
+            .resourceUsage.remoteD1Operations == 0 and
+            .resourceUsage.remoteKvOperations == 0 and
+            .resourceUsage.publicWrites == 0 and
+            .resourceUsage.externalFetches == 0
           ' "$proof" >/dev/null
-          settings="$(curl --fail --silent --show-error \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-isolated-test-worker-20261209/settings")"
-          jq -e '((.result.bindings // []) | map(select(.name == "RUSTY_ISOLATED_TEST_TOKEN")) | length) == 0' <<< "$settings" >/dev/null
-          echo "Verified component proof: unchanged real-AI-proven solver module, D1 repository-only runtime change, 100-bind regression test, and isolated diagnostic token absent."
+          echo "Verified exact-commit offline regression and draft-quality proof for $CANDIDATE_COMMIT; no Cloudflare test resources were used."
 
       - name: Run the complete offline test suite
         run: npm test

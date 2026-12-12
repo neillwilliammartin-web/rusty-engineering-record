@@ -443,7 +443,7 @@ function numberWordMatch(tokens, start) {
   const atLongest = matches.filter(match => match.size === longest);
   const bestDistance = Math.min(...atLongest.map(match => match.distance));
   const best = [...new Set(atLongest.filter(match => match.distance === bestDistance).map(match => match.value))];
-  return best.length === 1 ? { value: best[0], size: longest } : { ambiguous: true };
+  return best.length === 1 ? { value: best[0], size: longest, distance: bestDistance } : { ambiguous: true };
 }
 
 function parseLeadingNumberEvidence(value) {
@@ -570,7 +570,7 @@ function canonicalUnitWord(token) {
 
 function unitSignature(value) {
   if (typeof value !== 'string') return '';
-  const tokens = value.toLocaleLowerCase('en-US').replace(/,\s*u+m+\b/giu, ' ').match(/\d+(?:\.\d+)?|[a-z]+|\/|\\/gu) ?? [];
+  const tokens = value.toLocaleLowerCase('en-US').replace(/(?<=[a-z])\^(?=[a-z])/gu, '').replace(/,\s*u+m+\b/giu, ' ').match(/\d+(?:\.\d+)?|[a-z]+|\/|\\/gu) ?? [];
   const units = [];
   let denominator = false;
   let previousNumber = false;
@@ -582,6 +582,15 @@ function unitSignature(value) {
       if (previousUnit) denominator = true;
       previousNumber = false;
       previousUnit = false;
+      continue;
+    }
+    // OCR can split a number word into adjacent fragments (for example "fI vE").
+    // Reuse the arithmetic parser so those fragments still ground the following unit.
+    const exactNumberPhrase = numberWordMatch(tokens, index);
+    if (exactNumberPhrase?.distance === 0) {
+      previousNumber = true;
+      previousUnit = false;
+      index += exactNumberPhrase.size - 1;
       continue;
     }
     const normalizedNumberToken = normalizeEvidence(token);
@@ -657,7 +666,7 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
   if (start < 0) return '';
   const rawEnd = positions[start + phrase.length - 1] + 1;
   const commaBeforeTail = /,\s*$/u.test(raw.slice(0, rawEnd));
-  const tokens = raw.slice(rawEnd, rawEnd + 80).toLocaleLowerCase('en-US').replace(/,\s*u+m+\b/giu, ' ').match(/\d+(?:\.\d+)?|[a-z]+|\/|\\/gu) ?? [];
+  const tokens = raw.slice(rawEnd, rawEnd + 80).toLocaleLowerCase('en-US').replace(/(?<=[a-z])\^(?=[a-z])/gu, '').replace(/,\s*u+m+\b/giu, ' ').match(/\d+(?:\.\d+)?|[a-z]+|\/|\\/gu) ?? [];
   const units = [];
   let denominator = false;
   const evidenceHasUnits = Boolean(unitSignature(evidence));
