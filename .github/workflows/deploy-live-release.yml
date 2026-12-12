@@ -43,7 +43,7 @@ jobs:
   validate-and-deploy:
     if: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     environment: production
     steps:
       - name: Check out the exact requested release commit
@@ -221,7 +221,7 @@ jobs:
           # workflow_run executes the isolated workflow from main, but the proof
           # artifact is named and signed against the exact release source SHA.
           # Wait for that artifact and for its workflow to finish before gating.
-          for attempt in $(seq 1 15); do
+          for attempt in $(seq 1 120); do
             artifacts="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artifact_name&per_page=100")"
             artifact="$(jq -c '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last // empty' <<< "$artifacts")"
             if [[ -n "$artifact" ]]; then
@@ -235,13 +235,13 @@ jobs:
                 fi
               fi
             fi
-            echo "Waiting for exact-SHA isolated validation proof ($attempt/45)."
+            echo "Waiting for exact-SHA isolated validation proof ($attempt/120)."
             sleep 20
           done
 
           if [[ -n "$artifact" && -n "$isolated_run_id" ]]; then
             if [[ "$isolated_status" != "completed" ]]; then
-              echo "::error::The exact-SHA isolated validation run did not finish within 15 minutes."
+              echo "::error::The exact-SHA isolated validation run did not finish within 40 minutes."
               exit 1
             fi
             if [[ "$isolated_conclusion" != "success" ]]; then
