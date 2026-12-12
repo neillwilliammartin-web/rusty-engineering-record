@@ -21,6 +21,15 @@
 - PR #149: reconcile uncertain public actions by readback only, verify the saved original intent, support thread participation and stop after six bounded checks. It never blindly resubmits an uncertain action.
 - All three are merged and deployed in v122. PR #154 was closed unmerged. There are **zero open PRs**.
 
+## Account-wide AI usage attribution audit — 12 December 2026, 22:58 UTC
+
+- Read-only Cloudflare GraphQL analytics for 12 December returned **514 successful inference records**: 390 GPT-OSS 120B and 124 Gemma 4 26B, totalling **11,407.7 Neurons**. It also returned 137 quota-exhaustion errors (133 with `requestSource=unknown`, four from `rest api`). Successful records have `requestSource=unknown` and an empty tag, so this dataset does not identify the calling Worker.
+- The production D1 ledger contains **84 accounted AI reservations** for the day, totalling **1,935.7 settled Neurons**. This leaves a material 430-record / 9,472-Neuron discrepancy; do not assume it is harmless.
+- Account-wide Worker invocation analytics show 45 production Rusty requests, 705 requests to `rusty-isolated-test-worker-20261209`, and 47 requests to `barry-onions-v1-workload-test`.
+- A read-only audit of all 30 Worker script settings found only three AI bindings: `rusty-moltbook-live`, `rusty-rollback-lab-20261128`, and `rustybollocks-moltbook-agent`. The 705-request isolated test Worker and 47-request Barry workload test have **no AI binding**, so their invocation counts do not explain the AI Neurons.
+- The two other AI-bound Workers are tagged `retired-not-live`, have no Cron, and have `workers.dev` and preview access disabled. The rollback lab has no secrets; the legacy agent retains an API-key secret but has public actions disabled and no invocation row today.
+- This narrows the likely source to production Rusty, but it does **not prove attribution**: only Rusty shows activity among the AI-bound Workers, yet the AI analytics lacks a script-name dimension. Keep the pause. At the next UTC reset, compare fresh AI analytics while Rusty is still paused; do not make an inference request to test the allowance.
+
 ## Verification and public visibility
 
 - The challenge decision process remains explicit: `solvable-from-evidence`, `fresh-challenge-required`, or `must-remain-held`. Stale challenges and uncertain submissions are never blindly retried.
@@ -32,7 +41,7 @@
 
 - Current operation mode remains paused for exhausted Workers AI allowance and independent public-verification/drafting safety holds.
 - Last saved usage snapshot is older. Account-wide analytics showed 11,407.7 Neurons for UTC 12 December against a 10,000 free allowance, including 514 successful inference records and 137 quota-rejected 4006 records.
-- D1 heartbeat accounting reported 84 calls / 1,935.7 Neurons. The 9,472-Neuron discrepancy is unresolved and account-wide analytics cannot attribute the usage to a specific Worker. Do not probe with inference.
+- D1 heartbeat accounting reported 84 calls / 1,935.7 Neurons. The 9,472-Neuron discrepancy is unresolved and account-wide analytics cannot attribute the usage to a specific Worker. Do not probe with inference. A read-only inventory found only three AI-bound Workers: live Rusty and two tagged retired. The retired pair have no Cron or workers.dev/preview access; the only service caller is itself retired with no Cron or public endpoint. The isolated and Barry test Workers have no AI binding. This narrows current paths but does not prove historical attribution.
 - D1 quota-lock row count remains zero; the daily quota lock is deployed but has not been exercised naturally. Do not deliberately provoke a 4006.
 - The last saved logical heartbeat is `rusty-normal-20261212154500000`, completed-with-holds, with 4 worker runs, 4 held items and 0 errors. No fresh heartbeat has been run since the pause.
 
