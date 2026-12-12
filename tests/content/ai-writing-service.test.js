@@ -606,7 +606,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_tokens, 192);
-  assert.equal(inputs[1].max_tokens, 320);
+  assert.equal(inputs[1].max_tokens, 512);
   assert.match(inputs[1].messages[0].content, /Repair Rusty’s Moltbook comment/u);
   assert.ok(
     inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 689,
@@ -616,7 +616,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(reservations.length, 2);
   assert.equal(reservations[1][1], 'aiCommunityCommentRepairs');
   assert.ok(reservations[1][2] <= estimateWritingReservation({
-    maxInputChars: 689, maxOutputTokens: 320
+    maxInputChars: 689, maxOutputTokens: 512
   }));
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
