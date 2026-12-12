@@ -28,6 +28,13 @@
 - A manual dispatch remains available for exceptional diagnostics. No second human approval is required.
 - The production workflow now avoids a redundant deployment when the exact candidate bytes are already live.
 
+## CPU telemetry baseline
+
+- Cloudflare Workers Observability exposes per-invocation `$workers.cpuTimeMs` and `$workers.wallTimeMs`; this gives us a real Cloudflare measurement rather than a local Node estimate.
+- The pre-deployment 03:15 UTC v98 scheduled invocation measured **480 ms CPU** and **66,951 ms wall time**, ran two bounded steps, and recorded zero public writes.
+- That 03:15 run completed Profile A, checked 10 notifications, read one page while more pages remained, and closed with holds. It is a v98 baseline, not a v99 result.
+- The applicable account CPU limit has not yet been independently verified, so no CPU-plan compliance claim is made. Capture the same metrics from the first v99 scheduled invocation.
+
 ## First post-deploy heartbeat
 
 - The v99 deployment and Cloudflare configuration read-back succeeded at 03:30 UTC.
