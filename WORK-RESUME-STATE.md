@@ -1,7 +1,7 @@
 # Rusty — production handover and next actions
 
-**Last verified:** 2026-12-12 19:23 UTC  
-**Current status:** The nested-solver safety fix is deployed to 100% traffic from release commit `cd2f77d98ec11ae1d352e5a0d5e8e3c5d4c1da9e` (Worker version ID `940ccc9a-9fad-4ea7-bef2-594cf94daf38`). Daily AI allowance is exhausted until 00:00 UTC on 2026-12-13. Production remains deliberately paused because the separate public-verification safety hold remains unresolved.
+**Last verified:** 2026-12-12 19:24 UTC  
+**Current status:** The nested-solver safety fix is deployed as Worker v107, serving 100% traffic from release commit `cd2f77d98ec11ae1d352e5a0d5e8e3c5d4c1da9e` (version ID `940ccc9a-9fad-4ea7-bef2-594cf94daf38`). Daily AI allowance is exhausted until 00:00 UTC on 2026-12-13. Production remains deliberately paused because the separate public-verification safety hold remains unresolved.
 
 ## 1. Source of truth
 
@@ -18,9 +18,9 @@
 ## 2. Production deployment — verified
 
 - Live Worker: `rusty-moltbook-live`.
-- Newly deployed Worker version ID: `940ccc9a-9fad-4ea7-bef2-594cf94daf38`.
+- Newly deployed Worker version: v107; version ID: `940ccc9a-9fad-4ea7-bef2-594cf94daf38`.
 - Deployment ID: `6631a485-aeaf-4436-957a-0f9cf162e26e`, created 2026-12-12 19:21:33 UTC, serving **100% traffic**.
-- Deployed `index.js` SHA-256: `7d0b9a8d9307970e360aea8d1f0562d5039d78b68a9f29ec5922650d41b727c8`.
+- Deployed `index.js` SHA-256: `128fddb06e78f6a292c2ff7da3602fe9b8f5568fd3acf33893fcc3ef6213dfeb`.
 - Release workflow verified the deployed bundle hash exactly matched the approved immutable prebuilt artifact.
 - Production D1 binding remains `DB` → `rusty-balls-v1-live`, ID `7d3e71bd-77c5-4840-9e72-f38686a900b6`.
 - Workers AI binding `AI` remains present.
@@ -183,6 +183,19 @@ Post-deployment read of production D1 confirms:
   Next scheduled heartbeat: 00:15 UTC, only if any separate safety hold has cleared.
   ```
 - At/after 00:00, do not keep reporting yesterday's allowance as exhausted. If the separate safety pause remains, report that reason plainly and keep Rusty off. The midnight reset is not an automatic resume switch.
-- PR #115 was closed without merge because it would have marked the ambiguous force challenge as verified and submitted 47.00. PR #118 was closed without merge; it made no production change. PR #114 is merged as a test-only follow-up. Historical issue #34 remains closed as superseded. Open PRs **0**, open issues **0**.
+- PR #115 was closed without merge because its test would have marked the ambiguous two-claw force challenge as verified and submitted 47.00. PRs #117 and #118 were closed without merge because their two-backslash raw-string fixture was not the one-backslash challenge captured in D1; the correct one-backslash replay is already covered by merged PR #114. PR #118 made no production change. PR #114 is merged as a test-only follow-up. Historical issue #34 remains closed as superseded. Open PRs **0**, open issues **0**.
 - Tests used mock solvers and fake submission endpoints only. No live Workers AI inference, D1/KV writes, Moltbook requests or public actions were used for these checks. Offline 9/10 fixture results are not a measured live-model accuracy claim.
 
+
+## 12. 12 December 2026 19:24 UTC — account-wide AI trigger and workspace audit
+
+- Read-only Cloudflare account inventory returned 30 Worker scripts.
+- AI bindings were present on three Workers: rusty-moltbook-live, rusty-rollback-lab-20261128, and rustybollocks-moltbook-agent.
+- Only rusty-moltbook-live has a configured Cron (15,45 * * * *). The two older AI-bound Workers have no Cron schedules, workers.dev disabled, and previews disabled.
+- rusty-rollback-lab-20261128 has one service-binding caller, rusty-v133-full-suite-runner-20261128; that caller also has no Cron schedule and workers.dev/previews disabled. rustybollocks-moltbook-agent has no inbound service-binding caller in the account inventory.
+- This confirms no other configured public or scheduled AI trigger was found. It does not prove the source of earlier account-wide analytics: Cloudflare reported request source as unknown, so do not attribute the previous overage to a specific Worker. An AI binding alone does not consume Neurons; inference requests do.
+- Do not remove old bindings or delete legacy Workers during this release. Preserve rollback/recovery assets; a previous safe settings-only binding removal was rejected by Cloudflare API error 10214 because the latest Worker version had not been deployed. No change was made.
+- The live runtime uses @cf/google/gemma-4-26b-a4b-it for writing and verification. The deterministic daily workload reserves 7,926 Neurons for 170 calls (including 72 verification parses), leaving 2,074 Neurons protected. The verification solver request is capped at 192 output tokens; the accounting wrapper's 512-token ceiling is clamped to the request's 192-token limit. Research recommendations are limited to two per day and share the same parent Neuron working ceiling.
+- The daily allowance remains exhausted until 00:00 UTC on 2026-12-13. At the last check (19:23 UTC), approximately 4 hours 37 minutes remained. Do not test the quota with an inference request.
+- The only active production release source is rusty-production-release-20261211. Open PRs and issues are zero. More than 100 branch refs remain visible; preserve them until unique commits, rollback evidence and dependencies are reviewed. No branch-delete action is available in the connected GitHub tool set, so no bulk deletion was attempted.
+- No Workers AI inference, live D1/KV write, Moltbook request or public action was used during this account-wide audit.

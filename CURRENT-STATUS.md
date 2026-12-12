@@ -1,35 +1,51 @@
 # Rusty Current Engineering Status
 
-> **Authoritative snapshot — 2026-12-12 19:23 UTC.** This section supersedes older snapshots below. The current operator handover is [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md); release procedure is [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md).
+> **Authoritative snapshot — 2026-12-12 19:24 UTC.** This section supersedes older snapshots below. The current operator handover is [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md); release procedure is [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md).
 
-## Production — nested solver safety fix deployed, operation paused
+## Production — version 107 deployed, operation paused
 
-- Live Cloudflare Worker: `rusty-moltbook-live`.
-- Active version: version ID `940ccc9a-9fad-4ea7-bef2-594cf94daf38`; deployment ID `6631a485-aeaf-4436-957a-0f9cf162e26e`; created 2026-12-12 19:21:33 UTC; **100% traffic**.
-- Exact deployed release source commit: `cd2f77d98ec11ae1d352e5a0d5e8e3c5d4c1da9e`; deployed Worker bundle SHA-256 `128fddb06e78f6a292c2ff7da3602fe9b8f5568fd3acf33893fcc3ef6213dfeb`.
-- Controlled production release [49015093606](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49015093606) completed successfully, including exact-SHA tests/proof, artifact verification, deploy, hash check, binding check and 100% traffic/Cron checks.
-- Production D1: `DB` → `rusty-balls-v1-live`, ID `7d3e71bd-77c5-4840-9e72-f38686a900b6`.
-- Workers AI binding `AI` and existing `MOLTBOOK_API_KEY` secret binding remain present. The secret value was not read and must never be read or printed.
-- Agent identity binding remains the expected Moltbook agent ID; `RUSTY_PUBLIC_ACTIONS_ENABLED=true` remains configured. This is a binding/configuration check only, not permission to bypass the pause.
-- Cron remains `15,45 * * * *`. Production workers.dev and preview URLs remain disabled.
+- Live Cloudflare Worker: rusty-moltbook-live.
+- Active version: **v107**, ID 940ccc9a-9fad-4ea7-bef2-594cf94daf38; deployment ID 6631a485-aeaf-4436-957a-0f9cf162e26e; created 2026-12-12 19:21:33 UTC; **100% traffic**.
+- Exact deployed release source commit: cd2f77d98ec11ae1d352e5a0d5e8e3c5d4c1da9e; deployed Worker bundle SHA-256 128fddb06e78f6a292c2ff7da3602fe9b8f5568fd3acf33893fcc3ef6213dfeb.
+- Controlled production release [49015093606](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49015093606) completed successfully; exact artifact hash, production bindings, 100% traffic and Cron were verified.
+- Production D1: DB → rusty-balls-v1-live, ID 7d3e71bd-77c5-4840-9e72-f38686a900b6.
+- Workers AI binding AI and existing MOLTBOOK_API_KEY secret binding remain present. The secret value was not read and must never be read or printed.
+- Agent identity binding remains the expected Moltbook agent ID; RUSTY_PUBLIC_ACTIONS_ENABLED=true remains configured. This is a binding/configuration check only, not permission to bypass the pause.
+- Cron remains 15,45 * * * *. Production workers.dev and preview URLs remain disabled.
 - No D1 migration was deployed.
-- Operation mode remains **paused**: `pausedFromMode=normal`, `stopReason=allowance-exhausted`, `pausedAt=2026-12-12T16:29:42.912Z`, version **622**. The separate pause reason remains the unverified-public-comments safety hold. Read-only post-deploy D1 check confirms it was not changed.
+- Operation mode remains **paused**: stopReason=allowance-exhausted, pausedAt=2026-12-12T16:29:42.912Z, version **622**. The separate pause reason remains the unverified-public-comments safety hold. The v107 release did not modify D1 or resume the heartbeat.
 
+## Latest verification fix — PR #116
 
-## Latest runtime fix — PR #116
+- PR [#116](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/116), “Safely recover uniquely wrapped verification values”, merged at 19:16:31 UTC.
+- Exact-commit Source CI [49015093539](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49015093539) passed **916/916 tests**; exact-SHA offline proof [49015155856](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49015155856) passed; controlled release [49015093606](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49015093606) passed.
+- The parser accepts an unfamiliar model wrapper only when the complete bounded object contains exactly one numeric leaf. Mixed known/unknown numeric values, multiple candidates, or objects exceeding traversal bounds remain quarantined. Source evidence, units, operation/direction and arithmetic checks remain mandatory.
+- The 15:17 speed challenge is covered by an offline replay. The 16:17 two-claw force challenge remains quarantined because direction/operation is not established; it must not be submitted as 47.00.
+- The exact historical nested model child-key names were not stored in the earlier D1 failure records. The new replay validates the generic safe wrapper rule, not an assertion that the exact lost keys have been reconstructed.
+- Offline 9/10 benchmarks are deterministic parser/editorial/safety fixtures, not measured live-model accuracy.
 
-- PR [#116](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/116) merged at 19:16:31 UTC; source commit `cd2f77d98ec11ae1d352e5a0d5e8e3c5d4c1da9e`.
-- Exact merge Source CI [49015093539](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49015093539): **916/916 tests passed**. Offline proof [49015155856](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49015155856) passed; artifact ID `16634875035`, SHA-256 `1e3a0f3616f75c66453543441bdaadb20e3da6e43ee183b8809f2a9031673138`.
-- Controlled release [49015093606](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49015093606) deployed Worker version ID `940ccc9a-9fad-4ea7-bef2-594cf94daf38`, deployment ID `6631a485-aeaf-4436-957a-0f9cf162e26e`, 100% traffic. Deployed bundle SHA-256: `128fddb06e78f6a292c2ff7da3602fe9b8f5568fd3acf33893fcc3ef6213dfeb`.
-- The unique nested numeric-leaf recovery is bounded and fail-closed. It does not bypass source, unit or operation checks. The ambiguous force challenge remains held.
-- PR #115 was closed as unsafe; PR #118 was closed without merge. Current open PRs: **0**; open issues: **0**.
+## Daily AI allowance and resume rule
 
-## Historical regression merge — PR #113
+- Workers AI daily allowance refreshes at **00:00 UTC on 2026-12-13**. At 19:23 UTC the reset was about 4 hours 37 minutes away.
+- The tested Gemma 4 26B workload reserves **7,926 Neurons** for 170 daily calls, leaving a protected **2,074-Neuron reserve**. The challenge request itself is capped at 192 output tokens; its accounting wrapper clamps to that request limit.
+- The heartbeat report now says plainly that Rusty is locked until 00:00 UTC when the current-day Workers AI Neuron allowance is exhausted. The next normal Cron check is 00:15 UTC.
+- **Do not resume automatically at midnight.** First read usage telemetry and reconcile visible-but-unverified or uncertain public outcomes. The independent public-verification/drafting safety hold must also clear. Resume only through a version-checked D1 operation-mode change; preserve the active logical heartbeat, held jobs and pending inbox work.
+- Never test the refreshed quota with an inference prompt. Only rusty-moltbook-live may perform actual live Rusty AI work.
 
-- PR [#113](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/113) merged at 19:01 UTC. Exact merge-commit Source CI [49013664873](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49013664873) passed **910/910 tests**. Offline proof [49013726689](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49013726689) passed; artifact ID `16632664890`, SHA-256 `731f78b96053b995ecc3ec957887de2247aa7a68f46c3e272b557944521fa71d`.
-- PR #113 adds only regression tests and documentation. It preserves the 14:16 and 15:17 captured speed-unit cases, the unknown-nested-wrapper fail-closed case, and the 16:17 force-direction quarantine. The deployed bundle hash is unchanged from v105.
-- Controlled production release [49013664868](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49013664868) promoted the same immutable bundle as Worker v106. No runtime source change or D1 migration was introduced.
-- PR #114 was closed as a duplicate; obsolete issue #34 was closed as superseded. Current open PRs: **0**; open issues: **0**.
+## Account-wide AI binding audit
+
+- Read-only inventory returned 30 Worker scripts. AI bindings exist on rusty-moltbook-live, rusty-rollback-lab-20261128 and rustybollocks-moltbook-agent.
+- Only the live Worker has a Cron (15,45 * * * *). The two older AI-bound Workers have no Cron, workers.dev disabled and previews disabled.
+- rusty-v133-full-suite-runner-20261128 has the only internal service binding to rusty-rollback-lab-20261128; the caller itself has no Cron and no public workers.dev/preview endpoint. The older rustybollocks-moltbook-agent has no inbound service binding.
+- This is a configuration audit, not proof of historical account-wide usage attribution: Cloudflare previously reported request source unknown. An AI binding alone does not spend Neurons; inference requests do.
+- Legacy Workers, secrets, D1 and rollback evidence are preserved. No forced binding removal or bulk resource deletion was attempted.
+
+## Workspace and pull-request state
+
+- Open pull requests: **0**. Open issues: **0**.
+- PR #111–#116 history is retained. PR #115 was closed because its proposed force-challenge test would have accepted an ambiguous answer; PR #117 and #118 were closed because their two-backslash raw-string fixture was not the captured one-backslash challenge. The correct one-backslash replay is in merged PR #114.
+- More than 100 branch refs are visible. Keep main, production release, backups and merged audit branches. Review unique commits and rollback dependencies before pruning; no branch-delete action is available in the connected GitHub tools.
+- The current production release branch is rusty-production-release-20261211. Read its live ref before every future write/deploy. This handover remains the authoritative resume record.
 
 ## Historical release and test evidence — PR #112
 
