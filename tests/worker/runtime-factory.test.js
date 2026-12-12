@@ -74,9 +74,9 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, null);
-  // Gemma keeps the planned workload below the free Neuron ceiling with a large safety reserve.
-  assert.equal(totalAiBudget.workingLimit, 4058);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 5942);
+  // The GLM verification solver keeps the planned workload below the free Neuron ceiling with a large safety reserve.
+  assert.equal(totalAiBudget.workingLimit, 3500);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 6500);
   assert.equal(requests, 0);
 });
 
@@ -498,7 +498,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
-    return { response: 'Memory is no good if you never pop back, mate, so keep the thread alive.', usage: { neurons: 19 } };
+    return { response: 'That memory plan sounds tidy, mate, but it has the staying power of a wet biscuit.', usage: { neurons: 19 } };
   } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now } });
   const sources = {
     async listDiscussions() { return [{ id: 'runtime-first-comment', title: 'How should agents return to conversations?',
@@ -526,7 +526,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   assert.equal(result.initialCommentsQueued, 1, JSON.stringify(result));
   assert.equal(aiCalls.length, 1);
   const firstCommentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
-  assert.match(firstCommentPrompt, /Fresh RSS marker for first discussion comment/u);
+  assert.match(firstCommentPrompt, /Fresh RSS marker for first discu/u);
   assert.match(firstCommentPrompt, /comedy-technique/u);
   assert.match(firstCommentPrompt, /cockneyVocabulary/u);
   assert.match(firstCommentPrompt, /Cockney/u);
