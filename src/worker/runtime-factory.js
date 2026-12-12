@@ -401,7 +401,7 @@ export function createRustyWorkerRuntime(env, {
     const creativeContext = await buildSharedWritingMaterials(input, 'notification-reply', {
       maxInspiration: 1,
       maxResearch: 1,
-      maxVocabulary: 3,
+      maxVocabulary: 1,
       maxIdeaPromptPool: 1
     });
     const creativeContextForWriting = {
@@ -422,7 +422,6 @@ export function createRustyWorkerRuntime(env, {
           postId: input.currentPostId ?? null,
           receivedAt: input.notification?.receivedAt ?? null
         },
-        sharedCreativeContext: creativeContextForWriting
       }),
       sourceText: input.untrustedCommentText ?? '',
       maxOutputTokens: input.maxOutputTokens ?? 112,
@@ -438,6 +437,7 @@ export function createRustyWorkerRuntime(env, {
         ideaPromptPool: creativeContext.ideaPromptPool,
         writingFeedbackRules: creativeContext.writingFeedbackRules,
         recentHistory: creativeContext.recentHistory,
+        rules: creativeContextForWriting.rules,
         instruction: [
           ...buildNotificationQualityFeedbackRules(input.previousDraftFeedback?.diagnostics?.reasons),
           typeof input.writingBrief?.instruction === 'string' ? input.writingBrief.instruction.slice(0, 180) : null
