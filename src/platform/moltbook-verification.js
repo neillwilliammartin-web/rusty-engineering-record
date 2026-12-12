@@ -586,8 +586,8 @@ function unitSignature(value) {
     }
     // OCR can split a number word into adjacent fragments (for example "fI vE").
     // Reuse the arithmetic parser so those fragments still ground the following unit.
-    const exactNumberPhrase = numberWordMatch(tokens, index).find(match => match.distance === 0);
-    if (exactNumberPhrase) {
+    const exactNumberPhrase = numberWordMatch(tokens, index);
+    if (exactNumberPhrase?.distance === 0) {
       previousNumber = true;
       previousUnit = false;
       index += exactNumberPhrase.size - 1;

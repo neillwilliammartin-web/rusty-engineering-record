@@ -28,6 +28,8 @@
 - Latest source-CI run `49004561918` confirmed the first captured velocity challenge (23 + 7 = 30 cm/s) passes both independent parses and the isolated fake verifier. The second (23 + 5 = 28 cm/s) exposed `unit-evidence-mismatch` because OCR punctuation inside “centimeters” and split number words were not handled by unit-signature tokenisation.
 - The candidate parser fix removes OCR carets inside unit words and reuses the strict number-phrase matcher when grounding unit evidence (e.g. “fI vE”). It does not relax dimension checks or operation evidence. Re-run the full suite before accepting it.
 
+- The first unit-parser change caused a broad test failure because `numberWordMatch` returns one match or `null`, not an array. This was a caller-shape error (not a challenge-data regression); the call now checks the returned match directly. Re-run all 901 tests.
+
 ## Non-negotiable rules
 
 1. Before every work session, reread this file and fetch current branch, PR, workflow, and Cloudflare state.
