@@ -411,7 +411,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const boundedRepairTokens = communityRepair
         ? Math.min(maxOutputTokens, repairedCommunityCommentOutputLimit)
         : Math.min(maxOutputTokens, repairedCommentOutputLimit);
-      const repairInstruction = 'Fix: ' + (reasons.join(', ') || failureReason) + '. Repair once: one complete 8–18-word sentence; no preamble or second sentence; finish with punctuation.';
+      const repairInstruction = failureReason === 'ai-response-output-limited'
+        ? 'Complete the selected response; preserve its original point.'
+        : 'Fix: ' + (reasons.join(', ') || failureReason) + '. Repair once: one complete 8–18-word sentence; no preamble or second sentence; finish with punctuation.';
       const repaired = await draft({ kind, purpose: repairPurpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
         writingBrief: { ...brief, instruction: repairInstruction },
         maxOutputTokens: Math.min(repairOutputTokens, boundedRepairTokens),
@@ -450,7 +452,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // silently exceed the reservation once the system prompt grows.
     const availableUserChars = Math.max(0, inputLimit - systemPrompt.length - 64);
     const subjectShare = compactNotificationPrompt || compactCommunityRepairPrompt ? 0.05 : 0.08;
-    const contextShare = compactNotificationPrompt || compactCommunityRepairPrompt ? 0.10 : kind === 'comment' ? 0.40 : 0.18;
+    const contextShare = compactCommunityRepairPrompt ? 0.86 : compactNotificationPrompt ? 0.10 : kind === 'comment' ? 0.40 : 0.18;
     let cleanSubject = safeContext(subject, Math.floor(availableUserChars * subjectShare));
     let cleanContext = safeContext(context, Math.floor(availableUserChars * contextShare));
     let cleanSource = safeContext(sourceText,
@@ -498,7 +500,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           { role: 'user', content: userPrompt }
         ],
         max_tokens: outputTokenLimit,
-        temperature: kind === 'comment' ? 0.45 : 0.8,
+        temperature: repairAttempt > 0 ? 0.2 : kind === 'comment' ? 0.45 : 0.8,
         reasoning_effort: 'low',
         chat_template_kwargs: { enable_thinking: false }
       });
@@ -523,7 +525,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       accepted: false, reason: 'ai-response-refused', neurons: settled, responseDiagnostics
     };
     if (responseDiagnostics.failureClass === 'output-limit') {
-      const repairOutputTokens = Math.min(maxOutputTokens, repairedCommentOutputLimit);
+      const repairOutputTokens = Math.min(maxOutputTokens,
+        purpose === 'community-comment' ? repairedCommunityCommentOutputLimit : repairedCommentOutputLimit);
       const repaired = kind === 'comment' && !(text && containsMoltbookSecret(text))
         ? await retryCommentOnce({ reasons: ['output-limit'] }, 'ai-response-output-limited', repairOutputTokens)
         : null;
