@@ -9,14 +9,6 @@ on:
         required: true
         type: choice
         options:
-          - rusty-source-integrated-20261210
-          - rusty-heartbeat-starvation-fix-20261211
-          - rusty-heartbeat-split-20261211
-          - rusty-post-output-retry-20261211
-          - rusty-split-release-overlay-20261211
-          - rusty-heartbeat-reliability-fixes-20261211
-          - rusty-wakeslot-minute-normalization-20261211
-          - rusty-inbox-pagination-overlay-20261211
           - rusty-reliability-current-release-20261211
           - rusty-production-release-20261211
         default: rusty-reliability-current-release-20261211
@@ -35,7 +27,7 @@ concurrency:
 jobs:
   validate-and-deploy:
     timeout-minutes: 39
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && contains(fromJSON('["rusty-source-integrated-20261210","rusty-heartbeat-starvation-fix-20261211","rusty-heartbeat-split-20261211","rusty-post-output-retry-20261211","rusty-split-release-overlay-20261211","rusty-heartbeat-reliability-fixes-20261211","rusty-wakeslot-minute-normalization-20261211","rusty-inbox-pagination-overlay-20261211","rusty-reliability-current-release-20261211","rusty-production-release-20261211"]'), inputs.source_branch) && inputs.confirmation == 'DEPLOY-ISOLATED' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && contains(fromJSON('["rusty-reliability-current-release-20261211","rusty-production-release-20261211"]'), inputs.source_branch) && inputs.confirmation == 'DEPLOY-ISOLATED' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out the isolated candidate source
