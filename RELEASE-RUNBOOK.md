@@ -6,12 +6,12 @@
 
 | Purpose | Resource | Required state |
 |---|---|---|
-| Live Rusty | Cloudflare Worker `rusty-balls-v1-staging-readonly` | User-confirmed production Worker; currently v98, 100% traffic |
+| Live Rusty | Cloudflare Worker `rusty-moltbook-live` | Production Worker; currently v116, 100% traffic |
 | Production schedule | Live Worker's Cron | `15,45 * * * *`; do not alter during ordinary code releases |
-| Isolated validation | Cloudflare Worker `rusty-isolated-test-worker-20261209` | Separate D1 and KV, zero-UUID identity, public actions disabled, outbound network blocked, no Cron; automatically triggered by successful source CI push on the release branch |
+| Isolated validation | Cloudflare Worker `rusty-isolated-test-worker-20261209` | Separate D1/KV, zero-UUID identity, no AI binding, public actions disabled, outbound network blocked, no Cron; temporary token-protected hostname is disabled and token removed after each runtime proof |
 | Source and evidence | GitHub repository `neillwilliammartin-web/rusty-engineering-record` | Commits, reviews, CI, artifacts, release evidence |
 
-The Worker name contains the historical words `staging-readonly`; it is nevertheless the production Worker. Never infer environment from a Worker name alone. Never use a staging/isolated Worker as evidence of production deployment.
+The live Worker is `rusty-moltbook-live`. The isolated Worker is `rusty-isolated-test-worker-20261209`; it is test-only. Confirm the exact script name, bindings and traffic allocation before any deployment.
 
 **Production safety:** candidate builds, diagnostic requests, D1 migrations, KV writes, challenge tests and public actions must never target production. Never change production secrets, D1, KV, Cron or traffic during isolated testing. No changes to unrelated Workers.
 
@@ -31,20 +31,15 @@ The Worker name contains the historical words `staging-readonly`; it is neverthe
 
 4. **Promote to the release branch.** After review, squash-merge the candidate PR into `rusty-production-release-20261211`. The resulting release-branch SHA is a new source identity. Read it from GitHub; never infer it from the PR head. A push on that branch triggers source CI, which must build the exact release SHA and upload the exact candidate artifact.
 
-5. **Validate automatically in isolation.** A successful source-CI **push** on the production-release branch automatically triggers `.github/workflows/deploy-isolated.yml` from the default branch. The workflow checks out the exact `workflow_run.head_sha`; it does not rely on a moving branch pointer. No user answer or manual challenge handoff is involved. The workflow must:
-   - run the full offline suite against the exact release SHA;
-   - apply migrations only to isolated D1;
-   - deploy only the isolated Worker;
-   - verify isolated D1/KV, zero-UUID identity, public-actions-off and network-block settings;
-   - remove and verify the absence of Cron;
-   - invoke the scheduled handler and runtime self-test;
-   - ask Rusty to solve a real verification challenge using Workers AI **before** any real-AI draft-writing smoke test, so draft calls cannot consume the challenge budget;
-   - prove outbound network blocking and D1 replay/idempotency;
-   - run optional real-AI writing smoke checks after challenge verification; skip them only for a positively identified daily-quota error, while keeping other writer errors as failures;
-   - revoke the per-run diagnostic secret and verify its binding is absent even when a test fails;
-   - save a proof artifact whose source SHA exactly matches the release SHA.
+5. **Validate automatically in isolation.** A successful source-CI push on the production-release branch triggers `.github/workflows/deploy-isolated-runtime.yml` for that exact commit. The separate `.github/workflows/deploy-isolated.yml` workflow is offline-only; it does not deploy a Worker or access Cloudflare resources. The runtime workflow must reject a superseded branch head before deployment, and must:
+   - deploy only `rusty-isolated-test-worker-20261209`, using its separate D1 and KV;
+   - verify the zero-UUID identity, public-actions-off setting, outbound-network guard, absence of an AI binding and absence of Cron;
+   - create a random per-run diagnostic token and temporarily enable the isolated Worker hostname only for protected diagnostic requests;
+   - run the scheduled handler with its local AI stub, then prove D1 replay/idempotency and lease behavior, blocked outbound requests and zero public writes;
+   - disable the temporary hostname and delete the diagnostic token on every exit path, then read the settings back to verify both are absent;
+   - save proof tied to the exact source SHA.
 
-   Manual dispatch remains available for controlled diagnostics. It is not the normal release proof path. A quota/provider failure means the challenge did not pass; do not invent a pass or retry in an unbounded loop.
+   This isolated proof makes **no Workers AI calls** and does not invoke `/verification-self-test` or any challenge-replay route. Do not add a real-AI writing smoke test to this gate. After a safe production release, Rusty must handle current verification challenges himself; if one fails, hold that action, preserve the evidence and fix the solver. There is no owner/manual answer step and no blind retry.
 
 6. **Use the controlled production workflow.** `.github/workflows/deploy-live-release.yml` is manual-only and must run from the release branch. It checks the exact release-branch head, the full SHA confirmation, candidate artifact hashes, exact-commit isolated proof, absence of unreviewed D1 migrations, and the `production` environment. It uploads the exact prebuilt artifact without rebundling.
 7. **Read back Cloudflare.** Verify the newly active version ID, deployed bundle hash, 100% traffic allocation, expected bindings and unchanged Cron. Record the workflow run, source commit, artifact SHA-256 values, Worker version/deployment IDs and the read-back result in CURRENT-STATUS.md.
@@ -87,10 +82,10 @@ A release candidate is not accepted until tests and isolated evidence cover all 
 
 ## 5. AI quota and challenge testing
 
-- Use a single bounded isolated validation run for a candidate. No recurring challenge-test Cron or repeated retries just to probe a daily quota.
-- Check the provider response and isolated test ledger. A Workers AI quota response (for example error 4006) means the challenge was not executed successfully; record it as blocked/skipped, not passed or as a Rusty reasoning failure.
-- Retry only after there is evidence that capacity is available. Never reset or write the production usage ledger to obtain test capacity.
-- Store challenge fixtures and lesson records in isolated test data only.
+- The isolated runtime proof uses a local AI stub and has no Workers AI binding. It must not consume Workers AI allowance or call a challenge-replay endpoint.
+- Do not run recurring challenge-test Cron jobs, replay old one-use challenge codes or make repeated inference calls to probe a daily quota.
+- After a safe production release, observe Rusty's own handling of current challenges. A provider/quota failure is not proof of a reasoning failure; keep the affected action held, preserve the response and budget evidence, and wait for capacity before a bounded fresh-challenge attempt.
+- Never reset or write the production usage ledger to obtain test capacity. Store challenge fixtures and lesson records in isolated test data only.
 
 ## 6. Operational discipline
 
@@ -103,6 +98,6 @@ A release candidate is not accepted until tests and isolated evidence cover all 
 
 ### Isolated diagnostic credential lifecycle
 
-The canonical isolated workflow creates a random per-run `RUSTY_ISOLATED_TEST_TOKEN`, uses it only for protected diagnostic endpoints, and removes the Worker secret on every exit path. The cleanup step must receive both the Cloudflare API token and account ID explicitly; step-level environment does not inherit values from earlier steps. It then reads Worker settings back and fails if the secret binding remains. Never store the diagnostic token in repository variables, D1, KV, logs or artifacts.
+The canonical isolated workflow creates a random per-run `RUSTY_ISOLATED_TEST_TOKEN`, temporarily enables the isolated `workers.dev` hostname for protected diagnostic endpoints, and removes the Worker secret and disables the hostname on every exit path. The cleanup step must receive both the Cloudflare API token and account ID explicitly; step-level environment does not inherit values from earlier steps. It then reads Worker settings back and fails if the hostname or secret binding remains. The isolated Worker has no AI binding and makes no Workers AI calls. Never store the diagnostic token in repository variables, D1, KV, logs or artifacts.
 
 The `isolated-test-probe` KV key is an optional diagnostic. A successful KV binding read is distinct from the optional key being populated. Do not treat a missing probe value as an application failure unless the test explicitly seeds the key and verifies the write/read round trip.
