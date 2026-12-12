@@ -184,6 +184,30 @@ test('manual resume clears stale allowance lock metadata before the D1 preflight
   assert.equal(decideWorkerSchedule(resumed, '2026-12-12T22:15:00.000Z').action, 'start-normal-heartbeat');
 });
 
+test('manual resume clears stale allowance metadata for paused observation mode', () => {
+  let state = startObservationMode(createOperationModeState(), '2026-12-12T20:00:00.000Z');
+  state.stopReason = 'allowance-exhausted';
+  state = pauseObservationMode(state, '2026-12-12T20:01:00.000Z', 'Temporary safety hold');
+
+  const resumed = resumeOperationMode(state, '2026-12-12T21:55:00.000Z');
+  assert.equal(resumed.mode, 'observation');
+  assert.equal(resumed.stopReason, null);
+  assert.equal(resumed.pauseReason, null);
+  assert.equal(resumed.nextObservationAt, '2026-12-12T21:55:00.000Z');
+  assert.equal(decideWorkerSchedule(resumed, '2026-12-12T21:55:00.000Z').action, 'start-observation-heartbeat');
+});
+
+test('manual resume cannot bypass the automatic midnight allowance lock', () => {
+  const locked = lockOperationModeUntilMidnight(
+    createOperationModeState(),
+    '2026-12-12T20:00:00.000Z'
+  );
+  assert.equal(locked.mode, 'off');
+  assert.throws(() => resumeOperationMode(locked, '2026-12-12T21:55:00.000Z'), /not paused/);
+  assert.equal(decideWorkerSchedule(locked, '2026-12-12T21:55:00.000Z').action, 'stay-off');
+  assert.equal(locked.stopReason, 'allowance-exhausted');
+});
+
 test('the paused mode remembers whether it was normal or observation before the fix', () => {
   let state = startObservationMode(createOperationModeState(), '2026-12-07T13:00:00.000Z');
   state = pauseObservationMode(state, '2026-12-07T13:01:00.000Z', 'Real Moltbook check failed.');
