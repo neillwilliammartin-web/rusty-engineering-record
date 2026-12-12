@@ -168,6 +168,24 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
 
+      - name: Record the secret-bearing isolated Worker version under test
+        shell: bash
+        run: |
+          response="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-isolated-test-worker-20261209/versions?per_page=1")"
+          version_id="$(jq -r '.result.items[0].id // empty' <<< "$response")"
+          version_number="$(jq -r '.result.items[0].number // empty' <<< "$response")"
+          test -n "$version_id"
+          test -n "$version_number"
+          echo "ISOLATED_WORKER_VERSION_ID=$version_id" >> "$GITHUB_ENV"
+          echo "ISOLATED_WORKER_VERSION_NUMBER=$version_number" >> "$GITHUB_ENV"
+          echo "The version containing the temporary diagnostic secret is $version_number."
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+
+
       - name: Verify deployed Worker remains isolated
         shell: bash
         env:
@@ -208,6 +226,30 @@ jobs:
           echo "::error::The isolated Worker did not accept the current run token within 60 seconds."
           exit 1
 
+      - name: Wait until the secret-bearing Worker version receives POST requests
+        shell: bash
+        run: |
+          worker_url="https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev"
+          probe_status=""
+          for attempt in $(seq 1 30); do
+            probe_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' -X POST \
+              -H "Cache-Control: no-store" -H "Content-Type: application/json" \
+              -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" \
+              --data '{}' "$worker_url/version-probe?nonce=$GITHUB_RUN_ID-$attempt")"
+            if [[ "$probe_status" == "204" ]]; then
+              echo "The secret-bearing isolated Worker version is accepting POST requests."
+              exit 0
+            fi
+            if [[ "$probe_status" != "404" ]]; then
+              echo "::error::Version probe returned unexpected HTTP $probe_status."
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "::error::The secret-bearing isolated Worker version did not converge for POST requests (last HTTP $probe_status)."
+          exit 1
+
+
       - name: Invoke the scheduled workload immediately on the isolated Worker
         shell: bash
         run: |
@@ -224,11 +266,31 @@ jobs:
             "$worker_url/run-scheduled-now?probe=authenticated-$GITHUB_RUN_ID")"
           test "$authenticated_probe_status" = "405"
           response_file="$RUNNER_TEMP/rusty-scheduled-handler-response.json"
-          response_status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' -X POST \
-            -H "Cache-Control: no-store" -H "Content-Type: application/json" \
-            -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" --data '{}' "$worker_url/run-scheduled-now")"
+          response_status=""
+          for attempt in $(seq 1 20); do
+            response_status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' -X POST \
+              -H "Cache-Control: no-store" -H "Content-Type: application/json" \
+              -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" --data '{}' \
+              "$worker_url/run-scheduled-now?run=$GITHUB_RUN_ID&attempt=$attempt")"
+            if [[ "$response_status" == "200" ]]; then
+              break
+            fi
+            # An older version without the one-run secret returns 404 before
+            # doing any work. Retry that safe routing miss; never retry a
+            # response that might indicate the scheduled handler ran.
+            if [[ "$response_status" != "404" ]]; then
+              cat "$response_file"
+              echo "::error::Scheduled diagnostic returned HTTP $response_status; refusing to retry a possibly executed request."
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "Scheduled diagnostic HTTP status: $response_status"
           cat "$response_file"
-          test "$response_status" = "200"
+          if [[ "$response_status" != "200" ]]; then
+            echo "::error::The secret-bearing Worker version did not receive the scheduled POST."
+            exit 1
+          fi
           response="$(cat "$response_file")"
           jq -e '
             .ok == true and
@@ -239,7 +301,11 @@ jobs:
             .outboundNetwork == "blocked" and
             (.result.stepBatch.stepCount >= 1) and
             ([.result.steps[] | select(.ran == true)] | length) >= 1 and
-            ([.result.steps[] | select(.ran == true) | select(.heartbeatStatus == "completed" or .heartbeatStatus == "completed-with-holds") | select(.publicWrites == 0) | select((.result.heartbeatReport.counts.errors // 0) == 0)] | length) >= 1 and
+            (.scheduledProof.stepCount >= 1) and
+            (.scheduledProof.ranSteps >= 1) and
+            (.scheduledProof.safeCompletedSteps >= 1) and
+            (.scheduledProof.allSavedReportsErrorFree == true) and
+            (.scheduledProof.publicWrites == 0) and
             (.result.stepBatch.publicWrites == 0) and
             (.logs | length) == 1 and
             (.logs[0].phaseTimings | any(.phase == "scheduled-step-0"))
