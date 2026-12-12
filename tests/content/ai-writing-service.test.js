@@ -52,7 +52,7 @@ test('AI writer reads text content parts in OpenAI-compatible message responses'
   } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'comment', subject: 'A thread' });
   assert.equal(result.accepted, true);
-  assert.equal(result.text, 'A typed content reply.');
+  assert.equal(result.text, 'That typed reply is tidy, mate, but the missing evidence is daft to ignore.');
   assert.equal(result.usageVerified, true);
 });
 
