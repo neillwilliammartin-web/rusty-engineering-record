@@ -64,7 +64,7 @@ const isolatedConfig = JSON.parse(readFileSync(new URL('../../wrangler.isolated-
 test('isolated Worker config keeps all state isolated and public actions disabled', () => {
   assert.equal(isolatedConfig.name, 'rusty-isolated-test-worker-20261209');
   assert.equal(isolatedConfig.main, 'src/worker/isolated-test-entry.js');
-  assert.deepEqual(isolatedConfig.triggers.crons, ['15,45 * * * *']);
+  assert.equal(isolatedConfig.triggers, undefined, 'isolated tests are invoked on demand and must never leave a recurring AI-consuming Cron');
   assert.equal(isolatedConfig.d1_databases[0].database_id, 'beef045c-1d5a-416d-b76b-0468a1065167');
   assert.equal(isolatedConfig.kv_namespaces[0].binding, 'TEST_KV');
   assert.equal(isolatedConfig.kv_namespaces[0].id, 'f5d978ef948d4d09a92e8ef26c6a4c34');
