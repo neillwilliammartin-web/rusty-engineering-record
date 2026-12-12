@@ -422,6 +422,13 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.length <= 1_200, `verification prompt was ${prompt.length} characters`);
 });
 
+test('oversized verification puzzles are rejected before spending Neurons', async () => {
+ let calls = 0;
+ const solver = createWorkersAiChallengeSolver({ async run() { calls += 1; return { response: '{}' }; } });
+ assert.equal(await solver('x'.repeat(701), { pass: 1 }), null);
+ assert.equal(calls, 0);
+});
+
 test('sanitised archive regressions accept a clear distractor-and-decimal case but fail closed on direction and operation ambiguity', async () => {
  const cases=[
    {
