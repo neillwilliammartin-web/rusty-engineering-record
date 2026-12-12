@@ -117,6 +117,12 @@ jobs:
               raise SystemExit("Isolated workflow must revoke the diagnostic token exactly once.")
           if "Remove the one-run diagnostic secret" in step_names:
               raise SystemExit("Duplicate isolated diagnostic secret cleanup step remains.")
+          challenge_step = "Prove Rusty solves an obfuscated verification challenge with real Workers AI"
+          draft_step = "Exercise isolated runtime departments and draft generation"
+          if challenge_step not in step_names or draft_step not in step_names:
+              raise SystemExit("Isolated challenge and draft smoke steps must both exist.")
+          if step_names.index(challenge_step) >= step_names.index(draft_step):
+              raise SystemExit("The real verification challenge must run before optional draft smoke traffic.")
 
           provenance_path = Path("recovery-artifacts/v98/RECOVERED-SOURCE-TREE.json")
           provenance = __import__("json").loads(provenance_path.read_text(encoding="utf-8"))
