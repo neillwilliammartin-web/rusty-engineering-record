@@ -865,6 +865,98 @@ function deriveQuestionEvidence(challengeText) {
   return raw.slice(rawStart, rawEnd).trim().slice(0, 140) || null;
 }
 
+function solveDeterministicGroundedChallenge(challengeText) {
+  const raw = String(challengeText ?? '');
+  if (!raw.trim() || raw.length > 2200) return null;
+  const rawTokens = [...raw.matchAll(/[a-z0-9]+/giu)];
+  const tokens = normalizeCueTokens(raw);
+  if (!tokens.length || tokens.length !== rawTokens.length) return null;
+
+  const candidates = [];
+  for (let index = 0; index < tokens.length; index += 1) {
+    let value = null;
+    let size = 0;
+    if (/^[+-]?[0-9]+(?:[.][0-9]+)?$/u.test(rawTokens[index][0])) {
+      value = parseLeadingNumberEvidence(rawTokens[index][0]);
+      size = 1;
+    } else {
+      const match = numberWordMatch(tokens, index);
+      if (!match || match.ambiguous) continue;
+      value = match.value;
+      size = match.size;
+    }
+    if (!Number.isFinite(value) || !Number.isInteger(size) || size < 1) continue;
+
+    const start = rawTokens[index].index;
+    let lastToken = index + size - 1;
+    let end = rawTokens[lastToken].index + rawTokens[lastToken][0].length;
+    let next = lastToken + 1;
+    while (next < tokens.length) {
+      if (canonicalUnitWord(tokens[next])) {
+        end = rawTokens[next].index + rawTokens[next][0].length;
+        next += 1;
+        continue;
+      }
+      if (tokens[next] === 'per' && next + 1 < tokens.length && canonicalUnitWord(tokens[next + 1])) {
+        end = rawTokens[next + 1].index + rawTokens[next + 1][0].length;
+        next += 2;
+        continue;
+      }
+      break;
+    }
+    const evidence = raw.slice(start, end).trim().slice(0, 100);
+    if (parseLeadingNumberEvidence(evidence) !== value) continue;
+    const units = unitSignature(evidence) || unitSignatureAfterEvidence(raw, evidence);
+    candidates.push({ value, evidence, units, start, end });
+    index += size - 1;
+  }
+
+  const inferredOperations = Object.entries(OPERATOR_INFERENCE_CUES)
+    .filter(([, pattern]) => operationCueMatches(pattern, raw))
+    .map(([operator]) => operator);
+  const verifiedOperations = Object.entries(OPERATION_CUES)
+    .filter(([, pattern]) => operationCueMatches(pattern, raw))
+    .map(([operator]) => operator);
+  if (inferredOperations.length !== 1 || verifiedOperations.length !== 1 ||
+      inferredOperations[0] !== verifiedOperations[0]) return null;
+
+  const operator = inferredOperations[0];
+  const operationEvidence = findOperationCue(OPERATOR_INFERENCE_CUES[operator], raw);
+  const questionEvidence = deriveQuestionEvidence(raw);
+  if (!operationEvidence || !questionEvidence ||
+      !evidenceOccursInSource(raw, operationEvidence) ||
+      !evidenceOccursInSource(raw, questionEvidence)) return null;
+
+  const normalized = normalizedTextWithOffsets(raw);
+  const operationIndex = normalized.normalized.indexOf(normalizeEvidence(operationEvidence));
+  const operationStart = Number.isInteger(normalized.offsets[operationIndex])
+    ? normalized.offsets[operationIndex] : -1;
+  if (operationStart < 0) return null;
+  const before = candidates.filter(candidate => candidate.end <= operationStart && candidate.units);
+  const after = candidates.filter(candidate => candidate.start > operationStart);
+  if (before.length !== 1 || after.length !== 1) return null;
+
+  const first = before[0];
+  const second = after[0];
+  const sourceDimension = physicalDimension(raw);
+  const firstDimension = physicalDimension(first.evidence);
+  const secondDimension = physicalDimension(second.evidence);
+  if (!sourceDimension || !firstDimension || firstDimension !== sourceDimension ||
+      (secondDimension && secondDimension !== firstDimension)) return null;
+
+  return {
+    operandA: first.value,
+    operandB: second.value,
+    operator,
+    confidence: 0.99,
+    aE: first.evidence,
+    bE: second.evidence,
+    opE: operationEvidence,
+    qE: questionEvidence,
+    _solverMode: 'deterministic-source-grounded'
+  };
+}
+
 function normalizeChallengeSolverOutput(value) {
   const item = obj(value);
   if (!item) return value;
@@ -1216,6 +1308,7 @@ function summarizeSolverOutput(value, pass, challengeText) {
       confidenceValid: Number.isFinite(item.confidence) && item.confidence >= 0.95 && item.confidence <= 1,
       operandsFinite: finiteOperand(item.operandA) !== null && finiteOperand(item.operandB) !== null,
       operatorValid: ['+', '-', '*', '/'].includes(item.operator),
+      solverMode: item._solverMode ?? 'workers-ai',
       operandAShape: item._solverValueShapes?.operandA ?? null,
       operandBShape: item._solverValueShapes?.operandB ?? null,
       confidenceShape: item._solverValueShapes?.confidence ?? null
@@ -1349,6 +1442,8 @@ function findStructuredSolverPayload(value, depth = 0) {
 export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATION_MODEL } = {}) {
   if (!ai || typeof ai.run !== 'function') return null;
   return async (challengeText, { pass = 1, previousFailures = [], repairAttempt = 0 } = {}) => {
+    const deterministic = solveDeterministicGroundedChallenge(challengeText);
+    if (deterministic) return deterministic;
     const independent = pass === 1 ? 'Read independently.' : 'Solve independently; do not copy the first answer.';
     const correction = repairAttempt === 1
       ? 'This is the one controlled correction pass for a previous locally rejected parse. Re-read the entire current puzzle, fix the recorded local-check failure using only source evidence, and return a complete fresh JSON solution.'
