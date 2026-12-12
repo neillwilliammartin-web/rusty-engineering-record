@@ -1,6 +1,51 @@
 # Rusty Current Engineering Status
 
-> Authoritative snapshot — 2026-12-12 22:51 UTC. This section supersedes older snapshots below. WORK-RESUME-STATE.md is the operator handover; RELEASE-RUNBOOK.md is the release procedure.
+> Authoritative snapshot — 2026-12-12 22:56 UTC. This section supersedes older snapshots below. WORK-RESUME-STATE.md is the operator handover; RELEASE-RUNBOOK.md is the release procedure.
+
+## Production — v122 deployed; operation remains paused
+
+- Live Worker: `rusty-moltbook-live`, **v122**, version ID `a7a84b62-c746-48e2-9ee3-0e21b1cbc8d7`, deployment ID `9e73bd4b-6f4c-4c64-aa35-7357abc84c95`, **100% traffic**.
+- Deployed `index.js` SHA-256: `57db142e74d29e51d14e28cd92e86fa71f64fa0cd30543e04840ef13a657d488`; the deployed bundle read-back exactly matches the approved immutable artifact.
+- Exact deployed source commit: `efad64a3ca6f5c06d1907d4a3da0594c9523472d`.
+- Source CI `49036974553`: **952/952 tests passed, 0 failed, 0 skipped**.
+- Isolated runtime `49036974557` passed on the same exact source commit: isolated D1 replay/lease proof, scheduled-handler execution, no-public-write proof and blocked outbound-network proof. Temporary hostname was disabled and diagnostic token removed.
+- Controlled production release `49037112406` succeeded: exact artifact/hash, no unreviewed D1 migration, current release head, production D1/AI bindings, intended identity, 100% traffic and unchanged Cron all verified.
+- Production Cron remains `15,45 * * * *`. This was a code-only release: no production D1 migration/write, Workers AI inference, Moltbook public post/comment, secret change or Cron change.
+- Production D1 operation mode remains `paused`, `stopReason=allowance-exhausted`, `pausedAt=2026-12-12T21:59:29.540Z`, original `stoppedAt=2026-12-10T03:45:47.314Z`, operation version 622. Quota-lock row count is **0**. Deployment did not resume Rusty.
+- The isolated test Worker `rusty-isolated-test-worker-20261209` has `workers.dev` and previews disabled and no remaining secrets after the run. The local offline harness and deployed isolated runtime remain separate environments.
+
+## Merged reliability work
+
+- PR #147: use the original allowance-lock timestamp so a later manual pause does not extend the daily lock or allow a same-day bypass.
+- PR #148: re-score saved AI post drafts using current structural and 9/10 editorial rules before reuse; failing drafts are held and lessons recorded.
+- PR #149: reconcile uncertain public actions by readback only, verify the saved original intent, support thread participation and stop after six bounded checks. It never blindly resubmits an uncertain action.
+- All three are merged and deployed in v122. PR #154 was closed unmerged. There are **zero open PRs**.
+
+## Verification and public visibility
+
+- The challenge decision process remains explicit: `solvable-from-evidence`, `fresh-challenge-required`, or `must-remain-held`. Stale challenges and uncertain submissions are never blindly retried.
+- Exact public readback with verification pending remains `visible-unverified`: complete for the owner's objective, non-retryable, and not a reason to starve unrelated work.
+- **29 previously uncertain accepted/unknown submissions remain unresolved** (27 held, 2 deferred). The new v122 recovery path is readback-only; it does not authorise resubmission. Reconcile only with fresh exact public evidence.
+- Existing profile snapshot is limited and old; it does not prove absence. On the next safe heartbeat, record a fresh visitor-rendered Posts-tab/profile snapshot separately from exact item-level readbacks.
+
+## Operation mode — paused; do not resume on the clock alone
+
+- Current operation mode remains paused for exhausted Workers AI allowance and independent public-verification/drafting safety holds.
+- Last saved usage snapshot is older. Account-wide analytics showed 11,407.7 Neurons for UTC 12 December against a 10,000 free allowance, including 514 successful inference records and 137 quota-rejected 4006 records.
+- D1 heartbeat accounting reported 84 calls / 1,935.7 Neurons. The 9,472-Neuron discrepancy is unresolved and account-wide analytics cannot attribute the usage to a specific Worker. Do not probe with inference.
+- D1 quota-lock row count remains zero; the daily quota lock is deployed but has not been exercised naturally. Do not deliberately provoke a 4006.
+- The last saved logical heartbeat is `rusty-normal-20261212154500000`, completed-with-holds, with 4 worker runs, 4 held items and 0 errors. No fresh heartbeat has been run since the pause.
+
+## Next
+
+1. Keep Rusty paused through the UTC allowance reset. Read fresh account-wide Workers AI analytics and D1 usage/lock state without inference.
+2. Resolve the 84-call versus 514-successful-inference discrepancy before any resume.
+3. Use v122's bounded readback-only recovery to reconcile the 29 uncertain actions; never blindly retry.
+4. Confirm the old logical heartbeat is safely recoverable and preserve all pending work.
+5. Resume only through the version-checked controlled path after every independent allowance, accounting, verification and drafting gate clears.
+
+---
+
 
 ## Production — v122 deployed; operation remains paused
 
