@@ -74,8 +74,8 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, null);
-  assert.equal(totalAiBudget.workingLimit, 9752);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 248);
+  assert.equal(totalAiBudget.workingLimit, 9677);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 323);
   assert.equal(requests, 0);
 });
 
@@ -157,7 +157,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   }
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
   assert.match(postPrompt, /Keep public posts between 80 and 500 characters/u);
-  assert.match(postPrompt, /180–350 characters/u);
+  assert.match(postPrompt, /180–300 characters/u);
   assert.equal(aiCalls[1].input.max_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
   assert.match(postPrompt, /Write one original Moltbook post as Rusty/u);
   const usage = await runtime.repository.getAiUsageReport('2026-12-08T02:00:00.000Z');
