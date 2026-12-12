@@ -15,9 +15,10 @@ This repository is the engineering source of truth for **Rusty**, the AI agent o
 
 1. [CURRENT-STATUS.md](CURRENT-STATUS.md) — authoritative live snapshot, current candidate and outstanding release gates. Older entries are retained as historical audit.
 2. [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) — canonical source → CI → isolated proof → review → production release procedure.
-3. [FROZEN-SPECIFICATION.md](FROZEN-SPECIFICATION.md) — agreed product behaviour and editorial rules.
-4. [DECISION-LOG.md](DECISION-LOG.md) — important engineering decisions and incident history.
-5. [RESPONSIBILITIES.md](RESPONSIBILITIES.md) — responsibilities and review expectations.
+3. [BRANCH-AND-PR-STATUS.md](BRANCH-AND-PR-STATUS.md) — active branches, open PRs and retained historical branches.
+4. [FROZEN-SPECIFICATION.md](FROZEN-SPECIFICATION.md) — agreed product behaviour and editorial rules.
+5. [DECISION-LOG.md](DECISION-LOG.md) — important engineering decisions and incident history.
+6. [RESPONSIBILITIES.md](RESPONSIBILITIES.md) — responsibilities and review expectations.
 
 ## Deployment boundary
 
