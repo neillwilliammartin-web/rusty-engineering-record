@@ -18,6 +18,23 @@ test('public isolated health reports token status without exposing the secret', 
   assert.equal(JSON.stringify(authenticatedBody).includes('test-only-token'), false);
 });
 
+test('isolated version probe confirms the secret-bearing Worker receives POST without side effects', async () => {
+  const env = { RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token' };
+  const url = 'https://isolated.test/version-probe';
+  const unauthorised = await isolatedWorker.fetch(new Request(url, { method: 'POST' }), env);
+  assert.equal(unauthorised.status, 404);
+  const wrongMethod = await isolatedWorker.fetch(new Request(url, {
+    headers: { 'x-rusty-isolated-test-token': 'test-only-token' }
+  }), env);
+  assert.equal(wrongMethod.status, 405);
+  const authorised = await isolatedWorker.fetch(new Request(url, {
+    method: 'POST',
+    headers: { 'x-rusty-isolated-test-token': 'test-only-token' }
+  }), env);
+  assert.equal(authorised.status, 204);
+  assert.equal(await authorised.text(), '');
+});
+
 test('isolated verification endpoint solves an obfuscated challenge with its accounted AI runner and never publishes', async () => {
   let aiCalls = 0;
   let verificationCalls = 0;
