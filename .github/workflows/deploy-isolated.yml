@@ -250,6 +250,31 @@ jobs:
           exit 1
 
 
+      - name: Confirm the secret-bearing isolated Worker version receives POST requests
+        shell: bash
+        run: |
+          worker_url="https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev"
+          probe_status=""
+          for attempt in $(seq 1 30); do
+            probe_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' -X POST \
+              -H "Cache-Control: no-store" -H "Content-Type: application/json" \
+              -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" \
+              --data '{}' "$worker_url/version-probe?nonce=$GITHUB_RUN_ID-$attempt")"
+            if [[ "$probe_status" == "204" ]]; then
+              echo "The token-bearing isolated Worker version is ready for POST requests."
+              exit 0
+            fi
+            # Older versions do not implement this path; they return 404 and
+            # perform no heartbeat or D1 write.
+            if [[ "$probe_status" != "404" ]]; then
+              echo "::error::Version-readiness probe returned unexpected HTTP $probe_status."
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "::error::The secret-bearing isolated Worker version did not converge (last HTTP $probe_status)."
+          exit 1
+
       - name: Invoke the scheduled workload immediately on the isolated Worker
         shell: bash
         run: |
