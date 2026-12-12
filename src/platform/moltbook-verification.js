@@ -1065,8 +1065,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const rawOperationEvidence = rawEvidence.operation;
   const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence);
   const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence);
-  const speedChangeText = collapseRepeatedLetters(normalizeEvidence(evidence.operation + source));
-  const speedQuestionText = collapseRepeatedLetters(normalizeEvidence(evidence.question + source));
+  const speedChangeText = normalizeEvidence(evidence.operation + source);
+  const speedQuestionText = normalizeEvidence(evidence.question + source).replace(/n+e+w+/gu, 'new');
   const speedMagnitudeChange = (physicalDimension(challengeText) === 'speed' ||
     Boolean(singleGroundedSpeedUnitSignature(challengeText))) &&
     /(?:acc?elerat\w*by|boost\w*by|slow\w*by|reduc\w*by|decreas\w*by|spe+ds?\w*by|speed\w*by|gain\w*by|lose\w*by|increase\w*by)/u.test(speedChangeText) &&
