@@ -632,6 +632,14 @@ function finiteNumericValue(value, wrapperKeys, depth = 0) {
     const parsed = Number(value.trim());
     return Number.isFinite(parsed) ? parsed : null;
   }
+  if (typeof value === 'object' && value !== null) {
+    try {
+      const boxedNumber = Number.prototype.valueOf.call(value);
+      if (Number.isFinite(boxedNumber)) return boxedNumber;
+    } catch {
+      // Only boxed Number instances have the Number internal slot.
+    }
+  }
   const item = obj(value);
   if (!item || depth >= 3) return null;
   const matches = wrapperKeys.filter(key =>
