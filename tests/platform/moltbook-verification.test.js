@@ -412,7 +412,7 @@ for (const [index, record] of retiredVerificationRecords.entries()) {
         }
       }
     });
-    assert.equal(parseCalls, 2, 'both independent parses must be considered');
+    assert.equal(parseCalls, 4, 'both independent parses get at most one bounded correction pass');
     assert.equal(httpCalls, 0, 'a solution without evidence from this record must never be submitted');
     assert.equal(result.status, 'quarantined');
     assert.equal(result.verified, false);
