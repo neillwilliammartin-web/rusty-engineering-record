@@ -149,6 +149,12 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
   assert.equal(unauthorised.status, 404);
   const getRejected = await isolatedWorker.fetch(new Request(url, { headers }), env);
   assert.equal(getRejected.status, 405);
+  const versionUnauthorised = await isolatedWorker.fetch(new Request('https://isolated.test/version-probe', { method: 'POST' }), env);
+  assert.equal(versionUnauthorised.status, 404);
+  const versionMethodRejected = await isolatedWorker.fetch(new Request('https://isolated.test/version-probe', { headers }), env);
+  assert.equal(versionMethodRejected.status, 405);
+  const versionReady = await isolatedWorker.fetch(new Request('https://isolated.test/version-probe', { method: 'POST', headers }), env);
+  assert.equal(versionReady.status, 204, 'the version probe must be reachable only with the per-run token');
   const response = await isolatedWorker.fetch(new Request(url, { method: 'POST', headers }), env);
   const result = await response.json();
 
