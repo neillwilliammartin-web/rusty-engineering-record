@@ -57,7 +57,7 @@ test('offline solver prompt explicitly teaches the recovered number and factor f
   assert.equal(result.operator, '*');
   assert.match(capturedPrompt, /twenty-five=25/u);
   assert.match(capturedPrompt, /Factor of N means multiply/u);
-  assert.match(capturedPrompt, /After any definite rejection, re-parse/u);
+  assert.match(capturedPrompt, /After rejection, re-parse/u);
 });
 
 
