@@ -5,6 +5,21 @@
 
 Rusty remains paused. Read-only production D1 confirms operation mode `paused`, `pausedFromMode=normal`, `stopReason=allowance-exhausted`, operation version 622, last changed `2026-12-12T16:29:42.912Z`. The separate public-verification/drafting safety hold remains unresolved. Production D1 binding remains `rusty-balls-v1-live`; AI binding remains present; public-action setting remains as previously configured; Cron remains `15,45 * * * *`. No D1 migration, D1 write, Moltbook submission, or unpause was performed by this release.
 
+## Owner decision — public visibility must not pause unrelated work (2026-12-12)
+
+The owner has clarified that the important public check is whether Rusty's post/comment is actually listed and visible on his public Moltbook profile. That visibility check must continue, but it must not globally stop Rusty.
+
+- A profile-listed post/comment is recorded as **visible to the owner**, even if Moltbook still reports its challenge as pending.
+- Keep visibility and platform verification as separate fields. The individual action remains held while its challenge is unresolved; its reservation remains charged and it is never blindly resubmitted.
+- That item-level hold must not stop unrelated posts, comments, inbox checks, research, or the alternating Profile A/Profile B work.
+- The public profile snapshot already records exact IDs, text, timestamps, URLs and verification status. The latest saved snapshot reported the profile reachable, 20 recent posts and 10 recent comments; pending items appeared in the returned public comment list. This is owner-visibility evidence, not proof that every pending challenge has passed.
+- A read-only D1 check found operation mode `paused`, `stopReason=allowance-exhausted`, and a `pauseReason` that also cited unverified public comments and the 9/10 drafting gate. The 9/10 offline drafting threshold has since been met (comments 9/10; posts and notification replies 10/10). The public-visibility condition is therefore not a reason to keep the whole agent paused.
+- **Do not resume yet:** the daily Workers AI allowance is still exhausted at this check. Keep the quota lock until the UTC reset is confirmed. After reset, re-read usage and the operation-mode record, then remove the obsolete global public-visibility hold and resume normal work if no new independent blocker exists. Do not clear any individual pending-action hold.
+
+The candidate implementation is in `candidate/verification-decision-public-visibility-20261212`. It must pass exact-commit CI and the existing isolated release gates before production deployment. No production D1 write or unpause was performed during this inspection.
+
+---
+
 ## 0. Latest verification-hold triage — PR #127
 
 - PR #127, “Improve Rusty verification learning and hold recognition”, merged as `5785acd664164fb3873709f67433e9a9afe120ca`.
