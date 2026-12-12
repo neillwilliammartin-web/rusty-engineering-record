@@ -6,7 +6,7 @@
 
 | Role | Branch | Verified SHA | Rule |
 |---|---|---|---|
-| Default | `main` | `667d1a82fd7c434d3d205a5b9a7376696439761b` | Canonical documentation, recovered-v98 attestation and workflow definitions. |
+| Default | `main` | Current default-branch head; read live ref when needed. | Canonical documentation and workflow definitions matching the release branch. |
 | Production release | `rusty-production-release-20261211` | `1c182b987a7f9791f6819983c15de6c470fe4459` | Only permitted production source. Owner pushes trigger automated exact-SHA CI and controlled promotion. |
 
 The former candidate branch `rusty-reliability-current-release-20261211` has been merged via PR #35. Retain it until unique-commit audit and final workspace cleanup; it is not an active release source.
