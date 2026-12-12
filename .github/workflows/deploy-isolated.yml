@@ -26,7 +26,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: rusty-isolated-worker-deploy-${{ github.event.workflow_run.head_sha || inputs.source_branch }}
+  group: rusty-isolated-worker-deploy
   cancel-in-progress: false
 
 jobs:
