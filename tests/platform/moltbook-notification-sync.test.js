@@ -1472,7 +1472,7 @@ test('daily Neuron exhaustion holds a notification draft until the next UTC day 
   const repository = makeRepository();
   let now = '2026-12-12T16:00:00.000Z';
   let draftCalls = 0;
-  const notificationId = 'moltbook-notification:daily-neuron-lock';
+  const notificationId = 'moltbook-notification:comment-neuron-lock';
   const jobId = 'notification-reply:comment-neuron-lock';
   const sync = createMoltbookNotificationSynchronizer({
     repository,
