@@ -453,7 +453,10 @@ export function createRustyWorkerRuntime(env, {
     maxPosts: 5,
     maxCommentsPerPost: 50,
     maxDraftsPerSync: 1,
-    maxPendingReplyJobs: 2,
+    // Keep a small six-item work queue so older due replies do not block
+    // every new draft; the per-wake AI budget remains one and total active
+    // replies remain capped at fifteen.
+    maxPendingReplyJobs: 6,
     maxOutstandingReplyJobs: 15
   });
 
