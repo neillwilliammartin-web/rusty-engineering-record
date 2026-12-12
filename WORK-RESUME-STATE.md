@@ -1,6 +1,6 @@
 # Rusty — production handover and next actions
 
-**Last verified:** 2026-12-12 22:00 UTC  
+**Last verified:** 2026-12-12 22:10 UTC  
 **Current status:** Live Worker `rusty-moltbook-live` is **v119**, 100% traffic, with the exact approved bundle hash verified. Production operation remains paused pending fresh allowance evidence and reconciliation of remaining uncertain actions.
 
 ## Production release completed
