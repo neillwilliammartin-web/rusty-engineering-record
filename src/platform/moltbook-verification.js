@@ -1216,13 +1216,15 @@ export function classifyVerificationDecision({
   solution,
   expiresAt,
   now = Date.now(),
-  submissionState = 'not-submitted'
+  submissionState = 'not-submitted',
+  localChecksPassed = false,
+  independentParsesAgree = false
 } = {}) {
   const state = String(submissionState).toLowerCase();
   const uncertainSubmission = ['accepted', 'timeout', 'unknown', 'uncertain', 'response-unreadable']
     .includes(state);
   const previouslySubmitted = !['', 'not-submitted', 'not-sent'].includes(state);
-  const hasRecoverableEvidence = Boolean(solution &&
+  const hasRecoverableEvidence = Boolean(localChecksPassed && independentParsesAgree && solution &&
     Number.isFinite(solution.a) && Number.isFinite(solution.b) &&
     ['+', '-', '*', '/'].includes(solution.op) &&
     typeof solution.answer === 'string' &&
@@ -1232,7 +1234,7 @@ export function classifyVerificationDecision({
 
   if (uncertainSubmission) {
     return {
-      decision: hasRecoverableEvidence ? 'fresh-challenge-required' : 'must-remain-held',
+      decision: 'reconcile-before-any-new-attempt',
       submitAllowed: false,
       reconciliationRequired: true,
       reason: 'uncertain-submission-must-be-reconciled-before-any-new-attempt'
@@ -1862,7 +1864,10 @@ export function createMoltbookVerificationHandler({
       await saveFailureLearning('challenge-solutions-do-not-agree', attempts);
       return finish({ status: 'quarantined', verified: false, decision: 'must-remain-held', reason: 'challenge-solutions-do-not-agree' });
     }
-    const decision = classifyVerificationDecision({ solution: first, expiresAt: challenge.expiresAt, now: clock() });
+    const decision = classifyVerificationDecision({
+      solution: first, expiresAt: challenge.expiresAt, now: clock(),
+      localChecksPassed: true, independentParsesAgree: true
+    });
     if (!decision.submitAllowed) {
       return finish({
         status: decision.decision === 'fresh-challenge-required' ? 'fresh-challenge-required' : 'quarantined',
