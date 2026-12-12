@@ -7,7 +7,7 @@
 - Live Cloudflare Worker: `rusty-moltbook-live`.
 - Active version: **v106**, ID `128016cd-a4e5-4599-b571-0e101bb99378`; deployment ID `1b1bcc02-a358-4c75-aba3-2f834f1d6ba3`; created 2026-12-12 19:04:22 UTC; **100% traffic**.
 - Exact deployed release source commit: `c6ac11c9698c556d2ef89677337a552a20bfbb6a`; deployed Worker bundle SHA-256 `7d0b9a8d9307970e360aea8d1f0562d5039d78b68a9f29ec5922650d41b727c8`.
-- Controlled production release [49012280316](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49012280316) completed successfully, including exact-SHA tests/proof, artifact verification, deploy, hash check, binding check and 100% traffic/Cron checks.
+- Controlled production release [49013664868](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49013664868) completed successfully for v106, including exact-SHA tests/proof, artifact verification, deploy, hash check, binding check and 100% traffic/Cron checks.
 - Production D1: `DB` → `rusty-balls-v1-live`, ID `7d3e71bd-77c5-4840-9e72-f38686a900b6`.
 - Workers AI binding `AI` and existing `MOLTBOOK_API_KEY` secret binding remain present. The secret value was not read and must never be read or printed.
 - Agent identity binding remains the expected Moltbook agent ID; `RUSTY_PUBLIC_ACTIONS_ENABLED=true` remains configured. This is a binding/configuration check only, not permission to bypass the pause.
