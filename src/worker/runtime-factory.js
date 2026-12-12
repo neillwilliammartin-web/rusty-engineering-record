@@ -110,7 +110,8 @@ function createLimits() {
 export function createRustyWorkerRuntime(env, {
   clock = { now: () => new Date().toISOString() },
   fetchImpl = globalThis.fetch,
-  draftNotificationReply = null
+  draftNotificationReply = null,
+  enforceEditorialScore = false
 } = {}) {
   if (!env || typeof env !== 'object' || !env.DB || typeof env.DB.prepare !== 'function') {
     throw new TypeError('D1 binding DB is required');
@@ -213,7 +214,7 @@ export function createRustyWorkerRuntime(env, {
   });
 
   const aiWriting = env.AI && !draftNotificationReply
-    ? createAccountedAiWritingService({ ai: env.AI, repository: runtime.repository, clock, maxOutputTokens: 512 })
+    ? createAccountedAiWritingService({ ai: env.AI, repository: runtime.repository, clock, maxOutputTokens: 512, enforceEditorialScore })
     : null;
   let sharedDraftHistoryPromise;
   let sharedResearchRecordsPromise;
