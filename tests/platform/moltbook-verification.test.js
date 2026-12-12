@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFAULT_CHALLENGE_SOLVER_MODEL, extractMoltbookVerificationChallenge, isMoltbookVerificationRequired } from '../../src/platform/moltbook-verification.js';
+import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFAULT_CHALLENGE_SOLVER_MODEL, extractMoltbookVerificationChallenge, isMoltbookVerificationRequired, classifyVerificationDecision } from '../../src/platform/moltbook-verification.js';
 const c={verification_code:'moltbook_verify_abc123',challenge_text:'A lobster swims at twenty metres per second then slows by five metres per second. What is the new speed?',expires_at:'2026-12-08T02:00:00Z'};
 const s={operandA:20,operator:'-',operandB:5,confidence:1,aE:'twenty metres per second',bE:'five metres per second',opE:'slows by',qE:'new speed',interpretation:'The swimmer slows by five metres per second.'};
 const response=(body,status=200)=>({ok:status>=200&&status<300,status,text:async()=>JSON.stringify(body)});
@@ -1488,4 +1488,54 @@ test('persists bounded unit-check diagnostics for a quarantined mixed-speed-unit
   assert.equal(failed.unitDiagnostics.check.unitsB, '');
   assert.equal(failed.unitDiagnostics.check.inheritedSpeedUnit, false);
   assert.equal(Object.hasOwn(failed.unitDiagnostics, 'rawChallengeText'), false);
+});
+
+
+test('verification decision requires complete grounded evidence, fresh challenge time and certain submission state', () => {
+  const solution = {
+    a: 20, b: 5, op: '-', answer: '15.00',
+    evidence: { operandA: 'twenty metres per second', operandB: 'five metres per second',
+      operation: 'slows by', question: 'new speed' }
+  };
+  const now = Date.parse('2026-12-08T01:59:00Z');
+  assert.deepEqual(classifyVerificationDecision({
+    solution, expiresAt: '2026-12-08T02:00:00Z', now
+  }), {
+    decision: 'solvable-from-evidence', submitAllowed: true, reconciliationRequired: false,
+    reason: 'clear-operation-matching-units-and-grounded-source-evidence'
+  });
+  assert.equal(classifyVerificationDecision({
+    solution: null, expiresAt: '2026-12-08T02:00:00Z', now
+  }).decision, 'must-remain-held');
+  const stale = classifyVerificationDecision({
+    solution, expiresAt: '2026-12-08T01:58:00Z', now
+  });
+  assert.equal(stale.decision, 'fresh-challenge-required');
+  assert.equal(stale.submitAllowed, false);
+  const uncertain = classifyVerificationDecision({
+    solution, expiresAt: '2026-12-08T02:00:00Z', now, submissionState: 'timeout'
+  });
+  assert.equal(uncertain.decision, 'fresh-challenge-required');
+  assert.equal(uncertain.submitAllowed, false);
+  assert.equal(uncertain.reconciliationRequired, true);
+  assert.match(uncertain.reason, /reconciled-before-any-new-attempt/);
+});
+
+test('an uncertain verification submission is never repeated and requires reconciliation', async () => {
+  let solverCalls = 0;
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async () => { solverCalls += 1; return s; },
+    fetchImpl: async () => { submissions += 1; throw new Error('connection reset'); }
+  });
+  const result = await handler({ data: { verification: {
+    ...c, expires_at: '2026-12-08T02:00:00Z'
+  } } });
+  assert.equal(result.status, 'uncertain');
+  assert.equal(result.decision, 'fresh-challenge-required');
+  assert.equal(result.reconciliationRequired, true);
+  assert.equal(solverCalls, 2);
+  assert.equal(submissions, 1);
 });
