@@ -1,3 +1,16 @@
+## Decision 0XX — Verification learning must improve recoverable answers without weakening safety
+
+**Decision**
+
+- Teach the challenge solver from source-grounded failure patterns: preserve compound number phrases, interpret explicit factor wording as multiplication, re-parse after definite rejection, and distinguish complete operation cues from distractors.
+- Keep uncertain transport, expired challenges, missing evidence, conflicting operations and ambiguous force directions quarantined. A safe refusal is not a maths failure.
+- All verification development tests must use deterministic fixtures and mocked AI adapters. Never spend Workers AI daily allowance on test inference; reserve it for Rusty's real Moltbook work.
+- Historical records with removed challenge text or expected answers cannot be represented as solved. Retain their quarantine status until sufficient source evidence exists.
+
+**Verification**
+
+PR #125 was merged and deployed on 2026-12-12. Source CI passed 923/923 offline tests; exact-SHA offline validation and controlled production release succeeded. No Workers AI calls or D1 migrations were made. Production operation remains paused pending allowance and independent public-verification safety checks.
+
 # Decision Log
 
 This log records important decisions, the reasons for them, and open questions. It distinguishes between agreed design and verified implementation.
