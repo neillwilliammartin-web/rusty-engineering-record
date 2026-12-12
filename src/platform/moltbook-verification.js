@@ -633,6 +633,32 @@ function finiteOperand(value) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+function unwrapSolverScalar(value, keys, { percentage = false } = {}, depth = 0) {
+  const direct = finiteOperand(value);
+  if (direct !== null) return percentage && direct > 1 && direct <= 100 ? direct / 100 : direct;
+  if (percentage && typeof value === 'string' && /^\d+(?:\.\d+)?\s*%$/u.test(value.trim())) {
+    const parsed = Number.parseFloat(value);
+    return Number.isFinite(parsed) && parsed <= 100 ? parsed / 100 : null;
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value) || depth >= 2) return null;
+  const candidates = keys.filter(key => Object.hasOwn(value, key) &&
+    (finiteOperand(value[key]) !== null ||
+      (percentage && typeof value[key] === 'string' && /^\d+(?:\.\d+)?\s*%$/u.test(value[key].trim())) ||
+      (value[key] && typeof value[key] === 'object' && !Array.isArray(value[key]))));
+  if (candidates.length !== 1) return null;
+  return unwrapSolverScalar(value[candidates[0]], keys, { percentage }, depth + 1);
+}
+
+function solverOperand(value) {
+  return unwrapSolverScalar(value, ['value', 'number', 'numericValue', 'amount', 'magnitude', 'operand', 'scalar']);
+}
+
+function solverConfidence(value) {
+  return unwrapSolverScalar(value,
+    ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty'],
+    { percentage: true });
+}
+
 const OPERATION_CUES = Object.freeze({
   '+': /(?:plus|add|adds|ads|added|adding|sum|altogether|inall|combined|together|increaseby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby|samedirection)/u,
   '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|reduces(?:the)?forceby|reduces|reducespeedby|reducesspeedby|reducesspedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
@@ -761,29 +787,27 @@ function normalizeChallengeSolverOutput(value) {
     ? rawOperator
     : Object.entries(OPERATOR_EVIDENCE_ALIASES).find(([, aliases]) =>
         aliases.some(alias => normalizeEvidence(alias) === normalizeEvidence(rawOperator)))?.[0] ?? rawOperator;
-  const confidenceValue = item.confidence;
-  const confidenceText = typeof confidenceValue === 'string' ? confidenceValue.trim() : '';
-  const confidenceNumber = confidenceText.endsWith('%')
-    ? Number.parseFloat(confidenceText.slice(0, -1)) / 100
-    : Number(confidenceText);
-  const confidence = Number.isFinite(confidenceValue) ? confidenceValue
-    : confidenceText && Number.isFinite(confidenceNumber)
-      ? (confidenceNumber > 1 && confidenceNumber <= 100 ? confidenceNumber / 100 : confidenceNumber)
-      : null;
+  const confidence = solverConfidence(item.confidence);
   const rawOperandA = item.operandA ?? item.a;
   const rawOperandB = item.operandB ?? item.b;
   const operandA = rawOperandA === undefined || rawOperandA === null
     ? (typeof item.aE === 'string' ? parseLeadingNumberEvidence(item.aE) : null)
-    : finiteOperand(rawOperandA);
+    : solverOperand(rawOperandA);
   const operandB = rawOperandB === undefined || rawOperandB === null
     ? (typeof item.bE === 'string' ? parseLeadingNumberEvidence(item.bE) : null)
-    : finiteOperand(rawOperandB);
+    : solverOperand(rawOperandB);
+  const solverValueShapes = {
+    operandAKeys: Object.keys(obj(rawOperandA) ?? {}).slice(0, 8),
+    operandBKeys: Object.keys(obj(rawOperandB) ?? {}).slice(0, 8),
+    confidenceKeys: Object.keys(obj(item.confidence) ?? {}).slice(0, 8)
+  };
   return {
     ...item,
     operandA,
     operandB,
     operator: normalizedOperator,
     confidence,
+    _solverValueShapes: solverValueShapes,
     ...(typeof item.qE === 'string' ? {} :
       typeof item.q === 'string' ? { qE: item.q } : {})
   };
@@ -1080,7 +1104,10 @@ function summarizeSolverOutput(value, pass, challengeText) {
       confidenceType: typeof item.confidence,
       confidenceValid: Number.isFinite(item.confidence) && item.confidence >= 0.95 && item.confidence <= 1,
       operandsFinite: finiteOperand(item.operandA) !== null && finiteOperand(item.operandB) !== null,
-      operatorValid: ['+', '-', '*', '/'].includes(item.operator)
+      operatorValid: ['+', '-', '*', '/'].includes(item.operator),
+      operandAObjectKeys: item._solverValueShapes?.operandAKeys ?? [],
+      operandBObjectKeys: item._solverValueShapes?.operandBKeys ?? [],
+      confidenceObjectKeys: item._solverValueShapes?.confidenceKeys ?? []
     } : null,
     acceptedByLocalChecks: Boolean(localCheck),
     localCheckFailures: [...new Set(localCheckFailures)],
