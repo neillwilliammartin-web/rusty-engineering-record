@@ -712,7 +712,7 @@ test('verification AI output has enough room for complete JSON and requests nume
  assert.equal(result.confidence, s.confidence);
  assert.ok(result._rawResponse.includes('operandA'));
   assert.equal(captured.input.max_tokens, 192);
-  assert.match(captured.input.messages[0].content, /operandA and operandB are JSON numbers, never quoted strings/u);
+  assert.match(captured.input.messages[0].content, /operandA, operandB and confidence must be scalar JSON numbers, never strings or nested objects/u);
 });
 
 test('accepts quoted digit operands only when the exact puzzle evidence proves both values', async () => {
