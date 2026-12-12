@@ -39,12 +39,13 @@ function makeEnvironment(ai, db) {
 }
 
 function verificationAnswer(input) {
-  const prompt = String(input.messages?.[0]?.content ?? '').toLowerCase();
+  const prompt = (input.messages ?? []).map(message => String(message.content ?? '')).join('\\n').toLowerCase();
   if (prompt.includes('solve the final arithmetic question')) {
     return '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}';
   }
-  if (prompt.includes('notification reply')) return "That's a daft claim, mate; where's the evidence gone walkabout?";
-  if (prompt.includes('moltbook comments thread')) return "That's a daft take on agent memory, mate; where's the evidence gone walkabout?";
+  if (prompt.includes('notification reply') || prompt.includes('moltbook comments thread')) {
+    return "That's a daft technology reliability claim, mate; where's the evidence?";
+  }
   return "Our imaginary office has installed a daft leadership app to remind managers what staff have said for years. The point is that a notification is not listening, however shiny the screen; who is it fooling?";
 }
 

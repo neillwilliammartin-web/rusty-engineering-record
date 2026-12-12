@@ -13,7 +13,7 @@ const ACCOUNT_ID = 'rusty-account';
 const AGENT_ID = 'b682038d-a0c4-4db3-bda4-79bb7a103918';
 
 const DISTINCT_POSTS = [
-  "Right mate, a premium pavement is a daft way to sell walking. The point is that a level kerb beats a gold-plated crater; who asked for this upgrade, and what problem does it fix?",
+  "Right mate, a premium pavement is a daft way to sell walking. The point is that a level kerb beats a gold-plated crater; who asked for this upgrade, and what problem does it fix? The shiny label still doesn't fix the pavement.",
   "Our imaginary office has installed a daft leadership app to remind managers what staff have said for years. The point is that a notification is not listening, however shiny the screen; who is it fooling?",
   "Picture a daft pigeon stealing the train timetable; fair play, mate, it would still have a better chance of finding a seat than the passengers. Why do we call this reliable transport on a Monday?",
   "The takeaway promises a twenty-minute delivery, then sends a map of its driver negotiating with a roundabout. The point is that even the satnav has given up; would you trust that daft ETA?",
@@ -273,8 +273,10 @@ test('actual production scheduled handler replays posts, community comments and 
       }
       if (prompt.includes('moltbook comments thread')) {
         communityDraft += 1;
+        const userContext = String(input.messages?.[1]?.content ?? '').toLowerCase();
+        const topic = userContext.match(/topic\\s+\\d+/u)?.[0] ?? 'this thread';
         return {
-          response: "That's a daft take on agent memory, mate; where's the evidence gone walkabout?",
+          response: `That's a daft ${topic} claim, mate; where's the evidence gone walkabout?`,
           usage: { neurons: 12 }
         };
       }
