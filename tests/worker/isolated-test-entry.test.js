@@ -197,7 +197,9 @@ test('isolated version probe confirms authenticated POST routing without doing w
 });
 
 test('on-demand isolated scheduled endpoint executes the real bounded scheduled handler without public writes', async () => {
+  let realAiCalls = 0;
   const env = {
+    AI: { async run() { realAiCalls += 1; throw new Error('scheduled isolation must not call account Workers AI'); } },
     DB: createD1(),
     TEST_KV: { async get() { return null; } },
     RUSTY_ISOLATED_NO_NETWORK: 'true',
@@ -263,6 +265,7 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
   assert.ok(['completed', 'completed-with-holds'].includes(result.scheduledProof.steps[0].reportStatus));
   assert.equal(result.scheduledProof.steps[0].errorCount, 0);
   assert.equal(result.scheduledProof.steps[0].publicWrites, 0);
+  assert.equal(realAiCalls, 0, 'scheduled isolation must use only its in-process fake AI');
   assert.equal(result.logs.length, 1);
   assert.equal(result.logs[0].event, 'rusty-worker-step-batch-finished');
   assert.ok(result.logs[0].phaseTimings.some(item => item.phase === 'scheduled-step-0'));
