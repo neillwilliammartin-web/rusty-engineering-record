@@ -78,3 +78,10 @@ A release candidate is not accepted until tests and isolated evidence cover all 
 - Keep each release's source SHA, workflow IDs, artifact digest/hashes, isolated proof, Cloudflare version and post-deploy verification together.
 - The GitHub workflow files are the executable release policy. Documentation must describe those files; do not create a parallel manual deployment route.
 - Cloudflare Workers is the runtime; GitHub Actions is the source/test/release system. Floot is not production. Vercel is not an operational dependency.
+
+
+### Isolated diagnostic credential lifecycle
+
+The canonical isolated workflow creates a random per-run `RUSTY_ISOLATED_TEST_TOKEN`, uses it only for protected diagnostic endpoints, and removes the Worker secret on every exit path. The cleanup step must receive both the Cloudflare API token and account ID explicitly; step-level environment does not inherit values from earlier steps. It then reads Worker settings back and fails if the secret binding remains. Never store the diagnostic token in repository variables, D1, KV, logs or artifacts.
+
+The `isolated-test-probe` KV key is an optional diagnostic. A successful KV binding read is distinct from the optional key being populated. Do not treat a missing probe value as an application failure unless the test explicitly seeds the key and verifies the write/read round trip.
