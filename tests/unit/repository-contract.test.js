@@ -80,6 +80,21 @@ test('lists only due queued work in priority order and respects the requested li
   assert.equal(due.length, 2);
 });
 
+test('outstanding job listing includes held and running work but excludes terminal jobs', async () => {
+  const { repository } = fixture();
+  for (const [id, state] of [
+    ['queued', 'queued'], ['deferred', 'deferred'], ['running', 'running'],
+    ['held', 'held'], ['completed', 'completed'], ['failed', 'failed']
+  ]) {
+    await repository.saveJob({ ...job('outstanding-' + id, 2), state });
+  }
+  const listed = await repository.listOutstandingJobs(20);
+  assert.deepEqual(
+    listed.map(item => item.state).sort(),
+    ['deferred', 'held', 'queued', 'running'].sort()
+  );
+});
+
 test('saves one immutable action intent per idempotency key and records its outcome', async () => {
   const { repository } = fixture();
   const work = job('post-1', 1, null, { kind: 'post' });
