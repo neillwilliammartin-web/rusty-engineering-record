@@ -291,7 +291,7 @@ function sanitizeWritingBriefValue(value, depth = 0) {
 }
 
 export function estimateWritingReservation({ model = DEFAULT_WRITING_MODEL, maxInputChars = DEFAULT_WRITING_MAX_INPUT_CHARS,
-  maxOutputTokens = DEFAULT_WRITING_MAX_OUTPUT_TOKENS } = {}) {
+  maxOutputTokens = DEFAULT_WRITING_MAX_OUTPUT_TOKENS, enforceEditorialScore = false } = {}) {
   if (!Number.isInteger(maxInputChars) || maxInputChars < 1 || maxInputChars > 50_000 ||
       !Number.isInteger(maxOutputTokens) || maxOutputTokens < 1 || maxOutputTokens > 2_000) {
     throw new TypeError('writing request limits are invalid');
@@ -592,7 +592,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         responseDiagnostics: markContentRejected(responseDiagnostics)
       };
     }
-    if (kind === 'post' || kind === 'comment') {
+    if (enforceEditorialScore && (kind === 'post' || kind === 'comment')) {
       const editorialReview = scoreMoltbookEditorialDraft(text, { recentTexts, premise: cleanSubject, seed: cleanSource });
       if (!editorialReview.passed) {
         const editorialReasons = [
