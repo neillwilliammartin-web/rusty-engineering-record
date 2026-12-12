@@ -1296,6 +1296,8 @@ export function createMoltbookVerificationHandler({
       ? (content.id ?? content.content_id) : null;
     const actionId = typeof context.actionId === 'string' ? context.actionId.slice(0, 128) : null;
     const attempts = [];
+    let failureLearningRecordsSaved = 0;
+    let failureLearningSaveFailures = 0;
     let answerSubmitted = null;
     let platformFeedback = null;
     let verifiedInterpretation = null;
@@ -1320,6 +1322,7 @@ export function createMoltbookVerificationHandler({
             hint: platformFeedback.hint,
             message: platformFeedback.message
           } : null,
+          learningEventId: 'final',
           recordedAt: new Date(clock()).toISOString()
         };
         try {
@@ -1334,8 +1337,39 @@ export function createMoltbookVerificationHandler({
         verificationAttemptCount: verificationAttempts.length,
         verificationAttempts,
         ...(platformFeedback ? { verificationFeedback: platformFeedback } : {}),
-        learningRecordSaved
+        learningRecordSaved,
+        failureLearningRecordsSaved,
+        failureLearningSaveFailures
       };
+    };
+
+    const saveFailureLearning = async (reason, failedAttempts) => {
+      if (typeof saveAttempt !== 'function') return false;
+      const list = Array.isArray(failedAttempts) ? failedAttempts : [failedAttempts];
+      const passes = list.map(item => item?.pass).filter(Number.isInteger);
+      const learningEventId = 'attempt-' + (passes.length ? passes.join('-') : 'unknown');
+      const record = {
+        actionId,
+        actionKind: typeof context.kind === 'string' ? context.kind.slice(0, 48) : null,
+        contentId,
+        status: 'failed',
+        reason,
+        learningEventId,
+        challengeText: challenge?.challengeText?.slice(0, 1200) ?? null,
+        solverAttempts: list.map(sanitiseLearningAttempt),
+        recordedAt: new Date(clock()).toISOString()
+      };
+      try {
+        if (await saveAttempt(record) === false) {
+          failureLearningSaveFailures += 1;
+          return false;
+        }
+        failureLearningRecordsSaved += 1;
+        return true;
+      } catch {
+        failureLearningSaveFailures += 1;
+        return false;
+      }
     };
 
     if (!challenge) {
@@ -1366,21 +1400,39 @@ export function createMoltbookVerificationHandler({
       }
     }
 
-    const settled = await Promise.allSettled([
-      solveChallenge(challenge.challengeText, { pass: 1, previousFailures }),
-      solveChallenge(challenge.challengeText, { pass: 2, previousFailures })
-    ]);
-    const rawOutputs = settled.map(result => result.status === 'fulfilled'
-      ? result.value : { _error: 'solver-call-failed', _rawResponse: safeText(result.reason?.message, 300) });
+    // Each solver records its own rejected interpretation as soon as that
+    // result settles; one slow solver must not delay learning from the other.
+    const settled = await Promise.all([1, 2].map(async pass => {
+      try {
+        const raw = await solveChallenge(challenge.challengeText, { pass, previousFailures });
+        const output = deriveGroundedEvidence(normalizeChallengeSolverOutput(raw), challenge.challengeText);
+        const solution = checkedSolution(output, challenge.challengeText);
+        const attempt = summarizeSolverOutput(output, pass, challenge.challengeText);
+        if (!solution) {
+          const malformed = output?._parseFailed === true || output?._error;
+          await saveFailureLearning(
+            malformed ? 'challenge-solver-failed' : 'challenge-solution-failed-local-checks',
+            attempt
+          );
+        }
+        return { status: 'fulfilled', value: output, solution, attempt };
+      } catch (error) {
+        const output = deriveGroundedEvidence(normalizeChallengeSolverOutput({
+          _error: 'solver-call-failed',
+          _rawResponse: safeText(error?.message, 300)
+        }), challenge.challengeText);
+        const attempt = summarizeSolverOutput(output, pass, challenge.challengeText);
+        await saveFailureLearning('challenge-solver-failed', attempt);
+        return { status: 'rejected', reason: error, value: output, solution: null, attempt };
+      }
+    }));
     let solverFailed = settled.some(result => result.status === 'rejected');
-    const outputs = rawOutputs.map(value => deriveGroundedEvidence(normalizeChallengeSolverOutput(value), challenge.challengeText));
-
-    let first = checkedSolution(outputs[0], challenge.challengeText);
-    let second = checkedSolution(outputs[1], challenge.challengeText);
+    const outputs = settled.map(result => result.value);
+    let first = settled[0].solution;
+    let second = settled[1].solution;
     let firstPass = 1;
     let secondPass = 2;
-    attempts.push(summarizeSolverOutput(outputs[0], 1, challenge.challengeText));
-    attempts.push(summarizeSolverOutput(outputs[1], 2, challenge.challengeText));
+    attempts.push(settled[0].attempt, settled[1].attempt);
 
     // Rusty gets one bounded correction opportunity for each independent parse
     // that fails local checks. The failed checks are fed back as learning
@@ -1411,12 +1463,21 @@ export function createMoltbookVerificationHandler({
         };
       }
       const repaired = deriveGroundedEvidence(normalizeChallengeSolverOutput(repairOutput), challenge.challengeText);
-      attempts.push(summarizeSolverOutput(repaired, repairPass, challenge.challengeText));
+      const repairedAttempt = summarizeSolverOutput(repaired, repairPass, challenge.challengeText);
+      attempts.push(repairedAttempt);
+      const repairedSolution = checkedSolution(repaired, challenge.challengeText);
+      if (!repairedSolution) {
+        await saveFailureLearning(
+          repairOutput?._error || repairOutput?._parseFailed
+            ? 'challenge-solver-failed' : 'challenge-solution-failed-local-checks',
+          repairedAttempt
+        );
+      }
       if (index === 0) {
-        first = checkedSolution(repaired, challenge.challengeText);
+        first = repairedSolution;
         if (first) firstPass = repairPass;
       } else {
-        second = checkedSolution(repaired, challenge.challengeText);
+        second = repairedSolution;
         if (second) secondPass = repairPass;
       }
     }
@@ -1429,6 +1490,7 @@ export function createMoltbookVerificationHandler({
       });
     }
     if (first.a !== second.a || first.b !== second.b || first.op !== second.op || first.answer !== second.answer) {
+      await saveFailureLearning('challenge-solutions-do-not-agree', attempts);
       return finish({ status: 'quarantined', verified: false, reason: 'challenge-solutions-do-not-agree' });
     }
     if (expiry <= clock() + 5000) {

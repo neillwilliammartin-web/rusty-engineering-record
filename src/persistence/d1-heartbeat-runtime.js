@@ -367,9 +367,9 @@ export function createD1HeartbeatRuntime({
       const notificationSync = result.notificationSync;
       if (notificationSync) {
         const wakeSlot = notificationSync.wakeSlot ?? scheduledSlot;
-        const eventId = typeof wakeSlot === 'string'
-          ? `${logicalHeartbeatId}:notification-inbox:${wakeSlot}`
-          : `${runId}:notification-inbox-check`;
+        // Record every bounded continuation step. A single event per wake hid
+        // later page progress and made backlog diagnosis misleading.
+        const eventId = `${logicalHeartbeatId}:notification-inbox:${wakeSlot ?? 'unknown'}:${runId}`;
         const existingEvents = typeof repository.listHeartbeatEvents === 'function'
           ? await repository.listHeartbeatEvents(logicalHeartbeatId, 500) : [];
         const notificationEvents = [];
@@ -391,10 +391,27 @@ export function createD1HeartbeatRuntime({
               postsSelected: Number(notificationSync.postsSelected ?? 0),
               postsChecked: notificationSync.postsChecked ?? 0,
               postsRemainingInPage: notificationSync.postsRemainingInPage === true,
+              commentPagesRemaining: notificationSync.commentPagesRemaining === true,
+              paginationCursorUnavailable: notificationSync.paginationCursorUnavailable === true,
               commentsChecked: notificationSync.commentsChecked ?? 0,
               homeActivityCommentsReported: Number(notificationSync.homeActivityCommentsReported ?? 0),
               commentsRecoveredFromHomeActivity: Number(notificationSync.commentsRecoveredFromHomeActivity ?? 0),
-              draftAttempts: Number(notificationSync.draftAttempts ?? 0),
+              pendingNotificationRecordsLoaded: notificationSync.pendingNotificationRecordsLoaded ?? 0,
+              pendingNotificationReplyJobs: notificationSync.pendingNotificationReplyJobs ?? 0,
+              outstandingNotificationReplyJobs: notificationSync.outstandingNotificationReplyJobs ?? 0,
+              heldNotificationReplyJobs: notificationSync.heldNotificationReplyJobs ?? 0,
+              maxPendingNotificationReplyJobs: notificationSync.maxPendingNotificationReplyJobs ?? 0,
+              maxOutstandingNotificationReplyJobs: notificationSync.maxOutstandingNotificationReplyJobs ?? 0,
+              notificationReplyDraftBudget: notificationSync.notificationReplyDraftBudget ?? 0,
+              notificationReplyQueueChecked: notificationSync.notificationReplyQueueChecked === true,
+              draftingPausedByBacklog: notificationSync.draftingPausedByBacklog === true,
+              draftingPausedByCooldown: notificationSync.draftingPausedByCooldown === true,
+              notificationDraftPacingAvailable: notificationSync.notificationDraftPacingAvailable === true,
+              notificationDraftPacingSaved: notificationSync.notificationDraftPacingSaved === true,
+              notificationDraftCooldownActive: notificationSync.notificationDraftCooldownActive === true,
+              notificationDraftCooldownUntil: notificationSync.notificationDraftCooldownUntil ?? null,
+              pendingNotificationReadFailed: notificationSync.pendingNotificationReadFailed === true,
+              draftAttempts: notificationSync.draftAttempts ?? 0,
               draftLimitReached: notificationSync.draftLimitReached === true,
               replyJobsCreated: notificationSync.replyJobsCreated ?? 0,
               alreadyHandled: notificationSync.alreadyHandled ?? 0,

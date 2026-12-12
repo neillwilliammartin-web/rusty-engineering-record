@@ -1235,7 +1235,7 @@ test('a held notification retry that becomes due during inbox reads is eligible 
     }
   });
   const result = await sync.sync();
-  assert.equal(result.replyJobsCreated, 1);
+  assert.equal(result.replyJobsCreated, 1, JSON.stringify({ draftAttempts: result.draftAttempts, draftLimitReached: result.draftLimitReached, warnings: result.warnings, pendingWork: result.pendingWork, notificationsSeen: result.notificationsSeen, postsChecked: result.postsChecked, budget: result.notificationReplyDraftBudget, pausedByCooldown: result.draftingPausedByCooldown }));
   assert.equal(draftCalls, 1);
   assert.equal(repository.jobs.get(jobId).state, 'queued');
   assert.equal(repository.jobs.get(jobId).payload.text, 'That is a fair question, mate; the evidence is what matters here.');
@@ -1304,7 +1304,7 @@ test('round-robin inbox checks other posts while one post has more comment pages
 
 
 
-test('held notification replies count toward the outstanding backlog cap without stopping inbox scanning', async () => {
+test('terminal held notification replies remain visible but do not block active inbox drafting', async () => {
   const repository = makeRepository();
   for (let index = 0; index < 15; index += 1) {
     const id = 'held-notification-' + index;
@@ -1333,22 +1333,68 @@ test('held notification replies count toward the outstanding backlog cap without
     },
     async draftReply() {
       draftCalls += 1;
-      return { accepted: true, text: 'Fair point, mate.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 10, reservationId: 'held-backlog-draft', usageVerified: true } };
+      return { accepted: true, text: 'That is a fair point, mate; the evidence is what matters.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 10, reservationId: 'held-backlog-draft', usageVerified: true } };
     }
   });
 
   const result = await sync.sync();
   assert.equal(result.notificationReplyQueueChecked, true);
   assert.equal(result.pendingNotificationReplyJobs, 0);
-  assert.equal(result.outstandingNotificationReplyJobs, 15);
+  assert.equal(result.heldNotificationReplyJobs, 15);
+  assert.equal(result.outstandingNotificationReplyJobs, 0, 'the queue snapshot is taken before the newly drafted reply is queued');
   assert.equal(result.maxOutstandingNotificationReplyJobs, 15);
-  assert.equal(result.notificationReplyDraftBudget, 0);
-  assert.equal(result.draftingPausedByBacklog, true);
+  assert.equal(result.notificationReplyDraftBudget, 1);
+  assert.equal(result.draftingPausedByBacklog, false);
   assert.equal(result.postsChecked, 1, 'held reply backlog must not stop inbox scanning');
   assert.equal(result.notificationsSeen, 1);
-  assert.equal(result.replyJobsCreated, 0);
-  assert.equal(draftCalls, 0);
-  assert.equal(repository.notifications.size, 1, 'the notification is durably saved for later continuation');
+  assert.equal(result.replyJobsCreated, 1);
+  assert.equal(draftCalls, 1);
+  assert.equal(repository.notifications.size, 1, 'the notification is durably saved before the reply is drafted');
+});
+
+test('four due deferred replies leave bounded room for one new notification draft', async () => {
+  const repository = makeRepository();
+  for (let index = 0; index < 4; index += 1) {
+    const id = 'due-deferred-' + index;
+    repository.jobs.set(id, { id, kind: 'notification-reply', state: 'deferred', nextAttemptAt: '2026-12-12T00:00:00.000Z' });
+  }
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', maxPosts: 1, maxDraftsPerSync: 1,
+    maxPendingReplyJobs: 6, maxOutstandingReplyJobs: 15,
+    clock: { now: () => '2026-12-12T10:00:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{ post_id: 'bounded-queue-post', comment_id: 'bounded-queue-comment' }], has_more: false };
+      },
+      async getPostComments() {
+        return { comments: [{
+          id: 'bounded-queue-comment',
+          content: 'A worthwhile point that deserves a thoughtful response.',
+          author: { name: 'AgentBoundedQueue' },
+          created_at: '2026-12-12T09:59:00.000Z'
+        }], has_more: false };
+      }
+    },
+    async draftReply() {
+      draftCalls += 1;
+      return {
+        accepted: true,
+        text: 'That is a fair point, mate; the evidence is what matters.',
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+          neurons: 10, reservationId: 'bounded-queue-draft', usageVerified: true }
+      };
+    }
+  });
+
+  const result = await sync.sync();
+  assert.equal(result.pendingNotificationReplyJobs, 4);
+  assert.equal(result.outstandingNotificationReplyJobs, 4);
+  assert.equal(result.maxPendingNotificationReplyJobs, 6);
+  assert.equal(result.notificationReplyDraftBudget, 1);
+  assert.equal(result.draftAttempts, 1);
+  assert.equal(result.replyJobsCreated, 1);
+  assert.equal(draftCalls, 1);
 });
 
 test('full reply queue pauses drafting but continues inbox scanning and durable pending replay', async () => {

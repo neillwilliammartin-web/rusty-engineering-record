@@ -200,7 +200,9 @@ export function createRustyWorkerRuntime(env, {
       if (typeof recordKey !== 'string' || !recordKey) return false;
       await runtime.researchRepository.saveResearchRecord({
         ...record,
-        id: 'verification-learning:' + recordKey + ':' + record.recordedAt.replace(/[^0-9A-Za-z]/gu, '-'),
+        id: 'verification-learning:' + recordKey + ':' +
+          String(record.learningEventId ?? 'final').replace(/[^0-9A-Za-z]/gu, '-') + ':' +
+          record.recordedAt.replace(/[^0-9A-Za-z]/gu, '-'),
         kind: 'verification-challenge-learning',
         lane: 'owner_other',
         subjectId: record.contentId ?? record.actionId,
@@ -451,7 +453,10 @@ export function createRustyWorkerRuntime(env, {
     maxPosts: 5,
     maxCommentsPerPost: 50,
     maxDraftsPerSync: 1,
-    maxPendingReplyJobs: 2,
+    // Keep a small six-item work queue so older due replies do not block
+    // every new draft; the per-wake AI budget remains one and total active
+    // replies remain capped at fifteen.
+    maxPendingReplyJobs: 6,
     maxOutstandingReplyJobs: 15
   });
 

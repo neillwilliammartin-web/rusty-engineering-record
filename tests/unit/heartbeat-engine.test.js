@@ -1262,3 +1262,73 @@ test('a continuing scheduled wake runs its own research profile after the previo
   assert.equal(result.researchProfileCompleted, 'a');
   assert.equal(result.researchProfileStatus, 'completed');
 });
+
+test('same-wake continuation resumes notification pagination when saved page work remains', async () => {
+  const now = '2026-12-11T03:45:00.000Z';
+  const h = createHarness({ now });
+  let inboxReads = 0;
+  h.ports.notifications = {
+    async sync() {
+      inboxReads += 1;
+      return {
+        available: true,
+        wakeSlot: now,
+        postsRemainingInPage: false,
+        notificationPagesRemaining: false,
+        pendingWork: []
+      };
+    }
+  };
+  const result = await engine.runHeartbeat({
+    runId: 'same-wake-inbox-page-continuation',
+    logicalHeartbeatId: 'rusty-normal-20261211031500000',
+    isContinuation: true,
+    wakeSlot: now,
+    notificationSyncSummary: {
+      available: true,
+      wakeSlot: now,
+      postsRemainingInPage: true,
+      notificationPagesRemaining: true,
+      commentPagesRemaining: false,
+      paginationCursorUnavailable: false
+    },
+    leaseMs: 60_000,
+    jobs: [],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, h.ports);
+
+  assert.equal(inboxReads, 1, 'a saved unfinished page must be resumed during a bounded continuation');
+  assert.equal(result.notificationSync.postsRemainingInPage, false);
+  assert.equal(result.notificationSync.wakeSlot, now);
+});
+
+test('a new scheduled wake refreshes the profile check even when the logical heartbeat continues', async () => {
+  const wakeSlot = '2026-12-12T09:45:00.000Z';
+  const h = createHarness({ now: wakeSlot });
+  let profileChecks = 0;
+  h.ports.platform.checkPublicProfile = async () => {
+    profileChecks += 1;
+    return { available: true, profile: { name: 'Rusty' }, publicFeed: { recentPosts: 0, recentComments: 0 } };
+  };
+  h.ports.research = { async runCycle() { return { discussionsFound: 0, warnings: [] }; } };
+
+  const result = await engine.runHeartbeat({
+    runId: 'profile-check-new-wake',
+    logicalHeartbeatId: 'rusty-normal-20261212091500000',
+    isContinuation: true,
+    wakeSlot,
+    workProfile: 'b',
+    researchProfilesCompleted: ['a'],
+    profileCheckSummary: { available: true, wakeSlot: '2026-12-12T09:15:00.000Z' },
+    notificationSyncSummary: { available: true, wakeSlot },
+    leaseMs: 60_000,
+    jobs: [],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, h.ports);
+
+  assert.equal(profileChecks, 1, 'a prior wake profile check must not mask this scheduled wake');
+  assert.equal(result.profileCheck.available, true);
+  assert.equal(result.researchProfileCompleted, 'b');
+});

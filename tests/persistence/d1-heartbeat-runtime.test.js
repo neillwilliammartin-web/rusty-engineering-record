@@ -62,7 +62,15 @@ test('scheduled runtime checks and records the notification inbox once on each C
           unreadNotificationCount: 20, notificationPagesRead: 1, notificationPagesRemaining: true,
           postsAvailableInPage: 7, postsSelected: 5, postsRemainingInPage: true,
           postsChecked: 5, commentsChecked: 20, homeActivityCommentsReported: 12,
-          commentsRecoveredFromHomeActivity: 4, draftAttempts: 5, draftLimitReached: true
+          commentsRecoveredFromHomeActivity: 4, draftAttempts: 5, draftLimitReached: true,
+          pendingNotificationRecordsLoaded: 6, pendingNotificationReplyJobs: 4,
+          outstandingNotificationReplyJobs: 4, maxPendingNotificationReplyJobs: 2,
+          maxOutstandingNotificationReplyJobs: 15, notificationReplyDraftBudget: 0,
+          notificationReplyQueueChecked: true, draftingPausedByBacklog: true,
+          draftingPausedByCooldown: false, notificationDraftPacingAvailable: true,
+          notificationDraftPacingSaved: false, notificationDraftCooldownActive: false,
+          notificationDraftCooldownUntil: null, pendingNotificationReadFailed: false,
+          commentPagesRemaining: false, paginationCursorUnavailable: false
         };
       }
     }
@@ -86,6 +94,12 @@ test('scheduled runtime checks and records the notification inbox once on each C
   assert.equal(firstInboxEvent.details.commentsRecoveredFromHomeActivity, 4);
   assert.equal(firstInboxEvent.details.draftAttempts, 5);
   assert.equal(firstInboxEvent.details.draftLimitReached, true);
+  assert.equal(firstInboxEvent.details.pendingNotificationReplyJobs, 4);
+  assert.equal(firstInboxEvent.details.outstandingNotificationReplyJobs, 4);
+  assert.equal(firstInboxEvent.details.maxPendingNotificationReplyJobs, 2);
+  assert.equal(firstInboxEvent.details.notificationReplyDraftBudget, 0);
+  assert.equal(firstInboxEvent.details.draftingPausedByBacklog, true);
+  assert.equal(firstInboxEvent.details.notificationDraftPacingAvailable, true);
 
   clock.advanceBy(30 * 60_000);
   const secondSlot = '2026-12-11T03:45:00.000Z';

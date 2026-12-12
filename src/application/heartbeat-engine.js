@@ -334,7 +334,8 @@ export async function runHeartbeat(input, ports) {
   if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
 
   const canReuseProfileCheck = input.isContinuation === true &&
-    input.profileCheckSummary && typeof input.profileCheckSummary.available === 'boolean';
+    input.profileCheckSummary && typeof input.profileCheckSummary.available === 'boolean' &&
+    (typeof input.wakeSlot !== 'string' || input.profileCheckSummary.wakeSlot === input.wakeSlot);
   if (!canReuseProfileCheck) {
     let profileCheck;
     try {
@@ -444,8 +445,15 @@ export async function runHeartbeat(input, ports) {
   if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
   const inboxCheckedThisWake = typeof input.wakeSlot === 'string' &&
     input.notificationSyncSummary?.wakeSlot === input.wakeSlot;
+  const inboxHasSafeContinuation = input.notificationSyncSummary?.available === true && (
+    input.notificationSyncSummary.postsRemainingInPage === true ||
+    input.notificationSyncSummary.commentPagesRemaining === true ||
+    (input.notificationSyncSummary.notificationPagesRemaining === true &&
+      input.notificationSyncSummary.paginationCursorUnavailable !== true)
+  );
   const shouldCheckInbox = typeof input.wakeSlot === 'string'
-    ? !inboxCheckedThisWake : input.isContinuation !== true;
+    ? !inboxCheckedThisWake || (input.isContinuation === true && inboxHasSafeContinuation)
+    : input.isContinuation !== true;
   if (typeof ports.notifications?.sync === 'function' && shouldCheckInbox) {
     let notificationSync;
     try {
