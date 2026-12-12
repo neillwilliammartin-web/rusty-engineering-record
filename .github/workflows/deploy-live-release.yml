@@ -192,26 +192,33 @@ jobs:
           artifacts="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artifact_name&per_page=100")"
           artifact="$(jq -c '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last // empty' <<< "$artifacts")"
           if [[ -z "$artifact" ]]; then
-            echo "::error::No successful isolated validation proof exists for exact release commit $CANDIDATE_COMMIT."
+            echo "::error::No unexpired isolated validation proof exists for exact release commit $CANDIDATE_COMMIT."
             exit 1
           fi
-          run_id="$(jq -r '.workflow_run.id // empty' <<< "$artifact")"
-          test -n "$run_id"
-          run_status="$(gh run view "$run_id" --json status,conclusion)"
-          jq -e '.status == "completed" and .conclusion == "success"' <<< "$run_status" >/dev/null
+          isolated_run_id="$(jq -r '.workflow_run.id // empty' <<< "$artifact")"
+          test -n "$isolated_run_id"
+          isolated_run="$(gh run view "$isolated_run_id" --json status,conclusion,event,name,headSha)"
+          jq -e --arg sha "$CANDIDATE_COMMIT" '
+            .status == "completed" and
+            .conclusion == "success" and
+            .event == "workflow_dispatch" and
+            .name == "Rusty isolated validation and deploy" and
+            .headSha == $sha
+          ' <<< "$isolated_run" >/dev/null
           mkdir -p artifacts/isolated-validation
-          gh run download "$run_id" --name "$artifact_name" --dir artifacts/isolated-validation
+          gh run download "$isolated_run_id" --name "$artifact_name" --dir artifacts/isolated-validation
           proof="artifacts/isolated-validation/isolated-validation-proof.json"
           jq -e --arg sha "$CANDIDATE_COMMIT" '
             .candidateSourceCommit == $sha and
             .realAiVerification == true and
+            .diagnosticTokenRevoked == true and
             .outboundNetworkBlocked == true and
             .publicWrites == 0 and
             .scheduledHandlerPassed == true and
             .d1ReplayPassed == true and
             (.isolatedWorkerVersionId | length > 0)
           ' "$proof" >/dev/null
-          echo "Verified successful real-AI isolated validation for exact release commit $CANDIDATE_COMMIT (run $run_id)."
+          echo "Verified completed manual isolated validation and real-AI proof for exact release commit $CANDIDATE_COMMIT (run $isolated_run_id)."
 
       - name: Run the complete offline test suite
         run: npm test
