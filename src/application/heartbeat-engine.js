@@ -516,7 +516,7 @@ export async function runHeartbeat(input, ports) {
     !commentLimitReached(candidate) &&
     !postCooldownActive(candidate);
 
-  // A logical heartbeat has at most three community comments. Notification
+  // A logical heartbeat has at most five community comments. Notification
   // replies use their own protected daily allowance and never consume these slots.
   // Defer remaining community comments so the saved heartbeat can close cleanly.
   const commentCapReached = commentActionsUsed(input.heartbeatState, logicalHeartbeatId) >= MAX_COMMENT_ACTIONS_PER_HEARTBEAT;
@@ -527,7 +527,7 @@ export async function runHeartbeat(input, ports) {
           !['queued', 'deferred'].includes(candidate.state) || !isDue(candidate, nowMs)) continue;
       const base = candidate.state === 'deferred' ? transitionJob(candidate, 'queued') : candidate;
       const deferred = transitionJob(base, 'deferred', {
-        reason: 'three-comment-per-heartbeat-limit-reached',
+        reason: 'five-comment-per-heartbeat-limit-reached',
         nextAttemptAt
       });
       await replaceAndSave(input, ports, candidate, deferred);
