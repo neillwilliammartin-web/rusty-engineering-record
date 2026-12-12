@@ -659,8 +659,8 @@ function singleGroundedSpeedUnitSignature(value) {
       .some(size => parseLeadingNumberEvidence(tokens.slice(index - size, index).join(' ')) !== null);
     if (!hasNumberImmediatelyBefore) continue;
     let next = index + 1;
-    const connector = (tokens[next] ?? '').replace(/([a-z])\\1+/gu, '$1');
-    if (tokens[next] === '/' || tokens[next] === '\\\\' || connector === 'per') next += 1;
+    const connector = (tokens[next] ?? '').replace(/([a-z])\1+/gu, '$1');
+    if (tokens[next] === '/' || tokens[next] === '\\' || connector === 'per') next += 1;
     const timeUnit = canonicalUnitWord(tokens[next] ?? '');
     if (['second', 'minute', 'hour'].includes(timeUnit)) {
       groundedPairs.push('*' + lengthUnit + '|/' + timeUnit);
@@ -678,7 +678,7 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
   const start = normalized.indexOf(phrase);
   if (start < 0) return '';
   const rawEnd = positions[start + phrase.length - 1] + 1;
-  const tokens = raw.slice(rawEnd, rawEnd + 80).toLocaleLowerCase('en-US').match(/\d+(?:\.\d+)?|[a-z]+|\/|\\/gu) ?? [];
+    .match(/\d+(?:\.\d+)?|[a-z]+|\/|\\/gu) ?? [];
   const units = [];
   let denominator = false;
   const evidenceHasUnits = Boolean(unitSignature(evidence));
