@@ -358,7 +358,7 @@ jobs:
             .writingTestResponseDiagnostics.textReturned == false
           ' <<< "$response" >/dev/null; then
             jq -e '
-              .ok == true and
+              (.errors | length) == 0 and
               .candidateRuntimeCreated == true and
               .d1RepositoryRead == true and
               .isolatedKvRead == true and
