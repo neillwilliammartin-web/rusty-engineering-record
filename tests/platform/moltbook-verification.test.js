@@ -22,6 +22,37 @@ test('requires two matching confident parses and submits exactly one answer',asy
  assert.equal(calls[0].url.hostname,'www.moltbook.com');assert.equal(calls[0].url.pathname,'/api/v1/verify');
  assert.deepEqual(JSON.parse(calls[0].options.body),{verification_code:c.verification_code,answer:'15.00'});
 });
+test('normalises compact solver aliases and accepts calibrated 0.95 confidence only after two matching evidence-checked parses', async () => {
+  const compact = {
+    a: 20,
+    b: 5,
+    op: 'subtract',
+    q: 'What is the new speed?',
+    confidence: 0.95,
+    aE: 'twenty metres per second',
+    bE: 'five metres per second',
+    opE: 'slows by',
+    qE: 'twenty metres per second then slows by five metres per second'
+  };
+  let calls = 0;
+  let submitted = null;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async () => { calls += 1; return compact; },
+    fetchImpl: async (_url, options) => {
+      submitted = JSON.parse(options.body);
+      return response({ success: true, content_type: 'post', content_id: 'p1' });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: c } });
+  assert.equal(out.status, 'verified');
+  assert.equal(calls, 2);
+  assert.deepEqual(submitted, { verification_code: c.verification_code, answer: '15.00' });
+  assert.equal(out.verifiedInterpretation.confidence, 0.95);
+  assert.equal(out.verifiedInterpretation.confidenceBasis, 'two-independent-parses-and-local-evidence-checks');
+});
+
 test('quarantines disagreement, low confidence, expired or missing solver without HTTP',async()=>{
  const cases=[
   [s,{...s,operandA:21},c.expires_at,'challenge-solution-failed-local-checks'],

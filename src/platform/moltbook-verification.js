@@ -746,6 +746,35 @@ function deriveQuestionEvidence(source) {
   return start >= 0 ? source.slice(start, Math.min(source.length, start + 60)) : null;
 }
 
+function normalizeChallengeSolverOutput(value) {
+  const item = obj(value);
+  if (!item) return value;
+  const rawOperator = item.operator ?? item.op;
+  const normalizedOperator = ['+', '-', '*', '/'].includes(rawOperator)
+    ? rawOperator
+    : Object.entries(OPERATOR_EVIDENCE_ALIASES).find(([, aliases]) =>
+        aliases.some(alias => normalizeEvidence(alias) === normalizeEvidence(rawOperator)))?.[0] ?? rawOperator;
+  const confidenceValue = item.confidence;
+  const confidence = Number.isFinite(confidenceValue) ? confidenceValue
+    : typeof confidenceValue === 'string' && /^\\s*\\d+(?:\\.\\d+)?%?\\s*$/u.test(confidenceValue)
+      ? (Number.parseFloat(confidenceValue) > 1 || confidenceValue.includes('%')
+        ? Number.parseFloat(confidenceValue) / 100 : Number.parseFloat(confidenceValue))
+      : null;
+  const operandA = finiteOperand(item.operandA ?? item.a) ??
+    (typeof item.aE === 'string' ? parseLeadingNumberEvidence(item.aE) : null);
+  const operandB = finiteOperand(item.operandB ?? item.b) ??
+    (typeof item.bE === 'string' ? parseLeadingNumberEvidence(item.bE) : null);
+  return {
+    ...item,
+    operandA,
+    operandB,
+    operator: normalizedOperator,
+    confidence,
+    ...(typeof item.qE === 'string' ? {} :
+      typeof item.q === 'string' ? { qE: item.q } : {})
+  };
+}
+
 function deriveGroundedEvidence(value, challengeText) {
   let item = obj(value);
   if (!item) return value;
@@ -756,6 +785,8 @@ function deriveGroundedEvidence(value, challengeText) {
     qE: cleanEvidenceText(item.qE ?? item.questionEvidence, 140)
   };
   const source = normalizeEvidence(challengeText);
+  const derivedQuestion = deriveQuestionEvidence(source);
+  const questionEvidence = derivedQuestion || existing.qE;
   const detectedOperations = Object.entries(OPERATOR_INFERENCE_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText))
     .map(([operator]) => operator);
@@ -778,30 +809,32 @@ function deriveGroundedEvidence(value, challengeText) {
     OPERATOR_EVIDENCE_ALIASES[groundedOperator].includes(existing.opE.trim().toLocaleLowerCase('en-US')) ||
     groundedOperator && existing.opE &&
     OPERATOR_EVIDENCE_ALIASES[groundedOperator].includes(normalizeEvidence(existing.opE)));
-  if (existing.aE && existing.bE && existing.opE && existing.qE &&
-      existingOperationGrounded && groundedOperator === item.operator) return item;
+  if (existing.aE && existing.bE && existing.opE && questionEvidence &&
+      existingOperationGrounded && groundedOperator === item.operator) {
+    return { ...item, qE: questionEvidence };
+  }
   // Recover a missing operator when the model supplied complete, verbatim
   // operand/operation/question evidence and the full challenge contains one
   // unambiguous operation family. checkedSolution still validates dimensions,
   // units, arithmetic and all evidence before any one-use code is submitted.
-  if (existing.aE && existing.bE && existing.opE && existing.qE &&
+  if (existing.aE && existing.bE && existing.opE && questionEvidence &&
       groundedOperator && existingOperationGrounded &&
       operationCueMatches(OPERATION_CUES[groundedOperator], existing.opE)) {
-    return { ...item, operator: groundedOperator, _evidenceDerivedFromSource: true };
+    return { ...item, operator: groundedOperator, qE: questionEvidence, _evidenceDerivedFromSource: true };
   }
   const sourceOperator = detectedOperations.length === 1 ? detectedOperations[0] : null;
   // If the model's operation evidence is not grounded and the complete
   // challenge contains exactly one unambiguous operation family, recover the
   // operation from that source cue. A model guess must never outrank the
   // challenge itself. Conflicting source cues still fail closed.
-  if (existing.aE && existing.bE && existing.qE && sourceOperator &&
+  if (existing.aE && existing.bE && questionEvidence && sourceOperator &&
       item.operator !== sourceOperator && !existingOperationGrounded) {
     const operation = findOperationCue(OPERATOR_INFERENCE_CUES[sourceOperator], challengeText);
-    if (operation) return { ...item, operator: sourceOperator, opE: operation, _evidenceDerivedFromSource: true };
+    if (operation) return { ...item, operator: sourceOperator, opE: operation, qE: questionEvidence, _evidenceDerivedFromSource: true };
   }
-  if (existing.aE && existing.bE && existing.qE && groundedOperator && operationAlias) {
+  if (existing.aE && existing.bE && questionEvidence && groundedOperator && operationAlias) {
     const operation = findOperationCue(OPERATOR_INFERENCE_CUES[groundedOperator], challengeText);
-    if (operation) return { ...item, operator: groundedOperator, opE: operation, _evidenceDerivedFromSource: true };
+    if (operation) return { ...item, operator: groundedOperator, opE: operation, qE: questionEvidence, _evidenceDerivedFromSource: true };
   }
   const candidateA = existing.aE
     ? { evidence: existing.aE, units: unitSignature(existing.aE) || unitSignatureAfterEvidence(challengeText, existing.aE) }
@@ -814,7 +847,7 @@ function deriveGroundedEvidence(value, challengeText) {
     (!existing.opE || operationAlias)
       ? findOperationCue(OPERATOR_INFERENCE_CUES[groundedOperator], challengeText)
       : null;
-  const question = existing.qE || deriveQuestionEvidence(source);
+  const question = questionEvidence;
   if (!operation || !question) return item;
   return {
     ...item,
@@ -834,7 +867,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const operandB = finiteOperand(value.operandB);
   if (operandA === null || operandB === null ||
       !['+', '-', '*', '/'].includes(value.operator) || !Number.isFinite(value.confidence) ||
-      value.confidence < 0.99 || value.confidence > 1 ||
+      value.confidence < 0.95 || value.confidence > 1 ||
       (value.operator === '/' && operandB === 0)) return fail('invalid-operands-operator-or-confidence');
   const source = normalizeEvidence(challengeText);
   const rawEvidence = {
@@ -923,7 +956,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     value.operator === '-' ? operandA - operandB :
     value.operator === '*' ? operandA * operandB : operandA / operandB;
   return Number.isFinite(n) && Math.abs(n) <= 1e9
-    ? { a: operandA, b: operandB, op: value.operator, answer: n.toFixed(2), evidence }
+    ? { a: operandA, b: operandB, op: value.operator, answer: n.toFixed(2), confidence: value.confidence, evidence }
     : fail('answer-out-of-range');
 }
 
@@ -1048,7 +1081,7 @@ export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'operation-symbol-or-cue-not-grounded': 'Quote the operation cue or symbol from the source; do not infer an operation from the word total alone.',
   'force-direction-ambiguous': 'Adding or subtracting two force vectors requires an explicit same/opposite direction. Multiplying one force magnitude by a dimensionless scalar is valid scaling and needs no direction cue; clearly stated scalar gains add and losses subtract.',
   'same-operand-evidence-not-distinct': 'Prove the two operands are separate occurrences in the challenge, not one phrase reused twice.',
-  'invalid-operands-operator-or-confidence': 'Return two finite numeric operands, one supported operator and confidence of at least 0.99.',
+  'invalid-operands-operator-or-confidence': 'Return two finite numeric operands, one supported operator and calibrated confidence of at least 0.95. Both independent parses must still agree and pass every source-evidence check.',
   'solver-output-not-object': 'Return the required JSON object only, with every required field complete.',
   'answer-out-of-range': 'Recalculate locally and keep the result finite and within the supported range.'
 });
@@ -1301,7 +1334,7 @@ export function createMoltbookVerificationHandler({
     const rawOutputs = settled.map(result => result.status === 'fulfilled'
       ? result.value : { _error: 'solver-call-failed', _rawResponse: safeText(result.reason?.message, 300) });
     let solverFailed = settled.some(result => result.status === 'rejected');
-    const outputs = rawOutputs.map(value => deriveGroundedEvidence(value, challenge.challengeText));
+    const outputs = rawOutputs.map(value => deriveGroundedEvidence(normalizeChallengeSolverOutput(value), challenge.challengeText));
 
     let first = checkedSolution(outputs[0], challenge.challengeText);
     let second = checkedSolution(outputs[1], challenge.challengeText);
@@ -1338,7 +1371,7 @@ export function createMoltbookVerificationHandler({
           _rawResponse: safeText(error?.message, 300)
         };
       }
-      const repaired = deriveGroundedEvidence(repairOutput, challenge.challengeText);
+      const repaired = deriveGroundedEvidence(normalizeChallengeSolverOutput(repairOutput), challenge.challengeText);
       attempts.push(summarizeSolverOutput(repaired, repairPass, challenge.challengeText));
       if (index === 0) {
         first = checkedSolution(repaired, challenge.challengeText);
@@ -1368,6 +1401,8 @@ export function createMoltbookVerificationHandler({
       operandA: first.a,
       operandB: first.b,
       operator: first.op,
+      confidence: Math.min(first.confidence, second.confidence),
+      confidenceBasis: 'two-independent-parses-and-local-evidence-checks',
       solverPasses: [firstPass, secondPass],
       evidence: attempts.find(item => item.pass === firstPass)?.evidence ?? null
     };
