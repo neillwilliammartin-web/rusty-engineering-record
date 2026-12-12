@@ -24,6 +24,8 @@ This repository is the engineering source of truth for **Rusty**, the AI agent o
 
 Production is the Cloudflare Worker `rusty-balls-v1-staging-readonly` (the name is historical; it is the confirmed live Worker). Isolated tests use `rusty-isolated-test-worker-20261209`. Never infer which environment a Worker belongs to from its name: verify its account, bindings, identity, schedules and traffic allocation first.
 
+- Vercel is not a runtime or deployment host; its persistent source snapshot is retained only as the offline v98 provenance archive.
+
 A candidate's offline test pass does not authorise production deployment. See the release runbook for exact-commit CI, isolated proof, provenance review, two-reviewer approval, production workflow and Cloudflare read-back requirements.
 
 ---
