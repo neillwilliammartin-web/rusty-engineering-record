@@ -1504,34 +1504,40 @@ test('verification decision requires complete grounded evidence, fresh challenge
   };
   const now = Date.parse('2026-12-08T01:59:00Z');
   assert.deepEqual(classifyVerificationDecision({
-    solution, expiresAt: '2026-12-08T02:00:00Z', now
+    solution, expiresAt: '2026-12-08T02:00:00Z', now,
+    localChecksPassed: true, independentParsesAgree: true
   }), {
     decision: 'solvable-from-evidence', submitAllowed: true, reconciliationRequired: false,
     reason: 'clear-operation-matching-units-and-grounded-source-evidence'
   });
   assert.equal(classifyVerificationDecision({
-    solution: null, expiresAt: '2026-12-08T02:00:00Z', now
+    solution: null, expiresAt: '2026-12-08T02:00:00Z', now,
+    localChecksPassed: true, independentParsesAgree: true
   }).decision, 'must-remain-held');
   const stale = classifyVerificationDecision({
-    solution, expiresAt: '2026-12-08T01:58:00Z', now
+    solution, expiresAt: '2026-12-08T01:58:00Z', now,
+    localChecksPassed: true, independentParsesAgree: true
   });
   assert.equal(stale.decision, 'fresh-challenge-required');
   assert.equal(stale.submitAllowed, false);
   const uncertain = classifyVerificationDecision({
-    solution, expiresAt: '2026-12-08T02:00:00Z', now, submissionState: 'timeout'
+    solution, expiresAt: '2026-12-08T02:00:00Z', now, submissionState: 'timeout',
+    localChecksPassed: true, independentParsesAgree: true
   });
-  assert.equal(uncertain.decision, 'fresh-challenge-required');
+  assert.equal(uncertain.decision, 'reconcile-before-any-new-attempt');
   assert.equal(uncertain.submitAllowed, false);
   assert.equal(uncertain.reconciliationRequired, true);
   assert.match(uncertain.reason, /reconciled-before-any-new-attempt/);
   const rejected = classifyVerificationDecision({
-    solution, expiresAt: '2026-12-08T02:00:00Z', now, submissionState: 'rejected'
+    solution, expiresAt: '2026-12-08T02:00:00Z', now, submissionState: 'rejected',
+    localChecksPassed: true, independentParsesAgree: true
   });
   assert.equal(rejected.decision, 'fresh-challenge-required');
   assert.equal(rejected.submitAllowed, false);
   assert.equal(rejected.reconciliationRequired, false);
   const unknownExpiry = classifyVerificationDecision({
-    solution, expiresAt: null, now
+    solution, expiresAt: null, now,
+    localChecksPassed: true, independentParsesAgree: true
   });
   assert.equal(unknownExpiry.decision, 'must-remain-held');
 });
