@@ -71,6 +71,25 @@ test('jobs survive repository recreation and due jobs retain priority order', as
   assert.deepEqual(await reopened.getJob('job-urgent'), urgent);
 });
 
+test('D1 outstanding job listing includes queued, deferred, running and held but excludes terminal jobs', async () => {
+  const { repository } = fixture();
+  for (const [id, state] of [
+    ['outstanding-queued', 'queued'],
+    ['outstanding-deferred', 'deferred'],
+    ['outstanding-running', 'running'],
+    ['outstanding-held', 'held'],
+    ['outstanding-completed', 'completed'],
+    ['outstanding-failed', 'failed']
+  ]) {
+    await repository.saveJob({ ...job(id, 'notification-reply'), state });
+  }
+  const listed = await repository.listOutstandingJobs(20);
+  assert.deepEqual(
+    listed.map(item => item.id).sort(),
+    ['outstanding-deferred', 'outstanding-held', 'outstanding-queued', 'outstanding-running'].sort()
+  );
+});
+
 test('job idempotency prevents a second conflicting job', async () => {
   const { repository } = fixture();
   const original = job('job-one');
