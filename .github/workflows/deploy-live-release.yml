@@ -53,6 +53,24 @@ jobs:
           }
           echo "Explicit confirmation and exact branch-head identity verified: $RELEASE_SHA"
 
+      - name: Block release until the exact live v98 source commit is restored
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ inputs.release_sha }}
+        run: |
+          set -euo pipefail
+          PRODUCTION_BASE_SHA="ee2262315d860d401932d92d9d2ab43258eaf85c"
+          if ! git cat-file -e "$PRODUCTION_BASE_SHA^{commit}" 2>/dev/null; then
+            echo "Production release blocked: the exact v98 source commit $PRODUCTION_BASE_SHA is still absent from repository history."
+            echo "The recovered compiled bundle is not a substitute for the original editable source commit."
+            exit 1
+          fi
+          git merge-base --is-ancestor "$PRODUCTION_BASE_SHA" "$RELEASE_SHA" || {
+            echo "Production release blocked: the requested candidate does not descend from the recovered v98 source commit."
+            exit 1
+          }
+          echo "Exact v98 source provenance is present and is an ancestor of the requested release."
+
       - name: Require successful source CI and isolated deployment for this exact SHA
         shell: bash
         env:
