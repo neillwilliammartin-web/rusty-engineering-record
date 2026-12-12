@@ -32,7 +32,7 @@
 ## CPU telemetry baseline
 
 - Cloudflare Workers Observability exposes per-invocation `$workers.cpuTimeMs` and `$workers.wallTimeMs`; this gives us a real Cloudflare measurement rather than a local Node estimate.
-- The pre-deployment 03:15 UTC v98 scheduled invocation measured **480 ms CPU** and **66,951 ms wall time**, ran two bounded steps, and recorded zero public writes.
+- Across the 47 observed pre-deployment v98 scheduled invocations in the previous 24 hours, CPU time had a **253 ms median** and **731 ms maximum**; wall time had a **28.711 s median** and **117.679 s maximum**. The 03:15 UTC invocation measured **480 ms CPU** and **66,951 ms wall time**, ran two bounded steps, and recorded zero public writes.
 - That 03:15 run completed Profile A, checked 10 notifications, read one page while more pages remained, and closed with holds. It is a v98 baseline, not a v99 result.
 - The applicable account CPU limit has not yet been independently verified, so no CPU-plan compliance claim is made. Capture the same metrics from the first v99 scheduled invocation.
 
