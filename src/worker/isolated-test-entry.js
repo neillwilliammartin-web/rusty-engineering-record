@@ -645,7 +645,7 @@ export default {
             data: {
               verification_required: true,
               verification: {
-                verification_code: 'isolated-replay-' + fixture.id,
+                verification_code: 'moltbook_verify_isolated_' + fixture.id,
                 challenge_text: fixture.challengeText,
                 expires_at: new Date(Date.now() + 4 * 60_000).toISOString()
               }
