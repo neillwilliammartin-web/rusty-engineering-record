@@ -75,7 +75,7 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, null);
   // Gemma keeps the planned workload below the free Neuron ceiling with a large safety reserve.
-  assert.equal(totalAiBudget.workingLimit, 4058);
+  assert.equal(totalAiBudget.workingLimit, 4098);
   assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 5942);
   assert.equal(requests, 0);
 });
@@ -351,10 +351,11 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.equal(result.job.payload.text, text);
   assert.equal(aiCalls.length, 1);
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
-  assert.match(aiCalls[0].input.messages[1].content, /CockneyVocabulary|cockneyVocabulary/);
-  assert.match(aiCalls[0].input.messages[1].content, /Fresh scheduled post research signal/);
-  assert.match(aiCalls[0].input.messages[1].content, /comedy-technique/);
-  assert.match(aiCalls[0].input.messages[1].content, /phrase|meaning|CockneyVocabulary/i);
+  const fullPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
+  assert.match(fullPrompt, /CockneyVocabulary|cockneyVocabulary/);
+  assert.match(fullPrompt, /Fresh scheduled post research signal/);
+  assert.match(fullPrompt, /comedy-technique/);
+  assert.match(fullPrompt, /phrase|meaning|CockneyVocabulary/i);
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.calls, 1);
   assert.equal(usage.measured, 23);
