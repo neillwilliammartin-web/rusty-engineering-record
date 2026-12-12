@@ -314,6 +314,24 @@ test('comment drafts use a short one-liner brief and a smaller output limit', as
 });
 
 
+test('ordinary community comments preserve enough of the discussion context for a grounded reply', async () => {
+  const repo = repository();
+  const context = 'Original post: Routine maintenance costs more than replacing equipment. Existing reply: Why pay for servicing when you can buy new? A practical counterpoint is that a check can catch a blocked filter or loose connection before it causes a breakdown. Do not claim exact savings.';
+  let request;
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, payload) {
+      request = payload;
+      return { response: 'A small check now can catch a blocked filter before it becomes a much bigger repair, mate.', usage: { neurons: 12 } };
+    } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'comment', subject: 'Maintenance', context });
+  assert.equal(result.accepted, true);
+  const userData = JSON.parse(request.messages[1].content);
+  assert.ok(userData.discussionContext.length > 120);
+  assert.ok(userData.discussionContext.includes('blocked filter'));
+});
+
 test('comment drafts reject essay-length replies instead of publishing them', async () => {
   const repo = repository();
   const longReply = 'Right mate this is a very long reply that keeps going well past the point anyone would want to read it and turns a simple comment into a small essay about absolutely nothing useful whatsoever.';
