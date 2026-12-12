@@ -685,7 +685,7 @@ test('D1 batches large heartbeat event, job ID and notification ID lists under t
   for (const item of notifications) await f.repository.saveNotification(item);
   assert.equal((await f.repository.getNotificationsByIds(notifications.map(item => item.id))).length, 150);
 
-  const events = Array.from({ length: 25 }, (_, index) => ({
+  const events = Array.from({ length: 26 }, (_, index) => ({
     id: `large-event-${index}`,
     heartbeatId: 'large-heartbeat',
     at: '2026-12-07T12:00:00.000Z',
@@ -693,7 +693,7 @@ test('D1 batches large heartbeat event, job ID and notification ID lists under t
     description: `event ${index}`
   }));
   const saved = await f.repository.recordHeartbeatEvents(events);
-  assert.equal(saved.length, 25);
+  assert.equal(saved.length, 26);
   assert.ok(saved.every(item => item.saved === true));
-  assert.equal((await f.repository.listHeartbeatEvents('large-heartbeat', 100)).length, 25);
+  assert.equal((await f.repository.listHeartbeatEvents('large-heartbeat', 100)).length, 26);
 });
