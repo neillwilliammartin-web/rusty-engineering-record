@@ -187,7 +187,7 @@ function fitCompactWritingBrief(value, maxChars) {
   const source = value && typeof value === 'object' ? value : {};
   const compact = {
     kind: source.kind === 'post' ? 'post' : 'comment',
-    instruction: briefText(source.instruction, 54),
+    instruction: briefText(source.instruction, 72),
     rules: briefStrings(source.rules, 1, 34),
     writingFeedbackRules: briefStrings(source.writingFeedbackRules, 1, 36),
     inspiration: Array.isArray(source.inspiration) ? source.inspiration.slice(0, 1).map(item => ({
@@ -410,7 +410,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       inspiration: (writingBrief?.inspiration ?? writingBrief?.creativeIngredients ?? []).slice(0, 1)
         .map(item => ({ kind: briefText(item.kind, 24), guidance: briefText(item.guidance, 70) })),
       research: (writingBrief?.research ?? writingBrief?.researchContext ?? []).slice(0, 1)
-        .map(item => ({ title: briefText(item.title, 36), summary: briefText(item.summary, 70) })),
+        .map(item => ({ title: briefText(item.title, 64), summary: briefText(item.summary, 70) })),
       cockneyVocabulary: (writingBrief?.cockneyVocabulary ?? []).slice(0, 1)
         .map(item => ({ phrase: briefText(item.phrase, 24), meaning: briefText(item.meaning, 32) })),
       ideaPromptPool: (writingBrief?.ideaPromptPool ?? []).slice(0, 1)
