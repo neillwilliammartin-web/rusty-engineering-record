@@ -1,6 +1,6 @@
 # Rusty Current Engineering Status
 
-> **Authoritative snapshot — 2026-12-12 03:36 UTC.** Historical notes below are retained for audit; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the canonical operating procedure.
+> **Authoritative snapshot — 2026-12-12 03:39 UTC.** Historical notes below are retained for audit; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the canonical operating procedure.
 
 ## Production — v99 active
 
@@ -23,6 +23,7 @@
 
 ## Automated release process
 
+- Release automation hardening commit `6bc1e267336fab1f5da4be156a858faa870a6d35` scopes production releases to the same source/configuration paths that trigger source CI and serializes promotions so two candidates cannot deploy concurrently. The matching `main` workflow definition is identical. Source CI [48926137826](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48926137826) passed; its controlled release [48926137835](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48926137835) is queued behind an older documentation-only run that had started before the path filters were aligned. This queue does not affect live v99; the queued run is expected to verify the unchanged bundle and skip a redundant deployment.
 - Owner pushes to `rusty-production-release-20261211` automatically trigger exact-SHA source CI and the controlled production release workflow. The source-CI workflow also has an owner-usable manual dispatch path for recovery. The normal path requires no manual workflow dispatch, copying commit hashes or typing confirmation strings.
 - The workflow verifies the owner push is the current branch head, source-CI artifact checksums, the isolated proof or the narrowly scoped identical-bundle proof fallback, no unreviewed D1 migration, production bindings, deployed bundle hash, 100% traffic and unchanged Cron.
 - A manual dispatch remains available for exceptional diagnostics. No second human approval is required.
