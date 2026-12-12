@@ -602,28 +602,6 @@ export default {
             throw error;
           }
         };
-        let directSolverPreflight = { attempted: false, solverAvailable: typeof solver === 'function' };
-        if (typeof solver === 'function') {
-          try {
-            const output = await solver(challengeText, { pass: 0 });
-            let rawParsed = null;
-            try { rawParsed = typeof output?._rawResponse === 'string' ? JSON.parse(output._rawResponse) : null; } catch { rawParsed = null; }
-            directSolverPreflight = {
-              attempted: true,
-              outputKeys: Object.keys(output && typeof output === 'object' ? output : {}).slice(0, 20),
-              responseDiagnosticsPresent: Boolean(output?._responseDiagnostics),
-              rawResponseLength: typeof output?._rawResponse === 'string' ? output._rawResponse.length : null,
-              parseFailed: output?._parseFailed === true,
-              operandA: describeShape(output?.operandA), operandB: describeShape(output?.operandB),
-              confidence: describeShape(output?.confidence),
-              rawResponseKeys: Object.keys(rawParsed && typeof rawParsed === 'object' ? rawParsed : {}).slice(0, 12),
-              rawOperandA: describeShape(rawParsed?.operandA), rawOperandB: describeShape(rawParsed?.operandB),
-              rawConfidence: describeShape(rawParsed?.confidence)
-            };
-          } catch (error) {
-            directSolverPreflight = { attempted: true, threw: classifySolverError(error) };
-          }
-        }
         const handler = createMoltbookVerificationHandler({
           apiKey: 'ISOLATED_TEST_ONLY_NOT_A_REAL_KEY',
           solveChallenge: solveAndRecord,
@@ -662,26 +640,31 @@ export default {
           interpretation?.operandA === 50 &&
           interpretation?.operandB === 25 &&
           interpretation?.operator === '+';
+        const solverModes = (result.verificationAttempts ?? []).map(item => item.solverDiagnostics?.solverMode).filter(Boolean);
+        const deterministicMode = solverModes.length === 2 && solverModes.every(mode => mode === 'deterministic-source-grounded');
+        const aiMode = solverModes.length === 2 && solverModes.every(mode => mode === 'workers-ai');
+        const aiAllowanceValid = deterministicMode ? aiCalls === 0 : aiMode && aiCalls >= 2 && aiCalls <= 4;
+        const solverMode = deterministicMode ? 'deterministic-source-grounded' : aiMode ? 'workers-ai' : 'mixed-or-unknown';
         const noExternalAccess = blockedFetchCalls === blockedBefore;
         const ok = challengePassed && submittedAnswer === '75.00' &&
-          verificationCalls === 1 && aiCalls >= 2 &&
+          verificationCalls === 1 && aiAllowanceValid &&
           result.learningRecordSaved === true &&
           runtime.publicWritesEnabled === false && noExternalAccess;
         return Response.json({
           ok,
-          mode: 'isolated-real-workers-ai-verification',
+          mode: 'isolated-grounded-verification',
           model: DEFAULT_VERIFICATION_MODEL,
           challengePassed,
           verificationStatus: result.status,
           answer: submittedAnswer,
           verificationCalls,
           aiCalls,
+          solverMode,
           attemptCount: result.verificationAttemptCount ?? 0,
           learningRecordSaved: result.learningRecordSaved === true,
           finalIndependentParsesAccepted: (result.verificationAttempts ?? []).slice(-2).length === 2 &&
             (result.verificationAttempts ?? []).slice(-2).every(item => item.acceptedByLocalChecks === true),
           rawSolverDiagnostics,
-          directSolverPreflight,
           solverAvailable: typeof solver === 'function',
           accountedAiRunType: typeof accountedAi.run,
           solverDiagnostics: (result.verificationAttempts ?? []).map(item => ({
