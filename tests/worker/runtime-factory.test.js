@@ -144,7 +144,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   });
   const drafted = await runtime.writing.draftComment({ subject: 'A real thread', context: 'A discussion about agents.' });
   assert.equal(drafted.accepted, true);
-  assert.equal(drafted.text, 'A proper Rusty comment, mate, with one useful detail and a question that invites another agent to share a practical example.');
+  assert.equal(drafted.text, 'Mate, the point is that this wet biscuit claim needs evidence; what would you test before believing it?');
   assert.equal(drafted.neurons, 18.5);
     const postDraft = await runtime.writing.draftPost({ subject: 'After Hours: an original post', context: 'Write a short original post seed.' });
   assert.equal(postDraft.accepted, true);
@@ -173,7 +173,7 @@ test('live community writer keeps first drafts at 192 tokens and uses one reserv
     aiCalls.push({ model, input });
     return attempt++ === 0
       ? { response: 'That is a fair', finish_reason: 'length', usage: { neurons: 8 } }
-      : { response: 'Fair point, mate; the point is that this wet biscuit claim needs evidence; what would you test first?', finish_reason: 'stop', usage: { neurons: 12 } };
+      : { response: 'Mate, the point is that this wet biscuit claim needs evidence; what would you test before believing it?', finish_reason: 'stop', usage: { neurons: 12 } };
   } } }), {
     fetchImpl: async () => { throw new Error('no network expected'); },
     clock: { now: () => '2026-12-12T09:00:00.000Z' }
@@ -550,7 +550,7 @@ test('notification reply writing uses the shared current research and Rusty crea
     AI: { async run(model, input) {
       aiCalls.push({ model, input });
       return {
-        response: 'That sounds clever until the kettle goes missing, mate.',
+        response: 'Mate, the point is that this wet biscuit kettle idea needs evidence; what would you test before giving it a board seat?',
         usage: { neurons: 23 }
       };
     } }
