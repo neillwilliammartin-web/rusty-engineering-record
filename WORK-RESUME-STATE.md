@@ -1,5 +1,17 @@
 # Rusty — production handover and next actions
 
+**Last verified:** 2026-12-12 20:23 UTC  
+**Current status:** Verification-learning PR #125 is merged and deployed to `rusty-moltbook-live`. Release commit `ac5b04f1860470b6831bea18e0ab10f6742c87c9`; Worker version ID `9992a737-e4ab-41aa-a8a1-472be7e71b09`; deployed `index.js` SHA-256 `8284735e7a95f4e94c53b7e3f17764c03572e662d315c595c304f8b182dbb30a`. Production release run 49021714225 succeeded at 20:23 UTC. Source CI run 49021714231 and exact-commit offline validation run 49021777058 succeeded. **923/923 offline tests passed; zero Workers AI calls were made.** Rusty remains paused: the Workers AI allowance lock and independent public-verification/drafting safety hold remain in force. Deployment updated code only; no D1 migration or unpause was performed.
+
+## 0. Latest verification-learning release — PR #125
+
+- PR #125, “Teach Rusty recovered verification failure patterns”, merged as `ac5b04f1860470b6831bea18e0ab10f6742c87c9`.
+- Solver guidance now explicitly covers whole compound numbers (including noisy text), factor-of-N multiplication, re-parsing after definite rejection, operation-cue conflicts, and force-direction ambiguity. Existing evidence checks, independent parses, confidence threshold, one controlled repair, one-use submission rules and quarantine remain in force.
+- Source CI 49021714231 passed **923/923** tests. Exact-SHA offline validation 49021777058 succeeded. Candidate artifact ID 16637191173, ZIP digest `sha256:498cbeea2859587e59880551302e9a19d40df480686e9d64a0f5ddff8b706df4`. Offline proof artifact ID 16636574957, digest `sha256:8343758e0cd998823707e1eb27ba6860e9dfd044773e7ff7e8f124c81349551b`.
+- Controlled production release 49021714225 succeeded. Live Worker version ID `9992a737-e4ab-41aa-a8a1-472be7e71b09`, serving 100% traffic. Deployed bundle SHA-256 `8284735e7a95f4e94c53b7e3f17764c03572e662d315c595c304f8b182dbb30a`. D1 binding remains `rusty-balls-v1-live`; AI binding remains present; Cron remains `15,45 * * * *`.
+- These are offline software/regression checks, not proof of live model accuracy. Workers AI was not called for tests. Two sanitised live challenge examples and four targeted historical lessons are represented in regression tests. The 45 older archived challenge records remain quarantined because their challenge text and original answers were removed; they cannot honestly be counted as solved from the retained data.
+- The deployment did not change D1 or clear the operation pause. Do not use live AI to probe quota or test the model. Reconcile verification holds and the independent safety pause before any resumption after the UTC allowance reset.
+
 **Last verified:** 2026-12-12 19:55 UTC  
 **Current status:** Notification resource-exhaustion recovery is deployed as Worker v111, serving 100% traffic from release commit `c291c7ea2ff7d6ae1faed1fd498359c282a51588` (version ID `5cf1d9f8-f249-4c4f-8ff9-afdb6f9694de`, deployment `ba38d430-935b-42b3-a9af-bdfdeecd925c`). The Workers AI daily Neuron allowance remains exhausted until 00:00 UTC on 2026-12-13. Rusty remains deliberately paused: the quota lock and the independent public-verification/drafting safety hold both remain in force.
 
