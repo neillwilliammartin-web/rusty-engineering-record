@@ -156,7 +156,12 @@ export function resumeOperationMode(state, at) {
     lastStartedSlot: mode === 'normal' ? state.lastStartedSlot : null,
     pausedAt: null,
     pauseReason: null,
-    pausedFromMode: null
+    pausedFromMode: null,
+    // A manually paused normal/observation mode is distinct from the
+    // automatic midnight allowance lock (which uses mode="off"). Clear any
+    // stale allowance-stop metadata so the D1 preflight does not mistake it
+    // for an active daily limit.
+    stopReason: null
   };
 }
 
