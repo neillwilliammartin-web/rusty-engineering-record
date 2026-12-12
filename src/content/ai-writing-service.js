@@ -4,7 +4,7 @@ import { moltbookWritingPlaybook } from './moltbook-performance-guidance.js';
 import { buildWritingLessonInstruction, scoreMoltbookEditorialDraft } from './writing-quality-spec.js';
 
 export const DEFAULT_WRITING_MODEL = '@cf/google/gemma-4-26b-a4b-it';
-export const DEFAULT_VERIFICATION_MODEL = '@cf/zai-org/glm-4.7-flash';
+export const DEFAULT_VERIFICATION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const DEFAULT_WRITING_MAX_OUTPUT_TOKENS = 400;
 export const DEFAULT_WRITING_MAX_INPUT_CHARS = 12_000;
 
@@ -12,7 +12,7 @@ export const DEFAULT_WRITING_MAX_INPUT_CHARS = 12_000;
 // tied to the exact model used so a model change cannot under-reserve usage.
 const MODEL_NEURON_RATES = Object.freeze({
   '@cf/google/gemma-4-26b-a4b-it': Object.freeze({ input: 9_091, output: 27_273 }),
-  '@cf/zai-org/glm-4.7-flash': Object.freeze({ input: 5_500, output: 36_400 }),
+  '@cf/google/gemma-4-26b-a4b-it': Object.freeze({ input: 5_500, output: 36_400 }),
   '@cf/qwen/qwen3.8-27b': Object.freeze({ input: 40_909, output: 290_909 }),
   '@cf/openai/gpt-oss-120b': Object.freeze({ input: 31_818, output: 68_182 })
 });
