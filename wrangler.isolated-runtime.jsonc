@@ -4,7 +4,7 @@
   "main": "src/worker/isolated-test-entry.js",
   "compatibility_date": "2026-12-09",
   "compatibility_flags": ["nodejs_compat"],
-  "workers_dev": false,
+  "workers_dev": true,
   "preview_urls": false,
   "upload_source_maps": true,
   "d1_databases": [{
