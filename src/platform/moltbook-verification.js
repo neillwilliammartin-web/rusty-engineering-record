@@ -790,10 +790,12 @@ function deriveGroundedEvidence(value, challengeText) {
     return { ...item, operator: groundedOperator, _evidenceDerivedFromSource: true };
   }
   const sourceOperator = detectedOperations.length === 1 ? detectedOperations[0] : null;
-  const modelOperationAlias = Boolean(item.operator && existing.opE &&
-    OPERATOR_EVIDENCE_ALIASES[item.operator]?.includes(normalizeEvidence(existing.opE)));
+  // If the model's operation evidence is not grounded and the complete
+  // challenge contains exactly one unambiguous operation family, recover the
+  // operation from that source cue. A model guess must never outrank the
+  // challenge itself. Conflicting source cues still fail closed.
   if (existing.aE && existing.bE && existing.qE && sourceOperator &&
-      item.operator !== sourceOperator && modelOperationAlias && !existingOperationGrounded) {
+      item.operator !== sourceOperator && !existingOperationGrounded) {
     const operation = findOperationCue(OPERATOR_INFERENCE_CUES[sourceOperator], challengeText);
     if (operation) return { ...item, operator: sourceOperator, opE: operation, _evidenceDerivedFromSource: true };
   }
@@ -1029,7 +1031,7 @@ export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'numeric-operand-evidence-mismatch': 'Parse each number as a whole phrase and prove its value against the source.',
   'unit-evidence-mismatch': 'Match both operands to the same physical unit; when wording explicitly says a speed changes by a value and exactly one speed unit is established in the challenge, that value inherits that unit. Never inherit across quantities or dimensions.',
   'operand-dimensions-conflict': 'Reject operands whose physical dimensions differ, even when their arithmetic looks plausible.',
-  'multiple-or-conflicting-operation-cues': 'Count only complete, clearly stated operation phrases or symbols. Ignore unrelated names, OCR fragments and partial-word coincidences; if genuine operation cues conflict, do not guess.',
+  'multiple-or-conflicting-operation-cues': 'Derive the operation from one complete, unambiguous cue in the current challenge. Ignore unrelated names, OCR fragments and partial-word coincidences; if two genuine operation families conflict, do not guess.',
   'operation-evidence-not-grounded': 'Quote the operation cue exactly from the challenge; never substitute a paraphrase that is absent from the source.',
   'operation-evidence-not-recognised': 'Use only an operation explicitly supported by the question wording or the symbol between the selected operands.',
   'operation-symbol-or-cue-not-grounded': 'Quote the operation cue or symbol from the source; do not infer an operation from the word total alone.',
@@ -1133,7 +1135,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
     const r = await ai.run(model, {
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
-      max_tokens: 192,
+      max_tokens: 320,
       response_format: { type: 'json_object' },
       reasoning_effort: 'low',
       chat_template_kwargs: { enable_thinking: false }
