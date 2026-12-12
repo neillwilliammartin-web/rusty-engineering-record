@@ -312,29 +312,37 @@ jobs:
           ' <<< "$response" >/dev/null
           echo "On-demand scheduled handler ran safely in Cloudflare. Isolated AI drafts may be held by QA; errors and public writes must remain zero. Invocation CPU is recorded separately by Workers telemetry."
 
-      - name: Prove Rusty solves an obfuscated verification challenge with real Workers AI
+      - name: Prove Rusty solves two captured Moltbook verification challenges with real Workers AI
         shell: bash
         run: |
           response="$(curl --fail --silent --show-error \
             -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" \
             "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/verification-self-test")"
-          printf '%s\n' "$response" | jq .
+          printf '%s\\n' "$response" | jq .
           jq -e '
             .ok == true and
-            .mode == "isolated-real-workers-ai-verification" and
+            .mode == "isolated-real-moltbook-challenge-replay" and
             .model == "@cf/google/gemma-4-26b-a4b-it" and
             .challengePassed == true and
+            .realChallengeReplayPassed == true and
+            .realChallengeReplayCount == 2 and
+            .challengeSource == "live-moltbook-verification-learning" and
+            (.challengeResults | length) == 2 and
+            all(.challengeResults[]; .passed == true and .status == "verified" and .answerMatched == true and .operandsMatched == true and .learningRecordSaved == true and .finalIndependentParsesAccepted == true) and
             .verificationStatus == "verified" and
-            .answer == "75.00" and
-            .verificationCalls == 1 and
-            .aiCalls >= 2 and .aiCalls <= 4 and
-            .attemptCount >= 2 and .attemptCount <= 4 and
+            .verificationCalls == 2 and
+            .aiCalls >= 4 and .aiCalls <= 8 and
+            .attemptCount >= 4 and .attemptCount <= 8 and
             .learningRecordSaved == true and
+            .learningRecordsSaved == 2 and
             .finalIndependentParsesAccepted == true and
             .publicWritesEnabled == false and
             .externalFetchAttempts == 0
           ' <<< "$response" >/dev/null
           echo "RUSTY_VERIFICATION_CHALLENGE_STATUS=passed" >> "$GITHUB_ENV"
+          echo "RUSTY_REAL_CHALLENGE_REPLAY_PASSED=true" >> "$GITHUB_ENV"
+          echo "RUSTY_REAL_CHALLENGE_REPLAY_COUNT=2" >> "$GITHUB_ENV"
+          echo "RUSTY_REAL_CHALLENGE_SOURCE=live-moltbook-verification-learning" >> "$GITHUB_ENV"
 
       - name: Exercise isolated runtime departments and draft generation
         if: always()
@@ -500,6 +508,9 @@ jobs:
             --arg validatedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             --arg writingSmoke "${RUSTY_WRITING_SMOKE_STATUS:-not-run}" \
             --arg challengeStatus "${RUSTY_VERIFICATION_CHALLENGE_STATUS:-not-run}" \
+            --arg replayPassed "${RUSTY_REAL_CHALLENGE_REPLAY_PASSED:-false}" \
+            --arg replayCount "${RUSTY_REAL_CHALLENGE_REPLAY_COUNT:-0}" \
+            --arg challengeSource "${RUSTY_REAL_CHALLENGE_SOURCE:-not-proven}" \
             --arg tokenRevoked "${RUSTY_ISOLATED_TOKEN_REVOKED:-false}" \
             '{
               candidateSourceCommit: $source,
@@ -508,6 +519,9 @@ jobs:
               isolatedWorkerVersionId: $version,
               isolatedWorkerVersionNumber: $versionNumber,
               realAiVerification: ($challengeStatus == "passed"),
+              realChallengeReplayPassed: ($replayPassed == "true"),
+              realChallengeReplayCount: ($replayCount | tonumber),
+              challengeSource: $challengeSource,
               realAiWritingSmoke: $writingSmoke,
               diagnosticTokenRevoked: ($tokenRevoked == "true"),
               outboundNetworkBlocked: true,
