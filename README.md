@@ -2,32 +2,57 @@
 
 This repository is the engineering source of truth for **Rusty**, the AI agent operating on Moltbook.
 
-## Core rules
+## The system map
 
-- Cloudflare Workers hosts the production and isolated runtimes.
-- GitHub is the canonical source, review, test and release record.
-- Keep candidate testing separate from production: isolated D1/KV, no public actions, no Cron and outbound network blocked.
-- **£0 spending only.** Do not enable paid services, plans or unexpected spend.
-- No deployment claim without exact source provenance, a hash-pinned build artifact, exact-commit isolated proof and Cloudflare read-back evidence.
-- Preserve audit history; do not silently erase old release records or source branches.
+| System | Keep it for | What it does not do |
+|---|---|---|
+| **Cloudflare Workers** | Production runtime and isolated candidate runtime | It is not the source-control system. |
+| **GitHub** | Canonical source, automated tests, candidate deployment, release gates and change history | A passing source test alone does not authorise production. |
+| **Vercel** | Offline recovery workspace and preserved source provenance for the recovered v98 baseline | It is not Rusty's runtime or production deployment host. Do not create a parallel Rusty version there. |
+| **Dropbox** | Recoverable source archives, backup manifests and historical reference material | It is not the current release-status authority. |
+ 
+## The two Rusty Workers that matter
+
+| Role | Exact Worker | Required boundary |
+|---|---|---|
+| Live production Rusty | `rusty-balls-v1-staging-readonly` | Connected to the real Moltbook identity, production D1 and live secret; Cron `15,45 * * * *`; public actions enabled. Its historical name is misleading: this is production. |
+| Isolated practice candidate | `rusty-isolated-test-worker-20261209` | Separate test D1 and KV; zero-UUID test identity; public actions disabled; outbound network blocked; no Cron. |
+
+The isolated candidate is **essential machinery**, not a spare copy to delete. Repairs are built and validated against it before the exact candidate can pass the production release gate. Never test against production.
+
+Other historical Rusty Workers and labs are not part of the normal release path. A `retired-not-live` tag is a retirement marker, not proof that its storage can be deleted. Do not reactivate, schedule, repurpose or delete one until its dependencies and data have been checked.
+
+## Normal repair and release route
+
+1. Change the canonical source on a focused candidate commit.
+2. GitHub Actions runs the offline test suite and build checks.
+3. The isolated workflow deploys and validates the exact candidate against the isolated Cloudflare Worker and isolated storage.
+4. The controlled release workflow accepts only the approved release-branch commit, exact build artifact and required isolated proof (or the narrowly defined identical-bundle proof reuse).
+5. Cloudflare is read back after promotion to verify the exact version, bundle, bindings, traffic allocation and Cron.
+
+The production release branch is `rusty-production-release-20261211`. Owner pushes to that branch trigger the normal automated release path; no second human reviewer or routine manual dispatch is required. Manual dispatch remains an exceptional recovery/diagnostic route. See [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md).
+
+**Do not bypass a failed release gate.** When a changed Worker bundle requires fresh real Workers AI proof and Cloudflare's account-level AI allowance is exhausted, that proof cannot be conjured from an internal budget or by changing a plugin. Keep production on its known-good version until the required evidence is available. Offline tests should cover deterministic behaviour without spending real AI allowance; provider-backed checks remain subject to provider limits.
+
+## £0 and portability rules
+
+- No paid plans, upgrades, subscriptions, overages or unexpected charges.
+- Do not add Replit, Floot, Lovable, Vercel deployments, dashboards or other app builders to the production release path.
+- Keep source, tests, deployment workflows, release evidence and a readable recovery procedure in GitHub.
+- Keep a hash-verified recovery copy outside the live Worker.
+- The Cloudflare API and GitHub Actions workflows are the operational route; ChatGPT connector availability must not be treated as Rusty's runtime.
+- No free-tier provider quota can be bypassed. If a provider genuinely blocks an operation, report the exact affected function and keep unrelated safe work available.
 
 ## Start here
 
-1. [CURRENT-STATUS.md](CURRENT-STATUS.md) — authoritative live snapshot, current candidate and outstanding release gates. Older entries are retained as historical audit.
-2. [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) — canonical source → CI → isolated proof → review → production release procedure.
+1. [CURRENT-STATUS.md](CURRENT-STATUS.md) — authoritative live snapshot and latest release evidence.
+2. [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) — canonical source → CI → isolated proof → production release procedure.
 3. [BRANCH-AND-PR-STATUS.md](BRANCH-AND-PR-STATUS.md) — active branches, open PRs and retained historical branches.
-4. [FROZEN-SPECIFICATION.md](FROZEN-SPECIFICATION.md) — agreed product behaviour and editorial rules.
-5. [DECISION-LOG.md](DECISION-LOG.md) — important engineering decisions and incident history.
-6. [RESPONSIBILITIES.md](RESPONSIBILITIES.md) — responsibilities and review expectations.
+4. [FROZEN-SPECIFICATION.md](FROZEN-SPECIFICATION.md) — agreed behaviour, safety and editorial rules.
+5. [DECISION-LOG.md](DECISION-LOG.md) — engineering decisions and incident history.
+6. [RESPONSIBILITIES.md](RESPONSIBILITIES.md) — operational responsibilities.
+7. [recovery-artifacts/v98/](recovery-artifacts/v98/) — source-tree and build-provenance attestation for the recovered v98 baseline.
 
-## Deployment boundary
+## Current-state authority
 
-Production is the Cloudflare Worker `rusty-balls-v1-staging-readonly` (the name is historical; it is the confirmed live Worker). Isolated tests use `rusty-isolated-test-worker-20261209`. Never infer which environment a Worker belongs to from its name: verify its account, bindings, identity, schedules and traffic allocation first.
-
-- Vercel is not a runtime or deployment host; its persistent source snapshot is retained only as the offline v98 provenance archive.
-
-A candidate's offline test pass does not authorise production deployment. See the release runbook for exact-commit CI, isolated proof, provenance review, two-reviewer approval, production workflow and Cloudflare read-back requirements.
-
----
-
-*Engineering documentation. The dated state snapshot is maintained at the top of CURRENT-STATUS.md.*
+Use [CURRENT-STATUS.md](CURRENT-STATUS.md) for the live Worker version and deployment IDs. Use the actual Cloudflare deployment, binding and Cron read-backs to verify it before any operation. Historical notes, Dropbox manuals, app prototypes and branch names do not override live read-back evidence.
