@@ -806,9 +806,19 @@ export async function runHeartbeat(input, ports) {
       postSlotKey
     });
     if (draft.status === 'held') {
+      if (['saved-ai-post-failed-current-editorial-gate', 'saved-ai-post-failed-current-validation'].includes(draft.reason)) {
+        await persistPostDraftLearning(ports, {
+          job, now, errors: draft.validationErrors, attemptCount: 1,
+          reason: draft.reason, responseDiagnostics: draft.responseDiagnostics,
+          editorialReview: draft.editorialReview
+        });
+      }
       const held = transitionJob(job, 'held', { reason: draft.reason });
       await replaceAndSave(input, ports, job, held);
-      return finish(input, ports, now, 'held', { job: held, reason: held.reason });
+      return finish(input, ports, now, 'held', {
+        job: held, reason: held.reason, editorialReview: draft.editorialReview,
+        validationErrors: draft.validationErrors ?? []
+      });
     }
     if (draft.aiGenerated !== true) {
       if (draftHistory.some(item => item.postSlotKey === postSlotKey)) {
