@@ -1388,7 +1388,7 @@ test('uniquely wrapped values do not bypass the ambiguous live force-direction h
 });
 
 test('bounded nested-value recovery rejects wrappers that exceed traversal limits', async () => {
-  const challengeText = 'A runner travels at twenty three centimetres per second and gains five centimetres per second. What is the new velocity?';
+  const challengeText = 'A runner speeds up. What is the new velocity?';
   const overWide = { parsed_magnitude: '23' };
   for (let index = 0; index < 24; index += 1) overWide['metadata_' + index] = 'not numeric';
   const overDeep = {
@@ -1401,8 +1401,8 @@ test('bounded nested-value recovery rejects wrappers that exceed traversal limit
       operandB: { computed_quantity: '5' },
       operator: '+',
       confidence: { confidence_estimate: '99%' },
-      aE: 'twenty three centimetres per second',
-      bE: 'five centimetres per second',
+      aE: 'runner speed',
+      bE: 'change in speed',
       opE: 'gains',
       qE: 'new velocity'
     };
@@ -1429,6 +1429,7 @@ test('bounded nested-value recovery rejects wrappers that exceed traversal limit
     } });
 
     assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
+    assert.equal(result.verificationAttempts.every(attempt => attempt.operandA === null && attempt.operandB === null), true);
     assert.equal(submissions, 0);
   }
 });
