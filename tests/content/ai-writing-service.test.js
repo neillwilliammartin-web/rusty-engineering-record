@@ -287,7 +287,7 @@ test('notification replies have the same strict short-comment limit', async () =
   });
   assert.deepEqual(requests.map(request => request.max_tokens), [192, 320]);
   assert.match(requests[0].messages[0].content, /Return exactly one complete sentence of 4–25 words/u);
-  assert.match(requests[1].messages[0].content, /Repair: one complete 8–18-word sentence/u);
+  assert.match(requests[1].messages[0].content, /Fix: too-many-words|multiple-sentences/u);
   assert.match(requests[1].messages[0].content, /too-many-words|not-one-sentence/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
@@ -555,7 +555,7 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(inputs[0].max_tokens, 64);
   assert.equal(inputs[1].max_tokens, 320);
   assert.match(inputs[0].messages[0].content, /notification reply as Rusty/);
-  assert.match(inputs[1].messages[0].content, /Repair: one complete 8–18-word sentence/u);
+  assert.match(inputs[1].messages[0].content, /Fix: output-limit/u);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_280);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
