@@ -1071,20 +1071,12 @@ export function buildVerificationLearningGuidance(records = []) {
     const reasonAlias = VERIFICATION_REASON_LESSON_GUIDANCE[reason] ??
       (reason.includes('expired') ? VERIFICATION_REASON_LESSON_GUIDANCE['challenge-expired'] :
         VERIFICATION_REASON_LESSON_GUIDANCE.unknown);
-    const compactMappedGuidance = mapped.map(item => {
-      if (item === 'force-direction-ambiguous') {
-        return 'Adding or subtracting force vectors needs stated same/opposite direction; multiplying one force magnitude by a dimensionless scalar is valid scaling.';
-      }
-      if (item === 'multiple-or-conflicting-operation-cues') {
-        return 'Treat only complete operation phrases as cues; Ignore unrelated names, OCR fragments and partial-word coincidences.';
-      }
-      return VERIFICATION_LESSON_GUIDANCE[item];
-    }).join(' ');
+    const mappedGuidance = mapped.map(item => VERIFICATION_LESSON_GUIDANCE[item]).join(' ');
     const guidance = mapped.length
       ? [
-          'A previous challenge was held because its interpretation was not proven; re-check the current source and local evidence.',
+          reasonAlias,
           'The previous answer failed a local evidence check.',
-          compactMappedGuidance
+          mappedGuidance
         ].filter(Boolean).join(' ')
       : reasonAlias;
     failed.push(guidance);
@@ -1099,7 +1091,7 @@ export function buildVerificationLearningGuidance(records = []) {
   });
   const negative = failed.slice(0, positive.length ? 1 : 2)
     .map((lesson, index) => 'Learning from failed attempt ' + (index + 1) + ': ' + lesson);
-  return [...negative, ...positive].join('\n').slice(0, 420);
+  return [...negative, ...positive].join('\n').slice(0, 700);
 }
 
 function sanitiseLearningAttempt(item) {
@@ -1133,7 +1125,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
       'Missing or conflicting cues mean confidence below 0.99; never guess or mix dimensions.',
       'Adding or subtracting force vectors needs stated same/opposite direction; scaling one force magnitude by a dimensionless number does not. Scalar gains add; losses subtract.',
       'Treat only complete, clearly stated operation phrases or symbols as cues; ignore unrelated names, OCR fragments and partial-word coincidences. Conflicts mean hold.',
-      'Return JSON only with numeric operandA/operandB, confidence and non-empty verbatim aE,bE,opE,qE evidence.',
+      'operandA and operandB are JSON numbers, never quoted strings. Return JSON only with numeric confidence and non-empty verbatim aE,bE,opE,qE evidence.',
       lessons,
       'Puzzle:', JSON.stringify(puzzle)
     ].filter(Boolean).join('\n');
