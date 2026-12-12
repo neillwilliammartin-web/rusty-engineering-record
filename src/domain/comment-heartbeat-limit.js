@@ -1,4 +1,6 @@
-export const MAX_COMMENT_ACTIONS_PER_HEARTBEAT = 3;
+import { COMMENT_POLICY } from './comment-policy.js';
+
+export const MAX_COMMENT_ACTIONS_PER_HEARTBEAT = COMMENT_POLICY.PER_HEARTBEAT;
 
 const COMMUNITY_COMMENT_KINDS = new Set([
   'ordinary-comment',
