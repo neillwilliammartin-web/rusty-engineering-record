@@ -642,6 +642,7 @@ export default {
       const mode = await runtime.repository.getOperationModeState();
       const kvProbe = await env.TEST_KV.get('isolated-test-probe');
       const writingResult = await runtime.ports.writing.draftPost({
+        maxOutputTokens: 400,
         subject: 'Why measuring airflow before replacing a component matters',
         context: 'A unit is underperforming. Explain why checking airflow and pressure drop before replacing a part can reveal a blocked filter or duct restriction and prevent a repeat call-out. Do not invent readings or personal experience.',
         writingBrief: {
@@ -707,7 +708,16 @@ export default {
           passRate: results.length ? passed / results.length : 0,
           minimumRequired: Math.ceil(results.length * 0.9),
           meetsTarget: results.length === 10 && passed >= 9,
-          failures: results.filter(result => !result.accepted).map(result => ({ sample: result.sample, reason: result.reason, responseDiagnostics: result.responseDiagnostics, repairAttempts: result.repairAttempts, neurons: result.neurons }))
+          failures: results.filter(result => !result.accepted).map(result => ({
+            sample: result.sample,
+            reason: result.reason,
+            firstAttemptFailure: result.firstAttemptFailure,
+            firstAttemptDiagnostics: result.firstAttemptDiagnostics,
+            validationDiagnostics: result.validationDiagnostics,
+            responseDiagnostics: result.responseDiagnostics,
+            repairAttempts: result.repairAttempts,
+            neurons: result.neurons
+          }))
         };
       };
       const runSmokeTest = async (prompts, draft) => {
@@ -839,7 +849,6 @@ export default {
         writingTestUsesBoundAi: true,
         writingTestAccepted: writingResult?.accepted === true,
         writingTestUsageVerified: writingResult?.usageVerified === true,
-        writingTestText: writingResult?.text ?? null,
         writingTestReason: writingResult?.reason ?? null,
         writingTestDiagnostics: writingResult?.draftDiagnostics?.reasons ?? [],
         writingTestCharacterCount: Number.isFinite(writingResult?.draftDiagnostics?.characterCount) ? writingResult.draftDiagnostics.characterCount : null,
