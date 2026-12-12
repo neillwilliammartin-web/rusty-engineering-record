@@ -4,6 +4,20 @@ on:
   push:
     branches:
       - rusty-production-release-20261211
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "scripts/**"
+      - "migrations/**"
+      - "staging/**"
+      - "wrangler*.jsonc"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/rusty-source-ci.yml"
+      - ".github/workflows/deploy-isolated.yml"
+      - ".github/workflows/deploy-live-release.yml"
+      - "RELEASE-MARKER.txt"
+      - "recovery-artifacts/v98/**"
   workflow_dispatch:
     inputs:
       release_sha:
@@ -21,7 +35,7 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: rusty-controlled-production-release-${{ github.sha }}
+  group: rusty-controlled-production-release
   cancel-in-progress: false
 
 jobs:
