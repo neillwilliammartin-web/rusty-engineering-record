@@ -21,7 +21,7 @@ function sqliteD1() {
     prepare(sql) {
       let values = [];
       return {
-        bind(...args) { values = args; return this; },
+        bind(...args) { if (args.length > 100) throw new Error('D1_ERROR: too many SQL variables'); values = args; return this; },
         async first() { return database.prepare(sql).get(...values) ?? null; },
         async all() { return { results: database.prepare(sql).all(...values) }; },
         async run() {
@@ -667,4 +667,33 @@ test('notification draft pacing rollback deletes only the reservation owned by t
   assert.equal((await f.repository.getNotificationDraftPacing()).lastDraftAt, newer.lastDraftAt);
   assert.equal(await f.repository.releaseNotificationDraftPacing(newer), true);
   assert.equal(await f.repository.getNotificationDraftPacing(), null);
+});
+
+test('D1 batches large heartbeat event, job ID and notification ID lists under the 100-bind limit', async () => {
+  const f = fixture();
+
+  const jobs = Array.from({ length: 100 }, (_, index) => job(`large-job-${index}`));
+  for (const item of jobs) await f.repository.saveJob(item);
+  assert.equal((await f.repository.listJobsByIds(jobs.map(item => item.id))).length, 100);
+
+  const notifications = Array.from({ length: 150 }, (_, index) => ({
+    id: `large-notification-${index}`,
+    receivedAt: `2026-12-07T12:00:${String(index % 60).padStart(2, '0')}.000Z`,
+    kind: 'comment',
+    content: `notification ${index}`
+  }));
+  for (const item of notifications) await f.repository.saveNotification(item);
+  assert.equal((await f.repository.getNotificationsByIds(notifications.map(item => item.id))).length, 150);
+
+  const events = Array.from({ length: 25 }, (_, index) => ({
+    id: `large-event-${index}`,
+    heartbeatId: 'large-heartbeat',
+    at: '2026-12-07T12:00:00.000Z',
+    type: 'regression-test',
+    description: `event ${index}`
+  }));
+  const saved = await f.repository.recordHeartbeatEvents(events);
+  assert.equal(saved.length, 25);
+  assert.ok(saved.every(item => item.saved === true));
+  assert.equal((await f.repository.listHeartbeatEvents('large-heartbeat', 100)).length, 25);
 });

@@ -186,9 +186,14 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (!Array.isArray(ids) || ids.length > 100) throw new TypeError('job IDs must be an array of at most 100 items');
       const unique = [...new Set(ids.map((id) => text(id, 'jobId')))];
       if (!unique.length) return [];
-      const placeholders = unique.map(() => '?').join(',');
-      return (await all(`SELECT payload_json FROM rusty_runtime_records
-        WHERE record_type='job' AND record_id IN (${placeholders})`, ...unique)).map(parse);
+      const result = [];
+      for (let offset = 0; offset < unique.length; offset += 90) {
+        const chunk = unique.slice(offset, offset + 90);
+        const placeholders = chunk.map(() => '?').join(',');
+        result.push(...await all(`SELECT payload_json FROM rusty_runtime_records
+          WHERE record_type='job' AND record_id IN (${placeholders})`, ...chunk));
+      }
+      return result.map(parse);
     },
     async listOpenJobs(limit=500) {
       const bounded=positive(limit,'limit',2000);
@@ -242,11 +247,15 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       );
       const runningJobs=runningRows.map((row)=>parse(row));
       const runningIds=runningJobs.map((job)=>job.id);
-      const intentRows=runningIds.length ? await all(
-        `SELECT record_id,parent_id,payload_json FROM rusty_runtime_records
-         WHERE record_type='action_intent' AND parent_id IN (${runningIds.map(()=>'?').join(',')})
-         ORDER BY created_at ASC,record_id ASC`,...runningIds
-      ) : [];
+      const intentRows=[];
+      for(let offset=0;offset<runningIds.length;offset+=90) {
+        const chunk=runningIds.slice(offset,offset+90);
+        intentRows.push(...await all(
+          `SELECT record_id,parent_id,payload_json FROM rusty_runtime_records
+           WHERE record_type='action_intent' AND parent_id IN (${chunk.map(()=>'?').join(',')})
+           ORDER BY created_at ASC,record_id ASC`,...chunk
+        ));
+      }
       const actions=[];
       for(const row of intentRows) {
         const record=parse(row);
@@ -450,9 +459,14 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (!Array.isArray(ids) || ids.length > 200) throw new TypeError('notification IDs must be an array of at most 200 items');
       const unique = [...new Set(ids.map((id) => text(id, 'notificationId')))];
       if (!unique.length) return [];
-      const placeholders = unique.map(() => '?').join(',');
-      return (await all(`SELECT payload_json FROM rusty_runtime_records
-        WHERE record_type='notification' AND record_id IN (${placeholders})`, ...unique)).map((row) => clone(parse(row)));
+      const result = [];
+      for (let offset = 0; offset < unique.length; offset += 90) {
+        const chunk = unique.slice(offset, offset + 90);
+        const placeholders = chunk.map(() => '?').join(',');
+        result.push(...await all(`SELECT payload_json FROM rusty_runtime_records
+          WHERE record_type='notification' AND record_id IN (${placeholders})`, ...chunk));
+      }
+      return result.map((row) => clone(parse(row)));
     },
     async getNotificationScanCursor() {
       return clone(await get('notification_scan_cursor', 'singleton'));
@@ -876,18 +890,29 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (!values.length) return [];
       const uniqueIds = new Set(values.map((event) => event.id));
       if (uniqueIds.size !== values.length) throw new Error('duplicate heartbeat event IDs in batch');
+      // D1 permits at most 100 bound parameters per statement. Each event
+      // contributes five binds, so keep inserts to 18 events (90 binds) and
+      // keep the read-back lookup below 100 IDs as well. ON CONFLICT makes a
+      // partially completed multi-statement retry idempotent.
       const tuple = "('heartbeat_event',?,?,?,?,?)";
-      const sql = `INSERT INTO rusty_runtime_records
-        (record_type,record_id,parent_id,created_at,updated_at,payload_json)
-        VALUES ${values.map(() => tuple).join(',')}
-        ON CONFLICT(record_type,record_id) DO NOTHING`;
-      await run(sql, ...values.flatMap((event) => [
-        event.id, event.heartbeatId, event.at, event.at, JSON.stringify(event)
-      ]));
-      const placeholders = values.map(() => '?').join(',');
-      const savedRows = await all(`SELECT record_id,payload_json FROM rusty_runtime_records
-        WHERE record_type='heartbeat_event' AND record_id IN (${placeholders})`,
-        ...values.map((event) => event.id));
+      for (let offset = 0; offset < values.length; offset += 18) {
+        const chunk = values.slice(offset, offset + 18);
+        const sql = `INSERT INTO rusty_runtime_records
+          (record_type,record_id,parent_id,created_at,updated_at,payload_json)
+          VALUES ${chunk.map(() => tuple).join(',')}
+          ON CONFLICT(record_type,record_id) DO NOTHING`;
+        await run(sql, ...chunk.flatMap((event) => [
+          event.id, event.heartbeatId, event.at, event.at, JSON.stringify(event)
+        ]));
+      }
+      const savedRows = [];
+      for (let offset = 0; offset < values.length; offset += 90) {
+        const chunk = values.slice(offset, offset + 90);
+        const placeholders = chunk.map(() => '?').join(',');
+        savedRows.push(...await all(`SELECT record_id,payload_json FROM rusty_runtime_records
+          WHERE record_type='heartbeat_event' AND record_id IN (${placeholders})`,
+          ...chunk.map((event) => event.id)));
+      }
       const savedById = new Map(savedRows.map((row) => [row.record_id, parse(row)]));
       return values.map((event) => {
         const saved = savedById.get(event.id);

@@ -14,7 +14,7 @@ export function createD1() {
     prepare(sql) {
       let values = [];
       return {
-        bind(...args) { values = args; return this; },
+        bind(...args) { if (args.length > 100) throw new Error('D1_ERROR: too many SQL variables'); values = args; return this; },
         async first() { return database.prepare(sql).get(...values) ?? null; },
         async all() { return { results: database.prepare(sql).all(...values) }; },
         async run() {
