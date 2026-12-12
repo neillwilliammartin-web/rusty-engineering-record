@@ -279,7 +279,8 @@ export function createMoltbookNotificationSynchronizer({
   maxPosts = 20,
   maxCommentsPerPost = 100,
   maxDraftsPerSync = 5,
-  maxPendingReplyJobs = maxDraftsPerSync
+  maxPendingReplyJobs = maxDraftsPerSync,
+  maxOutstandingReplyJobs = 15
 } = {}) {
   if (!readClient || typeof readClient.getNotifications !== 'function' ||
       typeof readClient.getPostComments !== 'function') {
@@ -302,6 +303,9 @@ export function createMoltbookNotificationSynchronizer({
   }
   if (!Number.isInteger(maxPendingReplyJobs) || maxPendingReplyJobs < 1 || maxPendingReplyJobs > 100) {
     throw new TypeError('maxPendingReplyJobs must be from 1 to 100');
+  }
+  if (!Number.isInteger(maxOutstandingReplyJobs) || maxOutstandingReplyJobs < 1 || maxOutstandingReplyJobs > 100) {
+    throw new TypeError('maxOutstandingReplyJobs must be from 1 to 100');
   }
 
   return Object.freeze({
@@ -444,6 +448,8 @@ export function createMoltbookNotificationSynchronizer({
         warnings: [],
         pendingNotificationReplyJobs: 0,
         maxPendingNotificationReplyJobs: maxPendingReplyJobs,
+        outstandingNotificationReplyJobs: 0,
+        maxOutstandingNotificationReplyJobs: maxOutstandingReplyJobs,
         notificationReplyDraftBudget: 0,
         notificationReplyQueueChecked: false,
         draftingPausedByBacklog: false,
@@ -459,13 +465,17 @@ export function createMoltbookNotificationSynchronizer({
       try {
         if (typeof repository.listOpenJobs !== 'function') throw new Error('open-job-list-unavailable');
         const openJobs = await repository.listOpenJobs(500);
-        summary.pendingNotificationReplyJobs = (Array.isArray(openJobs) ? openJobs : [])
+        const outstandingNotificationJobs = (Array.isArray(openJobs) ? openJobs : [])
           .filter(job => job?.kind === 'notification-reply' &&
-            (job.state === 'queued' || job.state === 'deferred')).length;
+            ['queued', 'deferred', 'running', 'held'].includes(job.state));
+        summary.pendingNotificationReplyJobs = outstandingNotificationJobs
+          .filter(job => job.state === 'queued' || job.state === 'deferred').length;
+        summary.outstandingNotificationReplyJobs = outstandingNotificationJobs.length;
         summary.notificationReplyQueueChecked = true;
         summary.notificationReplyDraftBudget = pendingNotificationReadFailed ? 0 : Math.min(
           maxDraftsPerSync,
-          Math.max(0, maxPendingReplyJobs - summary.pendingNotificationReplyJobs)
+          Math.max(0, maxPendingReplyJobs - summary.pendingNotificationReplyJobs),
+          Math.max(0, maxOutstandingReplyJobs - summary.outstandingNotificationReplyJobs)
         );
         summary.draftingPausedByBacklog = summary.notificationReplyDraftBudget === 0;
         if (summary.draftingPausedByBacklog) {
