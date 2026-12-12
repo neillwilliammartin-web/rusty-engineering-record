@@ -212,7 +212,9 @@ test('profile check confirms the exact configured Rusty profile and rejects anot
     publicUrl: 'https://www.moltbook.com/post/public-post-1',
     individualReadback: 'not-performed-by-profile-snapshot',
     apiVerificationStatus: 'verified',
-    renderedTitle: null,
+    renderedListed: true,
+    renderedVerificationStatus: 'verified',
+    renderedTitle: 'A public Rusty post',
     renderedCreatedAt: null,
     apiVerificationStatus: 'verified',
     renderedTitle: null,
@@ -358,7 +360,8 @@ test('post readback only confirms exact content, Rusty author and matching time'
   assert.deepEqual(await platform.readPublic(action.id, action, { remoteId: 'post-99' }), {
     available: true, visible: true, verified: true, remoteId: 'post-99', verificationStatus: 'verified',
     profileVerificationStatus: 'verified', apiVerificationStatus: 'verified',
-    evidence: 'public-profile-and-individual-challenge-badge-confirmed'
+    renderedVerificationStatus: 'verified',
+    evidence: 'rendered-public-profile-and-individual-challenge-badge-confirmed'
   });
 });
 
@@ -745,10 +748,10 @@ test('pending individual post is visible to the owner but not platform-verified'
   const action = intent('post', 'post-slot', { text: 'The exact text that Rusty has just published to the public profile.', title: 'A fresh post' });
   const result = await platform.readPublic(action.id, action, { remoteId: 'post-pending' });
   assert.equal(result.available, true);
+  assert.equal(result.evidence, 'public-profile-post-visible-but-verification-pending');
   assert.equal(result.visible, true);
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
-  assert.equal(result.evidence, 'public-profile-post-visible-but-verification-pending');
 });
 
 test('pending individual comment is visible but not verified', async () => {
