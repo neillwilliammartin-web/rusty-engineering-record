@@ -38,7 +38,10 @@ export function resolvePublicAction(intent, transportOutcome, publicReadback) {
   if (!readbacks.has(publicReadback)) throw new TypeError('unknown public readback');
 
   if (publicReadback === 'visible-unverified') {
-    return { state: 'uncertain', retryable: false, reason: 'public-comment-visible-verification-pending' };
+    // Owner-visible public content is complete for the user-facing objective.
+    // Keep platform challenge verification as separate evidence; it must not
+    // block unrelated work or cause a visible item to be submitted again.
+    return { state: 'visible', retryable: false, reason: 'public-readback-confirmed-verification-pending' };
   }
   if (publicReadback === 'visible') {
     return { state: 'visible', retryable: false, reason: 'public-readback-confirmed' };

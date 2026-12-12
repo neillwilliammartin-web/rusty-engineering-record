@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFAULT_CHALLENGE_SOLVER_MODEL, extractMoltbookVerificationChallenge, isMoltbookVerificationRequired } from '../../src/platform/moltbook-verification.js';
+import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFAULT_CHALLENGE_SOLVER_MODEL, extractMoltbookVerificationChallenge, isMoltbookVerificationRequired, classifyVerificationDecision } from '../../src/platform/moltbook-verification.js';
 const c={verification_code:'moltbook_verify_abc123',challenge_text:'A lobster swims at twenty metres per second then slows by five metres per second. What is the new speed?',expires_at:'2026-12-08T02:00:00Z'};
 const s={operandA:20,operator:'-',operandB:5,confidence:1,aE:'twenty metres per second',bE:'five metres per second',opE:'slows by',qE:'new speed',interpretation:'The swimmer slows by five metres per second.'};
 const response=(body,status=200)=>({ok:status>=200&&status<300,status,text:async()=>JSON.stringify(body)});
@@ -59,13 +59,18 @@ test('quarantines disagreement, low confidence, expired or missing solver withou
  const cases=[
   [s,{...s,operandA:21},c.expires_at,'challenge-solution-failed-local-checks'],
   [{...s,confidence:.8},s,c.expires_at,'challenge-solution-failed-local-checks'],
-  [s,s,'2026-12-08T01:59:00Z','challenge-expired-or-expiry-unknown']
+  [s,s,'2026-12-08T01:59:00Z','challenge-expired-or-too-close-to-expiry']
  ];
  for(const [a,b,expires,reason] of cases){let writes=0,i=0;
   const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:58:56Z'),
    solveChallenge:async()=>[a,b][i++],fetchImpl:async()=>{writes++;return response({success:true});}});
   const out=await h({data:{verification:{...c,expires_at:expires}}});
-  assert.equal(out.status,'quarantined');assert.equal(out.reason,reason);assert.equal(writes,0);
+  assert.equal(out.status, reason === 'challenge-expired-or-too-close-to-expiry' ? 'fresh-challenge-required' : 'quarantined');
+  assert.equal(out.reason,reason);assert.equal(writes,0);
+  if (reason === 'challenge-expired-or-too-close-to-expiry') {
+    assert.equal(out.decision, 'fresh-challenge-required');
+    assert.equal(i, 2, 'recover both independent interpretations before requesting a fresh challenge');
+  }
  }
 });
 test('a rejected answer and feedback are saved for the next independent solve', async () => {
@@ -1488,4 +1493,97 @@ test('persists bounded unit-check diagnostics for a quarantined mixed-speed-unit
   assert.equal(failed.unitDiagnostics.check.unitsB, '');
   assert.equal(failed.unitDiagnostics.check.inheritedSpeedUnit, false);
   assert.equal(Object.hasOwn(failed.unitDiagnostics, 'rawChallengeText'), false);
+});
+
+
+test('verification decision requires complete grounded evidence, fresh challenge time and certain submission state', () => {
+  const solution = {
+    a: 20, b: 5, op: '-', answer: '15.00',
+    evidence: { operandA: 'twenty metres per second', operandB: 'five metres per second',
+      operation: 'slows by', question: 'new speed' }
+  };
+  const now = Date.parse('2026-12-08T01:59:00Z');
+  assert.deepEqual(classifyVerificationDecision({
+    solution, expiresAt: '2026-12-08T02:00:00Z', now,
+    localChecksPassed: true, independentParsesAgree: true
+  }), {
+    decision: 'solvable-from-evidence', submitAllowed: true, reconciliationRequired: false,
+    reason: 'clear-operation-matching-units-and-grounded-source-evidence'
+  });
+  assert.equal(classifyVerificationDecision({
+    solution: null, expiresAt: '2026-12-08T02:00:00Z', now,
+    localChecksPassed: true, independentParsesAgree: true
+  }).decision, 'must-remain-held');
+  assert.equal(classifyVerificationDecision({
+    solution, expiresAt: '2026-12-08T02:00:00Z', now,
+    localChecksPassed: false, independentParsesAgree: true
+  }).decision, 'must-remain-held', 'raw evidence alone cannot bypass local dimensional and direction checks');
+  assert.equal(classifyVerificationDecision({
+    solution, expiresAt: '2026-12-08T02:00:00Z', now,
+    localChecksPassed: true, independentParsesAgree: false
+  }).decision, 'must-remain-held', 'one parse cannot authorise a challenge answer');
+  const stale = classifyVerificationDecision({
+    solution, expiresAt: '2026-12-08T01:58:00Z', now,
+    localChecksPassed: true, independentParsesAgree: true
+  });
+  assert.equal(stale.decision, 'fresh-challenge-required');
+  assert.equal(stale.submitAllowed, false);
+  const uncertain = classifyVerificationDecision({
+    solution, expiresAt: '2026-12-08T02:00:00Z', now, submissionState: 'timeout',
+    localChecksPassed: true, independentParsesAgree: true
+  });
+  assert.equal(uncertain.decision, 'reconcile-before-any-new-attempt');
+  assert.equal(uncertain.submitAllowed, false);
+  assert.equal(uncertain.reconciliationRequired, true);
+  assert.match(uncertain.reason, /reconciled-before-any-new-attempt/);
+  const rejected = classifyVerificationDecision({
+    solution, expiresAt: '2026-12-08T02:00:00Z', now, submissionState: 'rejected',
+    localChecksPassed: true, independentParsesAgree: true
+  });
+  assert.equal(rejected.decision, 'fresh-challenge-required');
+  assert.equal(rejected.submitAllowed, false);
+  assert.equal(rejected.reconciliationRequired, false);
+  const unknownExpiry = classifyVerificationDecision({
+    solution, expiresAt: null, now,
+    localChecksPassed: true, independentParsesAgree: true
+  });
+  assert.equal(unknownExpiry.decision, 'must-remain-held');
+});
+
+test('an expired but recoverable challenge requests a fresh challenge without submitting its old code', async () => {
+  let solverCalls = 0;
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T02:01:00Z'),
+    solveChallenge: async () => { solverCalls += 1; return s; },
+    fetchImpl: async () => { submissions += 1; return new Response('{"success":true}', { status: 200 }); }
+  });
+  const result = await handler({ data: { verification: {
+    ...c, expires_at: '2026-12-08T02:00:00Z'
+  } } });
+  assert.equal(result.status, 'fresh-challenge-required');
+  assert.equal(result.decision, 'fresh-challenge-required');
+  assert.equal(result.submitAllowed, false);
+  assert.equal(solverCalls, 2);
+  assert.equal(submissions, 0, 'the expired one-use code must never be submitted');
+});
+
+test('an uncertain verification submission is never repeated and requires reconciliation', async () => {
+  let solverCalls = 0;
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async () => { solverCalls += 1; return s; },
+    fetchImpl: async () => { submissions += 1; throw new Error('connection reset'); }
+  });
+  const result = await handler({ data: { verification: {
+    ...c, expires_at: '2026-12-08T02:00:00Z'
+  } } });
+  assert.equal(result.status, 'uncertain');
+  assert.equal(result.decision, 'fresh-challenge-required');
+  assert.equal(result.reconciliationRequired, true);
+  assert.equal(solverCalls, 2);
+  assert.equal(submissions, 1);
 });

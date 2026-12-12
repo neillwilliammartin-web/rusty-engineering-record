@@ -1,3 +1,49 @@
+## Decision 030 — Owner-visible publication completes independently of challenge verification
+
+**Decision**
+
+- Exact public readback confirming that Rusty's post/comment is visible to the owner completes the publication objective, even if the platform challenge status remains pending.
+- Preserve two separate facts: `publicReadback=visible-unverified` and `platformVerification=pending`. Never relabel pending as verified, but do not hold the already-visible publication or resubmit it.
+- An unavailable, inconclusive, identity-mismatched or non-authoritative readback holds only that specific action. It must never pause the entire Worker or starve unrelated Profile A/Profile B research, inbox work, drafting or scheduled public actions.
+- Profile-list snapshots remain valuable evidence and retain item IDs, text, timestamps, URLs and verification labels. Exact individual readback is the action-level completion evidence.
+- The explicit challenge decision process is: `solvable-from-evidence` (only with strict local validation and two agreeing independent parses), `fresh-challenge-required` (stale/near-expiry challenge or definite rejection), `must-remain-held` (ambiguous or insufficient evidence), and `reconcile-before-any-new-attempt` (any uncertain prior submission).
+
+**Why this supersedes Decision 029**
+
+Decision 029 correctly distinguished visible-but-pending from unavailable and prohibited duplicate submissions, but it incorrectly kept an already-visible publication held until challenge verification changed. The owner has clarified that whether the item is actually visible to them is the publication objective. The platform's challenge label remains useful diagnostic information, not a global or per-item publication gate once exact visibility is confirmed. Decision 030 supersedes only that hold/completion rule; the no-blind-retry and evidence-preservation safeguards remain.
+
+**Implementation status**
+
+Candidate branch `candidate/verification-decisions-owner-visibility-20261212` carries the revised resolver, normal and reused-reservation paths, strict decision classifier, regression tests and updated specifications. It is not deployed. Exact-commit source CI, offline validation, isolated Worker evidence and production release gates remain required. Production remains paused until the separate allowance and operation-mode checks are safely reconciled.
+
+---
+
+## Decision 030 — Exact owner-visible readback completes the action; visibility is not a global stop
+
+**Decision**
+
+- Use four explicit verification decisions: `solvable-from-evidence`, `fresh-challenge-required`, `must-remain-held`, and the hard `reconcile-before-any-new-attempt` condition for uncertain submissions.
+- A challenge is solvable only after the operation, operands, units, source quotes, direction (where applicable), independent parses and confidence checks all agree.
+- An expired/near-expiry challenge requires a fresh challenge. If its prior submission may have been accepted or timed out, reconcile the original public item first. Never reuse a one-use code or blindly repeat a post/comment.
+- A clear but ambiguous operation, direction, unit or source quote remains held; a safe refusal is preferable to a guessed answer.
+- Preserve the public profile's returned post/comment lists as inventory evidence, but do not treat a profile-list row alone as proof of individual visibility.
+- An exact individual public-item readback matching the submitted ID, text, author, parent (where relevant) and timestamp proves owner visibility. If that exact readback says visible while the platform challenge status is pending, complete the user-facing action and retain `visible-unverified` as a separate status.
+- A confirmed visible item is complete for the owner's purpose and is never resubmitted. An unavailable or inconclusive readback holds only that affected action. Neither condition may pause the entire Worker, stop unrelated public actions, or starve inbox work and Profile A/Profile B.
+- Keep both checks: the profile snapshot records returned list entries; exact individual readback establishes owner visibility and records the current challenge-verification status. A profile-list row alone must not be described as individually visible or challenge-verified.
+
+**Live evidence and rationale**
+
+A read-only inspection of production D1 on 2026-12-12 found the singleton operation-mode record paused with `stopReason=allowance-exhausted`. Its separate `pauseReason` said unverified public comments should keep all heartbeat work paused until verification and the 9/10 drafting gate passed. The saved public-profile snapshot showed the profile reachable, 20 recent posts and 10 recent comments; the comment snapshot included publicly listed items whose verification status was pending as well as verified items. That is useful owner-visibility evidence, not a reason to stop unrelated work. Exact visible readback completes the owner-facing action even when the platform verification label is pending; unavailable or inconclusive readback holds only that action.
+
+The owner has explicitly clarified that visibility is what matters for confirming whether posts/comments can be seen by them. This decision supersedes Decision 029's item-level hold for visible-but-pending actions: exact public visibility completes the owner-facing action, while the pending verification label remains separate evidence. Unavailable or inconclusive readback is held only for that item, never as a global stop. The separate daily Workers AI allowance lock remains in force until the reset is confirmed. No production D1 write, unpause, or public submission was made during this inspection.
+
+**Implementation**
+
+Candidate branch `candidate/verification-decisions-owner-visibility-20261212` adds the explicit decision classifier, separate visible/pending readback states, public-profile visible/verified counts, and regressions for non-blocking behaviour. Exact-commit CI and isolated release gates are still required before any production deployment.
+
+
+---
+
 ## Decision 029 — Visible-but-pending public actions are not unavailable and never retryable
 
 **Decision**
