@@ -195,3 +195,163 @@ test('the exact noisy live speed-increase challenge is repaired from verbatim so
   assert.equal(submissions.length, 1);
   assert.equal(submissions[0].answer, '28.00');
 });
+
+test('the captured live noisy centimetres-per-second challenge preserves matching units and verifies 30.00', async () => {
+  const challengeText = 'A] lOoObSsTtEeRr S^wImS[ aT/ tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD, aCcElErAtEs- bY^ sEvEn {cMmEeTtEeRrS}/pEr SeCoNd, wHaT<s> iS- tHe^ nEw- vElAwCiTy?';
+  const parse = {
+    operandA: 23,
+    operandB: 7,
+    operator: '+',
+    confidence: 0.98,
+    aE: 'tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD',
+    bE: 'sEvEn {cMmEeTtEeRrS}/pEr SeCoNd',
+    opE: 'aCcElErAtEs- bY',
+    qE: 'tHe^ nEw- vElAwCiTy?'
+  };
+  const submissions = [];
+  let solverCalls = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-captured-live-unit-regression',
+    clock: () => Date.parse('2026-12-12T14:16:00.000Z'),
+    solveChallenge: async () => { solverCalls += 1; return { ...parse }; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true, content_type: 'post', content_id: 'offline-captured-challenge' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_offline_captured_unit_case',
+    challenge_text: challengeText,
+    expires_at: '2026-12-12T16:30:00.000Z'
+  } } });
+
+  assert.equal(solverCalls, 2);
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(result.verificationAttempts[0].unitDiagnostics.operandA, '*centimetre|/second');
+  assert.equal(result.verificationAttempts[0].unitDiagnostics.operandB, '*centimetre|/second');
+  assert.equal(result.verificationAttempts[1].unitDiagnostics.operandA, '*centimetre|/second');
+  assert.equal(result.verificationAttempts[1].unitDiagnostics.operandB, '*centimetre|/second');
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '30.00');
+});
+
+test('the captured live two-claw force total remains quarantined without direction or a supported operation cue', async () => {
+  const challengeText = 'A] lOb-S tEr] ClAw^ ExErTs/ thIrT y FivE {nEu-T[oNs] aNd- tHe| OthEr^ ClAw/ ExErTs- tWElVe }nEu- ToNs, wHaT] Is^ tHe/ ToTaL- FoR|cE?';
+  const parse = {
+    operandA: 35,
+    operandB: 12,
+    operator: '+',
+    confidence: 0.98,
+    aE: 'thIrT y FivE {nEu-T[oNs]',
+    bE: 'tWElVe }nEu- ToNs',
+    opE: 'exerts',
+    qE: 'wHaT] Is^ tHe/ ToTaL- FoR|cE?'
+  };
+  let solverCalls = 0;
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-captured-live-ambiguous-force',
+    clock: () => Date.parse('2026-12-12T16:17:00.000Z'),
+    solveChallenge: async () => { solverCalls += 1; return { ...parse }; },
+    fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_offline_captured_force_case',
+    challenge_text: challengeText,
+    expires_at: '2026-12-12T17:00:00.000Z'
+  } } });
+
+  // Two independent parses, plus one bounded correction attempt for each failed parse.
+  assert.equal(solverCalls, 4);
+  assert.equal(result.status, 'quarantined');
+  assert.equal(submissions, 0);
+  assert.ok(result.verificationAttempts.some(item =>
+    item.localCheckFailures?.includes('operation-evidence-not-recognised') ||
+    item.localCheckFailures?.includes('force-direction-ambiguous')
+  ), JSON.stringify(result.verificationAttempts));
+});
+
+test('unknown nested solver wrappers remain quarantined while sanitized field-shape diagnostics are retained', async () => {
+  const saved = [];
+  let solverCalls = 0;
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-unknown-wrapper-shape-regression',
+    clock: () => Date.parse('2026-12-12T19:00:00.000Z'),
+    solveChallenge: async () => {
+      solverCalls += 1;
+      return {
+        operandA: { wrapped: { numeric: 23 }, unit: 'cm/s' },
+        operandB: { measurement: { value: 7 }, unit: 'cm/s' },
+        operator: '+',
+        confidence: { scoreBand: 'high' },
+        aE: 'twenty three centimetres per second',
+        bE: 'seven centimetres per second',
+        opE: 'accelerates by',
+        qE: 'new velocity'
+      };
+    },
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async () => {
+      submissions += 1;
+      return response({ success: true });
+    }
+  });
+
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_unknown_nested_wrapper_shape',
+    challenge_text: 'A runner travels at twenty three centimetres per second and accelerates by seven centimetres per second. What is the new velocity?',
+    expires_at: '2026-12-12T20:00:00.000Z'
+  } } });
+
+  assert.equal(solverCalls, 4, 'two independent parses plus at most one bounded repair each');
+  assert.equal(result.status, 'quarantined');
+  assert.equal(submissions, 0);
+  const failed = saved.find(record => record.status === 'failed');
+  assert.ok(failed);
+  const diagnostics = failed.solverAttempts[0].solverDiagnostics;
+  assert.deepEqual(diagnostics.operandAShape.keys, ['wrapped', 'unit']);
+  assert.deepEqual(diagnostics.operandBShape.keys, ['measurement', 'unit']);
+  assert.deepEqual(diagnostics.confidenceShape.keys, ['scoreBand']);
+  assert.equal(diagnostics.operandsFinite, false);
+  assert.equal(diagnostics.confidenceValid, false);
+  assert.equal(JSON.stringify(diagnostics).includes('23'), false);
+  assert.equal(JSON.stringify(diagnostics).includes('0.99'), false);
+});
+
+test('the second captured live centimetres-per-second challenge verifies only with matching unit signatures', async () => {
+  const challengeText = 'A] lO bS tEr S^wImS[ aT tW/eN tY tHrEe Ce^nTiMeTeRs\\ PeR sE cOnD ~aNd{ gAaIiInNnSs} fI vE Ce^nTiMeTeRs| PeR sE cOnD, wHaT< iS> tHe N eW- vElOoCiTy?';
+  const parse = {
+    operandA: 23,
+    operandB: 5,
+    operator: '+',
+    confidence: 0.98,
+    aE: 'tW/eN tY tHrEe Ce^nTiMeTeRs\\ PeR sE cOnD',
+    bE: 'fI vE Ce^nTiMeTeRs| PeR sE cOnD',
+    opE: 'gAaIiInNnSs',
+    qE: 'tHe N eW- vElOoCiTy?'
+  };
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-captured-live-unit-regression-2',
+    clock: () => Date.parse('2026-12-12T15:17:00.000Z'),
+    solveChallenge: async () => ({ ...parse }),
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true, content_type: 'comment', content_id: 'offline-captured-challenge-2' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_offline_captured_unit_case_2',
+    challenge_text: challengeText,
+    expires_at: '2026-12-12T16:30:00.000Z'
+  } } });
+
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(result.verificationAttempts[0].unitDiagnostics.operandA, '*centimetre|/second');
+  assert.equal(result.verificationAttempts[0].unitDiagnostics.operandB, '*centimetre|/second');
+  assert.equal(result.verificationAttempts[1].unitDiagnostics.operandA, '*centimetre|/second');
+  assert.equal(result.verificationAttempts[1].unitDiagnostics.operandB, '*centimetre|/second');
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '28.00');
+});
