@@ -39,7 +39,27 @@ export function extractIndexJsFromMultipart(body, contentType = '') {
   throw new Error('Cloudflare Worker content response did not contain index.js');
 }
 
-export async function verifyWorkerBundle({
+export async function verifyWorkerBundle(options) {
+  const maxAttempts = 3;
+  let lastError;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      return await verifyWorkerBundleOnce(options);
+    } catch (error) {
+      lastError = error;
+      // Cloudflare's version-content endpoint can briefly return stale content
+      // immediately after a deployment. Retry only a hash mismatch; never
+      // retry authentication, permission, or transport failures.
+      if (!/Deployed Worker bundle SHA-256 mismatch/.test(String(error?.message || error)) || attempt === maxAttempts) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
+    }
+  }
+  throw lastError;
+}
+
+async function verifyWorkerBundleOnce({
   accountId,
   apiToken,
   workerName,
