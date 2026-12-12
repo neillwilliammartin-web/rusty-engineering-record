@@ -321,6 +321,22 @@ export function createRustyWorkerRuntime(env, {
       : buildWritingQualityFeedbackRules(sharedWritingLessons);
     const includeSharedBrief = input.compactPrompt === 'initial-discussion' ||
       input.purpose === 'conversation-follow-up';
+    const laneInputLimits = {
+      'scheduled-post': 4_299,
+      'community-comment': 689,
+      'research-cycle-comment': 689,
+      'conversation-follow-up': 3_444,
+      'initial-discussion-comment': 1_600,
+      'research-recommendation': 3_444
+    };
+    const laneOutputLimits = {
+      'scheduled-post': 320,
+      'community-comment': 192,
+      'research-cycle-comment': 192,
+      'conversation-follow-up': 120,
+      'initial-discussion-comment': 192,
+      'research-recommendation': 400
+    };
     const drafted = await aiWriting.draft({
       ...draftInput,
       kind,
@@ -350,8 +366,9 @@ export function createRustyWorkerRuntime(env, {
           ...(input.writingBrief?.rules ?? []).slice(0, 3)
         ]
       },
-      maxOutputTokens: input.maxOutputTokens ?? (kind === 'post' ? 320 : lane === 'community-comment' ? 512 : 400),
-      compactPrompt: input.compactPrompt ?? (kind === 'post' ? 'scheduled-post' : undefined)
+      maxInputChars: input.maxInputChars ?? laneInputLimits[lane] ?? 4_299,
+      maxOutputTokens: input.maxOutputTokens ?? laneOutputLimits[lane] ?? (kind === 'post' ? 320 : 192),
+      compactPrompt: input.compactPrompt ?? (kind === 'post' ? 'scheduled-post' : ['initial-discussion-comment', 'conversation-follow-up'].includes(lane) ? 'initial-discussion' : undefined)
     });
     if (drafted?.accepted !== true) await recordWritingDraftFeedback(input, drafted, kind, lane);
     await recordWritingDraftOutcome(input, drafted, kind, lane);
