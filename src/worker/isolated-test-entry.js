@@ -3,6 +3,25 @@
 import { createRustyWorkerRuntime } from './runtime-factory.js';
 import { createWorker, readOperationModePreflight } from './index.js';
 
+async function resetIsolatedScheduledState(env) {
+  if (!env.DB || typeof env.DB.prepare !== 'function') throw new Error('Isolated D1 binding missing');
+  // The remote isolated D1 is reused between CI runs. Clear every runtime
+  // record except the D1-replay proof marker, plus usage reservations, so a
+  // failed earlier diagnostic cannot contaminate the next scheduled proof.
+  await env.DB.prepare("DELETE FROM rusty_runtime_records WHERE record_type <> ?")
+    .bind('isolated_d1_replay').run();
+  await env.DB.prepare('DELETE FROM rusty_usage_reservations').run();
+
+  if (env.TEST_KV && typeof env.TEST_KV.list === 'function' && typeof env.TEST_KV.delete === 'function') {
+    let cursor;
+    do {
+      const page = await env.TEST_KV.list(cursor ? { cursor } : {});
+      for (const key of page.keys ?? []) await env.TEST_KV.delete(key.name);
+      cursor = page.list_complete ? undefined : page.cursor;
+    } while (cursor);
+  }
+}
+
 let blockedFetchCalls = 0;
 let lastD1ReplayAt = 0;
 let lastScheduledDiagnosticAt = 0;
@@ -308,7 +327,7 @@ export default {
         logger: { info(event) { logEvents.push(event); } }
       });
       try {
-        const now = new Date();
+        const now = new Date(env.RUSTY_TEST_NOW ?? new Date().toISOString());
         const modeRow = await env.DB.prepare(
           'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?'
         ).bind('operation_mode', 'singleton').first();
@@ -331,6 +350,7 @@ export default {
           scheduledSlot.setUTCMinutes(15, 0, 0);
         }
         const scheduledTime = scheduledSlot.getTime();
+        await resetIsolatedScheduledState(env);
         // Exercise the scheduler and persistence paths without spending the
         // real Workers AI daily budget. The separate /self-test route below
         // still uses the bound AI service for genuine post/comment/reply drafts.
@@ -409,6 +429,7 @@ export default {
           mode: 'on-demand-isolated-scheduled-handler',
           eventType: 'fetch-triggered-scheduled-handler',
           scheduledHandlerExecuted: true,
+          testStateReset: true,
           scheduledAiStubbed: true,
           scheduledSlot: scheduledSlot.toISOString(),
           scheduledProof,

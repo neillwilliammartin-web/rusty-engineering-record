@@ -154,6 +154,34 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
     RUSTY_TEST_NOW: '2026-12-10T19:15:00.000Z',
     RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token'
   };
+  const staleAt = '2026-12-10T19:00:00.000Z';
+  await env.DB.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,created_at,updated_at,payload_json) VALUES (?,?,?,?,?)`)
+    .bind('operation_mode', 'singleton', staleAt, staleAt, JSON.stringify({
+      mode: 'paused',
+      pauseReason: 'Heartbeat step failed: invalid job state transition',
+      lastStartedSlot: env.RUSTY_TEST_NOW
+    })).run();
+  await env.DB.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,created_at,updated_at,payload_json) VALUES (?,?,?,?,?)`)
+    .bind('heartbeat_state', 'singleton', staleAt, staleAt, JSON.stringify({
+      activeRun: { runId: 'stale-failed-run' },
+      lastRun: { runId: 'stale-failed-run', status: 'failed' }
+    })).run();
+  await env.DB.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,created_at,updated_at,payload_json) VALUES (?,?,?,?,?)`)
+    .bind('job', 'stale-deferred-post', staleAt, staleAt, JSON.stringify({
+      id: 'stale-deferred-post',
+      state: 'deferred',
+      reason: 'ai-post-writing-quality-repair-retry',
+      nextAttemptAt: env.RUSTY_TEST_NOW
+    })).run();
+  await env.DB.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,job_id,day_utc,status,created_at,updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?)`)
+    .bind('stale-ai-reservation', 'aiNeurons', '[]', 100, 'stale-deferred-post',
+      '2026-12-10', 'settled', staleAt, staleAt).run();
+
   const url = 'https://isolated.test/run-scheduled-now';
   const headers = { 'x-rusty-isolated-test-token': 'test-only-token' };
   const unauthorised = await isolatedWorker.fetch(new Request(url, { method: 'POST' }), env);
@@ -168,6 +196,7 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
   assert.equal(result.mode, 'on-demand-isolated-scheduled-handler');
   assert.equal(result.eventType, 'fetch-triggered-scheduled-handler');
   assert.equal(result.scheduledHandlerExecuted, true);
+  assert.equal(result.testStateReset, true);
   assert.equal(result.publicWritesEnabled, false);
   assert.equal(result.outboundNetwork, 'blocked');
   assert.equal(result.result.operationMode, 'normal');
@@ -187,6 +216,14 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
   assert.equal(result.logs.length, 1);
   assert.equal(result.logs[0].event, 'rusty-worker-step-batch-finished');
   assert.ok(result.logs[0].phaseTimings.some(item => item.phase === 'scheduled-step-0'));
+  const staleJob = await env.DB.prepare(
+    "SELECT record_id FROM rusty_runtime_records WHERE record_type='job' AND record_id='stale-deferred-post'"
+  ).first();
+  const staleReservation = await env.DB.prepare(
+    "SELECT id FROM rusty_usage_reservations WHERE id='stale-ai-reservation'"
+  ).first();
+  assert.equal(staleJob, null);
+  assert.equal(staleReservation, null);
   const rateLimited = await isolatedWorker.fetch(new Request(url, { method: 'POST', headers }), env);
   assert.equal(rateLimited.status, 429);
 });
