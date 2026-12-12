@@ -73,10 +73,12 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   const researchBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', '2026-12-07T23:00:00.000Z');
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
-  assert.equal(researchBudget.dailyLimit, null);
-  // The Gemma verification solver keeps the planned workload below the free Neuron ceiling with a large safety reserve.
-  assert.equal(totalAiBudget.workingLimit, 7926);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 2074);
+  assert.equal(researchBudget.dailyLimit, 528);
+  assert.equal(researchBudget.workingLimit, 528);
+  // All 170 core calls plus two separately reserved private recommendations
+  // fit under the Free daily ceiling while preserving a protected reserve.
+  assert.equal(totalAiBudget.workingLimit, 8454);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 1546);
   assert.equal(requests, 0);
 });
 
@@ -791,4 +793,48 @@ test('isolated no-network mode blocks every runtime outbound reader before fetch
   assert.equal(inbox.available, false, 'notification reads are blocked in isolated no-network mode');
   assert.ok(research.warnings.length > 0, 'research records safe source warnings when outbound reads are blocked');
   assert.equal(injectedFetchCalls, 0, 'the caller-provided fetch implementation must never be invoked');
+});
+
+test('two private research recommendations cannot consume the reserved capacity for the full public workload', async () => {
+  const runtime = createRustyWorkerRuntime(env(), {
+    fetchImpl: async () => { throw new Error('offline budget test must not fetch'); },
+    clock: { now: () => '2026-12-07T23:00:00.000Z' }
+  });
+  const at = '2026-12-07T23:00:00.000Z';
+  const recommendationBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', at);
+  const perRecommendation = recommendationBudget.workingLimit / 2;
+  assert.equal(perRecommendation, 264);
+
+  for (let index = 0; index < 2; index += 1) {
+    const reserved = await runtime.repository.reserveUsage(
+      'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:' + index, at
+    );
+    assert.equal(reserved.ok, true);
+  }
+  const third = await runtime.repository.reserveUsage(
+    'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:third', at
+  );
+  assert.equal(third.ok, false);
+  assert.equal(third.reason, 'exhausted');
+
+  const coreBuckets = [
+    'aiScheduledPosts',
+    'aiCommunityComments',
+    'aiCommunityCommentRepairs',
+    'aiConversationReturns',
+    'aiInitialDiscussionComments',
+    'aiNotificationReplies',
+    'aiVerificationChecks'
+  ];
+  for (const bucket of coreBuckets) {
+    const snapshot = await runtime.repository.getBudgetSnapshot(bucket, at);
+    const reserved = await runtime.repository.reserveUsage(
+      bucket, snapshot.workingLimit, 'budget-test:full-lane:' + bucket, at
+    );
+    assert.equal(reserved.ok, true, bucket + ' should retain its complete allocation');
+  }
+
+  const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
+  assert.equal(total.committed, 8454);
+  assert.equal(total.remaining, 0);
 });
