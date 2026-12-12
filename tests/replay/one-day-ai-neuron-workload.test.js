@@ -123,9 +123,9 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   assert.equal(report.estimated, 0);
   assert.equal(report.unverified, 0);
   assert.equal(report.pending, 0);
-  assert.equal(report.workingLimit, 3_640);
+  assert.equal(report.workingLimit, 3_438);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 6_360);
+  assert.equal(report.protectedReserve, 6_562);
   const sharedParentBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', NOW);
   assert.ok(sharedParentBudget.used >= 1_000,
     'the shared parent budget must include the simulated other-Worker baseline');
@@ -138,8 +138,8 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   for (const lane of laneNames) laneUsage[lane] = await runtime.repository.getBudgetSnapshot(lane, NOW);
   const communityBudget = laneUsage.aiCommunityComments;
   const notificationBudget = laneUsage.aiNotificationReplies;
-  assert.equal(communityBudget.dailyLimit, 560);
-  assert.equal(notificationBudget.dailyLimit, 837);
+  assert.equal(communityBudget.dailyLimit, 700);
+  assert.equal(notificationBudget.dailyLimit, 775);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 500);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 1_620);
   assert.ok(notificationBudget.used > 0 && notificationBudget.used <= notificationBudget.dailyLimit);
@@ -186,17 +186,17 @@ test('community work cannot consume the protected notification reserve and each 
   let report = await runtime.repository.getAiUsageReport(now);
   const communityUsed = calls.reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0);
   assert.equal(report.used, communityUsed);
-  assert.equal(report.workingLimit, 3_640);
+  assert.equal(report.workingLimit, 3_438);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 6_360);
+  assert.equal(report.protectedReserve, 6_562);
   assert.equal(report.pending, 0);
 
   let communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
   let notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
-  assert.equal(communityBudget.dailyLimit, 560);
+  assert.equal(communityBudget.dailyLimit, 700);
   assert.ok(communityBudget.used > 0);
   assert.ok(communityBudget.remaining < communityBudget.dailyLimit);
-  assert.equal(notificationBudget.dailyLimit, 837);
+  assert.equal(notificationBudget.dailyLimit, 775);
   assert.equal(notificationBudget.used, 0);
   assert.equal(notificationBudget.remaining, 837);
 

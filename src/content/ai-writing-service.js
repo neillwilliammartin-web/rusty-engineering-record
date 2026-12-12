@@ -216,7 +216,7 @@ function fitCompactWritingBrief(value, maxChars) {
   if (JSON.stringify(compact).length > maxChars) delete compact.writingFeedbackRules;
   if (JSON.stringify(compact).length > maxChars) compact.research = compact.research.map(item => ({ title: briefText(item.title, 64), summary: briefText(item.summary, 24) }));
   if (JSON.stringify(compact).length > maxChars) compact.instruction = briefText(compact.instruction, 32);
-  if (JSON.stringify(compact).length > maxChars) delete compact.ideaPromptPool;
+  if (JSON.stringify(compact).length > maxChars) compact.ideaPromptPool = compact.ideaPromptPool.map(item => ({ premise: briefText(item.premise, 24) }));
   return compact;
 }
 
@@ -389,7 +389,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       inspiration: (writingBrief?.inspiration ?? writingBrief?.creativeIngredients ?? []).slice(0, 1)
         .map(item => ({ kind: briefText(item.kind, 24), guidance: briefText(item.guidance, 70) })),
       research: (writingBrief?.research ?? writingBrief?.researchContext ?? []).slice(0, 1)
-        .map(item => ({ title: briefText(item.title, 36), summary: briefText(item.summary, 70) })),
+        .map(item => ({ title: briefText(item.title, 64), summary: briefText(item.summary, 32) })),
       cockneyVocabulary: (writingBrief?.cockneyVocabulary ?? []).slice(0, 1)
         .map(item => ({ phrase: briefText(item.phrase, 24), meaning: briefText(item.meaning, 32) })),
       ideaPromptPool: (writingBrief?.ideaPromptPool ?? []).slice(0, 1)
@@ -408,7 +408,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       inspiration: (writingBrief?.inspiration ?? writingBrief?.creativeIngredients ?? []).slice(0, 1)
         .map(item => ({ kind: briefText(item.kind, 24), guidance: briefText(item.guidance, 70) })),
       research: (writingBrief?.research ?? writingBrief?.researchContext ?? []).slice(0, 1)
-        .map(item => ({ title: briefText(item.title, 36), summary: briefText(item.summary, 70) })),
+        .map(item => ({ title: briefText(item.title, 64), summary: briefText(item.summary, 32) })),
       cockneyVocabulary: (writingBrief?.cockneyVocabulary ?? []).slice(0, 1)
         .map(item => ({ phrase: briefText(item.phrase, 24), meaning: briefText(item.meaning, 32) })),
       ideaPromptPool: (writingBrief?.ideaPromptPool ?? []).slice(0, 1)
@@ -447,7 +447,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       compactNotificationPrompt, compactDiscussionPrompt, compactCommunityRepairPrompt, compactScheduledPostPrompt
     });
     if (compactNotificationPrompt || compactDiscussionPrompt) {
-      const briefBudget = Math.max(250, Math.floor((inputLimit - 380) * 0.65));
+      const briefBudget = Math.max(220, Math.floor((inputLimit - 600) * 0.45));
       brief = fitCompactWritingBrief(brief, briefBudget);
     }
    const retryCommentOnce = async (diagnostics, failureReason, repairOutputTokens = Math.min(maxOutputTokens,
@@ -515,7 +515,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // Reserve the system instructions first, then divide the remaining input
     // budget between source text and context. A fixed percentage per field can
     // silently exceed the reservation once the system prompt grows.
-    const availableUserChars = Math.max(0, inputLimit - systemPrompt.length - 64);
+    const availableUserChars = Math.max(0, inputLimit - systemPrompt.length - 160);
     const subjectShare = compactNotificationPrompt || compactCommunityRepairPrompt ? 0.05 : 0.08;
     const contextShare = compactCommunityRepairPrompt ? 0.86 : compactNotificationPrompt ? 0.10 : kind === 'comment' ? 0.40 : 0.18;
     let cleanSubject = safeContext(subject, Math.floor(availableUserChars * subjectShare));

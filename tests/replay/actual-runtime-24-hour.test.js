@@ -97,7 +97,7 @@ test('actual D1 heartbeat runtime completes all five daily post slots over 96 na
     const result = await runtime.runScheduledStep({ runId: `actual-day-wake-${index + 1}` });
     wakeResults.push(result);
     assert.equal(result.ran, true, `natural wake ${index + 1} should run`);
-    assert.equal(result.heartbeatStatus, 'completed', `natural wake ${index + 1} should complete`);
+    assert.equal(result.heartbeatStatus, 'completed', `natural wake ${index + 1} should complete: ${JSON.stringify(result)}`);
   }
 
   const finalRuntime = createRuntime();
@@ -411,7 +411,7 @@ test('actual production scheduled handler replays posts, community comments and 
   assert.ok(writeTimes.every((time, index) => index === 0 || Date.parse(time) - Date.parse(writeTimes[index - 1]) >= 21_000), 'public writes never occur less than 21 seconds apart');
 
 
-  assert.ok(postJobs.every((job) => job?.state === 'completed'), 'all five original posts must complete');
+  assert.ok(postJobs.every((job) => job?.state === 'completed'), `all five original posts must complete: ${JSON.stringify(postJobs)}`);
   assert.ok(ordinaryJobs.every((job) => job?.state === 'completed'), 'all 25 community comments must complete');
 
   assert.ok(notificationJobs.every((job) => job?.state === 'completed'), 'all 25 notification replies must complete');

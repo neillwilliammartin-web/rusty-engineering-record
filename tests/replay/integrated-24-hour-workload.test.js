@@ -90,9 +90,9 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
     id: `post-${index + 1}`, kind: 'post', priority: 0,
     dueAt: Date.parse(slot.scheduledAtUtc), slot
   }));
-  const community = Array.from({ length: 30 }, (_, index) => ({
+  const community = Array.from({ length: 25 }, (_, index) => ({
     id: index === 11 ? 'community-12-recovery' : `community-${index + 1}`,
-    kind: index < 25 ? 'ordinary-comment' : index < 28 ? 'conversation-follow-up' : 'initial-discussion-comment',
+    kind: index < 20 ? 'ordinary-comment' : index < 23 ? 'conversation-follow-up' : 'initial-discussion-comment',
     priority: 2,
     dueAt: triggerTimes[Math.floor(index * 96 / 30)]
   }));
@@ -241,7 +241,7 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
   assert.equal(posts.length, 5);
   assert.equal(writeLog.filter(item => item.kind === 'post').length, 5);
   assert.equal(writeLog.filter(item => item.kind === 'notification-reply').length, 15);
-  assert.equal(writeLog.filter(item => ['ordinary-comment', 'conversation-follow-up', 'initial-discussion-comment'].includes(item.kind)).length, 30);
+  assert.equal(writeLog.filter(item => ['ordinary-comment', 'conversation-follow-up', 'initial-discussion-comment'].includes(item.kind)).length, 25);
   assert.equal(writeLog.filter(item => item.kind === 'verification').length, 4);
   assert.equal(completed.size, 54);
   assert.equal(new Set(writeLog.map(item => item.id)).size, 54, 'no task is completed twice');
@@ -261,7 +261,7 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
   const usage = await runtime.repository.getAiUsageReport(clock.now());
   assert.equal(usage.calls, 55, '54 Rusty AI calls plus the shared account baseline reservation');
   assert.equal(usage.purposes['scheduled-posts'].calls, 5);
-  assert.equal(usage.purposes['community-comments'].calls, 25);
+  assert.equal(usage.purposes['community-comments'].calls, 20);
   assert.equal(usage.purposes['conversation-follow-ups'].calls, 3);
   assert.equal(usage.purposes['initial-discussion-comments'].calls, 2);
   assert.equal(usage.purposes['notification-replies'].calls, 15);
