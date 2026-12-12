@@ -136,10 +136,15 @@ function markContentRejected(diagnostics) {
 
 function classifyProviderError(error) {
   const raw = String(error?.code ?? error?.name ?? 'unknown').toLowerCase();
-  const timeout = /timeout|timed.?out|abort|deadline|504/u.test(raw);
-  const code = timeout ? 'timeout' : safeResponseLabel(raw, 'provider');
+  const message = String(error?.message ?? '').toLowerCase();
+  const dailyQuotaExhausted = /used up (?:your )?daily free allocation|daily free allocation of [0-9,]+ neurons|free allocation.{0,40}neurons/u.test(message);
+  const timeout = /timeout|timed.?out|abort|deadline|504/u.test(raw) ||
+    /timeout|timed.?out|abort|deadline/u.test(message);
+  const code = dailyQuotaExhausted ? 'daily-neuron-quota-exhausted'
+    : timeout ? 'timeout' : safeResponseLabel(raw, 'provider');
   return {
-    reason: timeout ? 'ai-provider-timeout' : 'ai-provider-error',
+    reason: dailyQuotaExhausted ? 'ai-daily-neuron-quota-exhausted'
+      : timeout ? 'ai-provider-timeout' : 'ai-provider-error',
     responseDiagnostics: {
       responseShape: 'none',
       failureClass: 'provider-error',
