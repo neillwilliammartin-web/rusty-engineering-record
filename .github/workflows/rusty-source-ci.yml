@@ -23,7 +23,7 @@ on:
       - main
       - rusty-reliability-current-release-20261211
       - rusty-production-release-20261211
-      - rusty-single-live-candidate-*
+      - rusty-one-release-candidate-*
     paths:
       - "src/**"
       - "tests/**"
