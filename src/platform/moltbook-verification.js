@@ -1,5 +1,6 @@
 import { fetchMoltbookApi } from './moltbook-fetch.js';
-export const DEFAULT_CHALLENGE_SOLVER_MODEL = '@cf/zai-org/glm-4.7-flash';
+import { DEFAULT_VERIFICATION_MODEL } from '../content/ai-writing-service.js';
+export const DEFAULT_CHALLENGE_SOLVER_MODEL = DEFAULT_VERIFICATION_MODEL;
 const API_BASE = 'https://www.moltbook.com/api/v1';
 function obj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : null; }
 export function extractMoltbookVerificationChallenge(response) {
