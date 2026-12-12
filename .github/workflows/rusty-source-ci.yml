@@ -107,45 +107,23 @@ jobs:
           bundle_dir="artifacts/rusty-production-candidate"
           rebuild_dir="artifacts/rusty-production-candidate-rebuild"
           # Wrangler embeds the chosen output directory in sourceRoot.
-          # Normalize only that known path difference before comparing the maps.
-          node - "$bundle_dir/index.js.map" "$rebuild_dir/index.js.map" <<'NODE'
-          const fs = require('node:fs');
-          const [candidatePath, rebuildPath] = process.argv.slice(2);
-          const candidate = JSON.parse(fs.readFileSync(candidatePath, 'utf8'));
-          const rebuild = JSON.parse(fs.readFileSync(rebuildPath, 'utf8'));
-          if (candidate.sourceRoot !== 'artifacts/rusty-production-candidate' ||
-              rebuild.sourceRoot !== 'artifacts/rusty-production-candidate-rebuild') {
-            throw new Error('Unexpected sourceRoot values; refusing to normalize an unrecognised build difference.');
-          }
-          const source = fs.readFileSync(rebuildPath, 'utf8');
-          const normalized = source.replace(
-            /("sourceRoot"\\s*:\\s*)"artifacts\\/rusty-production-candidate-rebuild"/,
-            '$1"artifacts/rusty-production-candidate"'
-          );
-          if (normalized === source) throw new Error('Expected rebuild sourceRoot was not found.');
-          fs.writeFileSync(rebuildPath, normalized);
-          NODE
-          for name in index.js index.js.map; do
-            test -s "$bundle_dir/$name"
-            test -s "$rebuild_dir/$name"
-          done
-
-          # Executable JavaScript must be byte-for-byte identical.
-          cmp "$bundle_dir/index.js" "$rebuild_dir/index.js"
-
-          # Wrangler writes each output directory into sourceRoot. Verify those
-          # expected path-only differences, then normalise sourceRoot to empty.
+          # Verify the two expected paths, then canonicalise only that path field.
           first_source_root="$(jq -r '.sourceRoot' "$bundle_dir/index.js.map")"
           second_source_root="$(jq -r '.sourceRoot' "$rebuild_dir/index.js.map")"
           [[ "$first_source_root" == "$bundle_dir" ]]
           [[ "$second_source_root" == "$rebuild_dir" ]]
-          jq -S '.sourceRoot = ""' "$bundle_dir/index.js.map" > "$RUNNER_TEMP/rusty-map-first.normalized.json"
-          jq -S '.sourceRoot = ""' "$rebuild_dir/index.js.map" > "$RUNNER_TEMP/rusty-map-second.normalized.json"
+
+          for name in index.js index.js.map; do
+            test -s "$bundle_dir/$name"
+            test -s "$rebuild_dir/$name"
+          done
+          cmp "$bundle_dir/index.js" "$rebuild_dir/index.js"
+          jq -S --arg root "$first_source_root" '.sourceRoot = $root' "$bundle_dir/index.js.map" > "$RUNNER_TEMP/rusty-map-first.normalized.json"
+          jq -S --arg root "$first_source_root" '.sourceRoot = $root' "$rebuild_dir/index.js.map" > "$RUNNER_TEMP/rusty-map-second.normalized.json"
           cmp "$RUNNER_TEMP/rusty-map-first.normalized.json" "$RUNNER_TEMP/rusty-map-second.normalized.json"
 
-          # Ship and hash the canonical map so its archive is reproducible too.
+          # Ship the canonical map with the stable candidate output-root.
           cp "$RUNNER_TEMP/rusty-map-first.normalized.json" "$bundle_dir/index.js.map"
-          cp "$RUNNER_TEMP/rusty-map-second.normalized.json" "$rebuild_dir/index.js.map"
 
           : > "$bundle_dir/SHA256SUMS"
           for name in index.js index.js.map; do
