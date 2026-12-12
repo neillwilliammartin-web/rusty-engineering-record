@@ -452,7 +452,7 @@ jobs:
           status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' \
             -X DELETE -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             "$root/secrets/RUSTY_ISOLATED_TEST_TOKEN")"
-          if [[ "$status" != "200" && "$status" != "404" ]]; then
+          if [[ "$status" != "200" && "$status" != "204" && "$status" != "404" ]]; then
             cat "$response_file"
             echo "::error::Could not revoke the one-run isolated diagnostic token (HTTP $status)."
             exit 1
