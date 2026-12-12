@@ -195,3 +195,38 @@ test('the exact noisy live speed-increase challenge is repaired from verbatim so
   assert.equal(submissions.length, 1);
   assert.equal(submissions[0].answer, '28.00');
 });
+
+test('the captured live noisy centimetres-per-second challenge preserves matching units and verifies 30.00', async () => {
+  const challengeText = 'A] lOoObSsTtEeRr S^wImS[ aT/ tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD, aCcElErAtEs- bY^ sEvEn {cMmEeTtEeRrS}/pEr SeCoNd, wHaT<s> iS- tHe^ nEw- vElAwCiTy?';
+  const parse = {
+    operandA: 23,
+    operandB: 7,
+    operator: '+',
+    confidence: 0.98,
+    aE: 'tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD',
+    bE: 'sEvEn {cMmEeTtEeRrS}/pEr SeCoNd',
+    opE: 'aCcElErAtEs- bY',
+    qE: 'tHe^ nEw- vElAwCiTy?'
+  };
+  const submissions = [];
+  let solverCalls = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-captured-live-unit-regression',
+    clock: () => Date.parse('2026-12-12T14:16:00.000Z'),
+    solveChallenge: async () => { solverCalls += 1; return { ...parse }; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true, content_type: 'post', content_id: 'offline-captured-challenge' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_offline_captured_unit_case',
+    challenge_text: challengeText,
+    expires_at: '2026-12-12T16:30:00.000Z'
+  } } });
+
+  assert.equal(solverCalls, 2);
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '30.00');
+});
