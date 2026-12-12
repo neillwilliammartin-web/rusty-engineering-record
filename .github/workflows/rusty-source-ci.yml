@@ -15,6 +15,7 @@ on:
       - "package-lock.json"
       - ".github/workflows/rusty-source-ci.yml"
       - ".github/workflows/deploy-isolated.yml"
+      - ".github/workflows/deploy-isolated-runtime.yml"
       - ".github/workflows/deploy-live-release.yml"
       - "RELEASE-MARKER.txt"
       - "recovery-artifacts/v98/**"
@@ -36,6 +37,7 @@ on:
       - ".github/workflows/rusty-source-ci.yml"
       - ".github/workflows/deploy-live-release.yml"
       - ".github/workflows/deploy-isolated.yml"
+      - ".github/workflows/deploy-isolated-runtime.yml"
       - "RELEASE-MARKER.txt"
       - "recovery-artifacts/v98/**"
 
