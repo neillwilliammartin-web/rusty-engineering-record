@@ -108,8 +108,11 @@ function strictModelScalar(value, allowedKeys) {
   return candidates.length === 1 ? candidates[0] : null;
 }
 
-function strictModelEvidence(value) {
-  if (typeof value === 'string' && value.trim()) return value.trim().slice(0, 140);
+function strictModelEvidence(value, challengeText = '') {
+  if (typeof value === 'string' && value.trim()) {
+    const candidate = value.trim().slice(0, 140);
+    return challengeText && !evidenceOccursInSource(challengeText, candidate) ? null : candidate;
+  }
   const record = obj(value);
   if (!record) return null;
   const preferredKeys = ['text', 'quote', 'verbatim', 'evidence', 'sourceText', 'phrase', 'raw', 'value', 'content']
@@ -118,11 +121,14 @@ function strictModelEvidence(value) {
   const candidates = source
     .filter(candidate => typeof candidate === 'string' && candidate.trim())
     .map(candidate => candidate.trim().slice(0, 140));
-  const unique = [...new Set(candidates)];
+  const grounded = challengeText
+    ? candidates.filter(candidate => evidenceOccursInSource(challengeText, candidate))
+    : candidates;
+  const unique = [...new Set(grounded)];
   return unique.length === 1 ? unique[0] : null;
 }
 
-function normalizeWorkersAiInterpretation(value) {
+function normalizeWorkersAiInterpretation(value, challengeText = '') {
   const record = obj(value);
   if (!record) return value;
   const operandA = strictModelScalar(record.operandA, ['value', 'number', 'numericValue', 'amount', 'operand']);
@@ -133,12 +139,12 @@ function normalizeWorkersAiInterpretation(value) {
     operandA,
     operandB,
     confidence,
-    aE: strictModelEvidence(record.aE ?? record.operandAEvidence) ??
-      strictModelEvidence(record.operandA),
-    bE: strictModelEvidence(record.bE ?? record.operandBEvidence) ??
-      strictModelEvidence(record.operandB),
-    opE: strictModelEvidence(record.opE ?? record.operationEvidence),
-    qE: strictModelEvidence(record.qE ?? record.questionEvidence),
+    aE: strictModelEvidence(record.aE ?? record.operandAEvidence, challengeText) ??
+      strictModelEvidence(record.operandA, challengeText),
+    bE: strictModelEvidence(record.bE ?? record.operandBEvidence, challengeText) ??
+      strictModelEvidence(record.operandB, challengeText),
+    opE: strictModelEvidence(record.opE ?? record.operationEvidence, challengeText),
+    qE: strictModelEvidence(record.qE ?? record.questionEvidence, challengeText),
     _wrapperDiagnostics: {
       operandAKeys: Object.keys(obj(record.operandA) ?? {}).slice(0, 8),
       operandBKeys: Object.keys(obj(record.operandB) ?? {}).slice(0, 8),
@@ -1310,7 +1316,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
       outputText
     ];
     const raw = candidates.map(contentText).find(value => value) ?? '';
-    const parsed = normalizeWorkersAiInterpretation(parseJson(raw));
+    const parsed = normalizeWorkersAiInterpretation(parseJson(raw), puzzle);
     const usage = obj(r?.usage) ?? {};
     const messageContent = r?.choices?.[0]?.message?.content;
     const responseDiagnostics = {
