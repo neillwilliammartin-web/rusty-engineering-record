@@ -275,6 +275,41 @@ test('keeps uncertain actions held with a bounded readback-only retry time', asy
   assert.equal(h.platform.writes.length, 1);
 });
 
+test('stops automatic readback recovery after six checks without resending the public action', async () => {
+  const now = '2026-12-07T12:00:00.000Z';
+  const h = createHarness({ now });
+  const jobs = [job('comment-recovery-limit', 'ordinary-comment', 2, now)];
+  const first = await engine.runHeartbeat({
+    runId: 'run-recovery-limit-first', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(first.job.state, 'held');
+
+  let result = first;
+  for (let attempt = 1; attempt <= 6; attempt += 1) {
+    h.clock.set(result.job.nextAttemptAt);
+    jobs[0] = createJob({
+      ...result.job,
+      state: 'queued',
+      reason: 'retrying-readback-only-recovery',
+      nextAttemptAt: null
+    });
+    result = await engine.runHeartbeat({
+      runId: `run-recovery-limit-${attempt}`,
+      leaseMs: 60_000,
+      jobs,
+      heartbeatState: h.heartbeatState
+    }, h.ports);
+  }
+
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.reason, 'public-readback-recovery-exhausted');
+  assert.equal(result.job.nextAttemptAt, null);
+  assert.equal(result.job.payload.publicReadbackAttemptCount, 6);
+  assert.equal(h.platform.writes.length, 1);
+  assert.equal(h.events.filter(event => event === 'readback').length, 7);
+});
+
 test('does not send if the intent cannot be saved first', async () => {
   const now = '2026-12-07T12:00:00.000Z';
   const h = createHarness({ now, visibleIds: ['comment-1'], saveIntent: false });
