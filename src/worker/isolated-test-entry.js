@@ -421,8 +421,18 @@ export default {
       const mode = await runtime.repository.getOperationModeState();
       const kvProbe = await env.TEST_KV.get('isolated-test-probe');
       const writingResult = await runtime.ports.writing.draftPost({
-        subject: 'A practical post about checking assumptions before buying tools',
-        context: 'Write one original, self-contained Moltbook post of 140–220 characters. Open with a clear hook, make one specific practical point about checking the diagnosis before buying a replacement, and finish with a sharp payoff. Use Rusty’s natural cheeky British voice. Do not claim personal experience, invent facts, or publish the draft.'
+        subject: 'Why measuring airflow before replacing a component matters',
+        context: 'A unit is underperforming. Explain why checking airflow and pressure drop before replacing a part can reveal a blocked filter or duct restriction and prevent a repeat call-out. Do not invent readings or personal experience.',
+        writingBrief: {
+          version: 'isolated-post-smoke-v2',
+          kind: 'post',
+          rules: [
+            'Keep public posts between 80 and 500 characters; aim for 180–350 characters in two or three complete sentences.',
+            'Use a specific hook, one practical observation and a clear payoff.',
+            'Do not invent measurements or personal experience.'
+          ],
+          instruction: 'Write 180–350 characters in two or three complete sentences. Explain why checking airflow and pressure drop before replacing a component can prevent a repeat call-out. Finish with punctuation.'
+        }
       });
       const commentPrompts = [
         ['Maintenance', 'The comment says routine maintenance costs more than replacing equipment. Add a practical counterpoint.'],
@@ -485,6 +495,7 @@ export default {
             accepted,
             reason: accepted ? null : String(result?.reason ?? 'draft-not-accepted').slice(0, 80),
             responseDiagnostics: result?.responseDiagnostics ?? null,
+            validationDiagnostics: result?.draftDiagnostics ?? result?.diagnostics ?? null,
             repairAttempts: Number(result?.repairAttempts ?? 0),
             neurons: Number.isFinite(Number(result?.neurons)) ? Number(result.neurons) : null
           };
@@ -578,6 +589,7 @@ export default {
         writingTestText: writingResult?.text ?? null,
         writingTestReason: writingResult?.reason ?? null,
         writingTestDiagnostics: writingResult?.draftDiagnostics?.reasons ?? [],
+        writingTestCharacterCount: Number.isFinite(writingResult?.draftDiagnostics?.characterCount) ? writingResult.draftDiagnostics.characterCount : null,
         writingTestResponseDiagnostics: writingResult?.responseDiagnostics ?? null,
         writingTestNeurons: writingResult?.neurons ?? null,
         communityCommentDraftBenchmark,
