@@ -27,7 +27,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
       response: isVerification
         ? '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}'
         : isComment
-          ? 'That claim needs a proper test, mate; otherwise we are guessing.'
+          ? 'That claim needs a proper test, mate, but it has the scientific rigour of a wet biscuit.'
           : 'The office has launched a premium productivity app that sends managers daily reminders of the obvious; apparently the staff have been explaining it for years.',
       usage: { neurons: measuredNeurons(input) }
     };
