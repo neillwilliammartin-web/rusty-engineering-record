@@ -57,10 +57,12 @@ Every verification challenge must receive one explicit decision:
 
 **Public visibility and challenge verification are separate facts.**
 
-- Preserve the public profile's returned post/comment lists as profile-list evidence, including IDs, text and URLs, but do not treat the list alone as proof that an individual item is visible.
-- Use exact individual public-item readback (matching the submitted ID, text, author, parent where relevant and timestamp) to confirm owner visibility. If that exact readback says visible while the platform verification status is pending, record `visible-unverified` and complete the owner-facing action.
-- Report owner-visible publication and platform challenge verification separately. Exact public readback confirming the post/comment is visible completes the owner's publication objective even if the platform challenge status remains pending. Preserve `visible-unverified` as a distinct evidence label and never resubmit that visible item.
-- Keep both the public profile snapshot and individual item readback: the profile snapshot records the returned list; exact item readback proves owner visibility and records the item's current verification status.
+- Preserve the public profile's returned post/comment lists as inventory evidence, including IDs, text and URLs, but do not treat an API list row alone as proof that an item is visible to a visitor.
+- For a post, require both (a) its exact card in the visitor-rendered public profile Posts tab, matched by post ID and title, and (b) the individual public post record matching the submitted ID, exact title/text, Rusty's author identity and creation timestamp. The rendered card establishes visitor-facing presence; the individual record supplies exact content, author and timestamp evidence.
+- For a comment, require the profile's public recent-comment listing and exact individual comment readback matching comment ID, text, Rusty's author identity, parent post/thread and timestamp. Keep the comment's platform verification status separate.
+- A profile API row without a matching rendered post card is not proof of post visibility. Missing, mismatched or unavailable evidence holds only that action; it does not pause unrelated work.
+- If the rendered post card / exact comment readback proves owner visibility while the platform challenge remains pending, record `visible-unverified`, complete the owner-facing action and settle its original reservation. Never submit that visible item again.
+- Report owner-visible publication and platform challenge verification separately. A rendered green verification badge plus the platform's verified status is required to claim challenge verification; visibility alone must never be described as platform-verified.
 - A pending or unavailable visibility check must never pause the whole agent or block unrelated posts, comments, inbox work, research, or Profile A/Profile B. A confirmed visible item is complete; an unavailable or inconclusive readback holds only that affected action. Public visibility is an observational safeguard, not a global operation-mode gate.
 
 ## 3. Daily activity requirements
