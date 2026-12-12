@@ -9,16 +9,19 @@ import { createD1 } from '../helpers/d1.js';
 
 const DAY = '2026-12-09';
 const FREE_DAILY_NEURONS = 10_000;
-const SHARED_OTHER_WORKER_RESERVE = 2_500;
+const SHARED_OTHER_WORKER_RESERVE = 1_500;
 const PUBLIC_WRITE_GAP_MS = 21_000;
 
-function measuredNeurons(input) {
+function measuredNeurons(input, model) {
   const characters = (input.messages ?? []).reduce(
     (sum, message) => sum + String(message.content ?? '').length, 0
   );
   const inputTokens = Math.ceil(characters / 4);
   const outputTokens = input.max_tokens ?? 120;
-  return Math.ceil(inputTokens * 0.031818 + outputTokens * 0.068182);
+  const rates = model === '@cf/google/gemma-4-26b-a4b-it'
+    ? { input: 0.009091, output: 0.027273 }
+    : { input: 0.031818, output: 0.068182 };
+  return Math.ceil(inputTokens * rates.input + outputTokens * rates.output);
 }
 
 function makeEnvironment(ai, db) {
@@ -47,7 +50,7 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
   const ai = {
     async run(model, input) {
       aiCalls.push({ model, input, at: clock.now() });
-      return { response: verificationAnswer(input), usage: { neurons: measuredNeurons(input) } };
+      return { response: verificationAnswer(input), usage: { neurons: measuredNeurons(input, model) } };
     }
   };
   const db = createD1();
@@ -62,15 +65,15 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
 
   // Prove the account-day boundary before replaying the new UTC day.
   const previousDay = await runtime.repository.reserveUsage(
-    'aiNeurons', 7_000, 'previous-day-settled-use', clock.now()
+    'aiNeurons', 4_000, 'previous-day-settled-use', clock.now()
   );
   assert.equal(previousDay.ok, true);
-  await runtime.repository.settleUsage(previousDay.reservation.id, 7_000, { usageSource: 'measured' });
+  await runtime.repository.settleUsage(previousDay.reservation.id, 4_000, { usageSource: 'measured' });
   simulatedNow = Date.parse('2026-12-09T00:00:00.000Z');
   const reset = await runtime.repository.getBudgetSnapshot('aiNeurons', clock.now());
   assert.equal(reset.used, 0, 'the AI allowance resets at 00:00 UTC');
 
-  // Other Workers already used 2,500 Neurons in this stress scenario. This is
+  // Other Workers already used 1,500 Neurons in this stress scenario. This is
   // deliberately above the latest observed partial-day account-wide estimate.
   const sharedUse = await runtime.repository.reserveUsage(
     'aiNeurons', SHARED_OTHER_WORKER_RESERVE, 'simulated-other-workers', clock.now()
@@ -261,7 +264,7 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
   assert.equal(usage.purposes['initial-discussion-comments'].calls, 2);
   assert.equal(usage.purposes['notification-replies'].calls, 15);
   assert.equal(usage.purposes['verification-checks'].calls, 4);
-  assert.equal(usage.measured, SHARED_OTHER_WORKER_RESERVE + aiCalls.reduce((sum, call) => sum + measuredNeurons(call.input), 0));
+  assert.equal(usage.measured, SHARED_OTHER_WORKER_RESERVE + aiCalls.reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0));
   assert.ok(usage.measured < usage.workingLimit, `shared stress use ${usage.measured} must stay under the working ceiling ${usage.workingLimit}`);
   assert.ok(usage.remaining > 0);
   assert.ok(usage.dailyLimit <= FREE_DAILY_NEURONS);
@@ -269,9 +272,9 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
   // Atomic shared-ledger race: two separate Worker workloads compete for the
   // final 700 working Neurons; at most one may reserve, and the account never exceeds 10k.
   const raceRuntime = createRustyWorkerRuntime(makeEnvironment(ai, createD1()), { clock, fetchImpl: async () => { throw new Error('no network'); } });
-  const raceBaseline = await raceRuntime.repository.reserveUsage('aiNeurons', 8_610, 'race-baseline', clock.now());
+  const raceBaseline = await raceRuntime.repository.reserveUsage('aiNeurons', 3_358, 'race-baseline', clock.now());
   assert.equal(raceBaseline.ok, true);
-  await raceRuntime.repository.settleUsage(raceBaseline.reservation.id, 8_610, { usageSource: 'measured' });
+  await raceRuntime.repository.settleUsage(raceBaseline.reservation.id, 3_358, { usageSource: 'measured' });
   const race = await Promise.all([
     raceRuntime.repository.reserveUsage('aiNeurons', 700, 'race-worker-a', clock.now()),
     raceRuntime.repository.reserveUsage('aiNeurons', 600, 'race-worker-b', clock.now())

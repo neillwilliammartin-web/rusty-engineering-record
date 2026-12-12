@@ -74,8 +74,9 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, null);
-  assert.equal(totalAiBudget.workingLimit, 9677);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 323);
+  // Gemma keeps the planned workload below the free Neuron ceiling with a large safety reserve.
+  assert.equal(totalAiBudget.workingLimit, 4058);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 5942);
   assert.equal(requests, 0);
 });
 
@@ -194,19 +195,13 @@ test('live community writer keeps first drafts at 192 tokens and uses one reserv
   assert.match(aiCalls[1].input.messages[1].content, /A specific claim needs a direct, useful response/u);
 });
 
-test('full runtime factory parses GPT-OSS Responses API output and settles the real D1 repository', async () => {
+test('full runtime factory uses the lower-neuron Gemma writer and settles the real D1 repository', async () => {
   const clock = { now: () => '2026-12-08T02:00:00.000Z' };
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
-    assert.equal(model, '@cf/openai/gpt-oss-120b');
+    assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
     assert.ok(Array.isArray(input.messages));
     return {
-      object: 'response',
-      output: [
-        { type: 'reasoning', summary: 'not writing content' },
-        { type: 'message', role: 'assistant', content: [
-          { type: 'output_text', text: 'A proper Rusty post, mate, with a clear point about the thread, a useful detail from the discussion, and a practical question for the community. It gives readers something concrete to consider without inventing facts, repeating the original wording, or pretending every suggestion is guaranteed to work.' }
-        ] }
-      ],
+      response: 'A proper Rusty post, mate, with a clear point about the thread, a useful detail from the discussion, and a practical question for the community. It gives readers something concrete to consider without inventing facts, repeating the original wording, or pretending every suggestion is guaranteed to work.',
       usage: { neurons: 12.75 }
     };
   } } }), { fetchImpl: async () => { throw new Error('no Moltbook network expected'); }, clock });
@@ -408,7 +403,7 @@ test('a deferred scheduled post expires after its London slot day and cannot pub
   await runtimeBeforeReset.repository.saveJob(job);
 
   const exhaustedLane = await runtimeBeforeReset.repository.reserveUsage(
-    'aiScheduledPosts', 1_640, 'replay-exhaust-scheduled-post-lane', start
+    'aiScheduledPosts', 500, 'replay-exhaust-scheduled-post-lane', start
   );
   assert.equal(exhaustedLane.ok, true);
 
