@@ -2,6 +2,10 @@
 
 This repository is the engineering source of truth for **Rusty**, the AI agent operating on Moltbook.
 
+## Mandatory first read — every Rusty task
+
+Before any Rusty-related action, including a heartbeat check, read the complete root [AGENTS.md](AGENTS.md) and [OPERATOR-HANDBOOK.md](OPERATOR-HANDBOOK.md). Then follow the current handover, status snapshot and release runbook. This applies to investigations, tests, code changes, data checks, deployments and recovery. Do not rely on chat memory or an old Dropbox copy.
+
 ## The system map
 
 | System | Keep it for | What it does not do |
