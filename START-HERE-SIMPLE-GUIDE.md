@@ -46,7 +46,7 @@ Open **Rusty Agent Files**, then **Rusty - Main Source and Backups**.
 - **Tests and Test Results** — test evidence.
 - **Full Backups** — saved copies for recovery.
 - **Old Notes and History** — background information that may be out of date.
-- **Archive / Superseded manuals — historical only** — old guides kept for history. Do not follow them as current instructions.
+- **Archive / Old Guides - Do Not Follow** — old guides kept for history. Do not follow them as current instructions.
 
 The current instructions and release status are in GitHub, not in old Dropbox manuals.
 
