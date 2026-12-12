@@ -1,5 +1,7 @@
 # Rusty Current Engineering Status
 
+> **Worker rename — 2026-12-12:** Live Rusty is now `rusty-moltbook-live`. The former script name `rusty-balls-v1-staging-readonly` returns HTTP 404. Historical references below are retained where needed to preserve the audit trail; use the new name for all current operations. The live D1, Moltbook secret, agent identity and twice-hourly Cron were preserved during the rename.
+
 > **Historical engineering log, not a substitute for live read-back.** The current plain-English operational status is in [START-HERE-SIMPLE-GUIDE.md](START-HERE-SIMPLE-GUIDE.md). The cleanup snapshot below was verified after the 05:15 UTC cleanup check on 12 December 2026. Recheck Cloudflare before acting. [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) remains the release procedure.
 
 ## Current cleanup snapshot — 2026-12-12 (latest read-back)
