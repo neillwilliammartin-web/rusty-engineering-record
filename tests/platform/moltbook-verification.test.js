@@ -1107,3 +1107,25 @@ test('each failed verification interpretation is durably taught before its repai
   assert.equal(saved.at(-1).status, 'verified');
   assert.equal(saved.at(-1).learningEventId, 'final');
 });
+
+
+test('passes the exact live OCR challenge that Rusty quarantined at 14:16 UTC', async () => {
+  const challenge = String.raw`A] lOoObSsTtEeRr S^wImS[ aT/ tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD, aCcElErAtEs- bY^ sEvEn {cMmEeTtEeRrS}/pEr SeCoNd, wHaT<s> iS- tHe^ nEw- vElAwCiTy?`;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async () => ({
+      operandA: 23, operandB: 7, operator: '+', confidence: 0.99,
+      aE: String.raw`tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD`,
+      bE: String.raw`sEvEn {cMmEeTtEeRrS}/pEr SeCoNd`,
+      opE: 'aCcElErAtEs- bY^', qE: 'tHe^ nEw- vElAwCiTy?'
+    }),
+    fetchImpl: async (_url, init) => {
+      assert.equal(JSON.parse(init.body).answer, '30.00');
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
+  assert.equal(out.status, 'verified', JSON.stringify(out));
+  assert.equal(out.verified, true);
+});
