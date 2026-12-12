@@ -1271,8 +1271,8 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
       'Missing or conflicting cues mean confidence below 0.95; never guess or mix dimensions.',
       'Adding or subtracting force vectors needs stated same/opposite direction; scaling one force magnitude by a dimensionless number does not. Scalar gains add; losses subtract.',
       'Treat only complete, clearly stated operation phrases or symbols as cues; ignore unrelated names, OCR fragments and partial-word coincidences. Conflicts mean hold.',
-      'Return flat JSON only: {\"operandA\":23,\"operandB\":4,\"operator\":\"*\",\"confidence\":0.99,\"aE\":\"23 metres\",\"bE\":\"4\",\"opE\":\"times\",\"qE\":\"total force\"}.',
-      'Use primitive numbers and strings only; no nested objects, arrays, reasoning, or extra fields.',
+      'Flat JSON only: {\"operandA\":23,\"operandB\":4,\"operator\":\"*\",\"confidence\":0.99,\"aE\":\"23m\",\"bE\":\"4m\",\"opE\":\"times\",\"qE\":\"total\"}.',
+      'Primitive values only; no nested objects, arrays or extras.',
       correction,
       lessons,
       'Puzzle:', JSON.stringify(puzzle)
