@@ -35,7 +35,7 @@ This is the newest verified handover and supersedes the older 22:56 checkpoint b
 
 ## Profiles and isolated restart
 
-- The latest stored profile event history shows Profile A and Profile B alternating at successive research wakes; the most recent full heartbeat includes both profiles. This proves the recorded sequence, not survival across restart.
+- Profile choice is deterministic from the authoritative UTC scheduled slot: minute `:15` selects Profile A and minute `:45` selects Profile B. The deployed `heartbeat-scheduler.js` and `heartbeat-engine.js` implement this, and the existing `heartbeat-scheduler.test.js` verifies A then B on separate scheduled wakes and preserves the completed-profile list across continuations. The repeated B at 20:45 on 11 December and 09:45 on 12 December is expected: 26 half-hour slots separate them, so the next `:45` slot is B again; this is not a failed adjacent-slot alternation. The active logical heartbeat stores `completedResearchProfiles` and `researchProfileRuns` in operation mode. This proves deterministic slot mapping and code-level continuation persistence, **not** an actual isolated restart.
 - Isolated restart proof remains outstanding. The isolated Worker has no Cron or current public route; its existing on-demand scheduled endpoint resets isolated runtime state before running. Its current D1 test dataset does not contain the full production notification-cursor set. No controlled restart was attempted and no state was overwritten.
 - Exact-source tests, isolated restart proof and controlled release/resume checks remain unrun because the release safety gates have not all passed.
 
