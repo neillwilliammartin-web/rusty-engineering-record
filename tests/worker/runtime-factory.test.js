@@ -75,8 +75,8 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, null);
   // The Gemma verification solver keeps the planned workload below the free Neuron ceiling with a large safety reserve.
-  assert.equal(totalAiBudget.workingLimit, 3500);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 6500);
+  assert.equal(totalAiBudget.workingLimit, 7926);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 2074);
   assert.equal(requests, 0);
 });
 
