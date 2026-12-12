@@ -584,7 +584,7 @@ function unitSignature(value) {
       previousUnit = false;
       continue;
     }
-    const normalizedNumberToken = compactToken;
+    const normalizedNumberToken = normalizeEvidence(token);
     if (/^\d/u.test(token) || NUMBER_WORD_VALUES.has(normalizedNumberToken) ||
         Object.hasOwn(TENS_NUMBER_WORDS, normalizedNumberToken)) {
       previousNumber = true;
@@ -592,7 +592,7 @@ function unitSignature(value) {
       continue;
     }
     // Decimal number words ("three point five") remain one numeric operand.
-    if (normalizedNumberToken === 'point' && previousNumber) continue;
+    if (compactToken === 'point' && previousNumber) continue;
     let canonical = canonicalUnitWord(token);
     // "in" is an ordinary preposition as well as the inch abbreviation.
     // Accept it as a unit only when it directly follows a numeric value.
