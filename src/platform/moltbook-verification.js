@@ -1404,7 +1404,7 @@ export function buildVerificationLearningGuidance(records = []) {
   // than repeating records from the same solver attempt.
   const negative = failed.slice(0, positive.length ? 3 : 4)
     .map(lesson => 'Failure lesson: ' + lesson);
-  return [...negative, ...positive].join('\\n').slice(0, 700);
+  return [...negative, ...positive].join('\n').slice(0, 700);
 }
 function sanitiseLearningAttempt(item) {
   const units = obj(item.unitDiagnostics);
