@@ -197,6 +197,13 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`,bounded);
       return result.map(parse);
     },
+    async listOutstandingJobs(limit=500) {
+      const bounded=positive(limit,'limit',2000);
+      const result=await all(`SELECT payload_json FROM rusty_runtime_records
+        WHERE record_type='job' AND state IN ('queued','deferred','running','held')
+        ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`,bounded);
+      return result.map(parse);
+    },
     async listHeldJobs(limit = 200) {
       const bounded = positive(limit, 'limit', 2000);
       const result = await all(`SELECT payload_json FROM rusty_runtime_records
