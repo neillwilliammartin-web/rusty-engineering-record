@@ -68,6 +68,10 @@ export async function readOperationModePreflight({ env, now = Date.now() } = {})
       if (!Number.isFinite(offUntil) || offUntil <= nowMs) return null;
     }
     const resourceLock = activeDailyAllowanceLock(state, nowMs);
+    const nonResourcePauseReason = state.pauseReason ??
+      (state.stopReason === 'allowance-exhausted'
+        ? 'operation-mode-paused'
+        : state.stopReason ?? (state.mode === 'paused' ? 'operation-mode-paused' : 'operation-mode-off'));
     return {
       skip: true,
       result: {
@@ -78,7 +82,7 @@ export async function readOperationModePreflight({ env, now = Date.now() } = {})
         publicWrites: 0,
         reason: resourceLock
           ? 'Cloudflare Workers AI daily Neuron allowance exhausted'
-          : state.pauseReason ?? state.stopReason ?? (state.mode === 'paused' ? 'operation-mode-paused' : 'operation-mode-off'),
+          : nonResourcePauseReason,
         offUntil: resourceLock?.resetAt ?? state.offUntil ?? null,
         ...(resourceLock ? {
           resourceLock,
