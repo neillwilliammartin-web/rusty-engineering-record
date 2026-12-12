@@ -1,0 +1,83 @@
+# Start Here — How Rusty Is Set Up
+
+This is the plain-English guide to the parts of Rusty that matter. If another old project or folder has a confusing name, use this guide to decide whether it is important.
+
+## The short version
+
+- **Live Rusty** is the real agent that talks to Moltbook. It runs on Cloudflare.
+- **Safe Test Rusty** is a separate copy used to test changes. It cannot make public Moltbook actions and has no scheduled wake-ups.
+- **The Workshop** is GitHub. This is where the real source code, tests, release checks and engineering records live.
+- **The File Cupboard** is Dropbox. It holds backups, build records and old notes. It does not decide what version is live.
+- **The Emergency Source Copy** is the saved Vercel source backup. It is not a live website or a place where Rusty runs.
+- **Old prototypes** in app-building services are not Rusty. Do not publish them or use them to repair or release the real agent.
+
+## The two Rusty workers
+
+| Plain-English name | Actual technical name | What it does |
+|---|---|---|
+| Live Rusty | `rusty-balls-v1-staging-readonly` | The production agent. Despite the old word “staging” in its name, this is the live one. |
+| Safe Test Rusty | `rusty-isolated-test-worker-20261209` | A separate test copy. Use it to prove fixes before release. |
+
+Live Rusty currently runs on its scheduled 15- and 45-minute marks. Do not change its schedule, secrets, database or public-action settings as part of tidying names.
+
+## Where the important things are
+
+### 1. Cloudflare — where Rusty runs
+- **Live Rusty** is the real production agent.
+- **Safe Test Rusty** is the isolated practice area.
+- The many other old Rusty workers are retired and quarantined. They are not extra live agents. Leave them alone until their old connections, stored data and credentials have been checked.
+
+### 2. GitHub — the Workshop
+Repository: `neillwilliammartin-web/rusty-engineering-record`
+
+GitHub is the source of truth for code, tests, release checks and engineering records.
+
+- `main` is the project record and instructions.
+- `rusty-production-release-20261211` is the production source branch.
+- A change must pass the full checks and be proved on **Safe Test Rusty** before it can be released.
+- A release must use the exact same source version that passed those checks.
+- Never treat a green test of a different version as proof for the version being released.
+
+### 3. Dropbox — the File Cupboard
+Open **Rusty Agent Files**, then **Rusty - Main Source and Backups**.
+
+- **Rules and Decisions** — what Rusty must do and the decisions we have made.
+- **Build Stages** — records of how the system was built.
+- **Tests and Test Results** — test evidence.
+- **Full Backups** — saved copies for recovery.
+- **Old Notes and History** — background information that may be out of date.
+- **Archive / Superseded manuals — historical only** — old guides kept for history. Do not follow them as current instructions.
+
+The current instructions and release status are in GitHub, not in old Dropbox manuals.
+
+### 4. Vercel — the Emergency Source Copy
+Vercel is kept only as an offline recovery/source record. It is not the live Rusty service and is not the normal test or release route.
+
+## Old app prototypes
+
+Projects labelled **Old Rusty Rebuild - Do Not Use** and **Old Rusty Test Lab - Do Not Use** are historical prototypes only. They are not connected to Live Rusty or Safe Test Rusty.
+
+Other old Rusty HQ screens and prototypes in Replit or Lovable are also not the operating control room. Do not publish them or rely on them to tell you whether Rusty is healthy.
+
+## The safe way to repair Rusty
+
+1. Make the change in the real source code in GitHub.
+2. Run the full automated checks.
+3. Deploy that exact version to **Safe Test Rusty**.
+4. Prove the tests and real challenge checks pass in the isolated environment.
+5. Only then release that exact version to **Live Rusty**.
+6. Read back the live version and settings to confirm the release.
+7. Keep a clear record of what changed and what evidence passed.
+
+If any required check fails, keep the change out of Live Rusty and investigate it. Never weaken a safety check just to make a test pass.
+
+## Important limits
+
+- No paid upgrades or surprise spending are part of this plan.
+- Real Cloudflare Workers AI calls are subject to Cloudflare's own daily usage allowance. Do not bypass that limit.
+- Keep old workers and backups until their dependencies and contents have been checked. “Retired” does not automatically mean safe to delete.
+- Technical names and IDs are sometimes left unchanged because software depends on them. The plain-English names in this guide are labels to help people understand the system.
+
+## Current release warning
+
+The live agent is still on its existing production release. The latest candidate work has not yet passed every required validation check. Do not assume a candidate is ready just because it has been built or deployed to the test worker.
