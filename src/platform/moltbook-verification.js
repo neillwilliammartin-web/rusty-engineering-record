@@ -1746,9 +1746,9 @@ export function createMoltbookVerificationHandler({
     if (!Number.isFinite(expiry)) {
       return finish({ status: 'quarantined', verified: false, decision: 'must-remain-held', reason: 'challenge-expiry-unknown' });
     }
-    if (expiry <= clock() + 5000) {
-      return finish({ status: 'quarantined', verified: false, decision: 'fresh-challenge-required', reason: 'challenge-expired-or-too-close-to-expiry' });
-    }
+    // Keep stale challenge text available for evidence classification. Both
+    // independent parses may recover the interpretation, but classify it as
+    // fresh-challenge-required after local checks and never submit its old code.
     if (typeof solveChallenge !== 'function') {
       return finish({ status: 'quarantined', verified: false, decision: 'must-remain-held', reason: 'challenge-solver-unavailable' });
     }
