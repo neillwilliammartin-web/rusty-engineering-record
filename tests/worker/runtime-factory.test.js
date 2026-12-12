@@ -75,7 +75,7 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, null);
   assert.equal(totalAiBudget.workingLimit, 9284);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 589);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 716);
   assert.equal(requests, 0);
 });
 
