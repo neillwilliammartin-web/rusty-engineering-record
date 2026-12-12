@@ -76,7 +76,7 @@ test('isolated verification endpoint solves an obfuscated challenge with its acc
   assert.equal(response.status, 200);
   assert.equal(result.ok, true, JSON.stringify(result));
   assert.equal(result.mode, 'isolated-real-workers-ai-verification');
-  assert.equal(result.model, '@cf/zai-org/glm-4.7-flash');
+  assert.equal(result.model, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(result.challengePassed, true);
   assert.equal(result.verificationStatus, 'verified');
   assert.equal(result.answer, '75.00');
