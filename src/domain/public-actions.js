@@ -1,5 +1,5 @@
 const transports = new Set(['accepted', 'rejected', 'timeout', 'not-sent', 'disabled']);
-const readbacks = new Set(['visible', 'not-visible', 'unavailable']);
+const readbacks = new Set(['visible', 'visible-unverified', 'not-visible', 'unavailable']);
 
 function required(value, name) {
   if (typeof value !== 'string' || !value.trim()) throw new TypeError(`${name} must be non-empty`);
@@ -37,6 +37,9 @@ export function resolvePublicAction(intent, transportOutcome, publicReadback) {
   if (!transports.has(transportOutcome)) throw new TypeError('unknown transport outcome');
   if (!readbacks.has(publicReadback)) throw new TypeError('unknown public readback');
 
+  if (publicReadback === 'visible-unverified') {
+    return { state: 'uncertain', retryable: false, reason: 'public-comment-visible-verification-pending' };
+  }
   if (publicReadback === 'visible') {
     return { state: 'visible', retryable: false, reason: 'public-readback-confirmed' };
   }

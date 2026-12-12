@@ -77,6 +77,46 @@ test('heartbeat executes a self-checked discussion job with intent-before-send, 
   assert.equal(h.heartbeatState.lastPublicWriteAt, now);
 });
 
+test('visible but unverified comments are held as verification-pending, not mislabelled unavailable or resent', async () => {
+  const h = createHarness({ now });
+  const { ports, calls, repository } = communityPorts(h, {
+    submit: async () => ({
+      accepted: true,
+      verificationRequired: true,
+      verificationStatus: 'quarantined',
+      verified: false,
+      result: { data: { comment: { id: 'comment-pending-1' } } }
+    }),
+    readback: async () => ({
+      available: true,
+      authoritative: true,
+      visible: true,
+      verified: false,
+      remoteId: 'comment-pending-1',
+      commentId: 'comment-pending-1',
+      verificationStatus: 'pending',
+      evidence: 'matching-public-comment-visible-but-verification-not-confirmed'
+    })
+  });
+  const job = makeJob('thread-participation', 'community-pending-verification');
+  const result = await runHeartbeat({
+    runId: 'visible-pending-verification',
+    leaseMs: 60_000,
+    jobs: [job],
+    heartbeatState: h.heartbeatState
+  }, ports);
+
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.reason, 'public-comment-visible-verification-pending');
+  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.resolution.retryable, false);
+  assert.equal(calls.submits.length, 1, 'the original comment is never submitted again');
+  const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
+  assert.equal(snapshot.buckets.ordinary_comment.uncertain, 1, 'uncertain visible work keeps its reservation charged');
+  assert.equal(snapshot.buckets.ordinary_comment.remaining, 24);
+});
+
 test('a comment response that says already following records the author as followed', async () => {
   const h = createHarness({ now });
   const { ports, conversationRecords } = communityPorts(h, {
