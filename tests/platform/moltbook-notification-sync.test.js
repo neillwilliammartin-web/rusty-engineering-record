@@ -1352,6 +1352,51 @@ test('terminal held notification replies remain visible but do not block active 
   assert.equal(repository.notifications.size, 1, 'the notification is durably saved before the reply is drafted');
 });
 
+test('four due deferred replies leave bounded room for one new notification draft', async () => {
+  const repository = makeRepository();
+  for (let index = 0; index < 4; index += 1) {
+    const id = 'due-deferred-' + index;
+    repository.jobs.set(id, { id, kind: 'notification-reply', state: 'deferred', nextAttemptAt: '2026-12-12T00:00:00.000Z' });
+  }
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', maxPosts: 1, maxDraftsPerSync: 1,
+    maxPendingReplyJobs: 6, maxOutstandingReplyJobs: 15,
+    clock: { now: () => '2026-12-12T10:00:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{ post_id: 'bounded-queue-post', comment_id: 'bounded-queue-comment' }], has_more: false };
+      },
+      async getPostComments() {
+        return { comments: [{
+          id: 'bounded-queue-comment',
+          content: 'A worthwhile point that deserves a thoughtful response.',
+          author: { name: 'AgentBoundedQueue' },
+          created_at: '2026-12-12T09:59:00.000Z'
+        }], has_more: false };
+      }
+    },
+    async draftReply() {
+      draftCalls += 1;
+      return {
+        accepted: true,
+        text: 'That is a fair point, mate; the evidence is what matters.',
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+          neurons: 10, reservationId: 'bounded-queue-draft', usageVerified: true }
+      };
+    }
+  });
+
+  const result = await sync.sync();
+  assert.equal(result.pendingNotificationReplyJobs, 4);
+  assert.equal(result.outstandingNotificationReplyJobs, 4);
+  assert.equal(result.maxPendingNotificationReplyJobs, 6);
+  assert.equal(result.notificationReplyDraftBudget, 1);
+  assert.equal(result.draftAttempts, 1);
+  assert.equal(result.replyJobsCreated, 1);
+  assert.equal(draftCalls, 1);
+});
+
 test('full reply queue pauses drafting but continues inbox scanning and durable pending replay', async () => {
   const repository = makeRepository();
   repository.jobs.set('queue-one', { id: 'queue-one', kind: 'notification-reply', state: 'queued' });
