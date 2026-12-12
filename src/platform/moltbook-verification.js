@@ -1466,11 +1466,12 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Select two operands of the same physical quantity and dimension.',
       'Quote full number phrases and any explicit units exactly; keep compounds whole (twenty-five=25); noisy OCR must be unambiguous.',
       'Factor of N means multiply, not add; “total” alone is not an operation. After rejection, re-parse; never repeat the answer.',
-      'A speed change explicitly phrased as accelerates/slows by X may inherit one unambiguous speed unit.',
+      'A speed change explicitly phrased as accelerates/slows by X may inherit one unambiguous speed unit, never across dimensions.',
       'Missing or conflicting cues: confidence below 0.95; never guess or mix dimensions.',
       'Adding or subtracting force vectors needs stated same/opposite direction; scaling one force magnitude by a dimensionless number does not.',
       'Treat only complete, clearly stated operation phrases or symbols as cues; ignore unrelated names, OCR fragments and partial-word coincidences. Conflicts mean hold.',
-      'Flat JSON only: operandA, operandB, operator, confidence, aE, bE, opE, qE.'
+      'Flat JSON only: operandA, operandB, operator, confidence, aE, bE, opE, qE.',
+      'Primitive values only.'
       correction,
       lessons,
       'Puzzle:', JSON.stringify(puzzle)
