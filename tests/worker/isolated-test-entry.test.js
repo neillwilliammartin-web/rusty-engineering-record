@@ -286,6 +286,27 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
   assert.equal(rateLimited.status, 429);
 });
 
+test('isolated self-test falls back to local fake and ignores any account AI binding', async () => {
+  let realAiCalls = 0;
+  const env = {
+    AI: { async run() { realAiCalls += 1; throw new Error('account Workers AI must never be called'); } },
+    DB: createD1(),
+    TEST_KV: { async get() { return null; } },
+    RUSTY_ISOLATED_NO_NETWORK: 'true',
+    RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token'
+  };
+  const response = await isolatedWorker.fetch(new Request('https://isolated.test/self-test?benchmark=skip', {
+    headers: { 'x-rusty-isolated-test-token': 'test-only-token' }
+  }), env);
+  const result = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(result.realAiBindingUsed, false);
+  assert.equal(result.testAiProvider, 'local-test-stub');
+  assert.equal(result.publicWritesEnabled, false);
+  assert.equal(result.externalFetchAttempts, 0);
+  assert.equal(realAiCalls, 0);
+});
+
 test('isolated self-test reports separate ten-draft comment and notification reply pass rates', async () => {
   const replies = [
     'Fair point, mate; that theory’s a wet biscuit, so where’s the evidence?',
