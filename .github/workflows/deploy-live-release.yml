@@ -170,6 +170,38 @@ jobs:
           echo "EXPECTED_WORKER_SHA256=$CANDIDATE_INDEX_SHA256" >> "$GITHUB_ENV"
           echo "Verified the exact approved index.js, source map and deterministic candidate archive."
 
+      - name: Require successful isolated validation for this exact release commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          artifact_name="rusty-isolated-validation-$CANDIDATE_COMMIT"
+          artifacts="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artifact_name&per_page=100")"
+          artifact="$(jq -c '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last // empty' <<< "$artifacts")"
+          if [[ -z "$artifact" ]]; then
+            echo "::error::No successful isolated validation proof exists for exact release commit $CANDIDATE_COMMIT."
+            exit 1
+          fi
+          run_id="$(jq -r '.workflow_run.id // empty' <<< "$artifact")"
+          test -n "$run_id"
+          run_status="$(gh run view "$run_id" --json status,conclusion)"
+          jq -e '.status == "completed" and .conclusion == "success"' <<< "$run_status" >/dev/null
+          mkdir -p artifacts/isolated-validation
+          gh run download "$run_id" --name "$artifact_name" --dir artifacts/isolated-validation
+          proof="artifacts/isolated-validation/isolated-validation-proof.json"
+          jq -e --arg sha "$CANDIDATE_COMMIT" '
+            .candidateSourceCommit == $sha and
+            .realAiVerification == true and
+            .outboundNetworkBlocked == true and
+            .publicWrites == 0 and
+            .scheduledHandlerPassed == true and
+            .d1ReplayPassed == true and
+            (.isolatedWorkerVersionId | length > 0)
+          ' "$proof" >/dev/null
+          echo "Verified successful real-AI isolated validation for exact release commit $CANDIDATE_COMMIT (run $run_id)."
+
       - name: Run the complete offline test suite
         run: npm test
 
