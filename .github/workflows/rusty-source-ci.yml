@@ -104,6 +104,21 @@ jobs:
               raise SystemExit(f"Isolated workflow allows unexpected source branches: {actual_sources}")
           PY
 
+      - name: Ensure manual release workflows match the default-branch dispatch definitions
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main --depth=1
+          for workflow in .github/workflows/deploy-isolated.yml .github/workflows/deploy-live-release.yml; do
+            git show "origin/main:$workflow" > "$RUNNER_TEMP/default-branch-workflow.yml"
+            if ! cmp -s "$workflow" "$RUNNER_TEMP/default-branch-workflow.yml"; then
+              echo "::error::$workflow differs from the default-branch manual workflow. Synchronise it before release."
+              diff -u "$RUNNER_TEMP/default-branch-workflow.yml" "$workflow" || true
+              exit 1
+            fi
+          done
+          echo "Default-branch dispatch definitions exactly match the reviewed candidate workflows."
+
       - name: Run full offline test suite
         run: npm test
 
