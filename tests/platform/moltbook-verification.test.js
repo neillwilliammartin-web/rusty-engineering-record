@@ -249,7 +249,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.match(prompt,/Treat only complete, clearly stated operation phrases or symbols as cues; ignore unrelated names, OCR fragments and partial-word coincidences/u);
  assert.match(prompt,/Missing or conflicting cues/iu);
  assert.match(prompt,/Quote full number phrases and any explicit units exactly/iu);
- assert.match(prompt,/confidence below 0\.99/iu);
+ assert.match(prompt,/confidence below 0.95/iu);
  assert.ok(prompt.length <= 1_200, `verification prompt was ${prompt.length} characters`);
 });
 
