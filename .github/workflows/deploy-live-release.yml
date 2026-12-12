@@ -21,7 +21,7 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: rusty-controlled-production-release
+  group: rusty-controlled-production-release-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
