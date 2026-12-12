@@ -1296,6 +1296,8 @@ export function createMoltbookVerificationHandler({
       ? (content.id ?? content.content_id) : null;
     const actionId = typeof context.actionId === 'string' ? context.actionId.slice(0, 128) : null;
     const attempts = [];
+    let failureLearningRecordsSaved = 0;
+    let failureLearningSaveFailures = 0;
     let answerSubmitted = null;
     let platformFeedback = null;
     let verifiedInterpretation = null;
@@ -1320,6 +1322,7 @@ export function createMoltbookVerificationHandler({
             hint: platformFeedback.hint,
             message: platformFeedback.message
           } : null,
+          learningEventId: 'final',
           recordedAt: new Date(clock()).toISOString()
         };
         try {
@@ -1334,8 +1337,39 @@ export function createMoltbookVerificationHandler({
         verificationAttemptCount: verificationAttempts.length,
         verificationAttempts,
         ...(platformFeedback ? { verificationFeedback: platformFeedback } : {}),
-        learningRecordSaved
+        learningRecordSaved,
+        failureLearningRecordsSaved,
+        failureLearningSaveFailures
       };
+    };
+
+    const saveFailureLearning = async (reason, failedAttempts) => {
+      if (typeof saveAttempt !== 'function') return false;
+      const list = Array.isArray(failedAttempts) ? failedAttempts : [failedAttempts];
+      const passes = list.map(item => item?.pass).filter(Number.isInteger);
+      const learningEventId = 'attempt-' + (passes.length ? passes.join('-') : 'unknown');
+      const record = {
+        actionId,
+        actionKind: typeof context.kind === 'string' ? context.kind.slice(0, 48) : null,
+        contentId,
+        status: 'failed',
+        reason,
+        learningEventId,
+        challengeText: challenge?.challengeText?.slice(0, 1200) ?? null,
+        solverAttempts: list.map(sanitiseLearningAttempt),
+        recordedAt: new Date(clock()).toISOString()
+      };
+      try {
+        if (await saveAttempt(record) === false) {
+          failureLearningSaveFailures += 1;
+          return false;
+        }
+        failureLearningRecordsSaved += 1;
+        return true;
+      } catch {
+        failureLearningSaveFailures += 1;
+        return false;
+      }
     };
 
     if (!challenge) {
@@ -1382,6 +1416,19 @@ export function createMoltbookVerificationHandler({
     attempts.push(summarizeSolverOutput(outputs[0], 1, challenge.challengeText));
     attempts.push(summarizeSolverOutput(outputs[1], 2, challenge.challengeText));
 
+    // Persist each rejected interpretation immediately. The following repair
+    // pass and any later challenge can therefore learn even if this action is
+    // interrupted before its final outcome is written.
+    for (let index = 0; index < 2; index += 1) {
+      if (index === 0 ? first : second) continue;
+      const malformed = settled[index].status === 'rejected' ||
+        outputs[index]?._parseFailed === true || outputs[index]?._error;
+      await saveFailureLearning(
+        malformed ? 'challenge-solver-failed' : 'challenge-solution-failed-local-checks',
+        attempts[index]
+      );
+    }
+
     // Rusty gets one bounded correction opportunity for each independent parse
     // that fails local checks. The failed checks are fed back as learning
     // guidance; no answer is submitted unless both final parses pass and agree.
@@ -1411,12 +1458,21 @@ export function createMoltbookVerificationHandler({
         };
       }
       const repaired = deriveGroundedEvidence(normalizeChallengeSolverOutput(repairOutput), challenge.challengeText);
-      attempts.push(summarizeSolverOutput(repaired, repairPass, challenge.challengeText));
+      const repairedAttempt = summarizeSolverOutput(repaired, repairPass, challenge.challengeText);
+      attempts.push(repairedAttempt);
+      const repairedSolution = checkedSolution(repaired, challenge.challengeText);
+      if (!repairedSolution) {
+        await saveFailureLearning(
+          repairOutput?._error || repairOutput?._parseFailed
+            ? 'challenge-solver-failed' : 'challenge-solution-failed-local-checks',
+          repairedAttempt
+        );
+      }
       if (index === 0) {
-        first = checkedSolution(repaired, challenge.challengeText);
+        first = repairedSolution;
         if (first) firstPass = repairPass;
       } else {
-        second = checkedSolution(repaired, challenge.challengeText);
+        second = repairedSolution;
         if (second) secondPass = repairPass;
       }
     }
@@ -1429,6 +1485,7 @@ export function createMoltbookVerificationHandler({
       });
     }
     if (first.a !== second.a || first.b !== second.b || first.op !== second.op || first.answer !== second.answer) {
+      await saveFailureLearning('challenge-solutions-do-not-agree', attempts);
       return finish({ status: 'quarantined', verified: false, reason: 'challenge-solutions-do-not-agree' });
     }
     if (expiry <= clock() + 5000) {
