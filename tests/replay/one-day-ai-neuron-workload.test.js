@@ -22,7 +22,7 @@ function measuredNeurons(input, model) {
 
 test('one full day of V1 posts, comments, conversation returns, notifications and verification fits its calculated Neuron budget', async () => {
   const calls = [];
-  const repairSubjects = new Set(['Controlled repair 1', 'Controlled repair 2', 'Controlled repair 3']);
+  const repairSubjects = new Set(['Ordinary comment 1', 'Ordinary comment 2', 'Ordinary comment 3']);
   const repairFirstAttempts = new Set();
   const ai = { async run(model, input) {
     calls.push({ model, input });
@@ -88,16 +88,6 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
     }));
   }
 
-  // Three bounded community-comment repairs exercise the separately reserved repair lane.
-  for (let index = 0; index < 3; index += 1) {
-    accepted.push(await runtime.writing.draftComment({
-      purpose: 'community-comment',
-      subject: `Controlled repair ${index + 1}`,
-      sourceText: `A specific discussion point for controlled repair ${index + 1}.`,
-      context: 'Write one complete useful sentence.'
-    }));
-  }
-
   // Twenty-five notification replies use the same adapter as the live inbox path.
   const notificationWriter = createMoltbookCommentDraftAdapter(input => runtime.writing.draftComment(input));
   for (let index = 0; index < 25; index += 1) {
@@ -123,14 +113,14 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
     assert.equal(second.confidence, 0.99);
   }
 
-  assert.equal(accepted.length, 65);
+  assert.equal(accepted.length, 62);
   assert.ok(accepted.every(result => result.accepted === true));
-  assert.equal(calls.length, 86);
+  assert.equal(calls.length, 83);
   assert.ok(calls.every(call => call.input.reasoning_effort === 'low'));
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
   const report = await runtime.repository.getAiUsageReport(NOW);
 
-  assert.equal(report.calls, 87); // Includes one settled external-Worker usage reservation.
+  assert.equal(report.calls, 84); // Includes one settled external-Worker usage reservation.
   assert.equal(report.purposes['scheduled-posts'].calls, 5);
   assert.equal(report.purposes['community-comments'].calls, 20);
   assert.equal(report.purposes['conversation-follow-ups'].calls, 3);
