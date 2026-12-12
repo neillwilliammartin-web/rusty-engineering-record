@@ -398,3 +398,26 @@ jobs:
           path: artifacts/isolated-validation/isolated-validation-proof.json
           if-no-files-found: error
           retention-days: 30
+
+      - name: Remove the one-run diagnostic secret
+        if: always()
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          url="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/scripts/rusty-isolated-test-worker-20261209/secrets/RUSTY_ISOLATED_TEST_TOKEN"
+          status="$(curl --silent --show-error --output "$RUNNER_TEMP/rusty-secret-delete.json" --write-out '%{http_code}' \
+            --request DELETE \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "$url")"
+          if [[ "$status" != "200" && "$status" != "404" ]]; then
+            cat "$RUNNER_TEMP/rusty-secret-delete.json"
+            echo "::error::Could not remove the per-run isolated diagnostic secret (HTTP $status)."
+            exit 1
+          fi
+          settings="$(curl --fail --silent --show-error \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/scripts/rusty-isolated-test-worker-20261209/settings")"
+          jq -e '.success == true and ([.result.bindings[]? | select(.name == "RUSTY_ISOLATED_TEST_TOKEN")] | length == 0)' <<< "$settings" >/dev/null
+          echo "Verified the one-run diagnostic secret is absent from the isolated Worker."
