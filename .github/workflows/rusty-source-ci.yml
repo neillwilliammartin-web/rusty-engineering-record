@@ -92,19 +92,27 @@ jobs:
       - name: Dry-run production build (no deployment)
         run: npx wrangler deploy --config wrangler.production-live.jsonc --dry-run --outdir artifacts/rusty-production-candidate
 
-      - name: Hash the complete production candidate bundle
+      - name: Repeat production build to prove byte-for-byte reproducibility
+        run: npx wrangler deploy --config wrangler.production-live.jsonc --dry-run --outdir artifacts/rusty-production-candidate-rebuild
+
+      - name: Hash only deployable assets and prove reproducible archive
         shell: bash
         run: |
           set -euo pipefail
           bundle_dir="artifacts/rusty-production-candidate"
-          test -d "$bundle_dir"
-          mapfile -t bundle_files < <(find "$bundle_dir" -type f ! -name 'SHA256SUMS' ! -name 'candidate-bundle.tar' | LC_ALL=C sort)
-          test "${#bundle_files[@]}" -gt 0
-          : > "$bundle_dir/SHA256SUMS"
-          for file in "${bundle_files[@]}"; do
-            sha256sum "$file" >> "$bundle_dir/SHA256SUMS"
+          rebuild_dir="artifacts/rusty-production-candidate-rebuild"
+          for name in index.js index.js.map; do
+            test -s "$bundle_dir/$name"
+            test -s "$rebuild_dir/$name"
+            cmp "$bundle_dir/$name" "$rebuild_dir/$name"
           done
-          tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner -cf "$bundle_dir/candidate-bundle.tar" -C "$bundle_dir" "${bundle_files[@]#"$bundle_dir"/}"
+          : > "$bundle_dir/SHA256SUMS"
+          for name in index.js index.js.map; do
+            sha256sum "$bundle_dir/$name" >> "$bundle_dir/SHA256SUMS"
+          done
+          tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner -cf "$bundle_dir/candidate-bundle.tar" -C "$bundle_dir" index.js index.js.map
+          tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner -cf "$RUNNER_TEMP/rusty-candidate-rebuild.tar" -C "$rebuild_dir" index.js index.js.map
+          cmp "$bundle_dir/candidate-bundle.tar" "$RUNNER_TEMP/rusty-candidate-rebuild.tar"
           printf 'SOURCE_COMMIT=%s\n' "$GITHUB_SHA" > "$bundle_dir/CANDIDATE-METADATA.txt"
           sha256sum "$bundle_dir/candidate-bundle.tar" | tee "$bundle_dir/CANDIDATE-BUNDLE-SHA256.txt"
 
