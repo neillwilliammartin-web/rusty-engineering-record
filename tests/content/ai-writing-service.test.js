@@ -175,6 +175,7 @@ test('daily Workers AI free-quota exhaustion is diagnosed without retaining prov
   assert.equal(result.reason, 'ai-daily-neuron-quota-exhausted');
   assert.equal(result.responseDiagnostics.failureClass, 'provider-error');
   assert.equal(result.responseDiagnostics.providerCode, 'daily-neuron-quota-exhausted');
+  assert.equal((await repo.getAiQuotaLock('2026-12-08'))?.reason, 'cloudflare-daily-neuron-quota-exhausted');
   assert.equal(JSON.stringify(result.responseDiagnostics).includes('10,000'), false);
   assert.equal(repo.calls[1][2], repo.calls[0][2]);
 });
@@ -195,6 +196,7 @@ test('Cloudflare Workers AI error 4006 is recognised as daily quota exhaustion',
     assert.equal(result.accepted, false, item.name);
     assert.equal(result.reason, 'ai-daily-neuron-quota-exhausted', item.name);
     assert.equal(result.responseDiagnostics.providerCode, 'daily-neuron-quota-exhausted', item.name);
+    assert.equal((await repo.getAiQuotaLock('2026-12-08'))?.reason, 'cloudflare-daily-neuron-quota-exhausted', item.name);
     assert.equal(JSON.stringify(result.responseDiagnostics).includes('4006'), false, item.name);
   }
 });
