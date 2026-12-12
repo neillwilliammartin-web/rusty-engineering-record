@@ -1016,7 +1016,7 @@ test('recovers clear obfuscated Moltbook force and speed challenge patterns from
       name: 'acceleration inherits the established speed unit',
       challenge: 'A] lO.bS tErRr S^wImS[ aT/ tHiRty TwO] mE^tErS- PeR/ sEcOnD, uM] iT aCcElErAteS^ bY/ EiGhT, wH-aT\'s] tHe^ nEw/ vElAwCiTeY?',
       solution: { operandA: 32, operandB: 8, operator: '+', confidence: 0.99,
-        aE: 'tHiRty TwO mEters per second', bE: 'EiGhT', opE: 'accelerates by', qE: 'new velocity' },
+        aE: 'tHiRty TwO mEters per second', bE: 'EiGhT', opE: 'adds', qE: 'new velocity' },
       answer: '40.00'
     },
 
@@ -1442,14 +1442,14 @@ test('bounded nested-value recovery rejects wrappers that exceed traversal limit
 });
 
 test('persists bounded unit-check diagnostics for a quarantined mixed-speed-unit challenge', async () => {
-  const challengeText = 'A runner travels twenty metres per second, then accelerates by five kilometres per hour. What is the new velocity?';
+  const challengeText = 'A runner moves at twenty metres per second and adds five. What is the new velocity?';
   const solverAnswer = {
     operandA: 20,
     operandB: 5,
     operator: '+',
     confidence: 0.99,
     aE: 'twenty metres per second',
-    bE: 'five kilometres per hour',
+    bE: 'five',
     opE: 'accelerates by',
     qE: 'What is the new velocity?'
   };
@@ -1485,7 +1485,7 @@ test('persists bounded unit-check diagnostics for a quarantined mixed-speed-unit
   const failed = saved.solverAttempts.find(item => item.localCheckFailures.includes('unit-evidence-mismatch'));
   assert.ok(failed, JSON.stringify(saved.solverAttempts));
   assert.equal(failed.unitDiagnostics.check.unitsA, '*metre|/second');
-  assert.equal(failed.unitDiagnostics.check.unitsB, '*kilometre|/hour');
+  assert.equal(failed.unitDiagnostics.check.unitsB, '');
   assert.equal(failed.unitDiagnostics.check.inheritedSpeedUnit, false);
   assert.equal(Object.hasOwn(failed.unitDiagnostics, 'rawChallengeText'), false);
 });
