@@ -1224,6 +1224,7 @@ export function classifyVerificationDecision({
   const uncertainSubmission = ['accepted', 'timeout', 'unknown', 'uncertain', 'response-unreadable']
     .includes(state);
   const previouslySubmitted = !['', 'not-submitted', 'not-sent'].includes(state);
+  // These booleans are only set after checkedSolution validates grounded operands, operation cue/symbol, units/dimensions, direction, arithmetic and confidence, and after both independent parses agree exactly.
   const hasRecoverableEvidence = Boolean(localChecksPassed && independentParsesAgree && solution &&
     Number.isFinite(solution.a) && Number.isFinite(solution.b) &&
     ['+', '-', '*', '/'].includes(solution.op) &&
