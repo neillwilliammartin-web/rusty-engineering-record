@@ -603,6 +603,17 @@ function unitSignature(value) {
     // Decimal number words ("three point five") remain one numeric operand.
     if (compactToken === 'point' && previousNumber) continue;
     let canonical = canonicalUnitWord(token);
+    // Solver quotations sometimes omit OCR punctuation between a unit and
+    // "per" (for example "centimetresper"). Split that suffix only when the
+    // preceding token independently resolves to a recognised physical unit.
+    let perSuffix = false;
+    if (!canonical && compactToken.endsWith('per')) {
+      const baseCanonical = canonicalUnitWord(compactToken.slice(0, -3));
+      if (baseCanonical) {
+        canonical = baseCanonical;
+        perSuffix = true;
+      }
+    }
     // "in" is an ordinary preposition as well as the inch abbreviation.
     // Accept it as a unit only when it directly follows a numeric value.
     if ((token === 'in' || token === 'um') && !previousNumber) {
@@ -634,9 +645,9 @@ function unitSignature(value) {
         continue;
       }
       units.push((denominator ? '/' : '*') + canonical);
-      denominator = false;
+      denominator = perSuffix;
       previousNumber = false;
-      previousUnit = true;
+      previousUnit = !perSuffix;
       continue;
     }
     previousNumber = false;
