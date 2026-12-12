@@ -94,26 +94,29 @@
 ### Neuron quota diagnosis
 - The isolated D1 ledger reset affects only the isolated database; it does not reset Cloudflare's account-level Workers AI allowance.
 - The real-AI error is provider-side, not a parser rejection or local reservation failure: the AI wrapper was entered twice and both calls threw `AiError`; the writing self-test independently identified `daily-neuron-quota-exhausted`.
-- A read-only snapshot of live D1 usage was taken; no data was changed. The live ledger shows today's AI reservations across the writing and verification buckets, while the provider independently reports its daily quota exhausted.
-- Do not weaken verification checks or label the real-AI test passed because the quota is unavailable.
+- Cloudflare's published pricing page says Workers AI Free includes 10,000 Neurons per day and documents a 00:00 UTC reset. Reports in Cloudflare's own docs issue tracker describe enforcement sometimes continuing beyond midnight as if it were a rolling 24-hour window. Do not assume midnight alone; wait for a successful inference before retrying. Sources: https://developers.cloudflare.com/workers-ai/platform/pricing/ and https://github.com/cloudflare/cloudflare-docs/issues/34137
+- A read-only snapshot of live D1 usage showed 92 reservations today and approximately 8,890 reserved Neurons across all buckets. The candidate's tested daily working budget is 3,500 Neurons with a 6,500 safety reserve. These live reservations were created by the older deployed Worker; do not delete or rewrite them. After promotion, candidate bucket limits will apply to the same live ledger, so some AI work may remain held until the usage window clears.
+- The solver requests 192 output tokens. The 512-token setting on its accounted runner is only a maximum ceiling; it does not override the solver's 192-token request. Do not raise the solver output cap to work around quota.
+- Do not make more real Workers AI attempts while the account quota is exhausted. Do not purchase quota or switch to paid services.
 
 ## Release blockers — do not deploy live
 
 1. Real Workers AI verification has not passed on the isolated Worker because the Cloudflare account's daily Neuron quota is exhausted.
 2. The isolated runtime department step has a quota-handling bug: its quota-only branch still requires `.ok == true`, while the self-test correctly returns `.ok == false` when real AI drafting is unavailable. It should report infrastructure health and quota-blocked writing separately, without marking writing as passed.
-3. The controlled production release workflow has an older component-proof check that compares `src/platform/moltbook-verification.js` byte-for-byte with a prior proof artifact from run `48923410300`. That check rejects the current parser fixes (`src/platform/moltbook-verification.js differ`). Inspect this gate carefully. A successful exact-commit isolated proof should be the authoritative proof of the changed solver; do not remove safety checks unless the exact-SHA proof is required and validated instead.
-4. Latest controlled production run `49000740182` failed at the exact-SHA isolated proof gate. Its live-deploy step was skipped.
-5. New controlled production run `49001197683` was still in progress at the last read, waiting at step 10 for exact-SHA isolated proof. Recheck its final state. The live Worker has not been changed.
+3. The controlled production workflow first requires an exact-SHA isolated proof artifact. Its older byte-equality component-proof is only a fallback for the special D1 batching hotfix; it is not used when the exact-SHA proof exists. Do not remove or weaken the exact-SHA proof gate.
+4. Controlled production run `49000740182` failed at the exact-SHA isolated proof gate. Its live-deploy step was skipped.
+5. Controlled production run `49001197683` was still in progress at the last read, waiting at step 10 for exact-SHA isolated proof. Recheck its final state. The live Worker has not been changed.
 
 ## Next actions on resume
 
 1. Reread this record; fetch current release branch head, source CI, isolated run, controlled release run, and live Worker settings/deployments.
-2. Inspect the complete controlled-release step that requires the previous component proof. Replace only the obsolete byte-equality dependency if the current exact-SHA isolated proof artifact fully proves the updated solver; retain all checks for real AI verification, writing, no external network, zero public writes, D1 replay, and exact Worker version.
-3. Fix the isolated quota-only branch so a known provider quota block is reported as **blocked**, not as a successful draft test, while infrastructure, outbound guard, scheduled handler, and D1 replay checks can still complete. Keep the real verification step mandatory for release proof.
-4. Avoid further isolated AI calls until Cloudflare's daily quota replenishes. At the next available quota window, run the isolated proof once against the current exact release SHA. Require Rusty to solve the challenge using real Workers AI, save learning, submit exactly one correct answer, and keep public writes disabled/external fetches at zero.
-5. On that same isolated run, verify real draft generation, notification reply drafting, research, scheduled work, and the no-network boundary. Use offline tests for alternating profiles, inbox pagination, held-reply independence, retry timing, and heartbeat recovery; clearly distinguish those from live platform reads.
-6. Require a successful exact-SHA isolated proof artifact before the controlled production workflow may proceed. Verify its immutable bundle, run full suite and dry-run, check no unreviewed D1 migration, recheck release head, then deploy exact tested artifact to `rusty-moltbook-live`.
-7. After live deployment, verify bundle hash, D1 and secret bindings, 100% traffic, Cron unchanged, and stable heartbeats. Only then rename Workers and tidy confirmed retired resources. Preserve live D1 and credentials.
+2. Keep the exact-SHA isolated proof gate intact. The old component-proof fallback is only for the D1 batching hotfix and is bypassed when an exact-SHA proof artifact exists.
+3. Fix the isolated quota-only department branch so infrastructure health can pass while writing remains explicitly **blocked by provider quota**; do not mark real drafting as passed. Keep the real verification challenge mandatory for release proof.
+4. Do not make further real Workers AI calls until the provider quota has genuinely replenished. Cloudflare documents 10,000 free Neurons/day, but enforcement may lag or behave like a rolling window; use one planned isolated proof run only after a successful inference is possible.
+5. At the next available quota window, run isolated validation against the current exact release SHA. Require two independent real-AI parses, one correct verification submission, saved learning, public writes disabled, and zero external fetches. Verify real drafting/notification reply smoke in the same run.
+6. Use the already-green offline suite as evidence for profile alternation, inbox pagination, held-reply independence, retry timing, research priority, and heartbeat recovery. Keep these distinct from real Moltbook reads, which the isolated network guard deliberately blocks.
+7. Require a successful exact-SHA isolated proof artifact before controlled production can proceed. Then re-run exact artifact checks, full suite, dry-runs, no-migration check, release-head recheck, and deploy only the exact tested artifact to `rusty-moltbook-live`.
+8. After live deployment, verify bundle hash, D1 and secret bindings, 100% traffic, Cron unchanged, and stable heartbeats. Only then rename Workers and tidy confirmed retired resources. Preserve live D1 and credentials.
 
 ## Resume instruction
 
