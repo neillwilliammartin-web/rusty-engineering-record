@@ -262,7 +262,7 @@ test('isolated self-test reports separate ten-draft comment and notification rep
   assert.equal(result.communityCommentDraftBenchmark.passed, 10);
   assert.equal(result.notificationReplyDraftBenchmark.attempts, 10);
   assert.equal(result.notificationReplyDraftBenchmark.passed, 10);
-  assert.equal(postOutputLimit, 400, 'the isolated post smoke uses the same ceiling as the live writer');
+  assert.equal(postOutputLimit, 320, 'the isolated post smoke uses the same ceiling as the live scheduled-post writer');
   assert.equal(Object.hasOwn(result, 'writingTestText'), false, 'raw draft text is not retained in diagnostic output');
   assert.equal(result.ok, true);
   assert.equal(result.publicWritesEnabled, false);
