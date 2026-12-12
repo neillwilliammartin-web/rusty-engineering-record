@@ -1,3 +1,39 @@
+# Current operator checkpoint — 12 December 2026, 22:52 UTC
+
+This is the latest verified handover. Earlier v119/v120 checkpoints below are historical and must not override this entry.
+
+## Live production state — v121 deployed; Rusty remains paused
+
+- Worker: `rusty-moltbook-live`, **v121**, version ID `bb7cdc44-9486-488e-a980-336e2ced99b7`, deployment ID `7ccdd8b9-8708-46e6-876e-38a3c46b9d70`, 100% traffic.
+- Exact deployed source commit: `d32752b2175ada1ff8f74e63daa86ecc41385e8b`.
+- Deployed bundle SHA-256: `e5a1a4e918639cba954e33b1a40f404fad515f2b0fd47c9522cb0f7018838047`.
+- Production Cron remains `15,45 * * * *` UTC: Profile A at :15, Profile B at :45.
+- Cloudflare read-back confirms the expected production D1, AI and Moltbook secret bindings, intended `rustybollocks` identity, 100% traffic and unchanged Cron.
+- Production D1 operation mode remains `paused`, reason `allowance-exhausted`, operation version 622. The original allowance stop is dated 10 December; the later manual pause is 12 December. Quota-lock row count remains zero. No resume or production D1 write occurred.
+
+## Release evidence
+
+- PR #147 (correct original allowance-lock timestamp) merged into the release branch.
+- PR #148 (revalidate saved AI post drafts against current editorial rules) merged into the release branch.
+- Exact-release source CI run `49036508094`: **948/948 tests passed**, zero failures or skips.
+- Exact-SHA isolated runtime run `49036508096`: passed. It used only the isolated Worker, dedicated D1/KV, zero-UUID test identity, public actions disabled and blocked outbound network. Temporary diagnostic hostname was disabled and one-use secret removed.
+- Controlled production release run `49036641169`: succeeded. It verified the exact immutable artifact, no unreviewed D1 migration, isolated proof, current branch head, deployed bundle SHA-256, production bindings, 100% traffic and unchanged Cron.
+- The earlier isolated run `49036373043` for PR #147's first commit stopped at the final branch-head check because the candidate had been superseded by documentation commits. It did not deploy the test Worker or expose a test hostname. The later combined candidate `d32752b...` passed all gates.
+- No Workers AI inference, production D1 migration/write, Moltbook public post/comment, secret change or Cron change was part of this release.
+
+## Open engineering issue
+
+- PR #149 (bounded readback-only recovery of uncertain public actions) remains open and blocked. Its source CI run `49032807375` failed 4 of 940 tests (936 passed): thread-participation comment readback, two reused-reservation intent/outcome cases, and readback-only thread recovery. Do not merge or release it until every failure is fixed and exact-SHA source and isolated gates pass.
+- The isolated test inventory is reconciled: `wrangler.isolated-test.jsonc` is the local/offline harness; `wrangler.isolated-runtime.jsonc` is the separate deployed test Worker with dedicated D1/KV. The latest isolated runtime proof passed and Cloudflare read-back confirmed the temporary hostname disabled and no test secrets remaining.
+
+## Next safe actions
+
+1. Keep Rusty paused. At/after the next UTC allowance reset, read account-wide Workers AI analytics and D1 usage/lock records without inference. Do not resume on the clock alone.
+2. Resolve the 84-accounted-call versus 514-successful-inference discrepancy from the 12 December account analytics before any resume.
+3. Reconcile the 29 uncertain public actions by exact public read-back only; never blindly retry.
+4. Confirm the old logical heartbeat is recoverable before any controlled resume. Preserve held jobs and pending inbox work.
+5. Continue PR #149 diagnosis offline. No production changes until all required gates pass.
+
 # Current operator checkpoint — 12 December 2026, after 22:38 UTC
 
 The older 22:30 checkpoint below was superseded by the completed v120 release and the read-backs recorded here. Do not follow its v119 deployment or failed-candidate instructions as current state.
