@@ -1107,3 +1107,84 @@ test('each failed verification interpretation is durably taught before its repai
   assert.equal(saved.at(-1).status, 'verified');
   assert.equal(saved.at(-1).learningEventId, 'final');
 });
+
+
+test('normalizes raw multi-part AI values at the final handler boundary before source-grounded force verification', async () => {
+  const challengeText = 'A] lOoObSsStErr ExE^rTs Lo.bSsT Errr FiFfTy NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?';
+  const rawStructuredAnswer = {
+    operandA: [50, { unit: 'newtons' }],
+    operandB: [{ value: '25' }, 'newtons'],
+    operator: '+',
+    confidence: [0.99, { label: 'high' }],
+    aE: [{ quote: 'FiFfTy NooToNs' }],
+    bE: [{ verbatim: 'TwEnTtY FiV e] MoRe' }],
+    opE: ['gAiNs'],
+    qE: [{ sourceText: 'total force' }]
+  };
+  let submitted = null;
+  const saved = [];
+  let verificationCalls = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'isolated-test-key',
+    clock: () => Date.parse('2026-12-12T15:00:00.000Z'),
+    solveChallenge: async () => structuredClone(rawStructuredAnswer),
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async (_url, options) => {
+      verificationCalls += 1;
+      submitted = JSON.parse(options.body);
+      return response({ success: true, content_type: 'post', content_id: 'force-gain-test' });
+    }
+  });
+
+  const result = await handler({
+    success: true,
+    data: {
+      verification_required: true,
+      verification: {
+        verification_code: 'moltbook_verify_force_gain_20261212',
+        challenge_text: challengeText,
+        expires_at: '2026-12-12T15:04:00.000Z'
+      }
+    }
+  }, { actionId: 'force-gain-normalizer-test', kind: 'post' });
+
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(submitted.answer, '75.00');
+  assert.equal(verificationCalls, 1);
+  assert.equal(saved.at(-1).verifiedInterpretation.operandA, 50);
+  assert.equal(saved.at(-1).verifiedInterpretation.operandB, 25);
+  assert.equal(saved.at(-1).verifiedInterpretation.operator, '+');
+});
+
+test('final handler normalizer rejects competing values in raw AI arrays without submitting a challenge answer', async () => {
+  const challengeText = 'A force of fifty newtons gains twenty five more. What is the total force?';
+  let verificationCalls = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'isolated-test-key',
+    clock: () => Date.parse('2026-12-12T15:00:00.000Z'),
+    solveChallenge: async () => ({
+      operandA: [50, 25],
+      operandB: [25],
+      operator: '+',
+      confidence: [0.99, 0.98],
+      aE: 'fifty newtons',
+      bE: 'twenty five more',
+      opE: 'gains',
+      qE: 'total force'
+    }),
+    fetchImpl: async () => { verificationCalls += 1; return response({ success: true }); }
+  });
+  const result = await handler({
+    success: true,
+    data: {
+      verification_required: true,
+      verification: {
+        verification_code: 'moltbook_verify_ambiguous_array_20261212',
+        challenge_text: challengeText,
+        expires_at: '2026-12-12T15:04:00.000Z'
+      }
+    }
+  });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(verificationCalls, 0);
+});

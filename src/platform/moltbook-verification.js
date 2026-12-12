@@ -866,35 +866,43 @@ function normalizeChallengeSolverOutput(value) {
   const item = obj(value);
   if (!item) return value;
   const rawOperator = item.operator ?? item.op;
-  const normalizedOperator = ['+', '-', '*', '/'].includes(rawOperator)
-    ? rawOperator
+  const operatorText = ['+', '-', '*', '/'].includes(rawOperator)
+    ? rawOperator : strictModelEvidence(rawOperator) ?? rawOperator;
+  const normalizedOperator = ['+', '-', '*', '/'].includes(operatorText)
+    ? operatorText
     : Object.entries(OPERATOR_EVIDENCE_ALIASES).find(([, aliases]) =>
-        aliases.some(alias => normalizeEvidence(alias) === normalizeEvidence(rawOperator)))?.[0] ?? rawOperator;
-  const confidenceValue = item.confidence;
-  const confidenceText = typeof confidenceValue === 'string' ? confidenceValue.trim() : '';
-  const confidenceNumber = confidenceText.endsWith('%')
-    ? Number.parseFloat(confidenceText.slice(0, -1)) / 100
-    : Number(confidenceText);
-  const confidence = Number.isFinite(confidenceValue) ? confidenceValue
-    : confidenceText && Number.isFinite(confidenceNumber)
-      ? (confidenceNumber > 1 && confidenceNumber <= 100 ? confidenceNumber / 100 : confidenceNumber)
-      : null;
+        aliases.some(alias => normalizeEvidence(alias) === normalizeEvidence(operatorText)))?.[0] ?? operatorText;
+  const operandKeys = ['value', 'number', 'numericValue', 'numeric_value', 'amount', 'magnitude', 'operand', 'scalar', 'result', 'answer'];
+  const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty'];
   const rawOperandA = item.operandA ?? item.a;
   const rawOperandB = item.operandB ?? item.b;
+  const aE = strictModelEvidence(item.aE ?? item.operandAEvidence) ?? strictModelEvidence(rawOperandA);
+  const bE = strictModelEvidence(item.bE ?? item.operandBEvidence) ?? strictModelEvidence(rawOperandB);
+  const opE = strictModelEvidence(item.opE ?? item.operationEvidence);
+  const qE = strictModelEvidence(item.qE ?? item.questionEvidence ?? item.q);
   const operandA = rawOperandA === undefined || rawOperandA === null
-    ? (typeof item.aE === 'string' ? parseLeadingNumberEvidence(item.aE) : null)
-    : finiteOperand(rawOperandA);
+    ? (aE ? parseLeadingNumberEvidence(aE) : null)
+    : strictModelScalar(rawOperandA, operandKeys);
   const operandB = rawOperandB === undefined || rawOperandB === null
-    ? (typeof item.bE === 'string' ? parseLeadingNumberEvidence(item.bE) : null)
-    : finiteOperand(rawOperandB);
+    ? (bE ? parseLeadingNumberEvidence(bE) : null)
+    : strictModelScalar(rawOperandB, operandKeys);
+  const confidence = strictModelScalar(item.confidence, confidenceKeys, { percentage: true });
+  const solverValueShapes = item._solverValueShapes ?? {
+    operandA: solverValueShape(rawOperandA, operandKeys),
+    operandB: solverValueShape(rawOperandB, operandKeys),
+    confidence: solverValueShape(item.confidence, confidenceKeys)
+  };
   return {
     ...item,
     operandA,
     operandB,
     operator: normalizedOperator,
     confidence,
-    ...(typeof item.qE === 'string' ? {} :
-      typeof item.q === 'string' ? { qE: item.q } : {})
+    aE,
+    bE,
+    opE,
+    qE,
+    _solverValueShapes: solverValueShapes
   };
 }
 
@@ -995,7 +1003,22 @@ function deriveGroundedEvidence(value, challengeText) {
   const candidateB = existing.bE
     ? { evidence: existing.bE, units: unitSignature(existing.bE) || unitSignatureAfterEvidence(challengeText, existing.bE) }
     : deriveGroundedOperandEvidence(finiteOperand(item.operandB), challengeText);
-  if (!candidateA || !candidateB || !candidateA.units || candidateA.units !== candidateB.units) return item;
+  const sourceUnits = unitSignature(challengeText);
+  const forceQuestion = normalizeEvidence(questionEvidence + ' ' + source);
+  const forceChangeEvidence = (existing.opE ?? '') + ' ' + challengeText;
+  const forceDimension = physicalDimension(challengeText) === 'force';
+  const explicitForceIncrease = forceDimension && groundedOperator === '+' &&
+    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|adds?\d+more|adds?\w+more|ads?\w+more)/u, forceChangeEvidence) &&
+    /(?:newforce|newtotal|totalforce|now|after)/u.test(forceQuestion);
+  const explicitForceReduction = forceDimension && groundedOperator === '-' &&
+    operationCueMatches(/(?:lose|loses|lost|losing|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, forceChangeEvidence) &&
+    /(?:remaining|left|reduced|decreased|newforce|newtotal)/u.test(forceQuestion);
+  const inheritedForceUnit = Boolean(sourceUnits && (explicitForceIncrease || explicitForceReduction) &&
+    ((!candidateA?.units && candidateB?.units === sourceUnits) ||
+      (!candidateB?.units && candidateA?.units === sourceUnits)));
+  if (!candidateA || !candidateB ||
+      (!candidateA.units || !candidateB.units) && !inheritedForceUnit ||
+      candidateA.units && candidateB.units && candidateA.units !== candidateB.units) return item;
   const operation = existingOperationGrounded ? existing.opE :
     (!existing.opE || operationAlias)
       ? findOperationCue(OPERATOR_INFERENCE_CUES[groundedOperator], challengeText)
