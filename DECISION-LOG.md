@@ -1,3 +1,19 @@
+## Decision 029 — Visible-but-pending public actions are not unavailable and never retryable
+
+**Decision**
+
+- Keep public visibility and verification as separate facts. A comment may be visible while its verification is still pending.
+- Recognise older stored evidence with `available=true`, `visible=true` and `verificationStatus=pending` even if it lacks the newer authoritative field. Label it visible-but-unverified, not unavailable.
+- This state is still uncertain: do not complete the job, settle/release its reservation, or submit the comment again. Only a fresh authoritative readback reporting verified (or explicitly not requiring verification) may complete it.
+- Keep genuinely unavailable, non-authoritative, identity-mismatched and not-observed outcomes separate. Absence of readback is never proof that the action did not happen.
+- Future reconciliation must be bounded, read-only, and must not starve Profile A/Profile B research. Never use Workers AI inference for tests or quota probes.
+
+**Evidence and verification**
+
+Read-only D1 audit on 2026-12-12 found 23 notification-reply jobs with stored evidence saying the comment is visible and verification is pending, but older records omit the authoritative flag. Three held thread-participation actions have no usable public-readback evidence; one held post has a profile identity mismatch. Thirteen notification replies and ten posts remain readback-not-confirmed. PR #129 and PR #130 implement the distinct visible-pending state and its legacy evidence shape. PR #130 CI passed 927/927 tests; source CI 49024260229, exact-commit offline validation 49024308754 and controlled production release 49024260217 succeeded. Live Worker v116 receives 100% traffic; deployed bundle SHA-256 `e1fb79bfe91fe0f28f74e185fd516ecdb79d76eff390a170637b1f73d081053b`. Zero Workers AI calls, zero public writes, no D1 migration or D1 state change. Production remains paused by the exhausted allowance and independent public-verification/drafting hold.
+
+---
+
 ## Decision 028 — Diversify verification learning while preserving strict refusal rules
 
 **Decision**
