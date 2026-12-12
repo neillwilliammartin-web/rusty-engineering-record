@@ -18,7 +18,7 @@ The older 22:30 checkpoint below was superseded by the completed v120 release an
 
 ## Current open work
 
-- Open PRs at latest GitHub search: #147 (original daily allowance-lock date), #148 (re-score saved AI drafts against current editorial rules), #149 (bounded readback-only recovery of uncertain public actions). Recheck each PR head and exact-SHA CI before merging; no one should bypass source/isolated/release gates.
+- Open PRs at latest GitHub search: #147 (original daily allowance-lock date) and #148 (re-score saved AI drafts) have passing pull-request source CI runs `49032324617` and `49032681916` respectively; both are mergeable but still require exact release-branch source CI, isolated runtime proof and controlled release after merge. PR #149 (bounded readback-only recovery) is **not release-ready**: source CI run `49032807375` failed 4 of 940 tests (936 passed). Failures cover thread-participation public readback, two reused-reservation public-action intent/outcome cases, and readback-only thread recovery. Keep #149 open and do not merge until all four failures are fixed and CI passes.
 - Production remains paused. Next safe checkpoint is after the UTC allowance reset: read account-wide usage and D1 usage/lock state without inference, resolve the 84-call versus 514-success discrepancy, and reconcile the 29 uncertain public actions with exact read-back. Never blindly retry.
 - Confirm the old logical heartbeat is recoverable before any controlled resume. Resume only through the version-checked documented path after all independent conditions pass.
 
