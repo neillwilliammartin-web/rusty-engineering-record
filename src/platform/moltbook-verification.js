@@ -1474,10 +1474,10 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       correction,
       'Puzzle:', JSON.stringify(puzzle)
     ].filter(Boolean);
-    const basePrompt = promptParts.join('\\n');
+    const basePrompt = promptParts.join('\n');
     const lessonBudget = Math.max(0, 1200 - basePrompt.length - 1);
     const prompt = lessons
-      ? basePrompt.replace('\\nPuzzle:', '\\n' + lessons.slice(0, lessonBudget) + '\\nPuzzle:')
+      ? basePrompt.replace('\nPuzzle:', '\n' + lessons.slice(0, lessonBudget) + '\nPuzzle:')
       : basePrompt;
     const r = await ai.run(model, {
       messages: [{ role: 'user', content: prompt }],
@@ -1492,12 +1492,12 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       if (!Array.isArray(value)) return '';
       return value.filter(part => part && typeof part === 'object' &&
         ['text', 'output_text'].includes(part.type) && typeof part.text === 'string')
-        .map(part => part.text.trim()).filter(Boolean).join('\\n');
+        .map(part => part.text.trim()).filter(Boolean).join('\n');
     };
     const outputText = Array.isArray(r?.output) ? r.output
       .filter(item => item && typeof item === 'object' &&
         (!item.type || item.type === 'message') && (!item.role || item.role === 'assistant'))
-      .map(item => contentText(item.content)).filter(Boolean).join('\\n') : '';
+      .map(item => contentText(item.content)).filter(Boolean).join('\n') : '';
     const candidates = [
       typeof r === 'string' ? r : null,
       r?.response,
