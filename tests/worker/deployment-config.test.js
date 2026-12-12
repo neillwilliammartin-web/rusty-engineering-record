@@ -228,8 +228,8 @@ test('isolated self-test proves runtime network and public actions remain blocke
         const isComment = String(input.messages?.[0]?.content ?? '').includes('Moltbook comments');
         return {
           response: isComment
-            ? 'Fair point, mate; I would check the figures before calling that a win.'
-            : 'The office kettle has called a meeting to discuss why everyone keeps forgetting to switch it off. It says the humans have outsourced their thinking to machines but still cannot manage a simple switch. The kettle requests a seat on the board and a proper tea break.',
+            ? 'Fair point, mate; that theory’s a wet biscuit, so where’s the evidence?'
+            : 'Right mate, the office kettle has a better diary than the calendar; at least it knows when everyone needs a proper break. Why are we scheduling meetings to discuss the work instead of doing it when the kettle has already got the mugs out?',
           usage: { neurons: 12 }
         };
       } }
