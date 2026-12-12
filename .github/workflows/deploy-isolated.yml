@@ -55,6 +55,22 @@ jobs:
           echo "CANDIDATE_SOURCE_COMMIT=$candidate_source_commit" >> "$GITHUB_ENV"
           echo "Isolated validation is pinned to $candidate_source_commit."
 
+      - name: Reject superseded isolated candidates before shared test resources
+        if: ${{ github.event_name == 'workflow_run' }}
+        shell: bash
+        env:
+          RELEASE_BRANCH: rusty-production-release-20261211
+          EXPECTED_SOURCE_COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$RELEASE_BRANCH"
+          current_release_head="$(git rev-parse FETCH_HEAD)"
+          if [[ "$current_release_head" != "$EXPECTED_SOURCE_COMMIT" ]]; then
+            echo "::error::This isolated candidate has been superseded; shared Worker and D1 resources will not be touched."
+            exit 1
+          fi
+          echo "Candidate is still the current release-branch head; isolated validation may proceed."
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:

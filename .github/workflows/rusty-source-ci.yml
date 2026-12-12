@@ -132,6 +132,24 @@ jobs:
           if step_names.index(challenge_step) >= step_names.index(draft_step):
               raise SystemExit("The real verification challenge must run before optional draft smoke traffic.")
 
+          if isolated.get("concurrency", {}).get("group") != "rusty-isolated-worker-deploy":
+              raise SystemExit("Isolated validation must serialize access to its shared Worker and D1 test resources.")
+          if step_names.count("Reject superseded isolated candidates before shared test resources") != 1:
+              raise SystemExit("Isolated workflow must reject stale candidates before touching shared test resources.")
+
+          with Path(".github/workflows/deploy-live-release.yml").open(encoding="utf-8") as stream:
+              release_workflow = yaml.load(stream, Loader=yaml.BaseLoader)
+          if release_workflow.get("concurrency", {}).get("group") != "rusty-controlled-production-release":
+              raise SystemExit("Production releases must be serialized.")
+          release_steps = release_workflow["jobs"]["validate-and-deploy"]["steps"]
+          release_step_names = [step.get("name", "") for step in release_steps]
+          if release_step_names.count("Recheck current release head immediately before deployment") != 1:
+              raise SystemExit("Production workflow must recheck release-branch head immediately before deployment.")
+          if release_step_names.count("Deploy the exact validated candidate artifact to the live Worker") != 1:
+              raise SystemExit("Production deployment step must exist exactly once.")
+          if release_step_names.index("Recheck current release head immediately before deployment") + 1 != release_step_names.index("Deploy the exact validated candidate artifact to the live Worker"):
+              raise SystemExit("Release-head freshness check must be the final gate immediately before deployment.")
+
           provenance_path = Path("recovery-artifacts/v98/RECOVERED-SOURCE-TREE.json")
           provenance = __import__("json").loads(provenance_path.read_text(encoding="utf-8"))
           if provenance.get("originalSource", {}).get("commitSha") != "ee2262315d860d401932d92d9d2ab43258eaf85c":
