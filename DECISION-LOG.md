@@ -1,3 +1,20 @@
+## Decision 031 — Restore visitor-rendered profile readback for post visibility
+
+**Decision**
+
+- A public API profile-list row is inventory evidence, not sufficient proof that a post is visible to a visitor.
+- For posts, fetch the visitor-rendered `/u/{agent}` profile page, parse the Posts tab cards, and match the exact post ID and title to the API profile listing. Then read the individual public post and match its ID, exact title/text, Rusty author identity and creation timestamp.
+- Treat the rendered card as the owner-facing visibility evidence. Treat the individual post record as the authoritative content/author/time evidence. The rendered verification badge and API verification status are separate challenge evidence.
+- A rendered post card plus matching individual record is visible even when the verification label is pending; complete the owner-facing action as `visible-unverified`, preserve the pending platform status, settle the original reservation and never resubmit.
+- For comments, retain the public recent-comments listing plus exact individual comment readback matching ID, text, author, parent and timestamp. Do not infer visibility from an unrelated profile-list item.
+- If the rendered post card or exact individual record is missing, ambiguous, mismatched or unavailable, hold only that action. Never turn an inconclusive readback into a global heartbeat pause.
+
+**Implementation and regression coverage**
+
+The heartbeat platform now retrieves and parses the visitor-rendered public profile page separately from the profile API response. It records rendered post counts and distinguishes API-listed posts that are not present in the rendered Posts tab. Individual post verification combines the rendered card with the exact public post record. Regression coverage includes pending-but-visible posts, mismatched identity/content/time, and profile API entries that are not actually rendered.
+
+---
+
 ## Decision 030 — Owner-visible publication completes independently of challenge verification
 
 **Decision**
