@@ -898,3 +898,57 @@ test('each failed verification interpretation is durably taught before its repai
   assert.equal(saved.at(-1).status, 'verified');
   assert.equal(saved.at(-1).learningEventId, 'final');
 });
+
+
+test('normalizes unambiguous nested numeric operands and confidence from Workers AI without relaxing evidence checks', async () => {
+  const nested = {
+    operandA: { value: { number: 20 }, unit: 'metres per second' },
+    operandB: { amount: 5, unit: 'metres per second' },
+    operator: '-',
+    confidence: { score: { value: 0.99 }, explanation: 'high confidence' }
+  };
+  let saved = null;
+  let submitted = null;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    saveAttempt: async record => { saved = record; return true; },
+    solveChallenge: async () => structuredClone(nested),
+    fetchImpl: async (_url, options) => {
+      submitted = JSON.parse(options.body);
+      return response({ success: true, content_type: 'post', content_id: 'p1' });
+    }
+  });
+
+  const out = await handler({ success: true, data: { verification: c } });
+  assert.equal(out.status, 'verified');
+  assert.deepEqual(submitted, { verification_code: c.verification_code, answer: '15.00' });
+  assert.equal(saved.verifiedInterpretation.confidence, 0.99);
+  assert.equal(saved.solverAttempts[0].solverDiagnostics.operandAObjectKeys.includes('value'), true);
+  assert.equal(saved.solverAttempts[0].solverDiagnostics.operandBObjectKeys.includes('amount'), true);
+  assert.equal(saved.solverAttempts[0].solverDiagnostics.confidenceObjectKeys.includes('score'), true);
+  assert.equal(saved.solverAttempts[0].evidenceDerivedFromSource, true);
+});
+
+test('rejects ambiguous nested numeric values and confidence objects instead of choosing a field', async () => {
+  const ambiguous = {
+    operandA: { value: 20, number: 20, unit: 'metres per second' },
+    operandB: { value: 5, unit: 'metres per second' },
+    operator: '-',
+    confidence: { score: 0.99, probability: 0.99 }
+  };
+  let writes = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async () => structuredClone(ambiguous),
+    fetchImpl: async () => { writes += 1; return response({ success: true }); }
+  });
+
+  const out = await handler({ success: true, data: { verification: c } });
+  assert.equal(out.status, 'quarantined');
+  assert.equal(out.reason, 'challenge-solution-failed-local-checks');
+  assert.equal(writes, 0);
+  assert.equal(out.verificationAttempts[0].solverDiagnostics.operandAObjectKeys.length, 3);
+  assert.equal(out.verificationAttempts[0].solverDiagnostics.confidenceObjectKeys.length, 2);
+});
