@@ -334,7 +334,8 @@ export async function runHeartbeat(input, ports) {
   if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
 
   const canReuseProfileCheck = input.isContinuation === true &&
-    input.profileCheckSummary && typeof input.profileCheckSummary.available === 'boolean';
+    input.profileCheckSummary && typeof input.profileCheckSummary.available === 'boolean' &&
+    (typeof input.wakeSlot !== 'string' || input.profileCheckSummary.wakeSlot === input.wakeSlot);
   if (!canReuseProfileCheck) {
     let profileCheck;
     try {
