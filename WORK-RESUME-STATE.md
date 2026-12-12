@@ -1,6 +1,6 @@
 # Rusty — production handover and next actions
 
-**Last verified:** 2026-12-12 19:04 UTC  
+**Last verified:** 2026-12-12 19:06 UTC  
 **Current status:** Version 106 is deployed to 100% traffic from release commit `c6ac11c9698c556d2ef89677337a552a20bfbb6a`. Daily AI allowance is exhausted until 00:00 UTC on 2026-12-13. Production remains deliberately paused because the separate public-verification safety hold remains unresolved.
 
 ## 1. Source of truth
@@ -159,5 +159,5 @@ Post-deployment read of production D1 confirms:
 - These offline results are not a measured live-model 90% accuracy claim. No Workers AI inference, external Cloudflare test calls, remote D1/KV writes, Moltbook requests or real submissions were used.
 - Post-release read-only D1 verification confirms the production operation mode remains `paused`, version **622**, `stopReason=allowance-exhausted`, `pausedAt=2026-12-12T16:29:42.912Z`, with the independent unverified-public-comments safety hold intact. The active logical heartbeat remains `rusty-normal-20261212154500000` at the 15:45 UTC slot. No heartbeat was resumed or started by this deployment.
 - Daily AI allowance still refreshes at **00:00 UTC on 2026-12-13**. The next normal Cron check is **00:15 UTC**. Midnight must not automatically clear the independent public-verification pause. Re-read account telemetry and D1 state, reconcile public action evidence read-only, then resume only by a version-checked change when the separate safety gate is genuinely clear.
-- Workspace state: PR #111, #112 and #113 are merged; duplicate PR #114 and obsolete issue #34 are closed; open PRs **0**, open issues **0**. One production release branch remains active. Preserve historical candidate branches and backup resources until the separate rollback/dependency review.
+- Workspace state: PRs #111, #112, #113 and #114 are merged; obsolete issue #34 is closed as superseded; open PRs **0**, open issues **0**. One production release branch remains active. Preserve historical candidate branches and backup resources until the separate rollback/dependency review.
 
