@@ -2134,6 +2134,21 @@ test('expired scheduled posts cannot be revived by readback recovery after a run
   });
   await firstRuntime.repository.saveJob(heldPost);
 
+  const unavailableSlot = '2026-12-11:interesting-discovery';
+  const unavailableHeldPost = createJob({
+    id: 'expired-unavailable-post-after-restart',
+    idempotencyKey: 'expired-unavailable-post-after-restart-key',
+    priority: 2,
+    reason: 'public-readback-unavailable',
+    kind: 'post',
+    sourceId: unavailableSlot,
+    payload: { postSlotKey: unavailableSlot, text: 'An old post with an unavailable readback must never be published.' },
+    createdAt: '2026-12-11T10:00:00.000Z',
+    scheduledAt: '2026-12-11T10:00:00.000Z',
+    state: 'held'
+  });
+  await firstRuntime.repository.saveJob(unavailableHeldPost);
+
   const deferredSlot = '2026-12-11:provocative-opinion';
   const deferredPost = createJob({
     id: 'expired-deferred-post-after-restart',
@@ -2156,10 +2171,14 @@ test('expired scheduled posts cannot be revived by readback recovery after a run
   await restartedRuntime.run({ runId: 'expired-post-restart-guard', leaseMs: 60_000 });
 
   const savedHeldPost = await restartedRuntime.repository.getJob(heldPost.id);
+  const savedUnavailablePost = await restartedRuntime.repository.getJob(unavailableHeldPost.id);
   const savedDeferredPost = await restartedRuntime.repository.getJob(deferredPost.id);
   assert.equal(savedHeldPost.state, 'held');
   assert.equal(savedHeldPost.reason, 'scheduled-post-slot-expired');
   assert.equal(savedHeldPost.nextAttemptAt, null);
+  assert.equal(savedUnavailablePost.state, 'held');
+  assert.equal(savedUnavailablePost.reason, 'scheduled-post-slot-expired');
+  assert.equal(savedUnavailablePost.nextAttemptAt, null);
   assert.equal(savedDeferredPost.state, 'held');
   assert.equal(savedDeferredPost.reason, 'scheduled-post-slot-expired');
   assert.equal(savedDeferredPost.nextAttemptAt, null);
@@ -2170,7 +2189,10 @@ test('expired scheduled posts cannot be revived by readback recovery after a run
   const secondRestartRuntime = createD1HeartbeatRuntime(options);
   await secondRestartRuntime.run({ runId: 'expired-post-second-restart-guard', leaseMs: 60_000 });
   const afterSecondRestart = await secondRestartRuntime.repository.getJob(heldPost.id);
+  const unavailableAfterSecondRestart = await secondRestartRuntime.repository.getJob(unavailableHeldPost.id);
   assert.equal(afterSecondRestart.state, 'held');
   assert.equal(afterSecondRestart.reason, 'scheduled-post-slot-expired');
-  assert.equal(platform.writes.length, 0, 'neither expired post may reach the public writer');
+  assert.equal(unavailableAfterSecondRestart.state, 'held');
+  assert.equal(unavailableAfterSecondRestart.reason, 'scheduled-post-slot-expired');
+  assert.equal(platform.writes.length, 0, 'no expired post may reach the public writer');
 });
