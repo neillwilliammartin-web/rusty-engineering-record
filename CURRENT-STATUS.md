@@ -21,11 +21,12 @@
 
 ## Current release candidate — not production
 
-- PR [#35](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/35) remains open and unmerged. Candidate branch: `rusty-reliability-current-release-20261211`.
-- Current candidate head: `c376c60f9cd223002edf8fdcacb4040b961096e4`. The preceding runtime-code head `32415cc8a63703b86708b0e83f00d563bb64c6d9` passed source CI run [48918886359](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48918886359): 864 tests, 0 failures, production/isolated dry-runs, reproducible builds, deterministic archive, exact prebuilt dry-run and live-v98 drift check. Artifact ID `16592850813`, digest `sha256:58220b3b6dab92fcf8d908dff460e1bf107f9bd7d1513d84465dc2fba2f128a2`.
-- The candidate branch's latest two commits bring the current release branch's production provenance/deployment gate and main's challenge-first isolated workflow into the candidate branch. Source CI for those workflow changes is pending: run [48919439087](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48919439087), on `c376c60…`. Do not treat the preceding artifact as the exact artifact for this newer head.
-- The current release branch is `rusty-production-release-20261211` at `428a5e849fa6d5194669de6582dfb0d0f7bd39e2`. PR #35 was created against an earlier base snapshot and GitHub still reports it non-mergeable/dirty; its graph is 290 commits ahead and 4 behind. Its base/workflow reconciliation is in progress. PR #35 has no submitted reviews.
-- The reliability code remains candidate-only: held replies do not starve research, retry and idempotency protections, inbox continuation, Profile A/B evidence, bounded draft repair and autonomous verification learning are not yet live behaviour.
+- PR [#35](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/35) remains open and unmerged. Candidate branch: `rusty-reliability-current-release-20261211`; exact current head `13256cd56995e9f27c2e6f9a783114633ba6f4d6`.
+- The branch now contains a merge commit bringing in the current production release branch safeguards. The graph is reconciled: **293 commits ahead, 0 behind**; GitHub reports the PR mergeable. The candidate keeps the manual-only isolated workflow, exact-artifact release gate and two-reviewer provenance approval.
+- The preceding runtime-source commit `32415cc8a63703b86708b0e83f00d563bb64c6d9` passed source CI [48918886359](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48918886359): **864 tests, 0 failures**, production/isolated dry-runs, reproducible build/archive, exact prebuilt dry-run and live-v98 drift check. Its artifact is superseded and must not be used for the current head.
+- Exact-head source CI [48919717982](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48919717982) is running. Workflow YAML validation has passed; the full offline test suite is in progress. No exact-head artifact is confirmed yet.
+- Isolated real-AI proof remains outstanding. The earlier one-shot run hit Workers AI `ai-daily-neuron-quota-exhausted` before the verification challenge; this was a provider-capacity block, not a solver failure.
+- All reliability changes remain candidate-only and are not live Rusty behaviour.
 
 ## Release decision — HOLD
 
