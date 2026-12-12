@@ -227,7 +227,7 @@ test('an accepted uncertain transport is never resent after an authoritative not
     transportOutcome: 'accepted',
     publicReadback: 'unavailable',
     resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' },
-    submissionEvidence: { accepted: true }
+    submissionEvidence: { accepted: true, remoteId: 'comment-visible-pending' }
   });
   ports.storage.getPublicOutcome = async actionId =>
     [...ports.storage.outcomes].reverse().find(outcome => outcome.actionId === actionId) ?? null;
@@ -302,6 +302,31 @@ test('reused uncertain action completes when exact public readback finds it visi
   assert.equal(budget.buckets.ordinary_comment.used, 1);
   assert.equal(budget.buckets.ordinary_comment.uncertain, 0);
   assert.equal(budget.buckets.ordinary_comment.remaining, 24);
+});
+
+test('legacy visible-pending readback with a mismatched item ID remains held', async () => {
+  const h = createHarness({ now });
+  const { ports, calls } = communityPorts(h, {
+    submit: async () => ({
+      accepted: true, verificationRequired: true, verificationStatus: 'pending',
+      verified: false, remoteId: 'submitted-comment-id'
+    }),
+    readback: async () => ({
+      available: true, authoritative: false, visible: true,
+      remoteId: 'different-comment-id', commentId: 'different-comment-id',
+      verificationStatus: 'pending'
+    })
+  });
+  const result = await runHeartbeat({
+    runId: 'visible-pending-wrong-item',
+    leaseMs: 60_000,
+    jobs: [makeJob('thread-participation', 'visible-pending-wrong-item')],
+    heartbeatState: h.heartbeatState
+  }, ports);
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.publicReadback, 'unavailable');
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(calls.submits.length, 1, 'a mismatched item is never submitted again');
 });
 
 test('ambiguous or non-authoritative readback leaves the reservation charged and holds the job', async () => {
