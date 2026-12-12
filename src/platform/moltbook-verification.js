@@ -1229,7 +1229,7 @@ export function classifyVerificationDecision({
     ['+', '-', '*', '/'].includes(solution.op) &&
     typeof solution.answer === 'string' &&
     solution.evidence && typeof solution.evidence === 'object' &&
-    ['operandA', 'operandB', 'operation', 'question'].every(key =>
+    ['operandA', 'operandB', 'question'].every(key =>
       typeof solution.evidence[key] === 'string' && solution.evidence[key].trim().length > 0));
 
   if (uncertainSubmission) {
