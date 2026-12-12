@@ -678,7 +678,7 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
   const start = normalized.indexOf(phrase);
   if (start < 0) return '';
   const rawEnd = positions[start + phrase.length - 1] + 1;
-    .match(/\d+(?:\.\d+)?|[a-z]+|\/|\\/gu) ?? [];
+  const tokens = raw.slice(rawEnd, rawEnd + 80).toLocaleLowerCase('en-US').match(/[0-9]+(?:[.][0-9]+)?|[a-z]+|[/]|[\\]/gu) ?? [];
   const units = [];
   let denominator = false;
   const evidenceHasUnits = Boolean(unitSignature(evidence));
