@@ -707,7 +707,16 @@ export default {
           passRate: results.length ? passed / results.length : 0,
           minimumRequired: Math.ceil(results.length * 0.9),
           meetsTarget: results.length === 10 && passed >= 9,
-          failures: results.filter(result => !result.accepted).map(result => ({ sample: result.sample, reason: result.reason, responseDiagnostics: result.responseDiagnostics, repairAttempts: result.repairAttempts, neurons: result.neurons }))
+          failures: results.filter(result => !result.accepted).map(result => ({
+            sample: result.sample,
+            reason: result.reason,
+            firstAttemptFailure: result.firstAttemptFailure,
+            firstAttemptDiagnostics: result.firstAttemptDiagnostics,
+            validationDiagnostics: result.validationDiagnostics,
+            responseDiagnostics: result.responseDiagnostics,
+            repairAttempts: result.repairAttempts,
+            neurons: result.neurons
+          }))
         };
       };
       const runSmokeTest = async (prompts, draft) => {
