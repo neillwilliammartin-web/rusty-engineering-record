@@ -656,6 +656,7 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
   const start = normalized.indexOf(phrase);
   if (start < 0) return '';
   const rawEnd = positions[start + phrase.length - 1] + 1;
+  const commaBeforeTail = /,\s*$/u.test(raw.slice(0, rawEnd));
   const tokens = raw.slice(rawEnd, rawEnd + 80).toLocaleLowerCase('en-US').replace(/,\s*u+m+\b/giu, ' ').match(/\d+(?:\.\d+)?|[a-z]+|\/|\\/gu) ?? [];
   const units = [];
   let denominator = false;
@@ -664,6 +665,12 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
   let previousUnit = evidenceHasUnits;
   for (let index = 0; index < tokens.length; index += 1) {
     let token = tokens[index];
+    if (index === 0 && commaBeforeTail && collapseRepeatedLetters(token) === 'um') {
+      previousNumber = false;
+      previousUnit = false;
+      denominator = false;
+      continue;
+    }
     const compactToken = token.replace(/([a-z])\1+/gu, '$1');
     if (token === 'per' || compactToken === 'per' || token === '/' || token === '\\') {
       if (previousUnit) denominator = true;
