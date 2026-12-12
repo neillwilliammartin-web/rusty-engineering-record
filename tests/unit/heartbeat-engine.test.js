@@ -795,7 +795,7 @@ test('a public post visible without a required verification mark is held, not ma
 });
 
 
-test('a visible-but-unverified action holds only that item and does not stop the next heartbeat post', async () => {
+test('a publicly visible item completes despite pending challenge status and does not stop the next heartbeat post', async () => {
   const firstNow = '2026-12-09T09:00:00.000Z';
   const h = createHarness({ now: firstNow });
   const submitted = [];
@@ -824,8 +824,9 @@ test('a visible-but-unverified action holds only that item and does not stop the
     jobs: [job('pending-comment-1', 'ordinary-comment', 2, firstNow)],
     heartbeatState: h.heartbeatState
   }, h.ports);
-  assert.equal(held.job.state, 'held');
-  assert.equal(held.resolution.state, 'uncertain');
+  assert.equal(held.job.state, 'completed');
+  assert.equal(held.resolution.state, 'visible');
+  assert.equal(held.resolution.reason, 'public-readback-confirmed-verification-pending');
   assert.equal(held.publicReadback, 'visible-unverified');
 
   h.clock.set('2026-12-09T09:15:00.000Z');
