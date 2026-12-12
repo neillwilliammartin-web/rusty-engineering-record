@@ -1129,7 +1129,13 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     ((!unitsA && unitsB === sourceUnits) || (!unitsB && unitsA === sourceUnits));
   const validSpeedTimeProduct = speedTimeProduct && Boolean(unitsA) && Boolean(unitsB);
   if (!inheritedSpeedUnit && !inheritedForceUnit && !validSpeedTimeProduct &&
-      ((sourceUnits && (!unitsA || !unitsB)) || unitsA !== unitsB)) return fail('unit-evidence-mismatch');
+      ((sourceUnits && (!unitsA || !unitsB)) || unitsA !== unitsB)) {
+    if (Array.isArray(diagnostics)) diagnostics.unitCheck = {
+      rawSourceUnits, sourceUnits, groundedSpeedUnit, unitsA, unitsB,
+      speedMagnitudeChange, speedCueText, inheritedSpeedUnit
+    };
+    return fail('unit-evidence-mismatch');
+  }
   const n = value.operator === '+' ? operandA + operandB :
     value.operator === '-' ? operandA - operandB :
     value.operator === '*' ? operandA * operandB : operandA / operandB;
@@ -1230,7 +1236,8 @@ function summarizeSolverOutput(value, pass, challengeText) {
       source: unitSignature(challengeText),
       groundedSpeedUnit: singleGroundedSpeedUnitSignature(challengeText),
       operandA: unitSignature(item?.aE ?? item?.operandAEvidence),
-      operandB: unitSignature(item?.bE ?? item?.operandBEvidence)
+      operandB: unitSignature(item?.bE ?? item?.operandBEvidence),
+      check: localCheckFailures.unitCheck ?? null
     },
     evidence: item ? {
       operandA: cleanEvidenceText(item.aE ?? item.operandAEvidence, 100),
