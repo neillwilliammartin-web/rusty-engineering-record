@@ -288,6 +288,13 @@ export default {
         return new Response('Not found', { status: 404 });
       }
     }
+    // The token-protected no-side-effect probe confirms that the deployed
+    // version carrying this run's temporary secret is serving POST requests.
+    // Older versions return 404 and cannot accidentally execute scheduled work.
+    if (url.pathname === '/version-probe') {
+      if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+      return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
+    }
     if (url.pathname === '/run-scheduled-now') {
       if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
       if (Date.now() - lastScheduledDiagnosticAt < 60_000) {
