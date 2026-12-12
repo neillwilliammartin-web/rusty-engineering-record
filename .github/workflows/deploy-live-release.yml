@@ -1,0 +1,155 @@
+name: Rusty controlled production release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: "Exact 40-character commit SHA at the head of rusty-production-release-20261211"
+        required: true
+        type: string
+      confirmation:
+        description: "Type DEPLOY- followed by the exact release SHA"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: rusty-controlled-production-release
+  cancel-in-progress: false
+
+jobs:
+  validate-and-deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rusty-production-release-20261211' }}
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - name: Check out the exact requested release commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_sha }}
+          fetch-depth: 0
+
+      - name: Require explicit confirmation and exact current release-branch head
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+          RELEASE_BRANCH: rusty-production-release-20261211
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "A full 40-character commit SHA is required."; exit 1; }
+          [[ "$CONFIRMATION" == "DEPLOY-$RELEASE_SHA" ]] || { echo "Confirmation must exactly match DEPLOY-$RELEASE_SHA."; exit 1; }
+          git fetch --no-tags origin "$RELEASE_BRANCH"
+          branch_sha="$(git rev-parse FETCH_HEAD)"
+          [[ "$RELEASE_SHA" == "$branch_sha" ]] || {
+            echo "Requested SHA is not the current release-branch head."
+            echo "Requested: $RELEASE_SHA"
+            echo "Current:   $branch_sha"
+            exit 1
+          }
+          echo "Explicit confirmation and exact branch-head identity verified: $RELEASE_SHA"
+
+      - name: Require successful source CI and isolated deployment for this exact SHA
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
+        run: |
+          set -euo pipefail
+          runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$RELEASE_SHA&per_page=100")"
+          source_count="$(jq --arg sha "$RELEASE_SHA" '[.workflow_runs[] | select(.head_sha == $sha and .event == "push" and .name == "Rusty source CI" and .conclusion == "success")] | length' <<< "$runs")"
+          isolated_count="$(jq --arg sha "$RELEASE_SHA" '[.workflow_runs[] | select(.head_sha == $sha and .event == "push" and .name == "Rusty isolated validation and deploy" and .conclusion == "success")] | length' <<< "$runs")"
+          [[ "$source_count" -ge 1 ]] || { echo "No successful source CI run exists for $RELEASE_SHA."; exit 1; }
+          [[ "$isolated_count" -ge 1 ]] || { echo "No successful isolated deployment/replay run exists for $RELEASE_SHA."; exit 1; }
+          echo "Exact-SHA source CI and isolated Cloudflare validation both succeeded."
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run the complete offline test suite again
+        run: npm test
+
+      - name: Dry-run production and isolated builds
+        run: |
+          npx wrangler deploy --config wrangler.production-live.jsonc --dry-run
+          npx wrangler deploy --config wrangler.isolated-test.jsonc --dry-run
+
+      - name: Confirm this release contains no unreviewed D1 migration
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin rusty-source-integrated-20261210
+          if git diff --name-only origin/rusty-source-integrated-20261210...HEAD -- migrations/ | grep -q .; then
+            echo "Unexpected D1 migration in this release; stop for separate migration review."
+            exit 1
+          fi
+          echo "No D1 migration changes; production schema remains on the separately verified migration set."
+
+      - name: Deploy the validated exact commit to the live Worker
+        run: npx wrangler deploy --config wrangler.production-live.jsonc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+
+      - name: Verify exact live version, 100 percent traffic, bindings and Cron
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+          RELEASE_SHA: ${{ inputs.release_sha }}
+        run: |
+          set -euo pipefail
+          root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-balls-v1-staging-readonly"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=5" -o /tmp/rusty-deployments.json
+          deployment="$(jq -c '.result.deployments[0]' /tmp/rusty-deployments.json)"
+          version_id="$(jq -r '.versions[0].version_id // empty' <<< "$deployment")"
+          [[ -n "$version_id" ]] || { echo "No active deployment version was returned."; exit 1; }
+          [[ "$(jq -r '.versions | length' <<< "$deployment")" == "1" ]] || { echo "Deployment is split across versions; expected one 100% version."; exit 1; }
+          [[ "$(jq -r '.versions[0].percentage' <<< "$deployment")" == "100" ]] || { echo "The release is not receiving 100% traffic."; exit 1; }
+
+          curl --fail --silent --show-error -H "$auth" "$root/versions/$version_id" -o /tmp/rusty-version.json
+          curl --fail --silent --show-error -H "$auth" "$root/settings" -o /tmp/rusty-settings.json
+          curl --fail --silent --show-error -H "$auth" "$root/schedules" -o /tmp/rusty-schedules.json
+
+          jq -e --arg sha "$RELEASE_SHA" --arg version "$version_id" '
+            .success == true and
+            .result.id == $version and
+            .result.annotations["workers/commit_sha"] == $sha
+          ' /tmp/rusty-version.json >/dev/null
+
+          jq -e '
+            .success == true and
+            (.result.bindings | any(.type == "d1" and .name == "DB" and .database_id == "7d3e71bd-77c5-4840-9e72-f38686a900b6")) and
+            (.result.bindings | any(.type == "ai" and .name == "AI")) and
+            (.result.bindings | any(.type == "secret_text" and .name == "MOLTBOOK_API_KEY")) and
+            (.result.bindings | any(.name == "RUSTY_PUBLIC_ACTIONS_ENABLED" and .text == "true")) and
+            (.result.bindings | any(.name == "MOLTBOOK_AGENT_ID" and .text == "b682038d-a0c4-4db3-bda4-79bb7a103918"))
+          ' /tmp/rusty-settings.json >/dev/null
+
+          jq -e '
+            .success == true and
+            (.result.schedules | length) == 1 and
+            .result.schedules[0].cron == "15,45 * * * *"
+          ' /tmp/rusty-schedules.json >/dev/null
+
+          {
+            echo "## Rusty production release verified"
+            echo "- Commit: `$RELEASE_SHA`"
+            echo "- Cloudflare version: `$version_id`"
+            echo "- Traffic: 100%"
+            echo "- Production D1, AI and secret binding names/types verified (secret value not read)."
+            echo "- Public actions enabled; intended agent identity verified."
+            echo "- Cron verified: `15,45 * * * *`."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Exact deployed commit, active version, 100% traffic, production bindings and Cron verified."
