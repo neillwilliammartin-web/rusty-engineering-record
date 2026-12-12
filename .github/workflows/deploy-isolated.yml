@@ -218,39 +218,6 @@ jobs:
           ' <<< "$response" >/dev/null
           echo "On-demand scheduled handler ran safely in Cloudflare. Isolated AI drafts may be held by QA; errors and public writes must remain zero. Invocation CPU is recorded separately by Workers telemetry."
 
-      - name: Exercise isolated runtime departments and draft generation
-        shell: bash
-        run: |
-          unauthorised_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
-            "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/self-test?benchmark=skip")"
-          test "$unauthorised_status" = "404"
-          response="$(curl --fail --silent --show-error \
-            -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" \
-            "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/self-test?benchmark=skip")"
-          printf '%s\n' "$response" | jq .
-          jq -e '
-            .ok == true and
-            .candidateRuntimeCreated == true and
-            .d1RepositoryRead == true and
-            .isolatedKvRead == true and
-            .publicWritesEnabled == false and
-            .communityActionsAvailable == false and
-            .notificationsDepartmentReady == true and
-            .researchDepartmentReady == true and
-            .writingDepartmentAvailable == true and
-            .aiBindingPresent == true and
-            .writingTestUsesBoundAi == true and
-            .writingTestAccepted == true and
-            .writingTestUsageVerified == true and
-            .benchmarkPolicy == "single-real-ai-smoke-tests-only" and
-            .communityCommentDraftBenchmark.reason == "benchmark-skipped-by-request" and
-            .notificationReplyDraftBenchmark.reason == "benchmark-skipped-by-request" and
-            .communityCommentDraftSmokeTest.accepted == true and
-            .notificationReplyDraftSmokeTest.accepted == true and
-            .publicSubmitBlocked == true and
-            .externalFetchAttempts == 0
-          ' <<< "$response" >/dev/null
-
       - name: Prove Rusty solves an obfuscated verification challenge with real Workers AI
         shell: bash
         run: |
@@ -273,6 +240,70 @@ jobs:
             .publicWritesEnabled == false and
             .externalFetchAttempts == 0
           ' <<< "$response" >/dev/null
+          echo "RUSTY_VERIFICATION_CHALLENGE_STATUS=passed" >> "$GITHUB_ENV"
+
+      - name: Exercise isolated runtime departments and draft generation
+        shell: bash
+        run: |
+          unauthorised_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/self-test?benchmark=skip")"
+          test "$unauthorised_status" = "404"
+          response="$(curl --fail --silent --show-error \
+            -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" \
+            "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/self-test?benchmark=skip")"
+          printf '%s\n' "$response" | jq .
+          # The independent verification challenge runs first, so draft
+          # smoke traffic cannot consume the quota needed to prove challenge solving.
+          # Only an explicit daily-quota response may skip the draft smoke; other
+          # provider failures, empty output and malformed drafts remain hard failures.
+          if jq -e '
+            .writingTestReason == "ai-daily-neuron-quota-exhausted" and
+            .writingTestResponseDiagnostics.failureClass == "provider-error" and
+            .writingTestResponseDiagnostics.providerCode == "daily-neuron-quota-exhausted" and
+            .writingTestResponseDiagnostics.textReturned == false
+          ' <<< "$response" >/dev/null; then
+            jq -e '
+              .ok == true and
+              .candidateRuntimeCreated == true and
+              .d1RepositoryRead == true and
+              .isolatedKvRead == true and
+              .publicWritesEnabled == false and
+              .communityActionsAvailable == false and
+              .notificationsDepartmentReady == true and
+              .researchDepartmentReady == true and
+              .writingDepartmentAvailable == true and
+              .aiBindingPresent == true and
+              .writingTestUsesBoundAi == true and
+              .publicSubmitBlocked == true and
+              .externalFetchAttempts == 0
+            ' <<< "$response" >/dev/null
+            echo "RUSTY_WRITING_SMOKE_STATUS=skipped-provider-quota" >> "$GITHUB_ENV"
+            echo "::warning::Draft smoke checks skipped because Workers AI daily Neurons quota is exhausted. Offline draft tests remain required."
+            exit 0
+          fi
+          jq -e '
+            .ok == true and
+            .candidateRuntimeCreated == true and
+            .d1RepositoryRead == true and
+            .isolatedKvRead == true and
+            .publicWritesEnabled == false and
+            .communityActionsAvailable == false and
+            .notificationsDepartmentReady == true and
+            .researchDepartmentReady == true and
+            .writingDepartmentAvailable == true and
+            .aiBindingPresent == true and
+            .writingTestUsesBoundAi == true and
+            .writingTestAccepted == true and
+            .writingTestUsageVerified == true and
+            .benchmarkPolicy == "single-real-ai-smoke-tests-only" and
+            .communityCommentDraftBenchmark.reason == "benchmark-skipped-by-request" and
+            .notificationReplyDraftBenchmark.reason == "benchmark-skipped-by-request" and
+            .communityCommentDraftSmokeTest.accepted == true and
+            .notificationReplyDraftSmokeTest.accepted == true and
+            .publicSubmitBlocked == true and
+            .externalFetchAttempts == 0
+          ' <<< "$response" >/dev/null
+          echo "RUSTY_WRITING_SMOKE_STATUS=passed" >> "$GITHUB_ENV"
 
       - name: Prove outbound readers remain blocked
         shell: bash
@@ -306,6 +337,29 @@ jobs:
             ([.checks[]] | all)
           ' <<< "$response" >/dev/null
 
+      - name: Revoke the one-run isolated diagnostic secret
+        if: always()
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+        run: |
+          set -euo pipefail
+          root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-isolated-test-worker-20261209"
+          response_file="$RUNNER_TEMP/rusty-delete-test-token.json"
+          status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' \
+            -X DELETE -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "$root/secrets/RUSTY_ISOLATED_TEST_TOKEN")"
+          if [[ "$status" != "200" && "$status" != "404" ]]; then
+            cat "$response_file"
+            echo "::error::Could not revoke the one-run isolated diagnostic token (HTTP $status)."
+            exit 1
+          fi
+          settings="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$root/settings")"
+          jq -e '((.result.bindings // []) | map(select(.name == "RUSTY_ISOLATED_TEST_TOKEN")) | length) == 0' \
+            <<< "$settings" >/dev/null
+          echo "The one-run diagnostic token has been revoked and its binding is absent."
       - name: Create exact-commit isolated validation proof
         if: success()
         shell: bash
@@ -318,13 +372,16 @@ jobs:
             --arg version "$ISOLATED_WORKER_VERSION_ID" \
             --arg versionNumber "$ISOLATED_WORKER_VERSION_NUMBER" \
             --arg validatedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg writingSmoke "${RUSTY_WRITING_SMOKE_STATUS:-not-run}" \
+            --arg challengeStatus "${RUSTY_VERIFICATION_CHALLENGE_STATUS:-not-run}" \
             '{
               candidateSourceCommit: $source,
               validationRunId: $run,
               isolatedWorkerName: $worker,
               isolatedWorkerVersionId: $version,
               isolatedWorkerVersionNumber: $versionNumber,
-              realAiVerification: true,
+              realAiVerification: ($challengeStatus == "passed"),
+              realAiWritingSmoke: $writingSmoke,
               outboundNetworkBlocked: true,
               publicWrites: 0,
               scheduledHandlerPassed: true,
@@ -341,3 +398,26 @@ jobs:
           path: artifacts/isolated-validation/isolated-validation-proof.json
           if-no-files-found: error
           retention-days: 30
+
+      - name: Remove the one-run diagnostic secret
+        if: always()
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          url="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/scripts/rusty-isolated-test-worker-20261209/secrets/RUSTY_ISOLATED_TEST_TOKEN"
+          status="$(curl --silent --show-error --output "$RUNNER_TEMP/rusty-secret-delete.json" --write-out '%{http_code}' \
+            --request DELETE \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "$url")"
+          if [[ "$status" != "200" && "$status" != "404" ]]; then
+            cat "$RUNNER_TEMP/rusty-secret-delete.json"
+            echo "::error::Could not remove the per-run isolated diagnostic secret (HTTP $status)."
+            exit 1
+          fi
+          settings="$(curl --fail --silent --show-error \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/scripts/rusty-isolated-test-worker-20261209/settings")"
+          jq -e '.success == true and ([.result.bindings[]? | select(.name == "RUSTY_ISOLATED_TEST_TOKEN")] | length == 0)' <<< "$settings" >/dev/null
+          echo "Verified the one-run diagnostic secret is absent from the isolated Worker."
