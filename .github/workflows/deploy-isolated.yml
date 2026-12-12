@@ -2,28 +2,6 @@
 name: Rusty isolated validation and deploy
 
 on:
-  push:
-    branches:
-      - rusty-source-integrated-20261210
-      - rusty-heartbeat-starvation-fix-20261211
-      - rusty-split-release-overlay-20261211
-      - rusty-heartbeat-split-20261211
-      - rusty-post-output-retry-20261211
-      - rusty-heartbeat-reliability-fixes-20261211
-      - rusty-wakeslot-minute-normalization-20261211
-      - rusty-inbox-pagination-overlay-20261211
-      - rusty-reliability-current-release-20261211
-      - rusty-production-release-20261211
-    paths:
-      - src/**
-      - tests/**
-      - migrations/**
-      - package.json
-      - package-lock.json
-      - wrangler.isolated-test.jsonc
-      - .github/workflows/deploy-isolated.yml
-      - .github/workflows/deploy-live-release.yml
-      - .github/workflows/rusty-source-ci.yml
   workflow_dispatch:
     inputs:
       source_branch:
