@@ -44,7 +44,7 @@ export function canonicalizeWorkerModuleBytes(moduleBytes) {
   // Cloudflare's content readback can serialize JavaScript line endings as CRLF.
   // Canonicalise only transport line endings and a leading UTF-8 BOM; preserve
   // every other source character so substantive code changes still fail SHA checks.
-  const canonicalText = text.replace(/^\\uFEFF/u, '').replace(/\\r\\n/g, '\\n');
+  const canonicalText = text.replace(/^\uFEFF/u, '').replace(/\r\n/g, '\n');
   return Buffer.from(canonicalText, 'utf8');
 }
 
