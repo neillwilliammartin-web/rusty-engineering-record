@@ -1315,7 +1315,7 @@ export function buildVerificationLearningGuidance(records = []) {
   });
   const negative = failed.slice(0, positive.length ? 1 : 2)
     .map((lesson, index) => 'Learning from failed attempt ' + (index + 1) + ': ' + lesson);
-  return [...negative, ...positive].join('\n').slice(0, 400);
+  return [...negative, ...positive].join('\n').slice(0, 700);
 }
 
 function sanitiseLearningAttempt(item) {
@@ -1356,7 +1356,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       : null;
     const lessons = buildVerificationLearningGuidance(previousFailures);
     const puzzle = String(challengeText ?? '');
-    if (!puzzle.trim() || puzzle.length > 700) return null;
+    if (!puzzle.trim() || puzzle.length > 400) return null;
     const prompt = [
       'Solve the final arithmetic question.',
       independent,
