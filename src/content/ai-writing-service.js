@@ -137,11 +137,23 @@ function markContentRejected(diagnostics) {
 function classifyProviderError(error) {
   const raw = String(error?.code ?? error?.name ?? 'unknown').toLowerCase();
   const message = String(error?.message ?? '').toLowerCase();
+  const status = Number(error?.status ?? error?.statusCode ?? error?.response?.status);
   const dailyQuotaExhausted = /used up (?:your )?daily free allocation|daily free allocation of [0-9,]+ neurons|free allocation.{0,40}neurons/u.test(message);
   const timeout = /timeout|timed.?out|abort|deadline|504/u.test(raw) ||
-    /timeout|timed.?out|abort|deadline/u.test(message);
-  const code = dailyQuotaExhausted ? 'daily-neuron-quota-exhausted'
-    : timeout ? 'timeout' : safeResponseLabel(raw, 'provider');
+    /timeout|timed.?out|abort|deadline/u.test(message) || status === 408 || status === 504;
+  // Preserve a useful, non-sensitive failure category. Provider messages and
+  // raw error objects are deliberately never retained in runtime records.
+  const providerCode = dailyQuotaExhausted ? 'daily-neuron-quota-exhausted'
+    : timeout ? 'timeout'
+      : status === 400 || /invalid (?:request|input|parameter)|unknown parameter|unexpected parameter/u.test(message) ? 'invalid-request'
+        : status === 401 || /unauthori[sz]ed|authentication failed/u.test(message) ? 'authentication-error'
+          : status === 402 || /billing required|payment required|billing is not enabled/u.test(message) ? 'billing-required'
+            : status === 403 || /not allowed to access|access denied|forbidden|not entitled/u.test(message) ? 'access-denied'
+              : status === 404 || /model (?:was )?not found|no such model|model not available/u.test(message) ? 'model-not-found'
+                : status === 429 || /rate limit|too many requests/u.test(message) ? 'rate-limit-exceeded'
+                  : status >= 500 && status < 600 ? 'upstream-unavailable'
+                    : safeResponseLabel(raw, 'provider');
+  const code = providerCode;
   return {
     reason: dailyQuotaExhausted ? 'ai-daily-neuron-quota-exhausted'
       : timeout ? 'ai-provider-timeout' : 'ai-provider-error',
