@@ -120,7 +120,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   assert.equal(report.pending, 0);
   assert.equal(report.workingLimit, 9_284);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 589);
+  assert.equal(report.protectedReserve, 716);
   const sharedParentBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', NOW);
   assert.ok(sharedParentBudget.used >= 1_000,
     'the shared parent budget must include the simulated other-Worker baseline');
@@ -178,7 +178,7 @@ test('community work cannot consume the protected notification reserve and each 
   assert.equal(report.used, communityUsed);
   assert.equal(report.workingLimit, 9_284);
   assert.equal(report.dailyLimit, 10_000);
-  assert.equal(report.protectedReserve, 589);
+  assert.equal(report.protectedReserve, 716);
   assert.equal(report.pending, 0);
 
   let communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
