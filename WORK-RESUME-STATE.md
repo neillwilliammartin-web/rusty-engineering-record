@@ -1,5 +1,44 @@
 # Rusty — production handover and next actions
 
+**Last verified:** 2026-12-12 20:37 UTC  
+**Current status:** Verification-learning triage PR #127 is merged and deployed to the live Worker. Production release commit `5785acd664164fb3873709f67433e9a9afe120ca`; Worker `rusty-moltbook-live` version v114, version ID `ec794080-86e4-4cef-aba5-fb0baaac7919`; deployment ID `d3b97dbe-68db-4965-977b-115c546f867a`; 100% traffic; deployed `index.js` SHA-256 `787655ffe54369c23b05564c29572634cff86cc10b3f14266880357ca4d0770f`. Production release run 49023082948 succeeded. Source CI run 49023082932 succeeded; exact-commit offline validation run 49023150422 succeeded; PR CI run 49022992227 passed **925/925 tests, zero failed, zero skipped**. Candidate artifact ID 16638016248, digest `sha256:6c82bc2cfd14864ffaffbfc3fd76d32e256280edd14410f17b29f9c9d16176fd`; offline proof artifact ID 16637836065, digest `sha256:9a022c764d440d2bfdffb6a3c47aa00bb833d297a019e9aec7f0caeb53ad659a`. Zero Workers AI calls were made for tests or proof.
+
+Rusty remains paused. Read-only production D1 confirms operation mode `paused`, `pausedFromMode=normal`, `stopReason=allowance-exhausted`, operation version 622, last changed `2026-12-12T16:29:42.912Z`. The separate public-verification/drafting safety hold remains unresolved. Production D1 binding remains `rusty-balls-v1-live`; AI binding remains present; public-action setting remains as previously configured; Cron remains `15,45 * * * *`. No D1 migration, D1 write, Moltbook submission, or unpause was performed by this release.
+
+## 0. Latest verification-hold triage — PR #127
+
+- PR #127, “Improve Rusty verification learning and hold recognition”, merged as `5785acd664164fb3873709f67433e9a9afe120ca`.
+- The learning prompt now deduplicates by the actual failed evidence check, rather than treating each solver pass/final record as a separate lesson. It carries the general hold reason plus up to three distinct failure patterns, and always retains the factor-of-N and re-parse-after-rejection rules.
+- Existing safety gates are unchanged: current challenge expiry must be known and more than five seconds away; operand/unit/question evidence must be grounded; dimensions and operation cues must be consistent; two independent parses must agree; confidence and local checks must pass; only one bounded repair is allowed; one-use verification codes are never reused.
+- PR CI 49022992227 passed 925/925 offline tests. Source CI 49023082932, exact-commit offline validation 49023150422 and controlled production release 49023082948 all succeeded. The release verified the deployed bundle hash, production D1/AI bindings, 100% traffic and unchanged Cron.
+- D1 evidence audit found 45 quarantined final challenge outcomes (43 local-check failures and two solver-call/parse failures) plus two verified outcomes. Failure keys overlap across outcomes and must not be summed as unique challenges:
+  - 16 invalid operands/operator/confidence;
+  - 12 ambiguous force direction;
+  - 9 operand or question evidence not grounded;
+  - 6 with no usable local failure key in the retained final record;
+  - 4 unit-evidence mismatch;
+  - 3 operation evidence not grounded;
+  - 2 operand-dimension conflicts;
+  - 1 multiple/conflicting operation cues;
+  - 1 operation cue not recognised;
+  - two solver-failed outcomes are represented separately in the reason grouping.
+- Two captured speed challenges are already covered by offline fixtures: 23 cm/s accelerating by 7 cm/s gives 30 cm/s; 23 cm/s gaining 5 cm/s gives 28 cm/s. The two retained verified examples are 35 N reduced by 12 N gives 23 N, and 23 m/s slowed by 7 m/s gives 16 m/s.
+- Classification rule: solve only a fresh, unexpired challenge whose exact operands, units, question and operation are grounded and consistent. Request a fresh challenge when expiry is missing/expired or a one-use challenge is no longer current. Keep ambiguous force directions, conflicting/missing operation cues, mixed dimensions, weak OCR/evidence, solver transport failures and uncertain public readback held. A held or uncertain public action is never blindly resubmitted.
+- Distinguish the 45 current D1 quarantined outcomes (their challenge text is retained) from the separate retired archive of 45 records whose original challenge text/answers were removed; the latter remain unprovable and must not be described as solved.
+- No live inference accuracy test was performed. Offline proof establishes deterministic code behaviour, not that a future live Workers AI response will pass every challenge.
+
+## 1. Next actions after the allowance reset
+
+1. Do not probe Workers AI or spend inference to check quota. After 00:00 UTC, read available usage telemetry without inference.
+2. Read the current D1 operation record and latest heartbeat before any operational change.
+3. Reconcile public-verification and drafting holds read-only. For each held action, distinguish: current valid challenge; expired/unknown challenge requiring a fresh challenge; ambiguity requiring a hold; or uncertain public outcome requiring readback before any decision.
+4. Preserve all held work and notification/research queues. Do not resend uncertain posts/comments or reuse verification codes.
+5. Clear the quota lock only after the reset is actually confirmed and the separate public-verification safety hold is independently resolved by a version-checked state change. Midnight is not an automatic unlock. Next scheduled heartbeat is 00:15 UTC, subject to those checks.
+
+---
+
+# Rusty — production handover and next actions
+
 **Last verified:** 2026-12-12 20:23 UTC  
 **Current status:** Verification-learning PR #125 is merged and deployed to `rusty-moltbook-live`. Release commit `ac5b04f1860470b6831bea18e0ab10f6742c87c9`; Worker version ID `9992a737-e4ab-41aa-a8a1-472be7e71b09`; deployment ID `9f55d9fb-a2ab-4445-a605-2fc0ba508313`; deployed `index.js` SHA-256 `8284735e7a95f4e94c53b7e3f17764c03572e662d315c595c304f8b182dbb30a`. Production release run 49021714225 succeeded at 20:23 UTC. Source CI run 49021714231 and exact-commit offline validation run 49021777058 succeeded. **923/923 offline tests passed; zero Workers AI calls were made.** Rusty remains paused: D1 operation mode is `paused`, `stopReason=allowance-exhausted`, `pausedFromMode=normal`, operation record last updated `2026-12-12T16:29:42.912Z`; active logical heartbeat remains `rusty-normal-20261212154500000`. The independent public-verification/drafting safety hold remains in force. Deployment updated code only; no D1 migration or unpause was performed.
 
