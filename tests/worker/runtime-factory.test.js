@@ -74,8 +74,8 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, null);
-  assert.equal(totalAiBudget.workingLimit, 9632);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 368);
+  assert.equal(totalAiBudget.workingLimit, 9677);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 323);
   assert.equal(requests, 0);
 });
 
@@ -163,6 +163,35 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   const usage = await runtime.repository.getAiUsageReport('2026-12-08T02:00:00.000Z');
   assert.equal(usage.calls, 2);
   assert.equal(usage.measured, 37);
+});
+
+test('live community writer keeps first drafts at 192 tokens and uses one reserved 512-token repair', async () => {
+  const aiCalls = [];
+  let attempt = 0;
+  const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+    aiCalls.push({ model, input });
+    return attempt++ === 0
+      ? { response: 'That is a fair', finish_reason: 'length', usage: { neurons: 8 } }
+      : { response: 'Fair point, mate; test the claim before calling it settled.', finish_reason: 'stop', usage: { neurons: 12 } };
+  } } }), {
+    fetchImpl: async () => { throw new Error('no network expected'); },
+    clock: { now: () => '2026-12-12T09:00:00.000Z' }
+  });
+  const result = await runtime.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'A real community discussion',
+    context: 'A specific claim needs a direct, useful response.'
+  });
+
+  assert.equal(result.accepted, true);
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
+  assert.equal(aiCalls.length, 2);
+  assert.equal(aiCalls[0].input.max_tokens, 192);
+  assert.equal(aiCalls[1].input.max_tokens, 512);
+  assert.equal(aiCalls[1].input.temperature, 0.2);
+  assert.match(aiCalls[1].input.messages[0].content, /do not reconsider whether to skip or return \\[SKIP\\]/u);
+  assert.match(aiCalls[1].input.messages[1].content, /A specific claim needs a direct, useful response/u);
 });
 
 test('full runtime factory parses GPT-OSS Responses API output and settles the real D1 repository', async () => {
