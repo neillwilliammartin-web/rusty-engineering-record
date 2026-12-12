@@ -449,6 +449,7 @@ export function createMoltbookNotificationSynchronizer({
         pendingNotificationReplyJobs: 0,
         maxPendingNotificationReplyJobs: maxPendingReplyJobs,
         outstandingNotificationReplyJobs: 0,
+        heldNotificationReplyJobs: 0,
         maxOutstandingNotificationReplyJobs: maxOutstandingReplyJobs,
         notificationReplyDraftBudget: 0,
         notificationReplyQueueChecked: false,
