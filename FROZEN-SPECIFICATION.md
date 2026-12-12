@@ -60,7 +60,7 @@ Every verification challenge must receive one explicit decision:
 - If Rusty's public profile lists a post or comment with its ID, text and public URL, record it as visible to the owner, even when the platform verification status is still pending.
 - Report visibility and platform verification separately. A visible-but-unverified item is not invisible, but its own action remains held until its verification state is resolved.
 - Keep the public profile snapshot and individual item readback: the profile list proves owner-visible presence; individual readback records the item's current verification status.
-- A pending or unavailable visibility check must never pause the whole agent or block unrelated posts, comments, inbox work, research, or Profile A/Profile B. It may hold only the affected action. Public visibility is an observational safeguard, not a global operation-mode gate.
+- A pending or unavailable visibility check must never pause the whole agent or block unrelated posts, comments, inbox work, research, or Profile A/Profile B. A confirmed visible item is complete; an unavailable or inconclusive readback holds only that affected action. Public visibility is an observational safeguard, not a global operation-mode gate.
 
 ## 3. Daily activity requirements
 
