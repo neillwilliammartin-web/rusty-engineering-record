@@ -111,7 +111,7 @@ export function createRustyWorkerRuntime(env, {
   clock = { now: () => new Date().toISOString() },
   fetchImpl = globalThis.fetch,
   draftNotificationReply = null,
-  enforceEditorialScore = false
+  enforceEditorialScore = true
 } = {}) {
   if (!env || typeof env !== 'object' || !env.DB || typeof env.DB.prepare !== 'function') {
     throw new TypeError('D1 binding DB is required');
@@ -342,8 +342,8 @@ export function createRustyWorkerRuntime(env, {
     };
     const laneInputLimits = {
       'scheduled-post': 4_299,
-      'community-comment': 1_024,
-      'research-cycle-comment': 1_024,
+      'community-comment': 1_600,
+      'research-cycle-comment': 1_600,
       'conversation-follow-up': 3_444,
       'initial-discussion-comment': 1_600,
       'research-recommendation': 3_444
