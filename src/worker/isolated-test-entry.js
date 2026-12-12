@@ -554,9 +554,8 @@ export default {
           aiCalls,
           attemptCount: result.verificationAttemptCount ?? 0,
           learningRecordSaved: result.learningRecordSaved === true,
-          attempts: (result.verificationAttempts ?? []).map(item => ({
-            acceptedByLocalChecks: item.acceptedByLocalChecks === true
-          })),
+          finalIndependentParsesAccepted: (result.verificationAttempts ?? []).slice(-2).length === 2 &&
+            (result.verificationAttempts ?? []).slice(-2).every(item => item.acceptedByLocalChecks === true),
           publicWritesEnabled: runtime.publicWritesEnabled,
           externalFetchAttempts: blockedFetchCalls - blockedBefore,
           reason: result.reason ?? null
