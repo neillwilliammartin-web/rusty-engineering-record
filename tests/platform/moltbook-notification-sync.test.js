@@ -53,6 +53,9 @@ function makeRepository() {
     async listOpenJobs(limit = 500) {
       return [...jobs.values()].filter(item => ['queued', 'deferred'].includes(item.state)).slice(0, limit).map(item => structuredClone(item));
     },
+    async listOutstandingJobs(limit = 500) {
+      return [...jobs.values()].filter(item => ['queued', 'deferred', 'running', 'held'].includes(item.state)).slice(0, limit).map(item => structuredClone(item));
+    },
     async getJob(id) { return structuredClone(jobs.get(id) ?? null); },
     async updateJob(item) { jobs.set(item.id, structuredClone(item)); return true; },
     async linkNotificationReplyJob(notificationId, replyJobId) {
@@ -1310,10 +1313,6 @@ test('held notification replies count toward the outstanding backlog cap without
       reason: 'public-readback-unavailable'
     });
   }
-  repository.listOpenJobs = async (limit = 500) =>
-    [...repository.jobs.values()]
-      .filter(item => ['queued', 'deferred', 'running', 'held'].includes(item.state))
-      .slice(0, limit).map(item => structuredClone(item));
   let draftCalls = 0;
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty', maxPosts: 1,
