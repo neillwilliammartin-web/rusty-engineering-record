@@ -721,7 +721,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           let drafted;
           try { drafted = await writing.draftComment({
             purpose: 'initial-discussion-comment',
-            maxOutputTokens: 120,
+            maxOutputTokens: 192,
+            maxInputChars: 1_600,
+            compactPrompt: 'initial-discussion',
             subject: `Join discussion: ${postTitle}`,
             context: JSON.stringify({ threadId: item.id, title: postTitle, body: postBody, sourceUrl: item.url ?? null, matchedInterests: item.matchedInterests ?? [], recentComments: comments, researchContext: creativeContext.research }),
             sourceText: [postTitle, postBody, ...comments.map(comment => `${comment.author}: ${comment.text}`)].join('\n'),
