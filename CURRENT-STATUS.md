@@ -1,53 +1,56 @@
 # Rusty Current Engineering Status
 
-> **Authoritative snapshot — 2026-12-12 02:31 UTC.** This section supersedes all older status statements below. Older entries are retained for audit only. See [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) for the single release procedure.
+> **Authoritative snapshot — 2026-12-12 02:34 UTC.** This section supersedes older status statements below. Historical notes are retained for audit; follow [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) for current operations.
 
-## Production — unchanged
+## Production — verified unchanged
 
-- Worker: `rusty-balls-v1-staging-readonly` (confirmed production).
+- Cloudflare Worker: `rusty-balls-v1-staging-readonly` (the confirmed production Rusty).
 - Active version: **v98**, ID `1db9729f-c919-42e4-96b5-a154e26d651b`; deployment `04227c47-0996-4a36-94b1-d1aa31caf811`; **100% traffic**.
 - Cron: `15,45 * * * *`.
-- Annotated source SHA: `ee2262315d860d401932d92d9d2ab43258eaf85c`, not present in the inspected repository.
+- Annotated source SHA: `ee2262315d860d401932d92d9d2ab43258eaf85c`, currently absent from inspected Git history.
 - Live `index.js`: 838,362 bytes; SHA-256 `3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1`.
-- No production Worker, D1, KV, secret, Cron or traffic mutation has been performed during this work.
+- No production Worker, D1, KV, secret, Cron or traffic mutation has been performed.
 
-## Isolated test environment
+## Isolated test environment — verified
 
-- Worker: `rusty-isolated-test-worker-20261209`; isolated D1 `beef045c-1d5a-416d-b76b-0468a1065167`; isolated KV `f5d978ef948d4d09a92e8ef26c6a4c34`.
-- Zero-UUID identity; public actions disabled; `RUSTY_ISOLATED_NO_NETWORK=true`; no recurring Cron.
-- One-shot run [48918895893](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48918895893) deployed older candidate `5087637…` only to isolation. Offline tests, isolated build, migrations, CPU index, isolation checks and immediate scheduled-handler test passed. Provider-backed draft smoke returned `daily-neuron-quota-exhausted` with no output; the verification challenge did not run; no proof artifact was created. This was a provider quota block, not a Rusty challenge-solver failure.
-- The temporary workflow used for that run was deleted. The one-run `RUSTY_ISOLATED_TEST_TOKEN` secret was revoked; the settings read showed the secret binding absent. The isolated Worker schedules list is empty.
-- Permanent isolated workflow is now challenge-first, before optional writer smoke; only a positively identified daily quota error can skip that optional writer smoke. Other provider, empty-output, malformed-output and refusal cases remain failures. It also revokes the one-run token on every exit path and verifies the binding is absent. This change has not yet completed a fresh end-to-end run.
+- Worker: `rusty-isolated-test-worker-20261209`; separate D1 `beef045c-1d5a-416d-b76b-0468a1065167`; separate KV `f5d978ef948d4d09a92e8ef26c6a4c34`.
+- Zero-UUID identity; public actions disabled; `RUSTY_ISOLATED_NO_NETWORK=true`; no Cron.
+- Latest observed isolated deployment: version #281, ID `96805a11-b2c3-42cf-8bb0-3bd095a269e4`, 100% isolated traffic. Settings show no `RUSTY_ISOLATED_TEST_TOKEN` secret binding.
+- One-shot run [48918895893](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48918895893) deployed older candidate code only to isolation. Offline tests, D1 migrations/index, isolation checks and scheduled-handler invocation passed. Workers AI then returned `ai-daily-neuron-quota-exhausted`; Rusty correctly classified a provider error with no returned text. The verification challenge was not executed, so no proof artifact was issued. This is not a solver failure.
+- The permanent isolated workflow now runs the challenge before optional draft smoke tests, allows only an explicit daily-quota response to skip optional writer smoke, and removes the per-run diagnostic secret on every exit path. The cleanup step explicitly receives the Cloudflare account ID and verifies the secret binding is absent. These latest workflow changes still need their exact-head CI and isolated run.
 
-## Current release candidate — not production
+## Current candidate — not production
 
-- PR [#35](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/35) remains open and unmerged. Candidate branch: `rusty-reliability-current-release-20261211`; exact head `13256cd56995e9f27c2e6f9a783114633ba6f4d6`.
-- The candidate branch now includes the current production release branch as an ancestor. Its graph is reconciled: **293 commits ahead, 0 behind**; GitHub reports the PR mergeable. The candidate retains manual-only isolated validation, strict exact-artifact release checks, exact-commit isolated proof and two-reviewer provenance approval.
-- Source CI [48919717982](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48919717982) completed successfully for the PR merge test: **865 tests passed, 0 failed**, workflow YAML validation, production and isolated dry-runs, repeat build, deterministic archive, exact prebuilt dry-run and live-v98 drift check all passed.
-- GitHub tested the synthetic PR merge commit `07e43a661dcc79263ce34b2db045232740db61f8` (candidate head `13256cd…` merged into current release base). Artifact ID `16591519071`, digest `sha256:04f0dce23228aecb1fad074fa7fe7955870fea5d2ed4b3d2bea0896c0c559051`. This is a PR merge-validation artifact, **not** the final post-merge release-branch artifact. After any approved PR merge, source CI and isolated proof must run again on the resulting exact release-branch commit.
-- The earlier parent artifact `16592850813` is superseded and must not be used for release.
-- Exact-commit real-AI proof remains outstanding. The earlier one-shot isolated run hit Workers AI `ai-daily-neuron-quota-exhausted` before the verification challenge; this was a provider-capacity block, not a solver failure.
-- All reliability changes remain candidate-only and are not live Rusty behaviour.
+- PR [#35](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/35), branch `rusty-reliability-current-release-20261211`.
+- Exact current head: `f322cf342341d674225ddbc625055db4b3fbaebf`.
+- The candidate now includes the production release branch safeguards. Git graph is reconciled: **300 commits ahead, 0 behind**; GitHub reports the PR mergeable. The PR has no submitted reviews yet.
+- Exact-head source CI has two runs:
+  - Pull-request integration check [48919890803](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48919890803): in progress.
+  - Push build/artifact run [48919886552](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48919886552): queued.
+- Use only the **push run's** artifact for an exact release SHA. A pull-request run checks GitHub's synthetic merge commit and its artifact is not interchangeable with the branch-head artifact.
+- The last completed runtime-code suite on the earlier source head passed **864 tests, 0 failures** with reproducible production/isolated dry-runs, deterministic archive comparison, exact prebuilt dry-run and live-v98 drift check. The latest candidate head adds release-workflow safeguards and isolated-secret cleanup, so its own exact-head CI is still required.
+- Runtime changes remain candidate-only: held replies must not starve Profile A/B research; retry timing and idempotency are bounded; inbox pagination/continuation is safe; profile execution is recorded; draft output-limit repair is bounded; verification solving is autonomous with learning records. None of these changes are live behaviour yet.
 
 ## Release decision — HOLD
 
-Production remains **v98**. There is no safe production promotion path yet.
+Production remains **v98**. No candidate code has been deployed.
 
-1. **Original source provenance is the hard gate.** The live v98 annotation references `ee2262315d860d401932d92d9d2ab43258eaf85c`, which is missing from repository history. Partial source reconstruction and compiled bundle recovery are not a substitute. The current production workflow blocks until that exact source commit is restored and the candidate descends from it.
-2. **Exact-commit isolated proof is outstanding.** Rusty must independently solve the obfuscated real Workers AI challenge, save its learning record, validate the result and complete network-block, public-write-zero and D1 replay checks on the exact candidate SHA. No human answer or completion bypass.
-3. **Current head build is pending.** Run [48919439087](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48919439087) must pass before treating the latest branch head as build-verified.
-4. **PR review is outstanding.** PR #35 currently has no submitted reviews; do not merge an unreviewed or non-mergeable PR.
+1. **Original source provenance:** the exact v98 annotation SHA `ee2262315d860d401932d92d9d2ab43258eaf85c` is missing from repository history. The current production workflow blocks unless that exact Git commit is restored and is an ancestor of the release. A compiled bundle or reconstructed source is not a substitute.
+2. **Exact-commit isolated proof:** Rusty must independently solve the real Workers AI verification challenge, save its learning record, and pass network-block, public-write-zero and D1 replay checks on the exact release SHA. The previous run did not execute the challenge due quota exhaustion.
+3. **Exact-head CI/artifact:** the current candidate's push run must complete successfully and produce the artifact pinned to the same full SHA.
+4. **Independent review:** PR #35 has no submitted reviews. The production gate also requires a candidate-pinned approval record with two distinct reviewers and exact asset hashes. No reviewer identities may be invented.
 
 ## Repository organization
 
 - [README.md](README.md) is the entry point.
-- [CURRENT-STATUS.md](CURRENT-STATUS.md) is the only current state snapshot; older status text below is an audit archive.
+- This file is the single current status snapshot; older material below is an audit archive.
 - [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the canonical source → CI → isolated proof → review → production release procedure.
-- Release branch safeguards have been brought into the candidate workflows, but the branch graph still needs a clean fast-forward/merge reconciliation. Historical branches are preserved; none have been deleted.
+- Production branch safeguards are merged into the candidate branch; branch graph is aligned. Historical branches have not been deleted.
 
 ---
 
 ## Historical audit archive — superseded by the snapshot above
+
 **Last verified: 2026-12-10 (UTC)**
 
 This file supersedes stale "initial documentation" statements in earlier planning notes where they conflict with the evidence below. It records the live/test architecture and the current CPU-validation boundary.
