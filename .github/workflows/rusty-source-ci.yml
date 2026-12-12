@@ -14,6 +14,9 @@ on:
       - "package-lock.json"
       - ".github/workflows/rusty-source-ci.yml"
       - ".github/workflows/deploy-isolated.yml"
+      - ".github/workflows/deploy-live-release.yml"
+      - "RELEASE-MARKER.txt"
+      - "recovery-artifacts/v98/**"
   push:
     branches:
       - rusty-cpu-preflight-20261210
@@ -27,6 +30,7 @@ on:
       - rusty-wakeslot-minute-normalization-20261211
       - rusty-inbox-pagination-overlay-20261211
       - rusty-reliability-current-release-20261211
+      - rusty-production-release-20261211
     paths:
       - "src/**"
       - "tests/**"
@@ -37,6 +41,9 @@ on:
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/rusty-source-ci.yml"
+      - ".github/workflows/deploy-live-release.yml"
+      - "RELEASE-MARKER.txt"
+      - "recovery-artifacts/v98/**"
 
 permissions:
   contents: read
@@ -82,6 +89,9 @@ jobs:
           tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner -cf "$bundle_dir/candidate-bundle.tar" -C "$bundle_dir" "${bundle_files[@]#"$bundle_dir"/}"
           printf 'SOURCE_COMMIT=%s\n' "$GITHUB_SHA" > "$bundle_dir/CANDIDATE-METADATA.txt"
           sha256sum "$bundle_dir/candidate-bundle.tar" | tee "$bundle_dir/CANDIDATE-BUNDLE-SHA256.txt"
+
+      - name: Dry-run upload of the exact prebuilt candidate (no re-bundling)
+        run: npx wrangler deploy artifacts/rusty-production-candidate/index.js --no-bundle --config wrangler.production-live.jsonc --dry-run
 
       - name: Upload exact production candidate and build manifest
         uses: actions/upload-artifact@v4
