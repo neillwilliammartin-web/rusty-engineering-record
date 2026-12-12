@@ -2163,5 +2163,14 @@ test('expired scheduled posts cannot be revived by readback recovery after a run
   assert.equal(savedDeferredPost.state, 'held');
   assert.equal(savedDeferredPost.reason, 'scheduled-post-slot-expired');
   assert.equal(savedDeferredPost.nextAttemptAt, null);
+
+  // A second restart must not put the terminal expiry hold back into the
+  // readback-recovery queue.
+  clock.advanceBy(15 * 60_000);
+  const secondRestartRuntime = createD1HeartbeatRuntime(options);
+  await secondRestartRuntime.run({ runId: 'expired-post-second-restart-guard', leaseMs: 60_000 });
+  const afterSecondRestart = await secondRestartRuntime.repository.getJob(heldPost.id);
+  assert.equal(afterSecondRestart.state, 'held');
+  assert.equal(afterSecondRestart.reason, 'scheduled-post-slot-expired');
   assert.equal(platform.writes.length, 0, 'neither expired post may reach the public writer');
 });
