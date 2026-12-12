@@ -110,7 +110,8 @@ function summarizeAiResponse(result, text) {
           : failureClass === 'skip' ? 'skip'
             : failureClass === 'malformed-output' ? 'malformed' : 'empty';
   const providerCodeRaw = result?.error?.code ?? result?.result?.error?.code;
-  const providerCode = safeResponseLabel(providerCodeRaw, 'provider');
+  const providerCode = Number(providerCodeRaw) === 4006 || String(providerCodeRaw ?? '') === '4006'
+    ? 'daily-neuron-quota-exhausted' : safeResponseLabel(providerCodeRaw, 'provider');
   return {
     responseShape: typeof result === 'string' ? 'string' :
       result && typeof result === 'object'
@@ -138,7 +139,8 @@ function classifyProviderError(error) {
   const raw = String(error?.code ?? error?.name ?? 'unknown').toLowerCase();
   const message = String(error?.message ?? '').toLowerCase();
   const status = Number(error?.status ?? error?.statusCode ?? error?.response?.status);
-  const dailyQuotaExhausted = /used up (?:your )?daily free allocation|daily free allocation of [0-9,]+ neurons|free allocation.{0,40}neurons/u.test(message);
+  const dailyQuotaExhausted = raw === '4006' || String(error?.code ?? '') === '4006' ||
+    /used up (?:your )?daily free allocation|daily free allocation of [0-9,]+ neurons|free allocation.{0,40}neurons|error 4006/u.test(message);
   const timeout = /timeout|timed.?out|abort|deadline|504/u.test(raw) ||
     /timeout|timed.?out|abort|deadline/u.test(message) || status === 408 || status === 504;
   // Preserve a useful, non-sensitive failure category. Provider messages and
@@ -492,7 +494,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const text = responseText(result);
     const responseDiagnostics = summarizeAiResponse(result, text);
     if (responseDiagnostics.failureClass === 'provider-error') return {
-      accepted: false, reason: 'ai-provider-error', neurons: settled, responseDiagnostics
+      accepted: false,
+      reason: responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted'
+        ? 'ai-daily-neuron-quota-exhausted' : 'ai-provider-error',
+      neurons: settled, responseDiagnostics
     };
     if (responseDiagnostics.failureClass === 'refusal') return {
       accepted: false, reason: 'ai-response-refused', neurons: settled, responseDiagnostics
