@@ -855,17 +855,25 @@ test('Rusty never exceeds one correction pass per independent parse', async () =
 test('each failed verification interpretation is durably taught before its repair pass', async () => {
   const saved = [];
   const sequence = [];
+  let releaseSecondSolver;
+  const secondSolverGate = new Promise(resolve => { releaseSecondSolver = resolve; });
   const handler = createMoltbookVerificationHandler({
     apiKey: 'k',
     clock: () => Date.parse('2026-12-08T01:59:00Z'),
     saveAttempt: async record => {
       saved.push(record);
       sequence.push('saved:' + record.learningEventId);
+      if (record.learningEventId === 'attempt-1') releaseSecondSolver();
       return true;
     },
     solveChallenge: async (_text, context) => {
       sequence.push('solve:' + context.pass);
-      return context.pass === 1 ? { ...s, opE: 'unrelated unsupported wording' } : s;
+      if (context.pass === 1) return { ...s, opE: 'unrelated unsupported wording' };
+      if (context.pass === 2) {
+        await secondSolverGate;
+        sequence.push('solve-finished:2');
+      }
+      return s;
     },
     fetchImpl: async () => response({ success: true })
   });
@@ -883,6 +891,8 @@ test('each failed verification interpretation is durably taught before its repai
   assert.equal(saved[0].learningEventId, 'attempt-1');
   assert.equal(saved[0].solverAttempts.length, 1);
   assert.equal(saved[0].solverAttempts[0].pass, 1);
+  assert.ok(sequence.indexOf('saved:attempt-1') < sequence.indexOf('solve-finished:2'),
+    'the first failed interpretation must be persisted while the second solver is still running');
   assert.ok(sequence.indexOf('saved:attempt-1') < sequence.indexOf('solve:3'),
     'the failed attempt must be persisted before Rusty is asked to repair it');
   assert.equal(saved.at(-1).status, 'verified');
