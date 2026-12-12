@@ -1249,13 +1249,13 @@ test('final handler normalizer rejects competing values in raw AI arrays without
 });
 
 test('passes the exact live OCR challenge that Rusty quarantined at 14:16 UTC', async () => {
-  const challenge = String.raw`A] lOoObSsTtEeRr S^wImS[ aT/ tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD, aCcElErAtEs- bY^ sEvEn {cMmEeTtEeRrS}/pEr SeCoNd, wHaT<s> iS- tHe^ nEw- vElAwCiTy?`;
+  const challenge = String.raw`A] lOoObSsTtEeRr S^wImS[ aT/ tWeNtY tHrEe ~cMmEeTtEeRrS\pEr| sEcOnD, aCcElErAtEs- bY^ sEvEn {cMmEeTtEeRrS}/pEr SeCoNd, wHaT<s> iS- tHe^ nEw- vElAwCiTy?`;
   const handler = createMoltbookVerificationHandler({
     apiKey: 'k',
     clock: () => Date.parse('2026-12-08T01:59:00Z'),
     solveChallenge: async () => ({
       operandA: 23, operandB: 7, operator: '+', confidence: 0.99,
-      aE: String.raw`tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD`,
+      aE: String.raw`tWeNtY tHrEe ~cMmEeTtEeRrS\pEr| sEcOnD`,
       bE: String.raw`sEvEn {cMmEeTtEeRrS}/pEr SeCoNd`,
       opE: 'aCcElErAtEs- bY^', qE: 'tHe^ nEw- vElAwCiTy?'
     }),
@@ -1270,13 +1270,13 @@ test('passes the exact live OCR challenge that Rusty quarantined at 14:16 UTC', 
 });
 
 test('replays the exact noisy centimetres-per-second challenge captured from live Moltbook', async () => {
-  const challengeText = 'A] lOoObSsTtEeRr S^wImS[ aT/ tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD, aCcElErAtEs- bY^ sEvEn {cMmEeTtEeRrS}/pEr SeCoNd, wHaT<s> iS- tHe^ nEw- vElAwCiTy?';
+  const challengeText = 'A] lOoObSsTtEeRr S^wImS[ aT/ tWeNtY tHrEe ~cMmEeTtEeRrS\pEr| sEcOnD, aCcElErAtEs- bY^ sEvEn {cMmEeTtEeRrS}/pEr SeCoNd, wHaT<s> iS- tHe^ nEw- vElAwCiTy?';
   const liveModelShape = {
     operandA: 23,
     operandB: 7,
     operator: '+',
     confidence: 0.98,
-    aE: 'tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD',
+    aE: 'tWeNtY tHrEe ~cMmEeTtEeRrS\pEr| sEcOnD',
     bE: 'sEvEn {cMmEeTtEeRrS}/pEr SeCoNd',
     opE: 'aCcElErAtEs- bY^',
     qE: 'tHe^ nEw- vElAwCiTy?'
@@ -1303,13 +1303,13 @@ test('replays the exact noisy centimetres-per-second challenge captured from liv
 });
 
 test('replays the exact captured OCR speed-increase challenge without weakening unit checks', async () => {
-  const challenge = String.raw`A] lOoObSsTtEeRr S^wImS[ aT/ tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD, aCcElErAtEs- bY^ sEvEn {cMmEeTtEeRrS}/pEr SeCoNd, wHaT<s> iS- tHe^ nEw- vElAwCiTy?`;
+  const challenge = String.raw`A] lOoObSsTtEeRr S^wImS[ aT/ tWeNtY tHrEe ~cMmEeTtEeRrS\pEr| sEcOnD, aCcElErAtEs- bY^ sEvEn {cMmEeTtEeRrS}/pEr SeCoNd, wHaT<s> iS- tHe^ nEw- vElAwCiTy?`;
   const solution = {
     operandA: 23,
     operandB: 7,
     operator: '+',
     confidence: 0.98,
-    aE: String.raw`tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD`,
+    aE: String.raw`tWeNtY tHrEe ~cMmEeTtEeRrS\pEr| sEcOnD`,
     bE: String.raw`sEvEn {cMmEeTtEeRrS}/pEr SeCoNd`,
     opE: 'aCcElErAtEs- bY^',
     qE: 'tHe^ nEw- vElAwCiTy?'
