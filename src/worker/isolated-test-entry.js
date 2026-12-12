@@ -25,6 +25,7 @@ async function resetIsolatedRuntimeState(env) {
 let blockedFetchCalls = 0;
 let lastD1ReplayAt = 0;
 let lastScheduledDiagnosticAt = 0;
+const ISOLATE_INSTANCE_ID = crypto.randomUUID();
 const blockedFetch = async () => {
   blockedFetchCalls += 1;
   throw new Error('ISOLATED_TEST_BLOCK: outbound requests are disabled');
@@ -457,7 +458,41 @@ export default {
         mode: 'isolated-candidate-runtime',
         scheduled: false,
         diagnosticTokenConfigured: typeof diagnosticToken === 'string' && diagnosticToken.length > 0,
-        suppliedTokenMatches: Boolean(diagnosticToken && request.headers.get('x-rusty-isolated-test-token') === diagnosticToken)
+        suppliedTokenMatches: Boolean(diagnosticToken && request.headers.get('x-rusty-isolated-test-token') === diagnosticToken),
+        isolateInstanceId: ISOLATE_INSTANCE_ID
+      });
+    }
+    if (url.pathname === '/restart-check') {
+      if (!env.DB || typeof env.DB.prepare !== 'function') {
+        return Response.json({ ok: false, error: 'Isolated D1 binding missing' }, { status: 500 });
+      }
+      const diagnosticRunId = url.searchParams.get('run_id');
+      const previousInstanceId = url.searchParams.get('previous_instance_id');
+      if (!diagnosticRunId || !/^[A-Za-z0-9_-]{1,80}$/u.test(diagnosticRunId) ||
+          !previousInstanceId || !/^[0-9a-f-]{36}$/iu.test(previousInstanceId)) {
+        return Response.json({ ok: false, error: 'Invalid restart-persistence proof parameters' }, { status: 400 });
+      }
+      const markerId = 'd1-replay-' + diagnosticRunId;
+      const row = await env.DB.prepare(
+        "SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_d1_replay' AND record_id=?"
+      ).bind(markerId).first();
+      let marker = null;
+      try { marker = row?.payload_json ? JSON.parse(row.payload_json) : null; } catch { marker = null; }
+      const checks = marker?.checks && typeof marker.checks === 'object' ? marker.checks : {};
+      const checksPassed = Object.keys(checks).length > 0 && Object.values(checks).every(value => value === true);
+      const persisted = marker?.status === 'completed' && checksPassed;
+      const instanceChanged = previousInstanceId !== ISOLATE_INSTANCE_ID;
+      return Response.json({
+        ok: persisted && instanceChanged,
+        mode: 'isolated-restart-persistence',
+        markerId,
+        markerStatus: marker?.status ?? 'missing',
+        markerChecksPassed: checksPassed,
+        instanceChanged,
+        previousInstanceId,
+        isolateInstanceId: ISOLATE_INSTANCE_ID,
+        publicWritesEnabled: false,
+        outboundNetwork: 'blocked'
       });
     }
     // GET-only diagnostic: proves replay/idempotency and lease behavior against isolated D1; no public writes.
