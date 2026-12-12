@@ -1,4 +1,5 @@
 name: Rusty controlled production release
+# Sole owner-authorized production promotion path.
 
 on:
   push:
