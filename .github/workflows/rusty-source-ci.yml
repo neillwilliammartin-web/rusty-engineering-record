@@ -39,6 +39,7 @@ on:
       - ".github/workflows/deploy-live-release.yml"
       - ".github/workflows/deploy-isolated.yml"
       - ".github/workflows/deploy-isolated-runtime.yml"
+      - ".github/workflows/rusty-source-ci.yml"
       - "RELEASE-MARKER.txt"
       - "recovery-artifacts/v98/**"
 
@@ -113,7 +114,12 @@ jobs:
           runtime_condition = runtime_job.get("if", "")
           if "event_name == 'push'" not in runtime_condition or "refs/heads/rusty-production-release-20261211" not in runtime_condition:
               raise SystemExit("Isolated runtime deployment must require successful push CI.")
-          runtime_config = __import__("json").loads(Path("wrangler.isolated-runtime.jsonc").read_text(encoding="utf-8"))
+          runtime_config_text = Path("wrangler.isolated-runtime.jsonc").read_text(encoding="utf-8")
+          runtime_config_text = "\\n".join(
+              line for line in runtime_config_text.splitlines()
+              if not line.lstrip().startswith("//")
+          )
+          runtime_config = __import__("json").loads(runtime_config_text)
           if runtime_config.get("name") != "rusty-isolated-test-worker-20261209" or runtime_config.get("workers_dev") is not True or runtime_config.get("preview_urls") is not False:
               raise SystemExit("Isolated runtime config must route the isolated diagnostic Worker while keeping preview URLs disabled.")
           if runtime_config.get("ai") or runtime_config.get("triggers", {}).get("crons"):
