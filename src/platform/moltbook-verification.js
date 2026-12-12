@@ -577,7 +577,7 @@ function unitSignature(value) {
   let previousUnit = false;
   for (let index = 0; index < tokens.length; index += 1) {
     let token = tokens[index];
-    if (token === 'per' || token === '/' || token === '\\') {
+    if (token === 'per' || collapseRepeatedLetters(token) === 'per' || token === '/' || token === '\\') {
       if (previousUnit) denominator = true;
       previousNumber = false;
       previousUnit = false;
@@ -635,21 +635,14 @@ function unitSignature(value) {
 }
 
 function singleGroundedSpeedUnitSignature(value) {
-  const source = normalizeEvidence(value)
-    .replace(/cem(?:e{1,2})nts?/gu, 'centimetres')
-    .replace(/seec/gu, 'second');
-  const candidates = [
-    [/centimet(?:re|er)s?perseconds?/u, '*centimetre|/second'],
-    [/met(?:re|er)s?perminutes?/u, '*metre|/minute'],
-    [/centimet(?:re|er)s?perminutes?/u, '*centimetre|/minute'],
-    [/kilomet(?:re|er)s?perseconds?/u, '*kilometre|/second'],
-    [/met(?:re|er)s?perseconds?/u, '*metre|/second'],
-    [/kilomet(?:re|er)s?perhours?/u, '*kilometre|/hour'],
-    [/miles?perhours?/u, '*mile|/hour']
-  ];
-  const matches = candidates.filter(([pattern]) => pattern.test(source)).map(([, signature]) => signature);
-  const unique = [...new Set(matches)];
-  return unique.length === 1 ? unique[0] : '';
+  const signature = unitSignature(value);
+  const components = signature.split('|');
+  if (components.length !== 2 || !components[0].startsWith('*') || !components[1].startsWith('/')) return '';
+  const numerator = components[0].slice(1);
+  const denominator = components[1].slice(1);
+  if (!['centimetre', 'metre', 'kilometre', 'mile'].includes(numerator) ||
+      !['second', 'minute', 'hour'].includes(denominator)) return '';
+  return signature;
 }
 
 function unitSignatureAfterEvidence(challengeText, evidence) {
@@ -668,7 +661,7 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
   let previousUnit = evidenceHasUnits;
   for (let index = 0; index < tokens.length; index += 1) {
     let token = tokens[index];
-    if (token === 'per' || token === '/' || token === '\\') {
+    if (token === 'per' || collapseRepeatedLetters(token) === 'per' || token === '/' || token === '\\') {
       if (previousUnit) denominator = true;
       previousUnit = false;
       continue;
@@ -749,13 +742,13 @@ function finiteOperand(value) {
 const OPERATION_CUES = Object.freeze({
   '+': /(?:plus|add|adds|ads|added|adding|sum|altogether|inall|combined|together|increaseby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby|samedirection)/u,
   '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|reduces(?:the)?forceby|reduces|reducespeedby|reducesspeedby|reducesspedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
-  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|product(?:of)?|factorof|triple|triples|tripled|tripling)/u,
+  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|product(?:of)?|factorof|triple|triples|tripled|tripling|uses?twoclaw(?:s)?)/u,
   '/': /(?:dividedby|quotient|over)/u
 });
 const OPERATOR_INFERENCE_CUES = Object.freeze({
   '+': /(?:plus|adds|added|adding|add|sum|gained|gains|gain|increasedby|increaseby|acceleratesby|acceleratedby|acceleratingby|accelerateby|boostsby|samedirection)/u,
   '-': /(?:minus|subtracts|subtracted|subtracting|subtract|takenaway|slowsby|reducedby|reduces(?:the)?forceby|reduces|decreasedby|losing|loses|lost|lose|removed|oppositedirection)/u,
-  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|productof|factorof|triples|tripled|tripling|triple)/u,
+  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|productof|factorof|triples|tripled|tripling|triple|uses?twoclaw(?:s)?)/u,
   '/': /(?:dividedby|divides|divided|divide|quotient)/u
 });
 const OPERATOR_EVIDENCE_ALIASES = Object.freeze({
@@ -942,8 +935,8 @@ function deriveGroundedEvidence(value, challengeText) {
       existing.bE = scalar.evidence;
     }
   }
-  const groundedOperator = ['+', '-', '*', '/'].includes(item.operator)
-    ? item.operator : detectedOperations.length === 1 ? detectedOperations[0] : null;
+  const groundedOperator = detectedOperations.length === 1
+    ? detectedOperations[0] : ['+', '-', '*', '/'].includes(item.operator) ? item.operator : null;
   const existingOperationGrounded = Boolean(existing.opE &&
     (operatorSymbolBetweenEvidence(challengeText, existing.aE, existing.bE, existing.opE) ||
       Object.entries(OPERATION_CUES).some(([, pattern]) =>
@@ -1104,7 +1097,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|adds?\\d+more|adds?\\w+more|ads?\\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
   const explicitForceScale = value.operator === '*' &&
-    operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing))/u, rawEvidence.operation + ' ' + challengeText) &&
+    operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
   if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
