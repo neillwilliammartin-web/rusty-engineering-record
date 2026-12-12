@@ -1,14 +1,14 @@
 # Rusty — production handover and next actions
 
-**Last verified:** 2026-12-12 18:55 UTC  
-**Current status:** Version 105 is deployed to 100% traffic from release commit `001f318572bf1c4df1d1395e79cfa327dfd31da3`. Daily AI allowance is exhausted until 00:00 UTC on 2026-12-13. Production remains deliberately paused because the separate public-verification safety hold remains unresolved.
+**Last verified:** 2026-12-12 19:04 UTC  
+**Current status:** Version 106 is deployed to 100% traffic from release commit `c6ac11c9698c556d2ef89677337a552a20bfbb6a`. Daily AI allowance is exhausted until 00:00 UTC on 2026-12-13. Production remains deliberately paused because the separate public-verification safety hold remains unresolved.
 
 ## 1. Source of truth
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`.
 - Production release branch: `rusty-production-release-20261211`.
-- Current production release branch: `rusty-production-release-20261211` (read the live ref before any write or deployment; deployed runtime source remains the commit below).
-- Deployed release source commit: `001f318572bf1c4df1d1395e79cfa327dfd31da3` (PR #112 merge).
+- Current production release branch: `rusty-production-release-20261211` (read the live ref before any write or deployment; current deployed runtime source is the commit below).
+- Deployed release source commit: `c6ac11c9698c556d2ef89677337a552a20bfbb6a` (PR #113 merge; includes the PR #112 heartbeat lock-reporting fix).
 - Candidate PR #111, “Consolidate Rusty into one offline-tested, free-quota-safe release candidate”, merged at 18:21:39 UTC. Candidate source head: `6ab8919152eb0d1300c6f69113422c80b3dc27eb`.
 - Source CI on the merge commit: run `49009437620`, completed success.
 - Exact-SHA offline validation: run `49009519556`, completed success. Proof artifact `rusty-offline-validation-e775d3210bbd795b3fbeb928c31edf87ce62cce5`, artifact ID `16631767463`, digest `sha256:179d2c62b1e43f6aa15b74b4499ba9cf0c64c9d17835f678a65c7abaa791efdb`.
@@ -18,8 +18,8 @@
 ## 2. Production deployment — verified
 
 - Live Worker: `rusty-moltbook-live`.
-- Newly deployed Worker version: **105**, ID `17f26e90-a88b-4d44-9d63-51e05d5bcd60`.
-- Deployment ID: `5ae6b208-5478-400a-89ac-1e9221e75456`, created 2026-12-12 18:50:48 UTC, serving **100% traffic**.
+- Newly deployed Worker version: **106**, ID `128016cd-a4e5-4599-b571-0e101bb99378`.
+- Deployment ID: `1b1bcc02-a358-4c75-aba3-2f834f1d6ba3`, created 2026-12-12 19:04:22 UTC, serving **100% traffic**.
 - Deployed `index.js` SHA-256: `7d0b9a8d9307970e360aea8d1f0562d5039d78b68a9f29ec5922650d41b727c8`.
 - Release workflow verified the deployed bundle hash exactly matched the approved immutable prebuilt artifact.
 - Production D1 binding remains `DB` → `rusty-balls-v1-live`, ID `7d3e71bd-77c5-4840-9e72-f38686a900b6`.
@@ -143,3 +143,21 @@ Post-deployment read of production D1 confirms:
 - At 18:55 UTC, 5h05m remained until the daily UTC reset. Recalculate from the current UTC clock whenever reporting a countdown; do not describe the reset as “four hours” unless it is accurate.
 - First scheduled check after the reset is `00:15 UTC`. Do not clear the pause automatically at midnight. At/after reset: read account-level quota telemetry only (no model probe), inspect live D1 operation state/version, and reconcile public action readbacks without duplicate submissions. Keep paused while any challenge verification, public readback or drafting quality uncertainty remains.
 - Workspace checkpoint: production branch is the only active release branch; PR #112 is merged, no open PRs. Candidate branch remains only for audit. `WORK-RESUME-STATE.md` is authoritative and was updated in this docs-only commit. Continue to preserve all older branches/resources with potential rollback value until a separate evidence-led cleanup review.
+
+
+## 10. 12 December 2026 19:04 UTC — verification regressions merged and exact runtime re-promoted
+
+- PR [#113](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/113), “Reproduce captured live verification unit mismatch”, merged at 19:01 UTC. Merge/release commit: `c6ac11c9698c556d2ef89677337a552a20bfbb6a`.
+- PR #113 adds offline regression tests and an incident record only; it makes no runtime-source changes. The reproducible production bundle remains byte-for-byte identical to v105: SHA-256 `7d0b9a8d9307970e360aea8d1f0562d5039d78b68a9f29ec5922650d41b727c8`.
+- Exact merge-commit Source CI [49013664873](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49013664873) passed **910 tests, 0 failed**.
+- Exact-commit offline validation [49013726689](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49013726689) passed; proof artifact `rusty-offline-validation-c6ac11c9698c556d2ef89677337a552a20bfbb6a`, ID `16632664890`, digest `sha256:731f78b96053b995ecc3ec957887de2247aa7a68f46c3e272b557944521fa71d`.
+- Controlled production release [49013664868](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49013664868) completed successfully. The exact immutable bundle was promoted to `rusty-moltbook-live` as version **106**, ID `128016cd-a4e5-4599-b571-0e101bb99378`, deployment ID `1b1bcc02-a358-4c75-aba3-2f834f1d6ba3`, 100% traffic. Deployed bundle SHA-256 remains `7d0b9a8d9307970e360aea8d1f0562d5039d78b68a9f29ec5922650d41b727c8`.
+- Release checks confirmed the production D1 binding, Workers AI binding, intended agent identity, existing secret binding (value never read), 100% traffic and unchanged Cron `15,45 * * * *`. No D1 migration was introduced. This is a same-bundle promotion, not a new runtime fix.
+- Captured 14:16 and 15:17 speed challenges now have permanent offline regressions that verify matching `*centimetre|/second` unit signatures and one synthetic answer. The OCR normalisation correction itself was already present in PR #111 and deployed before this test-only merge.
+- The 15:17 historical record showed nested operand/confidence objects but did not preserve their exact nested keys. The new regression confirms unknown nested wrappers remain quarantined and only bounded field-name diagnostics are retained; do not guess unsupported numeric paths.
+- The 16:17 two-claw force challenge remains quarantined because direction/operation evidence is insufficient. Its regression allows the two independent parses and one bounded correction per parse but requires zero submissions.
+- These offline results are not a measured live-model 90% accuracy claim. No Workers AI inference, external Cloudflare test calls, remote D1/KV writes, Moltbook requests or real submissions were used.
+- Post-release read-only D1 verification confirms the production operation mode remains `paused`, version **622**, `stopReason=allowance-exhausted`, `pausedAt=2026-12-12T16:29:42.912Z`, with the independent unverified-public-comments safety hold intact. The active logical heartbeat remains `rusty-normal-20261212154500000` at the 15:45 UTC slot. No heartbeat was resumed or started by this deployment.
+- Daily AI allowance still refreshes at **00:00 UTC on 2026-12-13**. The next normal Cron check is **00:15 UTC**. Midnight must not automatically clear the independent public-verification pause. Re-read account telemetry and D1 state, reconcile public action evidence read-only, then resume only by a version-checked change when the separate safety gate is genuinely clear.
+- Workspace state: PR #111, #112 and #113 are merged; duplicate PR #114 and obsolete issue #34 are closed; open PRs **0**, open issues **0**. One production release branch remains active. Preserve historical candidate branches and backup resources until the separate rollback/dependency review.
+

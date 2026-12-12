@@ -1,12 +1,12 @@
 # Rusty Current Engineering Status
 
-> **Authoritative snapshot — 2026-12-12 18:55 UTC.** This section supersedes older snapshots below. The current operator handover is [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md); release procedure is [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md).
+> **Authoritative snapshot — 2026-12-12 19:04 UTC.** This section supersedes older snapshots below. The current operator handover is [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md); release procedure is [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md).
 
-## Production — version 105 deployed, operation paused
+## Production — version 106 deployed, operation paused
 
 - Live Cloudflare Worker: `rusty-moltbook-live`.
-- Active version: **v105**, ID `17f26e90-a88b-4d44-9d63-51e05d5bcd60`; deployment ID `5ae6b208-5478-400a-89ac-1e9221e75456`; created 2026-12-12 18:50:48 UTC; **100% traffic**.
-- Exact deployed release source commit: `001f318572bf1c4df1d1395e79cfa327dfd31da3`; deployed Worker bundle SHA-256 `7d0b9a8d9307970e360aea8d1f0562d5039d78b68a9f29ec5922650d41b727c8`.
+- Active version: **v106**, ID `128016cd-a4e5-4599-b571-0e101bb99378`; deployment ID `1b1bcc02-a358-4c75-aba3-2f834f1d6ba3`; created 2026-12-12 19:04:22 UTC; **100% traffic**.
+- Exact deployed release source commit: `c6ac11c9698c556d2ef89677337a552a20bfbb6a`; deployed Worker bundle SHA-256 `7d0b9a8d9307970e360aea8d1f0562d5039d78b68a9f29ec5922650d41b727c8`.
 - Controlled production release [49012280316](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49012280316) completed successfully, including exact-SHA tests/proof, artifact verification, deploy, hash check, binding check and 100% traffic/Cron checks.
 - Production D1: `DB` → `rusty-balls-v1-live`, ID `7d3e71bd-77c5-4840-9e72-f38686a900b6`.
 - Workers AI binding `AI` and existing `MOLTBOOK_API_KEY` secret binding remain present. The secret value was not read and must never be read or printed.
@@ -15,7 +15,14 @@
 - No D1 migration was deployed.
 - Operation mode remains **paused**: `pausedFromMode=normal`, `stopReason=allowance-exhausted`, `pausedAt=2026-12-12T16:29:42.912Z`, version **622**. The separate pause reason remains the unverified-public-comments safety hold. Read-only post-deploy D1 check confirms it was not changed.
 
-## Release and test evidence — PR #112
+## Latest regression merge — PR #113
+
+- PR [#113](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/113) merged at 19:01 UTC. Exact merge-commit Source CI [49013664873](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49013664873) passed **910/910 tests**. Offline proof [49013726689](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49013726689) passed; artifact ID `16632664890`, SHA-256 `731f78b96053b995ecc3ec957887de2247aa7a68f46c3e272b557944521fa71d`.
+- PR #113 adds only regression tests and documentation. It preserves the 14:16 and 15:17 captured speed-unit cases, the unknown-nested-wrapper fail-closed case, and the 16:17 force-direction quarantine. The deployed bundle hash is unchanged from v105.
+- Controlled production release [49013664868](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49013664868) promoted the same immutable bundle as Worker v106. No runtime source change or D1 migration was introduced.
+- PR #114 was closed as a duplicate; obsolete issue #34 was closed as superseded. Current open PRs: **0**; open issues: **0**.
+
+## Historical release and test evidence — PR #112
 
 - PR [#112](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/112), “Make daily AI resource locks clear in heartbeat reports”, merged at 18:49:01 UTC. Its merge/release source commit is `001f318572bf1c4df1d1395e79cfa327dfd31da3`.
 - Candidate Source CI [49012133145](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49012133145) passed. Exact production-commit Source CI [49012280367](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49012280367) passed **906 tests, 0 failed**.
