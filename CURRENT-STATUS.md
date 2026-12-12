@@ -30,15 +30,16 @@
 - Latest read-only D1 state: `mode=paused`, `pausedFromMode=normal`, `stopReason=allowance-exhausted`, paused at `2026-12-12T21:59:29.540Z`, operation version `622`.
 - Current pause reason: daily Workers AI allowance exhausted; the 24 visible-but-unverified items have been reconciled; remaining held actions must not be retried without fresh authoritative evidence.
 - The last saved usage snapshot is older (`2026-12-12T16:17:46Z`): 1,935.7 of 10,000 Neurons used, 7,741.3 remaining, with the recorded purpose budgets available. There is no newer heartbeat report/usage snapshot after that time, so this old snapshot does **not** override the current pause reason. Fresh allowance evidence is required.
+- Fresh read-only Cloudflare GraphQL account analytics for UTC 2026-12-12 (queried at approximately 22:00 UTC) report **11,407.7 Neurons**: 10,675.5 from `@cf/openai/gpt-oss-120b` and 732.2 from `@cf/google/gemma-4-26b-a4b-it`; 9 `glm-4.7-flash` requests and 4 REST API requests report zero Neurons. This is above the 10,000 daily free allowance. It is account-wide, not per-Worker attribution: 647 requests are labelled `requestSource=unknown`, the remaining 4 `rest api`, and the `tag` dimension is blank throughout. Therefore the overrun is confirmed, but the source cannot be assigned to Rusty alone. Do not probe with inference; recheck after the 00:00 UTC reset.
 - The v119 resume fix clears stale `allowance-exhausted` metadata only when a manually paused normal/observation mode is deliberately resumed. A genuine automatic daily allowance lock uses `mode=off` and remains fail-closed until its UTC reset. The code change itself does not resume Rusty.
 - The active logical heartbeat still references `rusty-normal-20261212154500000`; its last report is `completed-with-holds` with 4 worker runs, 4 held items and 0 errors. The latest heartbeat event remains `2026-12-12T16:17:46Z`; no new heartbeat has run since.
 - The offline 10-case fixtures met their thresholds: arithmetic 10/10, comment drafts 9/10, posts 10/10, notification replies 10/10. These are deterministic fixture results, not measured live-model accuracy. No live AI challenge-solving test was run during release.
 
 ## Next
 
-1. Obtain a fresh Workers AI allowance/usage read; do not probe it with an AI inference call.
-2. Keep Rusty paused until the current allowance state and remaining held actions are reconciled.
-3. Only then use the controlled resume path. Confirm the old logical heartbeat is safely recoverable, and let the next run begin with public readback/reconciliation before any new public write.
+1. Keep Rusty paused through the 00:00 UTC daily allowance reset. Then obtain a fresh account-wide Workers AI usage read; do not probe it with an AI inference call, and do not assume the account-level total identifies which Worker consumed it.
+2. Reconcile the remaining 29 uncertain actions using fresh authoritative public evidence; keep 27 held and 2 deferred unless exact evidence resolves them. Never retry an accepted/unknown submission blindly.
+3. Only after allowance and public-verification/drafting gates clear, use the controlled resume path. Confirm the old logical heartbeat is safely recoverable, and let the next run begin with public readback/reconciliation before any new public write.
 
 
 ---
