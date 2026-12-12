@@ -89,6 +89,62 @@ function parseJson(s) {
     return parsePartialJsonObject(s);
   }
 }
+function strictModelScalar(value, allowedKeys) {
+  if (Number.isFinite(value)) return value;
+  if (typeof value === 'string' && /^[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)$/u.test(value.trim())) {
+    const parsed = Number(value.trim());
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  const record = obj(value);
+  if (!record) return null;
+  const candidates = allowedKeys
+    .filter(key => Object.hasOwn(record, key))
+    .map(key => record[key])
+    .map(candidate => {
+      if (Number.isFinite(candidate)) return candidate;
+      if (typeof candidate === 'string' && /^[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)$/u.test(candidate.trim())) {
+        const parsed = Number(candidate.trim());
+        return Number.isFinite(parsed) ? parsed : null;
+      }
+      return null;
+    })
+    .filter(candidate => candidate !== null);
+  return candidates.length === 1 ? candidates[0] : null;
+}
+
+function strictModelEvidence(value) {
+  if (typeof value === 'string' && value.trim()) return value.trim().slice(0, 140);
+  const record = obj(value);
+  if (!record) return null;
+  const candidates = ['text', 'quote', 'verbatim', 'evidence', 'sourceText', 'phrase', 'raw']
+    .filter(key => Object.hasOwn(record, key))
+    .map(key => record[key])
+    .filter(candidate => typeof candidate === 'string' && candidate.trim())
+    .map(candidate => candidate.trim().slice(0, 140));
+  const unique = [...new Set(candidates)];
+  return unique.length === 1 ? unique[0] : null;
+}
+
+function normalizeWorkersAiInterpretation(value) {
+  const record = obj(value);
+  if (!record) return value;
+  const operandA = strictModelScalar(record.operandA, ['value', 'number', 'numericValue', 'amount', 'operand']);
+  const operandB = strictModelScalar(record.operandB, ['value', 'number', 'numericValue', 'amount', 'operand']);
+  const confidence = strictModelScalar(record.confidence, ['value', 'score', 'confidence', 'probability']);
+  return {
+    ...record,
+    operandA,
+    operandB,
+    confidence,
+    aE: strictModelEvidence(record.aE ?? record.operandAEvidence) ??
+      strictModelEvidence(record.operandA),
+    bE: strictModelEvidence(record.bE ?? record.operandBEvidence) ??
+      strictModelEvidence(record.operandB),
+    opE: strictModelEvidence(record.opE ?? record.operationEvidence),
+    qE: strictModelEvidence(record.qE ?? record.questionEvidence)
+  };
+}
+
 function normalizeEvidence(value) {
   return typeof value === 'string'
     ? value.toLocaleLowerCase('en-US')
@@ -1215,7 +1271,8 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
       'Missing or conflicting cues mean confidence below 0.95; never guess or mix dimensions.',
       'Adding or subtracting force vectors needs stated same/opposite direction; scaling one force magnitude by a dimensionless number does not. Scalar gains add; losses subtract.',
       'Treat only complete, clearly stated operation phrases or symbols as cues; ignore unrelated names, OCR fragments and partial-word coincidences. Conflicts mean hold.',
-      'operandA and operandB are JSON numbers, never quoted strings. Return JSON only with numeric confidence and non-empty verbatim aE,bE,opE,qE evidence.',
+      'Return one flat JSON object exactly shaped like {\"operandA\":23,\"operandB\":4,\"operator\":\"*\",\"confidence\":0.99,\"aE\":\"twenty three metres\",\"bE\":\"four\",\"opE\":\"multiplies by\",\"qE\":\"total force\"}.',
+      'operandA and operandB must be JSON numbers, confidence must be a JSON number, operator must be a string, and aE,bE,opE,qE must be strings. Never wrap any field in a nested object or array. Do not return reasoning or extra fields.',
       correction,
       lessons,
       'Puzzle:', JSON.stringify(puzzle)
@@ -1249,7 +1306,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
       outputText
     ];
     const raw = candidates.map(contentText).find(value => value) ?? '';
-    const parsed = parseJson(raw);
+    const parsed = normalizeWorkersAiInterpretation(parseJson(raw));
     const usage = obj(r?.usage) ?? {};
     const messageContent = r?.choices?.[0]?.message?.content;
     const responseDiagnostics = {
@@ -1264,7 +1321,12 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_VERIFICATIO
       outputTokens: Number.isSafeInteger(usage.completion_tokens) && usage.completion_tokens >= 0
         ? usage.completion_tokens : Number.isSafeInteger(usage.output_tokens) && usage.output_tokens >= 0
           ? usage.output_tokens : null,
-      structuredKeys: parsed ? Object.keys(parsed).filter(key => !key.startsWith('_')).slice(0, 12) : []
+      structuredKeys: parsed ? Object.keys(parsed).filter(key => !key.startsWith('_')).slice(0, 12) : [],
+      nestedFieldKeys: parsed ? Object.fromEntries(
+        ['operandA', 'operandB', 'confidence', 'aE', 'bE', 'opE', 'qE']
+          .filter(key => obj(parseJson(raw)?.[key]))
+          .map(key => [key, Object.keys(obj(parseJson(raw)?.[key]) ?? {}).slice(0, 8)])
+      ) : {}
     };
     return parsed ? { ...parsed, _rawResponse: safeText(raw, 1200), _responseDiagnostics: responseDiagnostics }
       : { _rawResponse: safeText(raw, 1200), _parseFailed: true, _responseDiagnostics: responseDiagnostics };
