@@ -108,10 +108,15 @@ function strictModelScalar(value, allowedKeys) {
   return candidates.length === 1 ? candidates[0] : null;
 }
 
-function strictModelEvidence(value, challengeText = '') {
+function strictModelEvidence(value, challengeText = '', expectedNumber = null) {
+  const isGrounded = candidate => {
+    if (challengeText && !evidenceOccursInSource(challengeText, candidate)) return false;
+    if (Number.isFinite(expectedNumber) && parseLeadingNumberEvidence(candidate) !== expectedNumber) return false;
+    return true;
+  };
   if (typeof value === 'string' && value.trim()) {
     const candidate = value.trim().slice(0, 140);
-    return challengeText && !evidenceOccursInSource(challengeText, candidate) ? null : candidate;
+    return isGrounded(candidate) ? candidate : null;
   }
   const record = obj(value);
   if (!record) return null;
@@ -120,11 +125,9 @@ function strictModelEvidence(value, challengeText = '') {
   const source = preferredKeys.length ? preferredKeys.map(key => record[key]) : Object.values(record);
   const candidates = source
     .filter(candidate => typeof candidate === 'string' && candidate.trim())
-    .map(candidate => candidate.trim().slice(0, 140));
-  const grounded = challengeText
-    ? candidates.filter(candidate => evidenceOccursInSource(challengeText, candidate))
-    : candidates;
-  const unique = [...new Set(grounded)];
+    .map(candidate => candidate.trim().slice(0, 140))
+    .filter(isGrounded);
+  const unique = [...new Set(candidates)];
   return unique.length === 1 ? unique[0] : null;
 }
 
@@ -139,10 +142,10 @@ function normalizeWorkersAiInterpretation(value, challengeText = '') {
     operandA,
     operandB,
     confidence,
-    aE: strictModelEvidence(record.aE ?? record.operandAEvidence, challengeText) ??
-      strictModelEvidence(record.operandA, challengeText),
-    bE: strictModelEvidence(record.bE ?? record.operandBEvidence, challengeText) ??
-      strictModelEvidence(record.operandB, challengeText),
+    aE: strictModelEvidence(record.aE ?? record.operandAEvidence, challengeText, operandA) ??
+      strictModelEvidence(record.operandA, challengeText, operandA),
+    bE: strictModelEvidence(record.bE ?? record.operandBEvidence, challengeText, operandB) ??
+      strictModelEvidence(record.operandB, challengeText, operandB),
     opE: strictModelEvidence(record.opE ?? record.operationEvidence, challengeText),
     qE: strictModelEvidence(record.qE ?? record.questionEvidence, challengeText),
     _wrapperDiagnostics: {
