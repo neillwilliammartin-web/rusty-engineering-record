@@ -24,7 +24,10 @@ function defer(job, reason, nextAttemptAt) {
 function publicReadbackState(readback) {
   if (readback?.available !== true || readback?.authoritative !== true ||
       typeof readback.visible !== 'boolean') return 'unavailable';
-  if (readback.visible && readback.verified === false) return 'unavailable';
+  // Visibility and verification are separate facts: a visible comment can
+  // still be awaiting its challenge. Keep that state distinct from a failed
+  // or unavailable readback so recovery never treats it as absent.
+  if (readback.visible && readback.verified === false) return 'visible-unverified';
   return readback.visible ? 'visible' : 'not-visible';
 }
 
@@ -93,7 +96,9 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
       retryable: false,
       reason: state === 'not-visible'
         ? 'reused-reservation-not-visible-after-accepted-or-unknown-transport'
-        : 'reused-reservation-readback-unavailable-or-not-authoritative'
+        : state === 'visible-unverified'
+          ? 'reused-reservation-comment-visible-verification-pending'
+          : 'reused-reservation-readback-unavailable-or-not-authoritative'
     };
     await storage.markCommunityActionUncertain(reservation.idempotencyKey, now);
   }
