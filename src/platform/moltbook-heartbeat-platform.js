@@ -788,7 +788,7 @@ export function createMoltbookHeartbeatPlatform({
   }
 
   async function readPostByContent(intent) {
-    const expectedText = intent.payload?.text ?? intent.payload?.content;
+    const expectedText = intent.payload?.text ?? intent.payload?.content ?? intent.payload?.commentText;
     const expectedTitle = intent.payload?.title ?? intent.payload?.postTitle ?? null;
 
     if (typeof readClient.getAgentProfile === 'function') {
@@ -862,7 +862,7 @@ export function createMoltbookHeartbeatPlatform({
   }
 
   async function readComment(intent, submission = null) {
-    const expectedPostId = intent.payload?.postId ?? intent.payload?.post_id ?? intent.sourceId;
+    const expectedPostId = intent.payload?.postId ?? intent.payload?.post_id ?? intent.payload?.threadId ?? intent.sourceId;
     if (typeof expectedPostId !== 'string' || !/^[A-Za-z0-9_-]+$/u.test(expectedPostId)) {
       return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'comment-post-id-missing-or-invalid' };
     }
@@ -876,7 +876,7 @@ export function createMoltbookHeartbeatPlatform({
       return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'comment-list-shape-unavailable' };
     }
 
-    const expectedText = intent.payload?.text ?? intent.payload?.content;
+    const expectedText = intent.payload?.text ?? intent.payload?.content ?? intent.payload?.commentText;
     const expectedParent = intent.payload?.parentCommentId ?? intent.payload?.parent_id ?? null;
     const expectedCommentId = submission?.remoteId ?? null;
     const comments = flattenComments(rows);
@@ -954,7 +954,7 @@ export function createMoltbookHeartbeatPlatform({
         }
         return await readPostByContent(intent);
       }
-      if (intent.kind === 'ordinary-comment' || intent.kind === 'notification-reply') {
+      if (intent.kind === 'ordinary-comment' || intent.kind === 'notification-reply' || intent.kind === 'thread-participation') {
         return await readComment(intent, submission);
       }
       return { available: false, visible: false, evidence: 'unsupported-public-readback-kind' };

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runHeartbeat } from '../../src/application/heartbeat-engine.js';
 import { createJob } from '../../src/domain/jobs.js';
+import { createPublicActionIntent } from '../../src/domain/public-actions.js';
 import { createInMemoryRepository } from '../../src/testing/in-memory-repository.js';
 import { createLimitTable } from '../../src/domain/limits.js';
 import { createHarness } from '../helpers/heartbeat.js';
@@ -15,6 +16,15 @@ const limits = createLimitTable({
   commentReplyAttempts: { dailyLimit: 45 }
 });
 const now = '2026-12-07T12:00:00.000Z';
+
+async function saveOriginalIntent(storage, job) {
+  const { communityReservationKey: _reservationKey, ...payload } = job.payload ?? {};
+  return storage.saveIntent(createPublicActionIntent({
+    id: job.id, idempotencyKey: job.idempotencyKey, kind: job.kind,
+    sourceId: job.sourceId, payload, createdAt: job.createdAt
+  }));
+}
+
 
 function makeJob(kind = 'thread-participation', id = 'community-1', priority = 4, overrides = {}) {
   return createJob({
@@ -218,6 +228,7 @@ test('an accepted uncertain transport is never resent after an authoritative not
     ...base,
     payload: { ...base.payload, communityReservationKey: reservationKey }
   });
+  await saveOriginalIntent(ports.storage, job);
   await repository.reserveCommunityAction({
     idempotencyKey: reservationKey, actionType: job.kind, now
   });
@@ -270,6 +281,7 @@ test('reused uncertain action completes when exact public readback finds it visi
     ...base,
     payload: { ...base.payload, communityReservationKey: reservationKey }
   });
+  await saveOriginalIntent(ports.storage, job);
   await repository.reserveCommunityAction({
     idempotencyKey: reservationKey, actionType: job.kind, now
   });
@@ -303,6 +315,54 @@ test('reused uncertain action completes when exact public readback finds it visi
   assert.equal(budget.buckets.ordinary_comment.used, 1);
   assert.equal(budget.buckets.ordinary_comment.uncertain, 0);
   assert.equal(budget.buckets.ordinary_comment.remaining, 24);
+});
+
+
+test('unknown-before-recovery thread participation is reconciled by readback only using its saved intent', async () => {
+  const h = createHarness({ now });
+  const { ports, repository, calls } = communityPorts(h, {
+    readback: async () => ({
+      available: true, authoritative: true, visible: true, verified: false,
+      verificationStatus: 'pending', remoteId: 'comment-unknown-visible'
+    })
+  });
+  const base = makeJob('thread-participation', 'unknown-before-recovery-visible');
+  const reservationKey = `${base.idempotencyKey}:community:${now.slice(0, 10)}:first-attempt`;
+  const job = createJob({
+    ...base,
+    payload: { ...base.payload, communityReservationKey: reservationKey }
+  });
+  await saveOriginalIntent(ports.storage, job);
+  await repository.reserveCommunityAction({
+    idempotencyKey: reservationKey, actionType: job.kind, now
+  });
+  await repository.markCommunityActionUncertain(reservationKey, now);
+  ports.storage.outcomes.push({
+    actionId: job.id,
+    idempotencyKey: job.idempotencyKey,
+    transportOutcome: 'unknown-before-recovery',
+    publicReadback: 'unavailable',
+    resolution: { state: 'uncertain', retryable: false, reason: 'submission-state-unknown-before-recovery' },
+    submissionEvidence: null
+  });
+  ports.storage.getPublicOutcome = async actionId =>
+    [...ports.storage.outcomes].reverse().find(outcome => outcome.actionId === actionId) ?? null;
+
+  const result = await runHeartbeat({
+    runId: 'unknown-before-recovery-readback-only',
+    leaseMs: 60_000,
+    jobs: [job],
+    heartbeatState: h.heartbeatState
+  }, ports);
+
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(calls.readbacks.length, 1);
+  assert.equal(calls.submits.length, 0);
+  assert.equal(result.publicWrites, 0);
+  assert.equal(ports.storage.outcomes.at(-1).transportOutcome, 'unknown-before-recovery');
+  assert.equal(ports.storage.outcomes.at(-1).publicReadback, 'visible-unverified');
 });
 
 test('ambiguous or non-authoritative readback leaves the reservation charged and holds the job', async () => {
