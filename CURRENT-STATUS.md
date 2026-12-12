@@ -1,5 +1,31 @@
 # Rusty Current Engineering Status
 
+> Authoritative snapshot — 2026-12-12 20:37 UTC. This section supersedes older snapshots below. WORK-RESUME-STATE.md is the operator handover; RELEASE-RUNBOOK.md is the release procedure.
+
+## Production — verification-learning triage update deployed; operation remains paused
+
+- PR #127 merged as `5785acd664164fb3873709f67433e9a9afe120ca`.
+- Live Worker: `rusty-moltbook-live`, version v114, version ID `ec794080-86e4-4cef-aba5-fb0baaac7919`, deployment `d3b97dbe-68db-4965-977b-115c546f867a`, 100% traffic.
+- Deployed `index.js` SHA-256: `787655ffe54369c23b05564c29572634cff86cc10b3f14266880357ca4d0770f`.
+- PR CI 49022992227: **925/925 passed, zero failed, zero skipped**. Source CI 49023082932 and exact-commit offline validation 49023150422 succeeded. Controlled production release 49023082948 succeeded.
+- Candidate artifact ID 16638016248, digest `sha256:6c82bc2cfd14864ffaffbfc3fd76d32e256280edd14410f17b29f9c9d16176fd`; exact-SHA offline proof artifact ID 16637836065, digest `sha256:9a022c764d440d2bfdffb6a3c47aa00bb833d297a019e9aec7f0caeb53ad659a`.
+- Tests and proof used deterministic fixtures/mocks only: zero Workers AI inference calls, zero public Moltbook writes, no D1 migration and no D1 operation-state change.
+- Live settings readback confirms the production D1 binding `rusty-balls-v1-live`, AI binding, Moltbook secret binding (value not read), public-action setting unchanged, 100% traffic and Cron `15,45 * * * *`.
+- D1 operation record remains `paused`, `pausedFromMode=normal`, `stopReason=allowance-exhausted`, version 622, last updated `2026-12-12T16:29:42.912Z`. Independent public-verification/drafting hold also remains. Deployment is code-only, not permission to resume.
+- D1 learning audit: 45 quarantined final challenge outcomes and two verified outcomes. Most frequent categories overlap: invalid operands/operator/confidence (16), ambiguous force direction (12), ungrounded operand/question evidence (9), no usable local failure key (6), unit mismatch (4), ungrounded operation evidence (3), operand dimension conflict (2), conflicting operation cues (1), unrecognised operation cue (1). Two solver-failed outcomes are separately represented in the reason grouping.
+- Existing captured speed replays prove 23+7 = 30 cm/s and 23+5 = 28 cm/s offline. Retained verified examples include 35-12 = 23 N and 23-7 = 16 m/s. None of these offline cases authorises replaying an old one-use challenge.
+- Recognition rule: only solve current, unexpired, source-grounded challenges with matching dimensions, clear operation evidence, agreeing independent parses and passing local checks. Expired/unknown challenges require a fresh challenge. Ambiguous direction, conflicting cues, missing evidence, mixed dimensions, solver/transport failures and uncertain public readback stay held.
+- The separate retired archive of 45 records with original challenge text/answers removed remains unprovable; do not confuse it with the 45 current D1 quarantined outcomes whose challenge text remains available.
+- No live AI accuracy test was made. Do not resume Rusty until allowance reset is confirmed and the independent safety hold is separately cleared.
+
+## Workspace
+- PR #127 merged; open PRs 0; open issues 0 at 20:37 UTC.
+- One production release branch remains active: `rusty-production-release-20261211`. Preserve historical refs pending backup/rollback review.
+
+---
+
+# Rusty Current Engineering Status
+
 > Authoritative snapshot — 2026-12-12 20:23 UTC. This section supersedes older snapshots below. WORK-RESUME-STATE.md is the authoritative operator handover; RELEASE-RUNBOOK.md is the release procedure.
 
 ## Production — verification-learning update deployed; operation remains paused
