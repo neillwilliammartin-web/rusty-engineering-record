@@ -459,7 +459,7 @@ export async function runHeartbeat(input, ports) {
           ? 'Rusty checked his public Moltbook profile and confirmed it is reachable.'
           : 'Rusty could not confirm his public profile, but continued the heartbeat. Normal post and comment safeguards still apply.',
         details: {
-          workerRunId: input.runId, profileName: input.profileCheckSummary.profileName,
+          workerRunId: input.runId, wakeSlot: input.wakeSlot ?? null, profileName: input.profileCheckSummary.profileName,
           available: verified, reason: input.profileCheckSummary.reason,
           errorCode: input.profileCheckSummary.errorCode,
           publicRecentPostsCount: input.profileCheckSummary.publicRecentPostsCount,
@@ -580,7 +580,7 @@ export async function runHeartbeat(input, ports) {
           at: now,
           type: 'notification-inbox-unavailable',
           description: 'Rusty could not read notifications, so notification replies are waiting. Scheduled posts and comments may still continue.',
-          details: { workerRunId: input.runId, reason: notificationSync.reason ?? 'unknown', errorCode: notificationSync.errorCode ?? null, errorMessage: notificationSync.errorMessage ?? null }
+          details: { workerRunId: input.runId, wakeSlot: input.wakeSlot ?? null, reason: notificationSync.reason ?? 'unknown', errorCode: notificationSync.errorCode ?? null, errorMessage: notificationSync.errorMessage ?? null }
         });
       }
     }
