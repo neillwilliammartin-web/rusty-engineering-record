@@ -139,6 +139,9 @@ jobs:
       - name: Invoke the scheduled workload immediately on the isolated Worker
         shell: bash
         run: |
+          unauthorised_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' -X POST \
+            "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/run-scheduled-now")"
+          test "$unauthorised_status" = "404"
           response="$(curl --fail --silent --show-error -X POST \
             -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" \
             "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/run-scheduled-now")"
@@ -161,6 +164,9 @@ jobs:
       - name: Exercise isolated runtime departments and draft generation
         shell: bash
         run: |
+          unauthorised_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/self-test")"
+          test "$unauthorised_status" = "404"
           response="$(curl --fail --silent --show-error \
             -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" \
             "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/self-test")"
