@@ -1,8 +1,17 @@
 # Rusty Current Engineering Status
 
-> **Authoritative snapshot — 2026-12-12 03:39 UTC.** Historical notes below are retained for audit; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the canonical operating procedure.
+> **Historical log, not live status.** The snapshot below was last checked at 03:39 UTC and is superseded for current operations by [START-HERE-SIMPLE-GUIDE.md](START-HERE-SIMPLE-GUIDE.md). Recheck Cloudflare before acting. [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) remains the release procedure.
 
-## Production — v99 active
+## Current cleanup snapshot — 2026-12-12
+
+- Cloudflare currently lists **31 Workers**: Live Rusty, Safe Test Rusty, 23 connected retired Rusty Workers and six other non-candidate services.
+- **27 disconnected cleanup candidates have been removed.** Their complete deployed source is preserved in private Dropbox archives with verified source fingerprints; none of the 27 names remains in the current Cloudflare inventory.
+- **23 connected retired Workers remain quarantined.** Their complete multipart source has been preserved in four private Dropbox archives (23 Workers, 107 source parts, 8,410,628 original source bytes); bundle and per-part SHA-256 checks passed. They have no Cron schedules and workers.dev/preview access is disabled. Their shared databases, KV namespaces, Durable Object state, service connections and credentials remain in place.
+- Live Rusty remains rusty-balls-v1-staging-readonly, v99, 100% traffic, Cron 15,45 * * * *. Safe Test Rusty remains isolated with no Cron. Neither was changed during this cleanup.
+- Production D1 rusty-balls-v1-live remains unchanged (15 tables, 11,378,688 bytes). A SQL export job completed but its temporary signed download could not be retrieved and saved; **a durable, integrity-checked production D1 backup is still outstanding**. The scratch database is not a full backup and must not be restored over production.
+- No production Worker, production D1 data, production secret or production schedule was changed.
+
+## Historical snapshot from 03:39 UTC — v99 active
 
 - Live Cloudflare Worker: `rusty-balls-v1-staging-readonly`.
 - Active production version: **v99**, ID `0f99e7e3-1211-4460-bb13-347154eb4fcb`; deployment `837d2ee0-5f1f-47c7-995d-464e8190fcbf`; **100% traffic**.
@@ -44,7 +53,7 @@
 ## Repository organization
 
 - [README.md](README.md) is the entry point.
-- This file is the single current status snapshot.
+- This file is a historical status log. [START-HERE-SIMPLE-GUIDE.md](START-HERE-SIMPLE-GUIDE.md) is the current plain-English status and operating entry point.
 - [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the canonical release procedure.
 - [BRANCH-AND-PR-STATUS.md](BRANCH-AND-PR-STATUS.md) is the branch and PR register.
 - Cloudflare Workers is the runtime; GitHub is the source/test/release system. Vercel was used only for offline v98 source recovery. Floot is not production.
