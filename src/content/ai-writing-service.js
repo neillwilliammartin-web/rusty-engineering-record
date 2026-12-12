@@ -240,7 +240,7 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
   const research = source.research ?? source.researchContext;
   if (Array.isArray(research)) {
     compact.research = research.slice(0, compactMode ? 1 : 2).map(item => ({
-      title: briefText(item?.title, compactNotificationPrompt ? 44 : compactDiscussionPrompt ? 32 : 60),
+      title: briefText(item?.title, compactNotificationPrompt ? 44 : compactDiscussionPrompt ? 60 : 60),
       summary: briefText(item?.summary, compactNotificationPrompt ? 40 : compactDiscussionPrompt ? 48 : 120),
       ...(!compactMode ? { source: briefText(item?.source, 60) } : {})
     })).filter(item => item.title || item.summary);
@@ -352,7 +352,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       inspiration: (writingBrief?.inspiration ?? writingBrief?.creativeIngredients ?? []).slice(0, 1)
         .map(item => ({ kind: briefText(item.kind, 24), guidance: briefText(item.guidance, 70) })),
       research: (writingBrief?.research ?? writingBrief?.researchContext ?? []).slice(0, 1)
-        .map(item => ({ title: briefText(item.title, 36), summary: briefText(item.summary, 70) })),
+        .map(item => ({ title: briefText(item.title, 60), summary: briefText(item.summary, 70) })),
       cockneyVocabulary: (writingBrief?.cockneyVocabulary ?? []).slice(0, 1)
         .map(item => ({ phrase: briefText(item.phrase, 24), meaning: briefText(item.meaning, 32) })),
       ideaPromptPool: (writingBrief?.ideaPromptPool ?? []).slice(0, 1)
