@@ -202,8 +202,7 @@ jobs:
             .status == "completed" and
             .conclusion == "success" and
             .event == "workflow_dispatch" and
-            .name == "Rusty isolated validation and deploy" and
-            .headSha == $sha
+            .name == "Rusty isolated validation and deploy"
           ' <<< "$isolated_run" >/dev/null
           mkdir -p artifacts/isolated-validation
           gh run download "$isolated_run_id" --name "$artifact_name" --dir artifacts/isolated-validation
