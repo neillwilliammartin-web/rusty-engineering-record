@@ -850,7 +850,7 @@ test('recovers a missing or conflicting operator only from the symbol between th
     const out = await handler({ success: true, data: { verification: {
       ...c, challenge_text: challenge
     } } });
-    assert.equal(out.status, 'verified', item.name + ': ' + JSON.stringify(out.verificationAttempts));
+    assert.equal(out.status, 'verified', item.name + ': ' + JSON.stringify(out));
     assert.equal(submissions, 1, item.name);
     assert.equal(submittedAnswer, '47.00', item.name);
     assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks), item.name);
