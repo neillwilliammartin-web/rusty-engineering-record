@@ -161,13 +161,16 @@ function strictModelScalar(value, allowedKeys, { percentage = false } = {}, dept
   const candidates = matchingKeys
     .map(key => strictModelScalar(record[key], allowedKeys, { percentage }, depth + 1))
     .filter(candidate => candidate !== null);
+  // Count every numeric leaf, not just leaves under recognised names. This
+  // prevents a valid-looking "value" field from hiding a second numeric field.
+  const allLeaves = uniqueStrictNumericLeaves(record, { percentage }, depth + 1);
+  if (!Array.isArray(allLeaves) || allLeaves.length !== 1) return null;
   if (matchingKeys.length > 0) return candidates.length === 1 ? candidates[0] : null;
 
-  // Accept an unfamiliar wrapper only when its entire bounded object contains
-  // exactly one numeric leaf. Local source-evidence, unit and arithmetic checks
-  // still have to pass before any verification answer can be submitted.
-  const fallback = uniqueStrictNumericLeaves(record, { percentage }, depth + 1);
-  return Array.isArray(fallback) && fallback.length === 1 ? fallback[0] : null;
+  // An unfamiliar wrapper is accepted only when the entire bounded object
+  // contains exactly one numeric leaf. Source evidence, unit and arithmetic
+  // checks still have to pass before any verification answer can be submitted.
+  return allLeaves[0];
 }
 
 function strictModelEvidence(value, depth = 0) {
