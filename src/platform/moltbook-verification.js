@@ -576,7 +576,7 @@ function unitSignature(value) {
   let previousUnit = false;
   for (let index = 0; index < tokens.length; index += 1) {
     let token = tokens[index];
-    if (collapseRepeatedLetters(token) === 'per' || token === '/' || (token.length === 1 && token.charCodeAt(0) === 92)) {
+    if (collapseRepeatedLetters(token.replace(/ee+/gu, 'e')) === 'per' || token === '/' || (token.length === 1 && token.charCodeAt(0) === 92)) {
       if (previousUnit) denominator = true;
       previousNumber = false;
       previousUnit = false;
@@ -659,7 +659,7 @@ function singleGroundedSpeedUnitSignature(value) {
       .some(size => parseLeadingNumberEvidence(tokens.slice(index - size, index).join(' ')) !== null);
     if (!hasNumberImmediatelyBefore) continue;
     let next = index + 1;
-    const connector = collapseRepeatedLetters(tokens[next] ?? '');
+    const connector = collapseRepeatedLetters((tokens[next] ?? '').replace(/ee+/gu, 'e'));
     if (connector === 'per') next += 1;
     const timeUnit = canonicalUnitWord(tokens[next] ?? '');
     if (['second', 'minute', 'hour'].includes(timeUnit)) {
@@ -686,7 +686,7 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
   let previousUnit = evidenceHasUnits;
   for (let index = 0; index < tokens.length; index += 1) {
     let token = tokens[index];
-    if (collapseRepeatedLetters(token) === 'per' || token === '/' || (token.length === 1 && token.charCodeAt(0) === 92)) {
+    if (collapseRepeatedLetters(token.replace(/ee+/gu, 'e')) === 'per' || token === '/' || (token.length === 1 && token.charCodeAt(0) === 92)) {
       if (previousUnit) denominator = true;
       previousUnit = false;
       continue;
