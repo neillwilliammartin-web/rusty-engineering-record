@@ -866,35 +866,43 @@ function normalizeChallengeSolverOutput(value) {
   const item = obj(value);
   if (!item) return value;
   const rawOperator = item.operator ?? item.op;
-  const normalizedOperator = ['+', '-', '*', '/'].includes(rawOperator)
-    ? rawOperator
+  const operatorText = ['+', '-', '*', '/'].includes(rawOperator)
+    ? rawOperator : strictModelEvidence(rawOperator) ?? rawOperator;
+  const normalizedOperator = ['+', '-', '*', '/'].includes(operatorText)
+    ? operatorText
     : Object.entries(OPERATOR_EVIDENCE_ALIASES).find(([, aliases]) =>
-        aliases.some(alias => normalizeEvidence(alias) === normalizeEvidence(rawOperator)))?.[0] ?? rawOperator;
-  const confidenceValue = item.confidence;
-  const confidenceText = typeof confidenceValue === 'string' ? confidenceValue.trim() : '';
-  const confidenceNumber = confidenceText.endsWith('%')
-    ? Number.parseFloat(confidenceText.slice(0, -1)) / 100
-    : Number(confidenceText);
-  const confidence = Number.isFinite(confidenceValue) ? confidenceValue
-    : confidenceText && Number.isFinite(confidenceNumber)
-      ? (confidenceNumber > 1 && confidenceNumber <= 100 ? confidenceNumber / 100 : confidenceNumber)
-      : null;
+        aliases.some(alias => normalizeEvidence(alias) === normalizeEvidence(operatorText)))?.[0] ?? operatorText;
+  const operandKeys = ['value', 'number', 'numericValue', 'numeric_value', 'amount', 'magnitude', 'operand', 'scalar', 'result', 'answer'];
+  const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty'];
   const rawOperandA = item.operandA ?? item.a;
   const rawOperandB = item.operandB ?? item.b;
+  const aE = strictModelEvidence(item.aE ?? item.operandAEvidence) ?? strictModelEvidence(rawOperandA);
+  const bE = strictModelEvidence(item.bE ?? item.operandBEvidence) ?? strictModelEvidence(rawOperandB);
+  const opE = strictModelEvidence(item.opE ?? item.operationEvidence);
+  const qE = strictModelEvidence(item.qE ?? item.questionEvidence ?? item.q);
   const operandA = rawOperandA === undefined || rawOperandA === null
-    ? (typeof item.aE === 'string' ? parseLeadingNumberEvidence(item.aE) : null)
-    : finiteOperand(rawOperandA);
+    ? (aE ? parseLeadingNumberEvidence(aE) : null)
+    : strictModelScalar(rawOperandA, operandKeys);
   const operandB = rawOperandB === undefined || rawOperandB === null
-    ? (typeof item.bE === 'string' ? parseLeadingNumberEvidence(item.bE) : null)
-    : finiteOperand(rawOperandB);
+    ? (bE ? parseLeadingNumberEvidence(bE) : null)
+    : strictModelScalar(rawOperandB, operandKeys);
+  const confidence = strictModelScalar(item.confidence, confidenceKeys, { percentage: true });
+  const solverValueShapes = item._solverValueShapes ?? {
+    operandA: solverValueShape(rawOperandA, operandKeys),
+    operandB: solverValueShape(rawOperandB, operandKeys),
+    confidence: solverValueShape(item.confidence, confidenceKeys)
+  };
   return {
     ...item,
     operandA,
     operandB,
     operator: normalizedOperator,
     confidence,
-    ...(typeof item.qE === 'string' ? {} :
-      typeof item.q === 'string' ? { qE: item.q } : {})
+    aE,
+    bE,
+    opE,
+    qE,
+    _solverValueShapes: solverValueShapes
   };
 }
 
