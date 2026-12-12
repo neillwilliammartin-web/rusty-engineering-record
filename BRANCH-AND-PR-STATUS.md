@@ -1,14 +1,14 @@
 # Rusty branch and pull-request register
 
-**Snapshot:** 2026-12-12 02:59 UTC. This is an inventory, not a deployment instruction. [CURRENT-STATUS.md](CURRENT-STATUS.md) is the live release state; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the release procedure.
+**Snapshot:** 2026-12-12 03:00 UTC. This is an inventory, not a deployment instruction. [CURRENT-STATUS.md](CURRENT-STATUS.md) is the live release state; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the release procedure.
 
 ## Only active release references
 
-| Role | Branch | Snapshot SHA | Rule |
+| Role | Branch | Verified SHA | Rule |
 |---|---|---|---|
 | Default branch | `main` | Read the live ref before dispatching workflows. | Canonical docs, recovered-source attestation and manually dispatched production workflow definition. |
 | Production release branch | `rusty-production-release-20261211` | `428a5e849fa6d5194669de6582dfb0d0f7bd39e2` | Only permissible source ref for production promotion. |
-| Current reliability candidate | `rusty-reliability-current-release-20261211` | `8bc38f53ff39bc57e19482f565674674d8e3ce03` | PR #35 only; candidate, not production. |
+| Current reliability candidate | `rusty-reliability-current-release-20261211` | Tested code/workflow SHA `51f3692b413e61dc128c1ee0e5b3c9bbe049f3ca`; later commits are documentation-only. | PR #35 only; candidate, not production. Read the live branch ref before release operations. |
 
 The isolated and production workflow definitions are synchronised byte-for-byte on `main` and the candidate. Candidate CI checks this equality. Isolated validation runs automatically after successful source CI **pushes** to the production-release branch and is pinned to that exact SHA; it also retains manual dispatch for controlled diagnostics. It is challenge-first, has no Cron, uses separate D1/KV, keeps public actions disabled, blocks outbound network and revokes its per-run diagnostic token exactly once. Production promotion remains manual-only and exact-SHA.
 
@@ -16,7 +16,7 @@ The isolated and production workflow definitions are synchronised byte-for-byte 
 
 | PR | Branch | Scope | State / treatment |
 |---|---|---|---|
-| [#35](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/35) | `rusty-reliability-current-release-20261211` | Consolidated reliability candidate: scheduling fairness, retry safety, inbox continuation, profile reporting, drafting diagnostics and autonomous verification. | Active candidate; mergeable, 316 commits ahead / 0 behind, 58 changed files. Code/workflow head `51f3692b413e61dc128c1ee0e5b3c9bbe049f3ca` passed both push run [48922156259](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48922156259) and PR run [48922160836](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48922160836): **865 passed, 0 failed**. Exact push artifact ID `16594042608`, digest `sha256:8f2ea656d767e41f91b7be4b6ff67c84d4019e043c16a5e9de9cf1f6d356771b`. Current tip `8bc38f5` adds README documentation only. Real-AI isolated proof and two actual reviewer approvals remain outstanding. |
+| [#35](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/35) | `rusty-reliability-current-release-20261211` | Consolidated reliability candidate: scheduling fairness, retry safety, inbox continuation, profile reporting, drafting diagnostics and autonomous verification. | Active candidate; mergeable. Current ahead/behind and file counts are shown live on GitHub. Code/workflow head `51f3692b413e61dc128c1ee0e5b3c9bbe049f3ca` passed both push run [48922156259](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48922156259) and PR run [48922160836](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48922160836): **865 passed, 0 failed**. Exact push artifact ID `16594042608`, digest `sha256:8f2ea656d767e41f91b7be4b6ff67c84d4019e043c16a5e9de9cf1f6d356771b`. Subsequent commits add README, runbook, status and branch-register documentation only; the runtime/workflow tree tested above is unchanged. Real-AI isolated proof and two actual reviewer approvals remain outstanding. |
 | [#38](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/38) | `rusty-v98-recovery-review-20261211` | Read-only verification/archive of compiled v98 bundle and Cloudflare metadata. | Separate recovery evidence. The original source commit has now been recovered in the Vercel offline source workspace; exact tree/build attestation is recorded in `recovery-artifacts/v98/RECOVERED-SOURCE-TREE.json`. The GitHub repo still does not contain the original commit object. |
 | [#28](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/28) | `rusty-reliability-integrated-20261211` | Earlier integrated reliability candidate. | Divergent and non-mergeable against the current release base. Do not merge over #35. Retain pending unique-change audit. |
 | [#25](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/25) | `rusty-heartbeat-starvation-fix-20261211` | Earlier heartbeat starvation and inbox recovery attempt. | Divergent and non-mergeable. Retain pending unique-change audit. |
