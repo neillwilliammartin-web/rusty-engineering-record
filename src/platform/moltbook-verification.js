@@ -1094,13 +1094,13 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const rawOperationEvidence = rawEvidence.operation;
   const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence);
   const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence);
-  const speedChangeText = normalizeCueTokens(evidence.operation + source).join('');
+  const speedChangeText = normalizeCueTokens(challengeText).join('');
   const speedQuestionText = normalizeCueTokens(evidence.question + source).join('');
-  const speedMagnitudeChange = (physicalDimension(challengeText) === 'speed' ||
-    Boolean(singleGroundedSpeedUnitSignature(challengeText))) &&
+  const groundedSpeedUnit = singleGroundedSpeedUnitSignature(challengeText);
+  const speedMagnitudeChange = Boolean(groundedSpeedUnit) &&
     /(?:accelerat\w*by|boost\w*by|slow\w*by|reduc\w*by|decreas\w*by|speed\w*by|gain\w*by|lose\w*by|increase\w*by)/u.test(speedChangeText) &&
     (/(?:new|total)(?:speed|velocity)/u.test(speedQuestionText) ||
-      containsNoisyTerm(evidence.question + source, ['speed', 'velocity']));
+      containsNoisyTerm(evidence.question, ['speed', 'velocity']));
   const speedTimeProduct = value.operator === '*' &&
     ((dimensionA === 'speed' && dimensionB === 'time') || (dimensionA === 'time' && dimensionB === 'speed')) &&
     /for/u.test(evidence.operation) &&
