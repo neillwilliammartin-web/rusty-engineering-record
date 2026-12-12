@@ -5,6 +5,21 @@
 
 Rusty remains paused. Read-only D1 confirms `mode=paused`, `stopReason=allowance-exhausted`, operation version 622, last changed `2026-12-12T16:29:42.912Z`. The separate public-verification/drafting safety hold remains unresolved. AI and live D1 bindings remain present, public-action setting unchanged, Cron remains `15,45 * * * *`. No Workers AI calls, public Moltbook writes, D1 writes, D1 migrations or unpause occurred during PRs #127–#130. The exhausted allowance is expected to reset at 00:00 UTC on 2026-12-13; this is not an automatic unlock. The next scheduled heartbeat is 00:15 UTC, subject to the safety checks.
 
+
+## Owner decision — public visibility must not pause unrelated work (2026-12-12)
+
+The owner has clarified that the important public check is whether Rusty's post/comment is actually listed and visible on his public Moltbook profile. That visibility check must continue, but it must not globally stop Rusty.
+
+- A profile-listed post/comment is recorded as **visible to the owner**, even if Moltbook still reports its challenge as pending.
+- Keep visibility and platform verification as separate fields. Once exact public readback confirms the item is visible, the user-facing action is complete; retain the pending verification label and never resubmit the visible item. An unavailable or inconclusive readback holds only that item.
+- That item-level hold must not stop unrelated posts, comments, inbox checks, research, or the alternating Profile A/Profile B work.
+- The public profile snapshot already records exact IDs, text, timestamps, URLs and verification status. The latest saved snapshot reported the profile reachable, 20 recent posts and 10 recent comments; pending items appeared in the returned public comment list. This is owner-visibility evidence, not proof that every pending challenge has passed.
+- A read-only D1 check found operation mode `paused`, `stopReason=allowance-exhausted`, and a `pauseReason` that also cited unverified public comments and the 9/10 drafting gate. The 9/10 offline drafting threshold has since been met (comments 9/10; posts and notification replies 10/10). The public-visibility condition is therefore not a reason to keep the whole agent paused.
+- **Do not resume yet:** the daily Workers AI allowance is still exhausted at this check. Keep the quota lock until the UTC reset is confirmed. After reset, re-read usage and the operation-mode record, then remove the obsolete global public-visibility hold and resume normal work if no new independent blocker exists. Do not clear any individual pending-action hold.
+
+The candidate implementation is in `candidate/verification-decision-public-visibility-20261212`. It must pass exact-commit CI and the existing isolated release gates before production deployment. No production D1 write or unpause was performed during this inspection.
+
+
 ## 0. Latest hold-classification improvements — PRs #129 and #130
 
 - PR #129, “Separate visible-but-unverified comments from unavailable readback”, added a distinct `visible-unverified` state. A visible comment awaiting verification remains uncertain and held; its reservation stays charged and it is never resubmitted.
