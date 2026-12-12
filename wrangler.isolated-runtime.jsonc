@@ -1,5 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
+  // workers.dev is routed only during the secret-gated diagnostic window; cleanup disables the subdomain.
   "name": "rusty-isolated-test-worker-20261209",
   "main": "src/worker/isolated-test-entry.js",
   "compatibility_date": "2026-12-09",
