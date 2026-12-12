@@ -347,7 +347,7 @@ export function createRustyWorkerRuntime(env, {
           ...(input.writingBrief?.rules ?? []).slice(0, 3)
         ]
       },
-      maxOutputTokens: input.maxOutputTokens ?? (kind === 'post' ? 320 : 400),
+      maxOutputTokens: input.maxOutputTokens ?? (kind === 'post' ? 320 : (input.purpose ?? 'community-comment') === 'community-comment' ? 512 : 400),
       compactPrompt: input.compactPrompt ?? (kind === 'post' ? 'scheduled-post' : undefined)
     });
     if (drafted?.accepted !== true) await recordWritingDraftFeedback(input, drafted, kind, lane);
