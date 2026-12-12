@@ -151,11 +151,21 @@ jobs:
       - name: Verify the per-run diagnostic token is active
         shell: bash
         run: |
-          health="$(curl --fail --silent --show-error \
-            -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" \
-            "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/health")"
+          health=""
+          for attempt in $(seq 1 12); do
+            health="$(curl --fail --silent --show-error \
+              -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" \
+              "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/health")"
+            if jq -e '.ok == true and .diagnosticTokenConfigured == true and .suppliedTokenMatches == true' <<< "$health" >/dev/null; then
+              printf '%s\n' "$health" | jq .
+              echo "The current run token is active on the isolated Worker."
+              exit 0
+            fi
+            sleep 5
+          done
           printf '%s\n' "$health" | jq .
-          jq -e '.ok == true and .diagnosticTokenConfigured == true and .suppliedTokenMatches == true' <<< "$health" >/dev/null
+          echo "::error::The isolated Worker did not accept the current run token within 60 seconds."
+          exit 1
 
       - name: Invoke the scheduled workload immediately on the isolated Worker
         shell: bash
