@@ -257,14 +257,35 @@ export async function runScheduledHeartbeatStep({
       deadlineAt
     });
   } catch (error) {
+    const reason = String(error?.message ?? 'unknown error').slice(0, 240);
+    const errorName = String(error?.name ?? 'Error').slice(0, 80);
     const latest = await repository.getOperationModeState();
-    const paused = pauseOperationMode(latest, now, `Heartbeat step failed: ${error?.message ?? 'unknown error'}`);
+    const paused = pauseOperationMode(latest, now, `Heartbeat step failed: ${reason}`);
     await persist(repository, latest, paused);
+    // An unexpected step failure must be visible in the durable heartbeat
+    // history. Previously the whole agent paused but the actual cause vanished
+    // from the report, making the next recovery guesswork.
+    if (typeof repository.recordHeartbeatEvent === 'function') {
+      try {
+        await repository.recordHeartbeatEvent({
+          id: workerRunId + ':worker-step-failed',
+          heartbeatId: heartbeat.id,
+          at: now,
+          type: 'worker-step-failed',
+          description: 'Rusty paused safely after an unexpected heartbeat step error: ' + reason,
+          details: {
+            workerRunId, wakeSlot, scheduledSlot: heartbeat.scheduledSlot,
+            errorName, reason, operationMode: heartbeat.mode
+          }
+        });
+      } catch { /* Error telemetry must not hide the original failure. */ }
+    }
     return {
       action: 'paused-after-error',
       ran: false,
       logicalHeartbeatId: heartbeat.id,
-      reason: error?.message ?? 'unknown error',
+      reason,
+      errorName,
       error
     };
   }
