@@ -16,7 +16,6 @@ on:
       - ".github/workflows/deploy-isolated.yml"
       - ".github/workflows/deploy-live-release.yml"
       - "RELEASE-MARKER.txt"
-      - "ISOLATED-VALIDATION-MARKER.txt"
       - "recovery-artifacts/v98/**"
   push:
     branches:
