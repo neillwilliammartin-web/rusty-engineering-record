@@ -442,15 +442,15 @@ export default {
       if (!env.DB || typeof env.DB.prepare !== 'function') {
         return Response.json({ ok: false, error: 'Isolated D1 binding missing' }, { status: 500 });
       }
+      const diagnosticRunId = url.searchParams.get('run_id');
+      if (diagnosticRunId !== null && !/^[A-Za-z0-9_-]{1,80}$/u.test(diagnosticRunId)) {
+        return Response.json({ ok: false, error: 'Invalid isolated D1 diagnostic run id' }, { status: 400 });
+      }
       if (Date.now() - lastD1ReplayAt < 30_000) {
         return Response.json({ ok: false, rateLimited: true, message: 'Please wait before running the isolated replay again.' }, { status: 429 });
       }
       lastD1ReplayAt = Date.now();
       try {
-        const diagnosticRunId = url.searchParams.get('run_id');
-        if (diagnosticRunId !== null && !/^[A-Za-z0-9_-]{1,80}$/u.test(diagnosticRunId)) {
-          return Response.json({ ok: false, error: 'Invalid isolated D1 diagnostic run id' }, { status: 400 });
-        }
         return Response.json(await runD1Replay(env, diagnosticRunId));
       } catch (error) {
         return Response.json({
