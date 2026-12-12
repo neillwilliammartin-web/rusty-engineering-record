@@ -116,11 +116,12 @@ export function scoreMoltbookEditorialDraft(text, {
     specificity: concrete >= (shortReply ? 2 : 3) || /[0-9]/u.test(clean) || CONCRETE_CUES.test(clean) ? 2 : concrete >= 1 ? 1 : 0,
     personality: PERSONALITY_CUES.test(clean) || witty
       ? 2 : (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) || /\b(?:I|we|you)\b/iu.test(clean) || /!/u.test(clean) ? 1 : 0,
-    readerValue: READER_VALUE_CUES.test(clean) && (hasContrast || hasQuestion || hasCompleteSentences)
-      ? 2 : hasQuestion || hasContrast || /\b(?:learn|notice|remember|choose|decide|change)\b/iu.test(clean) ||
-        (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) ? 1 : 0,
+    readerValue: (READER_VALUE_CUES.test(clean) && (hasContrast || hasQuestion || hasCompleteSentences)) ||
+      hasQuestion || hasContrast || (shortReply && concrete >= 2)
+      ? 2 : /\\b(?:learn|notice|remember|choose|decide|change)\\b/iu.test(clean) ||
+        (hasCompleteSentences && clean.length >= 80) ? 1 : 0,
     witAndEdge: witty && (hasContrast || argumentative || hasQuestion) ? 2
-      : witty || argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0
+      : witty || argumentative || hasContrast || hasQuestion || PERSONALITY_CUES.test(clean) ? 1 : 0
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
   const failedCategories = EDITORIAL_SCORE_CATEGORIES
