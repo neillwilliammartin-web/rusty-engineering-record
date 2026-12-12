@@ -54,7 +54,7 @@ const AI_FREE_DAILY_LIMIT = 10_000;
 // Each allocation is calculated from the actual model reservation formula,
 // expected daily call count and output-token ceiling for that work lane.
 const AI_DAILY_WORKLOAD = Object.freeze([
-  { bucket: 'aiScheduledPosts', purpose: 'scheduled-posts', model: DEFAULT_WRITING_MODEL, calls: 5, maxInputChars: 4_299, maxOutputTokens: 320 },
+  { bucket: 'aiScheduledPosts', purpose: 'scheduled-posts', model: DEFAULT_WRITING_MODEL, calls: 5, maxInputChars: 4_299, maxOutputTokens: 400 },
   { bucket: 'aiCommunityComments', purpose: 'community-comments', model: DEFAULT_WRITING_MODEL, calls: 20, maxInputChars: 689, maxOutputTokens: 192 },
   { bucket: 'aiCommunityCommentRepairs', purpose: 'community-comment-repair', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 689, maxOutputTokens: 512 },
   { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 3_444, maxOutputTokens: 120 },
@@ -347,7 +347,7 @@ export function createRustyWorkerRuntime(env, {
           ...(input.writingBrief?.rules ?? []).slice(0, 3)
         ]
       },
-      maxOutputTokens: input.maxOutputTokens ?? (kind === 'post' ? 320 : 400),
+      maxOutputTokens: input.maxOutputTokens ?? (kind === 'post' ? 400 : 400),
       compactPrompt: input.compactPrompt ?? (kind === 'post' ? 'scheduled-post' : undefined)
     });
     if (drafted?.accepted !== true) await recordWritingDraftFeedback(input, drafted, kind, lane);
