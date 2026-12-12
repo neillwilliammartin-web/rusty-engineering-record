@@ -546,7 +546,7 @@ export default {
           clock: aiClock,
           purpose: 'verification',
           model: DEFAULT_CHALLENGE_SOLVER_MODEL,
-          maxInputChars: 4_000,
+          maxInputChars: 2_500,
           maxOutputTokens: 512
         });
         const solver = createWorkersAiChallengeSolver(accountedAi, { model: DEFAULT_CHALLENGE_SOLVER_MODEL });
