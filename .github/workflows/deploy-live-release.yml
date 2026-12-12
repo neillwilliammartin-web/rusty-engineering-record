@@ -1,21 +1,16 @@
 name: Rusty controlled production release
 
 on:
-  push:
-    branches:
-      - rusty-production-release-20261211
-    paths:
-      - "src/**"
-      - "tests/**"
-      - "scripts/**"
-      - "migrations/**"
-      - "wrangler.production-live.jsonc"
-      - "wrangler.isolated-test.jsonc"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/deploy-live-release.yml"
-      - "RELEASE-MARKER.txt"
-      - "recovery-artifacts/v98/**"
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: "Exact 40-character commit SHA at the head of rusty-production-release-20261211"
+        required: true
+        type: string
+      confirmation:
+        description: "Type DEPLOY- followed by the exact release SHA"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -27,14 +22,36 @@ concurrency:
 
 jobs:
   validate-and-deploy:
-    if: ${{ contains(github.event.head_commit.message, '[DEPLOY-PRODUCTION]') }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rusty-production-release-20261211' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    environment: production
     steps:
-      - name: Check out the exact reviewed release commit
+      - name: Check out the exact requested release commit
         uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.release_sha }}
           fetch-depth: 0
+
+      - name: Require explicit confirmation and exact current release-branch head
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+          RELEASE_BRANCH: rusty-production-release-20261211
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "A full 40-character commit SHA is required."; exit 1; }
+          [[ "$CONFIRMATION" == "DEPLOY-$RELEASE_SHA" ]] || { echo "Confirmation must exactly match DEPLOY-$RELEASE_SHA."; exit 1; }
+          git fetch --no-tags origin "$RELEASE_BRANCH"
+          branch_sha="$(git rev-parse FETCH_HEAD)"
+          [[ "$RELEASE_SHA" == "$branch_sha" ]] || {
+            echo "Requested SHA is not the current release-branch head."
+            echo "Requested: $RELEASE_SHA"
+            echo "Current:   $branch_sha"
+            exit 1
+          }
+          echo "Explicit confirmation and exact branch-head identity verified: $RELEASE_SHA"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -48,9 +65,10 @@ jobs:
       - name: Fail closed unless the v98 baseline and candidate are explicitly approved
         shell: bash
         env:
-          RELEASE_MESSAGE: ${{ github.event.head_commit.message }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
         run: |
           set -euo pipefail
+          RELEASE_MESSAGE="$(git log -1 --pretty=%B)"
           v98_source_sha="ee2262315d860d401932d92d9d2ab43258eaf85c"
           approval="recovery-artifacts/v98/RECONSTRUCTION-RELEASE-APPROVAL.txt"
 
@@ -78,7 +96,7 @@ jobs:
           fi
 
           grep -Fxq "LIVE_V98_BUNDLE_SHA256=3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1" "$approval"
-          grep -Fxq "REVIEWED_CANDIDATE_COMMIT=$GITHUB_SHA" "$approval"
+          grep -Fxq "REVIEWED_CANDIDATE_COMMIT=$RELEASE_SHA" "$approval"
           grep -Fxq "DECISION=APPROVE" "$approval"
 
           candidate_index_sha="$(sed -n 's/^CANDIDATE_INDEX_SHA256=//p' "$approval" | tail -n 1)"
@@ -109,7 +127,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          CANDIDATE_COMMIT: ${{ github.sha }}
+          CANDIDATE_COMMIT: ${{ inputs.release_sha }}
         run: |
           set -euo pipefail
           run_id=""
@@ -144,13 +162,15 @@ jobs:
 
       - name: Verify the approved candidate artifact and extract the immutable bundle
         shell: bash
+        env:
+          RELEASE_SHA: ${{ inputs.release_sha }}
         run: |
           set -euo pipefail
           bundle_dir="artifacts/rusty-production-candidate"
           test -s "$bundle_dir/index.js"
           test -s "$bundle_dir/index.js.map"
           test -s "$bundle_dir/candidate-bundle.tar"
-          grep -Fxq "SOURCE_COMMIT=$GITHUB_SHA" "$bundle_dir/CANDIDATE-METADATA.txt"
+          grep -Fxq "SOURCE_COMMIT=$RELEASE_SHA" "$bundle_dir/CANDIDATE-METADATA.txt"
           sha256sum --check "$bundle_dir/SHA256SUMS"
           sha256sum --check "$bundle_dir/CANDIDATE-BUNDLE-SHA256.txt"
 
@@ -174,7 +194,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          CANDIDATE_COMMIT: ${{ github.sha }}
+          CANDIDATE_COMMIT: ${{ inputs.release_sha }}
         run: |
           set -euo pipefail
           artifact_name="rusty-isolated-validation-$CANDIDATE_COMMIT"
@@ -238,6 +258,7 @@ jobs:
           EXPECTED_WORKER_SHA256: ${{ env.EXPECTED_WORKER_SHA256 }}
 
       - name: Verify the live Worker still uses the intended production bindings
+
         shell: bash
         run: |
           settings="$(curl --fail --silent --show-error \
@@ -251,6 +272,28 @@ jobs:
             (.result.bindings | any(.type == "plain_text" and .name == "MOLTBOOK_AGENT_ID" and .text == "b682038d-a0c4-4db3-bda4-79bb7a103918"))
           ' <<< "$settings" >/dev/null
           echo "Verified the production D1 and AI bindings, intended agent identity and enabled live-action setting."
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+
+      - name: Verify the deployed version receives 100 percent traffic and Cron is unchanged
+        shell: bash
+        run: |
+          root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-balls-v1-staging-readonly"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          deployments="$(curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=5")"
+          jq -e '
+            .success == true and
+            (.result.deployments[0].versions | length) == 1 and
+            .result.deployments[0].versions[0].percentage == 100
+          ' <<< "$deployments" >/dev/null
+          schedules="$(curl --fail --silent --show-error -H "$auth" "$root/schedules")"
+          jq -e '
+            .success == true and
+            (.result.schedules | length) == 1 and
+            .result.schedules[0].cron == "15,45 * * * *"
+          ' <<< "$schedules" >/dev/null
+          echo "Verified 100 percent traffic and the unchanged production Cron schedule."
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
