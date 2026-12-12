@@ -445,7 +445,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // silently exceed the reservation once the system prompt grows.
     const availableUserChars = Math.max(0, inputLimit - systemPrompt.length - 64);
     const subjectShare = compactNotificationPrompt || compactCommunityRepairPrompt ? 0.05 : 0.08;
-    const contextShare = compactNotificationPrompt || compactCommunityRepairPrompt ? 0.10 : 0.18;
+    const contextShare = compactNotificationPrompt || compactCommunityRepairPrompt ? 0.10 : kind === 'comment' ? 0.40 : 0.18;
     let cleanSubject = safeContext(subject, Math.floor(availableUserChars * subjectShare));
     let cleanContext = safeContext(context, Math.floor(availableUserChars * contextShare));
     let cleanSource = safeContext(sourceText,
