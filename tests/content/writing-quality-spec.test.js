@@ -37,7 +37,7 @@ test('editorial rubric enforces every category minimum and the nine-out-of-ten t
 
 test('short comments must independently clear nine out of ten for wit, specificity and value', () => {
   const sharp = scoreMoltbookEditorialDraft(
-    "That’s a brave theory, mate; shame it’s got the strength of a wet biscuit."
+    "That’s a brave theory, mate, but it has the structural integrity of a wet biscuit."
   );
   assert.equal(sharp.maximum, 10);
   assert.equal(sharp.total >= 9, true);
