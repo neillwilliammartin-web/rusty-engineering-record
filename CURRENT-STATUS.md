@@ -1,50 +1,54 @@
 # Rusty Current Engineering Status
 
-> **Authoritative snapshot — 2026-12-12 02:25 UTC.** This section supersedes all older status statements below. Historical details remain for audit only; use this snapshot and [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) for current operations.
+> **Authoritative snapshot — 2026-12-12 02:27 UTC.** This section supersedes all older status statements below. Historical details remain for audit only; use this snapshot and [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) for current operations.
 
-## Live production — verified read-only from Cloudflare
+## Live production — unchanged and verified
 
 - Worker: `rusty-balls-v1-staging-readonly` (user-confirmed production Worker).
 - Active version: **v98**, ID `1db9729f-c919-42e4-96b5-a154e26d651b`; deployment `04227c47-0996-4a36-94b1-d1aa31caf811`; **100% traffic**.
-- Live Cron: `15,45 * * * *`.
-- Annotated source SHA: `ee2262315d860d401932d92d9d2ab43258eaf85c` (not found as a Git commit in this repository).
+- Cron: `15,45 * * * *`.
+- Annotated source SHA: `ee2262315d860d401932d92d9d2ab43258eaf85c`, not present in the inspected repository.
 - Live `index.js`: 838,362 bytes; SHA-256 `3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1`.
-- Live production bindings remain production AI, D1 `7d3e71bd-77c5-4840-9e72-f38686a900b6`, live agent identity and public actions enabled. No production mutation was performed during this check.
+- No production Worker, D1, KV, secret, Cron or traffic mutation was performed during this work.
 
-## Isolated environment — verified read-only from Cloudflare
+## Isolated environment — latest observed state
 
-- Worker: `rusty-isolated-test-worker-20261209`; latest observed version #278, ID `8dea1fd2-e909-4ada-aef0-4fa6b9076a4a`.
-- Separate D1 `beef045c-1d5a-416d-b76b-0468a1065167`; test KV `f5d978ef948d4d09a92e8ef26c6a4c34`.
-- Test identity is zero UUID; public actions disabled; `RUSTY_ISOLATED_NO_NETWORK=true`; no Cron schedule.
-- A one-shot validation is currently running for exact candidate commit `50876379917ee45db7c67703214b581217103b23` (GitHub Actions run [48918895893](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48918895893)). It will create an isolated proof artifact only if every required step, including the real Workers AI challenge, succeeds. Until then, isolated candidate proof is **pending**.
+- Worker: `rusty-isolated-test-worker-20261209`.
+- Candidate code was uploaded and exercised as version **#279**, ID `f92d24b9-09e7-4f06-bb45-3e86128d2b9e`. Subsequent one-run diagnostic-secret lifecycle operations produced versions #280 and #281; latest observed deployment is version #281, ID `96805a11-b2c3-42cf-8bb0-3bd095a269e4`, deployment `b3951658-4377-4ced-8c0e-faf2a0ce6341`, **100% isolated traffic**.
+- D1 `beef045c-1d5a-416d-b76b-0468a1065167`; KV `f5d978ef948d4d09a92e8ef26c6a4c34`; zero-UUID identity; public actions disabled; `RUSTY_ISOLATED_NO_NETWORK=true`; no Cron.
+- The latest settings read showed no persistent `RUSTY_ISOLATED_TEST_TOKEN` binding. The canonical isolated workflow has now been amended to remove that per-run secret on every exit path and verify its absence.
+- The one-shot run [48918895893](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48918895893) completed **failed**, not passed. Offline tests, isolated build, D1 migrations, CPU index check, isolated deployment, safety configuration checks, and immediate scheduled-handler invocation passed.
+- The run stopped at provider-backed draft generation because Cloudflare Workers AI returned `ai-daily-neuron-quota-exhausted`. Rusty's diagnostics classified this as `provider-error`, with no response text and no token usage. The challenge solver was **not executed**; no exact-commit isolated proof artifact was issued. This is a provider-capacity block, not evidence that Rusty's solver failed.
+- The isolated runtime self-test also reported no KV probe value (`kvProbePresent=false`) although the KV binding read itself succeeded (`isolatedKvRead=true`). This probe is not the reason the job failed; it should be seeded explicitly if we later make its presence an acceptance condition.
 
 ## Current source candidate — not production
 
-- PR [#35](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/35) is open, unmerged; branch `rusty-reliability-current-release-20261211`; exact head `50876379917ee45db7c67703214b581217103b23`.
-- Source CI run [48918562352](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48918562352) succeeded on that exact SHA: **864 tests, 0 failures**, production and isolated dry-runs, repeat build, deterministic bundle comparison, live-v98 drift verification and exact candidate artifact upload all passed.
-- Candidate artifact ID `16592605598`, name `rusty-production-candidate-50876379917ee45db7c67703214b581217103b23`, GitHub artifact digest `sha256:89c641380da2b894258d46bba3a6157cdc0ca5608607e9a6d22da9dd5b6e63ee`.
-- Candidate files: `index.js` SHA-256 `ec0a14e88a227f371ff6d1f43a3b2b463101e80c9896e4d15a30c0065715b5f0`; canonical source map SHA-256 `72ee1abd03f5e43b191b8a94f4b19c90063d724d083951b87f0bd93113346ad9`; archive SHA-256 `dcf1ba5bb621e9eed915789d4fc64be555f194af34be3e62aea3102cfa5c7761`.
-- Candidate changes cover held-reply fairness, retry timing/idempotency, inbox continuation, alternating profile reporting and autonomous challenge handling. These code changes are still a candidate, not live behaviour.
+- PR [#35](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/35) remains open and unmerged; branch `rusty-reliability-current-release-20261211`; exact head `undefined`.
+- Source CI run [48918562352](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48918562352) succeeded on that exact SHA: **864 tests, 0 failures**, production and isolated dry-runs, repeat build, deterministic bundle comparison, live-v98 drift check and exact candidate artifact upload all passed.
+- Candidate artifact ID `16592605598`, name `rusty-production-candidate-undefined`, GitHub digest `sha256:89c641380da2b894258d46bba3a6157cdc0ca5608607e9a6d22da9dd5b6e63ee`.
+- Candidate `index.js` SHA-256 `ec0a14e88a227f371ff6d1f43a3b2b463101e80c9896e4d15a30c0065715b5f0`; canonical source map SHA-256 `72ee1abd03f5e43b191b8a94f4b19c90063d724d083951b87f0bd93113346ad9`; archive SHA-256 `dcf1ba5bb621e9eed915789d4fc64be555f194af34be3e62aea3102cfa5c7761`.
+- Candidate changes address held-reply fairness, retry timing/idempotency, inbox continuation, alternating profile reporting and autonomous challenge handling. They remain candidate-only code, not live behaviour.
 
 ## Release decision — HOLD
 
 Production remains **v98**. No candidate code has been deployed to production.
 
-Two non-negotiable proofs remain:
+The remaining gates are:
 
-1. **Source provenance:** the original v98 source commit and original editable source map have not been recovered. The recovered source comparison is partial and does not establish that the candidate is a source-continuous successor. The release workflow requires an independently reviewed reconstruction approval.
-2. **Independent release approval:** `recovery-artifacts/v98/RECONSTRUCTION-RELEASE-APPROVAL.txt` is absent; PR #35 has no submitted reviews. The required approval must pin the live v98 hash, exact release SHA and three candidate asset hashes and record two distinct reviewers. Do not invent reviewers or bypass this gate.
+1. **Original v98 provenance:** the annotated source commit is absent from this repository and the original editable source/source map have not been recovered. Partial recovered source is not proof of exact source continuity.
+2. **Independent reconstruction approval:** `recovery-artifacts/v98/RECONSTRUCTION-RELEASE-APPROVAL.txt` is absent. PR #35 has no submitted reviews. Two distinct reviewers must approve the exact live-v98 hash, candidate SHA and candidate asset hashes; no reviewer identities may be fabricated.
+3. **Exact-commit real-AI proof:** the challenge solver still needs one successful isolated run with real Workers AI available. Quota exhaustion is recorded as blocked/not executed, never passed and never as a solver failure.
 
-The candidate's AI challenge proof is separately pending on the one-shot isolated run. A quota/provider error means “not executed”, never “passed” and never a Rusty solver failure.
+## Repository organization
 
-## Single source of truth
-
-- Start with this current snapshot.
-- Follow [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) for every future release.
-- GitHub Actions source CI builds an exact immutable artifact; isolated validation must produce proof for that same exact commit; the controlled production workflow deploys only the approved, hash-pinned artifact.
-- Retain old status and deployment records below as history; do not use their old Worker version numbers or branch heads as current state.
+- [README.md](README.md) is the entry point.
+- [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the single release procedure.
+- This snapshot is the single current status record; everything below the historical archive marker is retained for audit only.
+- Main-branch isolated workflow now removes its per-run diagnostic secret on success or failure and verifies it is absent.
 
 ---
+
+## Historical audit archive — superseded by the snapshot above
 
 ## Historical audit archive — superseded by the snapshot above
 
