@@ -2,6 +2,8 @@
 
 **Snapshot:** 2026-12-12 20:36 UTC. This is an inventory, not a deployment instruction. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) is the authoritative post-deployment handover; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the release procedure.
 
+> **Current correction — after 22:38 UTC, 12 December 2026:** The 20:36 inventory below is historical. Cloudflare currently confirms `rusty-moltbook-live` v120, version `0daf53ba-1b18-43fb-8012-acd12601d131`, deployment `97a1dc4f-c6ad-4704-b4dc-f347e685dbbc`, 100% traffic, source commit `c59e24ead47020ec8280a84c39a92f4db1e7f149`, Cron `15,45 * * * *`; operation remains paused. Exact-SHA source CI `49035107079`, isolated runtime `49035107095` and controlled release `49035266929` passed. Current open PRs are #147, #148 and #149. The isolated test hostname is now disabled and no temporary test secret remains. Use the current handover/status files and live read-back, not the historical table below, for today's operating state.
+
 ## Active operating references
 
 | Role | Branch / resource | Current state | Rule |
