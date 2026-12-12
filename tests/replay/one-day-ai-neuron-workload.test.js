@@ -79,7 +79,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
       context: 'Read the earlier exchange and respond directly to the new point.', writingBrief: commentBrief
     }));
   }
-  for (let index = 0; index < 32; index += 1) {
+  for (let index = 0; index < 40; index += 1) {
     accepted.push(await runtime.writing.draftComment({
       purpose: 'initial-discussion-comment', maxOutputTokens: 120,
       subject: `First comment ${index + 1}`, sourceText: 'A new discussion with a clear point.',
@@ -103,7 +103,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
     purpose: 'verification', maxInputChars: 2_500, maxOutputTokens: 512
   });
   const solver = createWorkersAiChallengeSolver(challengeAi);
-  for (let index = 0; index < 20; index += 1) {
+  for (let index = 0; index < 36; index += 1) {
     const first = await solver('What is 2 + 2?', { pass: 1 });
     const second = await solver('What is 2 + 2?', { pass: 2 });
     assert.equal(first.operandA, 2);
@@ -112,9 +112,9 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
     assert.equal(second.confidence, 0.99);
   }
 
-  assert.equal(accepted.length, 85);
+  assert.equal(accepted.length, 93);
   assert.ok(accepted.every(result => result.accepted === true));
-  assert.equal(calls.length, 128);
+  assert.equal(calls.length, 168);
   assert.ok(calls.every(call => call.input.reasoning_effort === 'low'));
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
   const report = await runtime.repository.getAiUsageReport(NOW);
@@ -123,10 +123,10 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   assert.equal(report.purposes['scheduled-posts'].calls, 5);
   assert.equal(report.purposes['community-comments'].calls, 20);
   assert.equal(report.purposes['conversation-follow-ups'].calls, 3);
-  assert.equal(report.purposes['initial-discussion-comments'].calls, 32);
+  assert.equal(report.purposes['initial-discussion-comments'].calls, 40);
   assert.equal(report.purposes['community-comment-repair'].calls, 3);
   assert.equal(report.purposes['notification-replies'].calls, 25);
-  assert.equal(report.purposes['verification-checks'].calls, 40);
+  assert.equal(report.purposes['verification-checks'].calls, 72);
   assert.equal(report.measured, 1_000 + calls.reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0));
   assert.equal(report.estimated, 0);
   assert.equal(report.unverified, 0);
