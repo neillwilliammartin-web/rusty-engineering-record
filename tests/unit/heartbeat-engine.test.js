@@ -1016,6 +1016,53 @@ test('environment-disabled public action performs no readback and is not counted
 });
 
 
+test('daily AI quota exhaustion defers post drafting to midnight without spending a technical retry', async () => {
+  const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
+  const { createLimitTable } = await import('../../src/domain/limits.js');
+  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const { ideaCards } = await import('../../src/content/idea-cards.js');
+  const now = '2026-12-11T09:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['post-ai-quota-lock'] });
+  const slot = createDailyPostSlots('2026-12-11')[0];
+  const post = createJob({ id: 'post-ai-quota-lock', idempotencyKey: 'moltbook:ai-quota-lock', priority: 1,
+    reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
+  const limits = createLimitTable({
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 45 }
+  });
+  const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
+  const records = [];
+  let aiAttempts = 0;
+  const writing = { async draftPost() {
+    aiAttempts += 1;
+    return {
+      accepted: false,
+      reason: 'ai-daily-neuron-quota-exhausted',
+      responseDiagnostics: { failureClass: 'provider-error', providerCode: 'daily-neuron-quota-exhausted' }
+    };
+  } };
+  const result = await engine.runHeartbeat({
+    runId: 'run-ai-quota-lock', leaseMs: 60_000, jobs: [post],
+    heartbeatState: h.heartbeatState, utcDateCount: 0
+  }, {
+    ...h.ports, ideaRepository, ideaCards, writing,
+    researchRepository: {
+      async listResearchRecords() { return records; },
+      async saveResearchRecord(record) { records.push(record); return record; }
+    }
+  });
+
+  assert.equal(result.status, 'deferred');
+  assert.equal(result.job.reason, 'ai-post-daily-neuron-quota-exhausted');
+  assert.equal(result.job.nextAttemptAt, '2026-12-12T00:00:00.000Z');
+  assert.equal(result.job.payload.postDraftTechnicalRetryCount ?? 0, 0);
+  assert.equal(aiAttempts, 1);
+  assert.equal(h.storage.intents.length, 0);
+  assert.equal(h.platform.writes.length, 0);
+});
+
 test('heartbeat keeps output-limit failures technical, defers once and never attempts a public write', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
