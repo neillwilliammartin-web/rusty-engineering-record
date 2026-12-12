@@ -6,11 +6,11 @@
 
 - Live Worker: `rusty-moltbook-live`.
 - Deployed source commit: `ac5b04f1860470b6831bea18e0ab10f6742c87c9` (PR #125).
-- Active Worker version ID: `9992a737-e4ab-41aa-a8a1-472be7e71b09`; 100% traffic.
+- Active Worker version ID: `9992a737-e4ab-41aa-a8a1-472be7e71b09`; deployment ID `9f55d9fb-a2ab-4445-a605-2fc0ba508313`; 100% traffic.
 - Deployed `index.js` SHA-256: `8284735e7a95f4e94c53b7e3f17764c03572e662d315c595c304f8b182dbb30a`.
 - Source CI run 49021714231 and controlled release 49021714225 succeeded; exact-commit offline validation run 49021777058 succeeded. **923/923 tests passed, zero failed, and zero Workers AI calls were made.**
 - Production D1 remains `rusty-balls-v1-live`; AI binding remains present; Cron unchanged at `15,45 * * * *`. No D1 migration and no operation-mode change.
-- Rusty remains paused by the exhausted Workers AI allowance and the separate public-verification/drafting safety hold. Deployment is code-only, not permission to resume.
+- Rusty remains paused by the exhausted Workers AI allowance and the separate public-verification/drafting safety hold. Read-only D1 check after deployment confirms `mode=paused`, `stopReason=allowance-exhausted`, `pausedFromMode=normal`, active heartbeat `rusty-normal-20261212154500000`; no D1 writes or migration occurred. Deployment is code-only, not permission to resume.
 - Prompt guidance now covers distorted compound numbers, factor-of-N multiplication, re-parsing after definite rejection, operation cue conflicts and force direction. This is not proof of actual live AI accuracy.
 - The 45 sanitised archived challenge records still lack the original challenge text/answers and remain quarantined. Two sanitised live examples and targeted historical lessons are covered by deterministic regression tests. Do not claim all 45 were solved.
 
