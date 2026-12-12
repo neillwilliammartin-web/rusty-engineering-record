@@ -18,7 +18,7 @@ test('requires two matching confident parses and submits exactly one answer',asy
  const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:59:00Z'),
  solveChallenge:async()=>{n++;return s;},fetchImpl:async(url,options)=>{calls.push({url:new URL(url),options});return response({success:true,content_type:'post',content_id:'p1'});}});
  const out=await h({success:true,data:{verification:c}});
- assert.equal(out.status,'verified');assert.equal(n,2);assert.equal(calls.length,1);
+ assert.equal(out.status,'verified',JSON.stringify(out));assert.equal(n,2);assert.equal(calls.length,1);
  assert.equal(calls[0].url.hostname,'www.moltbook.com');assert.equal(calls[0].url.pathname,'/api/v1/verify');
  assert.deepEqual(JSON.parse(calls[0].options.body),{verification_code:c.verification_code,answer:'15.00'});
 });
