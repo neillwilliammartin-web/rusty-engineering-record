@@ -632,14 +632,6 @@ function finiteNumericValue(value, wrapperKeys, depth = 0) {
     const parsed = Number(value.trim());
     return Number.isFinite(parsed) ? parsed : null;
   }
-  if (typeof value === 'object' && value !== null) {
-    try {
-      const boxedNumber = Number.prototype.valueOf.call(value);
-      if (Number.isFinite(boxedNumber)) return boxedNumber;
-    } catch {
-      // Only boxed Number instances have the Number internal slot.
-    }
-  }
   // Workers AI adapters can return boxed Number objects. Extract only the
   // intrinsic Number data slot; never coerce an arbitrary object via its
   // user-defined valueOf/toString methods.
@@ -654,18 +646,10 @@ function finiteNumericValue(value, wrapperKeys, depth = 0) {
   const matches = wrapperKeys.filter(key =>
     Object.hasOwn(item, key) && item[key] !== undefined && item[key] !== null
   );
-  // Prefer explicit numeric wrapper fields. If the provider uses an unfamiliar
-  // wrapper name, accept it only when the entire object contains one numeric
-  // scalar leaf; multiple numeric leaves remain ambiguous and are rejected.
-  if (matches.length > 1) return null;
-  if (matches.length === 1) return finiteNumericValue(item[matches[0]], wrapperKeys, depth + 1);
-  const numericLeaves = [];
-  for (const child of Object.values(item)) {
-    const candidate = finiteNumericValue(child, wrapperKeys, depth + 1);
-    if (candidate !== null) numericLeaves.push(candidate);
-    if (numericLeaves.length > 1) return null;
-  }
-  return numericLeaves.length === 1 ? numericLeaves[0] : null;
+  // Accept only an explicit numeric wrapper field. Unknown or ambiguous
+  // objects remain quarantined rather than guessing which number is intended.
+  if (matches.length !== 1) return null;
+  return finiteNumericValue(item[matches[0]], wrapperKeys, depth + 1);
 }
 
 const OPERAND_NUMERIC_WRAPPER_KEYS = Object.freeze([
