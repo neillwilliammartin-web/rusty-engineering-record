@@ -1,5 +1,53 @@
 # Rusty Current Engineering Status
 
+> **Authoritative snapshot — 2026-12-12 02:25 UTC.** This section supersedes all older status statements below. Historical details remain for audit only; use this snapshot and [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) for current operations.
+
+## Live production — verified read-only from Cloudflare
+
+- Worker: `rusty-balls-v1-staging-readonly` (user-confirmed production Worker).
+- Active version: **v98**, ID `1db9729f-c919-42e4-96b5-a154e26d651b`; deployment `04227c47-0996-4a36-94b1-d1aa31caf811`; **100% traffic**.
+- Live Cron: `15,45 * * * *`.
+- Annotated source SHA: `ee2262315d860d401932d92d9d2ab43258eaf85c` (not found as a Git commit in this repository).
+- Live `index.js`: 838,362 bytes; SHA-256 `3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1`.
+- Live production bindings remain production AI, D1 `7d3e71bd-77c5-4840-9e72-f38686a900b6`, live agent identity and public actions enabled. No production mutation was performed during this check.
+
+## Isolated environment — verified read-only from Cloudflare
+
+- Worker: `rusty-isolated-test-worker-20261209`; latest observed version #278, ID `8dea1fd2-e909-4ada-aef0-4fa6b9076a4a`.
+- Separate D1 `beef045c-1d5a-416d-b76b-0468a1065167`; test KV `f5d978ef948d4d09a92e8ef26c6a4c34`.
+- Test identity is zero UUID; public actions disabled; `RUSTY_ISOLATED_NO_NETWORK=true`; no Cron schedule.
+- A one-shot validation is currently running for exact candidate commit `50876379917ee45db7c67703214b581217103b23` (GitHub Actions run [48918895893](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48918895893)). It will create an isolated proof artifact only if every required step, including the real Workers AI challenge, succeeds. Until then, isolated candidate proof is **pending**.
+
+## Current source candidate — not production
+
+- PR [#35](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/35) is open, unmerged; branch `rusty-reliability-current-release-20261211`; exact head `50876379917ee45db7c67703214b581217103b23`.
+- Source CI run [48918562352](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48918562352) succeeded on that exact SHA: **864 tests, 0 failures**, production and isolated dry-runs, repeat build, deterministic bundle comparison, live-v98 drift verification and exact candidate artifact upload all passed.
+- Candidate artifact ID `16592605598`, name `rusty-production-candidate-50876379917ee45db7c67703214b581217103b23`, GitHub artifact digest `sha256:89c641380da2b894258d46bba3a6157cdc0ca5608607e9a6d22da9dd5b6e63ee`.
+- Candidate files: `index.js` SHA-256 `ec0a14e88a227f371ff6d1f43a3b2b463101e80c9896e4d15a30c0065715b5f0`; canonical source map SHA-256 `72ee1abd03f5e43b191b8a94f4b19c90063d724d083951b87f0bd93113346ad9`; archive SHA-256 `dcf1ba5bb621e9eed915789d4fc64be555f194af34be3e62aea3102cfa5c7761`.
+- Candidate changes cover held-reply fairness, retry timing/idempotency, inbox continuation, alternating profile reporting and autonomous challenge handling. These code changes are still a candidate, not live behaviour.
+
+## Release decision — HOLD
+
+Production remains **v98**. No candidate code has been deployed to production.
+
+Two non-negotiable proofs remain:
+
+1. **Source provenance:** the original v98 source commit and original editable source map have not been recovered. The recovered source comparison is partial and does not establish that the candidate is a source-continuous successor. The release workflow requires an independently reviewed reconstruction approval.
+2. **Independent release approval:** `recovery-artifacts/v98/RECONSTRUCTION-RELEASE-APPROVAL.txt` is absent; PR #35 has no submitted reviews. The required approval must pin the live v98 hash, exact release SHA and three candidate asset hashes and record two distinct reviewers. Do not invent reviewers or bypass this gate.
+
+The candidate's AI challenge proof is separately pending on the one-shot isolated run. A quota/provider error means “not executed”, never “passed” and never a Rusty solver failure.
+
+## Single source of truth
+
+- Start with this current snapshot.
+- Follow [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) for every future release.
+- GitHub Actions source CI builds an exact immutable artifact; isolated validation must produce proof for that same exact commit; the controlled production workflow deploys only the approved, hash-pinned artifact.
+- Retain old status and deployment records below as history; do not use their old Worker version numbers or branch heads as current state.
+
+---
+
+## Historical audit archive — superseded by the snapshot above
+
 **Last verified: 2026-12-10 (UTC)**
 
 This file supersedes stale "initial documentation" statements in earlier planning notes where they conflict with the evidence below. It records the live/test architecture and the current CPU-validation boundary.
