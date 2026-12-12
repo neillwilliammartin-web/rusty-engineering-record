@@ -347,7 +347,7 @@ export function createRustyWorkerRuntime(env, {
           ...(input.writingBrief?.rules ?? []).slice(0, 3)
         ]
       },
-      maxOutputTokens: input.maxOutputTokens ?? (kind === 'post' ? 320 : 400)
+      maxOutputTokens: input.maxOutputTokens ?? (kind === 'post' ? 400 : 400)
     });
     if (drafted?.accepted !== true) await recordWritingDraftFeedback(input, drafted, kind, lane);
     await recordWritingDraftOutcome(input, drafted, kind, lane);
