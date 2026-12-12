@@ -45,15 +45,11 @@ The Worker name contains the historical words `staging-readonly`; it is neverthe
 7. **Read back Cloudflare.** Verify the newly active version ID, deployed bundle hash, 100% traffic allocation, expected bindings and unchanged Cron. Record the workflow run, source commit, artifact SHA-256 values, Worker version/deployment IDs and the read-back result in CURRENT-STATUS.md.
 8. **Remove test credentials.** On every exit path, delete the per-run `RUSTY_ISOLATED_TEST_TOKEN` secret and read back Worker settings to prove the binding is absent. Never leave a diagnostic credential deployed between runs.\n9. **Rollback on mismatch.** Stop promotion if the live hash, source SHA, version or traffic is not the expected value. Keep the previous known-good production version available for rollback; do not overwrite or delete it.
 
-## 3. Reconstructed v98 provenance gate
+## 3. Original v98 provenance gate
 
-The original v98 annotation references commit `ee2262315d860d401932d92d9d2ab43258eaf85c`, which is not present in the inspected repository. The original editable source and source map have not been recovered. The closest recovered source is evidence of a related build, not proof that it generated the live v98 binary.
+The original v98 annotation references commit `ee2262315d860d401932d92d9d2ab43258eaf85c`, which is not present in the inspected repository. The original editable source and source map have not been recovered. A compiled bundle or partial reconstruction is not a source-continuous baseline.
 
-Until the original source commit is recovered, the production workflow requires the file:
-
-`recovery-artifacts/v98/RECONSTRUCTION-RELEASE-APPROVAL.txt`
-
-It must contain the independently reviewed reconstruction decision, live v98 bundle hash, exact candidate commit, SHA-256 values for `index.js`, `index.js.map` and `candidate-bundle.tar`, `DECISION=APPROVE`, and two distinct reviewer identities. The release commit message must contain `[ALLOW-RECONSTRUCTED-BASELINE]`. Never invent reviewers, waive the provenance requirement, or edit a gate merely to make a deployment pass.
+The current production-release workflow blocks until the exact annotated source commit is restored as a Git commit object in repository history and is an ancestor of the requested release SHA. A reconstructed-baseline approval file does **not** waive this current gate. Never fabricate provenance, reviewers or an ancestor relationship, and never edit the release gate merely to make deployment pass.
 
 ## 4. Reliability acceptance criteria
 
