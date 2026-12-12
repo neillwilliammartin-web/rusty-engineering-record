@@ -83,8 +83,10 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
     previousOutcome?.resolution?.state === 'not-visible' &&
     previousOutcome?.resolution?.retryable === true;
   let resolution;
-  if (state === 'visible') {
-    resolution = { state: 'visible', retryable: false, reason: 'reused-reservation-publicly-visible' };
+  if (state === 'visible' || state === 'visible-unverified') {
+    resolution = state === 'visible-unverified'
+      ? { state: 'visible', retryable: false, reason: 'public-readback-confirmed-verification-pending' }
+      : { state: 'visible', retryable: false, reason: 'reused-reservation-publicly-visible' };
     await storage.settleCommunityAction(reservation.idempotencyKey, { now, verifiedVisible: true });
   } else if (state === 'not-visible' && safeToRetry) {
     resolution = { state: 'not-visible', retryable: true, reason: 'reused-reservation-publicly-not-visible-after-confirmed-unsent-or-rejected-transport' };
