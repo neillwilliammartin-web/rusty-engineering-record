@@ -1268,3 +1268,36 @@ test('passes the exact live OCR challenge that Rusty quarantined at 14:16 UTC', 
   assert.equal(out.status, 'verified', JSON.stringify(out));
   assert.equal(out.verified, true);
 });
+
+test('replays the exact noisy centimetres-per-second challenge captured from live Moltbook', async () => {
+  const challengeText = 'A] lOoObSsTtEeRr S^wImS[ aT/ tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD, aCcElErAtEs- bY^ sEvEn {cMmEeTtEeRrS}/pEr SeCoNd, wHaT<s> iS- tHe^ nEw- vElAwCiTy?';
+  const liveModelShape = {
+    operandA: 23,
+    operandB: 7,
+    operator: '+',
+    confidence: 0.98,
+    aE: 'tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD',
+    bE: 'sEvEn {cMmEeTtEeRrS}/pEr SeCoNd',
+    opE: 'aCcElErAtEs- bY^',
+    qE: 'tHe^ nEw- vElAwCiTy?'
+  };
+  let submittedAnswer = null;
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-12T14:16:22.000Z'),
+    solveChallenge: async () => liveModelShape,
+    fetchImpl: async (_url, init) => {
+      submissions += 1;
+      submittedAnswer = JSON.parse(init.body).answer;
+      return response({ success: true });
+    }
+  });
+  const out = await handler({
+    success: true,
+    data: { verification: { ...c, challenge_text: challengeText } }
+  });
+  assert.equal(out.status, 'verified', JSON.stringify(out));
+  assert.equal(submissions, 1);
+  assert.equal(submittedAnswer, '30.00');
+});
