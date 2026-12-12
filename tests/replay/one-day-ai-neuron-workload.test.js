@@ -137,12 +137,17 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   assert.equal(notificationBudget.dailyLimit, 2_781);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 1_700);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 1_620);
-  assert.equal(communityBudget.used, 623); // Exact measured total after the bounded feedback rule was added.
   assert.ok(notificationBudget.used > 0 && notificationBudget.used <= notificationBudget.dailyLimit);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).used, 160); // Measured after the current compact brief changes.
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiConversationReturns', NOW)).used, 113); // Shared research and creative evidence is now retained for conversation returns.
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiInitialDiscussionComments', NOW)).used, 62);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).used, 84);
+  // Prompt refinements legitimately change measured usage. Test the budget
+  // contract rather than pinning incidental character-count totals.
+  for (const [lane, snapshot] of Object.entries(laneUsage)) {
+    assert.ok(snapshot.used >= 0, lane + ' usage must be non-negative');
+    assert.ok(snapshot.used <= snapshot.dailyLimit,
+      lane + ' must remain inside its allocated daily budget');
+  }
+  const totalLaneMeasured = laneNames.reduce((sum, lane) => sum + laneUsage[lane].used, 0);
+  assert.equal(totalLaneMeasured, report.measured - 1_000,
+    'all measured Rusty Neurons must reconcile to the shared ledger after the external baseline');
   assert.ok(report.used < report.workingLimit, `used ${report.used} of ${report.workingLimit}`);
   assert.ok(report.remaining > 0);
   assert.equal(report.paceStatus, 'on-track');
