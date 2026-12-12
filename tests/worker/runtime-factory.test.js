@@ -190,7 +190,7 @@ test('live community writer keeps first drafts at 192 tokens and uses one reserv
   assert.equal(aiCalls[0].input.max_tokens, 192);
   assert.equal(aiCalls[1].input.max_tokens, 512);
   assert.equal(aiCalls[1].input.temperature, 0.2);
-  assert.match(aiCalls[1].input.messages[0].content, /do not reconsider whether to skip or return \\[SKIP\\]/u);
+  assert.ok(aiCalls[1].input.messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.match(aiCalls[1].input.messages[1].content, /A specific claim needs a direct, useful response/u);
 });
 
