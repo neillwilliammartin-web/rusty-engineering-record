@@ -469,6 +469,7 @@ jobs:
             --arg validatedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             --arg writingSmoke "${RUSTY_WRITING_SMOKE_STATUS:-not-run}" \
             --arg challengeStatus "${RUSTY_VERIFICATION_CHALLENGE_STATUS:-not-run}" \
+            --arg tokenRevoked "${RUSTY_ISOLATED_TOKEN_REVOKED:-false}" \
             '{
               candidateSourceCommit: $source,
               validationRunId: $run,
@@ -477,7 +478,7 @@ jobs:
               isolatedWorkerVersionNumber: $versionNumber,
               realAiVerification: ($challengeStatus == "passed"),
               realAiWritingSmoke: $writingSmoke,
-              diagnosticTokenRevoked: "${RUSTY_ISOLATED_TOKEN_REVOKED:-false}" == "true",
+              diagnosticTokenRevoked: ($tokenRevoked == "true"),
               outboundNetworkBlocked: true,
               publicWrites: 0,
               scheduledHandlerPassed: true,
