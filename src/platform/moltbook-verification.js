@@ -1400,34 +1400,39 @@ export function createMoltbookVerificationHandler({
       }
     }
 
-    const settled = await Promise.allSettled([
-      solveChallenge(challenge.challengeText, { pass: 1, previousFailures }),
-      solveChallenge(challenge.challengeText, { pass: 2, previousFailures })
-    ]);
-    const rawOutputs = settled.map(result => result.status === 'fulfilled'
-      ? result.value : { _error: 'solver-call-failed', _rawResponse: safeText(result.reason?.message, 300) });
+    // Each solver records its own rejected interpretation as soon as that
+    // result settles; one slow solver must not delay learning from the other.
+    const settled = await Promise.all([1, 2].map(async pass => {
+      try {
+        const raw = await solveChallenge(challenge.challengeText, { pass, previousFailures });
+        const output = deriveGroundedEvidence(normalizeChallengeSolverOutput(raw), challenge.challengeText);
+        const solution = checkedSolution(output, challenge.challengeText);
+        const attempt = summarizeSolverOutput(output, pass, challenge.challengeText);
+        if (!solution) {
+          const malformed = output?._parseFailed === true || output?._error;
+          await saveFailureLearning(
+            malformed ? 'challenge-solver-failed' : 'challenge-solution-failed-local-checks',
+            attempt
+          );
+        }
+        return { status: 'fulfilled', value: output, solution, attempt };
+      } catch (error) {
+        const output = deriveGroundedEvidence(normalizeChallengeSolverOutput({
+          _error: 'solver-call-failed',
+          _rawResponse: safeText(error?.message, 300)
+        }), challenge.challengeText);
+        const attempt = summarizeSolverOutput(output, pass, challenge.challengeText);
+        await saveFailureLearning('challenge-solver-failed', attempt);
+        return { status: 'rejected', reason: error, value: output, solution: null, attempt };
+      }
+    }));
     let solverFailed = settled.some(result => result.status === 'rejected');
-    const outputs = rawOutputs.map(value => deriveGroundedEvidence(normalizeChallengeSolverOutput(value), challenge.challengeText));
-
-    let first = checkedSolution(outputs[0], challenge.challengeText);
-    let second = checkedSolution(outputs[1], challenge.challengeText);
+    const outputs = settled.map(result => result.value);
+    let first = settled[0].solution;
+    let second = settled[1].solution;
     let firstPass = 1;
     let secondPass = 2;
-    attempts.push(summarizeSolverOutput(outputs[0], 1, challenge.challengeText));
-    attempts.push(summarizeSolverOutput(outputs[1], 2, challenge.challengeText));
-
-    // Persist each rejected interpretation immediately. The following repair
-    // pass and any later challenge can therefore learn even if this action is
-    // interrupted before its final outcome is written.
-    for (let index = 0; index < 2; index += 1) {
-      if (index === 0 ? first : second) continue;
-      const malformed = settled[index].status === 'rejected' ||
-        outputs[index]?._parseFailed === true || outputs[index]?._error;
-      await saveFailureLearning(
-        malformed ? 'challenge-solver-failed' : 'challenge-solution-failed-local-checks',
-        attempts[index]
-      );
-    }
+    attempts.push(settled[0].attempt, settled[1].attempt);
 
     // Rusty gets one bounded correction opportunity for each independent parse
     // that fails local checks. The failed checks are fed back as learning
