@@ -67,10 +67,10 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
 
   // Prove the account-day boundary before replaying the new UTC day.
   const previousDay = await runtime.repository.reserveUsage(
-    'aiNeurons', 4_000, 'previous-day-settled-use', clock.now()
+    'aiNeurons', 3_000, 'previous-day-settled-use', clock.now()
   );
   assert.equal(previousDay.ok, true);
-  await runtime.repository.settleUsage(previousDay.reservation.id, 4_000, { usageSource: 'measured' });
+  await runtime.repository.settleUsage(previousDay.reservation.id, 3_000, { usageSource: 'measured' });
   simulatedNow = Date.parse('2026-12-09T00:00:00.000Z');
   const reset = await runtime.repository.getBudgetSnapshot('aiNeurons', clock.now());
   assert.equal(reset.used, 0, 'the AI allowance resets at 00:00 UTC');
