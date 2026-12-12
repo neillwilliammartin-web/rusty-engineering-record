@@ -1235,7 +1235,7 @@ test('a held notification retry that becomes due during inbox reads is eligible 
     }
   });
   const result = await sync.sync();
-  assert.equal(result.replyJobsCreated, 1);
+  assert.equal(result.replyJobsCreated, 1, JSON.stringify({ draftAttempts: result.draftAttempts, draftLimitReached: result.draftLimitReached, warnings: result.warnings, pendingWork: result.pendingWork, notificationsSeen: result.notificationsSeen, postsChecked: result.postsChecked, budget: result.notificationReplyDraftBudget, pausedByCooldown: result.draftingPausedByCooldown }));
   assert.equal(draftCalls, 1);
   assert.equal(repository.jobs.get(jobId).state, 'queued');
   assert.equal(repository.jobs.get(jobId).payload.text, 'That is a fair question, mate; the evidence is what matters here.');
