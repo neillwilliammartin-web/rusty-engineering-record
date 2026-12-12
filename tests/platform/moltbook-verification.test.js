@@ -667,8 +667,8 @@ test('verification AI output has enough room for complete JSON and requests nume
  assert.equal(result.confidence, s.confidence);
  assert.ok(result._rawResponse.includes('operandA'));
   assert.equal(captured.input.max_tokens, 192);
-  assert.match(captured.input.messages[0].content, /operandA and operandB must be JSON numbers/u);
-  assert.match(captured.input.messages[0].content, /Never wrap any field in a nested object/u);
+  assert.match(captured.input.messages[0].content, /primitive numbers and strings only/u);
+  assert.match(captured.input.messages[0].content, /no nested objects/u);
 });
 
 test('normalises unambiguous Workers AI scalar and evidence wrappers without weakening local checks', async () => {
