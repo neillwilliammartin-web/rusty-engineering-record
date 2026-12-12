@@ -7,7 +7,7 @@ Rusty remains paused. Read-only D1 confirms `mode=paused`, `stopReason=allowance
 
 ## Owner decision — exact public visibility is success; it is not a global stop (2026-12-12)
 
-The owner has clarified that the key outcome is whether the exact post/comment is visible to them. Keep public visibility and platform challenge verification as separate facts.
+Historical source inspection recovered the actual public readback: fetch the public `/u/{agent}` HTML page, parse the visitor-rendered Posts cards, then match the individual post/comment ID, exact text, author, parent where relevant, and timestamp. A profile-list API row alone is not proof of individual visibility. The owner has clarified that the key outcome is whether the exact post/comment is visible to them. Keep public visibility and platform challenge verification as separate facts.
 
 - The public profile snapshot is useful inventory evidence. A profile-list row alone does not prove an individual item is visible.
 - Exact individual public-item readback must match the submitted ID (where available), exact text, Rusty's author identity, parent post/comment where relevant, and a plausible timestamp. That confirms the owner-facing item is visible.
