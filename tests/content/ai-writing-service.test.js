@@ -609,10 +609,14 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
+  assert.match(inputs[1].messages[1].content, /A real discussion/u,
+    'the compact repair must preserve the selected discussion subject');
+  assert.match(inputs[1].messages[1].content, /A specific claim needs a direct, useful response/u,
+    'the compact repair must preserve the actual point being answered');
   assert.equal(inputs[0].max_tokens, 192);
   assert.equal(inputs[1].max_tokens, 512,
     'community-comment repair must use its own reserved 512-token ceiling');
-  assert.match(inputs[1].messages[0].content, /Repair selected Rusty comment/u);
+  assert.match(inputs[1].messages[0].content, /This discussion was selected as worth answering/u);
   assert.ok(
     inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 689,
     'the repaired prompt must fit the bounded community-repair reservation'
