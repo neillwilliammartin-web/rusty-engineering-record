@@ -99,6 +99,7 @@ export function createScheduledHandler({
             ran: false,
             operationMode: last.operationMode ?? 'off',
             status: last.heartbeatStatus ?? last.status ?? 'stay-off',
+            reason: last.reason ?? last.pauseReason ?? null,
             heartbeatId: null,
             preflight: true
           });
@@ -149,6 +150,8 @@ export function createScheduledHandler({
         ran: steps.some((step) => step?.ran === true),
         operationMode: last?.operationMode ?? null,
         status: last?.heartbeatReport?.status ?? last?.heartbeatStatus ?? last?.status ?? 'unknown',
+        reason: last?.reason ?? null,
+        errorName: last?.errorName ?? null,
         heartbeatId: last?.logicalHeartbeatId ?? null
       });
     }
