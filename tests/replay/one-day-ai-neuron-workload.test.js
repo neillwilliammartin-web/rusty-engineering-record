@@ -87,9 +87,9 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
     }));
   }
 
-  // Twenty-five notification replies use the same adapter as the live inbox path.
+  // Twenty-seven notification replies use the same adapter as the live inbox path.
   const notificationWriter = createMoltbookCommentDraftAdapter(input => runtime.writing.draftComment(input));
-  for (let index = 0; index < 25; index += 1) {
+  for (let index = 0; index < 27; index += 1) {
     accepted.push(await notificationWriter({
       purpose: 'notification-reply', subject: `Notification ${index + 1}`,
       sourceText: `A person replied to Rusty on thread ${index + 1}.`,
@@ -112,9 +112,9 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
     assert.equal(second.confidence, 0.99);
   }
 
-  assert.equal(accepted.length, 93);
+  assert.equal(accepted.length, 95);
   assert.ok(accepted.every(result => result.accepted === true));
-  assert.equal(calls.length, 168);
+  assert.equal(calls.length, 170);
   assert.ok(calls.every(call => call.input.reasoning_effort === 'low'));
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
   const report = await runtime.repository.getAiUsageReport(NOW);
@@ -125,7 +125,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   assert.equal(report.purposes['conversation-follow-ups'].calls, 3);
   assert.equal(report.purposes['initial-discussion-comments'].calls, 40);
   assert.equal(report.purposes['community-comment-repair'].calls, 3);
-  assert.equal(report.purposes['notification-replies'].calls, 25);
+  assert.equal(report.purposes['notification-replies'].calls, 27);
   assert.equal(report.purposes['verification-checks'].calls, 72);
   assert.equal(report.measured, 1_000 + calls.reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0));
   assert.equal(report.estimated, 0);
