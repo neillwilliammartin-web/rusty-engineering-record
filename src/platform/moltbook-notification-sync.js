@@ -465,9 +465,16 @@ export function createMoltbookNotificationSynchronizer({
       try {
         if (typeof repository.listOutstandingJobs !== 'function') throw new Error('outstanding-job-list-unavailable');
         const outstandingJobs = await repository.listOutstandingJobs(500);
-        const outstandingNotificationJobs = (Array.isArray(outstandingJobs) ? outstandingJobs : [])
+        const allNotificationJobs = (Array.isArray(outstandingJobs) ? outstandingJobs : [])
           .filter(job => job?.kind === 'notification-reply' &&
             ['queued', 'deferred', 'running', 'held'].includes(job.state));
+        // Held jobs are terminal safety outcomes, not work the actioner can
+        // drain. Keep them visible, but do not let old uncertain/rejected
+        // actions permanently consume the live drafting queue capacity.
+        const outstandingNotificationJobs = allNotificationJobs
+          .filter(job => ['queued', 'deferred', 'running'].includes(job.state));
+        summary.heldNotificationReplyJobs = allNotificationJobs
+          .filter(job => job.state === 'held').length;
         summary.pendingNotificationReplyJobs = outstandingNotificationJobs
           .filter(job => job.state === 'queued' || job.state === 'deferred').length;
         summary.outstandingNotificationReplyJobs = outstandingNotificationJobs.length;
