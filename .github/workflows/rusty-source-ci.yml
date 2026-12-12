@@ -13,6 +13,7 @@ on:
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/rusty-source-ci.yml"
+      - ".github/workflows/deploy-isolated.yml"
   push:
     branches:
       - rusty-cpu-preflight-20261210
@@ -27,6 +28,7 @@ on:
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/rusty-source-ci.yml"
+      - ".github/workflows/deploy-isolated.yml"
 
 permissions:
   contents: read
@@ -42,20 +44,45 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Explain source test skip when this baseline has no npm lockfile
+        if: ${{ hashFiles('package-lock.json') == '' }}
+        run: echo "No package-lock.json exists on this legacy baseline; runtime tests and builds are run on the current candidate branch. Workflow safety assertions still run here."
+
       - name: Set up Node.js
+        if: ${{ hashFiles('package-lock.json') != '' }}
         uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
 
       - name: Install locked dependencies
+        if: ${{ hashFiles('package-lock.json') != '' }}
         run: npm ci
 
+      - name: Assert isolated validation cannot run on pushes or recurring Cron
+        shell: bash
+        run: |
+          set -euo pipefail
+          workflow=".github/workflows/deploy-isolated.yml"
+          ruby -e 'require "yaml"; YAML.load_file(ARGV.fetch(0))' "$workflow"
+          grep -Fq "workflow_dispatch:" "$workflow"
+          if grep -Eq '^[[:space:]]*push:' "$workflow"; then
+            echo "::error::Isolated validation must never be push-triggered."
+            exit 1
+          fi
+          grep -Fq "inputs.confirmation == 'DEPLOY-ISOLATED'" "$workflow"
+          grep -Fq "Assert isolated test Worker has no recurring Cron configuration" "$workflow"
+          grep -Fq "Create exact-commit isolated validation proof" "$workflow"
+          echo "Verified manual-only isolated validation, explicit confirmation, no Cron and exact-commit proof."
+
       - name: Run full offline test suite
+        if: ${{ hashFiles('package-lock.json') != '' }}
         run: npm test
 
       - name: Dry-run production build (no deployment)
+        if: ${{ hashFiles('package-lock.json') != '' }}
         run: npx wrangler deploy --config wrangler.production-live.jsonc --dry-run
 
       - name: Dry-run isolated build (no deployment)
+        if: ${{ hashFiles('package-lock.json') != '' }}
         run: npx wrangler deploy --config wrangler.isolated-test.jsonc --dry-run
