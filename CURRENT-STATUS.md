@@ -22,13 +22,12 @@
 ## Current candidate — not production
 
 - PR [#35](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/35), branch `rusty-reliability-current-release-20261211`.
-- Exact current head: `f322cf342341d674225ddbc625055db4b3fbaebf`.
-- The candidate now includes the production release branch safeguards. Git graph is reconciled: **300 commits ahead, 0 behind**; GitHub reports the PR mergeable. The PR has no submitted reviews yet.
-- Exact-head source CI has two runs:
-  - Pull-request integration check [48919890803](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48919890803): in progress.
-  - Push build/artifact run [48919886552](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48919886552): queued.
-- Use only the **push run's** artifact for an exact release SHA. A pull-request run checks GitHub's synthetic merge commit and its artifact is not interchangeable with the branch-head artifact.
-- The last completed runtime-code suite on the earlier source head passed **864 tests, 0 failures** with reproducible production/isolated dry-runs, deterministic archive comparison, exact prebuilt dry-run and live-v98 drift check. The latest candidate head adds release-workflow safeguards and isolated-secret cleanup, so its own exact-head CI is still required.
+- Exact current head: `7d141b055667bf33b1551618bf99c0cb9056dfdf`.
+- The candidate branch includes the current production-release branch as an ancestor; GitHub reports PR #35 mergeable. No reviews have been submitted. No history was force-pushed or deleted.
+- Exact-head source CI push run [48920030510](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48920030510) is running. The PR integration run [48920034419](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/48920034419) is also running. Neither is yet treated as passed.
+- Source CI checks out the actual PR source-head SHA, stamps that SHA into `CANDIDATE-METADATA.txt`, and names the artifact using that same SHA. The separate push run is the authoritative source-build artifact for the release commit.
+- The last completed runtime-code suite on the earlier source head passed **864 tests, 0 failures**, with reproducible production/isolated dry-runs, deterministic archive comparison, exact prebuilt dry-run and live-v98 drift check. The current exact head also updates release workflows and test-secret cleanup; its own CI is still required.
+- The permanent isolated workflow is manual-only and challenge-first. It issues an exact-candidate proof only after a real Workers AI challenge pass, scheduled-handler safety, D1 replay and verified one-run secret removal. The live release workflow verifies the proof artifact SHA and completed manual run, not an impossible push-triggered isolated run.
 - Runtime changes remain candidate-only: held replies must not starve Profile A/B research; retry timing and idempotency are bounded; inbox pagination/continuation is safe; profile execution is recorded; draft output-limit repair is bounded; verification solving is autonomous with learning records. None of these changes are live behaviour yet.
 
 ## Release decision — HOLD
