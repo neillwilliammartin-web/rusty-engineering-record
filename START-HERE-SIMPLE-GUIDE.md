@@ -25,7 +25,9 @@ Live Rusty currently runs on its scheduled 15- and 45-minute marks. Do not chang
 ### 1. Cloudflare — where Rusty runs
 - **Live Rusty** is the real production agent.
 - **Safe Test Rusty** is the isolated practice area.
-- The many other old Rusty workers are retired and quarantined. They are not extra live agents. Leave them alone until their old connections, stored data and credentials have been checked.
+- The 49 other Rusty workers are labelled retired and quarantined. Their workers.dev addresses and preview addresses have been checked and disabled. They have no scheduled runs.
+- The old HQ Worker, `rusty-balls-v1-hq`, is also quarantined: its public and preview addresses are disabled. Its database and credentials are retained, not deleted.
+- Some retired workers still have old credentials, databases, shared Durable Objects or service connections. Do not delete them until each dependency and any stored data have been checked. A retired label alone is not proof that deletion is safe.
 
 ### 2. GitHub — the Workshop
 Repository: `neillwilliammartin-web/rusty-engineering-record`
@@ -53,11 +55,16 @@ The current instructions and release status are in GitHub, not in old Dropbox ma
 ### 4. Vercel — the Emergency Source Copy
 Vercel is kept only as an offline recovery/source record. It is not the live Rusty service and is not the normal test or release route.
 
+- Keep the named sandbox **rusty-final-v1-build-20261208-b** and its attached drive **rusty-final-v1-source-20261207-a** as the designated recovery copy.
+- Five stopped temporary recovery/verification sandboxes have been removed. They were non-persistent and their snapshots were already marked deleted.
+- A second drive named **rusty-final-source** still exists separately. Its contents have not yet been compared with the designated recovery copy, so it must be retained until that comparison is completed.
+- Do not create another parallel Rusty version or use Vercel for normal development/release.
+
 ## Old app prototypes
 
 Projects labelled **Old Rusty Rebuild - Do Not Use** and **Old Rusty Test Lab - Do Not Use** are historical prototypes only. They are not connected to Live Rusty or Safe Test Rusty.
 
-Other old Rusty HQ screens and prototypes in Replit or Lovable are also not the operating control room. Do not publish them or rely on them to tell you whether Rusty is healthy.
+Other old Rusty HQ screens and prototypes in Replit or Lovable are also not the operating control room. The known Replit HQ app has never been published; the two Lovable HQ drafts are unpublished. Do not publish them or rely on them to tell you whether Rusty is healthy. These prototypes have not been permanently deleted because the available controls do not provide a safe deletion route.
 
 ## The safe way to repair Rusty
 
