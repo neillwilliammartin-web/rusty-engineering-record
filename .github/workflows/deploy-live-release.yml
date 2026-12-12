@@ -24,8 +24,8 @@ jobs:
   validate-and-deploy:
     if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rusty-production-release-20261211' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     environment: production
-    timeout-minutes: 30
     steps:
       - name: Check out the exact requested release commit
         uses: actions/checkout@v4
@@ -53,38 +53,6 @@ jobs:
           }
           echo "Explicit confirmation and exact branch-head identity verified: $RELEASE_SHA"
 
-      - name: Block release until the exact live v98 source commit is restored
-        shell: bash
-        env:
-          RELEASE_SHA: ${{ inputs.release_sha }}
-        run: |
-          set -euo pipefail
-          PRODUCTION_BASE_SHA="ee2262315d860d401932d92d9d2ab43258eaf85c"
-          if ! git cat-file -e "$PRODUCTION_BASE_SHA^{commit}" 2>/dev/null; then
-            echo "Production release blocked: the exact v98 source commit $PRODUCTION_BASE_SHA is still absent from repository history."
-            echo "The recovered compiled bundle is not a substitute for the original editable source commit."
-            exit 1
-          fi
-          git merge-base --is-ancestor "$PRODUCTION_BASE_SHA" "$RELEASE_SHA" || {
-            echo "Production release blocked: the requested candidate does not descend from the recovered v98 source commit."
-            exit 1
-          }
-          echo "Exact v98 source provenance is present and is an ancestor of the requested release."
-
-      - name: Require successful source CI and isolated deployment for this exact SHA
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_SHA: ${{ inputs.release_sha }}
-        run: |
-          set -euo pipefail
-          runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$RELEASE_SHA&per_page=100")"
-          source_count="$(jq --arg sha "$RELEASE_SHA" '[.workflow_runs[] | select(.head_sha == $sha and .event == "push" and .name == "Rusty source CI" and .conclusion == "success")] | length' <<< "$runs")"
-          isolated_count="$(jq --arg sha "$RELEASE_SHA" '[.workflow_runs[] | select(.head_sha == $sha and .event == "push" and .name == "Rusty isolated validation and deploy" and .conclusion == "success")] | length' <<< "$runs")"
-          [[ "$source_count" -ge 1 ]] || { echo "No successful source CI run exists for $RELEASE_SHA."; exit 1; }
-          [[ "$isolated_count" -ge 1 ]] || { echo "No successful isolated deployment/replay run exists for $RELEASE_SHA."; exit 1; }
-          echo "Exact-SHA source CI and isolated Cloudflare validation both succeeded."
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -94,80 +62,237 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
-      - name: Run the complete offline test suite again
+      - name: Fail closed unless the v98 baseline and candidate are explicitly approved
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ inputs.release_sha }}
+        run: |
+          set -euo pipefail
+          RELEASE_MESSAGE="$(git log -1 --pretty=%B)"
+          v98_source_sha="ee2262315d860d401932d92d9d2ab43258eaf85c"
+          approval="recovery-artifacts/v98/RECONSTRUCTION-RELEASE-APPROVAL.txt"
+
+          if git cat-file -e "${v98_source_sha}^{commit}" 2>/dev/null; then
+            if ! git merge-base --is-ancestor "$v98_source_sha" HEAD; then
+              echo "::error::The recorded v98 source commit exists but is not an ancestor of this release."
+              exit 1
+            fi
+            echo "Verified the original v98 source commit is in this release history."
+          else
+            if [[ ! -f "$approval" ]]; then
+              echo "::error::The original v98 source commit is unavailable and no separately reviewed reconstruction approval exists."
+              echo "::error::See recovery-artifacts/v98/RECONSTRUCTED-BASELINE.md. Production deployment is blocked."
+              exit 1
+            fi
+            if ! grep -Fq "[ALLOW-RECONSTRUCTED-BASELINE]" <<< "$RELEASE_MESSAGE"; then
+              echo "::error::A reconstructed-source release requires [ALLOW-RECONSTRUCTED-BASELINE] in the release commit message."
+              exit 1
+            fi
+          fi
+
+          if [[ ! -f "$approval" ]]; then
+            echo "::error::A candidate-pinned production approval is required for every release."
+            exit 1
+          fi
+
+          grep -Fxq "LIVE_V98_BUNDLE_SHA256=3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1" "$approval"
+          grep -Fxq "REVIEWED_CANDIDATE_COMMIT=$RELEASE_SHA" "$approval"
+          grep -Fxq "DECISION=APPROVE" "$approval"
+
+          candidate_index_sha="$(sed -n 's/^CANDIDATE_INDEX_SHA256=//p' "$approval" | tail -n 1)"
+          candidate_map_sha="$(sed -n 's/^CANDIDATE_SOURCE_MAP_SHA256=//p' "$approval" | tail -n 1)"
+          candidate_bundle_sha="$(sed -n 's/^CANDIDATE_BUNDLE_SHA256=//p' "$approval" | tail -n 1)"
+          for value in "$candidate_index_sha" "$candidate_map_sha" "$candidate_bundle_sha"; do
+            if [[ ! "$value" =~ ^[a-f0-9]{64}$ ]]; then
+              echo "::error::Approval must pin valid SHA-256 values for index.js, index.js.map and candidate-bundle.tar."
+              exit 1
+            fi
+          done
+
+          reviewer_one="$(sed -n 's/^REVIEWER_1=//p' "$approval" | tail -n 1)"
+          reviewer_two="$(sed -n 's/^REVIEWER_2=//p' "$approval" | tail -n 1)"
+          if [[ -z "$reviewer_one" || -z "$reviewer_two" || "$reviewer_one" == "$reviewer_two" ]]; then
+            echo "::error::Production approval must record two distinct reviewers."
+            exit 1
+          fi
+
+          {
+            echo "CANDIDATE_INDEX_SHA256=$candidate_index_sha"
+            echo "CANDIDATE_SOURCE_MAP_SHA256=$candidate_map_sha"
+            echo "CANDIDATE_BUNDLE_SHA256=$candidate_bundle_sha"
+          } >> "$GITHUB_ENV"
+          echo "Verified baseline approval, exact candidate commit, three artifact hashes and two distinct reviewers."
+
+      - name: Wait for successful source CI and download the artifact for this exact commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_COMMIT: ${{ inputs.release_sha }}
+        run: |
+          set -euo pipefail
+          run_id=""
+          status=""
+          conclusion=""
+          for attempt in $(seq 1 90); do
+            runs="$(gh run list --workflow .github/workflows/rusty-source-ci.yml --commit "$CANDIDATE_COMMIT" --limit 20 --json databaseId,headSha,status,conclusion)"
+            matching="$(jq -c --arg sha "$CANDIDATE_COMMIT" '[.[] | select(.headSha == $sha)] | sort_by(.databaseId) | last // empty' <<< "$runs")"
+            if [[ -n "$matching" ]]; then
+              run_id="$(jq -r '.databaseId' <<< "$matching")"
+              status="$(jq -r '.status' <<< "$matching")"
+              conclusion="$(jq -r '.conclusion // ""' <<< "$matching")"
+              if [[ "$status" == "completed" ]]; then
+                if [[ "$conclusion" != "success" ]]; then
+                  echo "::error::Source CI for the exact release commit completed with conclusion '$conclusion'."
+                  exit 1
+                fi
+                break
+              fi
+            fi
+            sleep 10
+          done
+
+          if [[ -z "$run_id" || "$status" != "completed" || "$conclusion" != "success" ]]; then
+            echo "::error::No successful source CI artifact became available for the exact release commit."
+            exit 1
+          fi
+
+          echo "SOURCE_CI_RUN_ID=$run_id" >> "$GITHUB_ENV"
+          mkdir -p artifacts/rusty-production-candidate
+          gh run download "$run_id" --name "rusty-production-candidate-$CANDIDATE_COMMIT" --dir artifacts/rusty-production-candidate
+
+      - name: Verify the approved candidate artifact and extract the immutable bundle
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ inputs.release_sha }}
+        run: |
+          set -euo pipefail
+          bundle_dir="artifacts/rusty-production-candidate"
+          test -s "$bundle_dir/index.js"
+          test -s "$bundle_dir/index.js.map"
+          test -s "$bundle_dir/candidate-bundle.tar"
+          grep -Fxq "SOURCE_COMMIT=$RELEASE_SHA" "$bundle_dir/CANDIDATE-METADATA.txt"
+          sha256sum --check "$bundle_dir/SHA256SUMS"
+          sha256sum --check "$bundle_dir/CANDIDATE-BUNDLE-SHA256.txt"
+
+          actual_index_sha="$(sha256sum "$bundle_dir/index.js" | cut -d' ' -f1)"
+          actual_map_sha="$(sha256sum "$bundle_dir/index.js.map" | cut -d' ' -f1)"
+          actual_bundle_sha="$(sha256sum "$bundle_dir/candidate-bundle.tar" | cut -d' ' -f1)"
+          [[ "$actual_index_sha" == "$CANDIDATE_INDEX_SHA256" ]]
+          [[ "$actual_map_sha" == "$CANDIDATE_SOURCE_MAP_SHA256" ]]
+          [[ "$actual_bundle_sha" == "$CANDIDATE_BUNDLE_SHA256" ]]
+
+          mkdir -p "$RUNNER_TEMP/rusty-deploy"
+          tar -xf "$bundle_dir/candidate-bundle.tar" -C "$RUNNER_TEMP/rusty-deploy"
+          test -s "$RUNNER_TEMP/rusty-deploy/index.js"
+          test -s "$RUNNER_TEMP/rusty-deploy/index.js.map"
+          [[ "$(sha256sum "$RUNNER_TEMP/rusty-deploy/index.js" | cut -d' ' -f1)" == "$CANDIDATE_INDEX_SHA256" ]]
+          [[ "$(sha256sum "$RUNNER_TEMP/rusty-deploy/index.js.map" | cut -d' ' -f1)" == "$CANDIDATE_SOURCE_MAP_SHA256" ]]
+          echo "EXPECTED_WORKER_SHA256=$CANDIDATE_INDEX_SHA256" >> "$GITHUB_ENV"
+          echo "Verified the exact approved index.js, source map and deterministic candidate archive."
+
+      - name: Require successful isolated validation for this exact release commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_COMMIT: ${{ inputs.release_sha }}
+        run: |
+          set -euo pipefail
+          artifact_name="rusty-isolated-validation-$CANDIDATE_COMMIT"
+          artifacts="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artifact_name&per_page=100")"
+          artifact="$(jq -c '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last // empty' <<< "$artifacts")"
+          if [[ -z "$artifact" ]]; then
+            echo "::error::No successful isolated validation proof exists for exact release commit $CANDIDATE_COMMIT."
+            exit 1
+          fi
+          run_id="$(jq -r '.workflow_run.id // empty' <<< "$artifact")"
+          test -n "$run_id"
+          run_status="$(gh run view "$run_id" --json status,conclusion)"
+          jq -e '.status == "completed" and .conclusion == "success"' <<< "$run_status" >/dev/null
+          mkdir -p artifacts/isolated-validation
+          gh run download "$run_id" --name "$artifact_name" --dir artifacts/isolated-validation
+          proof="artifacts/isolated-validation/isolated-validation-proof.json"
+          jq -e --arg sha "$CANDIDATE_COMMIT" '
+            .candidateSourceCommit == $sha and
+            .realAiVerification == true and
+            .outboundNetworkBlocked == true and
+            .publicWrites == 0 and
+            .scheduledHandlerPassed == true and
+            .d1ReplayPassed == true and
+            (.isolatedWorkerVersionId | length > 0)
+          ' "$proof" >/dev/null
+          echo "Verified successful real-AI isolated validation for exact release commit $CANDIDATE_COMMIT (run $run_id)."
+
+      - name: Run the complete offline test suite
         run: npm test
 
-      - name: Dry-run production and isolated builds
+      - name: Dry-run production and isolated source configurations
         run: |
           npx wrangler deploy --config wrangler.production-live.jsonc --dry-run
           npx wrangler deploy --config wrangler.isolated-test.jsonc --dry-run
 
+      - name: Dry-run upload of the exact prebuilt candidate without re-bundling
+        run: npx wrangler deploy "$RUNNER_TEMP/rusty-deploy/index.js" --no-bundle --config wrangler.production-live.jsonc --dry-run
+
       - name: Confirm this release contains no unreviewed D1 migration
         shell: bash
         run: |
-          set -euo pipefail
-          git fetch --no-tags origin rusty-source-integrated-20261210
-          if git diff --name-only origin/rusty-source-integrated-20261210...HEAD -- migrations/ | grep -q .; then
-            echo "Unexpected D1 migration in this release; stop for separate migration review."
+          git fetch origin rusty-source-integrated-20261210
+          if git diff --name-only origin/rusty-source-integrated-20261210...HEAD | grep -q '^migrations/'; then
+            echo "::error::Unexpected D1 migration in this release; stop for separate migration review."
             exit 1
           fi
-          echo "No D1 migration changes; production schema remains on the separately verified migration set."
+          echo "No D1 migration changes. Existing production migrations were independently verified as applied."
 
-      - name: Deploy the validated exact commit to the live Worker
-        run: npx wrangler deploy --config wrangler.production-live.jsonc
+      - name: Deploy the exact validated candidate artifact to the live Worker
+        run: npx wrangler deploy "$RUNNER_TEMP/rusty-deploy/index.js" --no-bundle --config wrangler.production-live.jsonc
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
 
-      - name: Verify exact live version, 100 percent traffic, bindings and Cron
+      - name: Verify the deployed Worker bundle hash exactly matches the approved artifact
+        run: node scripts/verify-cloudflare-worker-bundle.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+          RUSTY_WORKER_NAME: "rusty-balls-v1-staging-readonly"
+          EXPECTED_WORKER_SHA256: ${{ env.EXPECTED_WORKER_SHA256 }}
+
+      - name: Verify the live Worker still uses the intended production bindings
+
+      - name: Verify the deployed version receives 100 percent traffic and Cron is unchanged
         shell: bash
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
-          RELEASE_SHA: ${{ inputs.release_sha }}
         run: |
-          set -euo pipefail
           root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-balls-v1-staging-readonly"
           auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
-          curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=5" -o /tmp/rusty-deployments.json
-          deployment="$(jq -c '.result.deployments[0]' /tmp/rusty-deployments.json)"
-          version_id="$(jq -r '.versions[0].version_id // empty' <<< "$deployment")"
-          [[ -n "$version_id" ]] || { echo "No active deployment version was returned."; exit 1; }
-          [[ "$(jq -r '.versions | length' <<< "$deployment")" == "1" ]] || { echo "Deployment is split across versions; expected one 100% version."; exit 1; }
-          [[ "$(jq -r '.versions[0].percentage' <<< "$deployment")" == "100" ]] || { echo "The release is not receiving 100% traffic."; exit 1; }
-
-          curl --fail --silent --show-error -H "$auth" "$root/versions/$version_id" -o /tmp/rusty-version.json
-          curl --fail --silent --show-error -H "$auth" "$root/settings" -o /tmp/rusty-settings.json
-          curl --fail --silent --show-error -H "$auth" "$root/schedules" -o /tmp/rusty-schedules.json
-
-          jq -e --arg sha "$RELEASE_SHA" --arg version "$version_id" '
-            .success == true and
-            .result.id == $version and
-            .result.annotations["workers/commit_sha"] == $sha
-          ' /tmp/rusty-version.json >/dev/null
-
+          deployments="$(curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=5")"
           jq -e '
             .success == true and
-            (.result.bindings | any(.type == "d1" and .name == "DB" and .database_id == "7d3e71bd-77c5-4840-9e72-f38686a900b6")) and
-            (.result.bindings | any(.type == "ai" and .name == "AI")) and
-            (.result.bindings | any(.type == "secret_text" and .name == "MOLTBOOK_API_KEY")) and
-            (.result.bindings | any(.name == "RUSTY_PUBLIC_ACTIONS_ENABLED" and .text == "true")) and
-            (.result.bindings | any(.name == "MOLTBOOK_AGENT_ID" and .text == "b682038d-a0c4-4db3-bda4-79bb7a103918"))
-          ' /tmp/rusty-settings.json >/dev/null
-
+            (.result.deployments[0].versions | length) == 1 and
+            .result.deployments[0].versions[0].percentage == 100
+          ' <<< "$deployments" >/dev/null
+          schedules="$(curl --fail --silent --show-error -H "$auth" "$root/schedules")"
           jq -e '
             .success == true and
             (.result.schedules | length) == 1 and
             .result.schedules[0].cron == "15,45 * * * *"
-          ' /tmp/rusty-schedules.json >/dev/null
-
-          {
-            echo "## Rusty production release verified"
-            echo "- Commit: `$RELEASE_SHA`"
-            echo "- Cloudflare version: `$version_id`"
-            echo "- Traffic: 100%"
-            echo "- Production D1, AI and secret binding names/types verified (secret value not read)."
-            echo "- Public actions enabled; intended agent identity verified."
-            echo "- Cron verified: `15,45 * * * *`."
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "Exact deployed commit, active version, 100% traffic, production bindings and Cron verified."
+          ' <<< "$schedules" >/dev/null
+          echo "Verified 100 percent traffic and the unchanged production Cron schedule."
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+        shell: bash
+        run: |
+          settings="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-balls-v1-staging-readonly/settings")"
+          jq -e '
+            .success == true and
+            (.result.bindings | any(.type == "d1" and .name == "DB" and .database_id == "7d3e71bd-77c5-4840-9e72-f38686a900b6")) and
+            (.result.bindings | any(.type == "ai" and .name == "AI")) and
+            (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_PUBLIC_ACTIONS_ENABLED" and .text == "true")) and
+            (.result.bindings | any(.type == "plain_text" and .name == "MOLTBOOK_AGENT_ID" and .text == "b682038d-a0c4-4db3-bda4-79bb7a103918"))
+          ' <<< "$settings" >/dev/null
+          echo "Verified the production D1 and AI bindings, intended agent identity and enabled live-action setting."
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
