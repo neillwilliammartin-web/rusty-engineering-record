@@ -237,10 +237,13 @@ test('isolated self-test reports separate ten-draft comment and notification rep
     'A tool earns its keep by doing the job, not by its price tag.'
   ];
   let aiCalls = 0;
+  let requestCount = 0;
+  let postOutputLimit = null;
   const env = {
     DB: createD1(),
     TEST_KV: { async get() { return null; } },
     AI: { async run(_model, input) {
+      if (requestCount++ === 0) postOutputLimit = input.max_tokens;
       const comment = String(input.messages?.[0]?.content ?? '').includes('Moltbook comments');
       const response = comment
         ? replies[aiCalls++ % replies.length]
@@ -259,6 +262,7 @@ test('isolated self-test reports separate ten-draft comment and notification rep
   assert.equal(result.communityCommentDraftBenchmark.passed, 10);
   assert.equal(result.notificationReplyDraftBenchmark.attempts, 10);
   assert.equal(result.notificationReplyDraftBenchmark.passed, 10);
+  assert.equal(postOutputLimit, 400, 'the isolated post smoke uses the same ceiling as the live writer');
   assert.equal(result.ok, true);
   assert.equal(result.publicWritesEnabled, false);
   assert.equal(result.externalFetchAttempts, 0);
