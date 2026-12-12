@@ -152,6 +152,22 @@ test('isolated scheduled runtime uses an empty offline inbox and never reaches e
 });
 
 
+test('isolated version probe confirms authenticated POST routing without doing work', async () => {
+  const env = { RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token' };
+  const url = 'https://isolated.test/version-probe';
+  const headers = { 'x-rusty-isolated-test-token': 'test-only-token' };
+
+  const unauthorised = await isolatedWorker.fetch(new Request(url, { method: 'POST' }), env);
+  assert.equal(unauthorised.status, 404);
+
+  const getRejected = await isolatedWorker.fetch(new Request(url, { headers }), env);
+  assert.equal(getRejected.status, 405);
+
+  const accepted = await isolatedWorker.fetch(new Request(url, { method: 'POST', headers }), env);
+  assert.equal(accepted.status, 204);
+  assert.equal(await accepted.text(), '');
+});
+
 test('on-demand isolated scheduled endpoint executes the real bounded scheduled handler without public writes', async () => {
   const env = {
     DB: createD1(),
