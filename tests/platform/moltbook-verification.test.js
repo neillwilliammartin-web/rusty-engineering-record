@@ -36,9 +36,11 @@ test('normalises compact solver aliases and accepts calibrated 0.95 confidence o
   };
   let calls = 0;
   let submitted = null;
+  let saved = null;
   const handler = createMoltbookVerificationHandler({
     apiKey: 'k',
     clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    saveAttempt: async record => { saved = record; return true; },
     solveChallenge: async () => { calls += 1; return compact; },
     fetchImpl: async (_url, options) => {
       submitted = JSON.parse(options.body);
@@ -49,8 +51,8 @@ test('normalises compact solver aliases and accepts calibrated 0.95 confidence o
   assert.equal(out.status, 'verified');
   assert.equal(calls, 2);
   assert.deepEqual(submitted, { verification_code: c.verification_code, answer: '15.00' });
-  assert.equal(out.verifiedInterpretation.confidence, 0.95);
-  assert.equal(out.verifiedInterpretation.confidenceBasis, 'two-independent-parses-and-local-evidence-checks');
+  assert.equal(saved.verifiedInterpretation.confidence, 0.95);
+  assert.equal(saved.verifiedInterpretation.confidenceBasis, 'two-independent-parses-and-local-evidence-checks');
 });
 
 test('quarantines disagreement, low confidence, expired or missing solver without HTTP',async()=>{

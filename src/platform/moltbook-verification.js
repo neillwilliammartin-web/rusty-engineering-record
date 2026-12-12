@@ -770,10 +770,14 @@ function normalizeChallengeSolverOutput(value) {
     : confidenceText && Number.isFinite(confidenceNumber)
       ? (confidenceNumber > 1 && confidenceNumber <= 100 ? confidenceNumber / 100 : confidenceNumber)
       : null;
-  const operandA = finiteOperand(item.operandA ?? item.a) ??
-    (typeof item.aE === 'string' ? parseLeadingNumberEvidence(item.aE) : null);
-  const operandB = finiteOperand(item.operandB ?? item.b) ??
-    (typeof item.bE === 'string' ? parseLeadingNumberEvidence(item.bE) : null);
+  const rawOperandA = item.operandA ?? item.a;
+  const rawOperandB = item.operandB ?? item.b;
+  const operandA = rawOperandA === undefined || rawOperandA === null
+    ? (typeof item.aE === 'string' ? parseLeadingNumberEvidence(item.aE) : null)
+    : finiteOperand(rawOperandA);
+  const operandB = rawOperandB === undefined || rawOperandB === null
+    ? (typeof item.bE === 'string' ? parseLeadingNumberEvidence(item.bE) : null)
+    : finiteOperand(rawOperandB);
   return {
     ...item,
     operandA,
@@ -819,8 +823,11 @@ function deriveGroundedEvidence(value, challengeText) {
     OPERATOR_EVIDENCE_ALIASES[groundedOperator].includes(existing.opE.trim().toLocaleLowerCase('en-US')) ||
     groundedOperator && existing.opE &&
     OPERATOR_EVIDENCE_ALIASES[groundedOperator].includes(normalizeEvidence(existing.opE)));
+  const existingOperationSupportsModelOperator = Boolean(groundedOperator && existing.opE &&
+    operationCueMatches(OPERATION_CUES[groundedOperator], existing.opE));
   if (existing.aE && existing.bE && existing.opE && questionEvidence &&
-      existingOperationGrounded && groundedOperator === item.operator) {
+      existingOperationGrounded && existingOperationSupportsModelOperator &&
+      groundedOperator === item.operator) {
     return { ...item, qE: questionEvidence };
   }
   // Recover a missing operator when the model supplied complete, verbatim
@@ -838,7 +845,8 @@ function deriveGroundedEvidence(value, challengeText) {
   // operation from that source cue. A model guess must never outrank the
   // challenge itself. Conflicting source cues still fail closed.
   if (existing.aE && existing.bE && questionEvidence && sourceOperator &&
-      item.operator !== sourceOperator && !existingOperationGrounded) {
+      item.operator !== sourceOperator &&
+      (!existingOperationGrounded || !existingOperationSupportsModelOperator)) {
     const operation = findOperationCue(OPERATOR_INFERENCE_CUES[sourceOperator], challengeText);
     if (operation) return { ...item, operator: sourceOperator, opE: operation, qE: questionEvidence, _evidenceDerivedFromSource: true };
   }
@@ -912,11 +920,6 @@ function checkedSolution(value, challengeText, diagnostics = null) {
 
   const detectedOperations = Object.entries(OPERATION_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText)).map(([operator]) => operator);
-  // A bare request for a total is a weak addition hint only when no explicit
-  // operation is present. It must never override a clear multiply/subtract cue.
-  if (detectedOperations.length === 0 && value.operator === '+' && normalizeCueTokens(challengeText).includes('total')) {
-    detectedOperations.push('+');
-  }
   if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return fail('multiple-or-conflicting-operation-cues');
   const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === value.operator) || speedTimeProduct;
   const symbolSupportsOperator = operatorSymbolBetweenEvidence(
