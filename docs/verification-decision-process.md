@@ -28,3 +28,7 @@ This process applies to one-use Moltbook verification challenges and public post
 ## Safety boundary
 
 Offline tests may validate decision logic without spending Workers AI allowance or writing to Moltbook. Offline test success does not prove future live model accuracy or live visibility. Production release and resumption remain separate controlled steps.
+
+## Isolated runtime proof
+
+The scheduled-handler runtime proof uses the dedicated isolated Worker, isolated D1 database and isolated KV namespace. Its temporary `workers.dev` route is enabled only for the diagnostic window, protected by a per-run secret, and disabled with the secret removed in an unconditional cleanup step. Preview URLs, AI bindings, Cron triggers, public actions and outbound network access remain disabled. A failed diagnostic is a release hold, not permission to bypass the check.
