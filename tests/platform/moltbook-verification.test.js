@@ -160,6 +160,65 @@ test('challenge solver extracts structured text responses and records bounded re
   assert.equal(Object.hasOwn(parsed._responseDiagnostics, 'rawResponse'), false);
 });
 
+test('normalises uniquely wrapped Workers AI operands, confidence and quoted evidence without guessing', async () => {
+  const nested = {
+    operandA: { value: 20, unit: 'metres per second' },
+    operandB: { numericValue: '5', unit: 'metres per second' },
+    operator: '-',
+    confidence: { score: 0.99 },
+    aE: { quote: 'twenty metres per second' },
+    bE: { verbatim: 'five metres per second' },
+    opE: { text: 'slows by' },
+    qE: { sourceText: 'new speed' }
+  };
+  const solver = createWorkersAiChallengeSolver({
+    async run() { return { response: JSON.stringify(nested) }; }
+  });
+  const parsed = await solver(c.challenge_text, { pass: 1 });
+  assert.equal(parsed.operandA, 20);
+  assert.equal(parsed.operandB, 5);
+  assert.equal(parsed.confidence, 0.99);
+  assert.equal(parsed.aE, 'twenty metres per second');
+  assert.equal(parsed.bE, 'five metres per second');
+  assert.equal(parsed.opE, 'slows by');
+  assert.equal(parsed.qE, 'new speed');
+
+  let submitted = null;
+  let solverCalls = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async () => { solverCalls += 1; return await solver(c.challenge_text, { pass: solverCalls }); },
+    fetchImpl: async (_url, options) => {
+      submitted = JSON.parse(options.body);
+      return response({ success: true, content_type: 'post', content_id: 'p1' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: c } });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(solverCalls, 2);
+  assert.deepEqual(submitted, { verification_code: c.verification_code, answer: '15.00' });
+});
+
+test('does not guess when a wrapped Workers AI field has multiple plausible numeric values', async () => {
+  const ambiguous = {
+    operandA: { value: 20, number: 21 },
+    operandB: 5,
+    operator: '-',
+    confidence: { score: 0.99, probability: 0.98 },
+    aE: 'twenty metres per second',
+    bE: 'five metres per second',
+    opE: 'slows by',
+    qE: 'new speed'
+  };
+  const solver = createWorkersAiChallengeSolver({
+    async run() { return { response: JSON.stringify(ambiguous) }; }
+  });
+  const parsed = await solver(c.challenge_text, { pass: 1 });
+  assert.equal(parsed.operandA, null);
+  assert.equal(parsed.confidence, null);
+});
+
 test('controlled correction prompt includes the current local-check lesson and asks for a fresh solution', async () => {
   let prompt = '';
   const solver = createWorkersAiChallengeSolver({
@@ -667,7 +726,50 @@ test('verification AI output has enough room for complete JSON and requests nume
  assert.equal(result.confidence, s.confidence);
  assert.ok(result._rawResponse.includes('operandA'));
   assert.equal(captured.input.max_tokens, 192);
-  assert.match(captured.input.messages[0].content, /operandA and operandB are JSON numbers, never quoted strings/u);
+  assert.match(captured.input.messages[0].content, /Primitive values only/u);
+  assert.match(captured.input.messages[0].content, /no nested objects/u);
+});
+
+test('normalises unambiguous Workers AI scalar and evidence wrappers without weakening local checks', async () => {
+  const wrapped = {
+    operandA: { value: 20, evidence: 'twenty metres per second' },
+    operandB: { number: 5, quote: 'five metres per second' },
+    operator: '-',
+    confidence: { score: 1 },
+    aE: { text: 'twenty metres per second' },
+    bE: { text: 'five metres per second' },
+    opE: { verbatim: 'slows by' },
+    qE: { quote: 'new speed' }
+  };
+  const ai = { async run() { return { response: JSON.stringify(wrapped) }; } };
+  const solve = createWorkersAiChallengeSolver(ai);
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: solve,
+    fetchImpl: async (_url, init) => {
+      assert.equal(JSON.parse(init.body).answer, '15.00');
+      return response({ success: true, content_type: 'post', content_id: 'wrapped-ai' });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: c } });
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.equal(out.verificationAttemptCount, 2);
+  assert.equal(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks), true);
+});
+
+test('rejects ambiguous nested numeric wrappers rather than guessing a scalar', async () => {
+  const ambiguous = {
+    ...s,
+    operandA: { value: 20, number: 20 },
+    confidence: { score: 1, value: 1 }
+  };
+  const solve = createWorkersAiChallengeSolver({
+    async run() { return { response: JSON.stringify(ambiguous) }; }
+  });
+  const result = await solve(c.challenge_text, { pass: 1 });
+  assert.equal(result.operandA, null);
+  assert.equal(result.confidence, null);
 });
 
 test('accepts quoted digit operands only when the exact puzzle evidence proves both values', async () => {
