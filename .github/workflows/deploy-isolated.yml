@@ -226,7 +226,7 @@ jobs:
           response_file="$RUNNER_TEMP/rusty-scheduled-handler-response.json"
           response_status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' -X POST \
             -H "Cache-Control: no-store" -H "Content-Type: application/json" \
-            -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" --data '{}' "$worker_url/run-scheduled-now")"
+            -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" --data '{}' "$worker_url/run-scheduled-now?run=$GITHUB_RUN_ID")"
           cat "$response_file"
           test "$response_status" = "200"
           response="$(cat "$response_file")"
