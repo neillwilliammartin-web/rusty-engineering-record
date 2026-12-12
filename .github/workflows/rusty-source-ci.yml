@@ -126,7 +126,7 @@ jobs:
               raise SystemExit("Isolated workflow must revoke the diagnostic token exactly once.")
           if "Remove the one-run diagnostic secret" in step_names:
               raise SystemExit("Duplicate isolated diagnostic secret cleanup step remains.")
-          challenge_step = "Prove Rusty solves an obfuscated verification challenge with real Workers AI"
+          challenge_step = "Prove Rusty solves two captured Moltbook verification challenges with real Workers AI"
           draft_step = "Exercise isolated runtime departments and draft generation"
           if challenge_step not in step_names or draft_step not in step_names:
               raise SystemExit("Isolated challenge and draft smoke steps must both exist.")
