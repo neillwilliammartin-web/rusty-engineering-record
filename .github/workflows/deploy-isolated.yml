@@ -340,11 +340,11 @@ jobs:
         shell: bash
         run: |
           unauthorised_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
-            "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/self-test?benchmark=skip")"
+            "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/self-test")"
           test "$unauthorised_status" = "404"
           response="$(curl --fail --silent --show-error \
             -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" \
-            "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/self-test?benchmark=skip")"
+            "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/self-test")"
           printf '%s\n' "$response" | jq .
           # The independent verification challenge runs first, so draft
           # smoke traffic cannot consume the quota needed to prove challenge solving.
@@ -389,9 +389,17 @@ jobs:
             .writingTestUsesBoundAi == true and
             .writingTestAccepted == true and
             .writingTestUsageVerified == true and
-            .benchmarkPolicy == "single-real-ai-smoke-tests-only" and
-            .communityCommentDraftBenchmark.reason == "benchmark-skipped-by-request" and
-            .notificationReplyDraftBenchmark.reason == "benchmark-skipped-by-request" and
+            .benchmarkPolicy == "budget-gated-10-sample-benchmarks" and
+            .communityCommentDraftBenchmark.status == "completed" and
+            .communityCommentDraftBenchmark.ran == true and
+            .communityCommentDraftBenchmark.attempts == 10 and
+            .communityCommentDraftBenchmark.passed >= 9 and
+            .communityCommentDraftBenchmark.meetsTarget == true and
+            .notificationReplyDraftBenchmark.status == "completed" and
+            .notificationReplyDraftBenchmark.ran == true and
+            .notificationReplyDraftBenchmark.attempts == 10 and
+            .notificationReplyDraftBenchmark.passed >= 9 and
+            .notificationReplyDraftBenchmark.meetsTarget == true and
             .communityCommentDraftSmokeTest.accepted == true and
             .notificationReplyDraftSmokeTest.accepted == true and
             .publicSubmitBlocked == true and
