@@ -642,6 +642,9 @@ export default {
       const mode = await runtime.repository.getOperationModeState();
       const kvProbe = await env.TEST_KV.get('isolated-test-probe');
       const writingResult = await runtime.ports.writing.draftPost({
+        // The live post lane permits 400 output tokens; use that same ceiling
+        // here so the smoke test does not create an artificial truncation.
+        maxOutputTokens: 400,
         subject: 'Why measuring airflow before replacing a component matters',
         context: 'A unit is underperforming. Explain why checking airflow and pressure drop before replacing a part can reveal a blocked filter or duct restriction and prevent a repeat call-out. Do not invent readings or personal experience.',
         writingBrief: {
