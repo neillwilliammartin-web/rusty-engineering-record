@@ -40,7 +40,6 @@ concurrency:
 
 jobs:
   validate-and-deploy:
-    if: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: production
@@ -60,6 +59,7 @@ jobs:
           RELEASE_BRANCH: rusty-production-release-20261211
         run: |
           set -euo pipefail
+          [[ "$GITHUB_ACTOR" == "neillwilliammartin-web" ]] || { echo "::error::Only the repository owner can dispatch a production release."; exit 1; }
           [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "A full 40-character commit SHA is required."; exit 1; }
           [[ "$CONFIRMATION" == "DEPLOY-$RELEASE_SHA" ]] || { echo "Confirmation must exactly match DEPLOY-$RELEASE_SHA."; exit 1; }
           git fetch --no-tags origin "$RELEASE_BRANCH"
@@ -80,6 +80,9 @@ jobs:
           RELEASE_BRANCH: rusty-production-release-20261211
         run: |
           set -euo pipefail
+          echo "Release trigger: actor=$GITHUB_ACTOR ref=$GITHUB_REF event=$GITHUB_EVENT_NAME"
+          [[ "$GITHUB_ACTOR" == "neillwilliammartin-web" ]] || { echo "::error::Only the repository owner can trigger a production release."; exit 1; }
+          [[ "$GITHUB_REF" == "refs/heads/$RELEASE_BRANCH" ]] || { echo "::error::Push is not from the protected release branch."; exit 1; }
           git fetch --no-tags origin "$RELEASE_BRANCH"
           branch_sha="$(git rev-parse FETCH_HEAD)"
           [[ "$RELEASE_SHA" == "$branch_sha" ]] || {
