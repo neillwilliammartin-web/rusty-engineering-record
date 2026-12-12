@@ -1473,7 +1473,7 @@ test('daily Neuron exhaustion holds a notification draft until the next UTC day 
   let now = '2026-12-12T16:00:00.000Z';
   let draftCalls = 0;
   const notificationId = 'moltbook-notification:daily-neuron-lock';
-  const jobId = 'notification-reply:daily-neuron-lock';
+  const jobId = 'notification-reply:comment-neuron-lock';
   const sync = createMoltbookNotificationSynchronizer({
     repository,
     agentName: 'Rusty',
@@ -1529,7 +1529,7 @@ test('legacy resource-exhausted and output-limited notification holds recover on
     let now = '2026-12-12T18:00:00.000Z';
     let draftCalls = 0;
     const notificationId = 'moltbook-notification:legacy-' + failureReason;
-    const jobId = 'notification-reply:legacy-' + failureReason;
+    const jobId = 'notification-reply:comment-legacy-' + failureReason;
     const postId = 'post-legacy-' + failureReason;
     const commentId = 'comment-legacy-' + failureReason;
     repository.notifications.set(notificationId, {
