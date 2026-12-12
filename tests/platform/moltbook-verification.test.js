@@ -627,7 +627,7 @@ test('Rusty gets one bounded correction pass using its own failed local-check le
     saveAttempt: async record => { saved = record; return true; },
     solveChallenge: async (_challenge, context) => {
       solverPasses.push(context);
-      return context.pass === 1 ? { ...s, operandA: 21 } : { ...s };
+      return context.pass === 1 ? { ...s, aE: 'twenty metres per second extra' } : { ...s };
     },
     fetchImpl: async () => {
       submissions += 1;
@@ -638,9 +638,11 @@ test('Rusty gets one bounded correction pass using its own failed local-check le
   assert.equal(out.status, 'verified');
   assert.deepEqual(solverPasses.map(item => item.pass), [1, 2, 3]);
   assert.equal(solverPasses[2].repairAttempt, 1);
-  assert.ok(solverPasses[2].previousFailures[0].solverAttempts[0].localCheckFailures.includes('numeric-operand-evidence-mismatch'));
+  assert.ok(solverPasses[2].previousFailures[0].solverAttempts[0].localCheckFailures.includes('operand-or-question-evidence-not-grounded'));
   assert.equal(out.verificationAttemptCount, 3);
   assert.equal(saved.solverAttempts.length, 3);
+  assert.deepEqual(saved.verifiedInterpretation.solverPasses, [3, 2]);
+  assert.equal(saved.verifiedInterpretation.evidence.operandA, s.aE);
   assert.equal(submissions, 1);
 });
 
