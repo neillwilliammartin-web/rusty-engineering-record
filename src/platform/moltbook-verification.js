@@ -577,7 +577,7 @@ function unitSignature(value) {
   let previousUnit = false;
   for (let index = 0; index < tokens.length; index += 1) {
     let token = tokens[index];
-    const compactToken = token.replace(/([a-z])\\1+/gu, '$1');
+    const compactToken = token.replace(/([a-z])\1+/gu, '$1');
     if (token === 'per' || compactToken === 'per' || token === '/' || token === '\\') {
       if (previousUnit) denominator = true;
       previousNumber = false;
@@ -664,7 +664,7 @@ function unitSignatureAfterEvidence(challengeText, evidence) {
   let previousUnit = evidenceHasUnits;
   for (let index = 0; index < tokens.length; index += 1) {
     let token = tokens[index];
-    const compactToken = token.replace(/([a-z])\\1+/gu, '$1');
+    const compactToken = token.replace(/([a-z])\1+/gu, '$1');
     if (token === 'per' || compactToken === 'per' || token === '/' || token === '\\') {
       if (previousUnit) denominator = true;
       previousUnit = false;
