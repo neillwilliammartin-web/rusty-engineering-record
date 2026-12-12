@@ -129,15 +129,23 @@ jobs:
             test -s "$bundle_dir/$name"
             test -s "$rebuild_dir/$name"
           done
+
+          # Executable JavaScript must be byte-for-byte identical.
           cmp "$bundle_dir/index.js" "$rebuild_dir/index.js"
 
+          # Wrangler writes each output directory into sourceRoot. Verify those
+          # expected path-only differences, then normalise sourceRoot to empty.
           first_source_root="$(jq -r '.sourceRoot' "$bundle_dir/index.js.map")"
           second_source_root="$(jq -r '.sourceRoot' "$rebuild_dir/index.js.map")"
-          [[ "$first_source_root" == "artifacts/rusty-production-candidate" ]]
-          [[ "$second_source_root" == "artifacts/rusty-production-candidate-rebuild" ]]
-          jq -S --arg root "$first_source_root" '.sourceRoot = $root' "$bundle_dir/index.js.map" > "$RUNNER_TEMP/rusty-map-first.normalized.json"
-          jq -S --arg root "$first_source_root" '.sourceRoot = $root' "$rebuild_dir/index.js.map" > "$RUNNER_TEMP/rusty-map-second.normalized.json"
+          [[ "$first_source_root" == "$bundle_dir" ]]
+          [[ "$second_source_root" == "$rebuild_dir" ]]
+          jq -S '.sourceRoot = ""' "$bundle_dir/index.js.map" > "$RUNNER_TEMP/rusty-map-first.normalized.json"
+          jq -S '.sourceRoot = ""' "$rebuild_dir/index.js.map" > "$RUNNER_TEMP/rusty-map-second.normalized.json"
           cmp "$RUNNER_TEMP/rusty-map-first.normalized.json" "$RUNNER_TEMP/rusty-map-second.normalized.json"
+
+          # Ship and hash the canonical map so its archive is reproducible too.
+          cp "$RUNNER_TEMP/rusty-map-first.normalized.json" "$bundle_dir/index.js.map"
+          cp "$RUNNER_TEMP/rusty-map-second.normalized.json" "$rebuild_dir/index.js.map"
 
           : > "$bundle_dir/SHA256SUMS"
           for name in index.js index.js.map; do
