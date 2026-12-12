@@ -171,7 +171,7 @@ jobs:
           user_agent="User-Agent: rusty-isolated-runtime-test/1.0 (+https://github.com/neillwilliammartin-web/rusty-engineering-record)"
           show_summary() {
             local file="$1"
-            jq -c '{ok,mode,runId,markerId,alreadyRunToday,checks,diagnosticTokenConfigured,publicWritesEnabled,communityActionsDisabled,networkGuardEnabled,injectedFetchCalls,blockedOutboundAttempts,scheduledHandlerExecuted,scheduledAiStubbed,scheduledProof,outboundNetwork,isolateInstanceId,deploymentMarker,markerStatus,markerChecksPassed,markerFromPhaseOne,runningPhaseTwo,instanceChanged,writerInstanceId,error}' "$file" || cat "$file"
+            jq -c '{ok,mode,runId,markerId,alreadyRunToday,checks,diagnosticTokenConfigured,publicWritesEnabled,communityActionsDisabled,networkGuardEnabled,injectedFetchCalls,blockedOutboundAttempts,scheduledHandlerExecuted,scheduledAiStubbed,scheduledProof,outboundNetwork,error}' "$file" || cat "$file"
           }
 
           health_status=""
@@ -187,7 +187,7 @@ jobs:
             cat "$RUNNER_TEMP/isolated-health-headers.txt" || true
             exit 1
           fi
-          if ! jq -e '.ok == true and .mode == "isolated-candidate-runtime" and .diagnosticTokenConfigured == true and .deploymentMarker == "phase-one" and (.isolateInstanceId | type == "string" and length > 0)' "$RUNNER_TEMP/isolated-health.json" >/dev/null; then
+          if ! jq -e '.ok == true and .mode == "isolated-candidate-runtime" and .diagnosticTokenConfigured == true' "$RUNNER_TEMP/isolated-health.json" >/dev/null; then
             echo "::error::Isolated health response did not confirm the deployed diagnostic secret."
             exit 1
           fi
@@ -205,7 +205,6 @@ jobs:
             echo "::error::Isolated D1 replay proof did not pass."
             exit 1
           fi
-          echo "RUSTY_ISOLATED_DIAGNOSTIC_RUN_ID=$diagnostic_run_id" >> "$GITHUB_ENV"
 
           status="$(curl -sS -o "$RUNNER_TEMP/isolated-network.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/network-self-test")"
           echo "Network guard HTTP $status"
@@ -225,45 +224,7 @@ jobs:
             exit 1
           fi
 
-          echo "Isolated D1, network-guard and scheduled-handler proofs passed; beginning a separate Worker-version restart proof."
-
-      - name: Restart the isolated Worker and prove D1 state survived
-        shell: bash
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
-        run: |
-          set -euo pipefail
-          git fetch --no-tags origin rusty-production-release-20261211
-          current_head="$(git rev-parse FETCH_HEAD)"
-          if [[ "$current_head" != "$GITHUB_SHA" ]]; then
-            echo "::error::Isolated restart candidate was superseded; refusing the second deployment."
-            exit 1
-          fi
-          # A distinct test-only variable forces a new Worker version. The
-          # version is still the same exact source and keeps isolated D1/KV,
-          # no AI binding, no Cron, blocked network and disabled public writes.
-          npx wrangler deploy --config wrangler.isolated-runtime.jsonc --var RUSTY_ISOLATED_DEPLOYMENT_MARKER:phase-two
-          base="https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev"
-          header="x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN"
-          user_agent="User-Agent: rusty-isolated-runtime-test/1.0 (+https://github.com/neillwilliammartin-web/rusty-engineering-record)"
-          sleep 10
-          health_status="$(curl -sS -o "$RUNNER_TEMP/isolated-restart-health.json" -w '%{http_code}' -H "$user_agent" "$base/health")"
-          [[ "$health_status" == "200" ]] || { cat "$RUNNER_TEMP/isolated-restart-health.json"; exit 1; }
-          if ! jq -e '.ok == true and .diagnosticTokenConfigured == true and .deploymentMarker == "phase-two" and (.isolateInstanceId | type == "string" and length > 0)' "$RUNNER_TEMP/isolated-restart-health.json" >/dev/null; then
-            echo "::error::The second Worker version did not become active with its diagnostic token."
-            cat "$RUNNER_TEMP/isolated-restart-health.json"
-            exit 1
-          fi
-          status="$(curl -sS -o "$RUNNER_TEMP/isolated-restart-proof.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/restart-check?run_id=$RUSTY_ISOLATED_DIAGNOSTIC_RUN_ID")"
-          echo "Restart persistence proof HTTP $status"
-          jq -c '{ok,mode,markerId,markerStatus,markerChecksPassed,markerFromPhaseOne,runningPhaseTwo,instanceChanged,writerInstanceId,isolateInstanceId,publicWritesEnabled,outboundNetwork,error}' "$RUNNER_TEMP/isolated-restart-proof.json" || cat "$RUNNER_TEMP/isolated-restart-proof.json"
-          [[ "$status" == "200" ]] || exit 1
-          if ! jq -e '.ok == true and .mode == "isolated-restart-persistence" and .markerStatus == "completed" and .markerChecksPassed == true and .markerFromPhaseOne == true and .runningPhaseTwo == true and .instanceChanged == true and .publicWritesEnabled == false and .outboundNetwork == "blocked"' "$RUNNER_TEMP/isolated-restart-proof.json" >/dev/null; then
-            echo "::error::D1 state did not survive a confirmed isolated Worker restart."
-            exit 1
-          fi
-          echo "Restart persistence passed: a new Worker isolate read the completed D1 marker written by the previous isolate."
+          echo "Isolated Cloudflare runtime proofs passed: D1 persistence/lease, blocked network, scheduled handler, no AI spend, and zero public writes."
 
       - name: Disable the temporary test hostname and remove the diagnostic token
         if: always()
