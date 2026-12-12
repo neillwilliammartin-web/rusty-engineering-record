@@ -276,6 +276,77 @@ jobs:
           ' "$proof" >/dev/null
           echo "Verified exact-commit offline regression and draft-quality proof for $CANDIDATE_COMMIT; no Cloudflare test resources were used."
 
+      - name: Require successful isolated runtime validation for this exact release commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          artifact_name="rusty-isolated-runtime-validation-$CANDIDATE_COMMIT"
+          artifact=""
+          isolated_run_id=""
+          isolated_status=""
+          isolated_conclusion=""
+
+          for attempt in $(seq 1 45); do
+            artifacts="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artifact_name&per_page=100")"
+            artifact="$(jq -c '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last // empty' <<< "$artifacts")"
+            if [[ -n "$artifact" ]]; then
+              isolated_run_id="$(jq -r '.workflow_run.id // empty' <<< "$artifact")"
+              if [[ -n "$isolated_run_id" ]]; then
+                isolated_run="$(gh run view "$isolated_run_id" --json status,conclusion,event,name)"
+                isolated_status="$(jq -r '.status' <<< "$isolated_run")"
+                isolated_conclusion="$(jq -r '.conclusion // ""' <<< "$isolated_run")"
+                if [[ "$isolated_status" == "completed" ]]; then
+                  break
+                fi
+              fi
+            fi
+            echo "Waiting for exact-SHA isolated runtime proof ($attempt/45)."
+            sleep 20
+          done
+
+          if [[ -z "$artifact" || -z "$isolated_run_id" ]]; then
+            echo "::error::No exact-SHA isolated runtime proof exists for $CANDIDATE_COMMIT."
+            exit 1
+          fi
+          if [[ "$isolated_status" != "completed" || "$isolated_conclusion" != "success" ]]; then
+            echo "::error::Exact-SHA isolated runtime validation did not complete successfully."
+            exit 1
+          fi
+          jq -e '
+            .status == "completed" and .conclusion == "success" and
+            .event == "workflow_run" and
+            .name == "Rusty isolated runtime validation"
+          ' <<< "$isolated_run" >/dev/null
+
+          mkdir -p artifacts/isolated-runtime-validation
+          gh run download "$isolated_run_id" --name "$artifact_name" --dir artifacts/isolated-runtime-validation
+          proof="artifacts/isolated-runtime-validation/isolated-runtime-proof.json"
+          jq -e --arg sha "$CANDIDATE_COMMIT" '
+            .candidateSourceCommit == $sha and
+            .validationMode == "isolated-runtime" and
+            .workerName == "rusty-isolated-test-worker-20261209" and
+            .deploymentId != "" and
+            .versionId != "" and
+            .publicWritesEnabled == false and
+            .outboundNetworkBlocked == true and
+            .aiBindingPresent == false and
+            .workersDevDisabledAfterTest == true and
+            .checks.health == true and
+            .checks.networkIsolation == true and
+            .checks.d1Persistence == true and
+            .checks.scheduledHandler == true and
+            .checks.scheduledReportsErrorFree == true and
+            .checks.scheduledPublicWrites == 0 and
+            .resourceUsage.workersAiCalls == 0 and
+            .resourceUsage.publicWrites == 0 and
+            .resourceUsage.productionD1Operations == 0 and
+            .resourceUsage.externalNetworkCallsFromWorker == 0
+          ' "$proof" >/dev/null
+          echo "Verified exact-commit isolated D1, network isolation, scheduler and zero-public-write proof."
+
       - name: Run the complete offline test suite
         run: npm test
 
