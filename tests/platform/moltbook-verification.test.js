@@ -785,6 +785,54 @@ test('derives operand, operation and question evidence from source when Workers 
   assert.equal(out.verificationAttempts.every(attempt => attempt.evidenceDerivedFromSource), true);
 });
 
+test('normalises deeper uniquely wrapped Workers AI operands and confidence from source-grounded puzzle text', async () => {
+  const wrapped = {
+    operandA: { quantity: { value: 20, unit: 'metres per second' } },
+    operandB: { measurement: { amount: { number: '5', unit: 'metres per second' } } },
+    operator: '-',
+    confidence: { rating: { score: { value: '99%' } } }
+  };
+  const solve = createWorkersAiChallengeSolver({
+    async run() { return { response: JSON.stringify(wrapped) }; }
+  });
+  const parsed = await solve(c.challenge_text, { pass: 1 });
+  assert.equal(parsed.operandA, 20);
+  assert.equal(parsed.operandB, 5);
+  assert.equal(parsed.confidence, 0.99);
+  assert.deepEqual(parsed._wrapperDiagnostics.operandAChildKeys, ['value', 'unit']);
+  assert.deepEqual(parsed._wrapperDiagnostics.operandBChildKeys, ['amount']);
+  assert.deepEqual(parsed._wrapperDiagnostics.confidenceChildKeys, ['score']);
+
+  let submitted = null;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async (_text, context) => await solve(c.challenge_text, context),
+    fetchImpl: async (_url, options) => {
+      submitted = JSON.parse(options.body);
+      return response({ success: true, content_type: 'post', content_id: 'deep-wrapped-ai' });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: c } });
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.equal(submitted.answer, '15.00');
+  assert.equal(out.verificationAttempts.every(attempt => attempt.evidenceDerivedFromSource), true);
+});
+
+test('rejects multiple numeric leaves inside nested Workers AI wrappers', async () => {
+  const wrapped = {
+    ...s,
+    operandA: { measurement: { value: 20, number: 20 } },
+    confidence: { rating: { score: 0.99, probability: 0.99 } }
+  };
+  const solve = createWorkersAiChallengeSolver({
+    async run() { return { response: JSON.stringify(wrapped) }; }
+  });
+  const parsed = await solve(c.challenge_text, { pass: 1 });
+  assert.equal(parsed.operandA, null);
+  assert.equal(parsed.confidence, null);
+});
+
 test('rejects ambiguous nested numeric wrappers rather than guessing a scalar', async () => {
   const ambiguous = {
     ...s,
