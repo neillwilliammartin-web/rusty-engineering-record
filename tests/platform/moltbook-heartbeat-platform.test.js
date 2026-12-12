@@ -217,7 +217,9 @@ test('profile check confirms the exact configured Rusty profile and rejects anot
     renderedTitle: 'A public Rusty post',
     renderedCreatedAt: null,
     apiVerificationStatus: 'verified',
-    renderedTitle: null,
+    renderedListed: true,
+    renderedVerificationStatus: 'verified',
+    renderedTitle: 'A public Rusty post',
     renderedCreatedAt: null
   });
   assert.equal(publicCheck.publicFeed.comments[0].text, 'An older public reply.');
@@ -1089,9 +1091,16 @@ test('pending public post is owner-visible when the rendered profile and individ
     defaultSubmolt: 'general', readClient: client,
     fetchImpl: async () => { throw new Error('not used'); }
   });
-  const action = intent('post', 'slot', {
-    text: 'The exact pending post content goes here in full.',
-    title: 'Pending post', createdAt: '2026-12-09T18:00:52.000Z'
+  const action = createPublicActionIntent({
+    id: 'action-pending-rendered-post',
+    idempotencyKey: 'key-action-pending-rendered-post',
+    kind: 'post',
+    sourceId: 'slot',
+    payload: {
+      text: 'The exact pending post content goes here in full.',
+      title: 'Pending post'
+    },
+    createdAt: '2026-12-09T18:00:52.000Z'
   });
   const result = await platform.readPublic(action.id, action, { remoteId: 'pending-listing' });
   assert.equal(result.available, true);
