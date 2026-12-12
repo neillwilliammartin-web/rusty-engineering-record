@@ -25,6 +25,7 @@ The annotated commit `ee2262315d860d401932d92d9d2ab43258eaf85c` was not found as
 | Earlier candidate reference | `16584837769` | `a3287a0e9fb22ccee398f54464fd91dcd73f81b6` | 55 | 836,401 bytes | `fbc16ffe5a924bc81d5eb4efabb8eb4e8bab76e028c58768ab6c618d8060b9a7` |
 | Previous reliability candidate | `16588161701` | `c573c6d6df752996f8c0d4d0aad5cf42cc572d0b` | 55 | 853,303 bytes | `fefb02f660a58a7e544ee9d5856e99985141c22bcbbddbf51de7ebda66365885` |
 | Latest quota-aware reliability candidate | `16591096740` | `3080eaf83b98c4d726974b3c549b95e8587dbecc` | 55 | 865,633 bytes | `e379d9be732cc38cc23743652aae904b6a42a633fc0d299918f31127f79b6aa3` |
+| Latest provider-diagnostic candidate | `16590239569` | `8e3c3e1d85e8afee50d6ed5da5ad423cfbee714a` | 55 | 866,518 bytes | `7cb1fa1c9289de60645e17d2e5873a867b5be384eb714aea2b07c4856a4ad996` |
 
 All three recovered candidate maps are version 3 and contain 55 `sources` entries with 55 `sourcesContent` entries. The first two snapshots use the same 55 module paths; 11 module contents differ between those two revisions. The current reliability candidate contains further changes and must not be treated as a v98 source reconstruction.
 
@@ -97,13 +98,13 @@ The current candidate is a reliability release candidate, not a reproduction of 
 
 ## Latest candidate build and quota-aware isolation
 
-The latest reliability candidate was built from source commit `3080eaf83b98c4d726974b3c549b95e8587dbecc` in source CI run `48916346581`.
+The latest provider-diagnostic candidate was built from source commit `8e3c3e1d85e8afee50d6ed5da5ad423cfbee714a` in source CI run `48916593376`.
 
-- Candidate artifact ID: `16591096740`
-- Production-config `index.js`: 865,633 bytes; SHA-256 `e379d9be732cc38cc23743652aae904b6a42a633fc0d299918f31127f79b6aa3`
-- Candidate `index.js.map`: SHA-256 `7a7b04df90cd7f869f0a339a20dcbf4dc2c645398dd7c3d81f215ce53394954f`
-- Deterministic candidate archive: SHA-256 `4eda66f1d44c5e04a428ca84845e6b4d56eed6bb22e2f26f7e65ce5f87fd93d8`
-- Source CI: 862 passed, 0 failed; production-config dry-run, prebuilt-artifact dry-run, live-v98 hash check and isolated-config dry-run all passed.
+- Candidate artifact ID: `16590239569`
+- Production-config `index.js`: 866,518 bytes; SHA-256 `7cb1fa1c9289de60645e17d2e5873a867b5be384eb714aea2b07c4856a4ad996`
+- Candidate `index.js.map`: SHA-256 `1c08d2261ef7b27b84beb70c38f4885a86f71bae1a9c81568e945cd3284b3664`
+- Deterministic candidate archive: SHA-256 `a615164e28ec0c0dc341d94a19724f6ff3f083db64572431dcdd47b7d085e060`
+- Source CI: 863 passed, 0 failed; production-config dry-run, prebuilt-artifact dry-run, live-v98 hash check and isolated-config dry-run all passed.
 - The live production bundle still matches SHA-256 `3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1`.
 
 ### Isolated test Worker quota containment
@@ -121,7 +122,7 @@ The permanent safeguards are now in source:
 
 Cloudflare account GraphQL analytics recorded 12,252.11 Neurons over the 24-hour interval 2026-12-11 02:00 UTC to 2026-12-12 01:00 UTC. The 12 December UTC-date total was 4,456.89 Neurons, yet Workers AI returned error 4006 (the 10,000-Neuron free allocation exhausted) at 02:00 UTC on 12 December. Therefore the release process must not assume that the allowance becomes available merely because the UTC date changed; the observed behaviour is consistent with a rolling-24-hour enforcement window or a delayed reset. Cloudflare's [published pricing page](https://developers.cloudflare.com/workers-ai/platform/pricing/) states a midnight UTC reset, while [an open Cloudflare documentation issue](https://github.com/cloudflare/cloudflare-docs/issues/34137) records similar post-midnight 4006 behaviour.
 
-Isolated validation run `48916346559` passed the offline suite, deployed only to the isolated Worker, verified the no-Cron configuration, and completed the on-demand scheduled-handler check. Its first real Workers AI writing test returned `ai-daily-neuron-quota-exhausted`; the two subsequent draft smoke tests were correctly skipped, and the real verification-challenge proof was not run. This is an incomplete AI validation, not a pass. No production promotion is authorised.
+Isolated validation run `48916346559` was executed against the preceding source commit `3080eaf83b98c4d726974b3c549b95e8587dbecc`, not the latest `8e3c3e1` candidate. It passed the 862-test offline suite, deployed only to the isolated Worker, verified the no-Cron configuration, and completed the on-demand scheduled-handler check. Its first real Workers AI writing test returned `ai-daily-neuron-quota-exhausted`; the two subsequent draft smoke tests were correctly skipped, and the real verification-challenge proof was not run. The latest candidate has 863 passing offline tests but still requires one manual isolated run with live Workers AI available. This is an incomplete AI validation, not a pass. No production promotion is authorised.
 
 The isolated Worker schedule was rechecked after deployment and remained empty. The only isolated D1 usage recorded for the 12 December validation attempt was one conservatively charged 330-Neuron reservation for the rejected provider call; no repeated AI calls followed.
 
