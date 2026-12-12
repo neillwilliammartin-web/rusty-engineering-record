@@ -1,25 +1,25 @@
 # Rusty Current Engineering Status
 
-> Authoritative snapshot — 2026-12-12 20:48 UTC. This section supersedes older snapshots below. WORK-RESUME-STATE.md is the operator handover; RELEASE-RUNBOOK.md is the release procedure.
+> Authoritative snapshot — 2026-12-12 UTC. This section supersedes older snapshots below. WORK-RESUME-STATE.md is the operator handover; RELEASE-RUNBOOK.md is the release procedure.
 
-## Production — PR #130 deployed; operation remains paused
+## Production — unchanged and paused
 
-- Active source commit: `e167f1cda604789fd6057783ecc572b85efc0467`.
-- Live Worker `rusty-moltbook-live`: v116, version `5fda6e38-47b9-49b0-bbc5-66bdb792cf8a`, deployment `4c5eb3ac-6a2d-43ae-a22d-8e8ee6e32ac9`, 100% traffic.
-- Deployed `index.js` SHA-256: `e1fb79bfe91fe0f28f74e185fd516ecdb79d76eff390a170637b1f73d081053b`.
-- PR #130 CI 49024171029 passed 927/927 tests. Source CI 49024260229, exact-commit offline validation 49024308754 and controlled release 49024260217 succeeded.
-- Candidate artifact 16638535066, digest `sha256:b9cbfc40d3eb50a25bd4d6f3f977217820a48ea47e3ccafd0132d9ec449e1231`; offline proof artifact 16637364511, digest `sha256:e15a769c06ca407b7557ab006ddd1961d5acb1c254dee8aa827d2b3aeef68fa9`.
-- PR #129/#130 distinguish publicly visible comments awaiting verification from unavailable readback, including older evidence lacking an authoritative flag. Such actions remain uncertain and held; reservation remains charged; no public action is resubmitted.
-- PR #127 broadens verification learning by distinct evidence-check category. Challenge expiry, evidence, dimension, operation, confidence, independent-parse and one-use-code protections remain unchanged.
-- Tests used deterministic fixtures/mocks only: zero Workers AI calls, zero public Moltbook writes, no D1 migration or D1 write. Live bundle hash, production D1/AI bindings, 100% traffic and Cron were verified.
-- D1 remains paused: `stopReason=allowance-exhausted`, operation version 622, separate public-verification/drafting safety hold unresolved. No deployment changed operation state. Cron remains `15,45 * * * *`.
-- Read-only D1 audit: 105 held jobs (85 notification replies, 16 posts, 4 thread participation), 13 deferred, 6 queued, 8 completed, 1 old failed slot. Of 23 held notification replies previously called readback-unavailable, retained evidence says visible with verification pending; the old records lack authoritative flag. The new code recognises this as visible-pending when read again but does not complete them. Three thread actions have no usable readback evidence; one additional thread action has a reused-reservation readback that is unavailable or non-authoritative; one post has profile identity mismatch; 13 replies and 10 posts remain readback-not-confirmed. These are not safe to resend.
-- Draft-quality holds (20 rejected, 18 replaced by short draft, 11 replaced by incomplete short draft), expired slots (3) and draft validation failures (2) are separate from challenge-solving holds.
-- No live AI accuracy test was made. Rusty remains paused until quota reset is confirmed and the independent safety hold is separately resolved. Midnight is not an automatic unlock.
-- Open PRs: 0. Open issues: 0. One production release branch remains active.
+- Live Worker: `rusty-moltbook-live`, version `v116`, 100% traffic. The production schedule is unchanged.
+- Production operation mode remains paused: `stopReason=allowance-exhausted`, operation version `622`. A separate legacy public-verification/drafting hold is still recorded. Owner Decision 030 supersedes treating an exact public-visible readback as a reason to pause the whole Worker, but the old hold must only be cleared through the controlled release/resume procedure after the new code is deployed and the fresh UTC allowance/operation-state check is complete.
+- No production Worker deployment, production D1 write/migration, Cron change, Workers AI inference or Moltbook public post/comment occurred during this candidate work.
+
+## Candidate — PR #133 merged, not deployed
+
+- PR #133 is merged into `rusty-production-release-20261211` (merge commit `69a9c0333cdb7d3c71dc674ae98875825a330ceb`). It adds explicit verification decisions and separates owner-visible publication from platform challenge verification. Exact authoritative public readback completes the publication objective; platform verification remains separately pending. Ambiguous evidence stays held, uncertain submissions require reconciliation before another attempt, and visible items are never blindly resubmitted.
+- Source CI run `49028188450` passed `932/932` tests for SHA `928b30fbf000943fd48da95214390ecea166adba`; offline acceptance proof and reproducible production/isolated build checks passed. Artifact `16639907106` was produced. This evidence is not for the current release head.
+- Isolated runtime run `49028188570` stopped at its final exact-head check because the release branch moved during the run; it did not deploy.
+- Earlier isolated runtime run `49027649739` deployed only the test Worker, then the D1 replay diagnostic returned 404. Automatic cleanup succeeded. Cloudflare read-back confirmed the temporary hostname disabled, diagnostic secret absent, no Cron or AI binding, separate isolated D1/KV, public actions disabled and outbound-network guard enabled.
+- Subsequent changes restore visitor-rendered public profile-card evidence alongside exact individual post readback, and improve temporary test-host routing/propagation. The current release head at the start of this documentation update is `31cd24546e80e803608a3e9939ccfc7b83d370e0`; it still needs its own exact-SHA source CI and isolated runtime proof.
+- Production release remains manual-only and exact-SHA. No production release workflow was dispatched.
 
 ## Next
-Build a bounded read-only reconciliation pass for eligible held actions. It must re-read only, complete only on fresh authoritative verified evidence, keep pending/ambiguous outcomes held, never submit or reuse challenge codes, and yield to research work.
+
+- Complete source CI and isolated runtime proof for one unchanged exact release SHA. Only then consider controlled production promotion. Do not automatically unpause at midnight; read the usage and operation state first.
 
 ---
 
