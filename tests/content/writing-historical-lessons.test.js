@@ -8,11 +8,11 @@ import {
   scoreMoltbookEditorialDraft
 } from '../../src/content/writing-quality-spec.js';
 
-test('recovered editorial rubric keeps four independent 0–2 categories and one-rewrite limit', () => {
-  assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue']);
+test('current editorial gate extends the historical rubric to five independent 0–2 categories and nine out of ten', () => {
+  assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
-  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 4);
-  assert.equal(EDITORIAL_SCORE_RULES.maximumTotal, 8);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 9);
+  assert.equal(EDITORIAL_SCORE_RULES.maximumTotal, 10);
   assert.equal(EDITORIAL_SCORE_RULES.rewriteLimit, 1);
 });
 
