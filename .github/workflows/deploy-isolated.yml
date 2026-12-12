@@ -236,7 +236,7 @@ jobs:
           response="$(curl --fail --silent --show-error \
             -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" \
             "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/verification-self-test")"
-          printf '%s\\n' "$response" | jq .
+          printf '%s\n' "$response" | jq .
           jq -e '
             .ok == true and
             .mode == "isolated-real-workers-ai-verification" and
