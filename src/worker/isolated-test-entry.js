@@ -698,8 +698,7 @@ export default {
           ? { ...(await runBenchmark(replyPrompts, input => runtime.ports.writing.draftNotificationReply(input))), status: 'completed', ran: true }
           : skippedBenchmark(notificationBudget, 'notification-replies');
       // If the full 10+10 benchmark is skipped, prove one injected test-AI
-      // draft in each lane. Reservations remain atomic in isolated D1. Reservations
-      // remain atomic and the lane budget prevents any overspend.
+      // draft in each lane. Reservations remain atomic in isolated D1.
       const primaryProviderUnavailable = [
         'ai-provider-error',
         'ai-provider-timeout',
