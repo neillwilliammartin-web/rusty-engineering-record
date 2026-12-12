@@ -39,6 +39,7 @@ on:
       - ".github/workflows/deploy-live-release.yml"
       - ".github/workflows/deploy-isolated.yml"
       - ".github/workflows/deploy-isolated-runtime.yml"
+      - ".github/workflows/rusty-source-ci.yml"
       - "RELEASE-MARKER.txt"
       - "recovery-artifacts/v98/**"
 
