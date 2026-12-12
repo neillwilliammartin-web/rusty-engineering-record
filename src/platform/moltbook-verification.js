@@ -1114,8 +1114,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const rawSourceUnits = unitSignature(challengeText);
   const groundedSpeedUnit = singleGroundedSpeedUnitSignature(challengeText);
   const sourceUnits = rawSourceUnits || groundedSpeedUnit;
-  const unitsA = unitSignature(rawEvidence.operandA) || unitSignatureAfterEvidence(challengeText, rawEvidence.operandA);
-  const unitsB = unitSignature(rawEvidence.operandB) || unitSignatureAfterEvidence(challengeText, rawEvidence.operandB);
+  const unitsA = unitSignature(rawEvidence.operandA) || (speedMagnitudeChange ? '' : unitSignatureAfterEvidence(challengeText, rawEvidence.operandA));
+  const unitsB = unitSignature(rawEvidence.operandB) || (speedMagnitudeChange ? '' : unitSignatureAfterEvidence(challengeText, rawEvidence.operandB));
   const speedCueText = normalizeCueTokens(challengeText).join('');
   const inheritedSpeedUnit = Boolean(groundedSpeedUnit) &&
     (!unitsA || unitsA === groundedSpeedUnit) &&
