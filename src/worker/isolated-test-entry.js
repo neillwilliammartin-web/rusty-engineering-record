@@ -566,7 +566,8 @@ export default {
           })),
           publicWritesEnabled: runtime.publicWritesEnabled,
           externalFetchAttempts: blockedFetchCalls - blockedBefore,
-          reason: result.reason ?? null
+          reason: result.reason ?? null,
+          solverErrors: (result.verificationAttempts ?? []).map(item => item.solverError).filter(Boolean)
         });
       } catch (error) {
         return Response.json({

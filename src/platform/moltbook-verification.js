@@ -1068,6 +1068,7 @@ function summarizeSolverOutput(value, pass, challengeText) {
   const localCheck = checkedSolution(value, challengeText, localCheckFailures);
   return {
     pass,
+    solverError: item?._error === 'solver-call-failed' ? safeText(item?._rawResponse, 160) : null,
     operandA: item ? finiteOperand(item.operandA) : null,
     operandB: item ? finiteOperand(item.operandB) : null,
     operator: item && ['+', '-', '*', '/'].includes(item.operator) ? item.operator : null,
