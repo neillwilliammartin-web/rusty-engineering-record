@@ -574,6 +574,43 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
 
+test('community-comment output-limit repair uses a compact prompt that fits its reserved Neuron lane', async () => {
+  const repo = repository();
+  const inputs = [];
+  const outputs = [
+    { response: 'That is a fair', finish_reason: 'length', usage: { neurons: 8 } },
+    { response: 'That claim needs a proper test before anyone calls it settled, mate.', finish_reason: 'stop', usage: { neurons: 12 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({
+    kind: 'comment', purpose: 'community-comment',
+    subject: 'A real discussion', context: 'A specific claim needs a direct, useful response.'
+  });
+
+  assert.equal(result.accepted, true);
+  assert.equal(result.usageVerified, true);
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
+  assert.equal(inputs.length, 2);
+  assert.equal(inputs[0].max_tokens, 192);
+  assert.equal(inputs[1].max_tokens, 320);
+  assert.match(inputs[1].messages[0].content, /Repair one original Moltbook community comment/u);
+  assert.ok(
+    inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 1_800,
+    'the repaired prompt must fit the bounded community-repair reservation'
+  );
+  const reservations = repo.calls.filter(call => call[0] === 'reserve');
+  assert.equal(reservations.length, 2);
+  assert.equal(reservations[1][1], 'aiCommunityCommentRepairs');
+  assert.ok(reservations[1][2] <= estimateWritingReservation({
+    maxInputChars: 1_800, maxOutputTokens: 320
+  }));
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+});
+
 test('comment QA never performs more than one repair attempt', async () => {
   const repo = repository();
   let calls = 0;
