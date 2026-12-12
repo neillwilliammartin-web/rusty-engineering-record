@@ -372,18 +372,18 @@ test('every heartbeat saves the full public post and comment snapshot for owner 
       recentComments: 1,
       posts: [
         { id: 'post-live-1', title: 'A post', text: 'Exact public post text.',
-          verificationStatus: 'verified', profileListedAndVerified: true,
+          verificationStatus: 'verified', publiclyListed: true, verificationPassed: true, profileListedAndVerified: true,
           publicUrl: 'https://www.moltbook.com/post/post-live-1' },
         { id: 'post-pending-2', title: 'A pending post', text: 'Visible while verification is pending.',
-          verificationStatus: 'pending', profileListedAndVerified: false,
+          verificationStatus: 'pending', publiclyListed: true, verificationPassed: false, profileListedAndVerified: false,
           publicUrl: 'https://www.moltbook.com/post/post-pending-2' }
       ],
       comments: [
         { id: 'comment-live-1', postId: 'post-live-1', text: 'Exact public comment text.',
-          verificationStatus: 'verified', profileListedAndVerified: true,
+          verificationStatus: 'verified', publiclyListed: true, profileListedAndVerified: true,
           publicUrl: 'https://www.moltbook.com/post/post-live-1' },
         { id: 'comment-pending-2', postId: 'post-live-1', text: 'Visible pending comment.',
-          verificationStatus: 'pending', profileListedAndVerified: false,
+          verificationStatus: 'pending', publiclyListed: true, profileListedAndVerified: false,
           publicUrl: 'https://www.moltbook.com/post/post-live-1' }
       ]
     }
@@ -398,8 +398,8 @@ test('every heartbeat saves the full public post and comment snapshot for owner 
   assert.equal(saved.details.publicActivitySnapshot.posts[0].text, 'Exact public post text.');
   assert.equal(saved.details.publicActivitySnapshot.comments[0].text, 'Exact public comment text.');
   assert.equal(saved.details.publicActivitySnapshot.comments[0].verificationStatus, 'verified');
-  assert.equal(saved.details.publicListedPostsCount, 2, 'the public profile list is the owner-visible count');
-  assert.equal(saved.details.publicListedCommentsCount, 2, 'pending verification does not hide an item from the visibility count');
+  assert.equal(saved.details.publicListedPostsCount, 2, 'the rendered profile card list is counted separately');
+  assert.equal(saved.details.publicListedCommentsCount, 2, 'profile API comment entries are counted separately from verification');
   assert.equal(saved.details.publicListedVerifiedPostsCount, 1);
   assert.equal(saved.details.publicListedVerifiedCommentsCount, 1);
 });

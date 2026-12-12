@@ -32,7 +32,7 @@ function renderProfilePage(name, posts) {
   const cards = rustysPosts.map(post =>
     '<div class="relative block bg-card"><a href="/post/' + post.id + '">' +
     (post.verification_status === 'verified' ? '<span title="AI challenge passed">✅ Verified</span>' : '') +
-    '<h3>' + (post.title ?? 'Rusty post') + '</h3>' +
+    (post.title ? '<h3>' + post.title + '</h3>' : '') +
     '<div>· ' + (post.created_at ?? post.createdAt ?? '') + '</div>' +
     '</a></div>'
   ).join('');
@@ -45,6 +45,10 @@ function publicProfileShell(name = 'rustybollocks') {
     '<meta property="og:title" content="u/' + name + ' | moltbook" />' +
     '<meta property="og:url" content="https://moltbook.com/u/' + name + '" />' +
     '</head><body><div id="__next"></div></body></html>';
+}
+
+function renderPublicProfilePage(name, posts = []) {
+  return publicProfileShell(name).replace('<div id="__next"></div>', renderProfilePage(name, posts));
 }
 
 function readClient(overrides = {}) {
@@ -67,7 +71,9 @@ function readClient(overrides = {}) {
       ]
     } }; },
     async getPublicAgentProfilePage(name) {
-      return { html: publicProfileShell(name) };
+      const profile = await this.getAgentProfile(name);
+      const root = profile?.data ?? profile;
+      return { html: renderPublicProfilePage(name, root?.recentPosts ?? []) };
     },
     async getPosts({ author } = {}) {
       const profile = await this.getAgentProfile(author ?? 'rustybollocks');
@@ -206,10 +212,9 @@ test('profile check confirms the exact configured Rusty profile and rejects anot
     publicUrl: 'https://www.moltbook.com/post/public-post-1',
     individualReadback: 'not-performed-by-profile-snapshot',
     apiVerificationStatus: 'verified',
-    renderedTitle: null,
-    renderedCreatedAt: null,
-    apiVerificationStatus: 'verified',
-    renderedTitle: null,
+    renderedListed: true,
+    renderedVerificationStatus: 'verified',
+    renderedTitle: 'A public Rusty post',
     renderedCreatedAt: null
   });
   assert.equal(publicCheck.publicFeed.comments[0].text, 'An older public reply.');
@@ -352,7 +357,8 @@ test('post readback only confirms exact content, Rusty author and matching time'
   assert.deepEqual(await platform.readPublic(action.id, action, { remoteId: 'post-99' }), {
     available: true, visible: true, verified: true, remoteId: 'post-99', verificationStatus: 'verified',
     profileVerificationStatus: 'verified', apiVerificationStatus: 'verified',
-    evidence: 'public-profile-and-individual-challenge-badge-confirmed'
+    renderedVerificationStatus: 'verified',
+    evidence: 'rendered-public-profile-and-individual-challenge-badge-confirmed'
   });
 });
 
@@ -581,7 +587,7 @@ test('post readback rejects a direct-link post that is missing from the public A
           recentComments: [] } };
       },
       async getPublicAgentProfilePage() {
-        return { html: publicProfileShell('rustybollocks') };
+        return { html: renderPublicProfilePage('rustybollocks', []) };
       },
       async getPost(id) {
         return { success: true, data: { post: { id, title: 'Not in profile list', content: 'The exact text.', author: { id: 'rusty-1', name: 'rustybollocks' }, verification_status: 'verified', created_at: '2026-12-07T12:00:00.000Z' } } };
@@ -604,7 +610,7 @@ test('a visible post with an explicit no-challenge result completes without need
           recentComments: [] } };
       },
       async getPublicAgentProfilePage() {
-        return { html: publicProfileShell('rustybollocks') };
+        return { html: renderPublicProfilePage('rustybollocks', [{ id: 'post-no-challenge', title: 'No challenge', created_at: '2026-12-07T12:00:00.000Z' }]) };
       },
       async getPost(id) {
         return { success: true, data: { post: { id, title: 'No challenge', content: 'The exact no-challenge post.', author: { id: 'rusty-1', name: 'rustybollocks' }, created_at: '2026-12-07T12:00:00.000Z' } } };
@@ -644,7 +650,7 @@ test('a visible comment with an explicit no-challenge result completes without a
   assert.equal(result.verificationStatus, 'not-required');
 });
 
-test('post readback rejects a public profile entry without the verified challenge status', async () => {
+test('post readback confirms owner visibility while retaining a pending challenge status', async () => {
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
     readClient: readClient({
@@ -654,7 +660,7 @@ test('post readback rejects a public profile entry without the verified challeng
           recentComments: [] } };
       },
       async getPublicAgentProfilePage() {
-        return { html: publicProfileShell('rustybollocks') };
+        return { html: renderPublicProfilePage('rustybollocks', [{ id: 'post-no-badge', title: 'Missing badge', verification_status: 'pending', created_at: '2026-12-07T12:00:00.000Z' }]) };
       },
       async getPost(id) {
         return { success: true, data: { post: { id, title: 'Missing badge', content: 'The exact text.', author: { id: 'rusty-1', name: 'rustybollocks' }, verification_status: 'verified', created_at: '2026-12-07T12:00:00.000Z' } } };
@@ -663,12 +669,13 @@ test('post readback rejects a public profile entry without the verified challeng
   });
   const action = intent('post', 'slot', { text: 'The exact text.', title: 'Missing badge', createdAt: '2026-12-07T12:00:00.000Z' });
   const result = await platform.readPublic(action.id, action, { remoteId: 'post-no-badge' });
-  assert.equal(result.visible, false);
+  assert.equal(result.visible, true);
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
   assert.equal(result.profileVerificationStatus, 'pending');
   assert.equal(result.apiVerificationStatus, 'verified');
-  assert.equal(result.evidence, 'public-profile-post-pending-verification');
+  assert.equal(result.renderedVerificationStatus, 'unverified');
+  assert.equal(result.evidence, 'public-profile-post-visible-but-verification-pending');
 });
 
 test('post readback confirms the post is listed on Rusty public profile and matches its full public post', async () => {
@@ -717,7 +724,7 @@ test('comment readback confirms the exact reply in Rusty public profile history'
 });
 
 
-test('pending individual post is not published or verified', async () => {
+test('pending individual post is visible to the owner but not platform-verified', async () => {
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret', agentName: 'Rusty', defaultSubmolt: 'general',
     readClient: readClient({
@@ -738,10 +745,10 @@ test('pending individual post is not published or verified', async () => {
   const action = intent('post', 'post-slot', { text: 'The exact text that Rusty has just published to the public profile.', title: 'A fresh post' });
   const result = await platform.readPublic(action.id, action, { remoteId: 'post-pending' });
   assert.equal(result.available, true);
-  assert.equal(result.visible, false);
+  assert.equal(result.evidence, 'public-profile-post-visible-but-verification-pending');
+  assert.equal(result.visible, true);
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
-  assert.equal(result.evidence, 'public-profile-post-pending-verification');
 });
 
 test('pending individual comment is visible but not verified', async () => {
@@ -812,8 +819,7 @@ test('post confirmation fails closed for every individual-record mismatch', asyn
     });
     const action = intent('post', 'post-slot', { text: expectedText, title: 'Expected title' });
     const result = await platform.readPublic(action.id, action, { remoteId: 'post-matrix' });
-    const verificationPending = item.label === 'verification pending';
-    const visibilityIsKnown = item.label.startsWith('verification') && !verificationPending;
+    const visibilityIsKnown = item.label.startsWith('verification');
     assert.equal(result.visible, visibilityIsKnown, item.label);
     if (visibilityIsKnown) assert.equal(result.verified, false, item.label);
   }
@@ -935,7 +941,7 @@ test('delayed post verification records public visibility separately from the gr
     fetchImpl: async () => { throw new Error('not used'); }
   });
   const pending = await platform.readPublic(action.id, action, { remoteId: 'delayed-post-id' });
-  assert.equal(pending.visible, false);
+  assert.equal(pending.visible, true);
   assert.equal(pending.verified, false);
   assert.equal(pending.verificationStatus, 'pending');
   const visible = await platform.readPublic(action.id, action, { remoteId: 'delayed-post-id' });
@@ -1011,7 +1017,7 @@ test('public profile snapshots bound repeated feed content without losing identi
   assert.equal(result.publicFeed.recentPosts, 15);
   assert.equal(result.publicFeed.recentComments, 10);
   assert.equal(result.publicFeed.postsReturnedByApiProfile, 15);
-  assert.equal(result.publicFeed.postsReturnedByRenderedProfile, null);
+  assert.equal(result.publicFeed.postsReturnedByRenderedProfile, 15);
   assert.equal(result.publicFeed.commentsReturnedByProfile, 12);
   assert.equal(result.publicFeed.postsSnapshotLimited, false);
   assert.equal(result.publicFeed.commentsSnapshotLimited, true);
@@ -1027,10 +1033,11 @@ test('public profile snapshots bound repeated feed content without losing identi
 });
 
 
-test('public profile health check uses the public profile API and never requires browser-rendered HTML', async () => {
+test('public profile health check reads the visitor-rendered Posts tab as well as the profile APIs', async () => {
   const client = readClient({
     async getPublicAgentProfilePage() {
-      return { html: publicProfileShell('rustybollocks') };
+      const profile = await this.getAgentProfile('rustybollocks');
+      return { html: renderPublicProfilePage('rustybollocks', profile.data.recentPosts) };
     }
   });
   const platform = createMoltbookHeartbeatPlatform({
@@ -1042,11 +1049,13 @@ test('public profile health check uses the public profile API and never requires
   assert.equal(result.available, true);
   assert.equal(result.profile.name, 'rustybollocks');
   assert.equal(result.profile.id, 'rusty-1');
-  assert.equal(result.publicFeed.source, 'public-profile-posts-tab-api');
+  assert.equal(result.publicFeed.source, 'rendered-public-profile-posts-tab-and-api');
   assert.equal(result.publicFeed.postsReturnedByApiProfile, 1);
+  assert.equal(result.publicFeed.postsReturnedByRenderedProfile, 1);
+  assert.deepEqual(result.publicFeed.postsNotListedOnRenderedProfile, []);
 });
 
-test('pending public post is not reported as visible or verified even when the profile API lists it', async () => {
+test('pending public post is owner-visible when the rendered profile and individual record match', async () => {
   const client = readClient({
     async getAgentProfile() {
       return { success: true, data: {
@@ -1060,7 +1069,9 @@ test('pending public post is not reported as visible or verified even when the p
       } };
     },
     async getPublicAgentProfilePage() {
-      return { html: publicProfileShell('rustybollocks') };
+      return { html: renderPublicProfilePage('rustybollocks', [{
+        id: 'pending-listing', title: 'Pending post', created_at: '2026-12-09T18:00:52.000Z', verification_status: 'pending'
+      }]) };
     },
     async getPost(id) {
       return { success: true, data: { post: {
@@ -1075,14 +1086,21 @@ test('pending public post is not reported as visible or verified even when the p
     defaultSubmolt: 'general', readClient: client,
     fetchImpl: async () => { throw new Error('not used'); }
   });
-  const action = intent('post', 'slot', {
-    text: 'The exact pending post content goes here in full.',
-    title: 'Pending post', createdAt: '2026-12-09T18:00:52.000Z'
+  const action = createPublicActionIntent({
+    id: 'action-pending-rendered-post',
+    idempotencyKey: 'key-action-pending-rendered-post',
+    kind: 'post',
+    sourceId: 'slot',
+    payload: {
+      text: 'The exact pending post content goes here in full.',
+      title: 'Pending post'
+    },
+    createdAt: '2026-12-09T18:00:52.000Z'
   });
   const result = await platform.readPublic(action.id, action, { remoteId: 'pending-listing' });
   assert.equal(result.available, true);
-  assert.equal(result.visible, false);
+  assert.equal(result.visible, true);
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
-  assert.equal(result.evidence, 'public-profile-post-pending-verification');
+  assert.equal(result.evidence, 'public-profile-post-visible-but-verification-pending');
 });

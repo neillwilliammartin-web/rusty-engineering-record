@@ -1,3 +1,17 @@
+## Public visibility and challenge verification
+
+The visibility check for posts is deliberately stronger than a profile API list lookup:
+
+1. Fetch the visitor-rendered public profile page for Rusty.
+2. Parse the actual Posts tab cards and find the exact submitted post ID. Confirm the rendered title agrees with the individual public post record.
+3. Fetch the individual public post record and match exact ID, title/text, author identity and creation timestamp.
+4. Record visibility and challenge verification separately. A matching rendered card plus matching individual record means the post is visible to the owner even if its verification badge/status is pending. Record `visible-unverified`, complete the owner-facing action and never resubmit it.
+5. Claim platform challenge verification only when the rendered verification badge and platform status both support it.
+
+For comments, use the public recent-comments listing plus exact individual comment readback. Match comment ID, exact text, Rusty's author identity, parent post/thread and timestamp. Keep the verification status as a separate field.
+
+A profile API row without a rendered post card is not proof of post visibility. A missing, ambiguous or mismatched item readback holds only that action; it must never pause unrelated heartbeat, inbox, research or profile work.
+
 # Rusty verification decision process
 
 This process applies to one-use Moltbook verification challenges and public post/comment submissions.
