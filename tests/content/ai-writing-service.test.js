@@ -171,6 +171,26 @@ test('daily Workers AI free-quota exhaustion is diagnosed without retaining prov
   assert.equal(repo.calls[1][2], repo.calls[0][2]);
 });
 
+test('provider failures retain only a safe status category for isolated diagnosis', async () => {
+  const cases = [
+    { status: 400, message: 'Unexpected parameter chat_template_kwargs', code: 'invalid-request' },
+    { status: 403, message: 'This account is not allowed to access this model', code: 'access-denied' },
+    { status: 404, message: 'Model not found', code: 'model-not-found' },
+    { status: 429, message: 'Rate limit exceeded', code: 'rate-limit-exceeded' }
+  ];
+  for (const item of cases) {
+    const repo = repository();
+    const writer = createAccountedAiWritingService({
+      ai: { async run() { throw Object.assign(new Error(item.message), { status: item.status }); } },
+      repository: repo, clock
+    });
+    const result = await writer.draft({ kind: 'comment', subject: 'A thread' });
+    assert.equal(result.reason, 'ai-provider-error', item.code);
+    assert.equal(result.responseDiagnostics.providerCode, item.code);
+    assert.equal(JSON.stringify(result.responseDiagnostics).includes(item.message), false);
+  }
+});
+
 test('writer refuses to call AI when durable reservation is denied', async () => {
   const repo = repository({ reservation: { ok: false, reason: 'daily-limit' } });
   let calls = 0;
