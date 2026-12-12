@@ -318,3 +318,40 @@ test('unknown nested solver wrappers remain quarantined while sanitized field-sh
   assert.equal(JSON.stringify(diagnostics).includes('23'), false);
   assert.equal(JSON.stringify(diagnostics).includes('0.99'), false);
 });
+
+test('the second captured live centimetres-per-second challenge verifies only with matching unit signatures', async () => {
+  const challengeText = 'A] lO bS tEr S^wImS[ aT tW/eN tY tHrEe Ce^nTiMeTeRs\\ PeR sE cOnD ~aNd{ gAaIiInNnSs} fI vE Ce^nTiMeTeRs| PeR sE cOnD, wHaT< iS> tHe N eW- vElOoCiTy?';
+  const parse = {
+    operandA: 23,
+    operandB: 5,
+    operator: '+',
+    confidence: 0.98,
+    aE: 'tW/eN tY tHrEe Ce^nTiMeTeRs\\ PeR sE cOnD',
+    bE: 'fI vE Ce^nTiMeTeRs| PeR sE cOnD',
+    opE: 'gAaIiInNnSs',
+    qE: 'tHe N eW- vElOoCiTy?'
+  };
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-captured-live-unit-regression-2',
+    clock: () => Date.parse('2026-12-12T15:17:00.000Z'),
+    solveChallenge: async () => ({ ...parse }),
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true, content_type: 'comment', content_id: 'offline-captured-challenge-2' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_offline_captured_unit_case_2',
+    challenge_text: challengeText,
+    expires_at: '2026-12-12T16:30:00.000Z'
+  } } });
+
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(result.verificationAttempts[0].unitDiagnostics.operandA, '*centimetre|/second');
+  assert.equal(result.verificationAttempts[0].unitDiagnostics.operandB, '*centimetre|/second');
+  assert.equal(result.verificationAttempts[1].unitDiagnostics.operandA, '*centimetre|/second');
+  assert.equal(result.verificationAttempts[1].unitDiagnostics.operandB, '*centimetre|/second');
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '28.00');
+});
