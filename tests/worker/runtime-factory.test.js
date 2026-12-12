@@ -344,7 +344,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.deepEqual(creativeUse[0].vocabularyTags, result.job.payload.creativeVocabularyTags);
 });
 
-test('a deferred scheduled post retries after the UTC reset with the same identity and cannot publish twice after restart', async () => {
+test('a deferred scheduled post expires after its London slot day and cannot publish after restart', async () => {
   const db = createD1();
   const start = '2026-12-08T23:50:00.000Z';
   const h = createHarness({ now: start, visibleIds: ['post-retry-after-reset'] });
@@ -428,15 +428,20 @@ test('a deferred scheduled post retries after the UTC reset with the same identi
     utcDateCount: 0
   }, afterResetPorts);
 
-  assert.equal(retried.status, 'processed');
-  assert.equal(retried.job.state, 'completed');
-  assert.equal(retried.job.idempotencyKey, job.idempotencyKey);
-  assert.equal(aiCalls.length, 1);
-  assert.equal(h.platform.writes.length, 1);
+  assert.equal(retried.status, 'idle');
+  const expiredJob = await runtimeAfterReset.repository.getJob(job.id);
+  assert.equal(expiredJob.state, 'held');
+  assert.equal(expiredJob.reason, 'scheduled-post-slot-expired');
+  assert.equal(expiredJob.nextAttemptAt, null);
+  assert.equal(expiredJob.idempotencyKey, job.idempotencyKey);
+  assert.equal(aiCalls.length, 0);
+  assert.equal(h.platform.writes.length, 0);
 
   const runtimeAfterRestart = createRustyWorkerRuntime(env({ DB: db, AI }), options);
-  const completedJob = await runtimeAfterRestart.repository.getJob(job.id);
-  assert.equal(completedJob.state, 'completed');
+  const recoveredAfterRestart = await runtimeAfterRestart.repository.getJob(job.id);
+  assert.equal(recoveredAfterRestart.state, 'held');
+  assert.equal(recoveredAfterRestart.reason, 'scheduled-post-slot-expired');
+  assert.equal(recoveredAfterRestart.idempotencyKey, job.idempotencyKey);
   const afterRestartPorts = {
     ...runtimeAfterRestart.ports,
     platform: h.platform,
@@ -447,15 +452,16 @@ test('a deferred scheduled post retries after the UTC reset with the same identi
     notifications: null,
     research: null
   };
-  await runHeartbeat({
+  const afterRestart = await runHeartbeat({
     runId: 'post-retry-after-second-restart',
     leaseMs: 60_000,
-    jobs: [completedJob],
+    jobs: [recoveredAfterRestart],
     heartbeatState: await runtimeAfterRestart.repository.getHeartbeatState(),
     utcDateCount: 1
   }, afterRestartPorts);
-  assert.equal(h.platform.writes.length, 1);
-  assert.equal(aiCalls.length, 1);
+  assert.equal(afterRestart.status, 'idle');
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(aiCalls.length, 0);
 });
 
 test('new discussion drafts reserve and measure AI Neurons before a first-comment job is queued', async () => {
