@@ -659,3 +659,44 @@ test('held notification completion preserves the profile outcome and emits a pro
   assert.equal(store.state.activeLogicalHeartbeat.researchProfileRuns[0].summary.feedItemsFound, 12);
   assert.equal(store.events.some(event => event.type === 'research-profile-completed' && event.details.profile === 'a'), true);
 });
+
+test('persists unfinished inbox pagination flags for the next bounded worker step', async () => {
+  const store = repository();
+  const firstSlot = '2026-12-12T09:15:00.000Z';
+  await runScheduledHeartbeatStep({
+    repository: store,
+    at: firstSlot,
+    runId: 'inbox-page-first-step',
+    runStep: async input => ({
+      notificationSync: {
+        available: true,
+        wakeSlot: input.wakeSlot,
+        postsRemainingInPage: true,
+        commentPagesRemaining: true,
+        notificationPagesRemaining: true,
+        paginationCursorUnavailable: false
+      },
+      heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-12T09:15:05.000Z' }
+    })
+  });
+
+  const saved = store.state.activeLogicalHeartbeat.notificationSyncSummary;
+  assert.equal(saved.postsRemainingInPage, true);
+  assert.equal(saved.commentPagesRemaining, true);
+  assert.equal(saved.notificationPagesRemaining, true);
+  assert.equal(saved.paginationCursorUnavailable, false);
+
+  let continuation = null;
+  await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-12T09:15:10.000Z',
+    runId: 'inbox-page-second-step',
+    runStep: async input => {
+      continuation = input.notificationSyncSummary;
+      return { heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-12T09:15:15.000Z' } };
+    }
+  });
+  assert.equal(continuation.postsRemainingInPage, true);
+  assert.equal(continuation.commentPagesRemaining, true);
+  assert.equal(continuation.notificationPagesRemaining, true);
+});
