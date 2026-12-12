@@ -215,11 +215,6 @@ test('profile check confirms the exact configured Rusty profile and rejects anot
     renderedListed: true,
     renderedVerificationStatus: 'verified',
     renderedTitle: 'A public Rusty post',
-    renderedCreatedAt: null,
-    apiVerificationStatus: 'verified',
-    renderedListed: true,
-    renderedVerificationStatus: 'verified',
-    renderedTitle: 'A public Rusty post',
     renderedCreatedAt: null
   });
   assert.equal(publicCheck.publicFeed.comments[0].text, 'An older public reply.');
