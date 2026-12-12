@@ -1391,11 +1391,7 @@ export function buildVerificationLearningGuidance(records = []) {
       for (const check of checks) {
         if (seenChecks.has(check)) continue;
         seenChecks.add(check);
-        failed.push([
-          !seenReasons.has(reason) ? reasonAlias : null,
-          'Previous evidence check failed:',
-          VERIFICATION_LESSON_GUIDANCE[check]
-        ].filter(Boolean).join(' '));
+        failed.push('Previous evidence check failed: ' + VERIFICATION_LESSON_GUIDANCE[check]);
         seenReasons.add(reason);
       }
     }
