@@ -804,6 +804,13 @@ function deriveGroundedEvidence(value, challengeText) {
   const detectedOperations = Object.entries(OPERATOR_INFERENCE_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText))
     .map(([operator]) => operator);
+  // Recover an omitted or contradictory operator only from an actual
+  // arithmetic symbol placed between the two separately quoted operands.
+  // A symbol elsewhere in the puzzle is not sufficient evidence.
+  const detectedSymbolOperators = existing.aE && existing.bE
+    ? ['+', '-', '*', '/'].filter(symbol =>
+        operatorSymbolBetweenEvidence(challengeText, existing.aE, existing.bE, symbol))
+    : [];
   if (detectedOperations.length === 1 && detectedOperations[0] === '*') {
     const scalar = deriveExplicitScalarMultiplier(challengeText);
     const duplicateOperandEvidence = existing.aE && existing.bE &&
@@ -826,7 +833,8 @@ function deriveGroundedEvidence(value, challengeText) {
     groundedOperator && existing.opE &&
     OPERATOR_EVIDENCE_ALIASES[groundedOperator].includes(normalizeEvidence(existing.opE)));
   const existingOperationSupportsModelOperator = Boolean(groundedOperator && existing.opE &&
-    operationCueMatches(OPERATION_CUES[groundedOperator], existing.opE));
+    (existing.opE === groundedOperator ||
+      operationCueMatches(OPERATION_CUES[groundedOperator], existing.opE)));
   if (existing.aE && existing.bE && existing.opE && questionEvidence &&
       existingOperationGrounded && existingOperationSupportsModelOperator &&
       groundedOperator === item.operator) {
@@ -848,19 +856,24 @@ function deriveGroundedEvidence(value, challengeText) {
     : [];
   const sourceOperator = detectedOperations.length === 1 ? detectedOperations[0]
     : detectedOperations.length === 0 && groundedEvidenceOperators.length === 1
-      ? groundedEvidenceOperators[0] : null;
+      ? groundedEvidenceOperators[0]
+      : detectedOperations.length === 0 && groundedEvidenceOperators.length === 0 &&
+          detectedSymbolOperators.length === 1
+        ? detectedSymbolOperators[0] : null;
   // Recover a missing operation cue, or correct a wrong model operator only
   // when its quoted operation evidence is itself grounded and supports the
   // source's unique cue. Never replace an explicit, ungrounded model quote:
   // that must fail local checks and trigger the bounded correction pass.
   const existingOperationEvidenceSupportsSourceCue = Boolean(sourceOperator &&
     existingOperationGrounded && existing.opE &&
-    operationCueMatches(OPERATION_CUES[sourceOperator], existing.opE));
+    (existing.opE === sourceOperator ||
+      operationCueMatches(OPERATION_CUES[sourceOperator], existing.opE)));
   if (existing.aE && existing.bE && questionEvidence && sourceOperator &&
       !existingOperationSupportsModelOperator &&
       (!existing.opE || existingOperationEvidenceSupportsSourceCue)) {
     const operation = existingOperationGrounded ? existing.opE :
-      findOperationCue(OPERATOR_INFERENCE_CUES[sourceOperator], challengeText);
+      detectedSymbolOperators.includes(sourceOperator) ? sourceOperator :
+        findOperationCue(OPERATOR_INFERENCE_CUES[sourceOperator], challengeText);
     if (operation) return { ...item, operator: sourceOperator, opE: operation, qE: questionEvidence, _evidenceDerivedFromSource: true };
   }
   if (existing.aE && existing.bE && questionEvidence && groundedOperator && operationAlias) {
