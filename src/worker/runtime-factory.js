@@ -368,7 +368,7 @@ export function createRustyWorkerRuntime(env, {
       },
       maxInputChars: input.maxInputChars ?? laneInputLimits[lane] ?? 4_299,
       maxOutputTokens: input.maxOutputTokens ?? laneOutputLimits[lane] ?? (kind === 'post' ? 320 : 192),
-      compactPrompt: input.compactPrompt ?? (kind === 'post' ? 'scheduled-post' : ['initial-discussion-comment', 'conversation-follow-up'].includes(lane) ? 'initial-discussion' : undefined)
+      compactPrompt: input.compactPrompt ?? (kind === 'post' ? 'scheduled-post' : ['community-comment', 'research-cycle-comment', 'initial-discussion-comment', 'conversation-follow-up'].includes(lane) ? 'initial-discussion' : undefined)
     });
     if (drafted?.accepted !== true) await recordWritingDraftFeedback(input, drafted, kind, lane);
     await recordWritingDraftOutcome(input, drafted, kind, lane);
