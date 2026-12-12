@@ -39,6 +39,7 @@ on:
       - ".github/workflows/deploy-live-release.yml"
       - ".github/workflows/deploy-isolated.yml"
       - ".github/workflows/deploy-isolated-runtime.yml"
+      - ".github/workflows/rusty-source-ci.yml"
       - "RELEASE-MARKER.txt"
       - "recovery-artifacts/v98/**"
 
@@ -114,7 +115,7 @@ jobs:
           if "event_name == 'push'" not in runtime_condition or "refs/heads/rusty-production-release-20261211" not in runtime_condition:
               raise SystemExit("Isolated runtime deployment must require successful push CI.")
           runtime_config_text = Path("wrangler.isolated-runtime.jsonc").read_text(encoding="utf-8")
-          runtime_config_text = "\\n".join(
+          runtime_config_text = "\n".join(
               line for line in runtime_config_text.splitlines()
               if not line.lstrip().startswith("//")
           )
