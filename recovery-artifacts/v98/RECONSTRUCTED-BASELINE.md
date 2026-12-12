@@ -28,6 +28,7 @@ The annotated commit `ee2262315d860d401932d92d9d2ab43258eaf85c` was not found as
 | Latest provider-diagnostic candidate | `16590239569` | `8e3c3e1d85e8afee50d6ed5da5ad423cfbee714a` | 55 | 866,518 bytes | `7cb1fa1c9289de60645e17d2e5873a867b5be384eb714aea2b07c4856a4ad996` |
 | Previous 4006-aware candidate | `16590937622` | `dc98e1dcdad4352215c88c7461538ab565048e09` | 55 | 866,805 bytes | `ec0a14e88a227f371ff6d1f43a3b2b463101e80c9896e4d15a30c0065715b5f0` |
 | Latest exact-commit release-gate candidate | `16591008911` | `4adb4fc27f7f24f2e846237616a7f308a80c4974` | 55 | 866,805 bytes | `ec0a14e88a227f371ff6d1f43a3b2b463101e80c9896e4d15a30c0065715b5f0` |
+| Latest YAML-validated exact-commit candidate | `16591328638` | `632fa3a49280c0e9033b0b283971ff3474df925a` | 55 | 866,805 bytes | `ec0a14e88a227f371ff6d1f43a3b2b463101e80c9896e4d15a30c0065715b5f0` |
 
 All three recovered candidate maps are version 3 and contain 55 `sources` entries with 55 `sourcesContent` entries. The first two snapshots use the same 55 module paths; 11 module contents differ between those two revisions. The current reliability candidate contains further changes and must not be treated as a v98 source reconstruction.
 
@@ -103,13 +104,13 @@ The current candidate is a reliability release candidate, not a reproduction of 
 
 ## Latest candidate build and quota-aware isolation
 
-The latest exact-commit candidate was built from source commit `4adb4fc27f7f24f2e846237616a7f308a80c4974` in source CI run `48917035098`.
+The latest YAML-validated exact-commit candidate was built from source commit `632fa3a49280c0e9033b0b283971ff3474df925a` in source CI run `48917684859`.
 
-- Candidate artifact ID: `16591008911`
+- Candidate artifact ID: `16591328638`
 - Production-config `index.js`: 866,805 bytes; SHA-256 `ec0a14e88a227f371ff6d1f43a3b2b463101e80c9896e4d15a30c0065715b5f0`
 - Candidate `index.js.map`: SHA-256 `040ca844db74394ac01e37ac1f2fbbedc1e609250240f741376f10da282622de`
-- Deterministic candidate archive: SHA-256 `8c5ff0571afacae1e5bcd07b11f982d3ed39aa2af86f7c3413fdaacf6f329a0f`
-- Source CI: 864 passed, 0 failed; production-config dry-run, prebuilt-artifact dry-run, live-v98 hash check and isolated-config dry-run all passed.
+- Deterministic candidate archive: SHA-256 `39aa5db42b61b7b5811ca96aed296e14f366caaa23f6fbbccda45248aedc7c8f`
+- Source CI: 864 passed, 0 failed; both release workflow YAML files parsed, production-config dry-run, prebuilt-artifact dry-run, live-v98 hash check and isolated-config dry-run all passed.
 - The executable `index.js` and source-map hashes match the preceding `dc98e1d` candidate; this artifact is pinned to the exact current release-gate commit.
 - The candidate recognises Cloudflare Workers AI error 4006 as daily free-quota exhaustion for both thrown errors and structured error responses, without retaining provider messages.
 - The live production bundle still matches SHA-256 `3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1`.
@@ -122,7 +123,7 @@ The permanent safeguards are now in source:
 - `wrangler.isolated-test.jsonc` contains no Cron trigger.
 - The isolated deployment workflow rejects any recurring Cron configuration, clears schedules after deployment, and verifies that the schedule list is empty.
 - Real-AI isolated validation is manual-only rather than running on every candidate push; it pins the checked-out commit and uploads a proof artifact only after the full live-AI solver, network-block, zero-public-write, and D1 replay checks pass.
-- The production release workflow requires that successful isolated proof artifact for the exact release commit before it can deploy the already-hashed candidate bundle.
+- The production release workflow is manual-only, protected by the production environment, and requires both the source-CI artifact and a successful isolated proof artifact for the exact release commit before it can deploy the already-hashed candidate bundle.
 - If the first AI smoke test returns a provider/quota failure, the remaining smoke tests are skipped rather than repeatedly calling an unavailable provider.
 - Provider diagnostics classify Cloudflare error 4006 as `ai-daily-neuron-quota-exhausted` without retaining the provider's raw message.
 
