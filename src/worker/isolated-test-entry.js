@@ -555,10 +555,7 @@ export default {
           attemptCount: result.verificationAttemptCount ?? 0,
           learningRecordSaved: result.learningRecordSaved === true,
           attempts: (result.verificationAttempts ?? []).map(item => ({
-            pass: item.pass,
-            acceptedByLocalChecks: item.acceptedByLocalChecks,
-            localCheckFailures: item.localCheckFailures,
-            evidenceDerivedFromSource: item.evidenceDerivedFromSource === true
+            acceptedByLocalChecks: item.acceptedByLocalChecks === true
           })),
           publicWritesEnabled: runtime.publicWritesEnabled,
           externalFetchAttempts: blockedFetchCalls - blockedBefore,
