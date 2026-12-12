@@ -14,7 +14,7 @@
 
 - Reconstructed the exact 29 actions that were uncertain at the original 23:02 UTC checkpoint. **26 of 29 now have exact individual public GET matches**: 12 notification replies, 5 thread comments and 9 scheduled posts. All 26 remain verification-pending (the 9 posts also await visitor profile-card confirmation), so they are visible-but-unverified, not verified. **3 remain uncertain and held**: one notification reply absent from its exact parent-thread comment tree, plus two scheduled posts with no remote IDs or exact public content matches. Do not retry.
 - Draft re-score: 7/18 original-post drafts pass; 11/18 fail. Saved notification reply texts: 1/20 pass; 19/20 fail. No drafts were changed or published.
-- Five 12 December London-time post slots (09:00, 12:00, 14:00, 18:00, 21:00) were inspected and remained queued/held; no publishing occurred.
+- All 25 post-slot records now show `skipped`: 20 stale queued slots dated 9–12 December were closed as skipped at 23:37 UTC, and five pre-launch slots were already skipped. Scheduled-post jobs remain held/completed as recorded; no publishing occurred. This state change is visible in D1 read-back; this audit did not write those rows.
 - Stored profile events show A/B alternating at successive research wakes, including both profiles in the latest full heartbeat. This does not prove the alternation pointer survives restart.
 - Isolated restart proof remains outstanding: the isolated Worker has no Cron/current public route; the existing on-demand scheduled endpoint resets isolated state before running; the current isolated D1 does not contain the full notification-cursor set. No restart was attempted.
 
