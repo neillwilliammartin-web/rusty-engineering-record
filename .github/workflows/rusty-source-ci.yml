@@ -113,8 +113,8 @@ jobs:
           if "event_name == 'push'" not in runtime_condition or "refs/heads/rusty-production-release-20261211" not in runtime_condition:
               raise SystemExit("Isolated runtime deployment must require successful push CI.")
           runtime_config = __import__("json").loads(Path("wrangler.isolated-runtime.jsonc").read_text(encoding="utf-8"))
-          if runtime_config.get("name") != "rusty-isolated-test-worker-20261209" or runtime_config.get("workers_dev") is not False or runtime_config.get("preview_urls") is not False:
-              raise SystemExit("Isolated runtime config must target the isolated Worker without public hostnames.")
+          if runtime_config.get("name") != "rusty-isolated-test-worker-20261209" or runtime_config.get("workers_dev") is not True or runtime_config.get("preview_urls") is not False:
+              raise SystemExit("Isolated runtime config must route the isolated diagnostic Worker while keeping preview URLs disabled.")
           if runtime_config.get("ai") or runtime_config.get("triggers", {}).get("crons"):
               raise SystemExit("Isolated runtime config must not bind AI or Cron.")
           if runtime_config.get("vars", {}).get("RUSTY_PUBLIC_ACTIONS_ENABLED") != "false" or runtime_config.get("vars", {}).get("RUSTY_ISOLATED_NO_NETWORK") != "true":
