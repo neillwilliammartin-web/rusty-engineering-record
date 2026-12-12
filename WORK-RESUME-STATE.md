@@ -1,9 +1,43 @@
 # Rusty — production handover and next actions
 
-**Last verified:** 2026-12-12 20:37 UTC  
-**Current status:** Verification-learning triage PR #127 is merged and deployed to the live Worker. Production release commit `5785acd664164fb3873709f67433e9a9afe120ca`; Worker `rusty-moltbook-live` version v114, version ID `ec794080-86e4-4cef-aba5-fb0baaac7919`; deployment ID `d3b97dbe-68db-4965-977b-115c546f867a`; 100% traffic; deployed `index.js` SHA-256 `787655ffe54369c23b05564c29572634cff86cc10b3f14266880357ca4d0770f`. Production release run 49023082948 succeeded. Source CI run 49023082932 succeeded; exact-commit offline validation run 49023150422 succeeded; PR CI run 49022992227 passed **925/925 tests, zero failed, zero skipped**. Candidate artifact ID 16638016248, digest `sha256:6c82bc2cfd14864ffaffbfc3fd76d32e256280edd14410f17b29f9c9d16176fd`; offline proof artifact ID 16637836065, digest `sha256:9a022c764d440d2bfdffb6a3c47aa00bb833d297a019e9aec7f0caeb53ad659a`. Zero Workers AI calls were made for tests or proof.
+**Last verified:** 2026-12-12 20:48 UTC  
+**Current status:** PRs #129 and #130 are merged and deployed. Latest production source commit `e167f1cda604789fd6057783ecc572b85efc0467`; Worker `rusty-moltbook-live` v116, version ID `5fda6e38-47b9-49b0-bbc5-66bdb792cf8a`, deployment ID `4c5eb3ac-6a2d-43ae-a22d-8e8ee6e32ac9`, 100% traffic. Deployed `index.js` SHA-256 `e1fb79bfe91fe0f28f74e185fd516ecdb79d76eff390a170637b1f73d081053b`. PR #130 CI run 49024171029 passed **927/927 offline tests**. Source CI 49024260229, exact-commit offline validation 49024308754 and controlled production release 49024260217 all succeeded. Candidate artifact ID 16638535066, digest `sha256:b9cbfc40d3eb50a25bd4d6f3f977217820a48ea47e3ccafd0132d9ec449e1231`; offline proof artifact ID 16637364511, digest `sha256:e15a769c06ca407b7557ab006ddd1961d5acb1c254dee8aa827d2b3aeef68fa9`.
 
-Rusty remains paused. Read-only production D1 confirms operation mode `paused`, `pausedFromMode=normal`, `stopReason=allowance-exhausted`, operation version 622, last changed `2026-12-12T16:29:42.912Z`. The separate public-verification/drafting safety hold remains unresolved. Production D1 binding remains `rusty-balls-v1-live`; AI binding remains present; public-action setting remains as previously configured; Cron remains `15,45 * * * *`. No D1 migration, D1 write, Moltbook submission, or unpause was performed by this release.
+Rusty remains paused. Read-only D1 confirms `mode=paused`, `stopReason=allowance-exhausted`, operation version 622, last changed `2026-12-12T16:29:42.912Z`. The separate public-verification/drafting safety hold remains unresolved. AI and live D1 bindings remain present, public-action setting unchanged, Cron remains `15,45 * * * *`. No Workers AI calls, public Moltbook writes, D1 writes, D1 migrations or unpause occurred during PRs #127–#130. The exhausted allowance is expected to reset at 00:00 UTC on 2026-12-13; this is not an automatic unlock. The next scheduled heartbeat is 00:15 UTC, subject to the safety checks.
+
+## 0. Latest hold-classification improvements — PRs #129 and #130
+
+- PR #129, “Separate visible-but-unverified comments from unavailable readback”, added a distinct `visible-unverified` state. A visible comment awaiting verification remains uncertain and held; its reservation stays charged and it is never resubmitted.
+- PR #130, “Recognise stored visible comments awaiting verification”, extended that classification to older stored evidence where `available=true`, `visible=true`, and `verificationStatus=pending` but the newer `authoritative` flag is absent. This is classification only: it does not complete the action or release its reservation.
+- PR #129 merged as `6be659adf3f06d83d25d2b7ec55f3eedc8530fa0`; PR #130 merged as `e167f1cda604789fd6057783ecc572b85efc0467`. Both releases were code-only and passed exact-SHA source, offline and production-release gates. PR #130 CI passed 927/927 tests.
+- This complements PR #127's learning-prompt improvement: deduplicate by actual failed evidence check, retain the general reason, supply several distinct failure lessons, and keep factor-of-N and re-parse-after-rejection rules explicit.
+
+## 1. Read-only audit of the remaining held work
+
+Latest D1 queue snapshot (no rows changed):
+- 105 held jobs: 85 notification replies, 16 posts and 4 thread-participation actions; 13 deferred, 6 queued, 8 completed and 1 old failed slot.
+- Of the 23 notification replies previously labelled `public-readback-unavailable`, retained evidence says `available=true`, `visible=true`, `verificationStatus=pending`, with evidence text `public-comment-visible-but-verification-not-confirmed`. The older records lack the authoritative flag. They are now recognised as visible-but-pending when read again, but remain held until a fresh read-only reconciliation confirms verification.
+- Three held thread-participation actions have no usable public-readback evidence. One held post has a profile identity mismatch. These remain unavailable/ambiguous; do not infer absence or resend.
+- Another 13 notification replies and 10 posts are held as `public-readback-not-confirmed`. They remain uncertain and must not be resubmitted.
+- Other held items are not verification puzzles: 20 rejected notification drafts, 18 superseded by a short draft, 11 superseded by an incomplete short draft, 3 expired post slots and 2 post-draft validation failures. Keep these separate from challenge-solver failures.
+- Challenge-learning history contains 45 quarantined final challenge outcomes and two verified outcomes. The overlapping local failure categories are recorded in CURRENT-STATUS.md and Decision 028. Two captured speed examples are covered offline (23+7=30 cm/s; 23+5=28 cm/s). Ambiguous force direction, mixed dimensions, conflicting operation cues, weak evidence and missing diagnostics remain held.
+- A separate retired archive of 45 records has its original challenge text/answers removed. Those records remain unprovable and must not be confused with the 45 current D1 quarantined outcomes.
+
+## 2. Next engineering task — bounded read-only reconciliation
+
+Build a small, bounded read-only reconciliation pass for eligible held public actions. It must:
+1. Re-read the existing public object using its saved action intent and exact remote ID where available.
+2. Complete an action only when fresh authoritative readback explicitly reports it visible and verified (or explicitly not requiring verification).
+3. Label visible-but-pending separately; keep its reservation charged and job held.
+4. Keep unavailable, ambiguous, identity-mismatched and not-observed outcomes held. A missing readback is never proof of absence.
+5. Never call the public submit endpoint, never reuse a one-use verification code, and never create a replacement post/comment during reconciliation.
+6. Have a strict per-heartbeat cap and yield to Profile A/Profile B research and other independent work. Held notification work must not starve research.
+7. Use deterministic fixtures and mocked reads in tests; no Workers AI inference.
+
+Only after the allowance reset is confirmed and the separate public-verification/drafting hold is independently cleared should the read-only reconciliation run against live Moltbook data. Do not unpause automatically at midnight.
+
+---
+
 
 ## 0. Latest verification-hold triage — PR #127
 
