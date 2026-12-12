@@ -463,9 +463,9 @@ export function createMoltbookNotificationSynchronizer({
       // Cap new drafts to the amount the scheduled actioner can safely drain.
       // If queue inspection fails, pause AI work but keep scanning and saving.
       try {
-        if (typeof repository.listOpenJobs !== 'function') throw new Error('open-job-list-unavailable');
-        const openJobs = await repository.listOpenJobs(500);
-        const outstandingNotificationJobs = (Array.isArray(openJobs) ? openJobs : [])
+        if (typeof repository.listOutstandingJobs !== 'function') throw new Error('outstanding-job-list-unavailable');
+        const outstandingJobs = await repository.listOutstandingJobs(500);
+        const outstandingNotificationJobs = (Array.isArray(outstandingJobs) ? outstandingJobs : [])
           .filter(job => job?.kind === 'notification-reply' &&
             ['queued', 'deferred', 'running', 'held'].includes(job.state));
         summary.pendingNotificationReplyJobs = outstandingNotificationJobs
