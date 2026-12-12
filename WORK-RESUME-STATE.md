@@ -31,7 +31,7 @@
 - Candidate branch before merge: `rusty-single-live-candidate-20261212`, tested source head `99c326ffd89fdaaac0bd9122bb0ea8808d718d4a`.
 - Merge commit on release branch: `9d569788272190e4bd13f55ea01f3b3a657cf6ee`.
 - Current release/candidate branch: `rusty-production-release-20261211`.
-- Current branch head at checkpoint: `0f7320b4f9ca3d9c32742811bd4f350117e55abe`.
+- Latest runtime/workflow code commit: `0f7320b4f9ca3d9c32742811bd4f350117e55abe`. Later branch commits only update this resume record; fetch the current branch head before work.
 - Commit `0f7320b...` changes only `.github/workflows/deploy-isolated.yml`: downstream isolated department, outbound-network, and D1-recovery checks now run with `if: always()`, so a failed real-AI proof does not hide independent results.
 - Source CI run `49001197724` on exact head `0f7320b...` succeeded: **901 tests passed, 0 failed, 0 skipped**.
 - This full suite includes passing Neuron budget/replay checks, verification parser tests, profile alternation, notification handling, drafting policy, research priority, and heartbeat recovery tests.
@@ -49,7 +49,12 @@
 - Latest deployment still shows 2026-12-12 10:19:59 UTC. The candidate has **not** been deployed live.
 - A read-only Cloudflare check after the release attempt confirmed the D1 ID, secret binding, and Cron are unchanged.
 
-### Isolated Worker
+#- Current live D1 operation mode (read-only verified): `mode=paused`, `pausedFromMode=normal`, `pausedAt=2026-12-12T16:29:42.912Z`, `stopReason=allowance-exhausted`, version `622`, no pending normal slots, active logical heartbeat `rusty-normal-20261212154500000`.
+- Pause reason: "Temporary safety hold: unverified public comments observed; keep heartbeat work paused until verification and drafting pass the 9/10 release gate."
+- Cloudflare telemetry confirmed the 16:45:46 UTC Cron fired. Its result was `preflight=true`, `operationMode=paused`, `status=stay-off`, `reason=allowance-exhausted`, `stepCount=0`, `publicWrites=0`. Cron scheduling is working; the deliberate safety pause is blocking work.
+- The current Worker preflight and `decideWorkerSchedule` both skip a paused state indefinitely. `resumeOperationMode` exists as a pure helper, but no production Worker path or release workflow currently calls it. Do not clear the pause now. After exact-SHA isolated verification and drafting pass and the candidate is deployed, perform a version-checked resume from version 622, preserving the active heartbeat and held work. The next scheduled runtime can then close the over-60-minute heartbeat as completed-with-holds before starting a fresh normal heartbeat.
+
+## Isolated Worker
 - Name: `rusty-isolated-test-worker-20261209`.
 - Isolated D1 ID: `beef045c-1d5a-416d-b76b-0468a1065167`.
 - Isolated KV ID: `f5d978ef948d4d09a92e8ef26c6a4c34`.
@@ -104,20 +109,21 @@
 
 1. Real Workers AI verification has not passed on the isolated Worker because the Cloudflare account's daily Neuron quota is exhausted.
 2. The isolated runtime department step has a quota-handling bug: its quota-only branch still requires `.ok == true`, while the self-test correctly returns `.ok == false` when real AI drafting is unavailable. It should report infrastructure health and quota-blocked writing separately, without marking writing as passed.
-3. The controlled production workflow first requires an exact-SHA isolated proof artifact. Its older byte-equality component-proof is only a fallback for the special D1 batching hotfix; it is not used when the exact-SHA proof exists. Do not remove or weaken the exact-SHA proof gate.
-4. Controlled production run `49000740182` failed at the exact-SHA isolated proof gate. Its live-deploy step was skipped.
-5. Controlled production run `49001197683` was still in progress at the last read, waiting at step 10 for exact-SHA isolated proof. Recheck its final state. The live Worker has not been changed.
+3. The live D1 has a deliberate paused safety state for unverified public comments. It must remain paused until the exact-SHA real verification and drafting gate passes. After deployment, resume it with an optimistic version check (current version 622), preserving the active logical heartbeat and all held work.
+4. The controlled production workflow first requires an exact-SHA isolated proof artifact. Its older byte-equality component-proof is only a fallback for the special D1 batching hotfix; it is not used when the exact-SHA proof exists. Do not remove or weaken the exact-SHA proof gate.
+5. Controlled production run `49000740182` failed at the exact-SHA isolated proof gate. Its live-deploy step was skipped.
+6. Controlled production run `49001197683` also failed at step 10 (exact-SHA isolated proof). Steps 11–20, including deployment and live binding checks, were skipped. The live Worker has not been changed.
 
 ## Next actions on resume
 
 1. Reread this record; fetch current release branch head, source CI, isolated run, controlled release run, and live Worker settings/deployments.
-2. Keep the exact-SHA isolated proof gate intact. The old component-proof fallback is only for the D1 batching hotfix and is bypassed when an exact-SHA proof artifact exists.
+2. Do not make further real Workers AI calls until the provider quota has genuinely replenished. Cloudflare documents 10,000 free Neurons/day and a 00:00 UTC reset, but issue reports describe rolling-window enforcement; the last recorded live AI use was 16:17 UTC on 2026-12-12. Try one planned isolated proof after 00:00 UTC only if safe; if still blocked, wait until at least 24 hours after the last recorded live AI use and confirm with one planned run. Do not repeatedly probe.
 3. Fix the isolated quota-only department branch so infrastructure health can pass while writing remains explicitly **blocked by provider quota**; do not mark real drafting as passed. Keep the real verification challenge mandatory for release proof.
-4. Do not make further real Workers AI calls until the provider quota has genuinely replenished. Cloudflare documents 10,000 free Neurons/day and a 00:00 UTC reset, but issue reports describe rolling-window enforcement; the last recorded live AI use was 16:17 UTC on 2026-12-12. Try one planned isolated proof after 00:00 UTC only if there is a safe reason to expect quota availability; if still blocked, wait until at least 24 hours after the last recorded live AI use and confirm with a single planned run. Do not repeatedly probe.
-5. At the next available quota window, run isolated validation against the current exact release SHA. Require two independent real-AI parses, one correct verification submission, saved learning, public writes disabled, and zero external fetches. Verify real drafting/notification reply smoke in the same run.
-6. Use the already-green offline suite as evidence for profile alternation, inbox pagination, held-reply independence, retry timing, research priority, and heartbeat recovery. Keep these distinct from real Moltbook reads, which the isolated network guard deliberately blocks.
-7. Require a successful exact-SHA isolated proof artifact before controlled production can proceed. Then re-run exact artifact checks, full suite, dry-runs, no-migration check, release-head recheck, and deploy only the exact tested artifact to `rusty-moltbook-live`.
-8. After live deployment, verify bundle hash, D1 and secret bindings, 100% traffic, Cron unchanged, and stable heartbeats. Only then rename Workers and tidy confirmed retired resources. Preserve live D1 and credentials.
+4. At the next available quota window, run isolated validation against the current exact release SHA. Require two independent real-AI parses, one correct verification submission, saved learning, public writes disabled, and zero external fetches. Verify real drafting/notification reply smoke in the same run.
+5. Use the already-green offline suite as evidence for profile alternation, inbox pagination, held-reply independence, retry timing, research priority, and heartbeat recovery. Keep these distinct from real Moltbook reads, which the isolated network guard deliberately blocks.
+6. Require a successful exact-SHA isolated proof artifact before controlled production can proceed. Then re-run exact artifact checks, full suite, dry-runs, no-migration check, and release-head recheck. Deploy only the exact tested artifact to `rusty-moltbook-live`.
+7. After deployment and proof, resume the live operation mode with a version-checked update from the known paused state (expected version 622; verify it has not changed). Preserve `activeLogicalHeartbeat`, queued work, and held jobs; do not clear them manually. Verify the next Cron closes the aged heartbeat safely and starts fresh work.
+8. After live recovery, verify bundle hash, D1 and secret bindings, 100% traffic, Cron unchanged, and stable heartbeats. Only then rename Workers and tidy confirmed retired resources. Preserve live D1 and credentials.
 
 ## Resume instruction
 
