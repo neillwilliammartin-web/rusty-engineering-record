@@ -47,7 +47,11 @@ function testRuntime(env, { offlineNotifications = false, clock = null, useBound
 }
 
 export function createScheduledTestRuntime(env, { clock } = {}) {
-  const runtime = testRuntime(env, { offlineNotifications: true, clock });
+  const runtime = testRuntime(env, {
+    offlineNotifications: true,
+    clock,
+    useBoundAi: env.RUSTY_SCHEDULED_AI_STUB === 'true'
+  });
   // The scheduled test harness must not call read adapters that retry against
   // the deliberately blocked network. Use explicit local responses instead.
   runtime.ports.platform = {
@@ -322,14 +326,16 @@ export default {
         // real Workers AI daily budget. The separate /self-test route below
         // still uses the bound AI service for genuine post/comment/reply drafts.
         const scheduledAiStub = {
-          async run(_model, input) {
-            const prompt = typeof input === 'string' ? input : JSON.stringify(input ?? {});
-            const compactPrompt = prompt.toLowerCase();
-            const isShortReply = /notification|reply|comment/.test(compactPrompt);
-            const response = isShortReply
-              ? 'Fair point, mate; checking the evidence first saves a world of bother.'
-              : 'A proper bit of maintenance starts with checking the basics before swapping parts. Look at airflow, filters and pressure readings, then follow the evidence rather than guessing. It saves time, avoids repeat visits and keeps the kit working as it should. A tidy diagnosis beats a heroic parts cannon every day of the week.';
-            const completionTokens = isShortReply ? 14 : 52;
+          async run(_model, input = {}) {
+            const systemPrompt = Array.isArray(input.messages)
+              ? String(input.messages.find(message => message?.role === 'system')?.content ?? '')
+              : typeof input === 'string' ? input : '';
+            const isPost = /write original Moltbook posts as Rusty/i.test(systemPrompt) ||
+              /public posts between 80 and 500 characters/i.test(systemPrompt);
+            const response = isPost
+              ? 'A filter blockage can make a sound compressor look like the culprit. Check airflow and pressure drop before pricing replacement parts; those two readings can narrow the search considerably. A measured diagnosis beats changing a component on a hunch.'
+              : 'Fair point, mate; checking the evidence first saves a world of bother.';
+            const completionTokens = isPost ? 52 : 14;
             return {
               response,
               finish_reason: 'stop',
@@ -346,52 +352,48 @@ export default {
         const scheduledEnv = {
           ...env,
           AI: scheduledAiStub,
+          RUSTY_SCHEDULED_AI_STUB: 'true',
           RUSTY_TEST_NOW: scheduledSlot.toISOString()
         };
         const result = await worker.scheduled({
           cron: '15,45 * * * *',
           scheduledTime
         }, scheduledEnv);
-
-        // Prove the scheduled handler's result was actually saved to the
-        // isolated D1 database, rather than trusting only its in-memory reply.
-        const executedSteps = (result.steps ?? []).filter((step) => step?.ran === true);
-        const safeCompletedSteps = executedSteps.filter((step) =>
-          ['completed', 'completed-with-holds'].includes(
-            step.heartbeatStatus ?? step.status ?? step.heartbeatReport?.status
-          ) && Number(step.publicWrites ?? 0) === 0
-        );
-        const heartbeatIdFor = (step) =>
-          step.logicalHeartbeatId ??
-          step.result?.logicalHeartbeatId ??
-          step.heartbeatReport?.heartbeatId ??
-          step.result?.heartbeatReport?.heartbeatId ??
-          null;
-        const completedHeartbeatIds = [...new Set(
-          safeCompletedSteps.map(heartbeatIdFor).filter(Boolean)
-        )];
-        const savedReportRows = await env.DB.prepare(
-          "SELECT record_id, payload_json FROM rusty_runtime_records WHERE record_type=? ORDER BY updated_at DESC LIMIT 20"
-        ).bind('heartbeat_report').all();
-        const savedReportsById = new Map((savedReportRows.results ?? []).map((row) => {
-          try {
-            return [row.record_id, JSON.parse(row.payload_json)];
-          } catch {
-            return [row.record_id, null];
+        // Read the actual saved D1 report for every executed step. The
+        // workflow must gate on durable counts and public-write totals, not
+        // on a fragile substring in a rendered report.
+        const scheduledProofSteps = [];
+        for (const step of Array.isArray(result?.steps) ? result.steps : []) {
+          const heartbeatId = step?.logicalHeartbeatId ?? step?.result?.heartbeatReport?.id ?? null;
+          let savedReport = null;
+          if (typeof heartbeatId === 'string' && heartbeatId) {
+            const row = await env.DB.prepare(
+              'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?'
+            ).bind('heartbeat_report', heartbeatId).first();
+            try { savedReport = row?.payload_json ? JSON.parse(row.payload_json) : null; }
+            catch { savedReport = null; }
           }
-        }));
-        const allSavedReportsErrorFree = completedHeartbeatIds.length > 0 &&
-          completedHeartbeatIds.every((id) => {
-            const report = savedReportsById.get(id);
-            return report && Number(report.counts?.errors ?? 0) === 0;
+          scheduledProofSteps.push({
+            ran: step?.ran === true,
+            reportFound: Boolean(savedReport),
+            heartbeatId,
+            reportStatus: savedReport?.status ?? step?.heartbeatStatus ?? null,
+            errorCount: Number.isSafeInteger(savedReport?.counts?.errors) ? savedReport.counts.errors : null,
+            publicWrites: Number.isFinite(Number(step?.publicWrites)) ? Number(step.publicWrites) : 0
           });
+        }
         const scheduledProof = {
-          stepCount: Number(result.stepBatch?.stepCount ?? 0),
-          ranSteps: executedSteps.length,
-          safeCompletedSteps: safeCompletedSteps.length,
-          allSavedReportsErrorFree,
-          publicWrites: Number(result.stepBatch?.publicWrites ?? 0),
-          savedHeartbeatIds: completedHeartbeatIds.filter((id) => savedReportsById.has(id))
+          stepCount: Number(result?.stepBatch?.stepCount ?? 0),
+          ranSteps: scheduledProofSteps.filter(item => item.ran).length,
+          safeCompletedSteps: scheduledProofSteps.filter(item =>
+            item.ran &&
+            ['completed', 'completed-with-holds'].includes(item.reportStatus) &&
+            item.reportFound && item.errorCount === 0 && item.publicWrites === 0
+          ).length,
+          allSavedReportsErrorFree: scheduledProofSteps.length > 0 &&
+            scheduledProofSteps.every(item => item.reportFound && item.errorCount === 0),
+          publicWrites: Number(result?.stepBatch?.publicWrites ?? 0),
+          steps: scheduledProofSteps
         };
         return Response.json({
           ok: true,
@@ -400,10 +402,10 @@ export default {
           scheduledHandlerExecuted: true,
           scheduledAiStubbed: true,
           scheduledSlot: scheduledSlot.toISOString(),
+          scheduledProof,
           publicWritesEnabled: false,
           outboundNetwork: 'blocked',
           result,
-          scheduledProof,
           logs: logEvents
         });
       } catch (error) {
