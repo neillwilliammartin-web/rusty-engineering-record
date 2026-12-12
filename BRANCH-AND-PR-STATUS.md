@@ -1,13 +1,13 @@
 # Rusty branch and pull-request register
 
-**Snapshot:** 2026-12-12 03:36 UTC. This is an inventory, not a deployment instruction. [CURRENT-STATUS.md](CURRENT-STATUS.md) is the authoritative production state; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the canonical procedure.
+**Snapshot:** 2026-12-12 03:58 UTC. This is an inventory, not a deployment instruction. [CURRENT-STATUS.md](CURRENT-STATUS.md) is the authoritative production state; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the canonical procedure.
 
 ## Active operating branches
 
 | Role | Branch | Verified SHA | Rule |
 |---|---|---|---|
 | Default | `main` | Live default-branch head; read the ref when needed. | Canonical documentation and workflow definitions matching the release branch. |
-| Production release | `rusty-production-release-20261211` | `ebcdcd601afeea13a487d86495c1e40308f844c2` | Only permitted production source. Owner pushes trigger automated exact-SHA CI and controlled promotion. |
+| Production release | `rusty-production-release-20261211` | `1c2f03fb465fd19e7cf2349c7ac8d4423ca6f8f9` (current head at audit; latest head had not yet completed CI). | Only permitted production source. Owner pushes trigger automated exact-SHA CI and controlled promotion. |
 
 The former candidate branch `rusty-reliability-current-release-20261211` has been merged via PR #35. Retain it until unique-commit audit and final workspace cleanup; it is not an active release source.
 
@@ -30,7 +30,18 @@ The former candidate branch `rusty-reliability-current-release-20261211` has bee
 | [#25](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/25) | `rusty-heartbeat-starvation-fix-20261211` | Focused held-reply starvation fix candidate. | Divergent head still has source/test differences against v99; retain for code-level reconciliation before closing. |
 | [#28](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/28) | `rusty-reliability-integrated-20261211` | Earlier integrated reliability candidate. | Divergent head still has source/test differences against v99; retain for code-level reconciliation before closing. |
 | [#1](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1) | `rusty-source-integrated-20261210` | Large recovered-source integration. | Separate source/provenance work; do not merge into live release. |
-| [#2](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/2) | `rusty-hq-control-room-20261210` | Private HQ control-room interface. | Separate product scope; not part of Rusty runtime release. |
+
+## Closed prototypes retained as history
+
+- [PR #2](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/2), `rusty-hq-control-room-20261210`: closed on 12 December 2026 without merging. It contains the old private HQ control-room prototype, which is not part of the live runtime, isolated candidate or GitHub Actions release path. Its PR and branch history remain available; do not merge or use it as the operating control room.
+
+## Current validation hold
+
+- Production remains on v99, Worker version `0f99e7e3-1211-4460-bb13-347154eb4fcb`, with 100% traffic and Cron `15,45 * * * *`. No production deployment was made by the cleanup.
+- The current production-release branch head at this snapshot is `1c2f03fb465fd19e7cf2349c7ac8d4423ca6f8f9`; it was not yet proven by a completed source-CI run at the time of this update.
+- Source CI for the preceding head `38cfd2b0b19c52132898ad690fa3f81b7cf5d18a` failed two verification-prompt contract tests (prompt length 1,247 characters and a wording mismatch against the prompt test). The exact current branch head must pass CI before promotion.
+- The isolated real-AI challenge proof is also still held: the model returned object-shaped empty values for numeric operands and confidence, so local validation rejected both independent parses. No verification request was submitted; public actions remained disabled. Do not weaken the local checks to make the gate pass.
+- The release workflow cancelled the preceding candidate after the release branch head moved. This is expected stale-head protection, not a production deployment failure. The live Worker remains v99.
 
 ## Normal release procedure
 
