@@ -42,6 +42,31 @@ test('isolated D1 replay executes a fresh proof for its supplied run id', async 
     RUSTY_ISOLATED_NO_NETWORK: 'true',
     RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token'
   };
+  const staleAt = '2026-12-12T10:00:00.000Z';
+  await env.DB.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,created_at,updated_at,payload_json) VALUES (?,?,?,?,?)`)
+    .bind('operation_mode', 'singleton', staleAt, staleAt, JSON.stringify({
+      mode: 'paused',
+      pauseReason: 'Heartbeat step failed: stale diagnostic state',
+      lastStartedSlot: '2026-12-12T10:00:00.000Z'
+    })).run();
+  await env.DB.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,created_at,updated_at,payload_json) VALUES (?,?,?,?,?)`)
+    .bind('heartbeat_state', 'singleton', staleAt, staleAt, JSON.stringify({
+      activeRun: { runId: 'stale-failed-run' },
+      lastRun: { runId: 'stale-failed-run', status: 'failed' }
+    })).run();
+  await env.DB.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,created_at,updated_at,payload_json) VALUES (?,?,?,?,?)`)
+    .bind('job', 'stale-deferred-job', staleAt, staleAt, JSON.stringify({
+      id: 'stale-deferred-job', state: 'deferred', nextAttemptAt: staleAt
+    })).run();
+  await env.DB.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,job_id,day_utc,status,created_at,updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?)`)
+    .bind('stale-replay-reservation', 'aiNeurons', '[]', 100, 'stale-deferred-job',
+      '2026-12-12', 'settled', staleAt, staleAt).run();
+
   const runId = 'isolated-unit-run-20261212-1';
   const url = 'https://isolated.test/d1-replay?run_id=' + runId;
   const headers = { 'x-rusty-isolated-test-token': 'test-only-token' };
@@ -67,6 +92,21 @@ test('isolated D1 replay executes a fresh proof for its supplied run id', async 
   assert.equal(payload.runId, runId);
   assert.equal(payload.status, 'completed');
   assert.equal(payload.checks.testJobCleanedUp, true);
+  assert.equal(await env.DB.prepare(
+    "SELECT record_id FROM rusty_runtime_records WHERE record_type='operation_mode' AND record_id='singleton'"
+  ).first(), null);
+  assert.equal(await env.DB.prepare(
+    "SELECT record_id FROM rusty_runtime_records WHERE record_type='job' AND record_id='stale-deferred-job'"
+  ).first(), null);
+  assert.equal(await env.DB.prepare(
+    "SELECT id FROM rusty_usage_reservations WHERE id='stale-replay-reservation'"
+  ).first(), null);
+  const heartbeatAfter = await env.DB.prepare(
+    "SELECT payload_json FROM rusty_runtime_records WHERE record_type='heartbeat_state' AND record_id='singleton'"
+  ).first();
+  const heartbeatPayload = JSON.parse(heartbeatAfter.payload_json);
+  assert.equal(heartbeatPayload.activeRun, null);
+  assert.equal(heartbeatPayload.lastRun.status, 'completed');
 });
 
 test('isolated network proof endpoint exercises profile, notification and research readers without reaching fetch', async () => {
