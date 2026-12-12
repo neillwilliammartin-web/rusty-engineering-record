@@ -210,7 +210,7 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
   } else {
     const reason = hasMoreChecks
       ? (publicReadback === 'visible-unverified'
-          ? 'public-comment-visible-verification-pending'
+          ? resolution.reason
           : outcomeSaved && publicReadback === 'not-visible'
             ? 'public-readback-not-confirmed' : 'public-readback-unavailable')
       : 'public-readback-recovery-exhausted';
