@@ -55,7 +55,7 @@ const AI_FREE_DAILY_LIMIT = 10_000;
 // expected daily call count and output-token ceiling for that work lane.
 const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiScheduledPosts', purpose: 'scheduled-posts', model: DEFAULT_WRITING_MODEL, calls: 5, maxInputChars: 4_299, maxOutputTokens: 320 },
-  { bucket: 'aiCommunityComments', purpose: 'community-comments', model: DEFAULT_WRITING_MODEL, calls: 20, maxInputChars: 768, maxOutputTokens: 192 },
+  { bucket: 'aiCommunityComments', purpose: 'community-comments', model: DEFAULT_WRITING_MODEL, calls: 20, maxInputChars: 1_024, maxOutputTokens: 192 },
   { bucket: 'aiCommunityCommentRepairs', purpose: 'community-comment-repair', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 689, maxOutputTokens: 512 },
   { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 3_444, maxOutputTokens: 120 },
   { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: DEFAULT_WRITING_MODEL, calls: 9, maxInputChars: 1_600, maxOutputTokens: 192 },
@@ -331,8 +331,8 @@ export function createRustyWorkerRuntime(env, {
       : buildWritingQualityFeedbackRules(sharedWritingLessons);
     const laneInputLimits = {
       'scheduled-post': 4_299,
-      'community-comment': 768,
-      'research-cycle-comment': 768,
+      'community-comment': 1_024,
+      'research-cycle-comment': 1_024,
       'conversation-follow-up': 3_444,
       'initial-discussion-comment': 1_600,
       'research-recommendation': 3_444
