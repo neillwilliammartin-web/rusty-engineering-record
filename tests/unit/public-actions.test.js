@@ -32,6 +32,9 @@ test('only independent public readback proves a write is visible', () => {
   assert.deepEqual(actions.resolvePublicAction(makeIntent(), 'timeout', 'unavailable'), {
     state: 'uncertain', retryable: false, reason: 'public-readback-unavailable'
   });
+  assert.deepEqual(actions.resolvePublicAction(makeIntent(), 'accepted', 'visible-unverified'), {
+    state: 'uncertain', retryable: false, reason: 'public-comment-visible-verification-pending'
+  });
 });
 
 test('confirmed no-send may retry, but rejected and uncertain writes never auto-retry', () => {
