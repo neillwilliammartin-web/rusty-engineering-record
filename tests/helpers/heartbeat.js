@@ -15,7 +15,7 @@ export function createHarness({ now, visibleIds = [], saveIntent = true } = {}) 
     return checkPublicProfile();
   };
   platform.submit = async (action) => { events.push('submit'); return submit(action); };
-  platform.readPublic = async (id) => { events.push('readback'); return readPublic(id); };
+  platform.readPublic = async (id, intent, submission) => { events.push('readback'); return readPublic(id, intent, submission); };
 
   const storage = createFakeStorage();
   const save = storage.saveIntent.bind(storage);
@@ -26,6 +26,7 @@ export function createHarness({ now, visibleIds = [], saveIntent = true } = {}) 
     return saveIntent ? save(intent) : false;
   };
   storage.recordOutcome = async (outcome) => { events.push('record-outcome'); return record(outcome); };
+  storage.getPublicOutcome = async (id) => [...storage.outcomes].reverse().find(item => item.actionId === id) ?? null;
   storage.updateJob = async (job) => { events.push('update-job'); return update(job); };
 
   const limits = createLimitTable({

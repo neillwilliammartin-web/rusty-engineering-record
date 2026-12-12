@@ -321,7 +321,7 @@ export function createD1HeartbeatRuntime({
         at: now,
         type: 'worker-step-started',
         description: 'Rusty started one saved step of this heartbeat.',
-        details: { workerRunId: runId, scheduledSlot, operationMode: input.operationMode ?? 'unspecified' }
+        details: { workerRunId: runId, scheduledSlot, wakeSlot: input.wakeSlot ?? null, operationMode: input.operationMode ?? 'unspecified' }
       };
       await saveHeartbeatProgress(repository, {
         heartbeatId: logicalHeartbeatId, startedAt, at: now, status: 'in-progress',
@@ -429,7 +429,7 @@ export function createD1HeartbeatRuntime({
             at: notificationSync.checkedAt ?? finishedAt,
             type: 'notification-seen',
             description: 'Rusty saved a new notification from a comment on one of his posts.',
-            details: { notificationId, wakeSlot: wakeSlot ?? null }
+            details: { notificationId, wakeSlot: wakeSlot ?? null, workerRunId: runId }
           });
         }
         for (const [index, warning] of (notificationSync.warnings ?? []).entries()) {
@@ -501,7 +501,7 @@ export function createD1HeartbeatRuntime({
         type: result.status === 'failed' ? 'error-detected' : 'worker-step-finished',
         description: workerDescription,
         details: {
-          workerRunId: runId, status: result.status,
+          workerRunId: runId, wakeSlot: input.wakeSlot ?? null, status: result.status,
           reason: result.reason ?? null, jobId: result.job?.id ?? result.jobId ?? null
         }
       };
@@ -527,7 +527,7 @@ export function createD1HeartbeatRuntime({
             job: result.job, resolution: result.resolution
           }),
           details: {
-            workerRunId: runId, actionId: result.job.id, jobId: result.job.id,
+            workerRunId: runId, wakeSlot: input.wakeSlot ?? null, actionId: result.job.id, jobId: result.job.id,
             actionKind: result.job.kind,
             attempted: Number(result.publicWrites ?? 0) > 0 || confirmed, confirmed,
             resolution: result.resolution?.state ?? 'unknown',
@@ -583,7 +583,7 @@ export function createD1HeartbeatRuntime({
         at: finishedAt,
         type: 'heartbeat-report-updated',
         description: `The saved report was updated. Current result: ${reportStatus}.`,
-        details: { workerRunId: runId, reportStatus }
+        details: { workerRunId: runId, wakeSlot: input.wakeSlot ?? null, reportStatus }
       };
       const saved = await saveHeartbeatProgress(repository, {
         heartbeatId: logicalHeartbeatId, startedAt, at: finishedAt,

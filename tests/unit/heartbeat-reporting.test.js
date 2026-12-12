@@ -253,3 +253,70 @@ test('heartbeat report exposes unread inbox backlog, durable continuation and re
   assert.match(report.plainEnglish, /unread notifications reported: 50/);
   assert.match(report.plainEnglish, /notification posts checked: 1/);
 });
+
+
+test('logical heartbeat report separates each scheduled wake and its profile activity', () => {
+  const events = [
+    createHeartbeatEvent({
+      id: 'wake-a-start', heartbeatId: 'hb-two-wakes',
+      at: '2026-12-12T13:45:01.000Z', type: 'worker-step-started',
+      description: 'The 13:45 wake started.',
+      details: { workerRunId: 'worker-b', wakeSlot: '2026-12-12T13:45:00.000Z' }
+    }),
+    createHeartbeatEvent({
+      id: 'wake-a-finish', heartbeatId: 'hb-two-wakes',
+      at: '2026-12-12T13:46:00.000Z', type: 'worker-step-finished',
+      description: 'The 13:45 wake finished.',
+      details: { workerRunId: 'worker-b', wakeSlot: '2026-12-12T13:45:00.000Z', status: 'processed' }
+    }),
+    createHeartbeatEvent({
+      id: 'wake-a-profile', heartbeatId: 'hb-two-wakes',
+      at: '2026-12-12T13:46:00.000Z', type: 'research-profile-completed',
+      description: 'Research Profile B completed.',
+      details: { workerRunId: 'worker-b', wakeSlot: '2026-12-12T13:45:00.000Z', profile: 'b', status: 'completed' }
+    }),
+    createHeartbeatEvent({
+      id: 'wake-b-start', heartbeatId: 'hb-two-wakes',
+      at: '2026-12-12T14:15:01.000Z', type: 'worker-step-started',
+      description: 'The 14:15 wake started.',
+      details: { workerRunId: 'worker-a', wakeSlot: '2026-12-12T14:15:00.000Z' }
+    }),
+    createHeartbeatEvent({
+      id: 'wake-b-finish', heartbeatId: 'hb-two-wakes',
+      at: '2026-12-12T14:16:00.000Z', type: 'worker-step-finished',
+      description: 'The 14:15 wake finished.',
+      details: { workerRunId: 'worker-a', wakeSlot: '2026-12-12T14:15:00.000Z', status: 'processed' }
+    }),
+    createHeartbeatEvent({
+      id: 'wake-b-profile', heartbeatId: 'hb-two-wakes',
+      at: '2026-12-12T14:16:00.000Z', type: 'research-profile-completed',
+      description: 'Research Profile A completed.',
+      details: { workerRunId: 'worker-a', wakeSlot: '2026-12-12T14:15:00.000Z', profile: 'a', status: 'completed' }
+    }),
+    createHeartbeatEvent({
+      id: 'wake-b-action', heartbeatId: 'hb-two-wakes',
+      at: '2026-12-12T14:16:10.000Z', type: 'public-action-held',
+      description: 'A post is waiting for public verification.',
+      details: { workerRunId: 'worker-a', wakeSlot: '2026-12-12T14:15:00.000Z', actionKind: 'post', attempted: true }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-two-wakes',
+    startedAt: '2026-12-12T13:45:00.000Z',
+    updatedAt: '2026-12-12T14:17:00.000Z',
+    finishedAt: '2026-12-12T14:17:00.000Z',
+    status: 'completed-with-holds',
+    events
+  });
+
+  assert.equal(report.scheduledWakes.length, 2);
+  assert.equal(report.scheduledWakes[0].wakeSlot, '2026-12-12T13:45:00.000Z');
+  assert.deepEqual(report.scheduledWakes[0].researchProfiles, [{ profile: 'b', outcome: 'completed' }]);
+  assert.equal(report.scheduledWakes[1].wakeSlot, '2026-12-12T14:15:00.000Z');
+  assert.deepEqual(report.scheduledWakes[1].researchProfiles, [{ profile: 'a', outcome: 'completed' }]);
+  assert.equal(report.scheduledWakes[1].publicActionsHeld, 1);
+  assert.match(report.plainEnglish, /2026-12-12T13:45:00.000Z: 1 worker step/);
+  assert.match(report.plainEnglish, /Profile B completed/);
+  assert.match(report.plainEnglish, /2026-12-12T14:15:00.000Z: 1 worker step/);
+  assert.match(report.plainEnglish, /Profile A completed/);
+});

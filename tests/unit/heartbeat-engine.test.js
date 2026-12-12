@@ -225,7 +225,7 @@ test('defers a write until 21 seconds after the last public attempt', async () =
   assert.equal(h.platform.writes.length, 0);
 });
 
-test('holds an uncertain write and never sends the same action again', async () => {
+test('reconciles an uncertain public write by readback only and never resubmits it', async () => {
   const now = '2026-12-07T12:00:00.000Z';
   const h = createHarness({ now });
   const jobs = [job('comment-uncertain', 'ordinary-comment', 2, now)];
@@ -234,13 +234,80 @@ test('holds an uncertain write and never sends the same action again', async () 
   }, h.ports);
   assert.equal(first.resolution.state, 'uncertain');
   assert.equal(first.job.state, 'held');
-  h.clock.set('2026-12-07T12:15:00.000Z');
-  h.heartbeatState.nextHeartbeatAt = '2026-12-07T12:30:00.000Z';
+
+  h.clock.set('2026-12-07T12:30:00.000Z');
+  h.platform.readbacks.push('comment-uncertain');
+  jobs[0] = createJob({
+    ...first.job, state: 'queued', reason: 'retrying-readback-only-recovery', nextAttemptAt: null
+  });
   const second = await engine.runHeartbeat({
     runId: 'run-4', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
   }, h.ports);
-  assert.equal(second.status, 'idle');
+
+  assert.equal(second.readbackOnlyRecovery, true);
+  assert.equal(second.resolution.state, 'visible');
+  assert.equal(second.job.state, 'completed');
+  assert.equal(second.publicWrites, 0);
   assert.equal(h.platform.writes.length, 1);
+  assert.equal(h.events.filter(event => event === 'readback').length, 2);
+});
+
+test('keeps uncertain actions held with a bounded readback-only retry time', async () => {
+  const now = '2026-12-07T12:00:00.000Z';
+  const h = createHarness({ now });
+  const jobs = [job('comment-still-uncertain', 'ordinary-comment', 2, now)];
+  const first = await engine.runHeartbeat({
+    runId: 'run-uncertain-first', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
+  }, h.ports);
+  h.clock.set('2026-12-07T12:30:00.000Z');
+  jobs[0] = createJob({
+    ...first.job, state: 'queued', reason: 'retrying-readback-only-recovery', nextAttemptAt: null
+  });
+  const second = await engine.runHeartbeat({
+    runId: 'run-uncertain-second', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(second.readbackOnlyRecovery, true);
+  assert.equal(second.job.state, 'held');
+  assert.equal(second.job.reason, 'public-readback-not-confirmed');
+  assert.equal(second.job.nextAttemptAt, '2026-12-07T13:00:00.000Z');
+  assert.equal(second.publicWrites, 0);
+  assert.equal(h.platform.writes.length, 1);
+});
+
+test('stops automatic readback recovery after six checks without resending the public action', async () => {
+  const now = '2026-12-07T12:00:00.000Z';
+  const h = createHarness({ now });
+  const jobs = [job('comment-recovery-limit', 'ordinary-comment', 2, now)];
+  const first = await engine.runHeartbeat({
+    runId: 'run-recovery-limit-first', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(first.job.state, 'held');
+
+  let result = first;
+  for (let attempt = 1; attempt <= 6; attempt += 1) {
+    h.clock.set(result.job.nextAttemptAt);
+    jobs[0] = createJob({
+      ...result.job,
+      state: 'queued',
+      reason: 'retrying-readback-only-recovery',
+      nextAttemptAt: null
+    });
+    result = await engine.runHeartbeat({
+      runId: `run-recovery-limit-${attempt}`,
+      leaseMs: 60_000,
+      jobs,
+      heartbeatState: h.heartbeatState
+    }, h.ports);
+  }
+
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.reason, 'public-readback-recovery-exhausted');
+  assert.equal(result.job.nextAttemptAt, null);
+  assert.equal(result.job.payload.publicReadbackAttemptCount, 6);
+  assert.equal(h.platform.writes.length, 1);
+  assert.equal(h.events.filter(event => event === 'readback').length, 7);
 });
 
 test('does not send if the intent cannot be saved first', async () => {

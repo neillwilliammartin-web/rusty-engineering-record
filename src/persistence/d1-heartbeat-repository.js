@@ -1,7 +1,9 @@
 import { createD1CommunityActionBudgetRepository } from '../research/d1-community-action-budget.js';
 import { REPOSITORY_METHODS, assertRepositoryContract } from '../ports/repository.js';
 
-export const RECOVERABLE_HELD_JOB_KINDS = Object.freeze(['follow-agent', 'thread-participation']);
+export const RECOVERABLE_HELD_JOB_KINDS = Object.freeze([
+  'follow-agent', 'thread-participation', 'post', 'ordinary-comment', 'notification-reply'
+]);
 export const RECOVERABLE_HELD_JOB_REASONS = Object.freeze([
   'reused-reservation-readback-unavailable-or-not-authoritative',
   'reused-reservation-not-visible-after-accepted-or-unknown-transport',
