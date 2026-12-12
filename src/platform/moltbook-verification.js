@@ -1212,6 +1212,61 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     : fail('answer-out-of-range');
 }
 
+export function classifyVerificationDecision({
+  solution,
+  expiresAt,
+  now = Date.now(),
+  submissionState = 'not-submitted'
+} = {}) {
+  const uncertainSubmission = ['accepted', 'timeout', 'unknown', 'uncertain', 'response-unreadable']
+    .includes(String(submissionState).toLowerCase());
+  const hasRecoverableEvidence = Boolean(solution &&
+    Number.isFinite(solution.a) && Number.isFinite(solution.b) &&
+    ['+', '-', '*', '/'].includes(solution.op) &&
+    typeof solution.answer === 'string' &&
+    solution.evidence && typeof solution.evidence === 'object');
+
+  if (uncertainSubmission) {
+    return {
+      decision: hasRecoverableEvidence ? 'fresh-challenge-required' : 'must-remain-held',
+      submitAllowed: false,
+      reconciliationRequired: true,
+      reason: 'uncertain-submission-must-be-reconciled-before-any-new-attempt'
+    };
+  }
+  if (!hasRecoverableEvidence) {
+    return {
+      decision: 'must-remain-held',
+      submitAllowed: false,
+      reconciliationRequired: false,
+      reason: 'operation-units-or-source-evidence-are-ambiguous'
+    };
+  }
+  const expiry = Date.parse(expiresAt ?? '');
+  if (!Number.isFinite(expiry)) {
+    return {
+      decision: 'must-remain-held',
+      submitAllowed: false,
+      reconciliationRequired: false,
+      reason: 'challenge-expiry-is-unknown'
+    };
+  }
+  if (expiry <= now + 5000) {
+    return {
+      decision: 'fresh-challenge-required',
+      submitAllowed: false,
+      reconciliationRequired: false,
+      reason: 'challenge-expired-or-too-close-to-expiry'
+    };
+  }
+  return {
+    decision: 'solvable-from-evidence',
+    submitAllowed: true,
+    reconciliationRequired: false,
+    reason: 'clear-operation-matching-units-and-grounded-source-evidence'
+  };
+}
+
 function safeText(value, maxLength = 500) {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : null;
 }
@@ -1605,6 +1660,8 @@ export function createMoltbookVerificationHandler({
           actionKind: typeof context.kind === 'string' ? context.kind.slice(0, 48) : null,
           contentId,
           status: result.status,
+          decision: result.decision ?? null,
+          reconciliationRequired: result.reconciliationRequired === true,
           reason: result.reason ?? null,
           ...(result.status === 'failed' && answerSubmitted ? { answerSubmitted } : {}),
           challengeText: challenge?.challengeText?.slice(0, 1200) ?? null,
@@ -1627,6 +1684,8 @@ export function createMoltbookVerificationHandler({
       }
       return {
         ...result,
+        decision: result.decision ?? (result.status === 'uncertain' ? 'fresh-challenge-required' :
+          result.status === 'verified' ? 'solvable-from-evidence' : 'must-remain-held'),
         verificationRequired: true,
         verificationAttemptCount: verificationAttempts.length,
         verificationAttempts,
@@ -1675,10 +1734,10 @@ export function createMoltbookVerificationHandler({
     }
     const expiry = Date.parse(challenge.expiresAt ?? '');
     if (!Number.isFinite(expiry) || expiry <= clock() + 5000) {
-      return finish({ status: 'quarantined', verified: false, reason: 'challenge-expired-or-expiry-unknown' });
+      return finish({ status: 'quarantined', verified: false, decision: 'must-remain-held', reason: 'challenge-expired-or-expiry-unknown' });
     }
     if (typeof solveChallenge !== 'function') {
-      return finish({ status: 'quarantined', verified: false, reason: 'challenge-solver-unavailable' });
+      return finish({ status: 'quarantined', verified: false, decision: 'must-remain-held', reason: 'challenge-solver-unavailable' });
     }
 
     let previousFailures = [];
@@ -1780,15 +1839,21 @@ export function createMoltbookVerificationHandler({
       return finish({
         status: 'quarantined',
         verified: false,
+        decision: 'must-remain-held',
         reason: solverFailed ? 'challenge-solver-failed' : 'challenge-solution-failed-local-checks'
       });
     }
     if (first.a !== second.a || first.b !== second.b || first.op !== second.op || first.answer !== second.answer) {
       await saveFailureLearning('challenge-solutions-do-not-agree', attempts);
-      return finish({ status: 'quarantined', verified: false, reason: 'challenge-solutions-do-not-agree' });
+      return finish({ status: 'quarantined', verified: false, decision: 'must-remain-held', reason: 'challenge-solutions-do-not-agree' });
     }
-    if (expiry <= clock() + 5000) {
-      return finish({ status: 'quarantined', verified: false, reason: 'challenge-expired-before-submission' });
+    const decision = classifyVerificationDecision({ solution: first, expiresAt: challenge.expiresAt, now: clock() });
+    if (!decision.submitAllowed) {
+      return finish({
+        status: decision.decision === 'fresh-challenge-required' ? 'fresh-challenge-required' : 'quarantined',
+        verified: false,
+        ...decision
+      });
     }
 
     answerSubmitted = first.answer;
@@ -1814,17 +1879,17 @@ export function createMoltbookVerificationHandler({
         signal: AbortSignal.timeout(timeoutMs)
       });
     } catch {
-      return finish({ status: 'uncertain', verified: false, reason: 'verification-submit-outcome-unknown' });
+      return finish({ status: 'uncertain', verified: false, decision: 'fresh-challenge-required', reconciliationRequired: true, reason: 'verification-submit-outcome-unknown' });
     }
 
     let raw;
     try {
       raw = await verificationResponse.text();
     } catch {
-      return finish({ status: 'uncertain', verified: false, reason: 'verification-response-unreadable' });
+      return finish({ status: 'uncertain', verified: false, decision: 'fresh-challenge-required', reconciliationRequired: true, reason: 'verification-response-unreadable' });
     }
     if (new TextEncoder().encode(raw).byteLength > maxResponseBytes) {
-      return finish({ status: 'uncertain', verified: false, reason: 'verification-response-too-large' });
+      return finish({ status: 'uncertain', verified: false, decision: 'fresh-challenge-required', reconciliationRequired: true, reason: 'verification-response-too-large' });
     }
 
     const body = parseJson(raw) ?? {};
@@ -1832,14 +1897,17 @@ export function createMoltbookVerificationHandler({
       return finish({
         status: 'verified',
         verified: true,
+        decision: 'solvable-from-evidence',
         contentType: typeof body.content_type === 'string' ? body.content_type : null,
         contentId: typeof body.content_id === 'string' ? body.content_id : contentId
       });
     }
     platformFeedback = summarizePlatformFeedback(body, verificationResponse.status);
     return finish({
-      status: verificationResponse.status === 410 ? 'expired' : 'failed',
+      status: verificationResponse.status === 410 ? 'fresh-challenge-required' : 'failed',
       verified: false,
+      decision: verificationResponse.status === 410 ? 'fresh-challenge-required' : 'must-remain-held',
+      reconciliationRequired: false,
       reason: verificationResponse.status === 410 ? 'challenge-expired' : 'moltbook-rejected-verification',
       statusCode: verificationResponse.status
     });
