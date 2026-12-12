@@ -277,7 +277,12 @@ test('an exception pauses the system instead of starting more live actions', asy
     runStep: async () => { throw new Error('Moltbook public profile could not be checked'); }
   });
   assert.equal(result.action, 'paused-after-error');
+  assert.equal(result.reason, 'Moltbook public profile could not be checked');
   assert.equal((await store.getOperationModeState()).mode, 'paused');
+  const failure = store.events.find(event => event.type === 'worker-step-failed');
+  assert.equal(failure.details.reason, 'Moltbook public profile could not be checked');
+  assert.equal(failure.details.errorName, 'Error');
+  assert.equal(failure.details.wakeSlot, '2026-12-07T15:15:00.000Z');
 });
 
 
