@@ -2,6 +2,7 @@ export const REPOSITORY_METHODS = Object.freeze([
   'saveJob',
   'getJob',
   'listDueJobs',
+  'listOutstandingJobs',
   'savePublicActionIntent',
   'recordPublicOutcome',
   'acquireHeartbeatLease',

@@ -417,6 +417,8 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.match(savedDraft.text, /where the kettle lives/);
   assert.equal(writingInput.writingBrief.kind, 'post');
   assert.equal(writingInput.writingBrief.themes.length, 5);
+  assert.ok(writingInput.writingBrief.rules.some(rule => rule.includes('180–350 characters')));
+  assert.match(writingInput.writingBrief.instruction, /180–350 characters \(roughly 30–55 words\)/u);
   assert.ok(writingInput.sharedCreativeContext);
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.writingFeedbackRules));
@@ -1080,6 +1082,72 @@ test('research runs once for a new logical heartbeat after a queued action, usin
   }, h.ports);
   assert.equal(result.status, 'processed');
   assert.deepEqual(profiles, ['a']);
+});
+
+
+
+test('a public action finishing beyond the logical heartbeat deadline skips further research', async () => {
+  const start = '2026-12-11T23:45:47.000Z';
+  const deadline = '2026-12-11T23:46:00.000Z';
+  const finished = '2026-12-11T23:46:27.000Z';
+  const h = createHarness({ now: start, visibleIds: ['deadline-after-public-action'] });
+  const submit = h.ports.platform.submit.bind(h.ports.platform);
+  h.ports.platform.submit = async action => {
+    const result = await submit(action);
+    h.clock.set(finished);
+    return result;
+  };
+  const researchRuns = [];
+  h.ports.research = { async runCycle(input) {
+    researchRuns.push(input);
+    return { warnings: [] };
+  } };
+
+  const result = await engine.runHeartbeat({
+    runId: 'public-action-crosses-heartbeat-deadline',
+    scheduledSlot: '2026-12-11T23:15:00.000Z',
+    deadlineAt: deadline,
+    workProfile: 'a',
+    leaseMs: 60_000,
+    jobs: [job('deadline-after-public-action', 'ordinary-comment', 2, start)],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.status, 'safe-work-pending');
+  assert.equal(result.logicalHeartbeatDeadlineReached, true);
+  assert.equal(result.heartbeatFinishedAt, finished);
+  assert.equal(result.reason, 'logical-heartbeat-time-limit-reached');
+  assert.equal(h.platform.writes.length, 1, 'the action started before the deadline and must not be duplicated');
+  assert.equal(researchRuns.length, 0, 'no research or further work should start after the deadline');
+});
+
+test('research uses live finish time when a scheduled task becomes due during public work', async () => {
+  const start = '2026-12-11T23:45:47.000Z';
+  const finished = '2026-12-11T23:46:27.000Z';
+  const h = createHarness({ now: start, visibleIds: ['research-due-after-submit'] });
+  const submit = h.ports.platform.submit.bind(h.ports.platform);
+  h.ports.platform.submit = async action => {
+    const result = await submit(action);
+    h.clock.set(finished);
+    return result;
+  };
+  const researchRuns = [];
+  h.ports.research = { async runCycle(input) {
+    researchRuns.push({ now: input.now, workProfile: input.workProfile });
+    return { discussionsFound: 0, warnings: [] };
+  } };
+
+  const result = await engine.runHeartbeat({
+    runId: 'research-due-after-public-work',
+    scheduledSlot: '2026-12-11T23:45:00.000Z',
+    workProfile: 'b',
+    leaseMs: 60_000,
+    jobs: [job('research-due-after-submit', 'ordinary-comment', 2, start)],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.status, 'processed');
+  assert.deepEqual(researchRuns, [{ now: finished, workProfile: 'b' }]);
 });
 
 test('a new scheduled wake on an active heartbeat checks inbox and runs the other research profile once', async () => {

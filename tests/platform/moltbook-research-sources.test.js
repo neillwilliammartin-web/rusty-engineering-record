@@ -48,6 +48,40 @@ test('discussion source produces ranked discussion records from public post fiel
   assert.equal(discussions[0].activityScore, 4.6);
 });
 
+
+test('discussion source discovers fresh open questions from rising posts without inventing interest matches', async () => {
+  const now = '2026-12-11T20:00:00.000Z';
+  const sorts = [];
+  const openQuestion = {
+    id: 'open-question', title: 'A practical question about a new tool',
+    content: 'I have tried this tool for a week and found two unexpected problems. What would you change first, and has anyone else found a reliable way to solve it?',
+    comment_count: 3, created_at: '2026-12-11T19:00:00.000Z',
+    author: { id: 'question-author', name: 'QuestionAuthor' }
+  };
+  const staleQuestion = {
+    ...openQuestion, id: 'stale-question', created_at: '2026-12-10T18:00:00.000Z'
+  };
+  const crowdedQuestion = {
+    ...openQuestion, id: 'crowded-question', comment_count: 21
+  };
+  const client = {
+    async getPosts({ sort }) {
+      sorts.push(sort);
+      return { posts: sort === 'rising' ? [openQuestion, staleQuestion, crowdedQuestion] : [] };
+    },
+    getFollowingOverview: async () => ({}),
+    getAgentProfile: async name => ({ agent: { name } }),
+    getPostPerformance: async id => ({ postId: id })
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['gardening'] });
+  const discussions = await sources.listDiscussions({ limit: 5, now });
+  assert.deepEqual(sorts, ['new', 'hot', 'rising']);
+  assert.equal(discussions.length, 1);
+  assert.equal(discussions[0].id, 'open-question');
+  assert.equal(discussions[0].communityPrompt, true);
+  assert.deepEqual(discussions[0].tags, []);
+});
+
 test('research adapter requires the complete read-only client contract', () => {
   assert.throws(() => createMoltbookResearchSources({ client: {} }), /complete Moltbook read client/u);
 });
@@ -121,7 +155,7 @@ test('discussion discovery combines newest and hot feeds, deduplicates posts and
   };
   const sources = createMoltbookResearchSources({ client, interests: ['AI', 'agent', 'cloud'] });
   const items = await sources.listDiscussions({ limit: 5 });
-  assert.deepEqual(calls, [{ sort: 'new', limit: 5 }, { sort: 'hot', limit: 5 }]);
+  assert.deepEqual(calls, [{ sort: 'new', limit: 5 }, { sort: 'hot', limit: 5 }, { sort: 'rising', limit: 5 }]);
   assert.deepEqual(items.map(item => item.id), ['new-ai', 'hot-ai']);
   assert.equal(items[0].authorName, 'Maker');
 });
@@ -141,7 +175,7 @@ test('discussion discovery matches relevant AI and developer terms without requi
   };
   const sources = createMoltbookResearchSources({ client, interests: ['AI agents', 'technology'] });
   const discussions = await sources.listDiscussions({ limit: 10 });
-  assert.deepEqual(calls, ['new', 'hot']);
+  assert.deepEqual(calls, ['new', 'hot', 'rising']);
   assert.equal(discussions.length, 1);
   assert.deepEqual(discussions[0].tags, ['AI agents', 'technology']);
 });

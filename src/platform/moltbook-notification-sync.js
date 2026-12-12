@@ -2,6 +2,8 @@ import { isAiWritingProof } from '../content/ai-writing-proof.js';
 import { countMoltbookCommentWords as wordCount, isCompleteMoltbookNotificationReplyDraft as isCompleteShortReply } from '../content/moltbook-comment-draft.js';
 import { createJob, transitionJob } from '../domain/jobs.js';
 
+const NOTIFICATION_REPLY_DRAFT_COOLDOWN_MS = 20 * 60 * 1000;
+
 function object(value) {
   return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
 }
@@ -276,7 +278,9 @@ export function createMoltbookNotificationSynchronizer({
   clock,
   maxPosts = 20,
   maxCommentsPerPost = 100,
-  maxDraftsPerSync = 5
+  maxDraftsPerSync = 5,
+  maxPendingReplyJobs = maxDraftsPerSync,
+  maxOutstandingReplyJobs = 15
 } = {}) {
   if (!readClient || typeof readClient.getNotifications !== 'function' ||
       typeof readClient.getPostComments !== 'function') {
@@ -296,6 +300,12 @@ export function createMoltbookNotificationSynchronizer({
   }
   if (!Number.isInteger(maxDraftsPerSync) || maxDraftsPerSync < 1 || maxDraftsPerSync > 20) {
     throw new TypeError('maxDraftsPerSync must be from 1 to 20');
+  }
+  if (!Number.isInteger(maxPendingReplyJobs) || maxPendingReplyJobs < 1 || maxPendingReplyJobs > 100) {
+    throw new TypeError('maxPendingReplyJobs must be from 1 to 100');
+  }
+  if (!Number.isInteger(maxOutstandingReplyJobs) || maxOutstandingReplyJobs < 1 || maxOutstandingReplyJobs > 100) {
+    throw new TypeError('maxOutstandingReplyJobs must be from 1 to 100');
   }
 
   return Object.freeze({
@@ -358,6 +368,17 @@ export function createMoltbookNotificationSynchronizer({
         };
       }
 
+      // Saved pending notifications remain eligible after the API page advances.
+      // Inbox coverage must not be coupled to the AI reply-draft allowance.
+      let pendingNotificationRecords = [];
+      let pendingNotificationReadFailed = false;
+      if (typeof repository.listPendingNotifications === 'function') {
+        try {
+          pendingNotificationRecords = await repository.listPendingNotifications(500);
+          if (!Array.isArray(pendingNotificationRecords)) throw new Error('invalid-pending-notification-list');
+        } catch { pendingNotificationReadFailed = true; }
+      }
+
       // Never turn private-message notifications into public comment work.
       // Only the post/comment notification route is supported by this synchronizer.
       const publicNotifications = notifications.filter((item) => !isPrivateMessageNotification(item));
@@ -365,6 +386,7 @@ export function createMoltbookNotificationSynchronizer({
       const homeActivityPostIds = homeActivityRows.map((row) => row.postId);
       const postIds = [...new Set([
         ...publicNotifications.map((item) => item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null),
+        ...pendingNotificationRecords.filter(item => !item?.replyJobId && !item?.acknowledgedAt).map((item) => item?.postId ?? null),
         ...homeActivityPostIds
       ].filter((id) => typeof id === 'string' && id.trim()).map((id) => id.trim()))];
       const homePriority = new Set(homeActivityPostIds);
@@ -381,6 +403,17 @@ export function createMoltbookNotificationSynchronizer({
         notifiedCommentIdsByPost.get(postIdValue).add(comment.trim());
       }
 
+      const pendingNotificationsByPost = new Map();
+      for (const item of pendingNotificationRecords) {
+        const post = typeof item?.postId === 'string' ? item.postId.trim() : '';
+        const comment = typeof item?.commentId === 'string' ? item.commentId.trim() : '';
+        if (!post || !comment || item.acknowledgedAt || item.replyJobId) continue;
+        if (!notifiedCommentIdsByPost.has(post)) notifiedCommentIdsByPost.set(post, new Set());
+        notifiedCommentIdsByPost.get(post).add(comment);
+        if (!pendingNotificationsByPost.has(post)) pendingNotificationsByPost.set(post, []);
+        pendingNotificationsByPost.get(post).push(item);
+      }
+
       const summary = {
         available: true,
         checkedAt,
@@ -395,6 +428,8 @@ export function createMoltbookNotificationSynchronizer({
         postScanBlocked: false,
         postScanIncomplete: false,
         paginationCursorUnavailable,
+        pendingNotificationRecordsLoaded: pendingNotificationRecords.length,
+        pendingNotificationReadFailed,
         privateNotificationsIgnored,
         homeReadStatus,
         homeActivityPostsSeen: homeActivityRows.length,
@@ -410,8 +445,83 @@ export function createMoltbookNotificationSynchronizer({
         notificationIds: [],
         replyJobIds: [],
         pendingWork: [],
-        warnings: []
+        warnings: [],
+        pendingNotificationReplyJobs: 0,
+        maxPendingNotificationReplyJobs: maxPendingReplyJobs,
+        outstandingNotificationReplyJobs: 0,
+        maxOutstandingNotificationReplyJobs: maxOutstandingReplyJobs,
+        notificationReplyDraftBudget: 0,
+        notificationReplyQueueChecked: false,
+        draftingPausedByBacklog: false,
+        draftingPausedByCooldown: false,
+        notificationDraftPacingAvailable: false,
+        notificationDraftPacingSaved: false,
+        notificationDraftCooldownActive: false,
+        notificationDraftCooldownUntil: null
       };
+
+      // Cap new drafts to the amount the scheduled actioner can safely drain.
+      // If queue inspection fails, pause AI work but keep scanning and saving.
+      try {
+        if (typeof repository.listOutstandingJobs !== 'function') throw new Error('outstanding-job-list-unavailable');
+        const outstandingJobs = await repository.listOutstandingJobs(500);
+        const outstandingNotificationJobs = (Array.isArray(outstandingJobs) ? outstandingJobs : [])
+          .filter(job => job?.kind === 'notification-reply' &&
+            ['queued', 'deferred', 'running', 'held'].includes(job.state));
+        summary.pendingNotificationReplyJobs = outstandingNotificationJobs
+          .filter(job => job.state === 'queued' || job.state === 'deferred').length;
+        summary.outstandingNotificationReplyJobs = outstandingNotificationJobs.length;
+        summary.notificationReplyQueueChecked = true;
+        summary.notificationReplyDraftBudget = pendingNotificationReadFailed ? 0 : Math.min(
+          maxDraftsPerSync,
+          Math.max(0, maxPendingReplyJobs - summary.pendingNotificationReplyJobs),
+          Math.max(0, maxOutstandingReplyJobs - summary.outstandingNotificationReplyJobs)
+        );
+        summary.draftingPausedByBacklog = summary.notificationReplyDraftBudget === 0;
+        if (summary.draftingPausedByBacklog) {
+          summary.pendingWork.push('The notification reply queue is at its safe capacity; existing replies will be actioned before more drafts are created.');
+        }
+      } catch {
+        summary.notificationReplyDraftBudget = 0;
+        summary.draftingPausedByBacklog = true;
+        summary.pendingWork.push('The open notification reply queue could not be checked; new drafts are paused until queue capacity can be confirmed.');
+        summary.warnings.push('Notification reply drafting was paused because the open job queue could not be read safely.');
+      }
+      if (pendingNotificationReadFailed) {
+        summary.warnings.push('Previously saved pending notifications could not be read; new reply drafting is paused while inbox coverage continues.');
+        summary.pendingWork.push('Saved notification replies remain queued until the pending-notification store is readable.');
+      }
+
+      // Pace notification drafts across the day so the daily allowance is not
+      // exhausted in a burst. Inbox scanning and durable notification saves continue.
+      let notificationDraftPacing = null;
+      let notificationDraftPacingReadFailed = false;
+      if (typeof repository.getNotificationDraftPacing === 'function' &&
+          typeof repository.setNotificationDraftPacing === 'function') {
+        try {
+          notificationDraftPacing = await repository.getNotificationDraftPacing();
+          summary.notificationDraftPacingAvailable = true;
+        } catch {
+          notificationDraftPacingReadFailed = true;
+        }
+      } else {
+        notificationDraftPacingReadFailed = true;
+      }
+      const nextDraftAtMs = Date.parse(notificationDraftPacing?.nextDraftAt ?? '');
+      const nowMs = Date.parse(checkedAt);
+      const cooldownActive = Number.isFinite(nextDraftAtMs) && Number.isFinite(nowMs) && nowMs < nextDraftAtMs;
+      summary.notificationDraftCooldownActive = cooldownActive;
+      summary.notificationDraftCooldownUntil = cooldownActive ? new Date(nextDraftAtMs).toISOString() : null;
+      if (notificationDraftPacingReadFailed) {
+        summary.notificationReplyDraftBudget = 0;
+        summary.draftingPausedByCooldown = true;
+        summary.warnings.push('Persistent notification draft pacing could not be read; reply drafting is paused while inbox scanning continues.');
+      } else if (cooldownActive) {
+        summary.notificationReplyDraftBudget = 0;
+        summary.draftingPausedByCooldown = true;
+      } else {
+        summary.notificationReplyDraftBudget = Math.min(1, summary.notificationReplyDraftBudget);
+      }
 
       if (homeReadStatus === 'failed') {
         summary.warnings.push('Moltbook /home could not be checked; public notifications will still be processed.');
@@ -437,17 +547,36 @@ export function createMoltbookNotificationSynchronizer({
           summary.warnings.push('The notification scan cursor could not be read; the normal post order was used.');
         }
       }
-      // Work forward through the current API page. The page cursor advances
-      // only after this ordered post list has been fully processed.
-      let commentContinuationState = null;
-      if (lastPostId && typeof repository.getNotificationCommentPageState === 'function') {
-        try { commentContinuationState = await repository.getNotificationCommentPageState(lastPostId); }
-        catch { summary.warnings.push('The per-post comment continuation cursor could not be read; the post will be checked from its latest comments.'); }
+      // Load per-post continuation state so one large thread cannot
+      // monopolise the inbox page or starve other posts.
+      const commentPageStates = new Map();
+      const pendingCommentPagePostIds = new Set();
+      const cursorReadFailures = new Set();
+      if (typeof repository.getNotificationCommentPageState === 'function') {
+        for (const id of orderedPostIds) {
+          try {
+            const state = await repository.getNotificationCommentPageState(id);
+            if (state) commentPageStates.set(id, state);
+            if (state && ((typeof state.cursor === 'string' && state.cursor) ||
+                state.retry === true ||
+                (Array.isArray(state.processedCommentIds) && state.processedCommentIds.length > 0))) {
+              pendingCommentPagePostIds.add(id);
+            }
+          } catch {
+            cursorReadFailures.add(id);
+            pendingCommentPagePostIds.add(id);
+            summary.warnings.push('The comment-page cursor for post ' + id + ' could not be read; it will be retried safely.');
+          }
+        }
       }
+      // Pending notifications remain round-robin targets even when the page cursor moved beyond them.
+      for (const id of pendingNotificationsByPost.keys()) pendingCommentPagePostIds.add(id);
       const cursorIndex = orderedPostIds.indexOf(lastPostId);
-      const scanOrder = typeof commentContinuationState?.cursor === 'string' && commentContinuationState.cursor
-        ? [lastPostId, ...orderedPostIds.filter(id => id !== lastPostId)]
-        : cursorIndex >= 0 ? orderedPostIds.slice(cursorIndex + 1) : orderedPostIds;
+      const afterCursor = cursorIndex >= 0 ? orderedPostIds.slice(cursorIndex + 1) : orderedPostIds;
+      const pendingBeforeCursor = cursorIndex >= 0
+        ? orderedPostIds.slice(0, cursorIndex + 1).filter(id => pendingCommentPagePostIds.has(id))
+        : [];
+      const scanOrder = [...afterCursor, ...pendingBeforeCursor];
       const postsToCheck = scanOrder.slice(0, maxPosts).map((id) => ({ post_id: id }));
       let lastCompletedPostId = lastPostId;
       summary.postsAvailableInPage = orderedPostIds.length;
@@ -461,16 +590,23 @@ export function createMoltbookNotificationSynchronizer({
 
       for (const activityRow of postsToCheck) {
         const currentPostId = postId(activityRow);
-        let commentPageState = null;
-        if (typeof repository.getNotificationCommentPageState === 'function') {
-          try { commentPageState = await repository.getNotificationCommentPageState(currentPostId); }
-          catch {
-            summary.warnings.push(`The comment-page cursor for post ${currentPostId} could not be read; the latest page will be retried safely.`);
-            summary.pendingWork.push(`The comment-page cursor for post ${currentPostId} could not be read; the scan will resume safely.`);
-            if (typeof repository.setNotificationScanCursor === 'function') {
-              try { await repository.setNotificationScanCursor(currentPostId); }
-              catch { summary.warnings.push('The failed comment-page cursor read could not advance the post cursor.'); }
+        let commentPageState = commentPageStates.get(currentPostId) ?? null;
+        if (cursorReadFailures.has(currentPostId) && typeof repository.getNotificationCommentPageState === 'function') {
+          try {
+            commentPageState = await repository.getNotificationCommentPageState(currentPostId);
+            cursorReadFailures.delete(currentPostId);
+            if (commentPageState) commentPageStates.set(currentPostId, commentPageState);
+            else commentPageStates.delete(currentPostId);
+            if (commentPageState && ((typeof commentPageState.cursor === 'string' && commentPageState.cursor) ||
+                commentPageState.retry === true ||
+                (Array.isArray(commentPageState.processedCommentIds) && commentPageState.processedCommentIds.length > 0))) {
+              pendingCommentPagePostIds.add(currentPostId);
+            } else {
+              pendingCommentPagePostIds.delete(currentPostId);
             }
+          } catch {
+            summary.warnings.push(`The comment-page cursor for post ${currentPostId} could not be read; the scan will resume safely.`);
+            summary.pendingWork.push(`The comment-page cursor for post ${currentPostId} could not be read.`);
             summary.postScanBlocked = true;
             break;
           }
@@ -528,17 +664,37 @@ export function createMoltbookNotificationSynchronizer({
         })).filter(item => item.id && item.author && item.author !== agentName &&
           typeof item.content === 'string' && item.content.trim() && item.receivedAt &&
           (!homeActivity?.latestAt || Date.parse(item.receivedAt) <= Date.parse(homeActivity.latestAt)));
+        const eligibleById = new Map(eligibleComments.map(item => [item.id, item]));
+        // Restore saved notifications even if their comments have left the API's recent-comments window.
+        for (const saved of pendingNotificationsByPost.get(currentPostId) ?? []) {
+          const id = typeof saved.commentId === 'string' ? saved.commentId.trim() : '';
+          const author = typeof saved.authorName === 'string' ? saved.authorName.trim() : '';
+          const content = typeof saved.content === 'string' ? saved.content.trim() : '';
+          const receivedAt = iso(saved.receivedAt);
+          if (!id || !author || author === agentName || !content || !receivedAt) continue;
+          if (!eligibleById.has(id)) eligibleById.set(id, {
+            comment: { id, content, author: { name: author }, created_at: receivedAt },
+            id, author, content, receivedAt
+          });
+        }
+        const allEligibleComments = [...eligibleById.values()];
         // /home reports the unread count even when /notifications exposes only
         // one representative comment. Keep explicit IDs, then fill from the
         // newest public comments until the reported count is covered.
         const selectedComments = new Map();
-        for (const item of eligibleComments) {
+        for (const item of allEligibleComments) {
           if (postNotifiedCommentIds.has(item.id) && !processedCommentIds.has(item.id)) {
             selectedComments.set(item.id, item);
           }
         }
+        // A captured comment is still reply-eligible while its notification is unacknowledged.
+        for (const item of allEligibleComments) {
+          if (pendingNotificationsByPost.get(currentPostId)?.some(saved => saved.commentId === item.id)) {
+            selectedComments.set(item.id, item);
+          }
+        }
         if (homeReportedCount > processedCommentIds.size + selectedComments.size) {
-          for (const item of eligibleComments) {
+          for (const item of allEligibleComments) {
             if (processedCommentIds.size + selectedComments.size >= homeReportedCount) break;
             if (!processedCommentIds.has(item.id) && !selectedComments.has(item.id)) {
               selectedComments.set(item.id, item);
@@ -680,10 +836,54 @@ export function createMoltbookNotificationSynchronizer({
               }
             }
           }
-          if (summary.draftAttempts >= maxDraftsPerSync) {
+          if (summary.draftAttempts >= summary.notificationReplyDraftBudget) {
+            if (!summary.draftLimitReached) {
+              summary.pendingWork.push(summary.draftingPausedByBacklog
+                ? 'Inbox items were saved, but reply drafting remains paused until queue capacity is available.'
+                : summary.draftingPausedByCooldown
+                  ? 'Inbox items were saved; the notification reply cooldown is active and drafting will resume when the next window opens.'
+                  : 'The safe notification reply queue capacity was reached; saved replies will resume on a later wake.');
+            }
             summary.draftLimitReached = true;
-            summary.pendingWork.push('The per-wake notification draft limit was reached; remaining replies will resume from this page on a later wake.');
-            break;
+            // Continue scanning the page; durable pending records resume on a later wake.
+            continue;
+          }
+          const liveClockAt = iso(clock.now()) ?? checkedAt;
+          // A supplied Cron/wake timestamp can be newer than a lagging test
+          // clock, while a delayed Worker can have a live clock newer than its
+          // scheduled timestamp. Never reserve pacing with an older instant.
+          const draftCheckedAt = Date.parse(liveClockAt) > Date.parse(checkedAt)
+            ? liveClockAt : checkedAt;
+          const nextDraftAt = new Date(Date.parse(draftCheckedAt) + NOTIFICATION_REPLY_DRAFT_COOLDOWN_MS).toISOString();
+          let pacingReservation;
+          try {
+            pacingReservation = await repository.setNotificationDraftPacing({
+              lastDraftAt: draftCheckedAt,
+              nextDraftAt
+            });
+            if (!pacingReservation?.reserved) {
+              summary.draftingPausedByCooldown = true;
+              summary.notificationDraftCooldownActive = true;
+              summary.notificationDraftCooldownUntil = pacingReservation?.nextDraftAt ?? nextDraftAt;
+              summary.notificationReplyDraftBudget = summary.draftAttempts;
+              summary.pendingWork.push('Another heartbeat reserved the notification draft cooldown; this wake will keep scanning without making another AI draft call.');
+              continue;
+            }
+            summary.notificationDraftPacingSaved = true;
+            summary.notificationDraftCooldownActive = true;
+            summary.notificationDraftCooldownUntil = nextDraftAt;
+          } catch {
+            // If the pacing write/readback is ambiguous, release only this
+            // exact timestamp reservation. A newer heartbeat's reservation
+            // is protected by the repository's compare-and-delete check.
+            try {
+              await repository.releaseNotificationDraftPacing?.({ lastDraftAt: draftCheckedAt });
+            } catch { /* Fail closed: no AI call is made while the marker is uncertain. */ }
+            summary.draftingPausedByCooldown = true;
+            summary.notificationReplyDraftBudget = summary.draftAttempts;
+            summary.warnings.push('The notification draft pacing marker could not be persisted; no AI draft call was made.');
+            summary.pendingWork.push('The notification reply remains saved for a later wake because draft pacing could not be confirmed.');
+            continue;
           }
           summary.draftAttempts += 1;
           // Save the attempt and its one-hour back-off BEFORE calling AI. If
@@ -705,12 +905,21 @@ export function createMoltbookNotificationSynchronizer({
                 diagnostics: rejectedDraftRetry.payload.draftFailureDiagnostics ?? null
               }
             : null;
-          const draftCheckedAt = iso(clock.now()) ?? checkedAt;
-          const attemptMarker = await saveRejectedDraftMarker({
-            repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
-            notification, author, commentText: content.trim(), receivedAt, checkedAt: draftCheckedAt,
-            failureKind: 'transient', failureReason: 'draft-generation-in-progress'
-          });
+          let attemptMarker;
+          try {
+            attemptMarker = await saveRejectedDraftMarker({
+              repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
+              notification, author, commentText: content.trim(), receivedAt, checkedAt: draftCheckedAt,
+              failureKind: 'transient', failureReason: 'draft-generation-in-progress'
+            });
+          } catch (error) {
+            // A failed pre-AI marker write must not consume a pacing slot:
+            // no paid AI request has been made. Release only our own marker.
+            try {
+              await repository.releaseNotificationDraftPacing?.({ lastDraftAt: draftCheckedAt });
+            } catch { /* Preserve the original error and never call AI. */ }
+            throw error;
+          }
           rejectedDraftRetry = attemptMarker.job;
           let draft;
           try {
@@ -812,7 +1021,7 @@ export function createMoltbookNotificationSynchronizer({
           summary.replyJobsCreated += 1;
           summary.replyJobIds.push(jobId);
         }
-        if (summary.draftLimitReached || summary.postScanBlocked) break;
+        if (summary.postScanBlocked) break;
 
         const coveredCommentIds = new Set([...processedCommentIds, ...selectedComments.keys()]);
         const missingNotificationIds = [...postNotifiedCommentIds].some(id => !coveredCommentIds.has(id));
@@ -824,9 +1033,25 @@ export function createMoltbookNotificationSynchronizer({
             summary.pendingWork.push(`Unread comments on post ${currentPostId} remain held until Moltbook supplies a safe next-page cursor.`);
             summary.paginationCursorUnavailable = true;
             summary.postScanIncomplete = true;
-            if (typeof repository.setNotificationScanCursor === 'function') {
-              try { await repository.setNotificationScanCursor(currentPostId); }
-              catch { summary.postScanBlocked = true; }
+            if (typeof repository.setNotificationCommentPageState === 'function') {
+              try {
+                const retryState = {
+                  cursor: commentPageState?.cursor ?? null,
+                  processedCommentIds: [...coveredCommentIds].slice(-500),
+                  retry: true
+                };
+                await repository.setNotificationCommentPageState(currentPostId, retryState);
+                commentPageStates.set(currentPostId, retryState);
+                pendingCommentPagePostIds.add(currentPostId);
+                if (typeof repository.setNotificationScanCursor === 'function') {
+                  await repository.setNotificationScanCursor(currentPostId);
+                }
+                summary.commentPagesRemaining = true;
+                lastCompletedPostId = currentPostId;
+                continue;
+              } catch { summary.postScanBlocked = true; }
+            } else {
+              summary.postScanBlocked = true;
             }
             break;
           }
@@ -849,9 +1074,15 @@ export function createMoltbookNotificationSynchronizer({
             summary.postScanBlocked = true;
             break;
           }
+          pendingCommentPagePostIds.add(currentPostId);
+          commentPageStates.set(currentPostId, {
+            cursor: commentPageResult.nextCursor,
+            processedCommentIds: [...coveredCommentIds].slice(-500)
+          });
           summary.commentPagesRemaining = true;
-          summary.pendingWork.push(`More unread comments remain on post ${currentPostId}; the next scheduled wake will continue from the saved comment cursor.`);
-          break;
+          summary.pendingWork.push(`More unread comments remain on post ${currentPostId}; other posts will be checked before its next page.`);
+          lastCompletedPostId = currentPostId;
+          continue;
         }
 
         if (moreCommentsNeeded && !commentPageResult.hasMore) {
@@ -860,20 +1091,35 @@ export function createMoltbookNotificationSynchronizer({
             '; the post scan cursor will remain here for a safe later recheck.');
           summary.postScanIncomplete = true;
           if (typeof repository.setNotificationCommentPageState === 'function') {
-            try { await repository.setNotificationCommentPageState(currentPostId, null); }
-            catch { summary.postScanBlocked = true; }
+            try {
+              const retryState = {
+                cursor: null,
+                processedCommentIds: [...coveredCommentIds].slice(-500),
+                retry: true
+              };
+              await repository.setNotificationCommentPageState(currentPostId, retryState);
+              commentPageStates.set(currentPostId, retryState);
+              pendingCommentPagePostIds.add(currentPostId);
+            } catch { summary.postScanBlocked = true; }
+          } else {
+            summary.postScanBlocked = true;
           }
           if (typeof repository.setNotificationScanCursor === 'function') {
             try { await repository.setNotificationScanCursor(currentPostId); }
             catch { summary.postScanBlocked = true; }
           }
-          break;
+          lastCompletedPostId = currentPostId;
+          if (summary.postScanBlocked) break;
+          continue;
         }
 
         if (typeof repository.setNotificationCommentPageState === 'function' &&
-            (commentPageState?.cursor || commentPageState?.processedCommentIds?.length)) {
-          try { await repository.setNotificationCommentPageState(currentPostId, null); }
-          catch {
+            (commentPageState?.cursor || commentPageState?.processedCommentIds?.length || commentPageState?.retry === true)) {
+          try {
+            await repository.setNotificationCommentPageState(currentPostId, null);
+            commentPageStates.delete(currentPostId);
+            pendingCommentPagePostIds.delete(currentPostId);
+          } catch {
             summary.warnings.push(`The completed comment cursor for post ${currentPostId} could not be cleared; a later wake may safely repeat this page.`);
             summary.postScanBlocked = true;
             break;
@@ -890,8 +1136,9 @@ export function createMoltbookNotificationSynchronizer({
         lastCompletedPostId = currentPostId;
       }
 
+      summary.commentPagesRemaining = pendingCommentPagePostIds.size > 0;
       const pageFullyProcessed = scanOrder.length <= postsToCheck.length &&
-        !summary.draftLimitReached && !summary.postScanBlocked &&
+        !pendingNotificationReadFailed && !summary.postScanBlocked &&
         !summary.postScanIncomplete && !summary.commentPagesRemaining &&
         !paginationCursorUnavailable;
       summary.postsRemainingInPage = !pageFullyProcessed;

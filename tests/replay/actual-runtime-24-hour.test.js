@@ -255,7 +255,7 @@ test('actual production scheduled handler replays posts, community comments and 
     verificationStatus: 'verified'
   });
 
-  const notifications = Array.from({ length: 15 }, (_, index) => ({
+  const notifications = Array.from({ length: 25 }, (_, index) => ({
     post_id: `notice-post-${index + 1}`,
     comment_id: `notice-comment-${index + 1}`
   }));
@@ -334,7 +334,7 @@ test('actual production scheduled handler replays posts, community comments and 
 
   // Seed 30 ordinary community replies in the same durable D1 job queue.
   const seedRuntime = createRuntime();
-  for (let index = 1; index <= 30; index += 1) {
+  for (let index = 1; index <= 25; index += 1) {
     await seedRuntime.repository.saveJob(createJob({
       id: `community-comment-${index}`,
       idempotencyKey: `community-comment-${index}-key`,
@@ -390,13 +390,13 @@ test('actual production scheduled handler replays posts, community comments and 
   const postJobs = await Promise.all(slots.map((slot) =>
     finalRuntime.repository.getJob(`scheduled-post:${DAY}:${slot.name}`)
   ));
-  const ordinaryJobs = await Promise.all(Array.from({ length: 30 }, (_, index) =>
+  const ordinaryJobs = await Promise.all(Array.from({ length: 25 }, (_, index) =>
     finalRuntime.repository.getJob(`community-comment-${index + 1}`)
   ));
-  const notificationJobs = await Promise.all(Array.from({ length: 15 }, (_, index) =>
+  const notificationJobs = await Promise.all(Array.from({ length: 25 }, (_, index) =>
     finalRuntime.repository.getJob(`notification-reply:notice-comment-${index + 1}`)
   ));
-  const notificationsSaved = await Promise.all(Array.from({ length: 15 }, (_, index) =>
+  const notificationsSaved = await Promise.all(Array.from({ length: 25 }, (_, index) =>
     finalRuntime.repository.getNotification(`moltbook-notification:notice-comment-${index + 1}`)
   ));
 
@@ -411,25 +411,25 @@ test('actual production scheduled handler replays posts, community comments and 
 
 
   assert.ok(postJobs.every((job) => job?.state === 'completed'), 'all five original posts must complete');
-  assert.ok(ordinaryJobs.every((job) => job?.state === 'completed'), 'all 30 community comments must complete');
+  assert.ok(ordinaryJobs.every((job) => job?.state === 'completed'), 'all 25 community comments must complete');
 
-  assert.ok(notificationJobs.every((job) => job?.state === 'completed'), 'all 15 notification replies must complete');
+  assert.ok(notificationJobs.every((job) => job?.state === 'completed'), 'all 25 notification replies must complete');
   assert.ok(notificationsSaved.every((item) => item?.acknowledgedAt), 'notifications are acknowledged only after visible public replies');
-  assert.equal(platform.writes.length, 50, 'five posts plus 30 community comments plus 15 notification replies');
+  assert.equal(platform.writes.length, 55, 'five posts plus 25 community comments plus 25 notification replies');
   assert.equal(postDraft, 5, 'one original-post draft per daily slot');
-  assert.equal(notificationDraft, 15, 'one AI draft per distinct public notification');
-  assert.equal(aiCalls.length, 20, 'all 20 AI writing calls must be accounted');
+  assert.equal(notificationDraft, 25, 'one AI draft per distinct public notification');
+  assert.equal(aiCalls.length, 30, 'all 25 AI writing calls must be accounted');
 
   const reportAt = `${DAY}T23:45:00.000Z`;
   const ordinaryBudget = await finalRuntime.repository.getBudgetSnapshot('ordinaryComments', reportAt);
   const notificationBudget = await finalRuntime.repository.getBudgetSnapshot('notificationReplies', reportAt);
   const aiBudget = await finalRuntime.repository.getBudgetSnapshot('aiNeurons', reportAt);
   const usage = await finalRuntime.repository.getAiUsageReport(reportAt);
-  assert.equal(ordinaryBudget.used, 30, 'community comments use their own daily bucket');
-  assert.equal(notificationBudget.used, 15, 'notifications use their protected daily bucket');
-  assert.equal(aiBudget.used, 2_740, 'measured shared use plus 20 Rusty calls is counted in one ledger');
-  assert.equal(usage.calls, 22, 'two other-Worker reservations plus 20 Rusty AI calls');
-  assert.equal(usage.measured, 2_740);
+  assert.equal(ordinaryBudget.used, 25, 'community comments use their own daily bucket');
+  assert.equal(notificationBudget.used, 25, 'notifications use their protected daily bucket');
+  assert.equal(aiBudget.used, 2_860, 'measured shared use plus 25 Rusty calls is counted in one ledger');
+  assert.equal(usage.calls, 32, 'two other-Worker reservations plus 25 Rusty AI calls');
+  assert.equal(usage.measured, 2_860);
   assert.ok(aiBudget.used <= aiBudget.dailyLimit);
   assert.ok(researchRuns > 0, 'the real research lane must run once required public work clears during the 24-hour replay');
 });

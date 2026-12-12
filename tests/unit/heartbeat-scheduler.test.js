@@ -388,6 +388,37 @@ test('three-comment cap closes the logical heartbeat so deferred comments can ru
 });
 
 
+
+test('scheduler passes a 60-minute deadline and closes when the worker reaches it', async () => {
+  const store = repository();
+  let received = null;
+  const result = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T03:15:00.000Z',
+    wakeAt: '2026-12-11T03:15:00.000Z',
+    runId: 'worker-reaches-logical-heartbeat-deadline',
+    runStep: async input => {
+      received = input;
+      return {
+        logicalHeartbeatDeadlineReached: true,
+        heartbeatFinishedAt: '2026-12-11T04:15:01.000Z',
+        heartbeatReport: {
+          status: 'completed-with-holds',
+          finishedAt: '2026-12-11T04:15:01.000Z'
+        }
+      };
+    }
+  });
+
+  assert.equal(received.deadlineAt, '2026-12-11T04:15:00.000Z');
+  assert.equal(result.action, 'logical-heartbeat-time-limit-reached');
+  assert.equal(result.logicalHeartbeatClosed, true);
+  assert.equal(result.finishedAt, '2026-12-11T04:15:01.000Z');
+  assert.equal(store.state.activeLogicalHeartbeat, null);
+  assert.equal(store.state.lastLogicalHeartbeat.reason, 'logical-heartbeat-time-limit-reached');
+  assert.equal(store.state.lastLogicalHeartbeat.status, 'completed-with-holds');
+});
+
 test('a logical heartbeat older than 60 minutes closes with holds and the current slot starts fresh', async () => {
   const oldHeartbeat = {
     id: 'rusty-normal-20261209134500000',

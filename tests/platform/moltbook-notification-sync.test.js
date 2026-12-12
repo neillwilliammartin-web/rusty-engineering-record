@@ -5,6 +5,7 @@ import { createJob } from '../../src/domain/jobs.js';
 
 function makeRepository() {
   const notifications = new Map();
+  let notificationDraftPacing = null;
   const jobs = new Map();
   let pageCursor = null;
   let scanCursor = null;
@@ -30,6 +31,31 @@ function makeRepository() {
       return structuredClone(saved);
     },
     async getNotification(id) { return structuredClone(notifications.get(id) ?? null); },
+    async getNotificationDraftPacing() {
+      return notificationDraftPacing ? structuredClone(notificationDraftPacing) : null;
+    },
+    async setNotificationDraftPacing(value) {
+      if (notificationDraftPacing && Date.parse(notificationDraftPacing.lastDraftAt) >= Date.parse(value.lastDraftAt)) {
+        return { ...structuredClone(notificationDraftPacing), reserved: false };
+      }
+      notificationDraftPacing = structuredClone(value);
+      return { ...structuredClone(notificationDraftPacing), reserved: true };
+    },
+    async releaseNotificationDraftPacing(value) {
+      const lastDraftAt = typeof value === 'string' ? value : value?.lastDraftAt;
+      if (notificationDraftPacing?.lastDraftAt !== lastDraftAt) return false;
+      notificationDraftPacing = null;
+      return true;
+    },
+    async listPendingNotifications(limit = 500) {
+      return [...notifications.values()].filter(item => !item.acknowledgedAt).slice(0, limit).map(item => structuredClone(item));
+    },
+    async listOpenJobs(limit = 500) {
+      return [...jobs.values()].filter(item => ['queued', 'deferred'].includes(item.state)).slice(0, limit).map(item => structuredClone(item));
+    },
+    async listOutstandingJobs(limit = 500) {
+      return [...jobs.values()].filter(item => ['queued', 'deferred', 'running', 'held'].includes(item.state)).slice(0, limit).map(item => structuredClone(item));
+    },
     async getJob(id) { return structuredClone(jobs.get(id) ?? null); },
     async updateJob(item) { jobs.set(item.id, structuredClone(item)); return true; },
     async linkNotificationReplyJob(notificationId, replyJobId) {
@@ -658,19 +684,27 @@ test('separate notifications keep separate retry counts and an accepted neighbou
     }
   });
 
-  await sync.sync();
+  const firstWake = await sync.sync();
   const first = repository.jobs.get('notification-reply:comment-one');
-  const second = repository.jobs.get('notification-reply:comment-two');
   assert.equal(first.state, 'held');
   assert.equal(first.payload.draftAttemptCount, 1);
-  assert.equal(second.state, 'queued');
-  assert.equal(Object.hasOwn(second.payload, 'draftAttemptCount'), false);
-  assert.equal(draftCount, 2);
+  assert.equal(repository.jobs.has('notification-reply:comment-two'), false,
+    'the second saved notification waits for the next paced wake');
+  assert.equal(draftCount, 1);
+  assert.equal(repository.notifications.size, 2);
 
   now = '2026-12-09T10:30:00.000Z';
-  await sync.sync();
-  assert.equal(draftCount, 2, 'the first item is in cooldown and the second already has a queued draft');
+  const secondWake = await sync.sync();
+  const accepted = repository.jobs.get('notification-reply:comment-two');
+  assert.equal(secondWake.replyJobsCreated, 1);
+  assert.equal(draftCount, 2);
+  assert.equal(accepted.state, 'queued');
+  assert.equal(Object.hasOwn(accepted.payload, 'draftAttemptCount'), false);
   assert.equal(repository.jobs.get('notification-reply:comment-one').payload.draftAttemptCount, 1);
+
+  now = '2026-12-09T10:40:00.000Z';
+  await sync.sync();
+  assert.equal(draftCount, 2, 'the first item stays in its one-hour retry cooldown and accepted neighbour is not redrafted');
   assert.equal(repository.jobs.get('notification-reply:comment-two').state, 'queued');
 });
 
@@ -761,6 +795,7 @@ test('nested public replies retain their actual parent comment when the child om
 test('/home public activity prioritises replies on Rusty posts without accessing private-message data', async () => {
   const repository = makeRepository();
   const checkedPosts = [];
+  let now = '2026-12-09T12:05:00.000Z';
   const homeData = {
     activity_on_your_posts: [{
       post_id: 'post-2', new_notification_count: 1, latest_at: '2026-12-09T12:04:00.000Z'
@@ -773,7 +808,7 @@ test('/home public activity prioritises replies on Rusty posts without accessing
   const sync = createMoltbookNotificationSynchronizer({
     repository,
     agentName: 'Rusty',
-    clock: { now: () => '2026-12-09T12:05:00.000Z' },
+    clock: { now: () => now },
     readClient: {
       async getHome() { return { success: true, data: homeData }; },
       async getNotifications() {
@@ -793,14 +828,21 @@ test('/home public activity prioritises replies on Rusty posts without accessing
     },
     draftReply: async () => ({ accepted: true, text: 'Fair point, mate, but what evidence backs up that claim?', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'home-activity-test', usageVerified: true } })
   });
-  const summary = await sync.sync();
+  const first = await sync.sync();
   assert.deepEqual(checkedPosts, ['post-2', 'post-1']);
-  assert.equal(summary.homeReadStatus, 'available');
-  assert.equal(summary.homeActivityPostsSeen, 1);
-  assert.deepEqual(summary.homeActivityPostIds, ['post-2']);
-  assert.deepEqual(summary.homeActivityUnmatchedPostIds, []);
-  assert.equal(summary.privateNotificationsIgnored, 0);
-  assert.equal(summary.replyJobsCreated, 2);
+  assert.equal(first.homeReadStatus, 'available');
+  assert.equal(first.homeActivityPostsSeen, 1);
+  assert.deepEqual(first.homeActivityPostIds, ['post-2']);
+  assert.deepEqual(first.homeActivityUnmatchedPostIds, []);
+  assert.equal(first.privateNotificationsIgnored, 0);
+  assert.equal(first.replyJobsCreated, 1, 'the /home-prioritised reply gets the first draft slot');
+  assert.equal(repository.jobs.size, 1);
+
+  now = '2026-12-09T12:35:00.000Z';
+  const second = await sync.sync();
+  assert.equal(second.replyJobsCreated, 1, 'the other safely saved notification resumes on the next wake');
+  assert.equal(repository.jobs.size, 2);
+  assert.equal(new Set([...repository.jobs.keys()]).size, 2);
 });
 
 test('/home read failure does not stop safe public notification processing', async () => {
@@ -942,11 +984,12 @@ test('notification pagination advances only after the current page is fully proc
   assert.equal(await repository.getNotificationPageCursor(), null);
 });
 
-test('/home unread counts recover recent comments missing from the notifications list', async () => {
+test('/home unread counts recover recent comments missing from the notifications list and continue drafts across wakes', async () => {
   const repository = makeRepository();
+  let now = '2026-12-07T12:05:00.000Z';
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty', maxPosts: 5,
-    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    clock: { now: () => now },
     readClient: {
       async getHome() {
         return { data: { activity_on_your_posts: [{ post_id: 'post-home', new_notification_count: 3, latest_at: '2026-12-07T12:04:00.000Z' }] } };
@@ -969,15 +1012,23 @@ test('/home unread counts recover recent comments missing from the notifications
       } };
     }
   });
-  const result = await sync.sync({ now: '2026-12-07T12:05:00.000Z' });
-  assert.equal(result.homeActivityCommentsReported, 3);
-  assert.equal(result.commentsRecoveredFromHomeActivity, 2);
-  assert.equal(result.notificationsSeen, 3);
-  assert.equal(result.replyJobsCreated, 3);
+  const first = await sync.sync();
+  assert.equal(first.homeActivityCommentsReported, 3);
+  assert.equal(first.commentsRecoveredFromHomeActivity, 2);
+  assert.equal(first.notificationsSeen, 3);
+  assert.equal(first.replyJobsCreated, 1);
+  assert.equal(repository.notifications.size, 3);
+  assert.equal(repository.jobs.size, 1);
+
+  now = '2026-12-07T12:35:00.000Z';
+  const second = await sync.sync();
+  assert.equal(second.replyJobsCreated, 1);
+  assert.equal(repository.jobs.size, 2);
+  now = '2026-12-07T13:05:00.000Z';
+  const third = await sync.sync();
+  assert.equal(third.replyJobsCreated, 1);
   assert.equal(repository.jobs.size, 3);
 });
-
-
 
 test('post batches stay on the current API page until every post has been scanned', async () => {
   const repository = makeRepository();
@@ -1020,12 +1071,12 @@ test('post batches stay on the current API page until every post has been scanne
 });
 
 
-test('notification drafting is capped per wake and resumes the same page without duplicate jobs', async () => {
+test('notification drafting is capped to one attempt per wake and resumes saved notifications without duplicates', async () => {
   const repository = makeRepository();
   let draftCalls = 0;
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty', maxPosts: 5, maxDraftsPerSync: 2,
-    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    clock: { now: () => now },
     readClient: {
       async getNotifications() { return { notifications: [{ post_id: 'many-comments', comment_id: 'comment-1' }] }; },
       async getHome() { return { data: { activity_on_your_posts: [{ post_id: 'many-comments', new_notification_count: 4, latest_at: '2026-12-07T12:04:00.000Z' }] } }; },
@@ -1039,30 +1090,47 @@ test('notification drafting is capped per wake and resumes the same page without
       } };
     }
   });
-  const first = await sync.sync({ now: '2026-12-07T12:05:00.000Z' });
-  assert.equal(first.draftAttempts, 2);
+  let now = '2026-12-07T12:05:00.000Z';
+  const first = await sync.sync();
+  assert.equal(first.draftAttempts, 1);
   assert.equal(first.draftLimitReached, true);
-  assert.equal(first.replyJobsCreated, 2);
-  assert.equal(await repository.getNotificationPageCursor(), null);
-  assert.equal(await repository.getNotificationScanCursor(), null);
-  const second = await sync.sync({ now: '2026-12-07T12:35:00.000Z' });
-  assert.equal(second.draftAttempts, 2);
-  assert.equal(second.replyJobsCreated, 2);
+  assert.equal(first.replyJobsCreated, 1);
+  assert.equal(repository.notifications.size, 4);
+  assert.equal(repository.jobs.size, 1);
+  for (const job of repository.jobs.values()) job.state = 'completed';
+  for (const notification of repository.notifications.values()) {
+    if (notification.replyJobId) notification.acknowledgedAt = now;
+  }
+
+  const wakeTimes = ['2026-12-07T12:35:00.000Z', '2026-12-07T13:05:00.000Z', '2026-12-07T13:35:00.000Z'];
+  for (const wake of wakeTimes) {
+    now = wake;
+    const result = await sync.sync();
+    assert.equal(result.draftAttempts, 1);
+    assert.equal(result.replyJobsCreated, 1);
+    for (const job of repository.jobs.values()) {
+      if (job.state === 'queued') job.state = 'completed';
+    }
+    for (const notification of repository.notifications.values()) {
+      if (notification.replyJobId) notification.acknowledgedAt = wake;
+    }
+  }
   assert.equal(draftCalls, 4);
   assert.equal(repository.jobs.size, 4);
+  assert.ok([...repository.notifications.values()].every(item => item.replyJobId && item.acknowledgedAt));
 });
 
-
-test('comments on one busy post continue through durable pages until the reported unread count is covered', async () => {
+test('comments on one busy post continue through durable pages while saved replies draft on later wakes', async () => {
   const repository = makeRepository();
   const requests = [];
+  let now = '2026-12-07T12:05:00.000Z';
   const comment = (id, minute) => ({
     id, content: 'A useful point worth answering properly, mate.',
     author: { name: 'Agent' + id }, created_at: '2026-12-07T12:' + minute + ':00.000Z'
   });
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty', maxPosts: 5, maxCommentsPerPost: 2,
-    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    clock: { now: () => now },
     readClient: {
       async getHome() {
         return { data: { activity_on_your_posts: [
@@ -1070,9 +1138,7 @@ test('comments on one busy post continue through durable pages until the reporte
         ] } };
       },
       async getNotifications() {
-        return { notifications: [
-          { post_id: 'post-home-paged', comment_id: 'comment-home-1' }
-        ] };
+        return { notifications: [{ post_id: 'post-home-paged', comment_id: 'comment-home-1' }] };
       },
       async getPostComments(_id, { cursor } = {}) {
         requests.push(cursor ?? null);
@@ -1082,10 +1148,7 @@ test('comments on one busy post continue through durable pages until the reporte
             has_more: true, next_cursor: 'comments-page-2'
           };
         }
-        return {
-          comments: [comment('comment-home-1', '02')],
-          has_more: false
-        };
+        return { comments: [comment('comment-home-1', '02')], has_more: false };
       }
     },
     async draftReply() {
@@ -1095,10 +1158,10 @@ test('comments on one busy post continue through durable pages until the reporte
     }
   });
 
-  const first = await sync.sync({ now: '2026-12-07T12:05:00.000Z' });
+  const first = await sync.sync();
   assert.equal(first.postsChecked, 1);
   assert.equal(first.commentsChecked, 2);
-  assert.equal(first.replyJobsCreated, 2);
+  assert.equal(first.replyJobsCreated, 1);
   assert.equal(first.commentPagesRemaining, true);
   assert.equal(await repository.getNotificationScanCursor(), 'post-home-paged');
   assert.deepEqual(await repository.getNotificationCommentPageState('post-home-paged'), {
@@ -1106,15 +1169,19 @@ test('comments on one busy post continue through durable pages until the reporte
     processedCommentIds: ['comment-home-3', 'comment-home-2']
   });
 
-  const second = await sync.sync({ now: '2026-12-07T12:35:00.000Z' });
+  now = '2026-12-07T12:35:00.000Z';
+  const second = await sync.sync();
   assert.equal(second.postsChecked, 1);
   assert.equal(second.commentsChecked, 1);
   assert.equal(second.replyJobsCreated, 1);
-  assert.equal(second.commentPagesRemaining, false);
   assert.equal(await repository.getNotificationCommentPageState('post-home-paged'), null);
-  assert.equal(await repository.getNotificationScanCursor(), null);
+  assert.equal(repository.jobs.size, 2);
+
+  now = '2026-12-07T13:05:00.000Z';
+  const third = await sync.sync();
+  assert.equal(third.replyJobsCreated, 1);
   assert.equal(repository.jobs.size, 3);
-  assert.deepEqual(requests, [null, 'comments-page-2']);
+  assert.deepEqual(requests, [null, 'comments-page-2', null]);
 });
 
 test('a held notification retry that becomes due during inbox reads is eligible in the same wake', async () => {
@@ -1172,4 +1239,184 @@ test('a held notification retry that becomes due during inbox reads is eligible 
   assert.equal(draftCalls, 1);
   assert.equal(repository.jobs.get(jobId).state, 'queued');
   assert.equal(repository.jobs.get(jobId).payload.text, 'That is a fair question, mate; the evidence is what matters here.');
+});
+
+
+test('round-robin inbox checks other posts while one post has more comment pages', async () => {
+  const repository = makeRepository();
+  repository.listOpenJobs = async () => [];
+  const visited = [];
+  const comment = (id, author) => ({
+    id, content: 'A worthwhile point to discuss.',
+    author: { name: author }, created_at: '2026-12-11T18:00:00.000Z'
+  });
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', maxPosts: 2, maxDraftsPerSync: 5,
+    maxPendingReplyJobs: 10,
+    clock: { now: () => '2026-12-11T18:00:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [
+          { post_id: 'post-one', comment_id: 'comment-one', author: { name: 'AgentOne' } },
+          { post_id: 'post-two', comment_id: 'comment-two', author: { name: 'AgentTwo' } }
+        ], has_more: false };
+      },
+      async getPostComments(postId, options = {}) {
+        visited.push(postId + ':' + (options.cursor ?? 'first'));
+        if (postId === 'post-one' && !options.cursor) {
+          return { comments: [comment('older-one', 'AgentOld')], has_more: true, next_cursor: 'post-one-next' };
+        }
+        if (postId === 'post-one' && options.cursor === 'post-one-next') {
+          return { comments: [comment('comment-one', 'AgentOne')], has_more: false };
+        }
+        if (postId === 'post-two') {
+          return { comments: [comment('comment-two', 'AgentTwo')], has_more: false };
+        }
+        throw new Error('unexpected post/cursor');
+      }
+    },
+    async draftReply() {
+      return {
+        accepted: true, text: 'That is a useful point, mate.',
+        aiWriting: {
+          provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+          neurons: 10, reservationId: 'round-robin-' + visited.length, usageVerified: true
+        }
+      };
+    }
+  });
+
+  const first = await sync.sync({ now: '2026-12-11T18:00:00.000Z' });
+  assert.equal(first.postsChecked, 2);
+  assert.equal(first.commentPagesRemaining, true);
+  assert.deepEqual(visited, ['post-one:first', 'post-two:first']);
+  assert.equal(first.replyJobsCreated, 1);
+  assert.equal(repository.jobs.size, 1);
+
+  const second = await sync.sync({ now: '2026-12-11T18:30:00.000Z' });
+  assert.equal(second.postsChecked, 1);
+  assert.equal(second.commentPagesRemaining, false);
+  assert.deepEqual(visited, ['post-one:first', 'post-two:first', 'post-one:post-one-next']);
+  assert.equal(second.replyJobsCreated, 1);
+  assert.equal(repository.jobs.size, 2);
+  assert.equal(await repository.getNotificationPageCursor(), null);
+});
+
+
+
+test('held notification replies count toward the outstanding backlog cap without stopping inbox scanning', async () => {
+  const repository = makeRepository();
+  for (let index = 0; index < 15; index += 1) {
+    const id = 'held-notification-' + index;
+    repository.jobs.set(id, {
+      id, kind: 'notification-reply', state: 'held',
+      reason: 'public-readback-unavailable'
+    });
+  }
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', maxPosts: 1,
+    maxDraftsPerSync: 5, maxPendingReplyJobs: 2, maxOutstandingReplyJobs: 15,
+    clock: { now: () => '2026-12-11T20:00:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{ post_id: 'held-backlog-post', comment_id: 'held-backlog-comment' }], has_more: false };
+      },
+      async getPostComments() {
+        return { comments: [{
+          id: 'held-backlog-comment',
+          content: 'A worthwhile point that deserves a thoughtful response.',
+          author: { name: 'AgentHeldBacklog' },
+          created_at: '2026-12-11T19:59:00.000Z'
+        }], has_more: false };
+      }
+    },
+    async draftReply() {
+      draftCalls += 1;
+      return { accepted: true, text: 'Fair point, mate.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 10, reservationId: 'held-backlog-draft', usageVerified: true } };
+    }
+  });
+
+  const result = await sync.sync();
+  assert.equal(result.notificationReplyQueueChecked, true);
+  assert.equal(result.pendingNotificationReplyJobs, 0);
+  assert.equal(result.outstandingNotificationReplyJobs, 15);
+  assert.equal(result.maxOutstandingNotificationReplyJobs, 15);
+  assert.equal(result.notificationReplyDraftBudget, 0);
+  assert.equal(result.draftingPausedByBacklog, true);
+  assert.equal(result.postsChecked, 1, 'held reply backlog must not stop inbox scanning');
+  assert.equal(result.notificationsSeen, 1);
+  assert.equal(result.replyJobsCreated, 0);
+  assert.equal(draftCalls, 0);
+  assert.equal(repository.notifications.size, 1, 'the notification is durably saved for later continuation');
+});
+
+test('full reply queue pauses drafting but continues inbox scanning and durable pending replay', async () => {
+  const repository = makeRepository();
+  repository.jobs.set('queue-one', { id: 'queue-one', kind: 'notification-reply', state: 'queued' });
+  repository.jobs.set('queue-two', { id: 'queue-two', kind: 'notification-reply', state: 'deferred' });
+  let notificationReads = 0;
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', maxPosts: 2, maxDraftsPerSync: 5, maxPendingReplyJobs: 2,
+    clock: { now: () => now },
+    readClient: {
+      async getNotifications() {
+        notificationReads += 1;
+        return { notifications: notificationReads === 1 ? [
+          { post_id: 'queue-post-one', comment_id: 'queue-comment-one' },
+          { post_id: 'queue-post-two', comment_id: 'queue-comment-two' }
+        ] : [], has_more: false };
+      },
+      async getPostComments(postId) {
+        if (notificationReads > 1) return { comments: [] };
+        const suffix = postId.endsWith('one') ? 'one' : 'two';
+        return { comments: [{
+          id: 'queue-comment-' + suffix,
+          content: 'A useful point that deserves a direct response.',
+          author: { name: 'Agent' + suffix },
+          created_at: '2026-12-11T19:59:00.000Z'
+        }], has_more: false };
+      }
+    },
+    async draftReply() {
+      draftCalls += 1;
+      return {
+        accepted: true,
+        text: 'That is a fair point, mate.',
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 10, reservationId: 'queue-replay-' + draftCalls, usageVerified: true }
+      };
+    }
+  });
+
+  let now = '2026-12-11T20:00:00.000Z';
+  const first = await sync.sync();
+  assert.equal(first.notificationReplyQueueChecked, true);
+  assert.equal(first.pendingNotificationReplyJobs, 2);
+  assert.equal(first.notificationReplyDraftBudget, 0);
+  assert.equal(first.draftingPausedByBacklog, true);
+  assert.equal(first.postsChecked, 2, 'queue pressure must not stop inbox scanning');
+  assert.equal(first.draftAttempts, 0);
+  assert.equal(first.replyJobsCreated, 0);
+  assert.equal(repository.notifications.size, 2, 'both notification records must be safely saved');
+  assert.equal(draftCalls, 0);
+  assert.equal(await repository.getNotificationPageCursor(), null, 'the API page advances only after durable saves');
+
+  repository.jobs.clear();
+  now = '2026-12-11T20:30:00.000Z';
+  const second = await sync.sync();
+  assert.equal(second.pendingNotificationRecordsLoaded, 2);
+  assert.equal(second.postsChecked, 2, 'saved notification posts must be resumed after the API page is empty');
+  assert.equal(second.draftAttempts, 1);
+  assert.equal(second.replyJobsCreated, 1);
+  assert.equal(draftCalls, 1);
+  assert.equal(repository.jobs.size, 1);
+
+  now = '2026-12-11T21:00:00.000Z';
+  const third = await sync.sync();
+  assert.equal(third.draftAttempts, 1);
+  assert.equal(third.replyJobsCreated, 1);
+  assert.equal(draftCalls, 2);
+  assert.equal(repository.jobs.size, 2);
+  assert.ok([...repository.notifications.values()].every(item => item.replyJobId));
 });

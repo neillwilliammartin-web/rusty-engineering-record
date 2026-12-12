@@ -165,6 +165,56 @@ test('reused pending reservation is reconciled by authoritative readback and nev
   assert.equal((await repository.getCommunityActionBudgetSnapshot(now)).buckets.ordinary_comment.used, 1);
 });
 
+
+test('an accepted uncertain transport is never resent after an authoritative not-visible recovery readback', async () => {
+  const h = createHarness({ now });
+  const { ports, repository, calls } = communityPorts(h, {
+    readback: async () => ({ available: true, authoritative: true, visible: false })
+  });
+  const base = makeJob('thread-participation', 'accepted-but-not-yet-visible');
+  const reservationKey = `${base.idempotencyKey}:community:${now.slice(0, 10)}:first-attempt`;
+  const job = createJob({
+    ...base,
+    payload: { ...base.payload, communityReservationKey: reservationKey }
+  });
+  await repository.reserveCommunityAction({
+    idempotencyKey: reservationKey, actionType: job.kind, now
+  });
+  await repository.markCommunityActionUncertain(reservationKey, now);
+  ports.storage.outcomes.push({
+    actionId: job.id,
+    idempotencyKey: job.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'unavailable',
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' },
+    submissionEvidence: { accepted: true }
+  });
+  ports.storage.getPublicOutcome = async actionId =>
+    [...ports.storage.outcomes].reverse().find(outcome => outcome.actionId === actionId) ?? null;
+
+  const result = await runHeartbeat({
+    runId: 'accepted-action-readback-recovery',
+    leaseMs: 60_000,
+    jobs: [job],
+    heartbeatState: h.heartbeatState
+  }, ports);
+
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.reason, 'reused-reservation-not-visible-after-accepted-or-unknown-transport');
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.resolution.retryable, false);
+  assert.equal(calls.readbacks.length, 1);
+  assert.equal(calls.submits.length, 0);
+  const outcome = ports.storage.outcomes.at(-1);
+  assert.equal(outcome.transportOutcome, 'accepted');
+  assert.equal(outcome.publicReadback, 'not-visible');
+  assert.equal(outcome.resolution.state, 'uncertain');
+  assert.deepEqual(outcome.submissionEvidence, { accepted: true });
+  const budget = await repository.getCommunityActionBudgetSnapshot(now);
+  assert.equal(budget.buckets.ordinary_comment.uncertain, 1);
+  assert.equal(budget.buckets.ordinary_comment.remaining, 24);
+});
+
 test('ambiguous or non-authoritative readback leaves the reservation charged and holds the job', async () => {
   const h = createHarness({ now });
   const { ports, repository, calls } = communityPorts(h, { readback: async () => ({ available: true, authoritative: false, visible: false }) });
@@ -174,7 +224,7 @@ test('ambiguous or non-authoritative readback leaves the reservation charged and
   assert.equal(calls.submits.length, 1);
   const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
   assert.equal(snapshot.buckets.ordinary_comment.uncertain, 1);
-  assert.equal(snapshot.buckets.ordinary_comment.remaining, 29);
+  assert.equal(snapshot.buckets.ordinary_comment.remaining, 24);
 });
 
 test('no community action is attempted when the persistent budget store or action port is missing', async () => {

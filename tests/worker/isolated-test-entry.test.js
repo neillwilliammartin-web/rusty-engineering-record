@@ -3,16 +3,91 @@ import assert from 'node:assert/strict';
 import isolatedWorker from '../../src/worker/isolated-test-entry.js';
 import { createD1 } from '../helpers/d1.js';
 
+test('public isolated health reports token status without exposing the secret', async () => {
+  const env = { RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token' };
+  const healthUrl = 'https://isolated.test/health';
+  const unauthenticated = await isolatedWorker.fetch(new Request(healthUrl), env);
+  const unauthenticatedBody = await unauthenticated.json();
+  assert.equal(unauthenticatedBody.diagnosticTokenConfigured, true);
+  assert.equal(unauthenticatedBody.suppliedTokenMatches, false);
+  const authenticated = await isolatedWorker.fetch(new Request(healthUrl, {
+    headers: { 'x-rusty-isolated-test-token': 'test-only-token' }
+  }), env);
+  const authenticatedBody = await authenticated.json();
+  assert.equal(authenticatedBody.suppliedTokenMatches, true);
+  assert.equal(JSON.stringify(authenticatedBody).includes('test-only-token'), false);
+});
+
+test('isolated verification endpoint solves an obfuscated challenge with its accounted AI runner and never publishes', async () => {
+  let aiCalls = 0;
+  let verificationCalls = 0;
+  const solution = {
+    operandA: 50,
+    operandB: 25,
+    operator: '+',
+    confidence: 0.99,
+    aE: 'FiFfTy NooToNs',
+    bE: 'TwEnTtY FiV e',
+    opE: 'gAiNs',
+    qE: 'WhAt Is ThE ToTaL FoRcE'
+  };
+  const env = {
+    DB: createD1(),
+    AI: {
+      async run(_model, input) {
+        aiCalls += 1;
+        assert.match(input.messages[0].content, /Solve the final arithmetic question/u);
+        return { response: JSON.stringify(solution), usage: { neurons: 12 } };
+      }
+    },
+    RUSTY_ISOLATED_NO_NETWORK: 'true',
+    RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token'
+  };
+  const url = 'https://isolated.test/verification-self-test';
+  const headers = { 'x-rusty-isolated-test-token': 'test-only-token' };
+  const unauthorised = await isolatedWorker.fetch(new Request(url), {
+    ...env,
+    RUSTY_ISOLATED_TEST_TOKEN: 'different-token'
+  });
+  assert.equal(unauthorised.status, 404);
+  const methodRejected = await isolatedWorker.fetch(new Request(url, { method: 'POST', headers }), env);
+  assert.equal(methodRejected.status, 405);
+  const response = await isolatedWorker.fetch(new Request(url, { headers }), env);
+  const result = await response.json();
+  verificationCalls = result.verificationCalls;
+
+  assert.equal(response.status, 200);
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(result.mode, 'isolated-real-workers-ai-verification');
+  assert.equal(result.model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(result.challengePassed, true);
+  assert.equal(result.verificationStatus, 'verified');
+  assert.equal(result.answer, '75.00');
+  assert.equal(result.verificationCalls, 1);
+  assert.equal(result.aiCalls, 2);
+  assert.equal(result.attemptCount, 2);
+  assert.equal(result.learningRecordSaved, true);
+  assert.equal(result.publicWritesEnabled, false);
+  assert.equal(result.externalFetchAttempts, 0);
+  assert.equal(aiCalls, 2);
+  assert.equal(verificationCalls, 1);
+  assert.equal(result.finalIndependentParsesAccepted, true, 'both final independent parses must pass local checks');
+});
+
 test('isolated network proof endpoint exercises profile, notification and research readers without reaching fetch', async () => {
   const env = {
     DB: createD1(),
     TEST_KV: { async get() { return null; } },
-    RUSTY_ISOLATED_NO_NETWORK: 'true'
+    RUSTY_ISOLATED_NO_NETWORK: 'true',
+    RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token'
   };
   const url = 'https://isolated.test/network-self-test';
-  const methodRejected = await isolatedWorker.fetch(new Request(url, { method: 'POST' }), env);
+  const headers = { 'x-rusty-isolated-test-token': 'test-only-token' };
+  const unauthorised = await isolatedWorker.fetch(new Request(url), env);
+  assert.equal(unauthorised.status, 404);
+  const methodRejected = await isolatedWorker.fetch(new Request(url, { method: 'POST', headers }), env);
   assert.equal(methodRejected.status, 405);
-  const response = await isolatedWorker.fetch(new Request(url), env);
+  const response = await isolatedWorker.fetch(new Request(url, { headers }), env);
   const result = await response.json();
 
   assert.equal(response.status, 200);
@@ -26,7 +101,7 @@ test('isolated network proof endpoint exercises profile, notification and resear
   assert.ok(result.blockedOutboundAttempts > 0);
   assert.equal(result.injectedFetchCalls, 0);
   assert.deepEqual(result.errors, []);
-  const rateLimited = await isolatedWorker.fetch(new Request(url), env);
+  const rateLimited = await isolatedWorker.fetch(new Request(url, { headers }), env);
   assert.equal(rateLimited.status, 429);
 });
 
@@ -65,12 +140,16 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
     DB: createD1(),
     TEST_KV: { async get() { return null; } },
     RUSTY_ISOLATED_NO_NETWORK: 'true',
-    RUSTY_TEST_NOW: '2026-12-10T19:15:00.000Z'
+    RUSTY_TEST_NOW: '2026-12-10T19:15:00.000Z',
+    RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token'
   };
   const url = 'https://isolated.test/run-scheduled-now';
-  const getRejected = await isolatedWorker.fetch(new Request(url), env);
+  const headers = { 'x-rusty-isolated-test-token': 'test-only-token' };
+  const unauthorised = await isolatedWorker.fetch(new Request(url, { method: 'POST' }), env);
+  assert.equal(unauthorised.status, 404);
+  const getRejected = await isolatedWorker.fetch(new Request(url, { headers }), env);
   assert.equal(getRejected.status, 405);
-  const response = await isolatedWorker.fetch(new Request(url, { method: 'POST' }), env);
+  const response = await isolatedWorker.fetch(new Request(url, { method: 'POST', headers }), env);
   const result = await response.json();
 
   assert.equal(response.status, 200);
@@ -87,7 +166,7 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
   assert.equal(result.logs.length, 1);
   assert.equal(result.logs[0].event, 'rusty-worker-step-batch-finished');
   assert.ok(result.logs[0].phaseTimings.some(item => item.phase === 'scheduled-step-0'));
-  const rateLimited = await isolatedWorker.fetch(new Request(url, { method: 'POST' }), env);
+  const rateLimited = await isolatedWorker.fetch(new Request(url, { method: 'POST', headers }), env);
   assert.equal(rateLimited.status, 429);
 });
 
@@ -126,9 +205,11 @@ test('isolated self-test reports separate ten-draft comment and notification rep
       return { response, usage: { neurons: 12 } };
     } },
     RUSTY_ISOLATED_NO_NETWORK: 'true',
-    RUSTY_TEST_NOW: '2026-12-11T05:15:00.000Z'
+    RUSTY_TEST_NOW: '2026-12-11T05:15:00.000Z',
+    RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token'
   };
-  const response = await isolatedWorker.fetch(new Request('https://isolated.test/self-test'), env);
+  const headers = { 'x-rusty-isolated-test-token': 'test-only-token' };
+  const response = await isolatedWorker.fetch(new Request('https://isolated.test/self-test', { headers }), env);
   const result = await response.json();
   assert.equal(response.status, 200);
   assert.equal(result.communityCommentDraftBenchmark.attempts, 10);

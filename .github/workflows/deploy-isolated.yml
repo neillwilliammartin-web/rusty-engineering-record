@@ -1,29 +1,7 @@
-# Candidate-branch pushes validate and deploy to the isolated Worker only; production is never targeted.
+# Isolated proof runs manually for diagnostics and automatically after successful source CI on the production-release branch. No recurring Cron.
 name: Rusty isolated validation and deploy
 
 on:
-  push:
-    branches:
-      - rusty-source-integrated-20261210
-      - rusty-heartbeat-starvation-fix-20261211
-      - rusty-split-release-overlay-20261211
-      - rusty-heartbeat-split-20261211
-      - rusty-post-output-retry-20261211
-      - rusty-heartbeat-reliability-fixes-20261211
-      - rusty-wakeslot-minute-normalization-20261211
-      - rusty-inbox-pagination-overlay-20261211
-      - rusty-reliability-current-release-20261211
-      - rusty-production-release-20261211
-    paths:
-      - src/**
-      - tests/**
-      - migrations/**
-      - package.json
-      - package-lock.json
-      - wrangler.isolated-test.jsonc
-      - .github/workflows/deploy-isolated.yml
-      - .github/workflows/deploy-live-release.yml
-      - .github/workflows/rusty-source-ci.yml
   workflow_dispatch:
     inputs:
       source_branch:
@@ -31,38 +9,51 @@ on:
         required: true
         type: choice
         options:
-          - rusty-source-integrated-20261210
-          - rusty-heartbeat-starvation-fix-20261211
-          - rusty-heartbeat-split-20261211
-          - rusty-post-output-retry-20261211
-          - rusty-split-release-overlay-20261211
-          - rusty-heartbeat-reliability-fixes-20261211
-          - rusty-wakeslot-minute-normalization-20261211
-          - rusty-inbox-pagination-overlay-20261211
           - rusty-reliability-current-release-20261211
-        default: rusty-source-integrated-20261210
+          - rusty-production-release-20261211
+        default: rusty-reliability-current-release-20261211
       confirmation:
         description: "Type DEPLOY-ISOLATED to deploy only the isolated Rusty Worker"
         required: true
         type: string
+  workflow_run:
+    workflows: ["Rusty source CI"]
+    types: [completed]
+    branches:
+      - rusty-production-release-20261211
 
 permissions:
   contents: read
 
 concurrency:
-  group: rusty-isolated-worker-deploy
+  group: rusty-isolated-worker-deploy-${{ github.event.workflow_run.head_sha || inputs.source_branch }}
   cancel-in-progress: false
 
 jobs:
   validate-and-deploy:
     timeout-minutes: 39
-    if: ${{ (github.event_name == 'push' && contains(fromJSON('["refs/heads/rusty-source-integrated-20261210","refs/heads/rusty-heartbeat-starvation-fix-20261211","refs/heads/rusty-heartbeat-split-20261211","refs/heads/rusty-post-output-retry-20261211","refs/heads/rusty-split-release-overlay-20261211","refs/heads/rusty-heartbeat-reliability-fixes-20261211","refs/heads/rusty-wakeslot-minute-normalization-20261211","refs/heads/rusty-inbox-pagination-overlay-20261211","refs/heads/rusty-reliability-current-release-20261211","refs/heads/rusty-production-release-20261211"]'), github.ref)) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && contains(fromJSON('["rusty-source-integrated-20261210","rusty-heartbeat-starvation-fix-20261211","rusty-heartbeat-split-20261211","rusty-post-output-retry-20261211","rusty-split-release-overlay-20261211","rusty-heartbeat-reliability-fixes-20261211","rusty-wakeslot-minute-normalization-20261211","rusty-inbox-pagination-overlay-20261211","rusty-reliability-current-release-20261211"]'), inputs.source_branch) && inputs.confirmation == 'DEPLOY-ISOLATED') }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && contains(fromJSON('["rusty-reliability-current-release-20261211","rusty-production-release-20261211"]'), inputs.source_branch) && inputs.confirmation == 'DEPLOY-ISOLATED') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'rusty-production-release-20261211') }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out the isolated candidate source
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.source_branch || github.ref }}
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.source_branch }}
+ 
+      - name: Pin the exact source commit under test
+        shell: bash
+        env:
+          EXPECTED_SOURCE_COMMIT: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || '' }}
+        run: |
+          set -euo pipefail
+          candidate_source_commit="$(git rev-parse HEAD)"
+          [[ "$candidate_source_commit" =~ ^[a-f0-9]{40}$ ]]
+          if [[ -n "$EXPECTED_SOURCE_COMMIT" && "$candidate_source_commit" != "$EXPECTED_SOURCE_COMMIT" ]]; then
+            echo "::error::Checked-out source SHA differs from the successful source-CI run SHA."
+            exit 1
+          fi
+          echo "CANDIDATE_SOURCE_COMMIT=$candidate_source_commit" >> "$GITHUB_ENV"
+          echo "Isolated validation is pinned to $candidate_source_commit."
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -95,8 +86,68 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
 
+      - name: Reset the isolated daily AI usage ledger (test database only)
+        shell: bash
+        run: |
+          npx wrangler d1 execute rusty-isolated-clean-test-20261210 --remote --config wrangler.isolated-test.jsonc --command "DELETE FROM rusty_usage_reservations WHERE day_utc = date('now');"
+          echo "Reset only today's AI usage reservations in the isolated D1 database; production D1 was not referenced."
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+
+      - name: Generate a one-run token for isolated diagnostic endpoints
+        shell: bash
+        run: |
+          token="$(openssl rand -hex 32)"
+          [[ "$token" =~ ^[a-f0-9]{64}$ ]]
+          echo "::add-mask::$token"
+          echo "RUSTY_ISOLATED_TEST_TOKEN=$token" >> "$GITHUB_ENV"
+
+      - name: Assert isolated test Worker has no recurring Cron configuration
+        run: jq -e '(.triggers.crons // []) | length == 0' wrangler.isolated-test.jsonc
+
       - name: Deploy isolated Worker only
         run: npx wrangler deploy --config wrangler.isolated-test.jsonc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+
+      - name: Remove and verify isolated Worker Cron schedules
+        shell: bash
+        run: |
+          schedules_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-isolated-test-worker-20261209/schedules"
+          curl --fail --silent --show-error -X PUT \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data '[]' "$schedules_url" | jq -e '.success == true and (.result.schedules | length == 0)'
+          schedules="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$schedules_url")"
+          jq -e '.success == true and (.result.schedules | length == 0)' <<< "$schedules"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+ 
+      - name: Record the isolated Worker version under test
+        shell: bash
+        run: |
+          response="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-isolated-test-worker-20261209/versions?per_page=1")"
+          version_id="$(jq -r '.result.items[0].id // empty' <<< "$response")"
+          version_number="$(jq -r '.result.items[0].number // empty' <<< "$response")"
+          test -n "$version_id"
+          test -n "$version_number"
+          echo "ISOLATED_WORKER_VERSION_ID=$version_id" >> "$GITHUB_ENV"
+          echo "ISOLATED_WORKER_VERSION_NUMBER=$version_number" >> "$GITHUB_ENV"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+
+      - name: Install the one-run diagnostic secret after the locked Worker is deployed
+        shell: bash
+        run: |
+          [[ "$(printf '%s' "$RUSTY_ISOLATED_TEST_TOKEN" | wc -c)" -eq 64 ]]
+          printf '%s' "$RUSTY_ISOLATED_TEST_TOKEN" | npx wrangler secret put RUSTY_ISOLATED_TEST_TOKEN --config wrangler.isolated-test.jsonc
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
@@ -114,36 +165,134 @@ jobs:
             .success == true and
             (.result.bindings | any(.type == "d1" and .name == "DB" and .database_id == "beef045c-1d5a-416d-b76b-0468a1065167")) and
             (.result.bindings | any(.type == "kv_namespace" and .name == "TEST_KV" and .namespace_id == "f5d978ef948d4d09a92e8ef26c6a4c34")) and
+            (.result.bindings | any(.type == "ai" and .name == "AI")) and
+            (.result.bindings | any(.type == "secret_text" and .name == "RUSTY_ISOLATED_TEST_TOKEN")) and
             (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_PUBLIC_ACTIONS_ENABLED" and .text == "false")) and
             (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_ISOLATED_NO_NETWORK" and .text == "true")) and
             (.result.bindings | any(.type == "plain_text" and .name == "MOLTBOOK_AGENT_ID" and .text == "00000000-0000-4000-8000-000000000000"))
           ' <<< "$settings" >/dev/null
           echo "Verified isolated D1, isolated KV, zero-UUID identity, public actions disabled, and network isolation enabled."
 
+      - name: Verify the per-run diagnostic token is active
+        shell: bash
+        run: |
+          health=""
+          for attempt in $(seq 1 12); do
+            health="$(curl --fail --silent --show-error \
+              -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" \
+              "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/health")"
+            if jq -e '.ok == true and .diagnosticTokenConfigured == true and .suppliedTokenMatches == true' <<< "$health" >/dev/null; then
+              printf '%s\n' "$health" | jq .
+              echo "The current run token is active on the isolated Worker."
+              exit 0
+            fi
+            sleep 5
+          done
+          printf '%s\n' "$health" | jq .
+          echo "::error::The isolated Worker did not accept the current run token within 60 seconds."
+          exit 1
+
       - name: Invoke the scheduled workload immediately on the isolated Worker
         shell: bash
         run: |
-          response="$(curl --fail --silent --show-error -X POST \
-            "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/run-scheduled-now")"
-          printf '%s\n' "$response" | jq .
+          worker_url="https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev"
+          # Use a unique unauthorised probe URL so an edge-cached 404 cannot
+          # mask the immediately following authenticated request.
+          unauthorised_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' -X GET \
+            -H "Cache-Control: no-store" "$worker_url/run-scheduled-now?probe=unauthorised-$GITHUB_RUN_ID")"
+          test "$unauthorised_status" = "404"
+          # A valid token must reach the route before method validation, so
+          # GET should return 405 (not 404) without executing the workload.
+          authenticated_probe_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' -X GET \
+            -H "Cache-Control: no-store" -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" \
+            "$worker_url/run-scheduled-now?probe=authenticated-$GITHUB_RUN_ID")"
+          test "$authenticated_probe_status" = "405"
+          response_file="$RUNNER_TEMP/rusty-scheduled-handler-response.json"
+          response_status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' -X POST \
+            -H "Cache-Control: no-store" -H "Content-Type: application/json" \
+            -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" --data '{}' "$worker_url/run-scheduled-now")"
+          cat "$response_file"
+          test "$response_status" = "200"
+          response="$(cat "$response_file")"
           jq -e '
             .ok == true and
             .scheduledHandlerExecuted == true and
+            .scheduledAiStubbed == true and
             .eventType == "fetch-triggered-scheduled-handler" and
             .publicWritesEnabled == false and
             .outboundNetwork == "blocked" and
-            .result.ran == true and
-            .result.heartbeatStatus == "completed" and
+            (.result.stepBatch.stepCount >= 1) and
+            ([.result.steps[] | select(.ran == true)] | length) >= 1 and
+            ([.result.steps[] | select(.ran == true) | select(.heartbeatStatus == "completed" or .heartbeatStatus == "completed-with-holds") | select(.publicWrites == 0) | select(.result.heartbeatReport.text | contains("- errors: 0"))] | length) >= 1 and
+            (.result.stepBatch.publicWrites == 0) and
             (.logs | length) == 1 and
             (.logs[0].phaseTimings | any(.phase == "scheduled-step-0"))
           ' <<< "$response" >/dev/null
-          echo "On-demand scheduled handler completed in Cloudflare. Invocation CPU is recorded separately by Workers telemetry; this HTTP-triggered run is not labelled a Cron event."
+          echo "On-demand scheduled handler ran safely in Cloudflare. Isolated AI drafts may be held by QA; errors and public writes must remain zero. Invocation CPU is recorded separately by Workers telemetry."
+
+      - name: Prove Rusty solves an obfuscated verification challenge with real Workers AI
+        shell: bash
+        run: |
+          response="$(curl --fail --silent --show-error \
+            -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" \
+            "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/verification-self-test")"
+          printf '%s\\n' "$response" | jq .
+          jq -e '
+            .ok == true and
+            .mode == "isolated-real-workers-ai-verification" and
+            .model == "@cf/google/gemma-4-26b-a4b-it" and
+            .challengePassed == true and
+            .verificationStatus == "verified" and
+            .answer == "75.00" and
+            .verificationCalls == 1 and
+            .aiCalls >= 2 and .aiCalls <= 4 and
+            .attemptCount >= 2 and .attemptCount <= 4 and
+            .learningRecordSaved == true and
+            .finalIndependentParsesAccepted == true and
+            .publicWritesEnabled == false and
+            .externalFetchAttempts == 0
+          ' <<< "$response" >/dev/null
+          echo "RUSTY_VERIFICATION_CHALLENGE_STATUS=passed" >> "$GITHUB_ENV"
 
       - name: Exercise isolated runtime departments and draft generation
         shell: bash
         run: |
-          response="$(curl --fail --silent --show-error "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/self-test")"
+          unauthorised_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/self-test?benchmark=skip")"
+          test "$unauthorised_status" = "404"
+          response="$(curl --fail --silent --show-error \
+            -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" \
+            "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/self-test?benchmark=skip")"
           printf '%s\n' "$response" | jq .
+          # The independent verification challenge runs first, so draft
+          # smoke traffic cannot consume the quota needed to prove challenge solving.
+          # Only an explicit daily-quota response may skip the draft smoke; other
+          # provider failures, empty output and malformed drafts remain hard failures.
+          if jq -e '
+            .writingTestReason == "ai-daily-neuron-quota-exhausted" and
+            .writingTestResponseDiagnostics.failureClass == "provider-error" and
+            .writingTestResponseDiagnostics.providerCode == "daily-neuron-quota-exhausted" and
+            .writingTestResponseDiagnostics.textReturned == false
+          ' <<< "$response" >/dev/null; then
+            jq -e '
+              .ok == true and
+              .candidateRuntimeCreated == true and
+              .d1RepositoryRead == true and
+              .isolatedKvRead == true and
+              .publicWritesEnabled == false and
+              .communityActionsAvailable == false and
+              .notificationsDepartmentReady == true and
+              .researchDepartmentReady == true and
+              .writingDepartmentAvailable == true and
+              .aiBindingPresent == true and
+              .writingTestUsesBoundAi == true and
+              .publicSubmitBlocked == true and
+              .externalFetchAttempts == 0
+            ' <<< "$response" >/dev/null
+            echo "RUSTY_WRITING_SMOKE_STATUS=skipped-provider-quota" >> "$GITHUB_ENV"
+            echo "::warning::Draft smoke checks skipped because Workers AI daily Neurons quota is exhausted. Offline draft tests remain required."
+            exit 0
+          fi
           jq -e '
             .ok == true and
             .candidateRuntimeCreated == true and
@@ -154,15 +303,26 @@ jobs:
             .notificationsDepartmentReady == true and
             .researchDepartmentReady == true and
             .writingDepartmentAvailable == true and
+            .aiBindingPresent == true and
+            .writingTestUsesBoundAi == true and
             .writingTestAccepted == true and
+            .writingTestUsageVerified == true and
+            .benchmarkPolicy == "single-real-ai-smoke-tests-only" and
+            .communityCommentDraftBenchmark.reason == "benchmark-skipped-by-request" and
+            .notificationReplyDraftBenchmark.reason == "benchmark-skipped-by-request" and
+            .communityCommentDraftSmokeTest.accepted == true and
+            .notificationReplyDraftSmokeTest.accepted == true and
             .publicSubmitBlocked == true and
             .externalFetchAttempts == 0
           ' <<< "$response" >/dev/null
+          echo "RUSTY_WRITING_SMOKE_STATUS=passed" >> "$GITHUB_ENV"
 
       - name: Prove outbound readers remain blocked
         shell: bash
         run: |
-          response="$(curl --fail --silent --show-error "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/network-self-test")"
+          response="$(curl --fail --silent --show-error \
+            -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" \
+            "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/network-self-test")"
           printf '%s\n' "$response" | jq .
           jq -e '
             .ok == true and
@@ -177,7 +337,9 @@ jobs:
       - name: Replay isolated D1 persistence and recovery
         shell: bash
         run: |
-          response="$(curl --fail --silent --show-error "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/d1-replay")"
+          response="$(curl --fail --silent --show-error \
+            -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" \
+            "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev/d1-replay")"
           printf '%s\n' "$response" | jq .
           jq -e '
             .ok == true and
@@ -186,3 +348,67 @@ jobs:
             .externalFetchAttempts == 0 and
             ([.checks[]] | all)
           ' <<< "$response" >/dev/null
+
+      - name: Revoke the one-run isolated diagnostic secret
+        if: always()
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+        run: |
+          set -euo pipefail
+          root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-isolated-test-worker-20261209"
+          response_file="$RUNNER_TEMP/rusty-delete-test-token.json"
+          status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' \
+            -X DELETE -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "$root/secrets/RUSTY_ISOLATED_TEST_TOKEN")"
+          if [[ "$status" != "200" && "$status" != "404" ]]; then
+            cat "$response_file"
+            echo "::error::Could not revoke the one-run isolated diagnostic token (HTTP $status)."
+            exit 1
+          fi
+          settings="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$root/settings")"
+          jq -e '((.result.bindings // []) | map(select(.name == "RUSTY_ISOLATED_TEST_TOKEN")) | length) == 0' \
+            <<< "$settings" >/dev/null
+          echo "The one-run diagnostic token has been revoked and its binding is absent."
+          echo "RUSTY_ISOLATED_TOKEN_REVOKED=true" >> "$GITHUB_ENV"
+      - name: Create exact-commit isolated validation proof
+        if: success()
+        shell: bash
+        run: |
+          mkdir -p artifacts/isolated-validation
+          jq -n \
+            --arg source "$CANDIDATE_SOURCE_COMMIT" \
+            --arg run "$GITHUB_RUN_ID" \
+            --arg worker "rusty-isolated-test-worker-20261209" \
+            --arg version "$ISOLATED_WORKER_VERSION_ID" \
+            --arg versionNumber "$ISOLATED_WORKER_VERSION_NUMBER" \
+            --arg validatedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg writingSmoke "${RUSTY_WRITING_SMOKE_STATUS:-not-run}" \
+            --arg challengeStatus "${RUSTY_VERIFICATION_CHALLENGE_STATUS:-not-run}" \
+            '{
+              candidateSourceCommit: $source,
+              validationRunId: $run,
+              isolatedWorkerName: $worker,
+              isolatedWorkerVersionId: $version,
+              isolatedWorkerVersionNumber: $versionNumber,
+              realAiVerification: ($challengeStatus == "passed"),
+              realAiWritingSmoke: $writingSmoke,
+              diagnosticTokenRevoked: "${RUSTY_ISOLATED_TOKEN_REVOKED:-false}" == "true",
+              outboundNetworkBlocked: true,
+              publicWrites: 0,
+              scheduledHandlerPassed: true,
+              d1ReplayPassed: true,
+              validatedAt: $validatedAt
+            }' > artifacts/isolated-validation/isolated-validation-proof.json
+          cat artifacts/isolated-validation/isolated-validation-proof.json
+
+      - name: Upload exact-commit isolated validation proof
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rusty-isolated-validation-${{ env.CANDIDATE_SOURCE_COMMIT }}
+          path: artifacts/isolated-validation/isolated-validation-proof.json
+          if-no-files-found: error
+          retention-days: 30

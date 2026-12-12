@@ -172,6 +172,21 @@ test('the paused mode remembers whether it was normal or observation before the 
 });
 
 
+
+test('automatic midnight restart clears yesterday allowance-stop metadata', () => {
+  const locked = lockOperationModeUntilMidnight(
+    createOperationModeState(),
+    '2026-12-10T03:45:47.314Z'
+  );
+  const restarted = decideWorkerSchedule(locked, '2026-12-11T00:00:00.000Z');
+  assert.equal(restarted.action, 'wait-for-normal-slot');
+  assert.equal(restarted.state.mode, 'normal');
+  assert.equal(restarted.state.stopReason, null);
+  assert.equal(restarted.state.stoppedAt, null);
+  assert.equal(restarted.state.offUntil, null);
+  assert.equal(restarted.state.firstOfficialHeartbeatAt, '2026-12-11T00:15:00.000Z');
+});
+
 test('daily allowance exhaustion locks operation until 00:00 and official restart is 00:15', () => {
   const locked = lockOperationModeUntilMidnight(
     startObservationMode(createOperationModeState(), '2026-12-07T17:00:00.000Z'),

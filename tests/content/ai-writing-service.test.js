@@ -13,7 +13,7 @@ function repository({ reservation = { ok: true, reservation: { id: 'r1', status:
 
 test('writing reservation uses padded model-specific neuron pricing', () => {
   const estimate = estimateWritingReservation();
-  assert.ok(estimate > 900 && estimate < 920);
+  assert.equal(estimate, 910, 'the 12,000-character reservation uses the shared 400-token writer ceiling');
   assert.equal(estimateWritingReservation(), estimate);
 });
 
@@ -154,6 +154,63 @@ test('failed AI request keeps the reservation charged rather than releasing unce
   assert.equal(repo.calls[1][2], repo.calls[0][2]);
 });
 
+test('daily Workers AI free-quota exhaustion is diagnosed without retaining provider text', async () => {
+  const repo = repository();
+  const writer = createAccountedAiWritingService({
+    ai: { async run() {
+      throw new Error("AiError: you have used up your daily free allocation of 10,000 neurons");
+    } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({ kind: 'comment', subject: 'A thread' });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'ai-daily-neuron-quota-exhausted');
+  assert.equal(result.responseDiagnostics.failureClass, 'provider-error');
+  assert.equal(result.responseDiagnostics.providerCode, 'daily-neuron-quota-exhausted');
+  assert.equal(JSON.stringify(result.responseDiagnostics).includes('10,000'), false);
+  assert.equal(repo.calls[1][2], repo.calls[0][2]);
+});
+
+test('Cloudflare Workers AI error 4006 is recognised as daily quota exhaustion', async () => {
+  const providers = [
+    { name: 'thrown error', ai: { async run() {
+      throw Object.assign(new Error('Workers AI request failed'), { code: 4006 });
+    } } },
+    { name: 'error response', ai: { async run() {
+      return { status: 'error', error: { code: 4006 } };
+    } } }
+  ];
+  for (const item of providers) {
+    const repo = repository();
+    const writer = createAccountedAiWritingService({ ai: item.ai, repository: repo, clock });
+    const result = await writer.draft({ kind: 'comment', subject: 'A thread' });
+    assert.equal(result.accepted, false, item.name);
+    assert.equal(result.reason, 'ai-daily-neuron-quota-exhausted', item.name);
+    assert.equal(result.responseDiagnostics.providerCode, 'daily-neuron-quota-exhausted', item.name);
+    assert.equal(JSON.stringify(result.responseDiagnostics).includes('4006'), false, item.name);
+  }
+});
+
+test('provider failures retain only a safe status category for isolated diagnosis', async () => {
+  const cases = [
+    { status: 400, message: 'Unexpected parameter chat_template_kwargs', code: 'invalid-request' },
+    { status: 403, message: 'This account is not allowed to access this model', code: 'access-denied' },
+    { status: 404, message: 'Model not found', code: 'model-not-found' },
+    { status: 429, message: 'Rate limit exceeded', code: 'rate-limit-exceeded' }
+  ];
+  for (const item of cases) {
+    const repo = repository();
+    const writer = createAccountedAiWritingService({
+      ai: { async run() { throw Object.assign(new Error(item.message), { status: item.status }); } },
+      repository: repo, clock
+    });
+    const result = await writer.draft({ kind: 'comment', subject: 'A thread' });
+    assert.equal(result.reason, 'ai-provider-error', item.code);
+    assert.equal(result.responseDiagnostics.providerCode, item.code);
+    assert.equal(JSON.stringify(result.responseDiagnostics).includes(item.message), false);
+  }
+});
+
 test('writer refuses to call AI when durable reservation is denied', async () => {
   const repo = repository({ reservation: { ok: false, reason: 'daily-limit' } });
   let calls = 0;
@@ -281,10 +338,14 @@ test('notification replies have the same strict short-comment limit', async () =
   });
   const result = await writer.draft({
     kind: 'comment', purpose: 'notification-reply', subject: 'Reply to a notification',
-    context: 'A user has made a point about tea.'
+    context: 'A user has made a point about tea.',
+    compactPrompt: true,
+    maxInputChars: 1_280
   });
   assert.deepEqual(requests.map(request => request.max_tokens), [192, 320]);
-  assert.match(requests[0].messages[0].content, /Notification replies are one complete sentence/u);
+  assert.match(requests[0].messages[0].content, /Return exactly one complete sentence of 4–25 words/u);
+  assert.match(requests[1].messages[0].content, /Fix: too-many-words|multiple-sentences/u);
+  assert.match(requests[1].messages[0].content, /too-many-words|not-one-sentence/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
   assert.equal(result.repairAttempts, 1);
@@ -541,14 +602,19 @@ test('notification replies repair one output-limited response with a larger boun
   });
   const result = await writer.draft({
     kind: 'comment', purpose: 'notification-reply',
-    subject: 'A real notification', context: 'A specific point to answer'
+    subject: 'A real notification', context: 'A specific point to answer',
+    maxOutputTokens: 64, maxInputChars: 1_280, compactPrompt: true
   });
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_tokens, 192);
+  assert.equal(inputs[0].max_tokens, 64);
   assert.equal(inputs[1].max_tokens, 320);
+  assert.match(inputs[0].messages[0].content, /notification reply as Rusty/);
+  assert.match(inputs[1].messages[0].content, /Fix: output-limit/u);
+  assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_280);
+  assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });

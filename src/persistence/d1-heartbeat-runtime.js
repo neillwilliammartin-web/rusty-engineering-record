@@ -15,6 +15,60 @@ import {
   resumeOperationMode as createResumedMode
 } from '../application/operation-mode.js';
 
+function publicActionDescription({ confirmed, actionName, publicWrites, job, resolution }) {
+  const reason = job?.reason ?? resolution?.reason ?? null;
+  if (job?.state === 'held' && reason === 'conversation-record-save-not-confirmed') {
+    return 'Rusty confirmed the action was visible on Moltbook but held completion because its conversation record could not be saved.';
+  }
+  if (job?.state === 'held' && [
+    'community-action-budget-transition-not-confirmed',
+    'community-action-outcome-save-not-confirmed',
+    'community-action-intent-save-not-confirmed',
+    'followed-agent-record-save-not-confirmed'
+  ].includes(reason)) {
+    return 'Rusty held completion because its local safety record could not be confirmed; it will recover before any retry.';
+  }
+  if (confirmed) return `Rusty sent a ${actionName} and confirmed it was visible on Moltbook.`;
+  if (Number(publicWrites ?? 0) > 0) {
+    return `Rusty attempted a ${actionName}, but the result was not positively confirmed.`;
+  }
+
+  if (reason === 'public-actions-disabled') {
+    return 'Rusty held this action because public actions are disabled by the Worker environment.';
+  }
+  if ([
+    'reused-reservation-readback-unavailable-or-not-authoritative',
+    'public-readback-unavailable'
+  ].includes(reason)) {
+    return 'Rusty held this action because authoritative public readback was unavailable; it will check again before any retry.';
+  }
+  if ([
+    'reused-reservation-not-visible-after-accepted-or-unknown-transport',
+    'public-readback-not-confirmed'
+  ].includes(reason)) {
+    return 'Rusty held this action because the earlier submission outcome is uncertain; it will not resend without authoritative readback.';
+  }
+  if (reason === 'community-action-recovery-could-not-be-confirmed') {
+    return 'Rusty held this action because safe recovery could not be confirmed; it will check again before any retry.';
+  }
+  if (reason === 'conversation-record-save-not-confirmed') {
+    return 'Rusty held completion because the public action was confirmed but its conversation record could not be saved.';
+  }
+  if ([
+    'community-action-budget-transition-not-confirmed',
+    'community-action-outcome-save-not-confirmed',
+    'community-action-intent-save-not-confirmed'
+  ].includes(reason)) {
+    return 'Rusty held this action because its safety record could not be confirmed; it will recover before any retry.';
+  }
+  if (reason === 'submission-not-sent') {
+    return 'Rusty deferred this action because the platform confirmed no request was sent; it may retry after the cooldown.';
+  }
+  return job?.state === 'held'
+    ? 'Rusty held this action pending safe recovery; it will not resend until the outcome is verified.'
+    : 'Rusty recorded no confirmed public action; the outcome remains under review.';
+}
+
 function normalisedTimestamp(value, label) {
   const milliseconds = Date.parse(value ?? '');
   if (!Number.isFinite(milliseconds)) throw new TypeError(`${label} must be a valid timestamp`);
@@ -445,23 +499,23 @@ export function createD1HeartbeatRuntime({
           'follow-agent': 'follow',
           'thread-participation': 'discussion reply'
         })[result.job.kind] ?? 'public action';
-        const article = ['post', 'follow'].includes(actionName) ? 'a' : 'a';
         const actionEvent = {
           id: `${runId}:public-action`,
           heartbeatId: logicalHeartbeatId,
           at: finishedAt,
           type: confirmed ? 'public-action-confirmed'
             : result.job.state === 'held' ? 'public-action-held' : 'public-action-attempted',
-          description: confirmed
-            ? `Rusty sent ${article} ${actionName} and confirmed it was visible on Moltbook.`
-            : Number(result.publicWrites ?? 0) > 0
-              ? `Rusty attempted a ${actionName}, but the result was not positively confirmed.`
-              : 'Rusty held this action because public actions are disabled in the isolated environment.',
+          description: publicActionDescription({
+            confirmed, actionName, publicWrites: result.publicWrites,
+            job: result.job, resolution: result.resolution
+          }),
           details: {
             workerRunId: runId, actionId: result.job.id, jobId: result.job.id,
             actionKind: result.job.kind,
             attempted: Number(result.publicWrites ?? 0) > 0 || confirmed, confirmed,
             resolution: result.resolution?.state ?? 'unknown',
+            ...(typeof result.job?.reason === 'string' ? { holdReason: result.job.reason } : {}),
+            ...(typeof result.resolution?.reason === 'string' ? { resolutionReason: result.resolution.reason } : {}),
             ...(Number.isInteger(result.platformRejectionStatus)
               ? { platformRejectionStatus: result.platformRejectionStatus } : {}),
             ...(typeof result.platformRejectionReason === 'string' && result.platformRejectionReason

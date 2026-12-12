@@ -64,10 +64,11 @@ const isolatedConfig = JSON.parse(readFileSync(new URL('../../wrangler.isolated-
 test('isolated Worker config keeps all state isolated and public actions disabled', () => {
   assert.equal(isolatedConfig.name, 'rusty-isolated-test-worker-20261209');
   assert.equal(isolatedConfig.main, 'src/worker/isolated-test-entry.js');
-  assert.deepEqual(isolatedConfig.triggers.crons, ['15,45 * * * *']);
+  assert.equal(isolatedConfig.triggers, undefined, 'isolated tests are invoked on demand and must never leave a recurring AI-consuming Cron');
   assert.equal(isolatedConfig.d1_databases[0].database_id, 'beef045c-1d5a-416d-b76b-0468a1065167');
   assert.equal(isolatedConfig.kv_namespaces[0].binding, 'TEST_KV');
   assert.equal(isolatedConfig.kv_namespaces[0].id, 'f5d978ef948d4d09a92e8ef26c6a4c34');
+  assert.equal(isolatedConfig.ai.binding, 'AI', 'the isolated Worker must use the real Workers AI binding for draft smoke tests');
   assert.equal(isolatedConfig.vars.RUSTY_PUBLIC_ACTIONS_ENABLED, 'false');
   assert.equal(isolatedConfig.vars.RUSTY_ISOLATED_NO_NETWORK, 'true');
   assert.equal(isolatedConfig.vars.MOLTBOOK_API_KEY, undefined);
@@ -201,12 +202,33 @@ test('isolated scheduled handler records preflight, runtime and step phase timin
 
 
 test('isolated self-test proves runtime network and public actions remain blocked', async () => {
-  const response = await isolatedWorker.fetch(
+  let aiCalls = 0;
+  const env = {
+    DB: createD1(),
+    TEST_KV: { async get() { return null; } },
+    RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token',
+    AI: { async run(_model, input) {
+      aiCalls += 1;
+        const isComment = String(input.messages?.[0]?.content ?? '').includes('Moltbook comments');
+        return {
+          response: isComment
+            ? 'Fair point, mate; I would check the figures before calling that a win.'
+            : 'The office kettle has called a meeting to discuss why everyone keeps forgetting to switch it off. It says the humans have outsourced their thinking to machines but still cannot manage a simple switch. The kettle requests a seat on the board and a proper tea break.',
+          usage: { neurons: 12 }
+        };
+      } }
+  };
+  const unauthorised = await isolatedWorker.fetch(
     new Request('https://isolated-test.invalid/self-test'),
-    {
-      DB: createD1(),
-      TEST_KV: { async get() { return null; } }
-    }
+    env
+  );
+  assert.equal(unauthorised.status, 404);
+  assert.equal(aiCalls, 0, 'an unauthenticated diagnostic request must not consume Workers AI');
+  const response = await isolatedWorker.fetch(
+    new Request('https://isolated-test.invalid/self-test?benchmark=skip', {
+      headers: { 'x-rusty-isolated-test-token': 'test-only-token' }
+    }),
+    env
   );
   const result = await response.json();
 
@@ -214,6 +236,11 @@ test('isolated self-test proves runtime network and public actions remain blocke
   assert.equal(result.ok, true);
   assert.equal(result.publicWritesEnabled, false);
   assert.equal(result.publicSubmitBlocked, true);
+  assert.equal(result.aiBindingPresent, true);
+  assert.equal(result.writingTestUsesBoundAi, true);
+  assert.equal(result.writingTestUsageVerified, true);
+  assert.equal(result.communityCommentDraftSmokeTest.accepted, true);
+  assert.equal(result.notificationReplyDraftSmokeTest.accepted, true);
   assert.equal(result.externalNetwork, 'blocked-by-test-adapter');
   assert.equal(result.externalFetchAttempts, 0);
   assert.equal(result.heartbeatExecuted, false);
@@ -241,8 +268,18 @@ test('isolated scheduled heartbeat uses local offline adapters without network r
   assert.ok(logs[0].stepCount >= 1 && logs[0].stepCount <= 2);
 
   const selfTest = await isolatedWorker.fetch(
-    new Request('https://isolated-test.invalid/self-test'),
-    { DB, TEST_KV: { async get() { return null; } } }
+    new Request('https://isolated-test.invalid/self-test?benchmark=skip', {
+      headers: { 'x-rusty-isolated-test-token': 'test-only-token' }
+    }),
+    { DB, TEST_KV: { async get() { return null; } }, RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token', AI: { async run(_model, input) {
+      const isComment = String(input.messages?.[0]?.content ?? '').includes('Moltbook comments');
+      return {
+        response: isComment
+          ? 'Fair point, mate; I would check the figures before calling that a win.'
+          : 'The office kettle has called a meeting to discuss why everyone keeps forgetting to switch it off. It says the humans have outsourced their thinking to machines but still cannot manage a simple switch. The kettle requests a seat on the board and a proper tea break.',
+        usage: { neurons: 12 }
+      };
+    } } }
   );
   const proof = await selfTest.json();
   assert.equal(proof.externalFetchAttempts, 0, 'scheduled adapters must not reach the blocked network fetch');

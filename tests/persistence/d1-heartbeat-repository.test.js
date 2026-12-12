@@ -71,6 +71,25 @@ test('jobs survive repository recreation and due jobs retain priority order', as
   assert.deepEqual(await reopened.getJob('job-urgent'), urgent);
 });
 
+test('D1 outstanding job listing includes queued, deferred, running and held but excludes terminal jobs', async () => {
+  const { repository } = fixture();
+  for (const [id, state] of [
+    ['outstanding-queued', 'queued'],
+    ['outstanding-deferred', 'deferred'],
+    ['outstanding-running', 'running'],
+    ['outstanding-held', 'held'],
+    ['outstanding-completed', 'completed'],
+    ['outstanding-failed', 'failed']
+  ]) {
+    await repository.saveJob({ ...job(id, 'notification-reply'), state });
+  }
+  const listed = await repository.listOutstandingJobs(20);
+  assert.deepEqual(
+    listed.map(item => item.id).sort(),
+    ['outstanding-deferred', 'outstanding-held', 'outstanding-queued', 'outstanding-running'].sort()
+  );
+});
+
 test('job idempotency prevents a second conflicting job', async () => {
   const { repository } = fixture();
   const original = job('job-one');
@@ -589,4 +608,63 @@ test('notification comment-page cursors survive repository recreation and clear 
     ['comment-1', 'comment-2']);
   await reopened.setNotificationCommentPageState('post-comment-pages', null);
   assert.equal(await reopened.getNotificationCommentPageState('post-comment-pages'), null);
+});
+
+
+test('notification draft pacing persists across D1 repository recreation and never moves backwards', async () => {
+  const f = fixture();
+  assert.equal(await f.repository.getNotificationDraftPacing(), null);
+  const first = await f.repository.setNotificationDraftPacing({
+    lastDraftAt: '2026-12-07T12:00:00.000Z',
+    nextDraftAt: '2026-12-07T12:55:00.000Z'
+  });
+  assert.equal(first.reserved, true);
+  assert.equal(first.lastDraftAt, '2026-12-07T12:00:00.000Z');
+  const reopened = createD1HeartbeatRepository(f, { limits: f.limits, clock: () => '2026-12-07T12:10:00.000Z' });
+  assert.deepEqual(await reopened.getNotificationDraftPacing(), {
+    lastDraftAt: '2026-12-07T12:00:00.000Z',
+    nextDraftAt: '2026-12-07T12:55:00.000Z',
+    updatedAt: '2026-12-07T12:00:00.000Z'
+  });
+  const stale = await reopened.setNotificationDraftPacing({
+    lastDraftAt: '2026-12-07T11:59:00.000Z',
+    nextDraftAt: '2026-12-07T12:54:00.000Z'
+  });
+  assert.equal(stale.reserved, false);
+  assert.equal(stale.lastDraftAt, '2026-12-07T12:00:00.000Z');
+  const next = await reopened.setNotificationDraftPacing({
+    lastDraftAt: '2026-12-07T13:00:00.000Z',
+    nextDraftAt: '2026-12-07T13:55:00.000Z'
+  });
+  assert.equal(next.reserved, true);
+  assert.equal((await reopened.getNotificationDraftPacing()).nextDraftAt, '2026-12-07T13:55:00.000Z');
+});
+
+
+test('notification draft pacing rollback deletes only the reservation owned by the failed attempt', async () => {
+  const f = fixture();
+  const first = {
+    lastDraftAt: '2026-12-07T12:00:00.000Z',
+    nextDraftAt: '2026-12-07T12:20:00.000Z'
+  };
+  await f.repository.setNotificationDraftPacing(first);
+
+  assert.equal(await f.repository.releaseNotificationDraftPacing({
+    lastDraftAt: '2026-12-07T11:59:00.000Z'
+  }), false, 'an older failed wake must not release another wake\'s reservation');
+  assert.equal((await f.repository.getNotificationDraftPacing()).lastDraftAt, first.lastDraftAt);
+
+  assert.equal(await f.repository.releaseNotificationDraftPacing(first), true);
+  assert.equal(await f.repository.getNotificationDraftPacing(), null);
+
+  const newer = {
+    lastDraftAt: '2026-12-07T12:30:00.000Z',
+    nextDraftAt: '2026-12-07T12:50:00.000Z'
+  };
+  await f.repository.setNotificationDraftPacing(newer);
+  assert.equal(await f.repository.releaseNotificationDraftPacing(first), false,
+    'a stale rollback cannot delete a newer heartbeat reservation');
+  assert.equal((await f.repository.getNotificationDraftPacing()).lastDraftAt, newer.lastDraftAt);
+  assert.equal(await f.repository.releaseNotificationDraftPacing(newer), true);
+  assert.equal(await f.repository.getNotificationDraftPacing(), null);
 });

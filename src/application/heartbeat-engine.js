@@ -3,6 +3,7 @@ import { createPublicActionIntent, resolvePublicAction } from '../domain/public-
 import { canPublishPost } from '../domain/post-slots.js';
 import { acquireHeartbeatLease, completeHeartbeat } from '../domain/heartbeat.js';
 import { getBudgetDecision, reserveUsage, settleUsage } from '../domain/resource-ledger.js';
+import { getLondonDate } from '../domain/time.js';
 import { sortWorkByPriority } from './priority.js';
 import { reserveIdeaForPost } from '../content/idea-service.js';
 import { selectPostDraft, createAiPostDraft } from '../content/post-writer.js';
@@ -136,6 +137,29 @@ function replaceAndSave(input, ports, oldJob, newJob) {
   });
 }
 
+async function expireStaleScheduledPosts(input, ports, now) {
+  const todayLondon = getLondonDate(now);
+  for (const candidate of input.jobs) {
+    if (candidate.kind !== 'post' || !candidate.payload?.postSlotKey ||
+        !['queued', 'deferred'].includes(candidate.state)) continue;
+    let scheduledLondonDate = null;
+    if (typeof candidate.scheduledAt === 'string') {
+      try { scheduledLondonDate = getLondonDate(candidate.scheduledAt); }
+      catch { scheduledLondonDate = null; }
+    }
+    if (!scheduledLondonDate) {
+      const keyDate = /^(\\d{4}-\\d{2}-\\d{2}):/.exec(candidate.payload.postSlotKey)?.[1];
+      if (keyDate && Number.isFinite(Date.parse(keyDate + 'T12:00:00Z'))) scheduledLondonDate = keyDate;
+    }
+    if (!scheduledLondonDate || scheduledLondonDate >= todayLondon) continue;
+    const expired = transitionJob(candidate, 'held', {
+      reason: 'scheduled-post-slot-expired',
+      nextAttemptAt: null
+    });
+    await replaceAndSave(input, ports, candidate, expired);
+  }
+}
+
 async function parkDailyLimitedPosts(input, ports, now, nowMs) {
   const utcDate = now.slice(0, 10);
   const count = input.heartbeatState.postCountByUtcDate?.[utcDate] ?? input.utcDateCount ?? 0;
@@ -191,23 +215,36 @@ async function runResearchCycleOnce(input, ports, now) {
 }
 
 async function finish(input, ports, now, status, details = {}) {
-  await runResearchCycleOnce(input, ports, now);
-  const completionStatus = status === 'partial' ? 'partial'
-    : status === 'failed' ? 'failed' : 'completed';
+  // Public work can consume enough time for a scheduled research task to
+  // become due. Use the live finish time for the research pass, rather than
+  // the timestamp captured before the write, so that due work gets this wake.
+  let finishedAt = now;
+  try {
+    const observedAt = timestamp(ports.clock.now());
+    if (Date.parse(observedAt) > Date.parse(finishedAt)) finishedAt = observedAt;
+  } catch { /* A clock refresh must not prevent safe heartbeat completion. */ }
+  const deadlineMs = Date.parse(input.deadlineAt ?? '');
+  const deadlineReached = Number.isFinite(deadlineMs) && Date.parse(finishedAt) >= deadlineMs;
+  const skipResearch = details.skipResearch === true || deadlineReached;
+  if (!skipResearch) await runResearchCycleOnce(input, ports, finishedAt);
+  const finalStatus = deadlineReached ? 'safe-work-pending' : status;
+  const completionStatus = deadlineReached || finalStatus === 'partial' ? 'partial'
+    : finalStatus === 'failed' ? 'failed' : 'completed';
+  const completionReason = deadlineReached ? 'logical-heartbeat-time-limit-reached' : details.reason ?? status;
   if (typeof ports.storage.completeHeartbeat === 'function') {
-    await ports.storage.completeHeartbeat(input.runId, now, {
+    await ports.storage.completeHeartbeat(input.runId, finishedAt, {
       status: completionStatus,
-      reason: details.reason ?? status
+      reason: completionReason
     }, input.heartbeatState.nextHeartbeatAt ?? null, input.heartbeatState);
   }
   if (input.heartbeatState.activeRun?.runId === input.runId) {
     completeHeartbeat(input.heartbeatState, input.runId, {
       status: completionStatus,
-      reason: details.reason ?? status
-    }, now);
+      reason: completionReason
+    }, finishedAt);
   }
   return {
-    status,
+    status: finalStatus,
     publicWrites: details.publicWrites ?? 0,
     ordinaryCommentsSent: details.ordinaryCommentsSent ?? 0,
     research: input.researchSummary ?? null,
@@ -217,8 +254,33 @@ async function finish(input, ports, now, status, details = {}) {
     notificationSync: input.notificationSyncThisStep ?? null,
     profileCheck: input.profileCheckSummary ?? null,
     pendingNotificationWork: input.pendingNotificationWork ?? [],
-    ...details
+    ...details,
+    ...(deadlineReached ? {
+      logicalHeartbeatDeadlineReached: true,
+      heartbeatFinishedAt: finishedAt,
+      deadlineAt: input.deadlineAt ?? null,
+      reason: 'logical-heartbeat-time-limit-reached'
+    } : {})
   };
+}
+
+function heartbeatDeadlineReached(input, ports) {
+  const deadlineMs = Date.parse(input?.deadlineAt ?? '');
+  if (!Number.isFinite(deadlineMs)) return false;
+  const observedAt = Date.parse(ports.clock.now());
+  return Number.isFinite(observedAt) && observedAt >= deadlineMs;
+}
+
+async function finishAtHeartbeatDeadline(input, ports) {
+  const finishedAt = timestamp(ports.clock.now());
+  return finish(input, ports, finishedAt, 'safe-work-pending', {
+    reason: 'logical-heartbeat-time-limit-reached',
+    logicalHeartbeatDeadlineReached: true,
+    heartbeatFinishedAt: finishedAt,
+    deadlineAt: input.deadlineAt ?? null,
+    safeWorkAllowed: true,
+    skipResearch: true
+  });
 }
 
 function safePlatformRejectionReason(value) {
@@ -269,6 +331,7 @@ export async function runHeartbeat(input, ports) {
     input.heartbeatState.recoveryAlarm = lease.leaseExpiresAt;
   }
   input.researchCycleAllowed = true;
+  if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
 
   const canReuseProfileCheck = input.isContinuation === true &&
     input.profileCheckSummary && typeof input.profileCheckSummary.available === 'boolean';
@@ -323,6 +386,9 @@ export async function runHeartbeat(input, ports) {
       });
     }
   }
+  await expireStaleScheduledPosts(input, ports, now);
+  if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
+
   // A full daily post allowance parks post work only. It must not stop comments,
   // notification replies or research from using their separate daily allowances.
   await parkDailyLimitedPosts(input, ports, now, nowMs);
@@ -375,6 +441,7 @@ export async function runHeartbeat(input, ports) {
   // Read the inbox once per scheduled wake, even when an original post is due.
   // Continuation steps in the same wake reuse the saved result; a later :15/:45
   // wake performs a fresh scan so held replies cannot hide new notifications.
+  if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
   const inboxCheckedThisWake = typeof input.wakeSlot === 'string' &&
     input.notificationSyncSummary?.wakeSlot === input.wakeSlot;
   const shouldCheckInbox = typeof input.wakeSlot === 'string'
@@ -445,14 +512,17 @@ export async function runHeartbeat(input, ports) {
   // that read, and the in-memory snapshot may also be stale after a continuation.
   await refreshOpenJobs();
   now = refreshClock();
+  if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
   let job = selectRunnableJob();
   if (!job) {
+    if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
     // Pending notification replies are isolated work: an unsafe or held draft
     // must never starve independent discovery, community comments or research.
     // Continue through the independent research lane before reporting the hold.
     // Inbox trouble only holds notification replies. It must never stop the
     // independent post, comment, RSS or discussion-discovery lanes.
     await runResearchCycleOnce(input, ports, now);
+    if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
     // Reload unconditionally: research may have queued work, and a previously
     // deferred job may have crossed its due time while the cycle was running.
     await refreshOpenJobs();
@@ -557,6 +627,7 @@ export async function runHeartbeat(input, ports) {
   }
 
   if (job.kind === 'follow-agent' || job.kind === 'thread-participation') {
+    if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
     const communityResult = await executeCommunityActionJob({ job, now, storage: ports.storage, communityActions: ports.communityActions, jobs: input.jobs });
     if (communityResult.conservativeWriteGapStartedAt) input.heartbeatState.lastPublicWriteAt = communityResult.conservativeWriteGapStartedAt;
     else if (communityResult.publicWrites > 0) input.heartbeatState.lastPublicWriteAt = now;
@@ -676,11 +747,12 @@ export async function runHeartbeat(input, ports) {
         themes: moltbookWritingPlaybook.themes,
         rules: moltbookWritingPlaybook.postRules,
         successfulExamples: compactCreativeContext.successfulExamples,
-        instruction: 'Write one original Rusty post, 80–500 characters. Use the idea card only as a seed, not as a script. Make a sharp point and a satisfying payoff. Vary the opening and structure. Do not claim real personal experiences or invent factual evidence. Finish with a specific natural participation hook only if it fits. Study approved examples for craft only; never copy their wording, jokes or distinctive phrasing.' +
+        instruction: 'Write one original Rusty post of 180–350 characters (roughly 30–55 words), never below 80 or above 500. Prefer two or three complete sentences, but let the idea determine the structure. Use the idea card only as a seed, not as a script. Make a sharp point and a satisfying payoff. Vary the opening and structure. Do not claim real personal experiences or invent factual evidence. Finish with a specific natural participation hook only if it fits. Study approved examples for craft only; never copy their wording, jokes or distinctive phrasing.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       let generated;
       try {
+        if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
         generated = await ports.writing.draftPost({
           purpose: 'scheduled-post',
           // A single technical output-limit retry gets a larger completion
@@ -935,6 +1007,7 @@ export async function runHeartbeat(input, ports) {
   let transportOutcome;
   let submissionResult = null;
   try {
+    if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
     submissionResult = await ports.platform.submit({
       id: intent.id,
       idempotencyKey: intent.idempotencyKey,

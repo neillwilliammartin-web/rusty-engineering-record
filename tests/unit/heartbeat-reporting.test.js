@@ -66,3 +66,190 @@ test('event identity is mandatory so retries can be safely recorded once', () =>
     id: 'e-1', heartbeatId: 'hb-1', at: 'bad', type: 'started'
   }), /valid date/);
 });
+
+
+test('heartbeat report reads the profile field emitted by the research runner', () => {
+  const events = [
+    createHeartbeatEvent({
+      id: 'profile-a-actual', heartbeatId: 'hb-actual-profiles',
+      at: '2026-12-11T18:15:10.000Z', type: 'research-profile-completed',
+      description: 'Research Profile A completed.',
+      details: { profile: 'a', status: 'completed', completed: true, feedItemsFound: 0, discussionsFound: 0 }
+    }),
+    createHeartbeatEvent({
+      id: 'profile-b-actual', heartbeatId: 'hb-actual-profiles',
+      at: '2026-12-11T18:45:10.000Z', type: 'research-profile-failed',
+      description: 'Research Profile B failed.',
+      details: { profile: 'b', status: 'failed', completed: false, feedItemsFound: 2, warningCount: 1 }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-actual-profiles',
+    startedAt: '2026-12-11T18:15:00.000Z',
+    updatedAt: '2026-12-11T18:45:20.000Z',
+    status: 'completed-with-holds', events
+  });
+  assert.equal(report.counts.researchProfilesAttempted, 2);
+  assert.equal(report.counts.researchProfilesCompleted, 1);
+  assert.equal(report.counts.researchProfilesFailed, 1);
+  assert.deepEqual(report.proof.researchProfiles.map(item => item.profile), ['a', 'b']);
+  assert.deepEqual(report.proof.researchProfiles.map(item => item.outcome), ['completed', 'failed']);
+});
+
+
+test('report recognises research-profile-execution aliases for Profile A and Profile B', () => {
+  const events = [
+    createHeartbeatEvent({
+      id: 'profile-execution-a', heartbeatId: 'hb-profile-aliases',
+      at: '2026-12-11T17:15:10.000Z', type: 'research-profile-execution',
+      description: 'Research Profile A execution completed.',
+      details: { profile: 'a', status: 'completed', completed: true, feedItemsFound: 3 }
+    }),
+    createHeartbeatEvent({
+      id: 'profile-execution-b', heartbeatId: 'hb-profile-aliases',
+      at: '2026-12-11T17:45:10.000Z', type: 'research-profile-execution-failed',
+      description: 'Research Profile B execution failed.',
+      details: { profile: 'b', status: 'failed', completed: false, feedItemsFound: 1 }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-profile-aliases',
+    startedAt: '2026-12-11T17:15:00.000Z',
+    updatedAt: '2026-12-11T17:45:20.000Z',
+    status: 'completed-with-holds', events
+  });
+  assert.equal(report.counts.researchProfilesAttempted, 2);
+  assert.equal(report.counts.researchProfilesCompleted, 1);
+  assert.equal(report.counts.researchProfilesFailed, 1);
+  assert.deepEqual(report.proof.researchProfiles.map(item => item.profile), ['a', 'b']);
+  assert.deepEqual(report.proof.researchProfiles.map(item => item.outcome), ['completed', 'failed']);
+});
+
+
+
+test('heartbeat report preserves nested summaries emitted by scheduled Profile A and B runs', () => {
+  const events = [
+    createHeartbeatEvent({
+      id: 'profile-a-nested-summary', heartbeatId: 'hb-nested-profiles',
+      at: '2026-12-11T23:15:10.000Z', type: 'research-profile-completed',
+      description: 'Research Profile A completed.',
+      details: {
+        profile: 'a', status: 'completed', completed: true, workerRunId: 'worker-a',
+        summary: { feedItemsFound: 1, discussionsFound: 2, initialCommentsQueued: 2, warnings: 0 }
+      }
+    }),
+    createHeartbeatEvent({
+      id: 'profile-b-nested-summary', heartbeatId: 'hb-nested-profiles',
+      at: '2026-12-11T23:45:10.000Z', type: 'research-profile-completed',
+      description: 'Research Profile B completed.',
+      details: {
+        profile: 'b', status: 'completed', completed: true, workerRunId: 'worker-b',
+        summary: { feedItemsFound: 0, discussionsFound: 2, initialCommentsQueued: 2, warnings: 1 }
+      }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-nested-profiles',
+    startedAt: '2026-12-11T23:15:00.000Z',
+    updatedAt: '2026-12-11T23:46:00.000Z',
+    status: 'completed-with-holds',
+    events
+  });
+  assert.equal(report.counts.researchProfilesAttempted, 2);
+  assert.equal(report.counts.researchProfilesCompleted, 2);
+  assert.deepEqual(report.proof.researchProfiles, [
+    {
+      profile: 'a', outcome: 'completed', workerRunId: 'worker-a',
+      feedItemsFound: 1, discussionsFound: 2, initialCommentsQueued: 2, warningCount: 0
+    },
+    {
+      profile: 'b', outcome: 'completed', workerRunId: 'worker-b',
+      feedItemsFound: 0, discussionsFound: 2, initialCommentsQueued: 2, warningCount: 1
+    }
+  ]);
+});
+
+
+test('notification warning events do not inflate the research warning count', () => {
+  const events = [
+    createHeartbeatEvent({
+      id: 'inbox-warning-summary-a', heartbeatId: 'hb-warning-types',
+      at: '2026-12-11T23:15:00.000Z', type: 'notification-inbox-checked',
+      description: 'Notification inbox checked.',
+      details: { warnings: 3 }
+    }),
+    createHeartbeatEvent({
+      id: 'inbox-warning-summary-b', heartbeatId: 'hb-warning-types',
+      at: '2026-12-11T23:45:00.000Z', type: 'notification-inbox-checked',
+      description: 'Notification inbox checked.',
+      details: { warnings: 3 }
+    }),
+    ...Array.from({ length: 6 }, (_, index) => createHeartbeatEvent({
+      id: 'notification-warning-' + index, heartbeatId: 'hb-warning-types',
+      at: '2026-12-11T23:45:10.000Z', type: 'research-warning',
+      description: 'Notification check warning: reply draft was rejected.',
+      details: { warning: true }
+    })),
+    createHeartbeatEvent({
+      id: 'actual-research-warning', heartbeatId: 'hb-warning-types',
+      at: '2026-12-11T23:45:20.000Z', type: 'research-warning',
+      description: 'Feed warning: arxiv source unavailable.',
+      details: { warning: true }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-warning-types',
+    startedAt: '2026-12-11T23:15:00.000Z',
+    updatedAt: '2026-12-11T23:46:00.000Z',
+    status: 'completed-with-holds',
+    events
+  });
+  assert.equal(report.counts.notificationWarnings, 6);
+  assert.equal(report.counts.researchWarnings, 1);
+});
+
+test('heartbeat report exposes unread inbox backlog, durable continuation and reply-queue pressure', () => {
+  const event = createHeartbeatEvent({
+    id: 'notification-inbox-1', heartbeatId: 'hb-inbox-proof',
+    at: '2026-12-11T19:15:58.000Z', type: 'notification-inbox-checked',
+    description: 'Rusty checked one post while unread notifications remain.',
+    details: {
+      wakeSlot: '2026-12-11T19:15:00.000Z',
+      unreadCount: 50, notificationPagesRead: 1, notificationPagesRemaining: true,
+      postsAvailableInPage: 29, postsSelected: 5, postsChecked: 1, postsRemainingInPage: true,
+      commentsChecked: 56, homeActivityCommentsReported: 35, commentsRecoveredFromHomeActivity: 0,
+      homeActivityPostDiagnostics: [{
+        postId: 'post-1', fetchedCommentCount: 56, matchedNotificationCommentCount: 0,
+        selectedCommentCount: 0, commentPageHasMore: true, commentPageCursorAvailable: true
+      }],
+      pendingNotificationRecordsLoaded: 4, pendingNotificationReplyJobs: 2,
+      notificationReplyDraftBudget: 0, draftingPausedByBacklog: true,
+      draftAttempts: 0, draftLimitReached: false, replyJobsCreated: 0,
+      alreadyHandled: 0, pendingWork: 4, warnings: 1
+    }
+  });
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-inbox-proof',
+    startedAt: '2026-12-11T19:15:48.000Z',
+    updatedAt: '2026-12-11T19:16:04.000Z',
+    finishedAt: '2026-12-11T19:16:04.000Z',
+    status: 'completed-with-holds',
+    events: [event]
+  });
+  assert.equal(report.counts.unreadNotificationsReported, 50);
+  assert.equal(report.counts.notificationPagesRead, 1);
+  assert.equal(report.counts.notificationPageContinuations, 1);
+  assert.equal(report.counts.notificationPostsAvailable, 29);
+  assert.equal(report.counts.notificationPostsChecked, 1);
+  assert.equal(report.counts.notificationPostContinuations, 1);
+  assert.equal(report.counts.notificationCommentsChecked, 56);
+  assert.equal(report.counts.notificationCommentsMatched, 0);
+  assert.equal(report.counts.notificationReplyJobsCreated, 0);
+  assert.equal(report.counts.notificationPendingWork, 4);
+  assert.equal(report.counts.notificationWarnings, 1);
+  assert.equal(report.proof.notificationInbox[0].pendingNotificationRecordsLoaded, 4);
+  assert.equal(report.proof.notificationInbox[0].draftingPausedByBacklog, true);
+  assert.equal(report.proof.notificationInbox[0].homeActivityPostDiagnostics[0].commentPageCursorAvailable, true);
+  assert.match(report.plainEnglish, /unread notifications reported: 50/);
+  assert.match(report.plainEnglish, /notification posts checked: 1/);
+});

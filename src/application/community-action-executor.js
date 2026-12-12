@@ -28,6 +28,22 @@ function publicReadbackState(readback) {
   return readback.visible ? 'visible' : 'not-visible';
 }
 
+function submissionEvidenceOf(submission) {
+  const result = submission?.result?.data ?? submission?.result ?? {};
+  const comment = result?.comment ?? result?.data?.comment ?? null;
+  const candidateId = comment?.id ?? result?.comment_id ?? result?.id ?? submission?.remoteId;
+  const remoteId = typeof candidateId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(candidateId)
+    ? candidateId : null;
+  return {
+    accepted: submission?.accepted === true,
+    verificationRequired: submission?.verificationRequired === true,
+    verificationStatus: typeof submission?.verificationStatus === 'string'
+      ? submission.verificationStatus.slice(0, 40) : 'unknown',
+    verified: submission?.verified === true,
+    remoteId
+  };
+}
+
 function reservationKey(job, now) {
   if (typeof job.payload?.communityReservationKey === 'string' && job.payload.communityReservationKey) return job.payload.communityReservationKey;
   const attempt = job.nextAttemptAt ?? 'first-attempt';
@@ -52,28 +68,43 @@ async function saveJob(job, storage, jobs) {
   return job;
 }
 
-async function reconcileReusedReservation({ job, intent, reservation, now, storage, communityActions, jobs }) {
+async function reconcileReusedReservation({ job, intent, reservation, previousOutcome, now, storage, communityActions, jobs }) {
   let readback;
-  try { readback = await communityActions.readback(intent); } catch { readback = null; }
+  try { readback = await communityActions.readback(intent, previousOutcome?.submissionEvidence ?? null); } catch { readback = null; }
   const state = publicReadbackState(readback);
   const running = transitionJob(job, 'running', { reason: 'reconciling-existing-community-action-reservation' });
+  const priorTransport = previousOutcome?.transportOutcome ?? 'unknown-before-recovery';
+  const safeToRetry = ['not-sent', 'rejected'].includes(priorTransport) &&
+    previousOutcome?.resolution?.state === 'not-visible' &&
+    previousOutcome?.resolution?.retryable === true;
   let resolution;
   if (state === 'visible') {
     resolution = { state: 'visible', retryable: false, reason: 'reused-reservation-publicly-visible' };
     await storage.settleCommunityAction(reservation.idempotencyKey, { now, verifiedVisible: true });
-  } else if (state === 'not-visible') {
-    resolution = { state: 'not-visible', retryable: true, reason: 'reused-reservation-publicly-not-visible' };
+  } else if (state === 'not-visible' && safeToRetry) {
+    resolution = { state: 'not-visible', retryable: true, reason: 'reused-reservation-publicly-not-visible-after-confirmed-unsent-or-rejected-transport' };
     await storage.releaseCommunityAction(reservation.idempotencyKey, { now, verifiedNotVisible: true });
   } else {
-    resolution = { state: 'uncertain', retryable: false, reason: 'reused-reservation-readback-unavailable-or-not-authoritative' };
+    // An accepted, timed-out or otherwise uncertain transport is never resent
+    // merely because a later readback cannot see it. Keep the reservation
+    // charged and continue read-only reconciliation on a later wake.
+    resolution = {
+      state: 'uncertain',
+      retryable: false,
+      reason: state === 'not-visible'
+        ? 'reused-reservation-not-visible-after-accepted-or-unknown-transport'
+        : 'reused-reservation-readback-unavailable-or-not-authoritative'
+    };
     await storage.markCommunityActionUncertain(reservation.idempotencyKey, now);
   }
   await storage.recordOutcome({
     actionId: intent.id,
     idempotencyKey: intent.idempotencyKey,
-    transportOutcome: 'unknown-before-recovery',
+    transportOutcome: priorTransport,
     publicReadback: state,
-    resolution
+    resolution,
+    publicReadbackEvidence: readback,
+    submissionEvidence: previousOutcome?.submissionEvidence ?? null
   });
   let conversationSaved = true;
   if (resolution.state === 'visible' && job.kind === 'thread-participation') {
@@ -83,10 +114,13 @@ async function reconcileReusedReservation({ job, intent, reservation, now, stora
   let updated;
   if (!conversationSaved) updated = transitionJob(running, 'held', { reason: 'conversation-record-save-not-confirmed', nextAttemptAt: nextRecoveryCheck(now) });
   else if (resolution.state === 'visible') updated = transitionJob(running, 'completed', { reason: resolution.reason });
-  else if (resolution.state === 'not-visible') {
+  else if (resolution.state === 'not-visible' && safeToRetry) {
     const retryable = replacePayload(running, { ...(running.payload ?? {}), communityReservationKey: null });
     updated = defer(retryable, resolution.reason, new Date(Date.parse(now) + WRITE_GAP_MS).toISOString());
-  } else updated = transitionJob(running, 'held', { reason: resolution.reason, nextAttemptAt: nextRecoveryCheck(now) });
+  } else updated = transitionJob(running, 'held', {
+    reason: resolution.reason,
+    nextAttemptAt: nextRecoveryCheck(now)
+  });
   await saveJob(updated, storage, jobs);
   if (!conversationSaved) {
     return { status: 'partial', job: updated, resolution, publicReadback: state, publicWrites: 0, ordinaryCommentsSent: 0, reconciledExistingReservation: true };
@@ -180,7 +214,12 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
 
   if (reserved.reused === true) {
     try {
-      return await reconcileReusedReservation({ job, intent, reservation: reserved.reservation, now: observedAt, storage, communityActions, jobs });
+      const previousOutcome = typeof storage.getPublicOutcome === 'function'
+        ? await storage.getPublicOutcome(intent.id) : null;
+      return await reconcileReusedReservation({
+        job, intent, reservation: reserved.reservation, previousOutcome,
+        now: observedAt, storage, communityActions, jobs
+      });
     } catch {
       const held = transitionJob(job, 'held', { reason: 'community-action-recovery-could-not-be-confirmed', nextAttemptAt: nextRecoveryCheck(observedAt) });
       await saveJob(held, storage, jobs);
@@ -209,7 +248,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     // unnecessary and unavailable in the isolated environment.
     publicReadback = 'not-visible';
   } else {
-    try { readback = await communityActions.readback(intent); } catch { readback = null; }
+    try { readback = await communityActions.readback(intent, submitResponse); } catch { readback = null; }
     publicReadback = publicReadbackState(readback);
   }
   const resolution = resolvePublicAction(intent, transportOutcome, publicReadback);
@@ -267,8 +306,15 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
 
   let outcomeSaved = true;
   try {
-    await storage.recordOutcome({ actionId: intent.id, idempotencyKey: intent.idempotencyKey,
-      transportOutcome, publicReadback, resolution });
+    await storage.recordOutcome({
+      actionId: intent.id,
+      idempotencyKey: intent.idempotencyKey,
+      transportOutcome,
+      publicReadback,
+      resolution,
+      publicReadbackEvidence: readback,
+      submissionEvidence: submissionEvidenceOf(submitResponse)
+    });
   } catch { outcomeSaved = false; }
 
   let budgetSaved = true;

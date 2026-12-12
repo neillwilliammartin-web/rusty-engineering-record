@@ -1975,3 +1975,87 @@ test('a disabled public action is saved as a hold, not a public attempt, in the 
   assert.equal(actionEvent.details.attempted, false);
   assert.match(actionEvent.description, /public actions are disabled/i);
 });
+
+test('an uncertain reused reservation is reported as awaiting authoritative readback, not as disabled writes', async () => {
+  const clock = createFakeClock('2026-12-10T20:10:00.000Z');
+  const platform = createFakePlatform();
+  let submitCalls = 0;
+  let readbackCalls = 0;
+  const communityActions = {
+    async readback() {
+      readbackCalls += 1;
+      return { available: false, authoritative: false, visible: false };
+    },
+    async submit() {
+      submitCalls += 1;
+      throw new Error('an uncertain reused reservation must never be resubmitted');
+    }
+  };
+  const runtime = createD1HeartbeatRuntime({
+    db: createD1(), limits: limits(), clock, platform, communityActions
+  });
+  const communityKey = 'uncertain-readback-report-key:community:2026-12-10:first-attempt';
+  const job = createJob({
+    id: 'uncertain-readback-report',
+    idempotencyKey: 'uncertain-readback-report-key',
+    priority: 1,
+    reason: 'interrupted discussion reply awaiting readback',
+    kind: 'thread-participation',
+    sourceId: 'uncertain-readback-thread',
+    payload: {
+      threadId: 'uncertain-readback-thread',
+      threadTitle: 'A discussion awaiting a safe follow-up',
+      threadUrl: 'https://www.moltbook.com/post/uncertain-readback-thread',
+      commentText: 'A saved reply that must not be sent twice.',
+      communityReservationKey: communityKey
+    },
+    createdAt: clock.now(),
+    scheduledAt: clock.now()
+  });
+  await runtime.repository.saveJob(job);
+  await runtime.repository.reserveCommunityAction({
+    idempotencyKey: communityKey,
+    actionType: 'thread-participation',
+    now: clock.now()
+  });
+  const { communityReservationKey: _reservationKey, ...publicPayload } = job.payload;
+  await runtime.repository.savePublicActionIntent({
+    id: job.id,
+    idempotencyKey: job.idempotencyKey,
+    kind: job.kind,
+    sourceId: job.sourceId,
+    payload: publicPayload,
+    createdAt: clock.now(),
+    state: 'intent-saved'
+  }, job.id, 1);
+  await runtime.repository.recordPublicOutcome(job.id, {
+    transportOutcome: 'accepted',
+    publicReadback: 'unavailable',
+    resolution: {
+      state: 'uncertain',
+      retryable: false,
+      reason: 'public-readback-unavailable'
+    },
+    submissionEvidence: { accepted: true, remoteId: 'uncertain-comment-remote-id' }
+  });
+
+  const result = await runtime.run({ runId: 'uncertain-readback-report-run', leaseMs: 60000 });
+  const report = await runtime.repository.getHeartbeatReport('uncertain-readback-report-run');
+  const events = await runtime.repository.listHeartbeatEvents('uncertain-readback-report-run');
+  const actionEvent = events.find(event => event.type === 'public-action-held');
+
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(readbackCalls, 1);
+  assert.equal(submitCalls, 0);
+  assert.equal(platform.writes.length, 0);
+  assert.ok(actionEvent);
+  assert.match(actionEvent.description, /authoritative public readback was unavailable/i);
+  assert.doesNotMatch(actionEvent.description, /disabled/i);
+  assert.equal(actionEvent.details.holdReason, 'reused-reservation-readback-unavailable-or-not-authoritative');
+  assert.equal(actionEvent.details.attempted, false);
+  assert.equal(report.counts.publicActionsAttempted, 0);
+  assert.equal(report.counts.heldItems, 1);
+});
+

@@ -1,0 +1,7 @@
+status=reserved
+purpose=record the isolated validation handoff
+trigger=manual GitHub Actions workflow dispatch only
+source_branch=rusty-reliability-current-release-20261211
+confirmation=DEPLOY-ISOLATED
+safety=run only after account Workers AI quota preflight is clear
+note=Rusty must solve the live verification challenge himself; no owner-completion step exists

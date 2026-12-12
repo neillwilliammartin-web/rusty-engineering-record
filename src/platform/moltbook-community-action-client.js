@@ -237,19 +237,27 @@ export function createMoltbookCommunityActionClient({
     };
   }
 
-  async function readback(intent) {
+  async function readback(intent, submission = null) {
     if (!intent || !['follow-agent', 'thread-participation'].includes(intent.kind)) {
       throw new TypeError('follow or thread participation intent required');
     }
+    const noChallengeRequired = submission?.verificationRequired === false &&
+      submission?.verificationStatus === 'not-required' && submission?.verified === true;
+    const challengeVerified = submission?.verificationRequired === true &&
+      submission?.verificationStatus === 'verified' && submission?.verified === true;
+    const submissionVerified = noChallengeRequired || challengeVerified;
     try {
       if (intent.kind === 'follow-agent') {
         const overview = await readClient.getFollowingOverview({ limit: 50 });
         const observed = Array.isArray(overview?.observedAgentNames) ? overview.observedAgentNames : [];
         const visible = observed.some(name => typeof name === 'string' && name.toLowerCase() === String(intent.payload?.agentName ?? '').toLowerCase());
-        // The platform only exposes a partial following feed here. A positive
-        // match proves the follow; absence never proves it did not happen.
+        // A positive match proves the follow; absence never proves it did not happen.
         return visible
-          ? { available: true, authoritative: true, visible: true, evidence: 'agent-observed-in-following-feed' }
+          ? {
+              available: true, authoritative: true, visible: true,
+              ...(submission ? { verified: submissionVerified, verificationStatus: submission?.verificationStatus ?? 'unknown' } : {}),
+              evidence: submissionVerified ? 'agent-observed-and-submission-verification-confirmed' : 'agent-observed-in-following-feed'
+            }
           : { available: false, authoritative: false, visible: false, evidence: 'following-list-is-partial' };
       }
 
@@ -267,8 +275,14 @@ export function createMoltbookCommunityActionClient({
         return { available: false, authoritative: false, visible: false, evidence: 'comment-readback-shape-or-identity-unavailable' };
       }
       const submittedAt = Date.parse(intent.createdAt);
+      const submittedResult = submission?.result?.data ?? submission?.result ?? {};
+      const submittedComment = submittedResult?.comment ?? submittedResult?.data?.comment ?? null;
+      const submittedId = submission?.remoteId ?? submittedComment?.id ?? submittedResult?.comment_id ?? null;
+      const expectedCommentId = typeof submittedId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(submittedId)
+        ? submittedId : null;
       const match = flattenComments(rows).find(comment => {
         if (comment.content !== content) return false;
+        if (expectedCommentId && String(comment.id ?? '') !== expectedCommentId) return false;
         const author = authorOf(comment);
         const identityMatches = ownId ? String(author.id ?? '') === ownId
           : String(author.name ?? '').toLowerCase() === ownName.toLowerCase();
@@ -279,26 +293,38 @@ export function createMoltbookCommunityActionClient({
           Math.abs(createdAt - submittedAt) <= COMMENT_MATCH_WINDOW_MS;
       });
       if (match) {
-        const verificationStatus = typeof match.verification_status === 'string'
+        const apiVerificationStatus = typeof match.verification_status === 'string'
           ? match.verification_status : 'unknown';
-        const verified = verificationStatus === 'verified';
+        const noChallengeConfirmed = noChallengeRequired &&
+          ['unknown', 'not-required'].includes(apiVerificationStatus);
+        const verified = apiVerificationStatus === 'verified' || noChallengeConfirmed || challengeVerified;
+        const verificationStatus = apiVerificationStatus === 'verified' ? 'verified'
+          : noChallengeConfirmed ? 'not-required'
+            : challengeVerified ? 'verified' : apiVerificationStatus;
         return {
           available: true,
           authoritative: true,
           found: true,
           visible: true,
           verified,
+          remoteId: match.id === undefined || match.id === null ? null : String(match.id),
           commentId: match.id ?? null,
           verificationStatus,
-          evidence: verified ? 'matching-public-comment-and-verification-confirmed'
+          evidence: verified ? (noChallengeRequired
+            ? 'matching-public-comment-and-no-challenge-required-confirmed'
+            : 'matching-public-comment-and-verification-confirmed')
             : 'matching-public-comment-visible-but-verification-not-confirmed'
         };
       }
       // A missing row is not proof of absence: comments can be paginated or
       // delayed. Never release the reservation based on a partial read.
       return { available: false, authoritative: false, visible: false, evidence: 'comment-not-observed-is-not-proof-of-absence' };
-    } catch {
-      return { available: false, authoritative: false, visible: false, evidence: 'public-readback-failed' };
+    } catch (error) {
+      return {
+        available: false, authoritative: false, visible: false,
+        evidence: 'public-readback-failed',
+        errorCode: typeof error?.code === 'string' ? error.code.slice(0, 80) : error?.name === 'TimeoutError' ? 'TIMEOUT' : 'READBACK_FAILED'
+      };
     }
   }
 

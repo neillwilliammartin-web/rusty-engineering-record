@@ -59,7 +59,7 @@ for (const expectation of expectations.records) {
     if (!challenge.challengeText) {
       assert.equal(solverCalls, 0, expectation.caseId + ': empty challenge must stop before model inference');
     } else {
-      assert.equal(solverCalls, 2, expectation.caseId);
+      assert.equal(solverCalls, 4, expectation.caseId + ': two independent parses plus at most one bounded repair each');
     }
     assert.equal(outcome.status, 'quarantined', expectation.caseId);
     assert.equal(outcome.verified, false, expectation.caseId);

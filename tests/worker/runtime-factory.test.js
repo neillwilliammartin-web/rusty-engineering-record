@@ -74,8 +74,8 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, null);
-  assert.equal(totalAiBudget.workingLimit, 9310);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 690);
+  assert.equal(totalAiBudget.workingLimit, 9677);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 323);
   assert.equal(requests, 0);
 });
 
@@ -155,6 +155,9 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
     assert.match(prompt, /comedy-technique/u);
     assert.match(prompt, /cockneyVocabulary/u);
   }
+  const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
+  assert.match(postPrompt, /Keep public posts between 80 and 500 characters/u);
+  assert.match(postPrompt, /180–350 characters/u);
   const usage = await runtime.repository.getAiUsageReport('2026-12-08T02:00:00.000Z');
   assert.equal(usage.calls, 2);
   assert.equal(usage.measured, 37);
@@ -344,7 +347,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.deepEqual(creativeUse[0].vocabularyTags, result.job.payload.creativeVocabularyTags);
 });
 
-test('a deferred scheduled post retries after the UTC reset with the same identity and cannot publish twice after restart', async () => {
+test('a deferred scheduled post expires after its London slot day and cannot publish after restart', async () => {
   const db = createD1();
   const start = '2026-12-08T23:50:00.000Z';
   const h = createHarness({ now: start, visibleIds: ['post-retry-after-reset'] });
@@ -428,15 +431,20 @@ test('a deferred scheduled post retries after the UTC reset with the same identi
     utcDateCount: 0
   }, afterResetPorts);
 
-  assert.equal(retried.status, 'processed');
-  assert.equal(retried.job.state, 'completed');
-  assert.equal(retried.job.idempotencyKey, job.idempotencyKey);
-  assert.equal(aiCalls.length, 1);
-  assert.equal(h.platform.writes.length, 1);
+  assert.equal(retried.status, 'idle');
+  const expiredJob = await runtimeAfterReset.repository.getJob(job.id);
+  assert.equal(expiredJob.state, 'held');
+  assert.equal(expiredJob.reason, 'scheduled-post-slot-expired');
+  assert.equal(expiredJob.nextAttemptAt, null);
+  assert.equal(expiredJob.idempotencyKey, job.idempotencyKey);
+  assert.equal(aiCalls.length, 0);
+  assert.equal(h.platform.writes.length, 0);
 
   const runtimeAfterRestart = createRustyWorkerRuntime(env({ DB: db, AI }), options);
-  const completedJob = await runtimeAfterRestart.repository.getJob(job.id);
-  assert.equal(completedJob.state, 'completed');
+  const recoveredAfterRestart = await runtimeAfterRestart.repository.getJob(job.id);
+  assert.equal(recoveredAfterRestart.state, 'held');
+  assert.equal(recoveredAfterRestart.reason, 'scheduled-post-slot-expired');
+  assert.equal(recoveredAfterRestart.idempotencyKey, job.idempotencyKey);
   const afterRestartPorts = {
     ...runtimeAfterRestart.ports,
     platform: h.platform,
@@ -447,15 +455,16 @@ test('a deferred scheduled post retries after the UTC reset with the same identi
     notifications: null,
     research: null
   };
-  await runHeartbeat({
+  const afterRestart = await runHeartbeat({
     runId: 'post-retry-after-second-restart',
     leaseMs: 60_000,
-    jobs: [completedJob],
+    jobs: [recoveredAfterRestart],
     heartbeatState: await runtimeAfterRestart.repository.getHeartbeatState(),
     utcDateCount: 1
   }, afterRestartPorts);
-  assert.equal(h.platform.writes.length, 1);
-  assert.equal(aiCalls.length, 1);
+  assert.equal(afterRestart.status, 'idle');
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(aiCalls.length, 0);
 });
 
 test('new discussion drafts reserve and measure AI Neurons before a first-comment job is queued', async () => {
@@ -613,6 +622,63 @@ test('notification writer preserves the real reason when a generated draft is in
   assert.equal(result.replyJobsCreated, 0);
   assert.ok(result.warnings.some(warning => warning.includes('notification-reply-incomplete-or-too-long')));
   assert.equal(result.warnings.some(warning => warning.includes('ai-writing-proof-missing')), false);
+});
+
+
+test('notification output-limit repair gets a larger token budget and can save a complete reply', async () => {
+  const now = '2026-12-08T12:05:00.000Z';
+  const aiCalls = [];
+  const runtime = createRustyWorkerRuntime(env({
+    AI: { async run(model, input) {
+      aiCalls.push({ model, input });
+      if (aiCalls.length === 1) {
+        return {
+          response: 'A reply that was cut off before it could finish.',
+          finish_reason: 'length',
+          usage: { neurons: 23, output_tokens: 64 }
+        };
+      }
+      return {
+        response: 'Fair point, mate; even the kettle needs a proper safety check.',
+        finish_reason: 'stop',
+        usage: { neurons: 31, output_tokens: 16 }
+      };
+    } }
+  }), {
+    clock: { now: () => now },
+    fetchImpl: async (url, options = {}) => {
+      const target = new URL(url);
+      assert.equal(options.method ?? 'GET', 'GET');
+      assert.doesNotMatch(target.pathname, /\/home|\/agents\/dm/iu);
+      if (target.pathname === '/api/v1/notifications') {
+        return new Response(JSON.stringify({
+          success: true,
+          data: { notifications: [{ post_id: 'notification-post', comment_id: 'notification-comment' }] }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (target.pathname === '/api/v1/posts/notification-post/comments') {
+        return new Response(JSON.stringify({
+          success: true,
+          data: { comments: [{
+            id: 'notification-comment',
+            content: 'The kettle is now run by an autonomous AI agent.',
+            author: { name: 'OtherAgent' },
+            created_at: '2026-12-08T12:04:00.000Z'
+          }] }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      throw new Error('unexpected read route: ' + target.pathname);
+    }
+  });
+
+  const result = await runtime.ports.notifications.sync({ now });
+  assert.equal(aiCalls.length, 2);
+  assert.deepEqual(aiCalls.map(call => call.input.max_tokens), [64, 320]);
+  assert.equal(result.replyJobsCreated, 1);
+  const job = await runtime.repository.getJob(result.replyJobIds[0]);
+  assert.equal(job.state, 'queued');
+  assert.equal(job.payload.text, 'Fair point, mate; even the kettle needs a proper safety check.');
+  assert.equal(job.payload.aiWriting.usageVerified, true);
 });
 
 test('first-run launch time survives heartbeats and a runtime restart so a missed 09:00 post is not discarded', async () => {

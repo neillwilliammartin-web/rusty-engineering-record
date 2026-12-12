@@ -13,9 +13,9 @@ function fixture(now = '2026-12-07T12:00:00.000Z') {
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 45 }
+    ordinaryComments: { dailyLimit: 25, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 25, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 50 }
   });
   return { clock, repository: createInMemoryRepository({ clock, limits }) };
 }
@@ -78,6 +78,21 @@ test('lists only due queued work in priority order and respects the requested li
   const due = await repository.listDueJobs('2026-12-07T12:00:00.000Z', 2);
   assert.deepEqual(due.map((item) => item.id), ['post-1', 'comment-1']);
   assert.equal(due.length, 2);
+});
+
+test('outstanding job listing includes held and running work but excludes terminal jobs', async () => {
+  const { repository } = fixture();
+  for (const [id, state] of [
+    ['queued', 'queued'], ['deferred', 'deferred'], ['running', 'running'],
+    ['held', 'held'], ['completed', 'completed'], ['failed', 'failed']
+  ]) {
+    await repository.saveJob({ ...job('outstanding-' + id, 2), state });
+  }
+  const listed = await repository.listOutstandingJobs(20);
+  assert.deepEqual(
+    listed.map(item => item.state).sort(),
+    ['deferred', 'held', 'queued', 'running'].sort()
+  );
 });
 
 test('saves one immutable action intent per idempotency key and records its outcome', async () => {
@@ -197,7 +212,7 @@ test('heartbeat lease allows one owner and only that owner can release it', asyn
 test('resource reservations preserve separate limits and return a budget snapshot', async () => {
   const { repository } = fixture();
   const first = await repository.reserveUsage(
-    'ordinaryComments', 30, 'ordinary-batch', '2026-12-07T12:00:00.000Z'
+    'ordinaryComments', 25, 'ordinary-batch', '2026-12-07T12:00:00.000Z'
   );
   assert.equal(first.ok, true);
   const overflow = await repository.reserveUsage(
@@ -205,13 +220,13 @@ test('resource reservations preserve separate limits and return a budget snapsho
   );
   assert.equal(overflow.ok, false);
   const notification = await repository.reserveUsage(
-    'notificationReplies', 15, 'notification-batch', '2026-12-07T12:00:00.000Z'
+    'notificationReplies', 25, 'notification-batch', '2026-12-07T12:00:00.000Z'
   );
   assert.equal(notification.ok, true);
   const snapshot = await repository.getBudgetSnapshot(
     'commentReplyAttempts', '2026-12-07T12:00:00.000Z'
   );
-  assert.equal(snapshot.pending, 45);
+  assert.equal(snapshot.pending, 50);
   await repository.settleUsage(first.reservation.id, 30);
   assert.equal((await repository.getBudgetSnapshot(
     'ordinaryComments', '2026-12-07T12:00:00.000Z'

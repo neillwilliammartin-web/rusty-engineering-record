@@ -4,6 +4,7 @@ import { REPOSITORY_METHODS, assertRepositoryContract } from '../ports/repositor
 export const RECOVERABLE_HELD_JOB_KINDS = Object.freeze(['follow-agent', 'thread-participation']);
 export const RECOVERABLE_HELD_JOB_REASONS = Object.freeze([
   'reused-reservation-readback-unavailable-or-not-authoritative',
+  'reused-reservation-not-visible-after-accepted-or-unknown-transport',
   'community-action-budget-transition-not-confirmed',
   'community-action-outcome-save-not-confirmed',
   'conversation-record-save-not-confirmed',
@@ -193,6 +194,13 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const bounded=positive(limit,'limit',2000);
       const result=await all(`SELECT payload_json FROM rusty_runtime_records
         WHERE record_type='job' AND state IN ('queued','deferred')
+        ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`,bounded);
+      return result.map(parse);
+    },
+    async listOutstandingJobs(limit=500) {
+      const bounded=positive(limit,'limit',2000);
+      const result=await all(`SELECT payload_json FROM rusty_runtime_records
+        WHERE record_type='job' AND state IN ('queued','deferred','running','held')
         ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`,bounded);
       return result.map(parse);
     },
@@ -460,6 +468,41 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         await insert('notification_scan_cursor', 'singleton', value, { state: 'active', createdAt: timestamp, updatedAt: timestamp });
       }
       return clone(value);
+    },
+    async getNotificationDraftPacing() {
+      return clone(await get('notification_draft_pacing', 'singleton'));
+    },
+    async setNotificationDraftPacing(value) {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('notification draft pacing is required');
+      const lastDraftAt = iso(value.lastDraftAt, 'lastDraftAt');
+      const nextDraftAt = iso(value.nextDraftAt, 'nextDraftAt');
+      if (Date.parse(nextDraftAt) <= Date.parse(lastDraftAt)) throw new TypeError('nextDraftAt must follow lastDraftAt');
+      const existing = await get('notification_draft_pacing', 'singleton');
+      if (existing && Date.parse(existing.lastDraftAt) >= Date.parse(lastDraftAt)) {
+        return { ...clone(existing), reserved: false };
+      }
+      const timestamp = now();
+      const stored = { lastDraftAt, nextDraftAt, updatedAt: timestamp };
+      if (existing) await replace('notification_draft_pacing', 'singleton', stored, { state: 'active', updatedAt: timestamp });
+      else await insert('notification_draft_pacing', 'singleton', stored, { state: 'active', createdAt: timestamp, updatedAt: timestamp });
+      const saved = await get('notification_draft_pacing', 'singleton');
+      if (!saved || saved.lastDraftAt !== lastDraftAt || saved.nextDraftAt !== nextDraftAt) {
+        throw new Error('notification-draft-pacing-readback-mismatch');
+      }
+      return { ...clone(saved), reserved: true };
+    },
+    async releaseNotificationDraftPacing(value) {
+      const lastDraftAt = iso(
+        typeof value === 'string' ? value : value?.lastDraftAt,
+        'lastDraftAt'
+      );
+      // Compare-and-delete makes rollback safe under overlapping heartbeats:
+      // a newer reservation cannot be removed by an older failed attempt.
+      const result = await run(
+        "DELETE FROM rusty_runtime_records WHERE record_type=? AND record_id=? AND json_extract(payload_json, '$.lastDraftAt')=?",
+        'notification_draft_pacing', 'singleton', lastDraftAt
+      );
+      return (result.meta?.changes ?? result.changes ?? 0) === 1;
     },
     async getNotificationPageCursor() {
       const value = await get('notification_page_cursor', 'singleton');

@@ -234,6 +234,9 @@ export async function runScheduledHeartbeatStep({
     throw error;
   }
   const workerRunId = runId ?? `${heartbeat.id}-worker-${now.replace(/[^0-9]/g, '')}`;
+  const heartbeatStartMs = Date.parse(heartbeat.scheduledSlot ?? heartbeat.startedAt ?? '');
+  const deadlineAt = Number.isFinite(heartbeatStartMs)
+    ? new Date(heartbeatStartMs + MAX_LOGICAL_HEARTBEAT_AGE_MS).toISOString() : null;
 
   let result;
   try {
@@ -250,7 +253,8 @@ export async function runScheduledHeartbeatStep({
         .filter(item => item.wakeSlot === wakeSlot && ['a', 'b'].includes(item.profile))
         .map(item => item.profile),
       notificationSyncSummary: heartbeat.notificationSyncSummary ?? null,
-      profileCheckSummary: heartbeat.profileCheckSummary ?? null
+      profileCheckSummary: heartbeat.profileCheckSummary ?? null,
+      deadlineAt
     });
   } catch (error) {
     const latest = await repository.getOperationModeState();
@@ -262,6 +266,34 @@ export async function runScheduledHeartbeatStep({
       logicalHeartbeatId: heartbeat.id,
       reason: error?.message ?? 'unknown error',
       error
+    };
+  }
+
+  if (result?.logicalHeartbeatDeadlineReached === true) {
+    const deadlineFinishedAt = iso(
+      result?.heartbeatFinishedAt ?? result?.heartbeatReport?.finishedAt ?? now,
+      'heartbeat deadline completion time'
+    );
+    const latest2 = await repository.getOperationModeState();
+    if (latest2.activeLogicalHeartbeat?.id === heartbeat.id) {
+      const startMs = Date.parse(heartbeat.scheduledSlot ?? heartbeat.startedAt ?? '');
+      const ageMs = Number.isFinite(startMs) ? Date.parse(deadlineFinishedAt) - startMs : null;
+      await closeAgedLogicalHeartbeat(
+        repository,
+        latest2,
+        latest2.activeLogicalHeartbeat,
+        deadlineFinishedAt,
+        'logical-heartbeat-time-limit-reached',
+        ageMs
+      );
+    }
+    return {
+      action: 'logical-heartbeat-time-limit-reached',
+      ran: true,
+      logicalHeartbeatClosed: true,
+      logicalHeartbeatId: heartbeat.id,
+      finishedAt: deadlineFinishedAt,
+      deadlineAt
     };
   }
 

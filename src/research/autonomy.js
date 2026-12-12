@@ -40,10 +40,16 @@ export function rankDiscussions(discussions, {
     if (ageHours !== null && ageHours > maxAgeHours) return [];
     const comments = Number.isFinite(item.commentCount) ? Math.max(0, item.commentCount) : 0;
     if (comments > maxComments) return [];
-    const searchable = `${body} ${[...(item.tags ?? [])].join(' ')}`.toLowerCase();
-    const matchedInterests = [...wanted].filter(tag => searchable.includes(tag));
-    if (!matchedInterests.length) return [];
-    const relevance = Math.min(12, matchedInterests.length * 4);
+    const searchableText = (body + ' ' + [...(item.tags ?? [])].join(' ')).toLowerCase()
+      .replace(/[^a-z0-9]+/gu, ' ').trim();
+    const searchable = ' ' + searchableText + ' ';
+    const matchedInterests = [...wanted].filter(tag => {
+      const phrase = String(tag).toLowerCase().replace(/[^a-z0-9]+/gu, ' ').trim();
+      return phrase && searchable.includes(' ' + phrase + ' ');
+    });
+    const communityPrompt = item.communityPrompt === true && ageHours !== null && ageHours <= 24 && comments <= 20;
+    if (!matchedInterests.length && !communityPrompt) return [];
+    const relevance = matchedInterests.length ? Math.min(12, matchedInterests.length * 4) : 4;
     const activity = scorePart(item.activityScore) * 0.15;
     const quality = scorePart(item.qualityScore) * 0.35;
     const freshness = ageHours === null ? 0 : Math.max(0, 3 - ageHours / 24);
@@ -51,13 +57,14 @@ export function rankDiscussions(discussions, {
     const score = relevance + activity + quality + freshness + replyOpportunity;
     if (score < minScore) return [];
     const reasons = [];
-    reasons.push(`matches ${matchedInterests.slice(0, 4).join(', ')}`);
+    if (matchedInterests.length) reasons.push('matches: ' + matchedInterests.slice(0, 4).join(', '));
+    else if (communityPrompt) reasons.push('fresh open question with room for a useful reply');
     if (ageHours !== null) reasons.push(ageHours < 6 ? 'very recent' : ageHours < 24 ? 'recent' : 'within the 72-hour window');
     if (comments <= 8) reasons.push('room for a useful reply');
     if (item.activityScore >= 2) reasons.push('some community activity');
     return [{
       ...item, id, authorId: authorId || null, title, summary,
-      matchedInterests, ageHours: ageHours === null ? null : Number(ageHours.toFixed(1)),
+      matchedInterests, communityPrompt, ageHours: ageHours === null ? null : Number(ageHours.toFixed(1)),
       commentCount: comments, relevanceScore: Number(score.toFixed(2)),
       selectionReasons: reasons
     }];
