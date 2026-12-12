@@ -1249,13 +1249,48 @@ export function createMoltbookVerificationHandler({
     ]);
     const rawOutputs = settled.map(result => result.status === 'fulfilled'
       ? result.value : { _error: 'solver-call-failed', _rawResponse: safeText(result.reason?.message, 300) });
-    const solverFailed = settled.some(result => result.status === 'rejected');
+    let solverFailed = settled.some(result => result.status === 'rejected');
     const outputs = rawOutputs.map(value => deriveGroundedEvidence(value, challenge.challengeText));
 
-    const first = checkedSolution(outputs[0], challenge.challengeText);
-    const second = checkedSolution(outputs[1], challenge.challengeText);
+    let first = checkedSolution(outputs[0], challenge.challengeText);
+    let second = checkedSolution(outputs[1], challenge.challengeText);
     attempts.push(summarizeSolverOutput(outputs[0], 1, challenge.challengeText));
     attempts.push(summarizeSolverOutput(outputs[1], 2, challenge.challengeText));
+
+    // Rusty gets one bounded correction opportunity for each independent parse
+    // that fails local checks. The failed checks are fed back as learning
+    // guidance; no answer is submitted unless both final parses pass and agree.
+    // Provider-call failures are not retried here, and this loop cannot repeat.
+    for (const index of [0, 1]) {
+      const current = index === 0 ? first : second;
+      if (current || settled[index].status !== 'fulfilled' || expiry <= clock() + 5000) continue;
+      const failedAttempt = attempts[index];
+      const repairPass = index === 0 ? 3 : 4;
+      const repairLearning = [{
+        status: 'failed',
+        reason: 'challenge-solution-failed-local-checks',
+        solverAttempts: [failedAttempt]
+      }, ...previousFailures].slice(0, 32);
+      let repairOutput;
+      try {
+        repairOutput = await solveChallenge(challenge.challengeText, {
+          pass: repairPass,
+          previousFailures: repairLearning,
+          repairAttempt: 1
+        });
+      } catch (error) {
+        solverFailed = true;
+        repairOutput = {
+          _error: 'solver-call-failed',
+          _rawResponse: safeText(error?.message, 300)
+        };
+      }
+      const repaired = deriveGroundedEvidence(repairOutput, challenge.challengeText);
+      attempts.push(summarizeSolverOutput(repaired, repairPass, challenge.challengeText));
+      if (index === 0) first = checkedSolution(repaired, challenge.challengeText);
+      else second = checkedSolution(repaired, challenge.challengeText);
+    }
+
     if (!first || !second) {
       return finish({
         status: 'quarantined',
