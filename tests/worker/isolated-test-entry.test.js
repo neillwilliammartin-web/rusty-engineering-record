@@ -18,6 +18,62 @@ test('public isolated health reports token status without exposing the secret', 
   assert.equal(JSON.stringify(authenticatedBody).includes('test-only-token'), false);
 });
 
+test('isolated verification endpoint solves an obfuscated challenge with its accounted AI runner and never publishes', async () => {
+  let aiCalls = 0;
+  let verificationCalls = 0;
+  const solution = {
+    operandA: 50,
+    operandB: 25,
+    operator: '+',
+    confidence: 0.99,
+    aE: 'FiFfTy NooToNs',
+    bE: 'TwEnTtY FiV e',
+    opE: 'gAiNs',
+    qE: 'WhAt Is ThE ToTaL FoRcE'
+  };
+  const env = {
+    DB: createD1(),
+    AI: {
+      async run(_model, input) {
+        aiCalls += 1;
+        assert.match(input.messages[0].content, /Solve the final arithmetic question/u);
+        return { response: JSON.stringify(solution), usage: { neurons: 12 } };
+      }
+    },
+    RUSTY_ISOLATED_NO_NETWORK: 'true',
+    RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token'
+  };
+  const url = 'https://isolated.test/verification-self-test';
+  const headers = { 'x-rusty-isolated-test-token': 'test-only-token' };
+  const unauthorised = await isolatedWorker.fetch(new Request(url), {
+    ...env,
+    RUSTY_ISOLATED_TEST_TOKEN: 'different-token'
+  });
+  assert.equal(unauthorised.status, 404);
+  const methodRejected = await isolatedWorker.fetch(new Request(url, { method: 'POST', headers }), env);
+  assert.equal(methodRejected.status, 405);
+  const response = await isolatedWorker.fetch(new Request(url, { headers }), env);
+  const result = await response.json();
+  verificationCalls = result.verificationCalls;
+
+  assert.equal(response.status, 200);
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(result.mode, 'isolated-real-workers-ai-verification');
+  assert.equal(result.model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(result.challengePassed, true);
+  assert.equal(result.verificationStatus, 'verified');
+  assert.equal(result.answer, '75.00');
+  assert.equal(result.verificationCalls, 1);
+  assert.equal(result.aiCalls, 2);
+  assert.equal(result.attemptCount, 2);
+  assert.equal(result.learningRecordSaved, true);
+  assert.equal(result.publicWritesEnabled, false);
+  assert.equal(result.externalFetchAttempts, 0);
+  assert.equal(aiCalls, 2);
+  assert.equal(verificationCalls, 1);
+  assert.ok(result.attempts.every(item => item.acceptedByLocalChecks));
+});
+
 test('isolated network proof endpoint exercises profile, notification and research readers without reaching fetch', async () => {
   const env = {
     DB: createD1(),
