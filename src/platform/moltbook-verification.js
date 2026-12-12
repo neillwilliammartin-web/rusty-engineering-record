@@ -443,7 +443,7 @@ function numberWordMatch(tokens, start) {
   const atLongest = matches.filter(match => match.size === longest);
   const bestDistance = Math.min(...atLongest.map(match => match.distance));
   const best = [...new Set(atLongest.filter(match => match.distance === bestDistance).map(match => match.value))];
-  return best.length === 1 ? { value: best[0], size: longest } : { ambiguous: true };
+  return best.length === 1 ? { value: best[0], size: longest, distance: bestDistance } : { ambiguous: true };
 }
 
 function parseLeadingNumberEvidence(value) {
