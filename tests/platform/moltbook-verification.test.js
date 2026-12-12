@@ -1303,14 +1303,14 @@ test('replays the exact noisy centimetres-per-second challenge captured from liv
 });
 
 test('replays the exact captured OCR speed-increase challenge without weakening unit checks', async () => {
-  const challenge = String.raw\`A] lOoObSsTtEeRr S^wImS[ aT/ tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD, aCcElErAtEs- bY^ sEvEn {cMmEeTtEeRrS}/pEr SeCoNd, wHaT<s> iS- tHe^ nEw- vElAwCiTy?\`;
+  const challenge = String.raw`A] lOoObSsTtEeRr S^wImS[ aT/ tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD, aCcElErAtEs- bY^ sEvEn {cMmEeTtEeRrS}/pEr SeCoNd, wHaT<s> iS- tHe^ nEw- vElAwCiTy?`;
   const solution = {
     operandA: 23,
     operandB: 7,
     operator: '+',
     confidence: 0.98,
-    aE: String.raw\`tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD\`,
-    bE: String.raw\`sEvEn {cMmEeTtEeRrS}/pEr SeCoNd\`,
+    aE: String.raw`tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD`,
+    bE: String.raw`sEvEn {cMmEeTtEeRrS}/pEr SeCoNd`,
     opE: 'aCcElErAtEs- bY^',
     qE: 'tHe^ nEw- vElAwCiTy?'
   };
