@@ -1,4 +1,4 @@
-## Decision 0XX — Verification learning must improve recoverable answers without weakening safety
+## Decision 027 — Verification learning must improve recoverable answers without weakening safety
 
 **Decision**
 
