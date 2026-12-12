@@ -21,13 +21,18 @@ function defer(job, reason, nextAttemptAt) {
   return transitionJob(base, 'deferred', { reason, nextAttemptAt });
 }
 
-function publicReadbackState(readback) {
+function publicReadbackState(readback, submission = null) {
   if (readback?.available !== true || typeof readback.visible !== 'boolean') return 'unavailable';
-  // A visible comment with an explicit pending challenge is useful evidence
-  // even when older stored readbacks predate the authoritative flag. It must
-  // still remain uncertain and held; this branch never completes the action.
-  if (readback.visible && (readback.verified === false || readback.verificationStatus === 'pending')) {
-    return 'visible-unverified';
+  const pending = readback.verified === false ||
+    String(readback.verificationStatus ?? '').toLowerCase() === 'pending';
+  if (readback.visible && pending) {
+    const expectedId = typeof submission?.remoteId === 'string' ? submission.remoteId : null;
+    const observedId = readback.remoteId ?? readback.commentId;
+    const exactItemMatch = Boolean(expectedId && observedId !== null && observedId !== undefined &&
+      String(observedId) === expectedId);
+    // Older stored readbacks may lack authoritative=true. Accept their
+    // visible-pending state only when the exact submitted item ID still matches.
+    if (readback.authoritative === true || exactItemMatch) return 'visible-unverified';
   }
   if (readback.authoritative !== true) return 'unavailable';
   return readback.visible ? 'visible' : 'not-visible';
@@ -76,7 +81,7 @@ async function saveJob(job, storage, jobs) {
 async function reconcileReusedReservation({ job, intent, reservation, previousOutcome, now, storage, communityActions, jobs }) {
   let readback;
   try { readback = await communityActions.readback(intent, previousOutcome?.submissionEvidence ?? null); } catch { readback = null; }
-  const state = publicReadbackState(readback);
+  const state = publicReadbackState(readback, previousOutcome?.submissionEvidence ?? null);
   const running = transitionJob(job, 'running', { reason: 'reconciling-existing-community-action-reservation' });
   const priorTransport = previousOutcome?.transportOutcome ?? 'unknown-before-recovery';
   const safeToRetry = ['not-sent', 'rejected'].includes(priorTransport) &&
@@ -258,7 +263,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     publicReadback = 'not-visible';
   } else {
     try { readback = await communityActions.readback(intent, submitResponse); } catch { readback = null; }
-    publicReadback = publicReadbackState(readback);
+    publicReadback = publicReadbackState(readback, submissionEvidenceOf(submitResponse));
   }
   const resolution = resolvePublicAction(intent, transportOutcome, publicReadback);
 
