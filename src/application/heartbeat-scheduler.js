@@ -309,7 +309,7 @@ export async function runScheduledHeartbeatStep({
       ...latest,
       activeLogicalHeartbeat: {
         ...latest.activeLogicalHeartbeat,
-        profileCheckSummary: result.profileCheck
+        profileCheckSummary: { ...result.profileCheck, wakeSlot }
       }
     };
   }
