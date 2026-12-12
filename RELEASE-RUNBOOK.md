@@ -6,7 +6,7 @@
 
 | Purpose | Resource | Required state |
 |---|---|---|
-| Live Rusty | Cloudflare Worker `rusty-moltbook-live` | Production Worker; currently v119, 100% traffic |
+| Live Rusty | Cloudflare Worker `rusty-moltbook-live` | Production Worker; currently v120, 100% traffic |
 | Production schedule | Live Worker's Cron | `15,45 * * * *`; do not alter during ordinary code releases |
 | Isolated validation | Cloudflare Worker `rusty-isolated-test-worker-20261209` | Separate D1/KV, zero-UUID identity, no AI binding, public actions disabled, outbound network blocked, no Cron; temporary token-protected hostname is disabled and token removed after each runtime proof |
 | Source and evidence | GitHub repository `neillwilliammartin-web/rusty-engineering-record` | Commits, reviews, CI, artifacts, release evidence |
@@ -63,7 +63,7 @@ The production workflow supports two provenance modes:
 1. Exact original commit object present in GitHub history and an ancestor of the release SHA; or
 2. The exact-tree/build-match attestation above, pinned byte-for-byte to the recovered v98 baseline.
 
-For either mode, the owner-only manual workflow must be dispatched by `neillwilliammartin-web` from `rusty-production-release-20261211`. The owner supplies the exact current 40-character release SHA and confirms `DEPLOY-<exact SHA>`. The workflow obtains the source-CI artifact for that exact SHA, verifies its checksum manifest and deterministic bundle, requires the real-AI isolated proof for that exact SHA, checks production configuration and performs a Cloudflare read-back after deployment. No separate reviewer identities or hand-maintained approval file are required. The exact-tree fallback is not a general reconstruction bypass: only the pinned original source tree and the byte-identical live v98 build qualify.
+Both provenance modes use the same exact-SHA technical gates. The optional owner manual-dispatch path is started by `neillwilliammartin-web` from `rusty-production-release-20261211`, with the exact current 40-character release SHA and `DEPLOY-<exact SHA>` confirmation. Normal promotion is automatic only after `Rusty isolated runtime deployment` succeeds for a push on the production-release branch. Both paths verify the exact source-CI artifact and checksum manifest, deterministic bundle, offline acceptance proof, isolated stubbed-runtime proof, recovered v98 provenance, production configuration, absence of an unreviewed D1 migration, current release-branch head and post-deploy Cloudflare read-back. The isolated proof makes no real Workers AI calls; no real-AI challenge replay is a release gate. No separate reviewer identities or hand-maintained approval file are required. The exact-tree fallback is not a general reconstruction bypass: only the pinned original source tree and the byte-identical live v98 build qualify.
 
 ## 4. Reliability acceptance criteria
 
