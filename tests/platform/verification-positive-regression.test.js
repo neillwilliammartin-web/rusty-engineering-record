@@ -414,3 +414,41 @@ test('rejects unknown wrappers when a traversal bound could hide another numeric
   assert.equal(result.status, 'quarantined');
   assert.equal(submissions, 0);
 });
+
+test('replays the exact D1-captured speed challenge with one literal backslash before per', async () => {
+  const challenge = 'A] lOoObSsTtEeRr S^wImS[ aT/ tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD, aCcElErAtEs- bY^ sEvEn {cMmEeTtEeRrS}/pEr SeCoNd, wHaT<s> iS- tHe^ nEw- vElAwCiTy?';
+  assert.equal(challenge.split('\\').length - 1, 1);
+  const solution = {
+    operandA: 23,
+    operandB: 7,
+    operator: '+',
+    confidence: 0.99,
+    aE: 'tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD',
+    bE: 'sEvEn {cMmEeTtEeRrS}/pEr SeCoNd',
+    opE: 'aCcElErAtEs- bY^',
+    qE: 'tHe^ nEw- vElAwCiTy?'
+  };
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-exact-single-backslash',
+    clock: () => Date.parse('2026-12-12T14:16:00.000Z'),
+    solveChallenge: async () => ({ ...solution }),
+    fetchImpl: async (_url, init) => {
+      submissions.push(JSON.parse(init.body));
+      return response({ success: true, content_type: 'comment', content_id: 'offline-exact-single-backslash' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_exact_single_backslash',
+    challenge_text: challenge,
+    expires_at: '2026-12-12T15:00:00.000Z'
+  } } });
+
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(result.verificationAttempts[0].unitDiagnostics.operandA, '*centimetre|/second');
+  assert.equal(result.verificationAttempts[0].unitDiagnostics.operandB, '*centimetre|/second');
+  assert.equal(result.verificationAttempts[1].unitDiagnostics.operandA, '*centimetre|/second');
+  assert.equal(result.verificationAttempts[1].unitDiagnostics.operandB, '*centimetre|/second');
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '30.00');
+});
