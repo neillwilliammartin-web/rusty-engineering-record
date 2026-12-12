@@ -71,7 +71,7 @@ test('isolated verification endpoint solves an obfuscated challenge with its acc
   assert.equal(result.externalFetchAttempts, 0);
   assert.equal(aiCalls, 2);
   assert.equal(verificationCalls, 1);
-  assert.ok(result.attempts.every(item => item.acceptedByLocalChecks));
+  assert.equal(result.finalIndependentParsesAccepted, true, 'both final independent parses must pass local checks');
 });
 
 test('isolated network proof endpoint exercises profile, notification and research readers without reaching fetch', async () => {
