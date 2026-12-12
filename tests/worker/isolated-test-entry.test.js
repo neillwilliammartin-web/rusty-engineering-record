@@ -120,6 +120,43 @@ test('isolated verification endpoint replays two captured Moltbook challenges wi
   assert.equal(result.finalIndependentParsesAccepted, true, 'both independent parses for both real challenges must pass local checks');
 });
 
+test('isolated D1 replay requires and persists a unique workflow run-attempt marker', async () => {
+  const env = {
+    DB: createD1(),
+    TEST_KV: { async get() { return null; } },
+    RUSTY_ISOLATED_NO_NETWORK: 'true',
+    RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token'
+  };
+  const url = 'https://isolated.test/d1-replay';
+  const headers = { 'x-rusty-isolated-test-token': 'test-only-token' };
+
+  const missingRunId = await isolatedWorker.fetch(new Request(url, { headers }), env);
+  assert.equal(missingRunId.status, 400);
+
+  const malformedRunId = await isolatedWorker.fetch(new Request(url + '?run_id=not-a-run', { headers }), env);
+  assert.equal(malformedRunId.status, 400);
+
+  const runId = '49028624034-1';
+  const response = await isolatedWorker.fetch(new Request(url + '?run_id=' + runId, { headers }), env);
+  const result = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(result.runId, runId);
+  assert.equal(result.markerId, 'd1-replay-' + runId);
+  assert.equal(result.alreadyRunToday, false);
+  assert.equal(result.publicWritesEnabled, false);
+  assert.equal(result.externalFetchAttempts, 0);
+  assert.ok(Object.values(result.checks).every(value => value === true));
+
+  const marker = await env.DB.prepare(
+    "SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_d1_replay' AND record_id=?"
+  ).bind(result.markerId).first();
+  const payload = JSON.parse(marker.payload_json);
+  assert.equal(payload.runId, runId);
+  assert.equal(payload.status, 'completed');
+  assert.ok(payload.finishedAt);
+});
+
 test('isolated network proof endpoint exercises profile, notification and research readers without reaching fetch', async () => {
   const env = {
     DB: createD1(),
