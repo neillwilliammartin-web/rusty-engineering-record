@@ -1,0 +1,267 @@
+name: Rusty isolated runtime validation
+
+on:
+  workflow_run:
+    workflows: ["Rusty source CI"]
+    types: [completed]
+    branches:
+      - rusty-production-release-20261211
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rusty-isolated-runtime-validation
+  cancel-in-progress: false
+
+jobs:
+  validate-isolated-runtime:
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'rusty-production-release-20261211' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+      ISOLATED_WORKER: "rusty-isolated-test-worker-20261209"
+      ISOLATED_BASE_URL: "https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev"
+      CANDIDATE_SOURCE_COMMIT: ${{ github.event.workflow_run.head_sha }}
+
+    steps:
+      - name: Check out the exact source commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - name: Pin the exact source commit and reject superseded candidates
+        shell: bash
+        env:
+          RELEASE_BRANCH: rusty-production-release-20261211
+          EXPECTED_SOURCE_COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          actual_commit="$(git rev-parse HEAD)"
+          [[ "$actual_commit" == "$EXPECTED_SOURCE_COMMIT" ]]
+          git fetch --no-tags origin "$RELEASE_BRANCH"
+          current_release_head="$(git rev-parse FETCH_HEAD)"
+          [[ "$current_release_head" == "$EXPECTED_SOURCE_COMMIT" ]] || {
+            echo "::error::Isolated validation candidate was superseded before deployment."
+            exit 1
+          }
+          echo "Pinned isolated runtime validation to $actual_commit."
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Validate isolated runtime configuration and dry-run build
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const config = JSON.parse(fs.readFileSync('wrangler.isolated-runtime-test.jsonc', 'utf8'));
+          const d1 = config.d1_databases ?? [];
+          const kv = config.kv_namespaces ?? [];
+          const vars = config.vars ?? {};
+          if (config.name !== 'rusty-isolated-test-worker-20261209') throw new Error('Unexpected isolated Worker name.');
+          if (config.main !== 'src/worker/isolated-test-entry.js') throw new Error('Unexpected isolated entrypoint.');
+          if (config.workers_dev !== false || config.preview_urls !== false) throw new Error('Public URLs must start disabled.');
+          if (d1.length !== 1 || d1[0].binding !== 'DB' || d1[0].database_id !== 'beef045c-1d5a-416d-b76b-0468a1065167') throw new Error('Isolated D1 binding mismatch.');
+          if (kv.length !== 1 || kv[0].binding !== 'TEST_KV' || kv[0].id !== 'f5d978ef948d4d09a92e8ef26c6a4c34') throw new Error('Isolated KV binding mismatch.');
+          if (config.ai || vars.RUSTY_PUBLIC_ACTIONS_ENABLED !== 'false' || vars.RUSTY_ISOLATED_NO_NETWORK !== 'true') throw new Error('AI or public/network safety configuration is unsafe.');
+          if (config.triggers?.crons?.length) throw new Error('Isolated Worker must not have Cron triggers.');
+          if (vars.MOLTBOOK_AGENT_ID !== '00000000-0000-4000-8000-000000000000') throw new Error('Isolated identity mismatch.');
+          console.log('Isolated config pins the separate D1/KV resources, disables AI/public writes/network/Cron and starts with workers.dev off.');
+          NODE
+          npx wrangler deploy --config wrangler.isolated-runtime-test.jsonc --dry-run
+
+      - name: Generate a one-run diagnostic token
+        id: token
+        shell: bash
+        run: |
+          set -euo pipefail
+          token="$(openssl rand -hex 32)"
+          echo "::add-mask::$token"
+          echo "RUSTY_ISOLATED_TEST_TOKEN=$token" >> "$GITHUB_ENV"
+
+      - name: Add the temporary isolated diagnostic secret
+        id: isolated_secret
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' "$RUSTY_ISOLATED_TEST_TOKEN" | npx wrangler secret put RUSTY_ISOLATED_TEST_TOKEN --config wrangler.isolated-runtime-test.jsonc
+
+      - name: Deploy the exact candidate to the isolated Worker only
+        id: isolated_deploy
+        run: npx wrangler deploy --config wrangler.isolated-runtime-test.jsonc
+
+      - name: Verify isolated bindings and temporarily enable the protected diagnostic URL
+        id: enable_subdomain
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$ISOLATED_WORKER"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          settings="$(curl --fail --silent --show-error -H "$auth" "$root/settings")"
+          jq -e '
+            .success == true and
+            (.result.bindings | any(.type == "d1" and .name == "DB" and .database_id == "beef045c-1d5a-416d-b76b-0468a1065167")) and
+            (.result.bindings | any(.type == "kv_namespace" and .name == "TEST_KV" and .namespace_id == "f5d978ef948d4d09a92e8ef26c6a4c34")) and
+            (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_PUBLIC_ACTIONS_ENABLED" and .text == "false")) and
+            (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_ISOLATED_NO_NETWORK" and .text == "true")) and
+            ([.result.bindings[] | select(.type == "ai")] | length) == 0
+          ' <<< "$settings" >/dev/null
+          schedules="$(curl --fail --silent --show-error -H "$auth" "$root/schedules")"
+          jq -e '.success == true and (.result.schedules | length) == 0' <<< "$schedules" >/dev/null
+          curl --fail --silent --show-error -X POST -H "$auth" -H 'Content-Type: application/json' \
+            --data '{"enabled":true,"previews_enabled":false}' "$root/subdomain" >/dev/null
+          subdomain="$(curl --fail --silent --show-error -H "$auth" "$root/subdomain")"
+          jq -e '.success == true and .result.enabled == true and .result.previews_enabled == false' <<< "$subdomain" >/dev/null
+
+          deployments="$(curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=1")"
+          jq -e '.success == true and (.result.deployments[0].versions | length) == 1 and .result.deployments[0].versions[0].percentage == 100' <<< "$deployments" >/dev/null
+          deployment_id="$(jq -r '.result.deployments[0].id' <<< "$deployments")"
+          version_id="$(jq -r '.result.deployments[0].versions[0].version_id' <<< "$deployments")"
+          echo "ISOLATED_DEPLOYMENT_ID=$deployment_id" >> "$GITHUB_ENV"
+          echo "ISOLATED_VERSION_ID=$version_id" >> "$GITHUB_ENV"
+
+      - name: Run authenticated isolated health and network-boundary checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/isolated-runtime
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" "$ISOLATED_BASE_URL/health" > artifacts/isolated-runtime/health.json; then
+              break
+            fi
+            sleep 5
+          done
+          jq -e '.ok == true and .mode == "isolated-candidate-runtime" and .diagnosticTokenConfigured == true and .suppliedTokenMatches == true' artifacts/isolated-runtime/health.json >/dev/null
+
+          curl --fail --silent --show-error -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" "$ISOLATED_BASE_URL/network-self-test" > artifacts/isolated-runtime/network.json
+          jq -e '
+            .ok == true and
+            .mode == "isolated-outbound-network-proof" and
+            .publicWritesEnabled == false and
+            .communityActionsDisabled == true and
+            .externalNetwork == "blocked-before-injected-fetch" and
+            .networkGuardEnabled == true and
+            .blockedOutboundAttempts > 0 and
+            .injectedFetchCalls == 0 and
+            (.errors | length) == 0
+          ' artifacts/isolated-runtime/network.json >/dev/null
+
+      - name: Verify real isolated D1 persistence and scheduled-handler execution
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" "$ISOLATED_BASE_URL/d1-replay" > artifacts/isolated-runtime/d1-replay.json
+          jq -e '
+            .ok == true and
+            .mode == "isolated-real-cloudflare-d1" and
+            .publicWritesEnabled == false and
+            .externalFetchAttempts == 0 and
+            (.checks | length) > 0 and
+            ([.checks[]] | all)
+          ' artifacts/isolated-runtime/d1-replay.json >/dev/null
+
+          curl --fail --silent --show-error --request POST -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" "$ISOLATED_BASE_URL/run-scheduled-now" > artifacts/isolated-runtime/scheduled.json
+          jq -e '
+            .ok == true and
+            .mode == "on-demand-isolated-scheduled-handler" and
+            .scheduledHandlerExecuted == true and
+            .scheduledAiStubbed == true and
+            .publicWritesEnabled == false and
+            .outboundNetwork == "blocked" and
+            .scheduledProof.stepCount >= 1 and
+            .scheduledProof.ranSteps >= 1 and
+            .scheduledProof.safeCompletedSteps >= 1 and
+            .scheduledProof.allSavedReportsErrorFree == true and
+            .scheduledProof.publicWrites == 0 and
+            ([.scheduledProof.steps[].publicWrites] | all(. == 0))
+          ' artifacts/isolated-runtime/scheduled.json >/dev/null
+
+      - name: Disable the isolated Worker public URL even after a failed test
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$ISOLATED_WORKER"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          curl --fail --silent --show-error -X POST -H "$auth" -H 'Content-Type: application/json' \
+            --data '{"enabled":false,"previews_enabled":false}' "$root/subdomain" >/dev/null
+          subdomain="$(curl --fail --silent --show-error -H "$auth" "$root/subdomain")"
+          jq -e '.success == true and .result.enabled == false and .result.previews_enabled == false' <<< "$subdomain" >/dev/null
+          echo "Isolated diagnostics are complete; workers.dev and Preview URLs are disabled again."
+
+      - name: Recheck exact release head after isolated runtime validation
+        shell: bash
+        env:
+          RELEASE_BRANCH: rusty-production-release-20261211
+          EXPECTED_SOURCE_COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$RELEASE_BRANCH"
+          current_release_head="$(git rev-parse FETCH_HEAD)"
+          [[ "$current_release_head" == "$EXPECTED_SOURCE_COMMIT" ]] || {
+            echo "::error::Release branch moved during isolated runtime validation; refusing to create proof."
+            exit 1
+          }
+
+      - name: Create exact-commit isolated runtime proof
+        shell: bash
+        run: |
+          set -euo pipefail
+          jq -n \
+            --arg source "$CANDIDATE_SOURCE_COMMIT" \
+            --arg run "$GITHUB_RUN_ID" \
+            --arg worker "$ISOLATED_WORKER" \
+            --arg deployment "$ISOLATED_DEPLOYMENT_ID" \
+            --arg version "$ISOLATED_VERSION_ID" \
+            --slurpfile health artifacts/isolated-runtime/health.json \
+            --slurpfile network artifacts/isolated-runtime/network.json \
+            --slurpfile d1 artifacts/isolated-runtime/d1-replay.json \
+            --slurpfile scheduled artifacts/isolated-runtime/scheduled.json \
+            '{
+              candidateSourceCommit: $source,
+              validationRunId: $run,
+              validationMode: "isolated-runtime",
+              workerName: $worker,
+              deploymentId: $deployment,
+              versionId: $version,
+              publicWritesEnabled: false,
+              outboundNetworkBlocked: true,
+              aiBindingPresent: false,
+              workersDevDisabledAfterTest: true,
+              checks: {
+                health: $health[0].ok,
+                networkIsolation: $network[0].ok,
+                d1Persistence: $d1[0].ok,
+                scheduledHandler: $scheduled[0].scheduledHandlerExecuted,
+                scheduledReportsErrorFree: $scheduled[0].scheduledProof.allSavedReportsErrorFree,
+                scheduledPublicWrites: $scheduled[0].scheduledProof.publicWrites
+              },
+              d1Checks: $d1[0].checks,
+              scheduledProof: $scheduled[0].scheduledProof,
+              resourceUsage: {
+                workersAiCalls: 0,
+                publicWrites: 0,
+                productionD1Operations: 0,
+                externalNetworkCallsFromWorker: 0
+              }
+            }' > artifacts/isolated-runtime/isolated-runtime-proof.json
+
+      - name: Upload exact-commit isolated runtime proof
+        uses: actions/upload-artifact@v4
+        with:
+          name: rusty-isolated-runtime-validation-${{ env.CANDIDATE_SOURCE_COMMIT }}
+          path: artifacts/isolated-runtime/
+          if-no-files-found: error
+          retention-days: 30
