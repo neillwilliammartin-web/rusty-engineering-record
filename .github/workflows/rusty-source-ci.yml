@@ -100,7 +100,7 @@ jobs:
               raise SystemExit("Isolated runtime deployment must be limited to the release branch.")
           runtime_job = runtime_deploy["jobs"]["deploy-isolated-runtime"]
           runtime_condition = runtime_job.get("if", "")
-          if "conclusion" not in runtime_condition or "event" not in runtime_condition:
+          if "event_name == 'push'" not in runtime_condition or "refs/heads/rusty-production-release-20261211" not in runtime_condition:
               raise SystemExit("Isolated runtime deployment must require successful push CI.")
           runtime_config = __import__("json").loads(Path("wrangler.isolated-runtime.jsonc").read_text(encoding="utf-8"))
           if runtime_config.get("name") != "rusty-isolated-test-worker-20261209" or runtime_config.get("workers_dev") is not False or runtime_config.get("preview_urls") is not False:
