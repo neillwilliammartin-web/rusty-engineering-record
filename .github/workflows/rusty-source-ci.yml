@@ -109,7 +109,44 @@ jobs:
           for name in index.js index.js.map; do
             test -s "$bundle_dir/$name"
             test -s "$rebuild_dir/$name"
-            cmp "$bundle_dir/$name" "$rebuild_dir/$name"
+            if ! cmp -s "$bundle_dir/$name" "$rebuild_dir/$name"; then
+              echo "::error::Repeated production build differs for $name."
+              if [[ "$name" == "index.js.map" ]]; then
+                node - "$bundle_dir/$name" "$rebuild_dir/$name" <<'NODE'
+          const fs = require('node:fs');
+          const [firstPath, secondPath] = process.argv.slice(2);
+          const first = JSON.parse(fs.readFileSync(firstPath, 'utf8'));
+          const second = JSON.parse(fs.readFileSync(secondPath, 'utf8'));
+          for (const key of new Set([...Object.keys(first), ...Object.keys(second)])) {
+            const a = JSON.stringify(first[key]);
+            const b = JSON.stringify(second[key]);
+            if (a === b) continue;
+            console.log('DIFFERING SOURCE MAP FIELD:', key);
+            if (Array.isArray(first[key]) && Array.isArray(second[key])) {
+              const max = Math.max(first[key].length, second[key].length);
+              for (let i = 0; i < max; i++) {
+                if (JSON.stringify(first[key][i]) !== JSON.stringify(second[key][i])) {
+                  console.log('DIFFERING ARRAY INDEX:', i);
+                  console.log('FIRST:', String(first[key][i]).slice(0, 240));
+                  console.log('SECOND:', String(second[key][i]).slice(0, 240));
+                  break;
+                }
+              }
+            } else if (typeof first[key] === 'string' && typeof second[key] === 'string') {
+              let i = 0;
+              while (i < first[key].length && first[key][i] === second[key][i]) i++;
+              console.log('FIRST DIFFERENCE OFFSET:', i);
+              console.log('FIRST:', first[key].slice(Math.max(0, i - 100), i + 180));
+              console.log('SECOND:', second[key].slice(Math.max(0, i - 100), i + 180));
+            } else {
+              console.log('FIRST:', String(first[key]).slice(0, 500));
+              console.log('SECOND:', String(second[key]).slice(0, 500));
+            }
+          }
+          NODE
+              fi
+              exit 1
+            fi
           done
           : > "$bundle_dir/SHA256SUMS"
           for name in index.js index.js.map; do
