@@ -86,7 +86,7 @@ jobs:
 
           expected_events = {
               ".github/workflows/deploy-isolated.yml": {"workflow_dispatch", "workflow_run"},
-              ".github/workflows/deploy-live-release.yml": {"workflow_dispatch", "workflow_run"},
+              ".github/workflows/deploy-live-release.yml": {"workflow_dispatch"},
           }
           for filename, expected in expected_events.items():
               with Path(filename).open(encoding="utf-8") as stream:
@@ -95,26 +95,6 @@ jobs:
               if events != expected:
                   raise SystemExit(f"{filename} has unexpected triggers: {sorted(events)}")
               print(f"YAML parsed and safe trigger policy verified: {filename}")
-
-          with Path(".github/workflows/deploy-live-release.yml").open(encoding="utf-8") as stream:
-              release = yaml.load(stream, Loader=yaml.BaseLoader)
-          release_automatic = release["on"]["workflow_run"]
-          if release_automatic.get("workflows") != ["Rusty isolated runtime deployment"]:
-              raise SystemExit("Production release must follow the isolated runtime deployment workflow.")
-          if release_automatic.get("types") != ["completed"] or release_automatic.get("branches") != ["rusty-production-release-20261211"]:
-              raise SystemExit("Production workflow_run must be limited to completed isolated runs on the release branch.")
-          release_job = release["jobs"]["validate-and-deploy"]
-          release_condition = release_job.get("if", "")
-          for required in [
-              "github.event.workflow_run.conclusion == 'success'",
-              "github.event.workflow_run.event == 'push'",
-              "github.event.workflow_run.head_branch == 'rusty-production-release-20261211'",
-          ]:
-              if required not in release_condition:
-                  raise SystemExit(f"Production automatic trigger is missing condition: {required}")
-          release_step_names = [step.get("name", "") for step in release_job["steps"]]
-          if release_step_names.count("Require successful isolated runtime validation for this exact candidate") != 1:
-              raise SystemExit("Production release must require the exact isolated runtime gate exactly once.")
 
           with Path(".github/workflows/deploy-isolated-runtime.yml").open(encoding="utf-8") as stream:
               runtime_deploy = yaml.load(stream, Loader=yaml.BaseLoader)
@@ -210,8 +190,6 @@ jobs:
                   raise SystemExit("Offline workflow contains a Worker deployment command.")
           with Path(".github/workflows/deploy-live-release.yml").open(encoding="utf-8") as stream:
               release_workflow = yaml.load(stream, Loader=yaml.BaseLoader)
-          if set((release_workflow.get("on") or {}).keys()) != {"workflow_dispatch"}:
-              raise SystemExit("Production releases must be manual-dispatch only; no push or workflow_run auto-deploy.")
           if release_workflow.get("concurrency", {}).get("group") != "rusty-controlled-production-release":
               raise SystemExit("Production releases must be serialized.")
           release_automatic = release_workflow["on"]["workflow_run"]
