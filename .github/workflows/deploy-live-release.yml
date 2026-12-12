@@ -279,6 +279,10 @@ jobs:
           grep -Fq '"main":"src/worker/isolated-test-entry.js"' wrangler.isolated-test.jsonc
           changed_runtime="$(
             git diff --name-only "$proven_commit" "$CANDIDATE_COMMIT" -- src/ |
+              grep -v '^src/worker/isolated-test-entry.js' |
+              sort
+          )"
+            git diff --name-only "$proven_commit" "$CANDIDATE_COMMIT" -- src/ |
               grep -v '^src/worker/isolated-test-entry.js
             echo "::error::Component proof reuse is allowed only when the D1 heartbeat repository is the sole changed production source module."
             printf 'Changed production modules:\n%s\n' "$changed_runtime"
