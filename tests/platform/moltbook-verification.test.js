@@ -160,6 +160,46 @@ test('challenge solver extracts structured text responses and records bounded re
   assert.equal(Object.hasOwn(parsed._responseDiagnostics, 'rawResponse'), false);
 });
 
+test('unwraps array-shaped Workers AI fields only when each field has one unambiguous scalar or evidence value', async () => {
+  const wrapped = {
+    operandA: [20, { unit: 'metres per second' }],
+    operandB: [{ value: '5' }, 'metres per second'],
+    operator: '-',
+    confidence: [0.99, { label: 'high' }],
+    aE: [{ quote: 'twenty metres per second' }],
+    bE: [{ text: 'five metres per second' }],
+    opE: ['slows by'],
+    qE: [{ phrase: 'new speed' }]
+  };
+  const solver = createWorkersAiChallengeSolver({
+    async run() { return { response: JSON.stringify(wrapped) }; }
+  });
+  const parsed = await solver(c.challenge_text, { pass: 1 });
+  assert.equal(parsed.operandA, 20);
+  assert.equal(parsed.operandB, 5);
+  assert.equal(parsed.confidence, 0.99);
+  assert.equal(parsed.aE, 'twenty metres per second');
+  assert.equal(parsed.bE, 'five metres per second');
+  assert.equal(parsed.opE, 'slows by');
+  assert.equal(parsed.qE, 'new speed');
+  assert.equal(parsed._solverValueShapes.operandA.type, 'array');
+  assert.equal(parsed._solverValueShapes.operandA.length, 2);
+
+  const ambiguous = await createWorkersAiChallengeSolver({
+    async run() {
+      return { response: JSON.stringify({
+        operandA: [20, 21],
+        operandB: [5],
+        operator: '-',
+        confidence: [0.99, 0.98]
+      }) };
+    }
+  })(c.challenge_text, { pass: 1 });
+  assert.equal(ambiguous.operandA, null);
+  assert.equal(ambiguous.operandB, 5);
+  assert.equal(ambiguous.confidence, null);
+});
+
 test('normalises uniquely wrapped Workers AI operands, confidence and quoted evidence without guessing', async () => {
   const nested = {
     operandA: { value: 20, unit: 'metres per second' },

@@ -104,9 +104,15 @@ function strictModelScalar(value, allowedKeys, { percentage = false } = {}, dept
   if (scalar !== null) {
     return percentage && scalar > 1 && scalar <= 100 ? scalar / 100 : scalar;
   }
-
+  if (depth >= 4) return null;
+  if (Array.isArray(value)) {
+    const candidates = value
+      .map(item => strictModelScalar(item, allowedKeys, { percentage }, depth + 1))
+      .filter(candidate => candidate !== null);
+    return candidates.length === 1 ? candidates[0] : null;
+  }
   const record = obj(value);
-  if (!record || depth >= 3) return null;
+  if (!record) return null;
   const candidates = allowedKeys
     .filter(key => Object.hasOwn(record, key))
     .map(key => strictModelScalar(record[key], allowedKeys, { percentage }, depth + 1))
@@ -114,27 +120,49 @@ function strictModelScalar(value, allowedKeys, { percentage = false } = {}, dept
   return candidates.length === 1 ? candidates[0] : null;
 }
 
-function strictModelEvidence(value) {
+function strictModelEvidence(value, depth = 0) {
   if (typeof value === 'string' && value.trim()) return value.trim().slice(0, 140);
+  if (depth >= 4) return null;
+  if (Array.isArray(value)) {
+    const candidates = value.map(item => strictModelEvidence(item, depth + 1)).filter(Boolean);
+    const unique = [...new Set(candidates)];
+    return unique.length === 1 ? unique[0] : null;
+  }
   const record = obj(value);
   if (!record) return null;
-  const candidates = ['text', 'quote', 'verbatim', 'evidence', 'sourceText', 'phrase', 'raw']
-    .filter(key => Object.hasOwn(record, key))
-    .map(key => record[key])
-    .filter(candidate => typeof candidate === 'string' && candidate.trim())
-    .map(candidate => candidate.trim().slice(0, 140));
+  const allowedKeys = [
+    'text', 'quote', 'verbatim', 'evidence', 'sourceText', 'source_text',
+    'phrase', 'raw', 'value', 'content', 'text_content', 'quoted_text',
+    'verbatim_text', 'evidence_text', 'source'
+  ];
+  const candidates = Object.keys(record)
+    .filter(key => allowedKeys.includes(key))
+    .map(key => strictModelEvidence(record[key], depth + 1))
+    .filter(Boolean);
   const unique = [...new Set(candidates)];
   return unique.length === 1 ? unique[0] : null;
 }
 
-function solverValueShape(value, allowedKeys) {
+function solverValueShape(value, allowedKeys, depth = 0) {
+  if (Array.isArray(value)) {
+    return {
+      type: 'array',
+      length: value.length,
+      itemTypes: value.slice(0, 8).map(item => Array.isArray(item) ? 'array' : item === null ? 'null' : typeof item),
+      keys: [],
+      childKeys: value.slice(0, 8).flatMap(item => Object.keys(obj(item) ?? {}).slice(0, 8)).slice(0, 16)
+    };
+  }
   const record = obj(value);
-  if (!record) return { keys: [], childKeys: [] };
+  if (!record) return { type: value === null ? 'null' : typeof value, length: null, itemTypes: [], keys: [], childKeys: [] };
   const childRecords = allowedKeys
     .filter(key => Object.hasOwn(record, key))
     .map(key => obj(record[key]))
     .filter(Boolean);
   return {
+    type: 'object',
+    length: null,
+    itemTypes: [],
     keys: Object.keys(record).slice(0, 10),
     childKeys: childRecords.flatMap(child => Object.keys(child).slice(0, 10)).slice(0, 16)
   };
@@ -143,8 +171,8 @@ function solverValueShape(value, allowedKeys) {
 function normalizeWorkersAiInterpretation(value) {
   const record = obj(value);
   if (!record) return value;
-  const operandKeys = ['value', 'number', 'numericValue', 'numeric_value', 'amount', 'magnitude', 'operand', 'scalar', 'result', 'answer'];
-  const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty'];
+  const operandKeys = ['value', 'number', 'numericValue', 'numeric_value', 'number_value', 'amount', 'magnitude', 'operand', 'scalar', 'result', 'answer', 'rawValue', 'raw_value'];
+  const confidenceKeys = ['value', 'score', 'confidence', 'probability', 'percentage', 'percent', 'certainty', 'confidenceScore', 'confidence_score'];
   const operandAShape = solverValueShape(record.operandA, operandKeys);
   const operandBShape = solverValueShape(record.operandB, operandKeys);
   const confidenceShape = solverValueShape(record.confidence, confidenceKeys);
@@ -1162,12 +1190,9 @@ function summarizeSolverOutput(value, pass, challengeText) {
       confidenceValid: Number.isFinite(item.confidence) && item.confidence >= 0.95 && item.confidence <= 1,
       operandsFinite: finiteOperand(item.operandA) !== null && finiteOperand(item.operandB) !== null,
       operatorValid: ['+', '-', '*', '/'].includes(item.operator),
-      operandAObjectKeys: item._solverValueShapes?.operandA?.keys ?? [],
-      operandAChildKeys: item._solverValueShapes?.operandA?.childKeys ?? [],
-      operandBObjectKeys: item._solverValueShapes?.operandB?.keys ?? [],
-      operandBChildKeys: item._solverValueShapes?.operandB?.childKeys ?? [],
-      confidenceObjectKeys: item._solverValueShapes?.confidence?.keys ?? [],
-      confidenceChildKeys: item._solverValueShapes?.confidence?.childKeys ?? []
+      operandAShape: item._solverValueShapes?.operandA ?? null,
+      operandBShape: item._solverValueShapes?.operandB ?? null,
+      confidenceShape: item._solverValueShapes?.confidence ?? null
     } : null,
     acceptedByLocalChecks: Boolean(localCheck),
     localCheckFailures: [...new Set(localCheckFailures)],
