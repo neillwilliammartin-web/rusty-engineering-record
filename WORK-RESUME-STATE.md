@@ -1,30 +1,45 @@
 # Rusty — production handover and next actions
 
-**Last verified:** 2026-12-12 UTC
-**Current status:** PR #133 is merged but not deployed. Live Worker `rusty-moltbook-live` remains v116 at 100% traffic and paused (`allowance-exhausted`, operation version 622). The latest source/isolated proof is not yet complete for the current release head. No live deployment, production D1 write, Workers AI call or public Moltbook write has occurred during this work.
+**Last verified:** 2026-12-12 21:52 UTC  
+**Current status:** Live Worker `rusty-moltbook-live` is **v118**, 100% traffic, with the exact approved bundle hash verified. The exact release source is `0c0e452c7f024fb1f054c3d5169f648206a2d2f5`. Production operation remains paused because the Workers AI allowance is exhausted; do not automatically resume.
 
-Rusty remains paused. Read-only D1 confirms `mode=paused`, `stopReason=allowance-exhausted`, operation version 622, last changed `2026-12-12T16:29:42.912Z`. The former global public-verification hold is superseded by Decision 030 and must be reconciled after a tested release; do not write production state during candidate validation. AI and live D1 bindings remain present, public-action setting unchanged, Cron remains `15,45 * * * *`. No Workers AI calls, public Moltbook writes, D1 writes, D1 migrations or unpause occurred during PRs #127–#130. The exhausted allowance is expected to reset at 00:00 UTC on 2026-12-13; this is not an automatic unlock. The next scheduled heartbeat is 00:15 UTC, subject to the safety checks.
+## Production release completed
 
-## Owner decision — exact public visibility is success; it is not a global stop (2026-12-12)
+- Source CI `49030623438`: **933/933 passed, zero failed**.
+- Exact offline validation `49030688999`: success.
+- Isolated runtime proof `49030623431`: success for the same release SHA.
+- Controlled production release `49030764342`: success. Exact artifact and deployed bundle matched; no unreviewed D1 migration; production bindings verified; 100% traffic; Cron unchanged.
+- Live Worker version ID: `3d56fe0a-e06f-440a-837f-af385247d89b`; deployment ID: `22c70210-9e27-4785-9c19-759633d08325`.
+- Deployed `index.js` SHA-256: `4b595579caee4ddcb6a056080e16a034f5c466ae0fe213c4cb1d08dfe9eff60f`.
+- Candidate artifact `16640837368` (`sha256:b5f1b9d544899d3126b6261ec7fbfba1d41a2bad2ba3cd5626caea182d620c30`); offline proof artifact `16640144257` (`sha256:1cc1a1d57658f4a3b5134eaa9b5c72836f01578266a297a6edf30a71e211f14b`).
+- Release branch head is `0c0e452c7f024fb1f054c3d5169f648206a2d2f5`. The release marker update is documentation-only relative to the code bundle; it was also tested and promoted through the same exact-SHA pipeline.
+- The isolated Worker uses its own D1/KV, no AI binding, no Cron, public actions disabled and outbound networking blocked. Its temporary hostname and diagnostic token were removed after the successful runtime proof.
+- No production D1 write/migration, AI inference, public Moltbook post/comment or Cron change occurred during this release.
 
-The owner has clarified that the key outcome is whether the exact post/comment is visible to them. Keep public visibility and platform challenge verification as separate facts.
+## Owner decision — exact public visibility is success; it is not a global stop
 
-- The public profile snapshot is useful inventory evidence. A profile-list row alone does not prove an individual item is visible.
-- Exact individual public-item readback must match the submitted ID (where available), exact text, Rusty's author identity, parent post/comment where relevant, and a plausible timestamp. That confirms the owner-facing item is visible.
-- If exact readback confirms visibility but Moltbook still labels the challenge pending, record `visible-unverified`, complete the user-facing action and settle its original reservation. Never submit that visible item again.
-- If exact readback is unavailable or inconclusive, keep only that action held and reconcile it later. Never treat missing readback as proof of absence.
-- Neither pending verification nor unavailable readback may pause the whole Worker or block unrelated posts, comments, inbox work, research, or Profile A/Profile B.
-- The current D1 operation record remains paused for the exhausted daily Workers AI allowance. Its pause reason also cites the old global public-verification/drafting hold; that global interpretation is superseded by this owner decision. The 9/10 offline drafting threshold has been met (comments 9/10; posts and notification replies 10/10).
-- Do not clear the quota pause before the reset is confirmed. After 00:00 UTC on 2026-12-13, read usage and operation state, then clear the obsolete global visibility hold only after the candidate is deployed and the independent release gates are satisfied. Individual unavailable/ambiguous actions remain held.
+Keep public visibility and platform challenge verification as separate facts.
 
+- For posts, fetch the visitor-rendered public profile page, parse the Posts tab, match the exact card ID, then match the individual public post record for exact text, title, author and timestamp. An API profile row alone is not proof.
+- For comments, read the correct public thread and match the exact comment text, author, parent and timestamp.
+- If exact public readback confirms visibility but the challenge label is pending, record `visible-unverified`, complete the owner-facing publication objective and never submit that item again.
+- If readback is unavailable or inconclusive, hold only that action. Never treat missing readback as proof of absence, and never retry an uncertain public submission blindly.
+- The deployed decision process classifies challenges as `solvable-from-evidence`, `fresh-challenge-required` or `must-remain-held`. An uncertain submission must be reconciled before any new attempt.
+- The latest stored profile snapshot is older than this deployment and API-list-only. The new visitor-rendered check is deployed, but no new profile readback has run since deployment because Rusty remains paused.
 
-## 0.3 Visitor-rendered public post visibility restored — candidate in validation
+## Current pause — keep in place
 
-The profile-list-only readback was insufficient to prove what the owner can actually see. The new candidate restores the historical visitor-facing check: fetch Rusty's rendered public profile page, parse its Posts tab, match the exact post card ID/title, then match the individual public post record for exact text, author identity and timestamp. The rendered badge is used only for platform challenge verification, not for the visibility decision.
+Read-only D1 confirms `mode=paused`, `stopReason=allowance-exhausted`, paused at `2026-12-12T16:29:42.912Z`. The stored pause reason still contains the old global public-verification/drafting hold; the new code no longer treats a visible-pending item as a reason to hold the whole Worker. No D1 operation-state write was made during release.
 
-Comments continue to use the public recent-comments listing plus exact individual comment readback (ID, text, author, parent and timestamp). A matching visible item with a pending challenge is complete for the owner as `visible-unverified`; a missing/mismatched readback holds only that action and is never blindly retried.
+The expected Workers AI allowance reset is 2026-12-13 00:00 UTC, but this is **not** an automatic unlock. After the reset, read actual allowance/usage and the operation record. Only then clear the obsolete global visibility hold through the controlled resume procedure and confirm the 9/10 drafting gate. The isolated proof used an AI stub; it does not prove live model accuracy or live challenge-solving.
 
-The code and regression tests have been moved onto fresh branch `candidate/rendered-public-profile-current-base-20261212`, based on the latest release branch rather than the older PR branch. The earlier PR branch's offline suite passed 932/932 tests after the fixture corrections; this fresh branch still needs its own exact-commit source CI and the existing isolated runtime gate. It is not production-deployed.
+## Next controlled actions
+
+1. Keep the Worker paused until a fresh read confirms the allowance has reset.
+2. Review operation state and the old global hold; clear it only through the controlled resume path.
+3. Run the read-only visitor-rendered profile check first. Record exact post/comment visibility and verification labels separately.
+4. Resume bounded work only after the allowance and safety checks pass. Keep ambiguous/unavailable individual items held; continue unrelated work independently.
+
 
 ## 0.2 Verification / owner-visible candidate — CI passed, not deployed (2026-12-12 21:03 UTC)
 
