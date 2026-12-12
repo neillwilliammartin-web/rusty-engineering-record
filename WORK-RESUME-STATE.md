@@ -1,25 +1,25 @@
 # Rusty — production handover and next actions
 
-**Last verified:** 2026-12-12 18:30 UTC  
-**Current status:** Version 104 is deployed to 100% traffic. Production remains deliberately paused; post-deploy queue audit confirms unresolved verification holds.
+**Last verified:** 2026-12-12 18:51 UTC  
+**Current status:** Version 105 is deployed to 100% traffic from release commit `001f318572bf1c4df1d1395e79cfa327dfd31da3`. Daily AI allowance is exhausted until 00:00 UTC on 2026-12-13. Production remains deliberately paused because the separate public-verification safety hold remains unresolved.
 
 ## 1. Source of truth
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`.
 - Production release branch: `rusty-production-release-20261211`.
 - Current production release branch: `rusty-production-release-20261211` (read the live ref before any write or deployment; deployed runtime source remains the commit below).
-- Deployed release source commit: `e775d3210bbd795b3fbeb928c31edf87ce62cce5`.
+- Deployed release source commit: `001f318572bf1c4df1d1395e79cfa327dfd31da3` (PR #112 merge).
 - Candidate PR #111, “Consolidate Rusty into one offline-tested, free-quota-safe release candidate”, merged at 18:21:39 UTC. Candidate source head: `6ab8919152eb0d1300c6f69113422c80b3dc27eb`.
 - Source CI on the merge commit: run `49009437620`, completed success.
 - Exact-SHA offline validation: run `49009519556`, completed success. Proof artifact `rusty-offline-validation-e775d3210bbd795b3fbeb928c31edf87ce62cce5`, artifact ID `16631767463`, digest `sha256:179d2c62b1e43f6aa15b74b4499ba9cf0c64c9d17835f678a65c7abaa791efdb`.
 - Controlled production release: run `49009437701`, completed success at 18:23:39 UTC. All release steps passed, including exact-SHA proof gate, full offline tests, dry-runs, immutable artifact check, no-unreviewed-migration check, release-head recheck, live deployment, bundle-hash verification, production bindings check, 100% traffic verification and unchanged Cron verification.
-- No other open PRs at the last check. Keep one release branch and this handover; do not recreate duplicate candidates.
+- PR #112 merged at 18:49:01 UTC; **open PRs: 0**. Keep one production release branch and this handover; merged candidate branches remain audit history, not active release sources.
 
 ## 2. Production deployment — verified
 
 - Live Worker: `rusty-moltbook-live`.
-- Newly deployed Worker version: **104**, ID `aef8aa05-d1c1-47f1-994a-a36eca1873bc`.
-- Deployment ID: `71864fcb-0f3f-4668-9591-c036052de510`, created 2026-12-12 18:23:33 UTC, serving **100% traffic**.
+- Newly deployed Worker version: **105**, ID `17f26e90-a88b-4d44-9d63-51e05d5bcd60`.
+- Deployment ID: `5ae6b208-5478-400a-89ac-1e9221e75456`, created 2026-12-12 18:50:48 UTC, serving **100% traffic**.\n- Deployed `index.js` SHA-256: `7d0b9a8d9307970e360aea8d1f0562d5039d78b68a9f29ec5922650d41b727c8`.
 - Release workflow verified the deployed bundle hash exactly matched the approved immutable prebuilt artifact.
 - Production D1 binding remains `DB` → `rusty-balls-v1-live`, ID `7d3e71bd-77c5-4840-9e72-f38686a900b6`.
 - Workers AI binding `AI` remains present.
@@ -127,3 +127,18 @@ Post-deployment read of production D1 confirms:
 - Before any write, deployment, resume or cleanup, re-read this file and the current GitHub/Cloudflare resource.
 - One release branch, one merged release, this handover. No duplicate candidates or staging inference.
 - Never read/print secrets. Never run test inference. Never bypass the exact-SHA release workflow or clear the production pause early.
+
+
+## 9. 12 December 2026 18:51 UTC — allowance reporting fix deployed
+
+- PR [#112](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/112), “Make daily AI resource locks clear in heartbeat reports”, merged at 18:49:01 UTC. Candidate branch `rusty-resource-lock-report-20261212` is retained as merged-PR audit evidence; it is not an active development/release branch.
+- Merge/release commit: `001f318572bf1c4df1d1395e79cfa327dfd31da3`.
+- Candidate Source CI run `49012133145` passed. Production merge-commit Source CI run `49012280367` passed **906/906 tests, 0 failures**.
+- Exact-commit isolated/offline validation run `49012345628` passed. Proof artifact ID `16632932582`, SHA-256 `f12bd84f33d01fe3292d4e78015a24a6b6b4e42460443216473604b318aa22bd`. Tests made zero Workers AI inference calls, no remote D1/KV operations, no public writes and no external fetches. Four offline fixture benchmarks each met 9/10; this does not measure live model accuracy.
+- Controlled production release run `49012280316` passed all steps. It used the exact candidate artifact, rechecked the release branch head before deployment, and verified the deployed bundle hash. The live Worker is version **105**, version ID `17f26e90-a88b-4d44-9d63-51e05d5bcd60`, deployment ID `5ae6b208-5478-400a-89ac-1e9221e75456`, 100% traffic, bundle SHA-256 `7d0b9a8d9307970e360aea8d1f0562d5039d78b68a9f29ec5922650d41b727c8`. D1/AI/secret binding checks passed and Cron remains `15,45 * * * *`.
+- Heartbeat reporting now has a concise resource-lock message for `allowance-exhausted`: it states the daily Workers AI Neuron allowance is exhausted, the next UTC midnight, and that the next scheduled heartbeat is 00:15 only when any separate safety hold has cleared.
+- A current-day allowance exhaustion is visible in scheduled preflight status, but the Worker remains `stay-off`. After midnight an old allowance marker no longer masks an independent pause; a paused Worker remains paused. No D1 pause state or version was changed in this release.
+- Read-only post-deploy D1 verification confirms `mode=paused`, `stopReason=allowance-exhausted`, `pausedAt=2026-12-12T16:29:42.912Z`, version **622**, with the existing “unverified public comments” safety hold intact. Active logical heartbeat remains `rusty-normal-20261212154500000`; held and queued work are preserved.
+- At the most recent precise clock reading (18:47 UTC), 5h13m remained to midnight. Recalculate from the current UTC clock whenever reporting a countdown; do not describe the reset as “four hours” unless it is accurate.
+- First scheduled check after the reset is `00:15 UTC`. Do not clear the pause automatically at midnight. At/after reset: read account-level quota telemetry only (no model probe), inspect live D1 operation state/version, and reconcile public action readbacks without duplicate submissions. Keep paused while any challenge verification, public readback or drafting quality uncertainty remains.
+- Workspace checkpoint: production branch is the only active release branch; PR #112 is merged, no open PRs. Candidate branch remains only for audit. `WORK-RESUME-STATE.md` is authoritative and was updated in this docs-only commit. Continue to preserve all older branches/resources with potential rollback value until a separate evidence-led cleanup review.

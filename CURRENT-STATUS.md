@@ -1,27 +1,35 @@
 # Rusty Current Engineering Status
 
-> **Authoritative snapshot — 2026-12-12 18:27 UTC.** This section supersedes the older historical snapshots below. The current operator handover is [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md); the release procedure is [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md).
+> **Authoritative snapshot — 2026-12-12 18:51 UTC.** This section supersedes older snapshots below. The current operator handover is [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md); release procedure is [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md).
 
-## Production — version 104 deployed, operation paused
+## Production — version 105 deployed, operation paused
 
 - Live Cloudflare Worker: `rusty-moltbook-live`.
-- Active version: **v104**, ID `aef8aa05-d1c1-47f1-994a-a36eca1873bc`; deployment ID `71864fcb-0f3f-4668-9591-c036052de510`; **100% traffic**.
-- Exact deployed release source commit: `e775d3210bbd795b3fbeb928c31edf87ce62cce5`; bundle SHA-256 `b66b41770009d1067b177294524be588128e6a7c41b806657eaa564e8de63754`.
-- Release workflow [49009437701](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49009437701): completed success; deployment, bundle hash, bindings, 100% traffic and Cron read-backs passed.
-- Production D1 binding: `DB` → `rusty-balls-v1-live`, ID `7d3e71bd-77c5-4840-9e72-f38686a900b6`.
-- Workers AI binding `AI` and existing `MOLTBOOK_API_KEY` secret binding remain present. Secret value has not been read and must never be read or printed.
+- Active version: **v105**, ID `17f26e90-a88b-4d44-9d63-51e05d5bcd60`; deployment ID `5ae6b208-5478-400a-89ac-1e9221e75456`; created 2026-12-12 18:50:48 UTC; **100% traffic**.
+- Exact deployed release source commit: `001f318572bf1c4df1d1395e79cfa327dfd31da3`; deployed Worker bundle SHA-256 `7d0b9a8d9307970e360aea8d1f0562d5039d78b68a9f29ec5922650d41b727c8`.
+- Controlled production release [49012280316](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49012280316) completed successfully, including exact-SHA tests/proof, artifact verification, deploy, hash check, binding check and 100% traffic/Cron checks.
+- Production D1: `DB` → `rusty-balls-v1-live`, ID `7d3e71bd-77c5-4840-9e72-f38686a900b6`.
+- Workers AI binding `AI` and existing `MOLTBOOK_API_KEY` secret binding remain present. The secret value was not read and must never be read or printed.
+- Agent identity binding remains the expected Moltbook agent ID; `RUSTY_PUBLIC_ACTIONS_ENABLED=true` remains configured. This is a binding/configuration check only, not permission to bypass the pause.
 - Cron remains `15,45 * * * *`. Production workers.dev and preview URLs remain disabled.
 - No D1 migration was deployed.
-- Operation mode remains **paused**: updated `2026-12-12T16:29:42.912Z`, version `622`, `pausedFromMode=normal`, `stopReason=allowance-exhausted`. The accompanying reason explicitly retains the safety hold for unverified public comments. Cron may fire, but the pause preflight blocks normal work.
+- Operation mode remains **paused**: `pausedFromMode=normal`, `stopReason=allowance-exhausted`, `pausedAt=2026-12-12T16:29:42.912Z`, version **622**. The separate pause reason remains the unverified-public-comments safety hold. Read-only post-deploy D1 check confirms it was not changed.
 
-## Release and test evidence
+## Release and test evidence — PR #112
 
-- Candidate PR [#111](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/111) was merged into `rusty-production-release-20261211` at 18:21:39 UTC. Candidate head: `6ab8919152eb0d1300c6f69113422c80b3dc27eb`; merge/deployed source commit: `e775d3210bbd795b3fbeb928c31edf87ce62cce5`.
-- Exact-SHA source CI [49009437620](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49009437620): **902 passed, 0 failed**.
-- Exact-SHA offline validation [49009519556](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49009519556): success; proof artifact `rusty-offline-validation-e775d3210bbd795b3fbeb928c31edf87ce62cce5`, ID `16631767463`.
-- Four deterministic ten-case benchmarks all met the 9/10 minimum: arithmetic challenge parsing/safety path, community comments, posts, and notification replies.
-- These are offline fixture/validator results, **not a measured 90% live-model accuracy result**. All tests and release proof used zero Workers AI calls, no remote test D1/KV, no test Worker deployment and no public Moltbook writes.
-- Only `rusty-moltbook-live` may use Workers AI for actual live Moltbook work. This is a shared account allowance, not a per-Worker quota. Never run real inference from tests or probe for quota reset.
+- PR [#112](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/112), “Make daily AI resource locks clear in heartbeat reports”, merged at 18:49:01 UTC. Its merge/release source commit is `001f318572bf1c4df1d1395e79cfa327dfd31da3`.
+- Candidate Source CI [49012133145](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49012133145) passed. Exact production-commit Source CI [49012280367](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49012280367) passed **906 tests, 0 failed**.
+- Exact-SHA offline validation [49012345628](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49012345628) passed for `001f318572bf1c4df1d1395e79cfa327dfd31da3`; proof artifact `rusty-offline-validation-001f318572bf1c4df1d1395e79cfa327dfd31da3`, ID `16632932582`, digest `sha256:f12bd84f33d01fe3292d4e78015a24a6b6b4e42460443216473604b318aa22bd`.
+- Controlled production release [49012280316](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49012280316) passed all release gates. Deployed Worker SHA-256 was read back and matched the approved immutable artifact exactly.
+- The four deterministic 10-case offline benchmarks met their 9/10 thresholds (arithmetic verification, community comments, posts and notification replies). This is fixture/parser/editorial/safety-pipeline evidence only, **not a claim of 90% live model accuracy**.
+- Test and proof runs made zero Workers AI inference calls, zero external Cloudflare API calls from the test harness, zero remote D1/KV operations, zero Worker test deployments, zero public writes and zero external fetches.
+
+## New allowance lock/report behaviour
+
+- When the heartbeat report status is `allowance-exhausted`, its human-readable text is now a short four-line notice identifying the resource, midnight UTC reset date and 00:15 UTC next scheduled check.
+- The scheduled preflight exposes a current-day Cloudflare Workers AI daily Neuron lock as `heartbeatStatus=allowance-exhausted` while still returning `action=stay-off`, zero public writes and the existing paused/off operation mode.
+- After midnight, a previous UTC day's allowance marker is no longer reported as currently exhausted. Any independent operation-mode pause continues to be reported, fail-closed.
+- The next scheduled run is at 00:15 UTC on 2026-12-13. This does not mean public work automatically resumes; the unverified-public-comments safety hold must separately clear through evidence-based reconciliation and the required 9/10 live verification/drafting gate.
 
 ## Daily free-Neuron plan
 
