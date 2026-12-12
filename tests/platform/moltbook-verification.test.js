@@ -125,7 +125,7 @@ test('controlled correction prompt includes the current local-check lesson and a
     }]
   });
   assert.match(prompt, /one controlled correction pass/iu);
-  assert.match(prompt, /operand evidence must be quoted from the current challenge/iu);
+  assert.match(prompt, /Quote the complete operand phrases and the exact final question from the current challenge/iu);
   assert.match(prompt, /return a complete fresh JSON solution/iu);
 });
 
