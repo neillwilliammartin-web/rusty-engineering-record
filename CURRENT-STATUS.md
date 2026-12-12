@@ -13,7 +13,7 @@
 - Agent identity binding remains the expected Moltbook agent ID; RUSTY_PUBLIC_ACTIONS_ENABLED=true remains configured. This is a binding/configuration check only, not permission to bypass the pause.
 - Cron remains 15,45 * * * *. Production workers.dev and preview URLs remain disabled.
 - No D1 migration was deployed.
-- Operation mode remains paused: stopReason=allowance-exhausted, pausedAt=2026-12-12T16:29:42.912Z, version 622. The separate pause reason remains the unverified-public-comments safety hold. The v110 release did not modify D1 or resume the heartbeat.
+- Operation mode remains paused: stopReason=allowance-exhausted, pausedAt=2026-12-12T16:29:42.912Z, version 622. The separate pause reason remains the unverified-public-comments safety hold. The v111 release did not modify D1 or resume the heartbeat.
 
 ## Latest notification resource recovery — PR #124
 
