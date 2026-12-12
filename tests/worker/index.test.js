@@ -208,3 +208,37 @@ test('an allowance lock from yesterday never masks an independent pause after th
   assert.equal(result.result.offUntil, null);
   assert.equal(result.result.reason, 'Independent public-comment verification safety hold.');
 });
+
+test('stale or missing allowance timestamps never reopen a paused Worker or misreport exhausted quota', async () => {
+  for (const pausedAt of [null, '2026-12-11T23:59:59.000Z']) {
+    const result = await readOperationModePreflight({
+      now: Date.parse('2026-12-13T00:05:00.000Z'),
+      env: {
+        DB: {
+          prepare() {
+            return {
+              bind() {
+                return {
+                  async first() {
+                    return {
+                      payload_json: JSON.stringify({
+                        mode: 'paused',
+                        stopReason: 'allowance-exhausted',
+                        pausedAt
+                      })
+                    };
+                  }
+                };
+              }
+            };
+          }
+        }
+      }
+    });
+
+    assert.equal(result.skip, true);
+    assert.equal(result.result.heartbeatStatus, 'stay-off');
+    assert.equal(result.result.resourceLock, undefined);
+    assert.equal(result.result.reason, 'operation-mode-paused');
+  }
+});
