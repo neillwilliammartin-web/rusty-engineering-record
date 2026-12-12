@@ -65,8 +65,12 @@ test('quarantines disagreement, low confidence, expired or missing solver withou
   const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:58:56Z'),
    solveChallenge:async()=>[a,b][i++],fetchImpl:async()=>{writes++;return response({success:true});}});
   const out=await h({data:{verification:{...c,expires_at:expires}}});
-  assert.equal(out.status,'quarantined');assert.equal(out.reason,reason);assert.equal(writes,0);
-  if (reason === 'challenge-expired-or-too-close-to-expiry') assert.equal(out.decision, 'fresh-challenge-required');
+  assert.equal(out.status, reason === 'challenge-expired-or-too-close-to-expiry' ? 'fresh-challenge-required' : 'quarantined');
+  assert.equal(out.reason,reason);assert.equal(writes,0);
+  if (reason === 'challenge-expired-or-too-close-to-expiry') {
+    assert.equal(out.decision, 'fresh-challenge-required');
+    assert.equal(i, 2, 'recover both independent interpretations before requesting a fresh challenge');
+  }
  }
 });
 test('a rejected answer and feedback are saved for the next independent solve', async () => {
