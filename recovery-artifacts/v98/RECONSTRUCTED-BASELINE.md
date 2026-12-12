@@ -108,7 +108,7 @@ The latest reliability candidate was built from source commit `3080eaf83b98c4d72
 
 ### Isolated test Worker quota containment
 
-The isolated Worker `rusty-isolated-test-worker-20261209` had inadvertently retained a `15,45 * * * *` Cron schedule. Its isolated D1 usage ledger records 175 measured AI calls on 11 December, totalling 2,100 Neurons. The schedule was cleared through the Cloudflare schedules API and a subsequent GET verified an empty schedule list.
+The isolated Worker `rusty-isolated-test-worker-20261209` had inadvertently retained a `15,45 * * * *` Cron schedule and was also being invoked repeatedly by push-triggered isolated validation. Its isolated D1 usage ledger records 175 measured AI calls on 11 December, totalling 2,100 Neurons. Cloudflare Analytics further records 47 invocations of the isolated Worker at 05:00 UTC and 139 at 01:00 UTC, while production had only two invocations in each hour. Those hours contained 4,803.65 and 2,775.58 successful Workers AI Neurons respectively. This strongly implicates repeated isolated testing as a major avoidable source of the account's AI consumption. The schedule was cleared through the Cloudflare schedules API and a subsequent GET verified an empty schedule list.
 
 The permanent safeguards are now in source:
 - `wrangler.isolated-test.jsonc` contains no Cron trigger.
@@ -119,7 +119,7 @@ The permanent safeguards are now in source:
 
 ### Account-level Workers AI quota evidence
 
-Cloudflare account GraphQL analytics recorded 12,252.11 Neurons over the 24-hour interval 2026-12-11 02:00 UTC to 2026-12-12 01:00 UTC. The 12 December UTC-date total was 4,456.89 Neurons, yet Workers AI returned error 4006 (the 10,000-Neuron free allocation exhausted) at 02:00 UTC on 12 December. Therefore the release process must not assume that the allowance becomes available merely because the UTC date changed; the observed behaviour is consistent with a rolling-24-hour enforcement window or a delayed reset. Cloudflare's published pricing page states a midnight UTC reset, while an open Cloudflare documentation issue records similar post-midnight 4006 behaviour.
+Cloudflare account GraphQL analytics recorded 12,252.11 Neurons over the 24-hour interval 2026-12-11 02:00 UTC to 2026-12-12 01:00 UTC. The 12 December UTC-date total was 4,456.89 Neurons, yet Workers AI returned error 4006 (the 10,000-Neuron free allocation exhausted) at 02:00 UTC on 12 December. Therefore the release process must not assume that the allowance becomes available merely because the UTC date changed; the observed behaviour is consistent with a rolling-24-hour enforcement window or a delayed reset. Cloudflare's [published pricing page](https://developers.cloudflare.com/workers-ai/platform/pricing/) states a midnight UTC reset, while [an open Cloudflare documentation issue](https://github.com/cloudflare/cloudflare-docs/issues/34137) records similar post-midnight 4006 behaviour.
 
 Isolated validation run `48916346559` passed the offline suite, deployed only to the isolated Worker, verified the no-Cron configuration, and completed the on-demand scheduled-handler check. Its first real Workers AI writing test returned `ai-daily-neuron-quota-exhausted`; the two subsequent draft smoke tests were correctly skipped, and the real verification-challenge proof was not run. This is an incomplete AI validation, not a pass. No production promotion is authorised.
 
