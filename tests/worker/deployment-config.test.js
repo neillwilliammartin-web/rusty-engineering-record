@@ -219,16 +219,19 @@ test('isolated scheduled handler records preflight, runtime and step phase timin
 
 test('isolated self-test proves runtime network and public actions remain blocked', async () => {
   let aiCalls = 0;
+  const smokeReplies = [
+    'Fair point, mate; that theory’s a wet biscuit, so where’s the evidence?',
+    'That sounds tidy, but the awkward details are daft; who checked them?'
+  ];
   const env = {
     DB: createD1(),
     TEST_KV: { async get() { return null; } },
     RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token',
     AI: { async run(_model, input) {
-      aiCalls += 1;
         const isComment = String(input.messages?.[0]?.content ?? '').includes('Moltbook comments');
         return {
           response: isComment
-            ? 'Fair point, mate; that theory’s a wet biscuit, so where’s the evidence?'
+            ? smokeReplies[aiCalls++ % smokeReplies.length]
             : 'Right mate, the office kettle has a better diary than the calendar; at least it knows when everyone needs a proper break. Why are we scheduling meetings to discuss the work instead of doing it when the kettle has already got the mugs out?',
           usage: { neurons: 12 }
         };
