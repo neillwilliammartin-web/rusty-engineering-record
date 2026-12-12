@@ -412,7 +412,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? Math.min(maxOutputTokens, repairedCommunityCommentOutputLimit)
         : Math.min(maxOutputTokens, repairedCommentOutputLimit);
       const repairInstruction = failureReason === 'ai-response-output-limited'
-        ? 'First response was truncated. Use the original discussion for a fresh reply; do not skip. One complete 8–18-word sentence, maximum 25.'
+        ? 'Complete the selected response; preserve its original point.'
         : 'Fix: ' + (reasons.join(', ') || failureReason) + '. Repair once: one complete 8–18-word sentence; no preamble or second sentence; finish with punctuation.';
       const repaired = await draft({ kind, purpose: repairPurpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
         writingBrief: { ...brief, instruction: repairInstruction },
