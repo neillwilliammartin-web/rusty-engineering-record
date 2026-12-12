@@ -162,14 +162,14 @@ test('challenge solver extracts structured text responses and records bounded re
 
 test('normalises uniquely wrapped Workers AI operands, confidence and quoted evidence without guessing', async () => {
   const nested = {
-    operandA: { value: 20, unit: 'metres per second' },
-    operandB: { numericValue: '5', unit: 'metres per second' },
+    operandA: { value: { number: { numeric_value: '20' } }, unit: 'metres per second' },
+    operandB: { amount: { result: '5' }, unit: 'metres per second' },
     operator: '-',
-    confidence: { score: 0.99 },
-    aE: { quote: 'twenty metres per second' },
-    bE: { verbatim: 'five metres per second' },
-    opE: { text: 'slows by' },
-    qE: { sourceText: 'new speed' }
+    confidence: { score: { confidence_score: '0.99' } },
+    aE: { quote: { text: 'twenty metres per second' } },
+    bE: { verbatim: { value: 'five metres per second' } },
+    opE: { text: { content: 'slows by' } },
+    qE: { sourceText: { phrase: 'new speed' } }
   };
   const solver = createWorkersAiChallengeSolver({
     async run() { return { response: JSON.stringify(nested) }; }
@@ -182,6 +182,15 @@ test('normalises uniquely wrapped Workers AI operands, confidence and quoted evi
   assert.equal(parsed.bE, 'five metres per second');
   assert.equal(parsed.opE, 'slows by');
   assert.equal(parsed.qE, 'new speed');
+  assert.deepEqual(parsed._responseDiagnostics.nestedFieldKeys, {
+    operandA: ['value', 'unit'],
+    operandB: ['amount', 'unit'],
+    confidence: ['score'],
+    aE: ['quote'],
+    bE: ['verbatim'],
+    opE: ['text'],
+    qE: ['sourceText']
+  });
 
   let submitted = null;
   let solverCalls = 0;
