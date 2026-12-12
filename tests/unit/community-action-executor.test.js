@@ -113,7 +113,8 @@ test('visible but unverified comments are held as verification-pending, not misl
   assert.equal(result.resolution.retryable, false);
   assert.equal(calls.submits.length, 1, 'the original comment is never submitted again');
   const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
-  assert.equal(snapshot.buckets.ordinary_comment.used, 1, 'uncertain visible work keeps its reservation');
+  assert.equal(snapshot.buckets.ordinary_comment.uncertain, 1, 'uncertain visible work keeps its reservation charged');
+  assert.equal(snapshot.buckets.ordinary_comment.remaining, 24);
 });
 
 test('a comment response that says already following records the author as followed', async () => {
