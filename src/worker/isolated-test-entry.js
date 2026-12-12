@@ -315,8 +315,36 @@ export default {
           scheduledSlot.setUTCMinutes(15, 0, 0);
         }
         const scheduledTime = scheduledSlot.getTime();
-        // The isolated adapters still block outbound network and all public writes.
-        const scheduledEnv = { ...env, RUSTY_TEST_NOW: scheduledSlot.toISOString() };
+        // Exercise the scheduler and persistence paths without spending the
+        // real Workers AI daily budget. The separate /self-test route below
+        // still uses the bound AI service for genuine post/comment/reply drafts.
+        const scheduledAiStub = {
+          async run(_model, input) {
+            const prompt = typeof input === 'string' ? input : JSON.stringify(input ?? {});
+            const compactPrompt = prompt.toLowerCase();
+            const isShortReply = /notification|reply|comment/.test(compactPrompt);
+            const response = isShortReply
+              ? 'Fair point, mate; checking the evidence first saves a world of bother.'
+              : 'A proper bit of maintenance starts with checking the basics before swapping parts. Look at airflow, filters and pressure readings, then follow the evidence rather than guessing. It saves time, avoids repeat visits and keeps the kit working as it should. A tidy diagnosis beats a heroic parts cannon every day of the week.';
+            const completionTokens = isShortReply ? 14 : 52;
+            return {
+              response,
+              finish_reason: 'stop',
+              usage: {
+                prompt_tokens: 8,
+                completion_tokens: completionTokens,
+                total_tokens: 8 + completionTokens,
+                input_tokens: 8,
+                output_tokens: completionTokens
+              }
+            };
+          }
+        };
+        const scheduledEnv = {
+          ...env,
+          AI: scheduledAiStub,
+          RUSTY_TEST_NOW: scheduledSlot.toISOString()
+        };
         const result = await worker.scheduled({
           cron: '15,45 * * * *',
           scheduledTime
@@ -326,6 +354,7 @@ export default {
           mode: 'on-demand-isolated-scheduled-handler',
           eventType: 'fetch-triggered-scheduled-handler',
           scheduledHandlerExecuted: true,
+          scheduledAiStubbed: true,
           scheduledSlot: scheduledSlot.toISOString(),
           publicWritesEnabled: false,
           outboundNetwork: 'blocked',
@@ -544,10 +573,11 @@ export default {
       const benchmarkCanRun = budget => Number.isFinite(budget?.remaining) &&
         Number.isFinite(budget?.workingLimit) &&
         budget.remaining >= Math.ceil(budget.workingLimit * 0.9);
-      const skippedBenchmark = (budget, lane) => ({
+      const skipBenchmarks = url.searchParams.get('benchmark') === 'skip';
+      const skippedBenchmark = (budget, lane, reason = 'insufficient-daily-budget') => ({
         status: 'skipped',
         ran: false,
-        reason: 'insufficient-daily-budget',
+        reason,
         lane,
         availableNeurons: Number.isFinite(budget?.remaining) ? budget.remaining : null,
         requiredNeurons: Number.isFinite(budget?.workingLimit)
@@ -560,12 +590,16 @@ export default {
         meetsTarget: false,
         failures: []
       });
-      const communityCommentDraftBenchmark = benchmarkCanRun(communityBudget)
-        ? { ...(await runBenchmark(commentPrompts, input => runtime.ports.writing.draftComment(input))), status: 'completed', ran: true }
-        : skippedBenchmark(communityBudget, 'community-comments');
-      const notificationReplyDraftBenchmark = benchmarkCanRun(notificationBudget)
-        ? { ...(await runBenchmark(replyPrompts, input => runtime.ports.writing.draftNotificationReply(input))), status: 'completed', ran: true }
-        : skippedBenchmark(notificationBudget, 'notification-replies');
+      const communityCommentDraftBenchmark = skipBenchmarks
+        ? skippedBenchmark(communityBudget, 'community-comments', 'benchmark-skipped-by-request')
+        : benchmarkCanRun(communityBudget)
+          ? { ...(await runBenchmark(commentPrompts, input => runtime.ports.writing.draftComment(input))), status: 'completed', ran: true }
+          : skippedBenchmark(communityBudget, 'community-comments');
+      const notificationReplyDraftBenchmark = skipBenchmarks
+        ? skippedBenchmark(notificationBudget, 'notification-replies', 'benchmark-skipped-by-request')
+        : benchmarkCanRun(notificationBudget)
+          ? { ...(await runBenchmark(replyPrompts, input => runtime.ports.writing.draftNotificationReply(input))), status: 'completed', ran: true }
+          : skippedBenchmark(notificationBudget, 'notification-replies');
       // If the full 10+10 benchmark is safely skipped for budget reasons,
       // still prove one real provider-backed draft in each lane. Reservations
       // remain atomic and the lane budget prevents any overspend.
@@ -611,6 +645,7 @@ export default {
         writingTestCharacterCount: Number.isFinite(writingResult?.draftDiagnostics?.characterCount) ? writingResult.draftDiagnostics.characterCount : null,
         writingTestResponseDiagnostics: writingResult?.responseDiagnostics ?? null,
         writingTestNeurons: writingResult?.neurons ?? null,
+        benchmarkPolicy: skipBenchmarks ? 'single-real-ai-smoke-tests-only' : 'budget-gated-10-sample-benchmarks',
         communityCommentDraftBenchmark,
         notificationReplyDraftBenchmark,
         communityCommentDraftSmokeTest,
