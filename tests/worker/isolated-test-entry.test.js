@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import isolatedWorker from '../../src/worker/isolated-test-entry.js';
 import { createD1 } from '../helpers/d1.js';
+import { REAL_MOLTBOOK_CHALLENGE_REPLAYS } from '../../src/worker/fixtures/real-moltbook-challenge-replays.js';
 
 test('public isolated health reports token status without exposing the secret', async () => {
   const env = { RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token' };
@@ -35,26 +36,41 @@ test('isolated version probe confirms the secret-bearing Worker receives POST wi
   assert.equal(await authorised.text(), '');
 });
 
-test('isolated verification endpoint solves an obfuscated challenge with its accounted AI runner and never publishes', async () => {
+test('isolated verification endpoint replays two captured Moltbook challenges with accounted AI and never publishes', async () => {
   let aiCalls = 0;
-  let verificationCalls = 0;
-  const solution = {
-    operandA: 50,
-    operandB: 25,
+  const forceSolution = {
+    operandA: 35,
+    operandB: 12,
     operator: '+',
     confidence: 0.99,
-    aE: 'FiFfTy NooToNs',
-    bE: 'TwEnTtY FiV e',
-    opE: 'gAiNs',
-    qE: 'WhAt Is ThE ToTaL FoRcE'
+    aE: 'thIrT y FivE {nEu-T[oNs',
+    bE: 'tWElVe }nEu- ToNs',
+    opE: 'ToTaL- FoR|cE',
+    qE: 'wH-aT] Is^ tHe/ ToTaL- FoR|cE?'
   };
+  const velocitySolution = {
+    operandA: 23,
+    operandB: 5,
+    operator: '+',
+    confidence: 0.99,
+    aE: 'tW/eN tY tHrEe Ce^nTiMeTeRs\\ PeR sE cOnD',
+    bE: 'fI vE Ce^nTiMeTeRs| PeR sE cOnD',
+    opE: 'gAaIiNnSs',
+    qE: 'wHaT< iS> tHe N eW- vElOoCiTy?'
+  };
+  const solutions = [forceSolution, forceSolution, velocitySolution, velocitySolution];
   const env = {
     DB: createD1(),
     AI: {
       async run(_model, input) {
+        const callIndex = aiCalls;
         aiCalls += 1;
+        const fixture = REAL_MOLTBOOK_CHALLENGE_REPLAYS[Math.floor(callIndex / 2)];
+        assert.ok(fixture, 'only the two captured challenge fixtures should be sent to AI');
         assert.match(input.messages[0].content, /Solve the final arithmetic question/u);
-        return { response: JSON.stringify(solution), usage: { neurons: 12 } };
+        assert.ok(input.messages[0].content.includes(fixture.challengeText), 'the model must receive the captured challenge text');
+        assert.equal(input.messages[0].content.includes(fixture.expected.answer), false, 'the expected answer must not be disclosed to the model');
+        return { response: JSON.stringify(solutions[callIndex]), usage: { neurons: 12 } };
       }
     },
     RUSTY_ISOLATED_NO_NETWORK: 'true',
@@ -71,24 +87,34 @@ test('isolated verification endpoint solves an obfuscated challenge with its acc
   assert.equal(methodRejected.status, 405);
   const response = await isolatedWorker.fetch(new Request(url, { headers }), env);
   const result = await response.json();
-  verificationCalls = result.verificationCalls;
 
   assert.equal(response.status, 200);
   assert.equal(result.ok, true, JSON.stringify(result));
-  assert.equal(result.mode, 'isolated-real-workers-ai-verification');
+  assert.equal(result.mode, 'isolated-real-moltbook-challenge-replay');
   assert.equal(result.model, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(result.challengePassed, true);
+  assert.equal(result.realChallengeReplayPassed, true);
+  assert.equal(result.realChallengeReplayCount, 2);
+  assert.equal(result.challengeSource, 'live-moltbook-verification-learning');
+  assert.deepEqual(result.challengeFixtureIds, REAL_MOLTBOOK_CHALLENGE_REPLAYS.map(item => item.id));
+  assert.deepEqual(result.answers, ['47.00', '28.00']);
+  assert.deepEqual(result.challengeResults.map(item => item.status), ['verified', 'verified']);
+  assert.deepEqual(result.challengeResults.map(item => item.answerMatched), [true, true]);
+  assert.deepEqual(result.challengeResults.map(item => item.operandsMatched), [true, true]);
+  assert.deepEqual(result.challengeResults.map(item => item.operandA), [35, 23]);
+  assert.deepEqual(result.challengeResults.map(item => item.operandB), [12, 5]);
+  assert.deepEqual(result.challengeResults.map(item => item.operator), ['+', '+']);
+  assert.deepEqual(result.challengeResults.map(item => item.finalIndependentParsesAccepted), [true, true]);
   assert.equal(result.verificationStatus, 'verified');
-  assert.equal(result.answer, '75.00');
-  assert.equal(result.verificationCalls, 1);
-  assert.equal(result.aiCalls, 2);
-  assert.equal(result.attemptCount, 2);
+  assert.equal(result.verificationCalls, 2);
+  assert.equal(result.aiCalls, 4);
+  assert.equal(result.attemptCount, 4);
   assert.equal(result.learningRecordSaved, true);
+  assert.equal(result.learningRecordsSaved, 2);
   assert.equal(result.publicWritesEnabled, false);
   assert.equal(result.externalFetchAttempts, 0);
-  assert.equal(aiCalls, 2);
-  assert.equal(verificationCalls, 1);
-  assert.equal(result.finalIndependentParsesAccepted, true, 'both final independent parses must pass local checks');
+  assert.equal(aiCalls, 4);
+  assert.equal(result.finalIndependentParsesAccepted, true, 'both independent parses for both real challenges must pass local checks');
 });
 
 test('isolated network proof endpoint exercises profile, notification and research readers without reaching fetch', async () => {

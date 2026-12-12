@@ -1,3 +1,14 @@
+## Latest integrity correction — authentic challenge replay required (2026-12-12)
+
+- The previous isolated verification endpoint used a synthetic OCR challenge (50 + 25). The Stage 26 notes confirm it was a synthetic test and did not prove Rusty could solve authentic Moltbook challenge text.
+- Two genuine challenge texts have now been recovered from live D1 `verification-challenge-learning` records (source record IDs and one-time codes omitted):
+  - captured 16:17 UTC: force operands 35 N and 12 N; expected total 47 N;
+  - captured 15:17 UTC: velocity 23 cm/s plus a 5 cm/s gain; expected 28 cm/s.
+- The next isolated candidate replays both authentic texts using real Gemma 4 26B inference. A local fake verification endpoint accepts only the independently calculated expected answers. It cannot reach Moltbook, has no live credential, and cannot publish.
+- The isolated proof must show two successful real-challenge replays, two independent accepted parses per challenge, two saved learning records, and the real drafting benchmark passing.
+- The production release workflow now requires exact-SHA proof for those two real challenge replays and real drafting. Component-proof reuse is removed; an old synthetic proof can no longer authorize a live release.
+- The account-level Workers AI quota is still exhausted. Do not merge/deploy this follow-up until the candidate offline CI passes and a planned isolated proof can run after quota replenishes.
+
 # Rusty Work Resume State
 
 **Last checkpoint:** 2026-12-12 17:21 UTC  

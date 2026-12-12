@@ -2,6 +2,7 @@ import { createRustyWorkerRuntime } from './runtime-factory.js';
 import { createWorker, readOperationModePreflight } from './index.js';
 import { createAccountedAiRunner } from '../content/ai-writing-service.js';
 import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFAULT_CHALLENGE_SOLVER_MODEL } from '../platform/moltbook-verification.js';
+import { REAL_MOLTBOOK_CHALLENGE_REPLAYS } from './fixtures/real-moltbook-challenge-replays.js';
 
 let blockedFetchCalls = 0;
 let lastD1ReplayAt = 0;
@@ -529,7 +530,9 @@ export default {
       const blockedBefore = blockedFetchCalls;
       let aiCalls = 0;
       let verificationCalls = 0;
-      let submittedAnswer = null;
+      const submittedAnswers = [];
+      let expectedAnswerForSubmission = null;
+      let currentFixtureId = null;
       const learningRecords = [];
       const rawSolverDiagnostics = [];
       try {
@@ -550,7 +553,6 @@ export default {
           maxOutputTokens: 512
         });
         const solver = createWorkersAiChallengeSolver(accountedAi, { model: DEFAULT_CHALLENGE_SOLVER_MODEL });
-        const challengeText = 'A] lOoObSsStErr ExE^rTs Lo.bSsT Errr FiFfTy NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?';
         const describeShape = value => {
           if (Array.isArray(value)) return {
             type: 'array', length: value.length,
@@ -605,7 +607,7 @@ export default {
         const directSolverPreflight = {
           attempted: false,
           solverAvailable: typeof solver === 'function',
-          skippedReason: 'the two independent challenge passes are the verification proof'
+          skippedReason: 'two independent passes per captured challenge are the verification proof'
         };
         const handler = createMoltbookVerificationHandler({
           apiKey: 'ISOLATED_TEST_ONLY_NOT_A_REAL_KEY',
@@ -617,74 +619,135 @@ export default {
           },
           fetchImpl: async (url, init = {}) => {
             const target = new URL(url);
-            if (target.pathname !== '/api/v1/verify') throw new Error('Unexpected isolated verification URL');
+            if (target.protocol !== 'https:' || target.pathname !== '/api/v1/verify') {
+              throw new Error('Unexpected isolated verification URL');
+            }
             verificationCalls += 1;
-            submittedAnswer = JSON.parse(init.body ?? '{}').answer ?? null;
+            const answer = JSON.parse(init.body ?? '{}').answer ?? null;
+            submittedAnswers.push(answer);
+            const accepted = Number(answer) === Number(expectedAnswerForSubmission);
             return new Response(JSON.stringify({
-              success: true,
-              content_type: 'post',
-              content_id: 'isolated-verification-post'
+              success: accepted,
+              content_type: 'comment',
+              content_id: 'isolated-' + currentFixtureId
             }), { status: 200, headers: { 'content-type': 'application/json' } });
           }
         });
-        const result = await handler({
-          success: true,
-          data: {
-            verification_required: true,
-            verification: {
-              verification_code: 'moltbook_verify_isolated_test_20261212',
-              challenge_text: challengeText,
-              expires_at: new Date(Date.now() + 4 * 60_000).toISOString()
+        const challengeResults = [];
+        for (const fixture of REAL_MOLTBOOK_CHALLENGE_REPLAYS) {
+          expectedAnswerForSubmission = fixture.expected.answer;
+          currentFixtureId = fixture.id;
+          const aiCallsBefore = aiCalls;
+          const verificationCallsBefore = verificationCalls;
+          const learningRecordsBefore = learningRecords.length;
+          const result = await handler({
+            success: true,
+            data: {
+              verification_required: true,
+              verification: {
+                verification_code: 'isolated-replay-' + fixture.id,
+                challenge_text: fixture.challengeText,
+                expires_at: new Date(Date.now() + 4 * 60_000).toISOString()
+              }
             }
+          }, { actionId: fixture.id, kind: 'comment' });
+          const saved = learningRecords.slice(learningRecordsBefore).at(-1) ?? null;
+          const interpretation = saved?.verifiedInterpretation ?? null;
+          const verificationAttempts = result.verificationAttempts ?? [];
+          const finalPasses = verificationAttempts.slice(-2);
+          const finalIndependentParsesAccepted = finalPasses.length === 2 &&
+            finalPasses.every(item => item.acceptedByLocalChecks === true);
+          const answer = submittedAnswers.at(-1) ?? null;
+          const answerMatched = Number(answer) === Number(fixture.expected.answer);
+          const operandsMatched = interpretation?.operandA === fixture.expected.operandA &&
+            interpretation?.operandB === fixture.expected.operandB &&
+            interpretation?.operator === fixture.expected.operator;
+          const learningRecordSavedForChallenge = result.learningRecordSaved === true && Boolean(saved);
+          const passed = result.status === 'verified' && saved?.status === 'verified' &&
+            answerMatched && operandsMatched && learningRecordSavedForChallenge &&
+            finalIndependentParsesAccepted;
+          challengeResults.push({
+            fixtureId: fixture.id,
+            capturedAt: fixture.capturedAt,
+            status: result.status,
+            answer,
+            answerMatched,
+            operandsMatched,
+            operandA: interpretation?.operandA ?? null,
+            operandB: interpretation?.operandB ?? null,
+            operator: interpretation?.operator ?? null,
+            verificationCalls: verificationCalls - verificationCallsBefore,
+            aiCalls: aiCalls - aiCallsBefore,
+            attemptCount: result.verificationAttemptCount ?? verificationAttempts.length,
+            learningRecordSaved: learningRecordSavedForChallenge,
+            finalIndependentParsesAccepted,
+            passed,
+            reason: result.reason ?? null,
+            solverDiagnostics: verificationAttempts.map(item => ({
+              pass: item.pass,
+              acceptedByLocalChecks: item.acceptedByLocalChecks,
+              localCheckFailures: item.localCheckFailures,
+              solverDiagnostics: item.solverDiagnostics,
+              responseDiagnostics: item.responseDiagnostics,
+              evidence: item.evidence
+            })),
+            repairSkippedReasons: result.repairSkippedReasons ?? [],
+            solverErrors: verificationAttempts.map(item => item.solverError).filter(Boolean)
+          });
+          const recentSolverDiagnostics = rawSolverDiagnostics.slice(-2);
+          if (recentSolverDiagnostics.length === 2 &&
+              recentSolverDiagnostics.every(item => item.threw === true && item.error?.category === 'usage-budget')) {
+            break;
           }
-        }, { actionId: 'isolated-verification-self-test', kind: 'post' });
-        const saved = learningRecords.at(-1) ?? null;
-        const interpretation = saved?.verifiedInterpretation ?? null;
-        const challengePassed = result.status === 'verified' &&
-          saved?.status === 'verified' &&
-          interpretation?.operandA === 50 &&
-          interpretation?.operandB === 25 &&
-          interpretation?.operator === '+';
+        }
+        const challengePassed = challengeResults.length === REAL_MOLTBOOK_CHALLENGE_REPLAYS.length &&
+          challengeResults.every(item => item.passed);
+        const realChallengeReplayCount = challengeResults.filter(item => item.passed).length;
+        const learningRecordsSaved = challengeResults.filter(item => item.learningRecordSaved).length;
+        const learningRecordSaved = learningRecordsSaved === REAL_MOLTBOOK_CHALLENGE_REPLAYS.length;
+        const finalIndependentParsesAccepted = challengeResults.length === REAL_MOLTBOOK_CHALLENGE_REPLAYS.length &&
+          challengeResults.every(item => item.finalIndependentParsesAccepted);
         const noExternalAccess = blockedFetchCalls === blockedBefore;
-        const ok = challengePassed && submittedAnswer === '75.00' &&
-          verificationCalls === 1 && aiCalls >= 2 &&
-          result.learningRecordSaved === true &&
+        const attemptCount = challengeResults.reduce((sum, item) => sum + item.attemptCount, 0);
+        const ok = challengePassed &&
+          verificationCalls === REAL_MOLTBOOK_CHALLENGE_REPLAYS.length &&
+          aiCalls >= REAL_MOLTBOOK_CHALLENGE_REPLAYS.length * 2 &&
+          aiCalls <= REAL_MOLTBOOK_CHALLENGE_REPLAYS.length * 4 &&
+          learningRecordSaved && finalIndependentParsesAccepted &&
           runtime.publicWritesEnabled === false && noExternalAccess;
         return Response.json({
           ok,
-          mode: 'isolated-real-workers-ai-verification',
+          mode: 'isolated-real-moltbook-challenge-replay',
           model: DEFAULT_CHALLENGE_SOLVER_MODEL,
+          challengeSource: REAL_MOLTBOOK_CHALLENGE_REPLAYS[0]?.source ?? null,
           challengePassed,
-          verificationStatus: result.status,
-          answer: submittedAnswer,
+          realChallengeReplayPassed: challengePassed,
+          realChallengeReplayCount,
+          challengeFixtureIds: challengeResults.map(item => item.fixtureId),
+          challengeResults,
+          verificationStatus: challengePassed ? 'verified' : 'quarantined',
+          answers: challengeResults.map(item => item.answer),
           verificationCalls,
           aiCalls,
-          attemptCount: result.verificationAttemptCount ?? 0,
-          learningRecordSaved: result.learningRecordSaved === true,
-          finalIndependentParsesAccepted: (result.verificationAttempts ?? []).slice(-2).length === 2 &&
-            (result.verificationAttempts ?? []).slice(-2).every(item => item.acceptedByLocalChecks === true),
+          attemptCount,
+          learningRecordSaved,
+          learningRecordsSaved,
+          finalIndependentParsesAccepted,
           rawSolverDiagnostics,
           directSolverPreflight,
           solverAvailable: typeof solver === 'function',
           accountedAiRunType: typeof accountedAi.run,
-          solverDiagnostics: (result.verificationAttempts ?? []).map(item => ({
-            pass: item.pass,
-            acceptedByLocalChecks: item.acceptedByLocalChecks,
-            localCheckFailures: item.localCheckFailures,
-            solverDiagnostics: item.solverDiagnostics,
-            responseDiagnostics: item.responseDiagnostics,
-            evidence: item.evidence
-          })),
+          solverDiagnostics: challengeResults.flatMap(item => item.solverDiagnostics),
           publicWritesEnabled: runtime.publicWritesEnabled,
           externalFetchAttempts: blockedFetchCalls - blockedBefore,
-          reason: result.reason ?? null,
-          repairSkippedReasons: result.repairSkippedReasons ?? [],
-          solverErrors: (result.verificationAttempts ?? []).map(item => item.solverError).filter(Boolean)
+          reason: challengeResults.find(item => !item.passed)?.reason ?? null,
+          repairSkippedReasons: challengeResults.flatMap(item => item.repairSkippedReasons),
+          solverErrors: challengeResults.flatMap(item => item.solverErrors)
         });
       } catch (error) {
         return Response.json({
           ok: false,
-          mode: 'isolated-real-workers-ai-verification',
+          mode: 'isolated-real-moltbook-challenge-replay',
           error: String(error?.message ?? error).slice(0, 240),
           aiCalls,
           verificationCalls,
