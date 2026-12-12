@@ -9,6 +9,10 @@
 
 The Markdown file in GitHub is the master copy. The Word document is the convenient reading copy. When this book changes, update the Markdown master first and regenerate the Word copy from it.
 
+> **Edition 1.1 live-state correction — 12 December 2026, 22:38 UTC.** This correction takes precedence over the point-in-time snapshot in Section 13 and over any older test-environment naming below. Cloudflare's latest verified production read-back is **rusty-moltbook-live v120**, version ID `0daf53ba-1b18-43fb-8012-acd12601d131`, deployment ID `97a1dc4f-c6ad-4704-b4dc-f347e685dbbc`, 100% traffic, Cron `15,45 * * * *`. Exact source commit: `c59e24ead47020ec8280a84c39a92f4db1e7f149`; deployed bundle SHA-256: `a1e92dac6a3e389accd4347b772874a82933202894c2d02e5fb1e4277ab98a77`. Source CI run `49035107079`, isolated runtime run `49035107095`, and controlled release run `49035266929` all passed on that exact commit. **Rusty remains paused**; deployment did not resume him. Current operation-mode reason is exhausted Workers AI allowance, with unresolved public-action evidence still requiring reconciliation. The latest handover/status records are newer than the original Section 13 snapshot and must be read first.
+
+> **Test-environment naming discrepancy — do not guess.** The handbook's earlier table names `rusty-isolated-test-worker-20261209` and separate D1/KV resources. The repository README describes `rusty-offline-test-harness` in `wrangler.isolated-test.jsonc` with no remote bindings. The production-release source and successful run record also refer to isolated runtime D1/KV reset and isolation proof. These descriptions are not yet reconciled into one authoritative inventory. Before any test deployment, read the exact current `wrangler.*` config, workflow inputs, Cloudflare Worker settings, D1/KV bindings and run artifact for the candidate. If they do not match, stop and update this handbook and README before proceeding. Never use production resources as a substitute.
+
 ---
 
 ## 1. The important rules
