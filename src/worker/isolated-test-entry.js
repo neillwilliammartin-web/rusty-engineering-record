@@ -294,6 +294,15 @@ export default {
       if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
       return new Response(null, { status: 204 });
     }
+    if (url.pathname === '/version-probe') {
+      if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+      // Authenticated, side-effect-free probe used to confirm that the
+      // newly deployed secret-bearing version is receiving POST requests.
+      return new Response(null, {
+        status: 204,
+        headers: { 'cache-control': 'no-store' }
+      });
+    }
     if (url.pathname === '/run-scheduled-now') {
       if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
       if (Date.now() - lastScheduledDiagnosticAt < 60_000) {
