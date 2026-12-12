@@ -697,3 +697,34 @@ test('D1 batches large heartbeat event, job ID and notification ID lists under t
   assert.ok(saved.every(item => item.saved === true));
   assert.equal((await f.repository.listHeartbeatEvents('large-heartbeat', 100)).length, 26);
 });
+
+
+test('stale recovery batches action-intent lookups for more than 100 running jobs', async () => {
+  const f = fixture();
+  const count = 150;
+  for (let index = 0; index < count; index += 1) {
+    const owner = { ...job(`large-running-job-${index}`, 'ordinary-comment', 2), state: 'running' };
+    await f.repository.saveJob(owner);
+    await f.repository.savePublicActionIntent({
+      id: `large-running-action-${index}`,
+      idempotencyKey: `large-running-idempotency-${index}`,
+      kind: 'ordinary-comment',
+      sourceId: owner.id,
+      payload: { commentText: 'A bounded recovery lookup regression.' },
+      state: 'intent-saved'
+    }, owner.id, 1);
+  }
+
+  const lease = await f.repository.acquireHeartbeatLease(
+    'large-stale-recovery-run', '2026-12-07T12:00:00.000Z', 1_000
+  );
+  assert.equal(lease.acquired, true);
+  const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
+
+  assert.equal(inspection.status, 'stale');
+  assert.equal(inspection.runningJobs.length, count);
+  assert.equal(inspection.actions.length, count);
+  assert.equal(inspection.unresolvedActions.length, count);
+  assert.equal(inspection.safeToReleaseLease, false,
+    'unresolved public intents must remain protected after batched lookup');
+});

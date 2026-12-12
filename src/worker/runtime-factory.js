@@ -60,6 +60,7 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 3_444, maxOutputTokens: 120 },
   { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: DEFAULT_WRITING_MODEL, calls: 9, maxInputChars: 1_600, maxOutputTokens: 192 },
   { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 27, maxInputChars: 1_280, maxOutputTokens: 112 },
+  // The one controlled community-comment repair uses the compact 689-character prompt and 512-token output cap.
   // Nine independently checked challenges require two separately reserved solver passes each.
   { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 18, maxInputChars: 4_000, maxOutputTokens: 192 }
 ]);

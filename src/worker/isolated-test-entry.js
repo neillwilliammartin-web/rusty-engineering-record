@@ -638,6 +638,11 @@ export default {
               accepted: result?.accepted === true && result?.usageVerified === true,
               reason: result?.accepted === true ? null : String(result?.reason ?? 'draft-not-accepted').slice(0, 80),
               responseDiagnostics: result?.responseDiagnostics ?? null,
+              firstAttemptFailure: typeof result?.firstAttemptFailure === 'string' ? result.firstAttemptFailure.slice(0, 80) : null,
+              firstAttemptDiagnostics: Array.isArray(result?.firstAttemptDiagnostics?.reasons)
+                ? [...new Set(result.firstAttemptDiagnostics.reasons.filter(value => typeof value === 'string'))].slice(0, 8) : [],
+              validationDiagnostics: Array.isArray(result?.draftDiagnostics?.reasons)
+                ? [...new Set(result.draftDiagnostics.reasons.filter(value => typeof value === 'string'))].slice(0, 8) : [],
               repairAttempts: Number(result?.repairAttempts ?? 0),
               neurons: Number.isFinite(Number(result?.neurons)) ? Number(result.neurons) : null
             });
@@ -667,6 +672,9 @@ export default {
             reason: accepted ? null : String(result?.reason ?? 'draft-not-accepted').slice(0, 80),
             responseDiagnostics: result?.responseDiagnostics ?? null,
             validationDiagnostics: result?.draftDiagnostics ?? result?.diagnostics ?? null,
+            firstAttemptFailure: typeof result?.firstAttemptFailure === 'string' ? result.firstAttemptFailure.slice(0, 80) : null,
+            firstAttemptDiagnostics: Array.isArray(result?.firstAttemptDiagnostics?.reasons)
+              ? [...new Set(result.firstAttemptDiagnostics.reasons.filter(value => typeof value === 'string'))].slice(0, 8) : [],
             repairAttempts: Number(result?.repairAttempts ?? 0),
             neurons: Number.isFinite(Number(result?.neurons)) ? Number(result.neurons) : null
           };
