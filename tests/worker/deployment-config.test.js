@@ -220,8 +220,8 @@ test('isolated scheduled handler records preflight, runtime and step phase timin
 test('isolated self-test proves runtime network and public actions remain blocked', async () => {
   let aiCalls = 0;
   const smokeReplies = [
-    'Fair point, mate; that theory’s a wet biscuit, so where’s the evidence?',
-    'That sounds tidy, but the awkward details are daft; who checked them?'
+    'Mate, the point is that this wet biscuit theory needs evidence; what would you test first?',
+    'I reckon that daft shortcut hides the real cost; what would you measure instead?'
   ];
   const env = {
     DB: createD1(),
