@@ -158,6 +158,7 @@ jobs:
           jq -e '.success == true' "$RUNNER_TEMP/secret-result.json" >/dev/null
           curl -fsS -X POST -H "$auth" -H "Content-Type: application/json" --data '{"enabled":true,"previews_enabled":false}' "$root/subdomain" > "$RUNNER_TEMP/subdomain-enable.json"
           jq -e '.success == true and .result.enabled == true and .result.previews_enabled == false' "$RUNNER_TEMP/subdomain-enable.json" >/dev/null
+          sleep 10
 
       - name: Run isolated D1, network-guard and scheduled-handler runtime proofs
         shell: bash
@@ -165,18 +166,30 @@ jobs:
           set -euo pipefail
           base="https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev"
           header="x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN"
-          curl -fsS "$base/health" > "$RUNNER_TEMP/isolated-health.json"
+          user_agent="User-Agent: rusty-isolated-runtime-test/1.0 (+https://github.com/neillwilliammartin-web/rusty-engineering-record)"
+          health_status=""
+          for attempt in $(seq 1 6); do
+            health_status="$(curl -sS -D "$RUNNER_TEMP/isolated-health-headers.txt" -o "$RUNNER_TEMP/isolated-health.json" -w '%{http_code}' -H "$user_agent" "$base/health")"
+            [[ "$health_status" == "200" ]] && break
+            sleep 5
+          done
+          if [[ "$health_status" != "200" ]]; then
+            echo "::error::Isolated workers.dev health route did not become available (HTTP $health_status)."
+            cat "$RUNNER_TEMP/isolated-health-headers.txt" || true
+            cat "$RUNNER_TEMP/isolated-health.json" || true
+            exit 1
+          fi
           jq -e '.ok == true and .mode == "isolated-candidate-runtime" and .diagnosticTokenConfigured == true' "$RUNNER_TEMP/isolated-health.json" >/dev/null
-          status="$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H "$header" "$base/version-probe")"
+          status="$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H "$user_agent" -H "$header" "$base/version-probe")"
           [[ "$status" == "204" ]]
 
-          curl -fsS -H "$header" "$base/d1-replay" > "$RUNNER_TEMP/isolated-d1.json"
+          curl -fsS -H "$user_agent" -H "$header" "$base/d1-replay" > "$RUNNER_TEMP/isolated-d1.json"
           jq -e '.ok == true and .publicWritesEnabled == false and .externalFetchAttempts == 0 and ([.checks[]] | all)' "$RUNNER_TEMP/isolated-d1.json" >/dev/null
 
-          curl -fsS -H "$header" "$base/network-self-test" > "$RUNNER_TEMP/isolated-network.json"
+          curl -fsS -H "$user_agent" -H "$header" "$base/network-self-test" > "$RUNNER_TEMP/isolated-network.json"
           jq -e '.ok == true and .publicWritesEnabled == false and .communityActionsDisabled == true and .networkGuardEnabled == true and .injectedFetchCalls == 0 and .blockedOutboundAttempts > 0' "$RUNNER_TEMP/isolated-network.json" >/dev/null
 
-          curl -fsS -X POST -H "$header" "$base/run-scheduled-now" > "$RUNNER_TEMP/isolated-scheduled.json"
+          curl -fsS -X POST -H "$user_agent" -H "$header" "$base/run-scheduled-now" > "$RUNNER_TEMP/isolated-scheduled.json"
           jq -e '.ok == true and .scheduledHandlerExecuted == true and .scheduledAiStubbed == true and .publicWritesEnabled == false and .outboundNetwork == "blocked" and .scheduledProof.ranSteps >= 1 and .scheduledProof.safeCompletedSteps >= 1 and .scheduledProof.allSavedReportsErrorFree == true and .scheduledProof.publicWrites == 0' "$RUNNER_TEMP/isolated-scheduled.json" >/dev/null
 
           echo "Isolated Cloudflare runtime proofs passed: D1 persistence/lease, blocked network, scheduled handler, no AI spend, and zero public writes."
