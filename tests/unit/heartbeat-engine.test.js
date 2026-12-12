@@ -370,12 +370,22 @@ test('every heartbeat saves the full public post and comment snapshot for owner 
       publicProfileUrl: 'https://www.moltbook.com/u/rustybollocks',
       recentPosts: 1,
       recentComments: 1,
-      posts: [{ id: 'post-live-1', title: 'A post', text: 'Exact public post text.',
-        verificationStatus: 'verified', profileListedAndVerified: true,
-        publicUrl: 'https://www.moltbook.com/post/post-live-1' }],
-      comments: [{ id: 'comment-live-1', postId: 'post-live-1', text: 'Exact public comment text.',
-        verificationStatus: 'verified', profileListedAndVerified: true,
-        publicUrl: 'https://www.moltbook.com/post/post-live-1' }]
+      posts: [
+        { id: 'post-live-1', title: 'A post', text: 'Exact public post text.',
+          verificationStatus: 'verified', profileListedAndVerified: true,
+          publicUrl: 'https://www.moltbook.com/post/post-live-1' },
+        { id: 'post-pending-2', title: 'A pending post', text: 'Visible while verification is pending.',
+          verificationStatus: 'pending', profileListedAndVerified: false,
+          publicUrl: 'https://www.moltbook.com/post/post-pending-2' }
+      ],
+      comments: [
+        { id: 'comment-live-1', postId: 'post-live-1', text: 'Exact public comment text.',
+          verificationStatus: 'verified', profileListedAndVerified: true,
+          publicUrl: 'https://www.moltbook.com/post/post-live-1' },
+        { id: 'comment-pending-2', postId: 'post-live-1', text: 'Visible pending comment.',
+          verificationStatus: 'pending', profileListedAndVerified: false,
+          publicUrl: 'https://www.moltbook.com/post/post-live-1' }
+      ]
     }
   });
   const result = await engine.runHeartbeat({
@@ -388,6 +398,10 @@ test('every heartbeat saves the full public post and comment snapshot for owner 
   assert.equal(saved.details.publicActivitySnapshot.posts[0].text, 'Exact public post text.');
   assert.equal(saved.details.publicActivitySnapshot.comments[0].text, 'Exact public comment text.');
   assert.equal(saved.details.publicActivitySnapshot.comments[0].verificationStatus, 'verified');
+  assert.equal(saved.details.publicListedPostsCount, 2, 'the public profile list is the owner-visible count');
+  assert.equal(saved.details.publicListedCommentsCount, 2, 'pending verification does not hide an item from the visibility count');
+  assert.equal(saved.details.publicListedVerifiedPostsCount, 1);
+  assert.equal(saved.details.publicListedVerifiedCommentsCount, 1);
 });
 
 test('unavailable public profile is recorded but does not block an original post', async () => {
@@ -763,7 +777,7 @@ test('a recent community comment never delays a due original post', async () => 
   assert.equal(h.platform.writes.length, 1);
 });
 
-test('a public post visible without a required verification mark is held, not marked complete or retried', async () => {
+test('a public post visible with verification pending completes for the owner and is never resubmitted', async () => {
   const now = '2026-12-09T09:00:00.000Z';
   const h = createHarness({ now });
   h.ports.platform.submit = async intent => ({
@@ -783,11 +797,62 @@ test('a public post visible without a required verification mark is held, not ma
     utcDateCount: 0,
     logicalHeartbeatId: 'heartbeat-visible-unverified'
   }, h.ports);
-  assert.notEqual(result.job.state, 'completed');
-  assert.equal(h.ports.storage.outcomes[0].publicReadback, 'unavailable');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.resolution.reason, 'public-readback-confirmed-verification-pending');
+  assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible-unverified');
   assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.visible, true);
   assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.verificationStatus, 'pending');
   assert.equal(h.platform.writes.length, 0, 'the readback must not trigger a second public write');
+});
+
+
+test('a publicly visible item completes despite pending challenge status and does not stop the next heartbeat post', async () => {
+  const firstNow = '2026-12-09T09:00:00.000Z';
+  const h = createHarness({ now: firstNow });
+  const submitted = [];
+  h.ports.platform.submit = async intent => {
+    submitted.push(intent.kind);
+    if (intent.kind === 'ordinary-comment') {
+      return { accepted: true, verificationRequired: true, verificationStatus: 'pending',
+        verified: false, remoteId: 'pending-comment-1' };
+    }
+    return { accepted: true, status: 201, verificationStatus: 'verified',
+      verified: true, remoteId: 'verified-post-1' };
+  };
+  h.ports.platform.readPublic = async (_actionId, intent, submission) => ({
+    available: true,
+    authoritative: true,
+    visible: true,
+    verified: intent.kind === 'post',
+    remoteId: submission.remoteId,
+    verificationStatus: intent.kind === 'post' ? 'verified' : 'pending',
+    evidence: intent.kind === 'post' ? 'public-post-visible-and-verified' : 'public-comment-visible-verification-pending'
+  });
+
+  const held = await engine.runHeartbeat({
+    runId: 'visible-pending-comment-wake',
+    leaseMs: 60_000,
+    jobs: [job('pending-comment-1', 'ordinary-comment', 2, firstNow)],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(held.job.state, 'completed');
+  assert.equal(held.resolution.state, 'visible');
+  assert.equal(held.resolution.reason, 'public-readback-confirmed-verification-pending');
+  assert.equal(held.publicReadback, 'visible-unverified');
+
+  h.clock.set('2026-12-09T09:15:00.000Z');
+  const postNow = '2026-12-09T09:15:00.000Z';
+  const posted = await engine.runHeartbeat({
+    runId: 'unrelated-post-after-pending-comment',
+    leaseMs: 60_000,
+    jobs: [job('unrelated-post-1', 'post', 1, postNow, postNow)],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, h.ports);
+  assert.equal(posted.job.state, 'completed');
+  assert.equal(posted.job.kind, 'post');
+  assert.deepEqual(submitted, ['ordinary-comment', 'post']);
 });
 
 test('heartbeat stores the exact submission and verified public-readback evidence for a post', async () => {
