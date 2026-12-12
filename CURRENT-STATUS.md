@@ -20,6 +20,8 @@
 
 ## Release gate
 
+Production is `paused`, not `off`. Deployed scheduler logic returns `stay-off` for a paused operation mode, so the 00:15 timetable will not automatically resume Rusty. Resume is a separate explicit operation and will not be called until all safety gates pass.
+
 Keep production paused. After 00:00 UTC on 13 December, query fresh account-wide AI analytics and D1 usage/lock state without inference. Do not run exact-source tests, isolated restart proof or controlled release/resume checks until every safety gate passes. The 11 uncertain posts and the significant draft-quality failures remain independent blockers.
 
 ---
