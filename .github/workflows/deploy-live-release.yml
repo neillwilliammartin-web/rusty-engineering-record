@@ -175,6 +175,7 @@ jobs:
           gh run download "$run_id" --name "rusty-production-candidate-$CANDIDATE_COMMIT" --dir artifacts/rusty-production-candidate
 
       - name: Verify the exact candidate artifact and extract the immutable bundle
+        id: candidate_bundle
         shell: bash
         env:
           RELEASE_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.sha }}
@@ -198,6 +199,7 @@ jobs:
           [[ "$(sha256sum "$RUNNER_TEMP/rusty-deploy/index.js" | cut -d' ' -f1)" == "$candidate_index_sha" ]]
           [[ "$(sha256sum "$RUNNER_TEMP/rusty-deploy/index.js.map" | cut -d' ' -f1)" == "$candidate_map_sha" ]]
           echo "EXPECTED_WORKER_SHA256=$candidate_index_sha" >> "$GITHUB_ENV"
+          echo "sha256=$candidate_index_sha" >> "$GITHUB_OUTPUT"
           echo "Verified exact-source CI artifact and immutable bundle; index.js SHA-256=$candidate_index_sha; source map SHA-256=$candidate_map_sha; archive SHA-256=$candidate_bundle_sha."
       - name: Require successful isolated validation for this exact release commit
         shell: bash
@@ -205,19 +207,48 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
-          EXPECTED_WORKER_SHA256: ${{ env.EXPECTED_WORKER_SHA256 }}
+          EXPECTED_WORKER_SHA256: ${{ steps.candidate_bundle.outputs.sha256 }}
           CANDIDATE_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.sha }}
         run: |
           set -euo pipefail
           artifact_name="rusty-isolated-validation-$CANDIDATE_COMMIT"
-          artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artifact_name&per_page=100" | jq -c '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last // empty')"
-          if [[ -n "$artifact" ]]; then
-            isolated_run_id="$(jq -r '.workflow_run.id // empty' <<< "$artifact")"
-            test -n "$isolated_run_id"
-            isolated_run="$(gh run view "$isolated_run_id" --json status,conclusion,event,name,headSha)"
-            jq -e --arg sha "$CANDIDATE_COMMIT" '
-              .headSha == $sha and .status == "completed" and
-              .conclusion == "success" and
+          artifact=""
+          isolated_run_id=""
+          isolated_status=""
+          isolated_conclusion=""
+
+          # workflow_run executes the isolated workflow from main, but the proof
+          # artifact is named and signed against the exact release source SHA.
+          # Wait for that artifact and for its workflow to finish before gating.
+          for attempt in $(seq 1 45); do
+            artifacts="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artifact_name&per_page=100")"
+            artifact="$(jq -c '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last // empty' <<< "$artifacts")"
+            if [[ -n "$artifact" ]]; then
+              isolated_run_id="$(jq -r '.workflow_run.id // empty' <<< "$artifact")"
+              if [[ -n "$isolated_run_id" ]]; then
+                isolated_run="$(gh run view "$isolated_run_id" --json status,conclusion,event,name)"
+                isolated_status="$(jq -r '.status' <<< "$isolated_run")"
+                isolated_conclusion="$(jq -r '.conclusion // ""' <<< "$isolated_run")"
+                if [[ "$isolated_status" == "completed" ]]; then
+                  break
+                fi
+              fi
+            fi
+            echo "Waiting for exact-SHA isolated validation proof ($attempt/45)."
+            sleep 20
+          done
+
+          if [[ -n "$artifact" && -n "$isolated_run_id" ]]; then
+            if [[ "$isolated_status" != "completed" ]]; then
+              echo "::error::The exact-SHA isolated validation run did not finish within 15 minutes."
+              exit 1
+            fi
+            if [[ "$isolated_conclusion" != "success" ]]; then
+              echo "::error::The exact-SHA isolated validation run completed with '$isolated_conclusion'."
+              exit 1
+            fi
+            jq -e '
+              .status == "completed" and .conclusion == "success" and
               (.event == "workflow_dispatch" or .event == "workflow_run" or .event == "push") and
               .name == "Rusty isolated validation and deploy"
             ' <<< "$isolated_run" >/dev/null
@@ -234,16 +265,13 @@ jobs:
             exit 0
           fi
 
-          # Reuse the previously successful real-AI proof only when the actual
-          # deployable Worker bytes are identical to that proven candidate.
-          # The isolated test harness and CI workflow may change without
-          # changing production runtime behaviour; the Worker bundle hash is
-          # the binding evidence, not the Git commit label.
+          # If no exact proof artifact arrived, reuse the earlier proof only when
+          # the deployable Worker bytes are exactly the previously proven bytes.
           proven_commit="6b558da626f85ef3146e6e49fc562c3480d446a8"
           proven_artifact_name="rusty-isolated-validation-$proven_commit"
           expected_proven_worker_sha="d6d39ebfc3d46ff6795744788a5cd3f58e71c8964a85b6a1ef48b2c8bf956669"
           [[ "$EXPECTED_WORKER_SHA256" == "$expected_proven_worker_sha" ]] || {
-            echo "::error::No exact proof exists and the production Worker bytes differ from the previously proven candidate."
+            echo "::error::No exact-SHA proof artifact arrived and the production Worker bytes differ from the previously proven candidate."
             exit 1
           }
           proven_artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$proven_artifact_name&per_page=100" | jq -c '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last // empty')"
@@ -271,7 +299,7 @@ jobs:
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-isolated-test-worker-20261209/settings")"
           jq -e '((.result.bindings // []) | map(select(.name == "RUSTY_ISOLATED_TEST_TOKEN")) | length) == 0' <<< "$settings" >/dev/null
-          echo "Verified previous real-AI proof against identical production Worker SHA $EXPECTED_WORKER_SHA256; independently confirmed isolated diagnostic token binding is absent."
+          echo "Verified previous real-AI proof against identical production Worker SHA $EXPECTED_WORKER_SHA256; independently confirmed isolated diagnostic-token binding is absent."
 
       - name: Run the complete offline test suite
         run: npm test
@@ -313,7 +341,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
           RUSTY_WORKER_NAME: "rusty-balls-v1-staging-readonly"
-          EXPECTED_WORKER_SHA256: ${{ env.EXPECTED_WORKER_SHA256 }}
+          EXPECTED_WORKER_SHA256: ${{ steps.candidate_bundle.outputs.sha256 }}
 
       - name: Deploy the exact validated candidate artifact to the live Worker
         if: steps.live_bundle_check.outputs.skip != 'true'
@@ -328,7 +356,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
           RUSTY_WORKER_NAME: "rusty-balls-v1-staging-readonly"
-          EXPECTED_WORKER_SHA256: ${{ env.EXPECTED_WORKER_SHA256 }}
+          EXPECTED_WORKER_SHA256: ${{ steps.candidate_bundle.outputs.sha256 }}
 
       - name: Verify the live Worker still uses the intended production bindings
 
