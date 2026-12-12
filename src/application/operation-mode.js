@@ -143,11 +143,27 @@ export function pauseObservationMode(state, at, reason) {
   return pauseOperationMode(state, at, reason);
 }
 
+function sameUtcDay(left, right) {
+  const leftMs = Date.parse(left ?? '');
+  const rightMs = Date.parse(right ?? '');
+  return Number.isFinite(leftMs) && Number.isFinite(rightMs) &&
+    new Date(leftMs).toISOString().slice(0, 10) === new Date(rightMs).toISOString().slice(0, 10);
+}
+
+function allowanceLockStartedAt(state) {
+  const stoppedAtMs = Date.parse(state?.stoppedAt ?? '');
+  return Number.isFinite(stoppedAtMs) ? state.stoppedAt : state?.pausedAt;
+}
+
 export function resumeOperationMode(state, at) {
   if (!state || state.mode !== 'paused' || !['normal', 'observation'].includes(state.pausedFromMode)) {
     throw new Error('operation mode is not paused');
   }
   const resumedAt = validTime(at, 'resume time');
+  if (state.stopReason === 'allowance-exhausted' &&
+      sameUtcDay(allowanceLockStartedAt(state), resumedAt)) {
+    throw new Error('daily Workers AI allowance remains locked until the next UTC reset');
+  }
   const mode = state.pausedFromMode;
   return {
     ...state,
@@ -157,10 +173,9 @@ export function resumeOperationMode(state, at) {
     pausedAt: null,
     pauseReason: null,
     pausedFromMode: null,
-    // A manually paused normal/observation mode is distinct from the
-    // automatic midnight allowance lock (which uses mode="off"). Clear any
-    // stale allowance-stop metadata so the D1 preflight does not mistake it
-    // for an active daily limit.
+    // Use the original allowance-lock timestamp, not a later manual pause
+    // timestamp. A manual pause must not extend an expired daily AI lock, and
+    // a same-day allowance lock must never be bypassed by manual resume.
     stopReason: null
   };
 }

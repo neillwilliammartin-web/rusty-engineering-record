@@ -164,29 +164,50 @@ test('a trial stopped just after midnight stays off until the next midnight', ()
   assert.equal(decideWorkerSchedule(midnight.state, '2026-12-09T00:15:00.000Z').action, 'start-normal-heartbeat');
 });
 
-test('manual resume clears stale allowance lock metadata before the D1 preflight', () => {
+test('manual resume clears an allowance lock only when its original stoppedAt is from a prior UTC day', () => {
   const normalWithStaleLock = {
     ...createOperationModeState(),
-    stopReason: 'allowance-exhausted'
+    stopReason: 'allowance-exhausted',
+    stoppedAt: '2026-12-10T03:45:47.314Z'
   };
   const paused = pauseOperationMode(
     normalWithStaleLock,
-    '2026-12-12T16:29:42.912Z',
+    '2026-12-12T21:59:29.540Z',
     'Temporary safety hold'
   );
   assert.equal(paused.mode, 'paused');
   assert.equal(paused.stopReason, 'allowance-exhausted');
 
-  const resumed = resumeOperationMode(paused, '2026-12-12T21:55:00.000Z');
+  const resumed = resumeOperationMode(paused, '2026-12-12T22:15:00.000Z');
   assert.equal(resumed.mode, 'normal');
   assert.equal(resumed.stopReason, null);
   assert.equal(resumed.pauseReason, null);
   assert.equal(decideWorkerSchedule(resumed, '2026-12-12T22:15:00.000Z').action, 'start-normal-heartbeat');
 });
 
+test('manual resume cannot bypass a same-day allowance lock hidden beneath a manual pause', () => {
+  const normalWithLiveLock = {
+    ...createOperationModeState(),
+    stopReason: 'allowance-exhausted',
+    stoppedAt: '2026-12-12T16:29:42.912Z'
+  };
+  const paused = pauseOperationMode(
+    normalWithLiveLock,
+    '2026-12-12T21:59:29.540Z',
+    'Temporary safety hold'
+  );
+  assert.throws(
+    () => resumeOperationMode(paused, '2026-12-12T22:15:00.000Z'),
+    /daily Workers AI allowance remains locked/
+  );
+  assert.equal(paused.mode, 'paused');
+  assert.equal(paused.stopReason, 'allowance-exhausted');
+});
+
 test('manual resume clears stale allowance metadata for paused observation mode', () => {
   let state = startObservationMode(createOperationModeState(), '2026-12-12T20:00:00.000Z');
   state.stopReason = 'allowance-exhausted';
+  state.stoppedAt = '2026-12-10T03:45:47.314Z';
   state = pauseObservationMode(state, '2026-12-12T20:01:00.000Z', 'Temporary safety hold');
 
   const resumed = resumeOperationMode(state, '2026-12-12T21:55:00.000Z');

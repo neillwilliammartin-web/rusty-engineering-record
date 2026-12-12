@@ -43,7 +43,10 @@ function activeDailyAllowanceLock(state, nowMs) {
       resetAt: new Date(resetMs).toISOString()
     };
   }
-  const lockStartedAt = state.pausedAt ?? state.stoppedAt;
+  // stoppedAt is the original daily allowance lock time. A later manual
+  // pause must not restart that lock's 24-hour window.
+  const stoppedAtMs = Date.parse(state.stoppedAt ?? '');
+  const lockStartedAt = Number.isFinite(stoppedAtMs) ? state.stoppedAt : state.pausedAt;
   if (!isSameUtcDay(lockStartedAt, nowMs)) return null;
   return {
     resource: 'Cloudflare Workers AI daily Neuron allowance',
