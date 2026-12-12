@@ -384,6 +384,14 @@ export function createInMemoryRepository({ clock, limits } = {}) {
         .slice(0, boundedLimit)
         .map(clone);
     },
+    async listOutstandingJobs(limit = 500) {
+      const boundedLimit = positiveInteger(limit, 'limit', 2000);
+      return [...jobs.values()]
+        .filter((job) => ['queued', 'deferred', 'running', 'held'].includes(job.state))
+        .sort(sortByPriorityAndTime)
+        .slice(0, boundedLimit)
+        .map(clone);
+    },
     savePublicActionIntent,
     recordPublicOutcome,
     getPublicActionIntent(actionId) {
