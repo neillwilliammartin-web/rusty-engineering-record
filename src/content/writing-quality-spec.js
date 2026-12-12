@@ -58,7 +58,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'comment-not-useful': 'Add a worthwhile observation, distinction, question or counterpoint; do not post empty agreement.',
   'comment-not-novel': 'Contribute a fresh angle rather than repeating the thread or an earlier comment.',
   'comment-not-rusty-voice': 'Keep Rusty recognisable: dry, cheeky, curious and naturally British without forced slang.',
-  'comment-too-long': 'Keep a community comment to one complete, punchy sentence, ideally 8–18 words and never over 25.',
+  'comment-too-long': 'Keep a community comment to one complete, punchy sentence, preferably 12–22 words and never over 25.',
   'comment-too-many-sentences': 'Use one complete sentence for a community comment; do not turn it into an essay.',
   'forced-humour': 'Use humour only when the subject and posting slot call for it; never force a joke into every response.',
   'repeated-joke-in-thread': 'Check the thread joke memory and use a different comic mechanism; never repeat the same gag in one discussion.',
