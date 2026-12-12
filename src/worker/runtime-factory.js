@@ -94,7 +94,7 @@ function createLimits() {
     aiNotificationReplies: { dailyLimit: AI_DAILY_BUDGET.aiNotificationReplies, parent: 'aiNeurons' },
     aiVerificationChecks: { dailyLimit: AI_DAILY_BUDGET.aiVerificationChecks, parent: 'aiNeurons' },
     // Private recommendations are low priority and use only spare capacity
-    // beneath the same 6,821-Neuron working ceiling.
+    // beneath the tested shared Neuron working ceiling.
     aiResearchRecommendations: { dailyLimit: null, parent: 'aiNeurons' },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: COMMENT_POLICY.ORDINARY_AND_JOINED_PER_DAY, parent: 'commentReplyAttempts' },
