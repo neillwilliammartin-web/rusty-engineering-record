@@ -131,7 +131,8 @@ const PUBLIC_READBACK_RECOVERY_INTERVAL_MS = 30 * 60_000;
 const MAX_PUBLIC_READBACK_RECOVERY_CHECKS = 6;
 
 async function reconcileUncertainPublicAction(input, ports, job, intent, previousOutcome, now, nowMs) {
-  if (!previousOutcome || previousOutcome.resolution?.state !== 'uncertain' ||
+  if (!['post', 'ordinary-comment', 'notification-reply'].includes(job.kind) ||
+      !previousOutcome || previousOutcome.resolution?.state !== 'uncertain' ||
       !['accepted', 'timeout'].includes(previousOutcome.transportOutcome)) return null;
 
   const queued = transitionJob(job, 'queued', {
