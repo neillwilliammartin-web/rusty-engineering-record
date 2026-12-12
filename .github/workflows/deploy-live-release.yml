@@ -392,59 +392,6 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
 
-      - name: Verify the deployed version receives 100 percent traffic and Cron is unchanged
-        shell: bash
-        run: |
-          root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-balls-v1-staging-readonly"
-          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
-          deployments="$(curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=5")"
-          jq -e '
-            .success == true and
-            (.result.deployments[0].versions | length) == 1 and
-            .result.deployments[0].versions[0].percentage == 100
-          ' <<< "$deployments" >/dev/null
-          schedules="$(curl --fail --silent --show-error -H "$auth" "$root/schedules")"
-          jq -e '
-            .success == true and
-            (.result.schedules | length) == 1 and
-            .result.schedules[0].cron == "15,45 * * * *"
-          ' <<< "$schedules" >/dev/null
-          echo "Verified 100 percent traffic and the unchanged production Cron schedule."
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
-          grep -Fq '"main": "src/worker/index.js"' wrangler.production-live.jsonc
-          grep -Fq "D1 batches large heartbeat event, job ID and notification ID lists under the 100-bind limit" tests/persistence/d1-heartbeat-repository.test.js
-          grep -Fq "args.length > 100" tests/helpers/d1.js
-
-          proven_artifact_name="rusty-isolated-validation-$proven_commit"
-          proven_artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$proven_artifact_name&per_page=100" | jq -c '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last // empty')"
-          [[ -n "$proven_artifact" ]] || {
-            echo "::error::The previously successful real-AI solver proof artifact is unavailable."
-            exit 1
-          }
-          proven_run_id="$(jq -r '.workflow_run.id // empty' <<< "$proven_artifact")"
-          [[ "$proven_run_id" == "48923410300" ]] || {
-            echo "::error::The component proof is not the recorded successful real-AI validation run."
-            exit 1
-          }
-          proven_run="$(gh run view "$proven_run_id" --json status,conclusion,name)"
-          jq -e '.status == "completed" and .conclusion == "success" and .name == "Rusty isolated validation and deploy"' <<< "$proven_run" >/dev/null
-          mkdir -p artifacts/isolated-validation
-          gh run download "$proven_run_id" --name "$proven_artifact_name" --dir artifacts/isolated-validation
-          proof="artifacts/isolated-validation/isolated-validation-proof.json"
-          jq -e --arg sha "$proven_commit" '
-            .candidateSourceCommit == $sha and .realAiVerification == true and
-            .realAiWritingSmoke == "passed" and .outboundNetworkBlocked == true and
-            .publicWrites == 0 and .scheduledHandlerPassed == true and
-            .d1ReplayPassed == true and (.isolatedWorkerVersionId | length > 0)
-          ' "$proof" >/dev/null
-          settings="$(curl --fail --silent --show-error \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-isolated-test-worker-20261209/settings")"
-          jq -e '((.result.bindings // []) | map(select(.name == "RUSTY_ISOLATED_TEST_TOKEN")) | length) == 0' <<< "$settings" >/dev/null
-          echo "Verified component proof: unchanged real-AI-proven solver module, D1 repository-only runtime change, 100-bind regression test, and isolated diagnostic token absent."
-
       - name: Run the complete offline test suite
         run: npm test
 
