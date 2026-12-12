@@ -64,6 +64,7 @@ jobs:
         run: |
           set -euo pipefail
           workflow=".github/workflows/deploy-isolated.yml"
+          ruby -e 'require "yaml"; YAML.load_file(ARGV.fetch(0))' "$workflow"
           grep -Fq "workflow_dispatch:" "$workflow"
           if grep -Eq '^[[:space:]]*push:' "$workflow"; then
             echo "::error::Isolated validation must never be push-triggered."
