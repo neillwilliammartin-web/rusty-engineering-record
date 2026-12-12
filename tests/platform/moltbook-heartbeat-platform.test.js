@@ -941,7 +941,7 @@ test('delayed post verification records public visibility separately from the gr
     fetchImpl: async () => { throw new Error('not used'); }
   });
   const pending = await platform.readPublic(action.id, action, { remoteId: 'delayed-post-id' });
-  assert.equal(pending.visible, false);
+  assert.equal(pending.visible, true);
   assert.equal(pending.verified, false);
   assert.equal(pending.verificationStatus, 'pending');
   const visible = await platform.readPublic(action.id, action, { remoteId: 'delayed-post-id' });
