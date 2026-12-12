@@ -1,3 +1,79 @@
+# CURRENT RUSTY HANDOVER — 2026-12-12 18:05 UTC
+
+> This section supersedes all older status/next-action notes below. Read it first after any interruption, then re-read current GitHub and Cloudflare state before any write or deployment.
+
+## Current source of truth
+- Repository: `neillwilliammartin-web/rusty-engineering-record`.
+- Live release branch: `rusty-production-release-20261211`, last checked at `24b602c774c29ef56b7fb9003f01c9a7fb7bad19`.
+- Single candidate branch: `rusty-single-live-candidate-20261212`.
+- Single open candidate PR: [#111](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/111), title: **Consolidate Rusty into one offline-tested, free-quota-safe release candidate**.
+- Exact candidate SHA: `eb7ae18d5620e0b86e50bd201a28141209a98fda`.
+- Main SHA at last check: `e36dcb0383c390a1df33c9699da5aef63e543604`.
+- Exact-candidate Source CI run `49007249292`: completed success. **902 passed, 0 failed, 0 skipped**.
+- The exact-commit offline proof generator passed. Arithmetic, comment, post and notification reply benchmarks each ran 10 cases and met >=9/10.
+- Production and offline-harness Wrangler dry-runs passed; exact artifact build, byte-for-byte reproducibility, hash/archive checks and artifact upload passed.
+- Candidate artifact: `rusty-production-candidate-eb7ae18d5620e0b86e50bd201a28141209a98fda`, id `16630374564`.
+- **No production deployment has happened. No Workers AI calls, remote D1/KV operations, remote test Worker deployments or public writes were used by the candidate validation.**
+- PR #111 remains open and mergeable at this handover. Re-check its head/state before any merge.
+
+## Mandatory testing rule
+- Only the live Worker `rusty-moltbook-live` may use Workers AI for Rusty's Moltbook work.
+- All tests/benchmarks and release proof are offline deterministic fixtures with mocked AI. Never call Cloudflare Workers AI or run live inference from a test environment.
+- `wrangler.isolated-test.jsonc` now describes `rusty-offline-test-harness`, with `workers_dev=false`, preview URLs disabled, and no AI/D1/KV/R2/Durable Object/Cron/public Worker bindings.
+- The release gate now requires an exact-SHA artifact `rusty-offline-validation-<SHA>`. Source CI directly executes `scripts/create-offline-validation-proof.mjs` after `npm test`; the controlled release workflow verifies the artifact and all four 10-sample >=9/10 benchmarks.
+- Arithmetic fixtures include two sanitised captured Moltbook challenge texts. Their solver is mocked with independently derived expected solutions; the tests exercise the actual parser/evidence checks and answer guard, not live inference.
+- Comment/post/notification benchmarks use the same structural/editorial validation code but deterministic sample text. They do not prove the actual live model will score 9/10. Be explicit about this limitation; actual model quality is only observed during normal live Moltbook operation. Uncertain/failed verification stays held.
+- Proof resource counters must remain zero: Workers AI, Cloudflare API calls, Worker deploys, remote D1/KV, public writes and external fetches.
+
+## Daily free-Neuron budget
+- Workers AI Free planning allowance: 10,000 Neurons per UTC day.
+- Candidate working cap: **7,926 Neurons**; retained emergency reserve: **2,074 Neurons**.
+- Planned daily lanes use observed D1 workload: 5 scheduled posts, 20 ordinary community comments, up to 3 controlled repairs, 3 conversation returns, up to 40 first-discussion comments, up to 25–27 notification replies, and up to 36 verification challenges (72 independent parses).
+- The full-day offline replay currently simulates 5 posts, 20 comments + 3 repairs, 3 returns, 32 first-discussion comments, 25 notification replies and 20 challenges / 40 parses: 128 AI calls; it stays under the cap and preserves the 2,074 reserve. A separate synthetic 1,000-Neuron external baseline is included in that replay.
+- These are reservation ceilings using Gemma 4 26B estimates, not predicted exact spend. Per-lane allowances and UTC-midnight reset behaviour are tested. Do not consume the full 10,000 or increase output/prompt ceilings without revisiting the replay.
+
+## Quota diagnosis and limits
+- Cloudflare account analytics for 2026-12-12: **11,407.6946 Neurons / 651 requests**. Successful GPT-OSS 120B: 10,675.4583 Neurons / 390 requests. Successful Gemma 4 26B: 732.2363 Neurons / 124 requests. Error 4006 quota rejects show zero billed Neurons.
+- Cloudflare request-source dimension is `unknown` for Worker inference, so this total cannot be attributed to individual Workers.
+- Live D1 reservation ledger accounts for about 1,935.73 Neurons (approx 1,219.73 measured + 716 estimated), substantially below Cloudflare's account total. This shows the production D1 ledger is not an account-wide usage monitor; it does not identify which other Worker consumed the difference.
+- A Workers AI binding alone does not spend Neurons; inference calls do. Earlier isolated verification/drafting workflows did call real AI and shared the same account pool. Current release testing no longer does.
+- Never make exploratory real AI calls to see whether quota has reset. Other account Workers can still use the shared pool; account-level free limits are not isolated per Worker.
+
+## Production state — last re-read 18:04 UTC
+- Live Worker: `rusty-moltbook-live`; D1 `rusty-balls-v1-live`, id `7d3e71bd-77c5-4840-9e72-f38686a900b6`; bindings include AI, D1, existing `MOLTBOOK_API_KEY` secret, and production environment variables. Secret value was not read and must never be read or exposed.
+- Cron: `15,45 * * * *`.
+- Last known live version before this candidate: v103, id `48a6cb82-e4d7-40f9-a182-c86d4c8b17f7`, created 2026-12-12 10:19:58 UTC. Re-read versions/deployments before deployment.
+- Live D1 was last known paused: `mode=paused`, `pausedFromMode=normal`, `pausedAt=2026-12-12T16:29:42.912Z`, `stopReason=allowance-exhausted`, version **622**. The hold protects against unverified public comments. Do not clear it before exact release gates/deployment.
+- Active logical heartbeat last observed: `rusty-normal-20261212154500000`, scheduled slot 15:45 UTC. Re-read state before any resume.
+- After deploying, re-read operation-mode version and state. Only resume via version-checked update if still the same paused state; preserve heartbeat identity, held jobs, and pending work.
+
+## Legacy isolated Worker cleanup
+- Old deployed test Worker: `rusty-isolated-test-worker-20261209`.
+- Last settings read: AI binding `AI`; isolated D1 `beef045c-1d5a-416d-b76b-0468a1065167`; isolated KV `f5d978ef948d4d09a92e8ef26c6a4c34`; no Moltbook secret; no Cron; public actions disabled.
+- Its workers.dev subdomain was still **enabled=true** at 18:04 UTC (preview URLs disabled). No account Worker Domains or zones/routes were found.
+- Safe next cleanup: re-read its settings/subdomain, then disable that old test Worker's workers.dev subdomain using Cloudflare's supported subdomain endpoint and verify `enabled=false`. This is reversible and doesn't touch production. Then assess whether its AI binding can be removed without relying on it for rollback. Do not delete Worker/D1/KV until dependencies, usage, and rollback role are checked.
+- Other legacy Rusty AI-bound workers with no Cron and disabled subdomain include `rusty-ai-recovery-real-do-test`, `rusty-rollback-compat-test-20261128`, `rusty-rollback-lab-20261128`, `rustybollocks-ai-agent-candidate-test`, `rustybollocks-moltbook-agent`, and `rustybollocks-moltbook-agent-rebuilt-staging`. Some retain legacy D1/secret bindings. Preserve until audited; never read secrets.
+- No Floor or Render, no paid services/spend. Use GitHub and Cloudflare only.
+
+## Exact next actions
+1. Re-read this file and fetch current PR #111, candidate SHA, release branch head, Source CI run `49007249292`, live Worker settings/version and live D1 operation state.
+2. Disable the old isolated test Worker's public workers.dev subdomain after fresh settings/subdomain read; verify disabled. Do not deploy the offline harness or use real AI.
+3. If PR #111 is still at exact head `eb7ae18d5620e0b86e50bd201a28141209a98fda`, still open/mergeable and exact SHA CI remains green, merge to `rusty-production-release-20261211` using an expected-head-SHA precondition. Do not bypass release gate.
+4. Verify automatic offline validation artifact exists for the exact merged SHA, and controlled production release workflow consumes that exact artifact and completes successfully.
+5. Verify Cloudflare live Worker new version serves 100% traffic; D1 id remains `7d3e71bd-77c5-4840-9e72-f38686a900b6`; AI/secret binding unchanged; Cron unchanged. Do not reveal secret.
+6. Re-read live operation mode/version. Only resume the existing hold through version-checked update if unchanged, preserving active heartbeat/jobs. Inspect subsequent natural heartbeats and ensure alternating Profile A/B, research, inbox, drafting, scheduling and recovery. No test public writes/inference.
+7. After stable live operation, audit/retire old test Workers and their D1/KV resources only with confirmed dependency/traffic/rollback review. Preserve production D1 and backups.
+
+## Non-negotiable continuity rules
+- One candidate branch, one candidate PR, one handover record. Update this record after each material change with exact SHA, workflow run, result and next action.
+- Before any code/provider/deployment/cleanup write, reread this record and current resource state; never act on a stale SHA.
+- Preserve production D1 and credentials. Do not expose secret values.
+- Offline-only tests. No live AI, remote test databases/KV, Worker deployments, or public writes in candidate validation.
+- Only `rusty-moltbook-live` may spend Workers AI Neurons on Rusty's behalf.
+- Never bypass exact-SHA release gate or clear production safety pause early.
+
+---
+
 ## Latest integrity correction — authentic challenge replay required (2026-12-12)
 
 - The previous isolated verification endpoint used a synthetic OCR challenge (50 + 25). The Stage 26 notes confirm it was a synthetic test and did not prove Rusty could solve authentic Moltbook challenge text.
