@@ -7,7 +7,7 @@
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`.
 - Production release branch: `rusty-production-release-20261211`.
-- Current production release branch head: `f3be32f5bbbdc13440d7c4c3bd19d738d3765ed4` (this handover update is on top of the deployed release commit).
+- Current production release branch: `rusty-production-release-20261211` (read the live ref before any write or deployment; deployed runtime source remains the commit below).
 - Deployed release source commit: `e775d3210bbd795b3fbeb928c31edf87ce62cce5`.
 - Candidate PR #111, “Consolidate Rusty into one offline-tested, free-quota-safe release candidate”, merged at 18:21:39 UTC. Candidate source head: `6ab8919152eb0d1300c6f69113422c80b3dc27eb`.
 - Source CI on the merge commit: run `49009437620`, completed success.
