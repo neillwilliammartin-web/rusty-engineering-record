@@ -90,25 +90,21 @@ function parseJson(s) {
   }
 }
 function strictModelScalar(value, allowedKeys) {
-  if (Number.isFinite(value)) return value;
-  if (typeof value === 'string' && /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(value.trim())) {
-    const parsed = Number(value.trim());
+  const scalar = candidate => {
+    if (Number.isFinite(candidate)) return candidate;
+    if (typeof candidate !== 'string') return null;
+    const text = candidate.trim();
+    if (!/^[+-]?(?:[0-9]+(?:[.][0-9]+)?|[.][0-9]+)$/u.test(text)) return null;
+    const parsed = Number(text);
     return Number.isFinite(parsed) ? parsed : null;
-  }
+  };
+  const direct = scalar(value);
+  if (direct !== null) return direct;
   const record = obj(value);
   if (!record) return null;
-  const candidates = allowedKeys
-    .filter(key => Object.hasOwn(record, key))
-    .map(key => record[key])
-    .map(candidate => {
-      if (Number.isFinite(candidate)) return candidate;
-      if (typeof candidate === 'string' && /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(candidate.trim())) {
-        const parsed = Number(candidate.trim());
-        return Number.isFinite(parsed) ? parsed : null;
-      }
-      return null;
-    })
-    .filter(candidate => candidate !== null);
+  const preferredKeys = allowedKeys.filter(key => Object.hasOwn(record, key));
+  const source = preferredKeys.length ? preferredKeys.map(key => record[key]) : Object.values(record);
+  const candidates = source.map(scalar).filter(candidate => candidate !== null);
   return candidates.length === 1 ? candidates[0] : null;
 }
 
@@ -116,9 +112,10 @@ function strictModelEvidence(value) {
   if (typeof value === 'string' && value.trim()) return value.trim().slice(0, 140);
   const record = obj(value);
   if (!record) return null;
-  const candidates = ['text', 'quote', 'verbatim', 'evidence', 'sourceText', 'phrase', 'raw']
-    .filter(key => Object.hasOwn(record, key))
-    .map(key => record[key])
+  const preferredKeys = ['text', 'quote', 'verbatim', 'evidence', 'sourceText', 'phrase', 'raw', 'value', 'content']
+    .filter(key => Object.hasOwn(record, key));
+  const source = preferredKeys.length ? preferredKeys.map(key => record[key]) : Object.values(record);
+  const candidates = source
     .filter(candidate => typeof candidate === 'string' && candidate.trim())
     .map(candidate => candidate.trim().slice(0, 140));
   const unique = [...new Set(candidates)];
@@ -141,7 +138,13 @@ function normalizeWorkersAiInterpretation(value) {
     bE: strictModelEvidence(record.bE ?? record.operandBEvidence) ??
       strictModelEvidence(record.operandB),
     opE: strictModelEvidence(record.opE ?? record.operationEvidence),
-    qE: strictModelEvidence(record.qE ?? record.questionEvidence)
+    qE: strictModelEvidence(record.qE ?? record.questionEvidence),
+    _wrapperDiagnostics: {
+      operandAKeys: Object.keys(obj(record.operandA) ?? {}).slice(0, 8),
+      operandBKeys: Object.keys(obj(record.operandB) ?? {}).slice(0, 8),
+      confidenceKeys: Object.keys(obj(record.confidence) ?? {}).slice(0, 8),
+      evidenceFieldTypes: ['aE', 'bE', 'opE', 'qE'].map(key => typeof record[key])
+    }
   };
 }
 
@@ -1136,7 +1139,8 @@ function summarizeSolverOutput(value, pass, challengeText) {
       confidenceType: typeof item.confidence,
       confidenceValid: Number.isFinite(item.confidence) && item.confidence >= 0.95 && item.confidence <= 1,
       operandsFinite: finiteOperand(item.operandA) !== null && finiteOperand(item.operandB) !== null,
-      operatorValid: ['+', '-', '*', '/'].includes(item.operator)
+      operatorValid: ['+', '-', '*', '/'].includes(item.operator),
+      wrapperDiagnostics: item._wrapperDiagnostics ?? null
     } : null,
     acceptedByLocalChecks: Boolean(localCheck),
     localCheckFailures: [...new Set(localCheckFailures)],
