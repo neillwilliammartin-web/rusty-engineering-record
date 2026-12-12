@@ -564,6 +564,7 @@ export default {
             localCheckFailures: item.localCheckFailures,
             evidence: item.evidence,
             responseDiagnostics: item.responseDiagnostics,
+            solverDiagnostics: item.solverDiagnostics ?? null,
             evidenceDerivedFromSource: item.evidenceDerivedFromSource === true
           })),
           publicWritesEnabled: runtime.publicWritesEnabled,
