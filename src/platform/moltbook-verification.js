@@ -152,9 +152,9 @@ function normalizeWorkersAiInterpretation(value, challengeText = '') {
   const childKeys = (source, keys) => {
     const sourceRecord = obj(source);
     if (!sourceRecord) return [];
-    return keys.filter(key => Object.hasOwn(sourceRecord, key))
-      .map(key => obj(sourceRecord[key]))
-      .filter(Boolean)
+    const preferred = keys.filter(key => Object.hasOwn(sourceRecord, key));
+    const values = preferred.length ? preferred.map(key => sourceRecord[key]) : Object.values(sourceRecord);
+    return values.map(obj).filter(Boolean)
       .flatMap(child => Object.keys(child).slice(0, 8))
       .slice(0, 16);
   };
