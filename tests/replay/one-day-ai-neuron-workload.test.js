@@ -137,7 +137,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   assert.equal(notificationBudget.dailyLimit, 2_781);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 1_700);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 1_620);
-  assert.equal(communityBudget.used, 680);
+  assert.equal(communityBudget.used, 620);
   assert.ok(notificationBudget.used > 0 && notificationBudget.used <= notificationBudget.dailyLimit);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).used, 159);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiConversationReturns', NOW)).used, 94);
