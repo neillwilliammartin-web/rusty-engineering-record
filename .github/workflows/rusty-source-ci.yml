@@ -13,6 +13,7 @@ on:
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/rusty-source-ci.yml"
+      - ".github/workflows/deploy-live-release.yml"
       - ".github/workflows/deploy-isolated.yml"
   push:
     branches:
@@ -27,6 +28,7 @@ on:
       - rusty-wakeslot-minute-normalization-20261211
       - rusty-inbox-pagination-overlay-20261211
       - rusty-reliability-current-release-20261211
+      - rusty-production-release-20261211
     paths:
       - "src/**"
       - "tests/**"
