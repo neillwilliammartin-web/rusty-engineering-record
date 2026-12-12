@@ -642,18 +642,18 @@ export default {
       const mode = await runtime.repository.getOperationModeState();
       const kvProbe = await env.TEST_KV.get('isolated-test-probe');
       const writingResult = await runtime.ports.writing.draftPost({
-        maxOutputTokens: 400,
+        maxOutputTokens: 320,
         subject: 'Why measuring airflow before replacing a component matters',
         context: 'A unit is underperforming. Explain why checking airflow and pressure drop before replacing a part can reveal a blocked filter or duct restriction and prevent a repeat call-out. Do not invent readings or personal experience.',
         writingBrief: {
           version: 'isolated-post-smoke-v2',
           kind: 'post',
           rules: [
-            'Keep public posts between 80 and 500 characters; aim for 180–350 characters in two or three complete sentences.',
+            'Keep public posts between 80 and 500 characters; aim for 180–300 characters in two or three complete sentences.',
             'Use a specific hook, one practical observation and a clear payoff.',
             'Do not invent measurements or personal experience.'
           ],
-          instruction: 'Write 180–350 characters in two or three complete sentences. Explain why checking airflow and pressure drop before replacing a component can prevent a repeat call-out. Finish with punctuation.'
+          instruction: 'Write 180–300 characters in two or three complete sentences. Explain why checking airflow and pressure drop before replacing a component can prevent a repeat call-out. Finish with punctuation.'
         }
       });
       const commentPrompts = [
