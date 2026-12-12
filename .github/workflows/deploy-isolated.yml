@@ -227,8 +227,12 @@ jobs:
           response_status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' -X POST \
             -H "Cache-Control: no-store" -H "Content-Type: application/json" \
             -H "x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN" --data '{}' "$worker_url/run-scheduled-now?run=$GITHUB_RUN_ID")"
+          echo "Scheduled diagnostic HTTP status: $response_status"
           cat "$response_file"
-          test "$response_status" = "200"
+          if [[ "$response_status" != "200" ]]; then
+            echo "::error::Scheduled diagnostic returned HTTP $response_status; see response body above."
+            exit 1
+          fi
           response="$(cat "$response_file")"
           jq -e '
             .ok == true and
