@@ -247,7 +247,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.equal(parsed.operandA,20);
  assert.match(prompt,/distractor/iu);
  assert.match(prompt,/same physical quantity and dimension/iu);
- assert.match(prompt,/speed change explicitly phrased as accelerates\/slows by X may inherit/iu);
+ assert.match(prompt,/speed change explicitly phrased as accelerates by, speeds up by, slows by, increases by, or decreases by X may inherit/iu);
  assert.match(prompt,/Adding or subtracting force vectors needs stated same\/opposite direction; scaling one force magnitude by a dimensionless number does not/u);
  assert.match(prompt,/Treat only complete, clearly stated operation phrases or symbols as cues; ignore unrelated names, OCR fragments and partial-word coincidences/u);
  assert.match(prompt,/Missing or conflicting cues/iu);
