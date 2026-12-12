@@ -366,10 +366,6 @@ test('rejects known numeric wrappers when an additional unknown numeric leaf mak
       operandB: { value: 7, unit: 'centimetres per second' },
       operator: '+',
       confidence: { score: 0.99 },
-      aE: 'twenty three centimetres per second',
-      bE: 'seven centimetres per second',
-      opE: 'accelerates by',
-      qE: 'new velocity'
     }),
     fetchImpl: async () => {
       submissions += 1;
