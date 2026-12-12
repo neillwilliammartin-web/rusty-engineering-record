@@ -47,13 +47,14 @@ The production release branch is `rusty-production-release-20261211`. Owner push
 
 ## Start here
 
-1. [CURRENT-STATUS.md](CURRENT-STATUS.md) — authoritative live snapshot and latest release evidence.
-2. [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) — canonical source → CI → isolated proof → production release procedure.
-3. [BRANCH-AND-PR-STATUS.md](BRANCH-AND-PR-STATUS.md) — active branches, open PRs and retained historical branches.
-4. [FROZEN-SPECIFICATION.md](FROZEN-SPECIFICATION.md) — agreed behaviour, safety and editorial rules.
-5. [DECISION-LOG.md](DECISION-LOG.md) — engineering decisions and incident history.
-6. [RESPONSIBILITIES.md](RESPONSIBILITIES.md) — operational responsibilities.
-7. [recovery-artifacts/v98/](recovery-artifacts/v98/) — source-tree and build-provenance attestation for the recovered v98 baseline.
+1. [START-HERE-SIMPLE-GUIDE.md](START-HERE-SIMPLE-GUIDE.md) — current plain-English operational status and safety boundaries.
+2. [CURRENT-STATUS.md](CURRENT-STATUS.md) — historical engineering log, latest cleanup snapshot and release evidence; verify live Cloudflare state before operations.
+3. [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) — canonical source → CI → isolated proof → production release procedure.
+4. [BRANCH-AND-PR-STATUS.md](BRANCH-AND-PR-STATUS.md) — active branches, open PRs and retained historical branches.
+5. [FROZEN-SPECIFICATION.md](FROZEN-SPECIFICATION.md) — agreed behaviour, safety and editorial rules.
+6. [DECISION-LOG.md](DECISION-LOG.md) — engineering decisions and incident history.
+7. [RESPONSIBILITIES.md](RESPONSIBILITIES.md) — operational responsibilities.
+8. [recovery-artifacts/v98/](recovery-artifacts/v98/) — source-tree and build-provenance attestation for the recovered v98 baseline.
 
 ## Current-state authority
 
