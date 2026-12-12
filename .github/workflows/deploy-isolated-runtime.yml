@@ -92,6 +92,7 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
+      # workers.dev routing is temporary: a per-run secret gates diagnostics and cleanup disables the subdomain.
       - name: Verify isolated-only bindings and safety switches
         shell: bash
         run: |
