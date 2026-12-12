@@ -313,14 +313,22 @@ export function createRustyWorkerRuntime(env, {
 
   const draftWithSharedWritingMaterials = async (input = {}, kind, lane) => {
     const { sharedCreativeContext: precomputedContext, ...draftInput } = input;
+    const includeSharedBrief = input.compactPrompt === 'initial-discussion' ||
+      input.purpose === 'conversation-follow-up' || lane === 'scheduled-post';
+    const laneCreativeLimits = {
+      'scheduled-post': { maxInspiration: 1, maxResearch: 1, maxVocabulary: 2, maxIdeaPromptPool: 1 },
+      'community-comment': { maxInspiration: 1, maxResearch: 0, maxVocabulary: 1, maxIdeaPromptPool: 1 },
+      'research-cycle-comment': { maxInspiration: 1, maxResearch: 0, maxVocabulary: 1, maxIdeaPromptPool: 1 },
+      'conversation-follow-up': { maxInspiration: 1, maxResearch: 1, maxVocabulary: 1, maxIdeaPromptPool: 1 },
+      'initial-discussion-comment': { maxInspiration: 1, maxResearch: 1, maxVocabulary: 1, maxIdeaPromptPool: 1 },
+      'research-recommendation': { maxInspiration: 2, maxResearch: 2, maxVocabulary: 1, maxIdeaPromptPool: 1 }
+    };
     const sharedCreativeContext = precomputedContext && typeof precomputedContext === 'object'
       ? precomputedContext
-      : await buildSharedWritingMaterials(input, lane);
+      : await buildSharedWritingMaterials(input, lane, laneCreativeLimits[lane] ?? {});
     const writingFeedbackRules = Array.isArray(sharedCreativeContext.writingFeedbackRules)
       ? sharedCreativeContext.writingFeedbackRules
       : buildWritingQualityFeedbackRules(sharedWritingLessons);
-    const includeSharedBrief = input.compactPrompt === 'initial-discussion' ||
-      input.purpose === 'conversation-follow-up';
     const laneInputLimits = {
       'scheduled-post': 4_299,
       'community-comment': 768,
@@ -342,7 +350,7 @@ export function createRustyWorkerRuntime(env, {
       kind,
       context: JSON.stringify({
         taskContext: precomputedContext ? null : input.context ?? null,
-        sharedCreativeContext
+        sharedCreativeContext: includeSharedBrief ? null : sharedCreativeContext
       }),
       writingBrief: {
         ...input.writingBrief,
