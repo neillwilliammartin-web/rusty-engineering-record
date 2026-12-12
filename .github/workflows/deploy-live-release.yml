@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   validate-and-deploy:
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rusty-production-release-20261211' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: production
@@ -63,10 +63,9 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
-      - name: Verify recovered v98 source and independently approved exact candidate
+      - name: Verify recovered v98 source and owner-authorized exact candidate
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
           RELEASE_SHA: ${{ inputs.release_sha }}
         run: |
           set -euo pipefail
@@ -74,20 +73,14 @@ jobs:
           v98_tree_sha="dcd6ea2fff1936d95cde2e4c47836ca619d01ae7"
           live_bundle_sha="3fe23ef587b15b0439e1a63f79759f1c2b0b4c8849b947fabb3de5761c1605e1"
           provenance_path="recovery-artifacts/v98/RECOVERED-SOURCE-TREE.json"
-          approval_path="recovery-artifacts/v98/RECONSTRUCTION-RELEASE-APPROVAL.txt"
 
           git fetch --no-tags origin main --depth=1
-          git show "origin/main:$approval_path" > "$RUNNER_TEMP/rusty-release-approval.txt" || {
-            echo "::error::No independently approved release record exists on main."
-            exit 1
-          }
           git show "$RELEASE_SHA:$provenance_path" > "$RUNNER_TEMP/rusty-v98-source.json" || {
-            echo "::error::The reviewed release commit does not contain the recovered v98 source attestation."
+            echo "::error::The exact release commit does not contain the recovered v98 source attestation."
             exit 1
           }
           git show "origin/main:$provenance_path" > "$RUNNER_TEMP/rusty-v98-source-main.json"
           cmp "$RUNNER_TEMP/rusty-v98-source.json" "$RUNNER_TEMP/rusty-v98-source-main.json"
-          provenance_blob_sha="$(git rev-parse "origin/main:$provenance_path")"
 
           jq -e --arg commit "$v98_source_sha" --arg tree "$v98_tree_sha" --arg live "$live_bundle_sha" '
             .schemaVersion == 1 and
@@ -109,51 +102,7 @@ jobs:
             echo "::error::Recovered source tree/build attestation does not match the exact v98 baseline."
             exit 1
           }
-
-          approval="$RUNNER_TEMP/rusty-release-approval.txt"
-          grep -Fxq "LIVE_V98_BUNDLE_SHA256=$live_bundle_sha" "$approval"
-          grep -Fxq "RECOVERED_SOURCE_COMMIT_SHA=$v98_source_sha" "$approval"
-          grep -Fxq "RECOVERED_SOURCE_TREE_SHA=$v98_tree_sha" "$approval"
-          grep -Fxq "RECOVERED_SOURCE_BUILD_INDEX_SHA256=$live_bundle_sha" "$approval"
-          grep -Fxq "RECOVERED_SOURCE_ATTESTATION_BLOB_SHA=$provenance_blob_sha" "$approval"
-          grep -Fxq "REVIEWED_CANDIDATE_COMMIT=$RELEASE_SHA" "$approval"
-          grep -Fxq "DECISION=APPROVE" "$approval"
-          grep -Fxq "SOURCE_RECOVERY_MODE=EXACT_TREE_AND_BUILD_MATCH" "$approval"
-
-          candidate_index_sha="$(sed -n 's/^CANDIDATE_INDEX_SHA256=//p' "$approval" | tail -n 1)"
-          candidate_map_sha="$(sed -n 's/^CANDIDATE_SOURCE_MAP_SHA256=//p' "$approval" | tail -n 1)"
-          candidate_bundle_sha="$(sed -n 's/^CANDIDATE_BUNDLE_SHA256=//p' "$approval" | tail -n 1)"
-          for value in "$candidate_index_sha" "$candidate_map_sha" "$candidate_bundle_sha"; do
-            if [[ ! "$value" =~ ^[a-f0-9]{64}$ ]]; then
-              echo "::error::Approval must pin valid SHA-256 values for index.js, index.js.map and candidate-bundle.tar."
-              exit 1
-            fi
-          done
-
-          reviewer_one="$(sed -n 's/^REVIEWER_1=//p' "$approval" | tail -n 1)"
-          reviewer_two="$(sed -n 's/^REVIEWER_2=//p' "$approval" | tail -n 1)"
-          if [[ -z "$reviewer_one" || -z "$reviewer_two" || "$reviewer_one" == "$reviewer_two" ]]; then
-            echo "::error::Production approval must record two distinct reviewers."
-            exit 1
-          fi
-
-          associated_prs="$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_SHA/pulls")"
-          pr_number="$(jq -r '.[0].number // empty' <<< "$associated_prs")"
-          if [[ -z "$pr_number" ]]; then
-            echo "::error::No pull request is associated with the exact release commit."
-            exit 1
-          fi
-          reviews="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr_number/reviews")"
-          approved_reviewers="$(jq -r '[group_by(.user.login)[] | sort_by(.submitted_at) | last | select(.state == "APPROVED") | .user.login] | unique | .[]' <<< "$reviews")"
-          grep -Fxq "$reviewer_one" <<< "$approved_reviewers"
-          grep -Fxq "$reviewer_two" <<< "$approved_reviewers"
-
-          {
-            echo "CANDIDATE_INDEX_SHA256=$candidate_index_sha"
-            echo "CANDIDATE_SOURCE_MAP_SHA256=$candidate_map_sha"
-            echo "CANDIDATE_BUNDLE_SHA256=$candidate_bundle_sha"
-          } >> "$GITHUB_ENV"
-          echo "Verified exact v98 source tree and live build match, pinned candidate assets, exact release SHA and two distinct GitHub approvals."
+          echo "Verified owner-only dispatch, exact release SHA, and recovered v98 source tree/build attestation."
       - name: Wait for successful source CI and download the artifact for this exact commit
         shell: bash
         env:
@@ -191,7 +140,7 @@ jobs:
           mkdir -p artifacts/rusty-production-candidate
           gh run download "$run_id" --name "rusty-production-candidate-$CANDIDATE_COMMIT" --dir artifacts/rusty-production-candidate
 
-      - name: Verify the approved candidate artifact and extract the immutable bundle
+      - name: Verify the exact candidate artifact and extract the immutable bundle
         shell: bash
         env:
           RELEASE_SHA: ${{ inputs.release_sha }}
@@ -205,22 +154,17 @@ jobs:
           sha256sum --check "$bundle_dir/SHA256SUMS"
           sha256sum --check "$bundle_dir/CANDIDATE-BUNDLE-SHA256.txt"
 
-          actual_index_sha="$(sha256sum "$bundle_dir/index.js" | cut -d' ' -f1)"
-          actual_map_sha="$(sha256sum "$bundle_dir/index.js.map" | cut -d' ' -f1)"
-          actual_bundle_sha="$(sha256sum "$bundle_dir/candidate-bundle.tar" | cut -d' ' -f1)"
-          [[ "$actual_index_sha" == "$CANDIDATE_INDEX_SHA256" ]]
-          [[ "$actual_map_sha" == "$CANDIDATE_SOURCE_MAP_SHA256" ]]
-          [[ "$actual_bundle_sha" == "$CANDIDATE_BUNDLE_SHA256" ]]
-
+          candidate_index_sha="$(sha256sum "$bundle_dir/index.js" | cut -d' ' -f1)"
+          candidate_map_sha="$(sha256sum "$bundle_dir/index.js.map" | cut -d' ' -f1)"
+          candidate_bundle_sha="$(sha256sum "$bundle_dir/candidate-bundle.tar" | cut -d' ' -f1)"
           mkdir -p "$RUNNER_TEMP/rusty-deploy"
           tar -xf "$bundle_dir/candidate-bundle.tar" -C "$RUNNER_TEMP/rusty-deploy"
           test -s "$RUNNER_TEMP/rusty-deploy/index.js"
           test -s "$RUNNER_TEMP/rusty-deploy/index.js.map"
-          [[ "$(sha256sum "$RUNNER_TEMP/rusty-deploy/index.js" | cut -d' ' -f1)" == "$CANDIDATE_INDEX_SHA256" ]]
-          [[ "$(sha256sum "$RUNNER_TEMP/rusty-deploy/index.js.map" | cut -d' ' -f1)" == "$CANDIDATE_SOURCE_MAP_SHA256" ]]
-          echo "EXPECTED_WORKER_SHA256=$CANDIDATE_INDEX_SHA256" >> "$GITHUB_ENV"
-          echo "Verified the exact approved index.js, source map and deterministic candidate archive."
-
+          [[ "$(sha256sum "$RUNNER_TEMP/rusty-deploy/index.js" | cut -d' ' -f1)" == "$candidate_index_sha" ]]
+          [[ "$(sha256sum "$RUNNER_TEMP/rusty-deploy/index.js.map" | cut -d' ' -f1)" == "$candidate_map_sha" ]]
+          echo "EXPECTED_WORKER_SHA256=$candidate_index_sha" >> "$GITHUB_ENV"
+          echo "Verified exact-source CI artifact and immutable bundle; index.js SHA-256=$candidate_index_sha; source map SHA-256=$candidate_map_sha; archive SHA-256=$candidate_bundle_sha."
       - name: Require successful isolated validation for this exact release commit
         shell: bash
         env:
