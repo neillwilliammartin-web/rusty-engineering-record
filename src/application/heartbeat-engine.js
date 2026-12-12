@@ -134,8 +134,13 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
   if (!previousOutcome || previousOutcome.resolution?.state !== 'uncertain' ||
       !['accepted', 'timeout'].includes(previousOutcome.transportOutcome)) return null;
 
-  const running = transitionJob(job, 'running', { reason: 'public-readback-only-recovery' });
-  await replaceAndSave(input, ports, job, running);
+  const queued = transitionJob(job, 'queued', {
+    reason: 'public-readback-recovery-ready',
+    nextAttemptAt: null
+  });
+  await replaceAndSave(input, ports, job, queued);
+  const running = transitionJob(queued, 'running', { reason: 'public-readback-only-recovery' });
+  await replaceAndSave(input, ports, queued, running);
 
   let readback = null;
   try {
