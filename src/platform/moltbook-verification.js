@@ -1383,6 +1383,7 @@ export function buildVerificationLearningGuidance(records = []) {
     const guidance = mapped.length
       ? [
           reasonAlias,
+          'The previous answer failed a local evidence check.',
           mappedGuidance
         ].filter(Boolean).join(' ')
       : reasonAlias;
@@ -1473,7 +1474,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
         ? 'Quote exact source evidence.'
         : 'Quote full number phrases and any explicit units exactly; compounds stay whole (twenty-five=25); tolerate case/punctuation noise; hold unclear OCR.',
       hasLearning
-        ? 'Factor of N means multiply; total alone is not an operation. Re-parse after rejection.'
+        ? 'Factor of N means multiply; total alone is not an operation. After rejection, re-parse.'
         : 'Factor of N means multiply, not add; “total” alone proves no operation. After rejection, re-parse.',
       hasLearning
         ? 'Speed changes inherit only one clear speed unit.'
