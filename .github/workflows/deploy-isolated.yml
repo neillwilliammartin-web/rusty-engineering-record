@@ -360,6 +360,7 @@ jobs:
           jq -e '((.result.bindings // []) | map(select(.name == "RUSTY_ISOLATED_TEST_TOKEN")) | length) == 0' \
             <<< "$settings" >/dev/null
           echo "The one-run diagnostic token has been revoked and its binding is absent."
+          echo "RUSTY_ISOLATED_TOKEN_REVOKED=true" >> "$GITHUB_ENV"
       - name: Create exact-commit isolated validation proof
         if: success()
         shell: bash
@@ -382,6 +383,7 @@ jobs:
               isolatedWorkerVersionNumber: $versionNumber,
               realAiVerification: ($challengeStatus == "passed"),
               realAiWritingSmoke: $writingSmoke,
+              diagnosticTokenRevoked: "${RUSTY_ISOLATED_TOKEN_REVOKED:-false}" == "true",
               outboundNetworkBlocked: true,
               publicWrites: 0,
               scheduledHandlerPassed: true,
