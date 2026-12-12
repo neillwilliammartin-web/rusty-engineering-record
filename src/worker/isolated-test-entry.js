@@ -531,6 +531,7 @@ export default {
       let verificationCalls = 0;
       let submittedAnswer = null;
       const learningRecords = [];
+      const rawSolverDiagnostics = [];
       try {
         const runtime = testRuntime(env, { useBoundAi: true });
         const aiClock = { now: () => new Date().toISOString() };
@@ -549,9 +550,38 @@ export default {
           maxOutputTokens: 512
         });
         const solver = createWorkersAiChallengeSolver(accountedAi, { model: DEFAULT_VERIFICATION_MODEL });
+        const describeShape = value => {
+          if (Array.isArray(value)) return {
+            type: 'array', length: value.length,
+            itemTypes: value.slice(0, 8).map(item => item === null ? 'null' : Array.isArray(item) ? 'array' : typeof item),
+            itemKeys: value.slice(0, 8).map(item => Object.keys(item && typeof item === 'object' ? item : {}).slice(0, 10))
+          };
+          if (value === null) return { type: 'null' };
+          if (value && typeof value === 'object') return { type: 'object', keys: Object.keys(value).slice(0, 12) };
+          return { type: typeof value };
+        };
+        const solveAndRecord = async (...args) => {
+          const output = await solver(...args);
+          let rawParsed = null;
+          try { rawParsed = typeof output?._rawResponse === 'string' ? JSON.parse(output._rawResponse) : null; } catch { rawParsed = null; }
+          rawSolverDiagnostics.push({
+            outputKeys: Object.keys(output && typeof output === 'object' ? output : {}).slice(0, 20),
+            responseDiagnosticsPresent: Boolean(output?._responseDiagnostics),
+            rawResponseLength: typeof output?._rawResponse === 'string' ? output._rawResponse.length : null,
+            parseFailed: output?._parseFailed === true,
+            operandA: describeShape(output?.operandA),
+            operandB: describeShape(output?.operandB),
+            confidence: describeShape(output?.confidence),
+            rawResponseKeys: Object.keys(rawParsed && typeof rawParsed === 'object' ? rawParsed : {}).slice(0, 12),
+            rawOperandA: describeShape(rawParsed?.operandA),
+            rawOperandB: describeShape(rawParsed?.operandB),
+            rawConfidence: describeShape(rawParsed?.confidence)
+          });
+          return output;
+        };
         const handler = createMoltbookVerificationHandler({
           apiKey: 'ISOLATED_TEST_ONLY_NOT_A_REAL_KEY',
-          solveChallenge: solver,
+          solveChallenge: solveAndRecord,
           clock: () => Date.now(),
           saveAttempt: async record => {
             learningRecords.push(record);
@@ -606,6 +636,7 @@ export default {
           learningRecordSaved: result.learningRecordSaved === true,
           finalIndependentParsesAccepted: (result.verificationAttempts ?? []).slice(-2).length === 2 &&
             (result.verificationAttempts ?? []).slice(-2).every(item => item.acceptedByLocalChecks === true),
+          rawSolverDiagnostics,
           solverDiagnostics: (result.verificationAttempts ?? []).map(item => ({
             pass: item.pass,
             acceptedByLocalChecks: item.acceptedByLocalChecks,
