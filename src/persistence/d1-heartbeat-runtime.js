@@ -16,12 +16,23 @@ import {
 } from '../application/operation-mode.js';
 
 function publicActionDescription({ confirmed, actionName, publicWrites, job, resolution }) {
+  const reason = job?.reason ?? resolution?.reason ?? null;
+  if (job?.state === 'held' && reason === 'conversation-record-save-not-confirmed') {
+    return 'Rusty confirmed the action was visible on Moltbook but held completion because its conversation record could not be saved.';
+  }
+  if (job?.state === 'held' && [
+    'community-action-budget-transition-not-confirmed',
+    'community-action-outcome-save-not-confirmed',
+    'community-action-intent-save-not-confirmed',
+    'followed-agent-record-save-not-confirmed'
+  ].includes(reason)) {
+    return 'Rusty held completion because its local safety record could not be confirmed; it will recover before any retry.';
+  }
   if (confirmed) return `Rusty sent a ${actionName} and confirmed it was visible on Moltbook.`;
   if (Number(publicWrites ?? 0) > 0) {
     return `Rusty attempted a ${actionName}, but the result was not positively confirmed.`;
   }
 
-  const reason = job?.reason ?? resolution?.reason ?? null;
   if (reason === 'public-actions-disabled') {
     return 'Rusty held this action because public actions are disabled by the Worker environment.';
   }
