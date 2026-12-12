@@ -39,6 +39,7 @@ on:
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/rusty-source-ci.yml"
+      - ".github/workflows/deploy-live-release.yml"
 
 permissions:
   contents: read
