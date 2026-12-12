@@ -1,3 +1,5 @@
+// Isolated release-gate runtime proofs deliberately use a local scheduled-AI stub.
+// The AI-backed challenge replay endpoint is not part of the test or release gate.
 import { createRustyWorkerRuntime } from './runtime-factory.js';
 import { createWorker, readOperationModePreflight } from './index.js';
 import { createAccountedAiRunner } from '../content/ai-writing-service.js';
