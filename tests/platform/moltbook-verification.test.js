@@ -1514,6 +1514,14 @@ test('verification decision requires complete grounded evidence, fresh challenge
     solution: null, expiresAt: '2026-12-08T02:00:00Z', now,
     localChecksPassed: true, independentParsesAgree: true
   }).decision, 'must-remain-held');
+  assert.equal(classifyVerificationDecision({
+    solution, expiresAt: '2026-12-08T02:00:00Z', now,
+    localChecksPassed: false, independentParsesAgree: true
+  }).decision, 'must-remain-held', 'raw evidence alone cannot bypass local dimensional and direction checks');
+  assert.equal(classifyVerificationDecision({
+    solution, expiresAt: '2026-12-08T02:00:00Z', now,
+    localChecksPassed: true, independentParsesAgree: false
+  }).decision, 'must-remain-held', 'one parse cannot authorise a challenge answer');
   const stale = classifyVerificationDecision({
     solution, expiresAt: '2026-12-08T01:58:00Z', now,
     localChecksPassed: true, independentParsesAgree: true
