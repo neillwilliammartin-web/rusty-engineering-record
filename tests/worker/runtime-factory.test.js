@@ -526,7 +526,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   assert.equal(result.initialCommentsQueued, 1, JSON.stringify(result));
   assert.equal(aiCalls.length, 1);
   const firstCommentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
-  assert.match(firstCommentPrompt, /Fresh RSS marker for first discu/u);
+  assert.match(firstCommentPrompt, /Fresh RSS marker for first discussion comment/u);
   assert.match(firstCommentPrompt, /comedy-technique/u);
   assert.match(firstCommentPrompt, /cockneyVocabulary/u);
   assert.match(firstCommentPrompt, /Cockney/u);
