@@ -1262,3 +1262,43 @@ test('a continuing scheduled wake runs its own research profile after the previo
   assert.equal(result.researchProfileCompleted, 'a');
   assert.equal(result.researchProfileStatus, 'completed');
 });
+
+test('same-wake continuation resumes notification pagination when saved page work remains', async () => {
+  const now = '2026-12-11T03:45:00.000Z';
+  const h = createHarness({ now });
+  let inboxReads = 0;
+  h.ports.notifications = {
+    async sync() {
+      inboxReads += 1;
+      return {
+        available: true,
+        wakeSlot: now,
+        postsRemainingInPage: false,
+        notificationPagesRemaining: false,
+        pendingWork: []
+      };
+    }
+  };
+  const result = await engine.runHeartbeat({
+    runId: 'same-wake-inbox-page-continuation',
+    logicalHeartbeatId: 'rusty-normal-20261211031500000',
+    isContinuation: true,
+    wakeSlot: now,
+    notificationSyncSummary: {
+      available: true,
+      wakeSlot: now,
+      postsRemainingInPage: true,
+      notificationPagesRemaining: true,
+      commentPagesRemaining: false,
+      paginationCursorUnavailable: false
+    },
+    leaseMs: 60_000,
+    jobs: [],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, h.ports);
+
+  assert.equal(inboxReads, 1, 'a saved unfinished page must be resumed during a bounded continuation');
+  assert.equal(result.notificationSync.postsRemainingInPage, false);
+  assert.equal(result.notificationSync.wakeSlot, now);
+});
