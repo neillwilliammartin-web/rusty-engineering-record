@@ -1000,6 +1000,16 @@ function summarizeSolverOutput(value, pass, challengeText) {
     operandB: item ? finiteOperand(item.operandB) : null,
     operator: item && ['+', '-', '*', '/'].includes(item.operator) ? item.operator : null,
     confidence: Number.isFinite(item?.confidence) ? item.confidence : null,
+    solverDiagnostics: item ? {
+      responseKeys: Object.keys(item).filter(key => !key.startsWith('_')).slice(0, 16),
+      operandAType: typeof item.operandA,
+      operandBType: typeof item.operandB,
+      operatorType: typeof item.operator,
+      confidenceType: typeof item.confidence,
+      confidenceValid: Number.isFinite(item.confidence) && item.confidence >= 0.99 && item.confidence <= 1,
+      operandsFinite: finiteOperand(item.operandA) !== null && finiteOperand(item.operandB) !== null,
+      operatorValid: ['+', '-', '*', '/'].includes(item.operator)
+    } : null,
     acceptedByLocalChecks: Boolean(localCheck),
     localCheckFailures: [...new Set(localCheckFailures)],
     evidence: item ? {
@@ -1107,6 +1117,7 @@ function sanitiseLearningAttempt(item) {
     acceptedByLocalChecks: item.acceptedByLocalChecks,
     localCheckFailures: Array.isArray(item.localCheckFailures) ? item.localCheckFailures.slice(0, 8) : [],
     evidence: item.evidence ?? null,
+    solverDiagnostics: item.solverDiagnostics ?? null,
     evidenceDerivedFromSource: item.evidenceDerivedFromSource === true,
     responseDiagnostics: item.responseDiagnostics ?? null
   };
