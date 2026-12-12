@@ -30,7 +30,7 @@ const blockedFetch = async () => {
   throw new Error('ISOLATED_TEST_BLOCK: outbound requests are disabled');
 };
 
-function testRuntime(env, { offlineNotifications = false, clock = null, useBoundAi = false } = {}) {
+function testRuntime(env, { offlineNotifications = false, clock = null } = {}) {
   const testAi = {
     async run(_model, input = {}) {
       const reply = 'Fair point, mate; I would check the figures before calling that a win.';
@@ -41,8 +41,10 @@ function testRuntime(env, { offlineNotifications = false, clock = null, useBound
       };
     }
   };
-  const ai = useBoundAi ? env.AI : testAi;
-  if (!ai || typeof ai.run !== 'function') throw new Error('Isolated Workers AI binding is required for the live draft benchmark.');
+  // TEST_AI is an in-process test double supplied only by unit tests. Never
+  // read or invoke env.AI: Workers AI allowance is shared with live Rusty.
+  const injectedTestAi = env.TEST_AI;
+  const ai = injectedTestAi && typeof injectedTestAi.run === 'function' ? injectedTestAi : testAi;
   const runtime = createRustyWorkerRuntime({
     DB: env.DB,
     MOLTBOOK_API_KEY: 'ISOLATED_TEST_ONLY_NOT_A_REAL_KEY',
@@ -53,7 +55,7 @@ function testRuntime(env, { offlineNotifications = false, clock = null, useBound
     RUSTY_ISOLATED_NO_NETWORK: env.RUSTY_ISOLATED_NO_NETWORK ?? 'true',
     RUSTY_LIVE_STARTED_AT: env.RUSTY_LIVE_STARTED_AT ?? null,
     AI: ai
-  }, { fetchImpl: blockedFetch, clock: clock ?? { now: () => env.RUSTY_TEST_NOW ?? new Date().toISOString() }, enforceEditorialScore: useBoundAi });
+  }, { fetchImpl: blockedFetch, clock: clock ?? { now: () => env.RUSTY_TEST_NOW ?? new Date().toISOString() }, enforceEditorialScore: ai === injectedTestAi });
   if (offlineNotifications) {
     runtime.ports.notifications = {
       async sync() {
@@ -68,7 +70,7 @@ export function createScheduledTestRuntime(env, { clock } = {}) {
   const runtime = testRuntime(env, {
     offlineNotifications: true,
     clock,
-    useBoundAi: env.RUSTY_SCHEDULED_AI_STUB === 'true'
+    
   });
   // The scheduled test harness must not call read adapters that retry against
   // the deliberately blocked network. Use explicit local responses instead.
@@ -353,9 +355,8 @@ export default {
         }
         const scheduledTime = scheduledSlot.getTime();
         await resetIsolatedRuntimeState(env);
-        // Exercise the scheduler and persistence paths without spending the
-        // real Workers AI daily budget. The separate /self-test route below
-        // still uses the bound AI service for genuine post/comment/reply drafts.
+        // Exercise scheduler and persistence paths with an in-process fake.
+        // No isolated endpoint is permitted to use the shared Workers AI binding.
         const scheduledAiStub = {
           async run(_model, input = {}) {
             const systemPrompt = Array.isArray(input.messages)
@@ -382,8 +383,7 @@ export default {
         };
         const scheduledEnv = {
           ...env,
-          AI: scheduledAiStub,
-          RUSTY_SCHEDULED_AI_STUB: 'true',
+          TEST_AI: scheduledAiStub,
           RUSTY_TEST_NOW: scheduledSlot.toISOString()
         };
         const result = await worker.scheduled({
@@ -550,8 +550,7 @@ export default {
     try {
       if (!env.DB || typeof env.DB.prepare !== 'function') throw new Error('Isolated D1 binding missing');
       if (!env.TEST_KV || typeof env.TEST_KV.get !== 'function') throw new Error('Isolated KV binding missing');
-      if (!env.AI || typeof env.AI.run !== 'function') throw new Error('Isolated self-test requires the real Workers AI binding.');
-      const runtime = testRuntime(env, { useBoundAi: true });
+      const runtime = testRuntime(env);
       const mode = await runtime.repository.getOperationModeState();
       const kvProbe = await env.TEST_KV.get('isolated-test-probe');
       const writingResult = await runtime.ports.writing.draftPost({
@@ -662,14 +661,8 @@ export default {
           };
         }
       };
-      // Real Workers AI benchmarks consume the same durable daily Neuron
-      // buckets as Rusty's live writing lanes. This isolated D1 persists across
-      // deployments, so rerunning ten drafts on every push would eventually
-      // exhaust the test ledger and make a healthy writer appear broken.
-      // Only run the 10-sample benchmark when at least 90% of the lane's
-      // working budget is available; otherwise report an explicit skip. A
-      // skipped benchmark is not reported as a pass and can run after UTC
-      // budget reset or against a fresh isolated ledger.
+      // This diagnostic is provider-free. It uses a local stub or the in-process
+      // TEST_AI double; never call Workers AI because its allowance is account-wide.
       const skipBenchmarks = url.searchParams.get('benchmark') === 'skip';
       const benchmarkAt = new Date().toISOString();
       const [communityBudget, notificationBudget] = await Promise.all([
@@ -705,8 +698,7 @@ export default {
         : benchmarkCanRun(notificationBudget)
           ? { ...(await runBenchmark(replyPrompts, input => runtime.ports.writing.draftNotificationReply(input))), status: 'completed', ran: true }
           : skippedBenchmark(notificationBudget, 'notification-replies');
-      // If the full 10+10 benchmark is safely skipped for budget reasons,
-      // still prove one real provider-backed draft in each lane. Reservations
+      // If the full 10+10 benchmark is skipped, prove one injected test-AI draft in each lane. Reservations
       // remain atomic and the lane budget prevents any overspend.
       const primaryProviderUnavailable = [
         'ai-provider-error',
@@ -758,8 +750,8 @@ export default {
         notificationsDepartmentReady: Boolean(runtime.ports?.notifications),
         researchDepartmentReady: Boolean(runtime.ports?.research),
         writingDepartmentAvailable: Boolean(runtime.ports?.writing),
-        aiBindingPresent: Boolean(env.AI && typeof env.AI.run === 'function'),
-        writingTestUsesBoundAi: true,
+        realAiBindingUsed: false,
+        testAiProvider: env.TEST_AI && typeof env.TEST_AI.run === 'function' ? 'injected-test-double' : 'local-test-stub',
         writingTestAccepted: writingResult?.accepted === true,
         writingTestUsageVerified: writingResult?.usageVerified === true,
         writingTestReason: writingResult?.reason ?? null,
@@ -767,7 +759,7 @@ export default {
         writingTestCharacterCount: Number.isFinite(writingResult?.draftDiagnostics?.characterCount) ? writingResult.draftDiagnostics.characterCount : null,
         writingTestResponseDiagnostics: writingResult?.responseDiagnostics ?? null,
         writingTestNeurons: writingResult?.neurons ?? null,
-        benchmarkPolicy: skipBenchmarks ? 'single-real-ai-smoke-tests-only' : 'budget-gated-10-sample-benchmarks',
+        benchmarkPolicy: 'injected-test-ai-only',
         communityCommentDraftBenchmark,
         notificationReplyDraftBenchmark,
         communityCommentDraftSmokeTest,
