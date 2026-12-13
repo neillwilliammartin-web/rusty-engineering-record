@@ -844,13 +844,18 @@ export function createMoltbookHeartbeatPlatform({
     }
 
     const apiVerificationStatus = verificationStatusOf(post);
+    const renderedVerificationStatus = renderedCard?.verificationStatus ?? 'unknown';
+    const corroboratingStatuses = [profileVerificationStatus, renderedVerificationStatus]
+      .filter(status => status !== 'unknown');
+    const conflictingStatus = corroboratingStatuses.find(status => status !== 'verified');
     const challengeNotRequired = submission?.verificationRequired === false &&
       submission?.verificationStatus === 'not-required';
-    const verified = challengeNotRequired || apiVerificationStatus === 'verified';
+    // A green individual endpoint must not override a pending/negative status
+    // from the public profile card or profile listing.
+    const verified = challengeNotRequired ||
+      (apiVerificationStatus === 'verified' && !conflictingStatus);
     const verificationStatus = challengeNotRequired ? 'not-required'
-      : apiVerificationStatus === 'verified' ? 'verified'
-        : apiVerificationStatus === 'pending' ? 'pending'
-          : apiVerificationStatus;
+      : conflictingStatus ?? apiVerificationStatus;
     return {
       available: true,
       visible: true,
@@ -866,9 +871,11 @@ export function createMoltbookHeartbeatPlatform({
         ? (profileListed
           ? 'individual-post-and-public-profile-list-confirmed'
           : 'individual-post-confirmed-profile-list-lagging')
-        : (profileListed
-          ? 'individual-post-visible-but-verification-not-confirmed'
-          : 'individual-post-visible-profile-list-lagging-and-verification-not-confirmed')
+        : (profileListed && verificationStatus === 'pending'
+          ? 'public-profile-post-visible-but-verification-pending'
+          : (profileListed
+            ? 'individual-post-visible-but-verification-not-confirmed'
+            : 'individual-post-visible-profile-list-lagging-and-verification-not-confirmed'))
     };
   }
 
