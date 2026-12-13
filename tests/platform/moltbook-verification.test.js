@@ -455,14 +455,28 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.ok(prompt.includes('Use complete operation phrases/symbols only'));
  assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95'));
  assert.match(prompt, /never guess or mix dimensions/iu);
+ assert.match(prompt, /Compounds stay whole \(twenty-five=25\)/u);
+ assert.match(prompt, /Factor of N means multiply/u);
+ assert.match(prompt, /A speed change explicitly phrased as accelerates\/slows by X may inherit one unambiguous speed unit/u);
+ assert.match(prompt, /Primitive values only; no nested objects/u);
  assert.ok(prompt.length <= 2_300, `verification prompt was ${prompt.length} characters`);
 });
 
-test('oversized verification puzzles are rejected before spending Neurons', async () => {
+test('verification solver stays within the 2,300-character prompt budget at maximum challenge size', async () => {
  let calls = 0;
- const solver = createWorkersAiChallengeSolver({ async run() { calls += 1; return { response: '{}' }; } });
+ let prompt = '';
+ const solver = createWorkersAiChallengeSolver({ async run(_model, request) {
+   calls += 1;
+   prompt = request.messages[0].content;
+   return { response: JSON.stringify(s) };
+ } });
  assert.equal(await solver('x'.repeat(401), { pass: 1 }), null);
  assert.equal(calls, 0);
+ const parsed = await solver('x'.repeat(400), { pass: 2, repairAttempt: 1 });
+ assert.equal(parsed.operandA, 20);
+ assert.ok(prompt.length <= 2_300, `verification prompt was ${prompt.length} characters`);
+ assert.equal(await solver('\u0000'.repeat(400), { pass: 1 }), null);
+ assert.equal(calls, 1);
 });
 
 test('sanitised archive regressions accept a clear distractor-and-decimal case but fail closed on direction and operation ambiguity', async () => {
