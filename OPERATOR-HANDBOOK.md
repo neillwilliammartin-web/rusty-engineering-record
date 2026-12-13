@@ -484,6 +484,8 @@ The person making the change must update the Markdown master in GitHub, update `
 
 ## 12. Fast repair workflow and UTC timestamps
 
+**One repair, one branch, one PR, one exact-SHA release path.** Keep related code, regression tests and documentation together. Do not open extra PRs or trigger duplicate workflows for the same repair.
+
 ### One repair, one candidate, one clear result
 
 1. Give the repair a unique Change ID and open a working branch from the current production-release head.
@@ -495,6 +497,10 @@ The person making the change must update the Markdown master in GitHub, update `
 7. Confirm deployment from Cloudflare's version, source SHA, bundle hash, traffic allocation, bindings and Cron. Never infer deployment from a merged PR or a green workflow alone.
 
 **Current pipeline:** Source CI is the single normal-release authority for the full offline suite and four 10-attempt acceptance benchmarks. It creates the proof JSON and attaches it to the same immutable artifact as the deployable bundle. The production-release workflow verifies that embedded proof; it does not wait for an automatic separate offline-validation workflow or repeat the full suite. `.github/workflows/deploy-isolated.yml` remains available for explicitly dispatched offline diagnostics only. The release-stage isolated runtime proof (including two-version cross-isolate persistence) and independent post-deployment Cloudflare read-back remain mandatory.
+
+### Canonical change record
+
+`CHANGELOG.md` is the chronological index for every material change, fix, decision, incident, test and release. Create or update one entry per coherent change; do not create a separate entry for every edit. Keep the entry concise and link the exact commit, PR and Actions run IDs as they become available. Use the timestamps returned by GitHub, Actions, Cloudflare and D1; never estimate or backdate them. For a documentation-only change, mark runtime deployment as **not applicable**.
 
 ### Timestamp standard
 
