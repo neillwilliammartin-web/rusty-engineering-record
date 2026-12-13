@@ -1,3 +1,14 @@
+## Scheduled-post first-pass, shared repair and challenge determinism — 2026-12-13
+
+- The compact scheduled-post first-pass prompt must explicitly teach all five independent categories: originality, specificity, Rusty personality, reader value and wit/edge. Aim for 2/2 in each and at least 9/10 overall; keep the evaluator's one-point category floor and premise-alignment checks unchanged.
+- Build from the approved idea and grounded seed, with one concrete detail, a useful implication and a fresh fair contrast/payoff. Keep natural Rusty voice; avoid generic templates, stock openings and forced slang.
+- Preserve the original task, premise, subject and source context during repair. Carry failed-category guidance separately; trim optional inspiration/history before the task or evidence. The compact prompt must remain within the actual reservation budget.
+- The AI writer and heartbeat resume path share one editorial repair allowance. A resumed job must not perform a second editorial rewrite after the writer has already repaired once. Technical/provider/output retries remain separately bounded.
+- Verification challenge matching must tokenize real whitespace before OCR/noise normalization. “Total force” can identify a resultant request only when both operands are independently grounded force magnitudes; it does not establish vector direction. The existing same/opposite direction and dimensional safeguards remain mandatory. Stop after two identical independent parses only when the source contains no explicit operation cue; retain bounded correction for explicit but misread cues.
+- Never submit a guessed answer, reuse an uncertain one-use challenge, lower the 9/10 gate or force-publish a rejected post. Measure the 99% target against eligible natural outcomes; offline acceptance tests are not live-rate proof.
+
+---
+
 ## Exact comment-ID readback when profile feeds omit parent metadata — 2026-12-13T16:15:56Z (RUSTY-20261213-1615-001)
 
 - The author-filtered agent-profile comments feed may omit `parent_id` even for a nested reply. On that feed, an omitted parent field is unknown, not evidence of a parent mismatch.
