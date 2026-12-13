@@ -1,3 +1,20 @@
+## RUSTY-20261213-1054-002 — scheduled-post editorial lessons deployed as v142
+
+- PR #205 merged as `a6af12891e8128893b7239f52e4af6170a921e8a`. Changed source/test paths: `src/content/ai-writing-service.js`, `tests/content/ai-writing-service.test.js`.
+- TDD red run `49098777636`: `2026-12-13T10:32:33.6961283Z` to `2026-12-13T10:34:01.3008075Z`; 1,010 tests, 1,009 pass, 1 fail (missing third `LESSON_SCORE`).
+- Green Source CI `49098947416`: `2026-12-13T10:34:24.0734371Z` to `2026-12-13T10:35:48.2586143Z`; 1,010/1,010 pass. Exact PR-head CI `49099107221`: `2026-12-13T10:36:06.7700641Z` to `2026-12-13T10:37:31.4107960Z`; 1,010/1,010 pass.
+- Merge-commit Source CI `49100366149`: `2026-12-13T10:50:00.9812913Z` to `2026-12-13T10:51:30.5738088Z`; 1,010/1,010 pass. Four offline 9/10 benchmarks passed with zero Cloudflare resource use; reproducible build and artifact checks passed.
+- Isolated runtime/restart `49100366162`: `2026-12-13T10:50:00.5318623Z` to `2026-12-13T10:52:19.5165422Z`; passed isolated D1/network/scheduled-handler, fresh isolate and restart persistence; temporary hostname/token cleanup succeeded.
+- Artifact zip digest `sha256:715541b1ba4fe9ec08b837069b3dd6ca16607742e22a617dad19c5d7bee2e24a`; candidate tar SHA-256 `6a502b6684289c3978732e028221cbf3344ace8938fad47cf32910919e19d4a5`; `index.js` SHA-256 `506c15ab108b64763ae9dceb3f6004942b7b9af0c128cc57af00a82344e913f4`.
+- Worker v142 version `7686d86d-709e-409d-8b9c-a01f3c1dfbe0`; deployment `ed93313a-8565-4e6f-ba2f-f53880ac780a`; created `2026-12-13T10:52:55.381213Z`; independent Cloudflare read-back `2026-12-13T10:54:00.058Z` confirms 100% traffic and exact live module hash match. Production D1/AI bindings present, public actions enabled, live test mode false, Cron unchanged, mode ONLINE. Automatic production promotion completed; release workflow run ID not surfaced by the available workflow-run query.
+
+## RUSTY-20261213-1054-003 — 10:45 read-retry observability gap
+
+- Natural Profile B heartbeat `rusty-online-20261213104500000` ran on v141. Cron event scheduled `2026-12-13T10:45:46.000Z`; CPU 263 ms; wall 73,896 ms; heartbeat `10:45:49.306Z`–`10:46:58.473Z`; completed-with-holds.
+- The second notifications GET failed `CONNECTION_FAILED`; no retry count was persisted in `notification-inbox-unavailable` or the report. The client error type already has `retryAttempts`; `moltbook-notification-sync.js` and the event/report mapping drop it. Three comment-page retry markers remain; no public actions attempted/confirmed.
+- Next repair is diagnostic-only: propagate the error retry count through notification sync, heartbeat events and report proof, with regression tests. Do not increase the retry ceiling. No PR opened yet.
+
+---
 ## RUSTY-20261213-1015-001 — bounded Moltbook GET retry (recorded 2026-12-13T10:43Z)
 
 **Code:** test-only commit `bdc6d45d45e6d64cf7619f734ea4c05530dfa369`; implementation commit `06fac4df680dd266d6acfce34bc74131e9af93a7`; merged release commit `509cab863b1626b878cbe3cf1324493f65ebb119`. Source paths: `src/platform/moltbook-read-client.js`, `tests/platform/moltbook-read-client.test.js`.
