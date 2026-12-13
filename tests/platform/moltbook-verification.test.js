@@ -451,7 +451,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  });
  assert.match(prompt, /Quote full number phrases and any explicit units exactly/iu);
  assert.match(prompt, /same physical quantity and dimension/iu);
- assert.ok(prompt.includes('Force direction explicit'));
+ assert.ok(prompt.includes('Force vectors need explicit same/opposite direction; scalar scaling needs none'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only'));
  assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95'));
  assert.match(prompt, /never guess or mix dimensions/iu);
