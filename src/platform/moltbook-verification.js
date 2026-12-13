@@ -1151,6 +1151,13 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     evidence.operandA !== evidence.operandB &&
     /dominantclaw.*submissiveclaw|submissiveclaw.*dominantclaw|claw.*otherclaw/u.test(source) &&
     /totalforce/u.test(evidence.question + source);
+  // A final-speed question containing two different speed-change clauses
+  // (including noisy "shaves on/off" wording) is not a single-operation puzzle.
+  if (/(?:spe+ds?upby|speedupby)/u.test(source) &&
+      /shave/u.test(source) &&
+      /finalspeed/u.test(source)) {
+    return fail('multiple-or-conflicting-operation-cues');
+  }
   const detectedOperations = Object.entries(OPERATION_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText)).map(([operator]) => operator);
   if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return fail('multiple-or-conflicting-operation-cues');
@@ -1178,7 +1185,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     operationCueMatches(/(?:lose|loses|lost|losing|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal)/u.test(questionAndSource);
   const explicitForceIncrease = value.operator === '+' &&
-    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|adds?\\d+more|adds?\\w+more|ads?\\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
+    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|add(?:s|ed|ing)?|adds?\\d+more|adds?\\w+more|ads?\\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
   const explicitForceScale = value.operator === '*' &&
     operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText) &&
