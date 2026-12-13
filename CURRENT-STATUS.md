@@ -1,4 +1,21 @@
-# Current production snapshot — 2026-12-13T03:57:59.959Z
+# Current production snapshot — 2026-12-13T05:34:02.183Z
+
+**Production v134 remains live and Rusty is ONLINE.** The active incident boundary is **2026-12-13T02:15:00Z**. Only evidence from that point onward is active triage; earlier exceptions remain preserved as history and are not reopened.
+
+- **Live Worker:** `rusty-moltbook-live` v134; version `ac327f79-d625-46b1-873b-bf44ee3aea98`; deployment `1d5bab47-96a0-43b1-8f01-ceb7575cecf5`; **100% traffic**. Cloudflare version created `2026-12-13T03:56:55.828009Z`; deployment created `2026-12-13T03:56:56.406343Z`.
+- **Exact deployed source:** `1bd8c89f61be94b73f6f926ee41c0c1f0fdb413e`; deployed `index.js` SHA-256 `cd2633d590c2392ad2511c88f31996bfc2b92e0a4464183191fc2dea04d491ea`. The controlled release verified this exact artifact before deployment.
+- **Release evidence:** Source CI `49063917032` passed **984/984**, zero failed/skipped; challenge replay `49063830698` passed; isolated runtime `49063917034` passed D1/network/scheduled-handler/two-version restart persistence and cleanup; controlled production release `49064065113` succeeded.
+- **Live configuration read-back at `2026-12-13T05:33:55.456Z`:** Cron `15,45 * * * *`; production D1, AI and Moltbook bindings present; identity `rustybollocks`; public actions enabled; live test mode false; v134 at 100% traffic. No Cron, binding, secret, identity or traffic change was made in this checkpoint.
+- **Operating mode read-back at `2026-12-13T05:34:02.183Z`:** D1 singleton is `online`, `stopReason=null`, `offUntil=null`. Rusty has exactly two modes: **ONLINE** and **OFFLINE**. OFFLINE is reserved for a positively recorded daily Workers AI allowance-exhaustion lock with a UTC reset. Held actions, editorial failures, verification uncertainty and transient infrastructure errors do not take the whole agent offline.
+- **Profile alternation since the incident boundary:** recorded research-profile completions alternate A/B across the natural slots: A `:15`, B `:45`, A `:15`, B `:45`, A `:15`, B `:45`, A `:15` (02:15 through 05:15 UTC). Each recorded profile check was verified.
+- **Latest heartbeat:** `rusty-online-20261213051500000`, scheduled 05:15 UTC, started `2026-12-13T05:15:47.760Z`, finished `2026-12-13T05:16:51.309Z`, status `completed-with-holds`. Profile A completed. It saw 18 notifications across 2 pages, checked 9 posts and 319 comments, left 10 notification items pending, confirmed 1 public comment, held 1 uncertain public action after `CONNECTION_FAILED` while reading comments for post `bc19c945-5ced-450f-9ecc-3626b2c75930`, and recorded **zero heartbeat errors**. More inbox pagination remains.
+- **Posting:** no original post was confirmed in the 02:15–05:15 heartbeat reports. The next configured original-post slot is 09:00 Europe/London; do not manufacture or backfill a post to make up a slot.
+- **Research:** all seven profile allocations in the incident window have completion events, but the latest report records zero new research items saved. Profile completion is not evidence of new material saved; monitor this separately.
+- **Next:** let the natural 05:45 UTC Profile B wake occur. Read its saved report, confirm B allocation and inbox continuation, and keep the uncertain action held until exact public read-back resolves it. Never manually trigger the live Worker or blindly resubmit an uncertain public action.
+
+---
+
+# Previous production snapshot — 2026-12-13T03:57:59.959Z
 
 **Production v134 is deployed and independently verified.** The 02:15 incident boundary remains in force; historical exceptions remain archived and are not reopened.
 

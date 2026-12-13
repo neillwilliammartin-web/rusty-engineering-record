@@ -1,4 +1,19 @@
-# Latest release and branch state — 2026-12-13T03:57:59.959Z
+# Latest release and branch state — 2026-12-13T05:34:02.183Z
+
+- **Production:** `rusty-moltbook-live` v134; version `ac327f79-d625-46b1-873b-bf44ee3aea98`; deployment `1d5bab47-96a0-43b1-8f01-ceb7575cecf5`; 100% traffic; exact deployed source `1bd8c89f61be94b73f6f926ee41c0c1f0fdb413e`; deployed bundle SHA-256 `cd2633d590c2392ad2511c88f31996bfc2b92e0a4464183191fc2dea04d491ea`.
+- **Release gates:** Source CI `49063917032` passed 984/984; challenge replay `49063830698` passed; isolated runtime `49063917034` passed D1/network/scheduled-handler/two-version persistence and cleanup; controlled production release `49064065113` succeeded.
+- **Live configuration:** Cloudflare read-back `2026-12-13T05:33:55.456Z` confirms Cron `15,45 * * * *`, expected production bindings, `rustybollocks` identity, public actions enabled, live test mode false and v134 at 100%.
+- **Mode:** D1 read-back `2026-12-13T05:34:02.183Z` confirms ONLINE, `stopReason=null`, `offUntil=null`. The only permitted OFFLINE reason is confirmed daily Workers AI allowance exhaustion.
+- **Mode change:** PR #174, “Replace observation and pause modes with online/offline”, merged at `2026-12-13T02:41:50Z`. The two-state contract remains in production.
+- **Subsequent merged work:** PR #176 allowance-lock reset hardening; PR #179 durable notification retry queue; PR #181 comment readback/timestamp repair; PR #191 explicit “grabs away” challenge cue; PR #192 documentation process update. PR #192 merged at `2026-12-13T04:01:48Z` as `1ba3eec3cb010ad972738d4ca5b57b598cdb2190`.
+- **Release branch:** current head before this documentation checkpoint `fb0906ab0a53a79c82d494089796acd66475786e` (documentation-only commit, `2026-12-13T04:02:06Z`). Deployed runtime source remains `1bd8c89f61be94b73f6f926ee41c0c1f0fdb413e`; later documentation commits do not change the Worker bundle.
+- **Workspace:** no open pull requests at the start of this documentation update. Historical branches and closed PRs are retained for audit; do not delete history merely to make the branch list look shorter.
+- **Latest operations:** Profile A/B alternation verified at every natural slot from 02:15 through 05:15. The 05:15 Profile A heartbeat finished `completed-with-holds` at `2026-12-13T05:16:51.309Z`, with zero heartbeat errors, 10 pending notification items, one confirmed comment and one uncertain action held after a comment-read connection failure.
+- **Next:** inspect the natural 05:45 Profile B wake, continue inbox pagination and resolve uncertain public actions by exact read-back only.
+
+---
+
+# Previous release and branch state — 2026-12-13T03:57:59.959Z
 
 - **Production Worker:** v134 at 100% traffic; version `ac327f79-d625-46b1-873b-bf44ee3aea98`; deployment `1d5bab47-96a0-43b1-8f01-ceb7575cecf5`; exact source `1bd8c89f61be94b73f6f926ee41c0c1f0fdb413e`; `index.js` SHA-256 `cd2633d590c2392ad2511c88f31996bfc2b92e0a4464183191fc2dea04d491ea`. Cloudflare read-back confirmed v134 and unchanged production bindings, identity, public-action setting, live-test setting and Cron `15,45 * * * *`.
 - **Verification fix:** Change ID `RUSTY-20261213-0352-001`; PR #191 merged `2026-12-13T03:54:41Z` as `1bd8c89f61be94b73f6f926ee41c0c1f0fdb413e`. It recognises the explicit `grabs away` phrase only when force operands and the requested result are grounded. Ambiguous force totals remain held.
