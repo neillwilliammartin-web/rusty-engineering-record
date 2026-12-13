@@ -142,9 +142,10 @@ test('failed retry-marker persistence keeps the previous post cursor so the fail
   repository.getNotificationScanCursor = async () => cursor;
   repository.setNotificationScanCursor = async postId => { cursor = postId; return true; };
   repository.setNotificationCommentPageState = async (_postId, value) => {
-    if (value === null) return true;
-    markerWriteAttempts += 1;
-    if (markerWriteAttempts === 1) throw new Error('temporary D1 write failure');
+    if (value?.retry === true) {
+      markerWriteAttempts += 1;
+      if (markerWriteAttempts === 1) throw new Error('temporary D1 write failure');
+    }
     return true;
   };
   const sync = createMoltbookNotificationSynchronizer({
