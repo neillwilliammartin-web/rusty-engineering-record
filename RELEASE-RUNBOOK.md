@@ -1,3 +1,9 @@
+## Deployment stop — 2026-12-13T14:35Z
+
+Release branch head `fdb54f258eb7e521172994b262c64e5d1e6ff0a3` is not approved for production promotion: Source CI run `49122119813` failed and isolated-runtime run `49122119841` was blocked. Production remains Worker v145 at 100%. Do not upload a new version or alter traffic until PR #222 and the post-merge exact-head Source CI, isolated D1/network/scheduled-handler/two-version restart/cleanup and artifact-provenance gates all pass.
+
+---
+
 ## 2026-12-13T14:00:53Z — v145 deployed; read-back recovery fairness repair live (RUSTY-20261213-1347-001)
 
 **Production is ONLINE on Worker v145 at 100% traffic.** PR #213 merged as `de7b70237e10263e4d39312ba8c092a93084be83`.
