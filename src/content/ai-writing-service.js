@@ -1,12 +1,20 @@
 import { createAiWritingProof } from './ai-writing-proof.js';
 import { countMoltbookCommentWords, inspectMoltbookCommentDraft, inspectMoltbookNotificationReplyDraft, inspectMoltbookWritingQuality, containsMoltbookSecret } from './moltbook-comment-draft.js';
 import { moltbookWritingPlaybook } from './moltbook-performance-guidance.js';
-import { buildEditorialLessonReasons, buildWritingLessonInstruction, scoreMoltbookEditorialDraft } from './writing-quality-spec.js';
+import { buildEditorialLessonReasons, buildWritingLessonInstruction, scoreMoltbookEditorialDraft, WRITING_LESSON_GUIDANCE } from './writing-quality-spec.js';
 
 export const DEFAULT_WRITING_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const DEFAULT_VERIFICATION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const DEFAULT_WRITING_MAX_OUTPUT_TOKENS = 400;
 export const DEFAULT_WRITING_MAX_INPUT_CHARS = 12_000;
+
+function writingFeedbackRulesForReasons(reasons) {
+  return [...new Set(Array.isArray(reasons) ? reasons : [])]
+    .filter(reason => Object.hasOwn(WRITING_LESSON_GUIDANCE, reason))
+    .map(reason => WRITING_LESSON_GUIDANCE[reason])
+    .filter(Boolean)
+    .slice(0, 4);
+}
 
 // Cloudflare's published Neuron rates, per million tokens. Keep estimates
 // tied to the exact model used so a model change cannot under-reserve usage.
@@ -252,7 +260,7 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
     writingFeedbackRules: briefStrings(source.writingFeedbackRules,
       compactDiscussionPrompt || compactScheduledPostPrompt ? 4 :
         compactNotificationPrompt ? 3 : compactCommunityRepairPrompt ? 2 : 4,
-      compactDiscussionPrompt || compactScheduledPostPrompt ? 110 : compactMode ? 44 : 80)
+      compactDiscussionPrompt || compactScheduledPostPrompt ? 120 : compactMode ? 44 : 80)
   };
 
   if (!compactMode && source.evidence && typeof source.evidence === 'object') {
@@ -491,7 +499,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       ideaPromptPool: (writingBrief?.ideaPromptPool ?? []).slice(0, 1)
         .map(item => ({ premise: briefText(item.premise, 70), category: briefText(item.category, 20) })),
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 4)
-        .map(item => briefText(item, 110)).filter(Boolean)
+        .map(item => briefText(item, 120)).filter(Boolean)
     } : compactScheduledPostPrompt && writingBrief && typeof writingBrief === 'object'
       ? sanitizeWritingBriefValue(writingBrief)
       : writingBrief && typeof writingBrief === 'object' ? writingBrief : {
@@ -524,7 +532,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     };
     const retainedWritingFeedbackRules = (compactDiscussionPrompt || compactScheduledPostPrompt) &&
       Array.isArray(rawBrief.writingFeedbackRules)
-      ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 110)).filter(Boolean)
+      ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 120)).filter(Boolean)
       : compactNotificationPrompt && Array.isArray(rawBrief.writingFeedbackRules)
         ? rawBrief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 60)).filter(Boolean)
         : [];
@@ -538,7 +546,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         instructionLimit: compactScheduledPostPrompt ? 400 :
           compactDiscussionPrompt ? repairAttempt > 0 ? 320 : 70 :
             repairAttempt > 0 ? 480 : 72,
-        feedbackLimit: compactDiscussionPrompt || compactScheduledPostPrompt ? 110 : 60,
+        feedbackLimit: compactDiscussionPrompt || compactScheduledPostPrompt ? 120 : 60,
         feedbackItems: compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt
       });
@@ -560,7 +568,12 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? 'Complete the selected response; preserve its original point.'
         : 'Fix: ' + (reasons.join(', ') || failureReason) + '. ' + buildWritingLessonInstruction(reasons) + ' Repair once: one complete 8–18-word sentence; no preamble or second sentence; finish with punctuation.';
       const repaired = await draft({ kind, purpose: repairPurpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
-        writingBrief: { ...brief, instruction: repairInstruction },
+        writingBrief: {
+          ...brief,
+          instruction: repairInstruction,
+          writingFeedbackRules: [...writingFeedbackRulesForReasons(reasons),
+            ...(Array.isArray(brief.writingFeedbackRules) ? brief.writingFeedbackRules : [])].slice(0, 4)
+        },
         maxOutputTokens: Math.min(repairOutputTokens, boundedRepairTokens),
         maxInputChars: communityRepair ? 689 : inputLimit,
         compactPrompt: communityRepair ? 'community-repair' : compactPrompt,
@@ -575,7 +588,12 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ' Make one fresh, complete rewrite in Rusty’s voice; keep it grounded, specific, funny or sharply observant, and finish the point.';
       const repaired = await draft({
         kind, purpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
-        writingBrief: { ...brief, instruction },
+        writingBrief: {
+          ...brief,
+          instruction,
+          writingFeedbackRules: [...writingFeedbackRulesForReasons(reasons),
+            ...(Array.isArray(brief.writingFeedbackRules) ? brief.writingFeedbackRules : [])].slice(0, 4)
+        },
         maxOutputTokens: outputTokenLimit, maxInputChars: inputLimit,
         compactPrompt, repairAttempt: repairAttempt + 1
       });
