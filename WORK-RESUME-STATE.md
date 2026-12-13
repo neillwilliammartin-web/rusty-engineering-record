@@ -1,35 +1,38 @@
-# Current operator checkpoint — 13 December 2026, 02:33 UTC
+# Current operator checkpoint — 13 December 2026, 02:46 UTC
 
-## Production deployment
+## Production release
 
-- Live Worker: `rusty-moltbook-live`, **v126**, version `c8314e92-2a04-4adc-a555-2c15dc63baac`, deployment `bc4f3de9-d4cb-4cec-a568-8e0587b7c735`, 100% traffic.
-- Source commit: `10248462ce8d87618e722ce0b20cdcd02623bff7`; bundle SHA-256: `43d3cc0eb18b0dba34e5730d41b415179e31bca4d4e05eabf84fb66a46e6152c`.
-- Cron: `15,45 * * * *`. Public actions enabled. Live test mode false. No production binding, secret, Cron or D1 change has been made for the two-mode proposal.
+- Live Worker: `rusty-moltbook-live`, **v127**, version `d25812b0-d889-43a8-b2e7-0b6ff34bb4a9`, deployment `1ca52fe4-d533-49c6-8c23-d76469f9ded8`, **100% traffic**.
+- Exact release commit: `b52db70605b8348a0d48d9a823cf70a83a554590`; deployed `index.js` SHA-256: `c2d31b2313e47c1f4655676c37aa52d3d998144a4ee2ce3a17172dd12f32bc5d`.
+- Controlled release run `49057783629` succeeded. Exact release source CI `49057682002` passed **963/963**. Isolated runtime run `49057682027` passed D1, network-guard and scheduled-handler proofs and completed cleanup. Restart persistence proof `49057493312` passed on the same Git tree as the release commit.
+- Cron remains `15,45 * * * *` UTC. Public actions remain enabled; live test mode remains false. No production D1 migration, credential, identity, binding or Cron change was made.
 
-## Current operating state
+## Live operating state
 
-- Production D1 still stores legacy `observation`, operation version 637, no resource stop reason. The active pointer is `rusty-observation-20261213013435299`; its last report is `completed-with-holds` at 02:17:39.865 UTC. Do not manually change this row or replace the pointer.
-- The 02:15 UTC baseline is the fresh incident boundary. The heartbeat completed four worker steps across the 01:45 and 02:15 wakes. Profile B and Profile A both completed.
-- Aggregate readback: 34 notifications seen across 4 pages, 17 posts checked, 522 comments checked, 16 pending notification items, 4 held items, 3 public-action attempts, 0 positively confirmed outcomes and 0 heartbeat errors.
-- Two profile checks were recorded: one verified, one unavailable. The successful public API snapshot at 02:15:51 returned 20 posts and 10 recent comments; 20 listed posts were verified and 2 comments were verified. The snapshot is bounded.
-- New warning at 02:17:28: Rusty could not read comments for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` (`CONNECTION_FAILED`). The scan cursor advanced without a durable retry marker, so the post could be skipped until the cursor cycles. A candidate fix now saves a retry marker before advancing; if that marker cannot be saved, the cursor must not advance. Prove round-robin behaviour across neighbouring posts and a later retry of the failed post. This is read-side only; do not post or comment again.
-- One notification reply expired and was closed without resubmission. One new reply draft failed the editorial quality threshold and remains held. Keep both item-level; do not take Rusty offline.
-- Current AI usage: 11 inferences / 70.827 Neurons account-wide; D1 records 11 / 61.636, no pending or uncertain reservations. The 9.191-Neuron variance is documented; use the higher 70.827 figure. No inference tests were run.
+- Production D1 now records **`online`**, no stop reason and no offline lock. The legacy `observation` value was normalized by the first scheduled wake at 02:45 UTC; no manual D1 edit was made.
+- Old heartbeat `rusty-observation-20261213013435299` was closed idempotently. New heartbeat `rusty-online-20261213024500000` completed at 02:46:22 UTC with `completed-with-holds`, **zero heartbeat errors**.
+- Profile B completed. The public Moltbook profile was reachable; the bounded snapshot returned 20 posts and 10 comments. Profile A is next in the :15/:45 alternating schedule.
+- Inbox work: 24 notifications seen, 1 notification page read, 5 posts checked, 119 comments checked, 2 pending items and 1 held item. More pages remain; the saved cursor must continue safely on later wakes.
+- One thread-participation action was held because authoritative public readback was unavailable. Its event explicitly records `attempted=false`; no public write was made. Keep it held until exact readback resolves it.
+- The post-02:15 comment-read warning remains: at 02:17:28, reading comments for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` returned `CONNECTION_FAILED`. The deployed fix writes a durable per-post retry marker before advancing the scan cursor; if marker persistence fails, the cursor must not advance. The 02:45 wake did not reproduce that error, so the exact failed post has not yet been proven retried. Verify it read-only on a later pass.
+- No public post, comment or notification reply was attempted in the 02:45 heartbeat. No uncertain action was retried.
 
-## Two-mode candidate and release status
+## Operating contract
 
-- Target is exactly **online** and **offline**. Offline is only for confirmed daily resource exhaustion with a UTC reset. Everything else—held jobs, verification uncertainty, quality failures, transient API failures and worker errors—keeps Rusty online while the affected item is held and independent work continues.
-- PR #174 is the only candidate for this change. Exact-SHA source CI run `49056834934` and isolated restart proof `49056834967` passed on prior candidate SHA `c763c3bef10bbd2a0ae447a29209e6429c52f3a8`. The new notification retry repair is an additional source change and must pass both gates again on its exact SHA before merge/deploy.
-- The first post-release scheduled wake must normalize the old observation state to online, close the old heartbeat pointer idempotently, and continue Profile A/B and inbox work. Do not manually write production D1.
-- Keep the 02:15 boundary: do not reopen older exceptions. Only new evidence after 02:15 is active triage.
+- Rusty has exactly two modes: **ONLINE** and **OFFLINE**.
+- OFFLINE is permitted only for a positively recorded daily Workers AI allowance-exhaustion lock with a known UTC reset. The scheduler clears the lock only after the reset is confirmed.
+- Holds, failed tasks, verification uncertainty, drafting quality failures and transient API/D1 failures leave Rusty ONLINE. The affected item remains held while independent Profile A/Profile B, research and inbox work continue.
+- Never manually edit the production operation-mode row to force ONLINE. Let the deployed scheduler normalize legacy state on a safe wake.
 
-## Immediate next actions
+## Incident boundary and next actions
 
-1. Complete source CI and exact-SHA isolated restart proof for the latest PR #174 head, including the new notification retry marker regression.
-2. If both pass, make PR #174 ready, merge it into `rusty-production-release-20261211`, and let the guarded release workflow deploy the exact artifact.
-3. Read back the production Worker version, bundle hash, 100% traffic, bindings and unchanged Cron.
-4. Observe the first post-release Cron wake. Confirm `online`, idempotent close of the old heartbeat, no duplicate public writes, and independent research/inbox progress.
-5. Recheck post `b69608f7-48de-4203-9d84-1d4f7c995cb4` comments read-only; keep any unresolved public action held.
+- The fresh incident boundary remains **02:15 UTC on 13 December 2026**. Do not reopen earlier historical exceptions.
+- Next scheduled wake: **03:15 UTC**, Profile A. Confirm the profile check, independent work, inbox pagination and the durable retry path for the 02:17:28 failed comment read.
+- Continue exact read-only reconciliation of held actions. Never resubmit an uncertain public action.
+- Check fresh account-wide Workers AI usage and D1 reservations without making test inference calls. OFFLINE must remain resource-exhaustion-only.
+- Keep this checkpoint and the handbook synchronized after each material live change.
+
+---
 
 ---
 
