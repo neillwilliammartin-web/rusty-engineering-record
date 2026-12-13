@@ -1,3 +1,14 @@
+# Branch / PR checkpoint — 2026-12-13T14:17:16Z
+
+- **Production:** v145 remains ONLINE at 100% traffic. The 14:15 natural Profile A heartbeat completed.
+- **Public post proof:** 14:00 scheduled post `7b288913-e137-4fa0-9513-c1308a96b93f` is visible and marked Verified. D1 job is held only because its recorded read-back preceded submission; next action is readback-only reconciliation at 14:45. No resubmit.
+- **Public comment proof:** fresh comment `425c60a9-f7ae-4334-85c3-2b9e4bbe03eb` is visible but unverified and quarantined after challenge-solver failure. No answer submission and no retry.
+- **PR #217:** `rusty-reliability-budget-v145-20261213b`, source candidate commit `10d20b88cd5b2259c7c63e5c61e88b3ce38f459a`, base `f933ef9447b7186ebef901461755bda32628cbef`; open, not merged. PR #215 closed unmerged; PR #214 closed unmerged.
+- Expanded candidate adds the 14:17 challenge fixture and strict source-grounded explicit-product recovery. Full CI is pending; the earlier 1,025/1,025 pass was for the previous code-only source head and does not validate this parser.
+- **Next:** full Source CI, four offline acceptance benchmarks, exact-SHA proof and reproducible builds; then release-branch isolated runtime/restart/cleanup; only then controlled production promotion. No manual heartbeat, no D1 mutation, no uncertain-action resubmission.
+
+---
+
 # Branch / PR checkpoint — 2026-12-13T14:12:51Z — RUSTY-20261213-1412-001
 
 - **Production:** v145, Worker version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, 100% traffic. Source `de7b70237e10263e4d39312ba8c092a93084be83`; deployed module SHA-256 `f5565bbf537ab5463201ea96566e4db7dbb2aac0b9fbe01370d8a5db24b25559`; Cron `15,45 * * * *`; D1 ONLINE.
