@@ -1,3 +1,14 @@
+## RUSTY-20261213-1613-001 — retain total-force evidence while requiring direction
+
+**Source fix:** `5c1f7b548fcaf3915fd9944ffc39c5fd1dc840ca` committed `2026-12-13T16:13:00Z`.
+
+- The challenge checker now recognises “total force” as grounded operation evidence only when both quoted operands have force dimensions and the source question asks for total force.
+- Recognition does not authorise submission. The subsequent force-vector guard still requires explicit same/opposite direction or a source-grounded scalar change; ambiguous totals remain quarantined with `force-direction-ambiguous`.
+- This restores the intended diagnostic path without reinstating the removed broad force-scaling exception.
+- Exact-head challenge replay and full Source CI are pending. No production change.
+
+---
+
 ## RUSTY-20261213-1610-001 — restore noisy challenge tokenization
 
 **Source fix:** `b30d1fb557ac22d2940ba4342e9d905fddef4bb6` committed `2026-12-13T16:09:57Z`.
