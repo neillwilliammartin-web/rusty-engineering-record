@@ -733,6 +733,14 @@ test('notification comment-page cursors survive repository recreation and clear 
   });
   assert.deepEqual((await reopened.getNotificationCommentPageState('post-comment-pages')).processedCommentIds,
     ['comment-1', 'comment-2']);
+  assert.deepEqual((await reopened.listPendingNotificationCommentPageStates()).map(item => item.postId),
+    ['post-comment-pages']);
+  await reopened.setNotificationCommentPageState('post-comment-pages', {
+    cursor: 'comments-page-2',
+    processedCommentIds: ['comment-1', 'comment-2'],
+    retry: false
+  });
+  assert.deepEqual(await reopened.listPendingNotificationCommentPageStates(), []);
   await reopened.setNotificationCommentPageState('post-comment-pages', null);
   assert.equal(await reopened.getNotificationCommentPageState('post-comment-pages'), null);
 });
