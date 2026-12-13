@@ -1,3 +1,20 @@
+# Branch / PR checkpoint — 2026-12-13T14:47:10Z
+
+## 2026-12-13T14:47:10Z — consolidated social reliability candidate; production remains v145
+
+- **Production:** Rusty remains ONLINE on Worker v145, version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, 100% traffic. No candidate has been uploaded or promoted.
+- **14:45 natural heartbeat:** D1 report `rusty-online-20261213144500000` is still in progress. At `14:47:00.906Z`, one discussion comment had been attempted and positively confirmed, with zero errors; more notification pages remain. Do not infer final heartbeat completion from this partial report.
+- **14:15 heartbeat:** two public actions were attempted and internally held. Independent public evidence showed the 14:00 post is visible and Verified; the discussion comment is visible but unverified and remains quarantined. Never resubmit either action.
+- **13:45 follow-up root cause:** the `aiConversationReturns` lane had a 228-Neuron working limit, 71.2727 used and 156.7273 remaining. The writer reserved against its 12,000-character input ceiling, so the reservation was denied before Workers AI. The shared AI allowance was not exhausted. Candidate lane plan is 765 Neurons for three full-size follow-ups, preserving a 1,009-Neuron reserve within the unchanged 10,000 daily ceiling.
+- **13:16 draft failures:** two initial-discussion comments failed the one permitted repair. Recorded categories were reader value and wit/edge; the second also failed personality. Original text was not retained, so tests replay the sanitised production failure categories and metadata. The candidate keeps the exact task and category lessons distinct, with the 9/10 editorial gate and one-repair limit unchanged.
+- **14:17 challenge failure:** the solver confused unit labels with numeric operands. The candidate carries the captured noisy force-product replay, exact numeric evidence, dimensional checks and independent correction parse; any failed or disagreeing parse remains quarantined with no one-use submission.
+- **Candidate branch:** `rusty-social-reliability-final-20261213`, based on release commit `fb969231ad445a4a27f4d8c4b24b5a47c2e727b8`. It consolidates the writing-budget/repair work, 45 sanitised historical challenge patterns, successful and unsuccessful challenge submission tests, read-back identity/timestamp fixes, and accepted-draft-to-public-pipeline proof. Exact-head CI has not yet passed.
+- **Success target:** at least 9/10 (90%) for both draft-quality acceptance and verification success, measured separately over at least 100 eligible natural attempts per lane. The earlier 99% figure is a stretch goal, not a reason to weaken checks or misclassify holds as passes.
+
+**Release stop:** no merge or deployment until exact-head Source CI, challenge replay, four offline 9/10 acceptance benchmarks, workflow parity, exact-source artifact proof, isolated D1/network/scheduled-handler/two-version restart/cleanup, and post-merge release-branch checks all pass. No manual heartbeat, production D1 mutation, public test write, uncertain-action replay, quota bypass or paid spend.
+
+---
+
 # Branch / PR checkpoint — 2026-12-13T14:17:16Z
 
 - **Production:** v145 remains ONLINE at 100% traffic. The 14:15 natural Profile A heartbeat completed.
