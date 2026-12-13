@@ -295,9 +295,41 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       );
       const runningJobs=runningRows.map((row)=>parse(row));
       const runningIds=runningJobs.map((job)=>job.id);
+      // An interrupted action can be left with its job queued after an earlier
+      // recovery/retry path. Inspect intents owned by open jobs and by any job
+      // that still has a pending resource/community reservation, not only jobs
+      // whose state happens to be "running".
+      const openJobRows=await all(
+        `SELECT record_id FROM rusty_runtime_records
+         WHERE record_type='job' AND state IN ('queued','deferred','running')
+         ORDER BY created_at ASC,record_id ASC LIMIT 2000`
+      );
+      const reservations=await all(
+        `SELECT id,bucket,estimate,actual,job_id,day_utc,status,created_at,updated_at
+         FROM rusty_usage_reservations WHERE status IN ('pending','unknown')
+         ORDER BY created_at ASC,id ASC`
+      );
+      const communityReservations=await all(
+        `SELECT r.idempotency_key,r.day_utc,r.bucket,r.action_type,r.status,r.created_at,r.updated_at,
+                j.record_id AS owner_job_id,j.payload_json AS owner_payload_json
+         FROM rusty_community_action_reservations r
+         LEFT JOIN rusty_runtime_records j
+           ON j.record_type='job'
+          AND substr(r.idempotency_key,1,
+                length(json_extract(j.payload_json,'$.idempotencyKey'))+11)
+              = json_extract(j.payload_json,'$.idempotencyKey') || ':community:' 
+         WHERE r.status IN ('pending','uncertain')
+         ORDER BY r.created_at ASC,r.idempotency_key ASC`
+      );
+      const actionOwnerIds=[...new Set([
+        ...runningIds,
+        ...openJobRows.map((row)=>row.record_id),
+        ...reservations.map((reservation)=>reservation.job_id).filter(Boolean),
+        ...communityReservations.map((reservation)=>reservation.owner_job_id).filter(Boolean)
+      ])];
       const intentRows=[];
-      for(let offset=0;offset<runningIds.length;offset+=90) {
-        const chunk=runningIds.slice(offset,offset+90);
+      for(let offset=0;offset<actionOwnerIds.length;offset+=90) {
+        const chunk=actionOwnerIds.slice(offset,offset+90);
         intentRows.push(...await all(
           `SELECT record_id,parent_id,payload_json FROM rusty_runtime_records
            WHERE record_type='action_intent' AND parent_id IN (${chunk.map(()=>'?').join(',')})
@@ -308,34 +340,23 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       for(const row of intentRows) {
         const record=parse(row);
         const outcome=await get('action_outcome',row.record_id);
+        const owner=await get('job',row.parent_id);
         actions.push({
-          actionId:row.record_id,jobId:row.parent_id,
+          actionId:row.record_id,jobId:row.parent_id,jobState:owner?.state??null,
           intent:clone(record.intent),
           intentCreatedAt:record.savedAt,
           resolution:outcome?.resolution??null,
           outcomeRecorded:!!outcome
         });
       }
-      const reservations=await all(
-        `SELECT id,bucket,estimate,actual,job_id,day_utc,status,created_at,updated_at
-         FROM rusty_usage_reservations WHERE status IN ('pending','unknown')
-         ORDER BY created_at ASC,id ASC`
-      );
-      const communityReservations=await all(
-        `SELECT r.idempotency_key,r.day_utc,r.bucket,r.action_type,r.status,r.created_at,r.updated_at,
-                j.payload_json AS owner_payload_json
-         FROM rusty_community_action_reservations r
-         LEFT JOIN rusty_runtime_records j
-           ON j.record_type='job'
-          AND substr(r.idempotency_key,1,
-                length(json_extract(j.payload_json,'$.idempotencyKey'))+11)
-              = json_extract(j.payload_json,'$.idempotencyKey') || ':community:'
-         WHERE r.status IN ('pending','uncertain')
-         ORDER BY r.created_at ASC,r.idempotency_key ASC`
-      );
-      const unresolvedActions=actions.filter((item)=>
-        !item.resolution || !['visible','not-visible'].includes(item.resolution.state)
-      );
+      const unresolvedActions=actions.filter((item)=>{
+        const resolutionState=item.resolution?.state;
+        if(['visible','not-visible'].includes(resolutionState)) return false;
+        // An uncertain outcome is terminal for recovery once its owning job is
+        // held or otherwise terminal. The public action is never auto-resubmitted.
+        if(resolutionState==='uncertain' && ['held','completed','failed'].includes(item.jobState)) return false;
+        return true;
+      });
       const orphanedCommunityReservations=communityReservations
         .filter((reservation)=>{
           const owner=reservation.owner_payload_json
@@ -343,7 +364,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             : null;
           return !owner || !['held','completed','failed'].includes(owner.state);
         })
-        .map(({owner_payload_json,...reservation})=>reservation);
+        .map(({owner_job_id,owner_payload_json,...reservation})=>reservation);
       return {
         status:'stale',runId:state.activeRun.runId,startedAt:state.activeRun.startedAt,
         leaseExpiresAt:expiresAt,inspectedAt:timestamp,runningJobs,actions,
