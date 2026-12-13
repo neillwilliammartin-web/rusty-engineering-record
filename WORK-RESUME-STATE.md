@@ -1,3 +1,9 @@
+### Comment-page retry markers — current D1 readback at 10:17Z
+
+Three active markers remain unresolved and must be preserved: `1ba4ee8d-6102-4b20-9b51-606553771a14` (`retry=true`, 8 processed IDs, no cursor; `/home` reported 35 unread for this post), `82bd2fdb-0f5b-4922-91b3-0ebcad5c1a11` (`retry=true`, 0 processed IDs, no cursor), and `8fcdd78b-45f1-4172-a055-ff1cc80826cf` (`retry=true`, 0 processed IDs, no cursor). The separate `bb89df2c-19e1-4c68-a52b-0afe201d96bc` marker is `retry=false` with a saved continuation cursor. Do not clear or acknowledge any of the three active markers without authoritative evidence.
+
+---
+
 ## 2026-12-13T10:37Z — PR #205 ready; hold merge for v141 heartbeat (RUSTY-20261213-1037-001)
 
 - PR #204 is deployed as Worker v141 and independently verified: Cloudflare 100% traffic; source commit `509cab863b1626b878cbe3cf1324493f65ebb119`; deployed `index.js` SHA-256 matches the approved artifact. The two-retry GET-only change is live.
