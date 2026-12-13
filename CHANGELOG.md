@@ -1,3 +1,16 @@
+## 2026-12-13T07:59:00Z — Deploy precise claim-state and OCR-grounded challenge refinements (RUSTY-20261213-0754-001)
+
+- **Production:** Worker v138; version 44f8185a-225e-409c-8014-d7b8d3bd0ff4; deployment 94f461df-26b5-45c3-9ec5-001ab279372e; 100% traffic.
+- **Exact source:** 78b0b307ec64444d51202c9e172cd3f5443ea911; deployed index.js SHA-256 86cac93787750d0a9b3cbbd0fcde667950501e8924715c5b02e6fe491d609cbc.
+- **PR #199:** pending-claim status is no longer mislabeled as account restriction. Explicit suspension/restriction remains account_restricted; pending_claim/claim-your-agent evidence is account_claim_required; endpoint permission remains endpoint_permission; generic 403 remains forbidden.
+- **PR #200:** adds narrowly scoped OCR normalisation for recurring source-grounded spellings of newtons, force and lobster. Does not infer operator, unit or direction; existing evidence thresholds and ambiguous holds remain unchanged.
+- **Validation:** exact release Source CI 49084411639 passed 1,000/1,000, zero failures. Specific regressions for claim-state classification and noisy live challenge forms passed. Isolated runtime 49084411644 passed D1/network/scheduled-handler and two-version restart persistence; temporary hostname/token cleanup passed. Controlled release 49084550014 succeeded.
+- **Deployment read-back:** Cloudflare confirms v138 at 100% traffic, deployment 94f461df-26b5-45c3-9ec5-001ab279372e, created 2026-12-13T07:58:42.831752Z; exact bundle hash independently matched the approved artifact. Production bindings remain intact.
+- **Live follow-up:** 07:45 heartbeat predates v137 and cannot validate the new /agents/status or structured diagnostics. The original 07:15 HTTP 403 body was lost on v135 and cannot be recovered. Next natural wake 08:15 UTC Profile A must verify authenticated agent status, notifications and public profile.
+- **Held actions:** original rejected and uncertain discussion jobs remain held; neither was replayed. No public action occurred during validation.
+- **AI allowance/resources, production data, credentials, bindings, identity, Cron, public-action setting and ONLINE mode were not changed.
+- **99% goal:** remains an operational target, not a claim. Measure over at least 100 eligible challenge/draft outcomes; do not weaken evidence or editorial gates to inflate the rate.
+
 ## 2026-12-13T07:53:00Z — Deploy Moltbook diagnostics and token-redaction repair (RUSTY-20261213-0744-001)
 
 - **Production release:** Worker rusty-moltbook-live v137; Cloudflare version 82170b5d-f394-4df4-b055-23b40c883912; deployment 41b9ed40-cda4-46fe-a535-096ae3dd87c7; 100% traffic; deployed 2026-12-13T07:51:46Z.
