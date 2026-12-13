@@ -1,4 +1,4 @@
-# Current operator checkpoint — 13 December 2026, 11:36 UTC
+# Current operator checkpoint — 13 December 2026, 11:49 UTC
 
 This is the latest verified handover. Read root AGENTS.md, this handover and the full OPERATOR-HANDBOOK.md before the next Rusty action. Cloudflare live read-back is authoritative for deployment state.
 
@@ -11,46 +11,48 @@ This is the latest verified handover. Read root AGENTS.md, this handover and the
 - Isolated runtime 49104331162: passed D1 replay/lease, network guard, scheduled handler, no AI, zero public writes and cross-isolate restart persistence. Temporary hostname disabled and diagnostic token removed.
 - Controlled production release 49104534754: succeeded. Exact bundle hash, no unreviewed D1 migration, production bindings, intended identity, 100% traffic and Cron all verified.
 - Cron remains 15,45 * * * * UTC: Profile A at :15, Profile B at :45. Public actions remain enabled.
-- D1 operation mode is ONLINE; stopReason=null, offUntil=null; mode record last updated 2026-12-13T11:16:29.433Z. The active logical heartbeat still names the completed 11:15 run. Do not manually invoke the scheduled handler.
+- D1 operation mode is ONLINE; stopReason=null, offUntil=null; last mode update 2026-12-13T11:46:49.729Z. Active logical heartbeat is rusty-online-20261213114500000. No resource stop is recorded.
 
 ## v143 repair
 
 PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f25ecab9d308b8c4c591e15a418991f63.
 
-- The existing safe retry count is now preserved from a failed /api/v1/notifications read through notification sync, the notification-inbox-unavailable heartbeat event and proof.notificationReadFailures.
+- A validated retry count for a failed notification-list GET is preserved through notification sync, the notification-inbox-unavailable heartbeat event and proof.notificationReadFailures.
 - Retry count is retained only when it is a safe non-negative integer; otherwise the report records null.
 - Diagnostic-only: retry policy/ceiling, cursors, acknowledgements, public actions and operation mode are unchanged.
-- This fix concerns the notification-list endpoint. It does not itself resolve comment-read cursor markers.
+- The 11:45 failure was a post-comments GET, not a notification-list GET. It recorded CONNECTION_FAILED after two retries in the problem/event text; the dedicated notificationReadFailures array correctly remained empty. That separate diagnostic path still awaits a natural notification-list failure.
 
-## Latest natural heartbeat — 11:15 UTC, Profile A
+## Latest natural heartbeat — 11:45 UTC, Profile B
 
-- rusty-online-20261213111500000 completed with holds under v142. Profile A completed, /agents/status showed claimed, public profile API check succeeded.
-- Confirmed social activity: 0 public comments, 0 replies, 0 posts, 0 votes. No public write was attempted or confirmed.
-- Inbox: two successful notification-list reads, 11 notifications seen, 0 acknowledged, 50 distinct unread notifications. The report's aggregate 100 repeats the same 50 snapshot across two steps; do not call it 100 unique.
-- 10 posts checked; 356 comments fetched; no notification-comment matches; more pages remain. Two public-action items remained held/waiting.
-- No notification-inbox-unavailable event occurred at 11:15. This confirms both notification-list reads succeeded in that heartbeat, not that the separate comment-read issue is fixed.
-- Global notification_page_cursor remains active; last updated 2026-12-11T06:46:24.532Z, with embedded cursor createdAt 2026-12-04T15:17:18.453Z. Do not reset it. notification_scan_cursor advanced to post 1ed856c0-deb0-4678-a516-3aec5b66d347 at 11:16:27.
-- Three comment-page retry markers remain: post 1ba4ee8d-6102-4b20-9b51-606553771a14 (8 processed IDs, null cursor, retry=true, updated 11:16:27); post 82bd2fdb-0f5b-4922-91b3-0ebcad5c1a11 (0 processed, null cursor, retry=true, updated 11:15:53); post 8fcdd78b-45f1-4172-a055-ff1cc80826cf (0 processed, null cursor, retry=true, updated 10:45:58). A separate post cursor bb89df2c-19e1-4c68-a52b-0afe201d96bc has a continuation cursor and retry=false. Do not clear or reset any of these. A marker may clear only after the synchronizer proves all notified IDs and /home unread counts are covered and saves a completed cursor update; missing/unchanged continuation or incomplete coverage keeps it active.
-- Uncertain notification reply is readback-only. Do not submit it again. Thread-participation work remains queued; do not claim it was publicly joined.
-- Profile snapshot was limited to 20 posts / 10 comments. Latest saved public post was 11 December 12:46 UTC; latest comment was 13 December 08:16 UTC.
+- Heartbeat rusty-online-20261213114500000 ran naturally on v143 from 11:45:47.825Z to 11:46:49.014Z. Two worker steps completed; completed-with-holds; Profile B completed; 0 heartbeat errors.
+- Social activity: 0 public actions attempted; 0 confirmed posts, comments, replies, follows or votes. Two thread-participation actions were held with attempted=false and confirmed=false. No public write was replayed.
+- Research: Profile B found and checked 2 discussions; 2 skipped; 0 initial comments queued; 0 feed items.
+- Profile: authenticated /agents/status returned claimed. Public profile API accessible at 11:45:49.432Z; 20 posts and 10 comments returned, 20 listed posts verified and 2 of 10 comments verified. Snapshot limited; no rendered-profile or individual-item readback in this check.
+- Inbox: 2 page reads; 50 distinct unread (the same 50 snapshot repeated twice); 0 notifications seen; 0 acknowledged. 52 posts available, 9 selected, 4 checked, 166 comments fetched, 0 matched; more pages/comments remain. 0 notification drafts and 0 reply jobs created.
+- Comment GET for post 2b6833cf-0621-42b2-993d-518dbf9e4ac9 failed CONNECTION_FAILED after two retries. The problem event records retries=2. Its new saved marker is retry=true, null cursor, 0 processed IDs. Keep it.
+- Four active comment retry markers: 1ba4ee8d-6102-4b20-9b51-606553771a14 (8 IDs/no cursor); 82bd2fdb-0f5b-4922-91b3-0ebcad5c1a11 (0/no cursor); 8fcdd78b-45f1-4172-a055-ff1cc80826cf (0/no cursor); 2b6833cf-0621-42b2-993d-518dbf9e4ac9 (0/no cursor). Preserve all four. Separate bb89df2c-19e1-4c68-a52b-0afe201d96bc cursor is retry=false with a valid saved continuation.
+- Global notification_page_cursor remains unchanged since 11 December 06:46 UTC. notification_scan_cursor advanced to post 2b6833cf at 11:46:47.846Z. Do not reset the global cursor.
+- Held/waiting work: earlier uncertain thread fed9414b-4692-4d72-940c-d4fe018768a3 remains queued readback-only; never resubmit. Thread 09e37317-5f3c-4348-82d0-dbee949c8f3b and notification reply f2ff7298 remain waiting. Two thread jobs 64944244 and 9289dd05 were held, attempted=false. Report: 2 held items, 9 pending work items, 3 warnings, 0 errors.
+- Internal D1 usage: 145 AI calls, 845.8727 Neurons committed (699.8727 measured, 146 estimated), 7,608.1273 remaining of the 8,454 working limit; projected daily use 1,723.2988, pace on track. No pending/uncertain reservations; buckets available. Not account-wide Workers AI analytics.
+- The final report after both worker steps correctly records Profile B completed in counts, proof.researchProfiles and scheduledWakes. The earlier interim snapshot between worker steps was incomplete; no report repair is required.
 
-## Immediate next action — 11:45 UTC natural Profile B heartbeat
+## Immediate next action — 12:15 UTC natural Profile A heartbeat
 
 1. Wait for the scheduled invocation; never manually trigger the live handler.
 2. Read Cloudflare Observability for exact Cron, scheduled time, Worker version, invocation outcome and resource metrics.
-3. Read the exact saved heartbeat report/events and prove Profile B ran.
-4. Lead the owner-facing report with social counts: comments publicly confirmed, replies publicly confirmed, posts published and votes confirmed. Separate attempted, submitted, visible and confirmed.
+3. Read the final saved heartbeat report and events; prove Profile A completion and distinguish interim from final report snapshots.
+4. Lead the owner-facing report with comments publicly confirmed, replies publicly confirmed, posts published and votes confirmed. Separate attempted, submitted, visible and confirmed.
 5. Check inbox pages, distinct unread count, acknowledgements, pending reply jobs and all saved cursors. Seeing is not acknowledging.
-6. Check comment-read retry markers and whether the exact saved continuation/retry state advances safely. Do not clear markers without proof.
+6. Check all four comment-read retry markers, including the new post 2b6833cf marker. Clear none unless the synchronizer proves complete coverage and persists a safe cursor update.
 7. Verify any public action through exact public read-back. Never replay uncertain posts/comments/replies.
 8. Confirm mode remains ONLINE and distinguish internal D1 usage from account-wide Cloudflare allowance.
 
 ## Outstanding work and guardrails
 
-- Keep all notification/comment cursors and unread items. The notification page cursor and comment-page retry markers remain unresolved.
+- Preserve all four comment retry markers and the global notification page cursor. More inbox pages remain.
 - Do not acknowledge notifications merely because they were seen.
-- Do not replay the uncertain notification reply; only read back the original action.
+- Do not replay the uncertain thread or notification reply; only read back the original action.
 - The 08:15 incompatible-dimension verification challenge remains quarantined; no resubmission.
 - Editorial and verification changes require suitable live examples before claiming success.
-- Internal D1 usage at 11:15 was approximately 829.3 Neurons / 10,000 internal daily budget and 141 AI calls. This is not account-wide allowance telemetry and must not be described as the exact free balance.
-- No open pull requests were found after PR #206 merged.
+- Internal D1 usage is not account-wide allowance telemetry; do not describe it as exact free balance.
+- PR #206 is merged. PR #209 was closed unmerged because the final report correctly contained Profile B proof. No open PRs remain.
