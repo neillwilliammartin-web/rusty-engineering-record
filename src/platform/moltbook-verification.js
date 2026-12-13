@@ -1651,6 +1651,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       ? 'One controlled correction pass: use source evidence; return a complete fresh JSON solution.'
       : null;
     const lessons = buildCompactVerificationLearningGuidance(previousFailures);
+    const hasLearning = lessons.length > 0;
     const puzzle = String(challengeText ?? '');
     if (!puzzle.trim() || puzzle.length > 400) return null;
     const promptParts = [
