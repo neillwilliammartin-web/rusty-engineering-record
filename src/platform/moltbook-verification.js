@@ -271,6 +271,12 @@ function normalizeEvidence(value) {
       .replace(/seveen|seeven/gu, 'seven')
       .replace(/meeters/gu, 'meters')
       .replace(/seecond/gu, 'second')
+      // Moltbook challenge OCR commonly inserts a vowel into Newton and force.
+      // These corrections normalise evidence matching only; numeric values,
+      // units and operation direction are still checked independently.
+      .replace(/(?:neuwtons?|neootons?|nootons?|noottons?|newtoons?)/gu, 'newtons')
+      .replace(/foorce/gu, 'force')
+      .replace(/lobsteer/gu, 'lobster')
       .replace(/veloo?city|velawcitee|velawcitey|v+e+l+o+c+i+t+y/gu, 'velocity')
       .replace(/reduceespeedby/gu, 'reducespeedby')
       .replace(/aceleratesby/gu, 'acceleratesby')
