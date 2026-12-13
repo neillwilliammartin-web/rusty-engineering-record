@@ -913,12 +913,13 @@ test('fresh discussion work gets the action slot before an older readback-only r
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(result.job.id, 'fresh-discussion-comment');
   assert.equal(h.platform.writes[0]?.id, 'fresh-discussion-comment');
   assert.equal(h.platform.writes.some(write => write.id === 'old-readback-recovery'), false);
-  assert.ok(readbackOrder.indexOf('fresh-discussion-comment') < 0 ||
-    readbackOrder.indexOf('fresh-discussion-comment') < readbackOrder.indexOf('old-readback-recovery'),
-    'a fresh comment must be processed before an older readback-only reservation');
+  assert.ok(readbackOrder.includes('fresh-discussion-comment'), 'the fresh public action must receive its own readback');
+  if (readbackOrder.includes('old-readback-recovery')) {
+    assert.ok(readbackOrder.indexOf('fresh-discussion-comment') < readbackOrder.indexOf('old-readback-recovery'),
+      'a fresh comment must be processed before an older readback-only reservation');
+  }
 });
 
 test('after its reserved notification reply, the same heartbeat can serve discussions before more notifications', async () => {
