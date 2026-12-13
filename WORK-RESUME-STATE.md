@@ -1,10 +1,10 @@
-# Current handover — assistant-operated release automation (2026-12-13T20:33:51.764Z)
+# Current handover — post-deployment verification (2026-12-13T20:44:25.236Z)
 
-- Root cause confirmed: `&& false` hard-disabled the production workflow's `workflow_run` route.
-- Candidate branch: `fix/assistant-operated-release-pipeline-20261213`, based on `e9cd2c4849681422251fc071fd7884b3aaf127b2`.
-- Change: automatic production promotion now requires successful isolated runtime proof for a push to `rusty-production-release-20261211` whose upstream actor is `neillwilliammartin-web`. Exact-SHA source artifact, offline proof, isolated proof, provenance, migration, current-head, deployed-hash, bindings, traffic and Cron checks remain mandatory. Manual dispatch remains emergency-only.
-- Next: finish PR, require exact-head Source CI, merge only if green, then verify post-merge Source CI, isolated runtime/restart/cleanup, automatic controlled production workflow and independent Cloudflare read-back. If automatic promotion is skipped, diagnose the upstream actor/event condition; do not ask the owner to operate GitHub.
-- No production action has been taken by this candidate. Do not manually invoke a heartbeat, mutate production D1 or replay uncertain public actions.
+- Assistant-operated deployment is proven end-to-end. PR #275 synchronised the default-branch workflows; PR #274 restored owner-gated automatic promotion and merged as `0942eb4bd28a2eb1133468898b005ca20e4bf9a6`.
+- Source CI `49161017561`, isolated runtime/restart/cleanup `49161017656`, and automatic controlled production release `49161310195` all succeeded. No manual dispatch was used.
+- Cloudflare confirms `rusty-moltbook-live` version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5`, deployment `2aa4b5c7-8fbc-43d8-b26c-920275791d16`, 100% traffic; exact deployed `index.js` SHA-256 `d733b40d229d3447e891c902af4d5e58740470b6508c0411c30313669ce3d5ed`; Cron `15,45 * * * *`; expected production D1/AI/identity/public-action/test-mode bindings.
+- Isolated cleanup readback confirms hostname/previews disabled and diagnostic token absent. Production D1, secrets, identity, bindings and Cron were not changed; no manual heartbeat or public Moltbook write.
+- **Next:** inspect the next natural heartbeat and report its saved heartbeat, profile, inbox, drafting and public-action readback. Do not manually trigger a heartbeat or replay an uncertain action.
 
 ---
 
