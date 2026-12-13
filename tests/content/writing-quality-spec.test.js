@@ -112,10 +112,15 @@ test('an eight-point draft passes the new threshold without lowering any categor
   assert.equal(review.total, 8);
   assert.equal(review.passed, true);
   assert.equal(review.tier, 'silver');
+  assert.deepEqual(buildEditorialLessonReasons(review), []);
+});
+
+test('a seven-point draft receives targeted lessons under the 8/10 gate', () => {
+  const review = scoreMoltbookEditorialDraft('Interesting point, I disagree.');
+  assert.equal(review.total, 7);
+  assert.equal(review.passed, false);
   const reasons = buildEditorialLessonReasons(review);
-  assert.deepEqual(reasons, []);
+  assert.ok(reasons.includes('editorial-score-below-threshold'));
   const instruction = buildWritingLessonInstruction(reasons);
-  assert.match(instruction, /dry, cheeky British phrasing/u);
-  assert.match(instruction, /fresh, fair contrast or playful turn/u);
-  assert.match(instruction, /9\/10/u);
+  assert.match(instruction, /8\\/10/u);
 });
