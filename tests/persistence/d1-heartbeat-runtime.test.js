@@ -389,6 +389,59 @@ test('stale lease is released automatically only when no job or reservation is i
   assert.equal((await runtime.repository.getHeartbeatState()).activeRun, null);
 });
 
+test('scheduled steps recover stale queued public actions before acquiring a new heartbeat lease', async () => {
+  const clock = createFakeClock('2026-12-07T18:00:00.000Z');
+  const readbacks = [];
+  const platform = createFakePlatform();
+  const communityActions = {
+    async readback(intent) {
+      readbacks.push(intent.id);
+      return { available: false, authoritative: false, visible: false };
+    },
+    async submit() {
+      throw new Error('recovery must never resubmit an interrupted action');
+    }
+  };
+  const runtime = createD1HeartbeatRuntime({
+    db: createD1(), limits: limits(), clock, platform, communityActions
+  });
+  const job = createJob({
+    id: 'stale-queued-thread', idempotencyKey: 'stale-queued-thread-key',
+    priority: 1, reason: 'interrupted thread reply', kind: 'thread-participation',
+    sourceId: 'post-stale-queued', payload: {
+      postId: 'post-stale-queued', commentId: 'comment-stale-queued',
+      text: 'A reply whose submission outcome needs checking.'
+    },
+    createdAt: clock.now(), scheduledAt: clock.now()
+  });
+  await runtime.repository.saveJob(job);
+  await runtime.repository.acquireHeartbeatLease('stale-queued-run', clock.now(), 60000);
+  await runtime.repository.savePublicActionIntent({
+    id: job.id, idempotencyKey: job.idempotencyKey, kind: job.kind,
+    sourceId: job.sourceId, payload: job.payload,
+    createdAt: clock.now(), state: 'intent-saved'
+  }, job.id, 1);
+  const communityKey = job.idempotencyKey + ':community:' + clock.now().slice(0, 10) + ':first-attempt';
+  await runtime.repository.reserveCommunityAction({
+    idempotencyKey: communityKey, actionType: 'thread-participation', now: clock.now()
+  });
+  clock.advanceBy(15 * 60_000);
+
+  const result = await runtime.runScheduledStep({
+    runId: 'new-scheduled-step',
+    scheduledTime: Date.parse(clock.now())
+  });
+
+  assert.equal(result.staleRunRecovery.released, true, JSON.stringify(result.staleRunRecovery));
+  assert.deepEqual(readbacks, [job.id]);
+  assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
+  assert.equal((await runtime.repository.getPublicOutcome(job.id)).resolution.state, 'uncertain');
+  assert.equal((await runtime.repository.getCommunityActionReservation(communityKey)).status, 'uncertain');
+  assert.equal((await runtime.repository.getHeartbeatState()).activeRun, null);
+  assert.equal(result.ran, true, JSON.stringify(result));
+  assert.equal(platform.writes.length, 0);
+});
+
 test('pending resource or community reservations prevent stale lease release', async () => {
   const clock = createFakeClock('2026-12-07T12:00:00.000Z');
   const runtime = createD1HeartbeatRuntime({

@@ -147,8 +147,8 @@ export function createD1HeartbeatRuntime({
       const heldActions = [];
       for (const action of inspection.staleRun.actions) {
         if (!action.intent) continue;
-        const job = await repository.getJob(action.jobId);
-        if (!job || !['running','completed'].includes(job.state)) continue;
+        let job = await repository.getJob(action.jobId);
+        if (!job || !['queued','deferred','running','held','completed','failed'].includes(job.state)) continue;
 
         let verifiedVisible = action.resolution?.state === 'visible';
         let publicReadback = null;
@@ -195,8 +195,15 @@ export function createD1HeartbeatRuntime({
               await repository.markCommunityActionUncertain(reservation.idempotency_key,at);
             }
           }
+          if (['queued','deferred'].includes(job.state)) {
+            const running = transitionJob(job,'running',{reason:'stale-action-recovery-readback'});
+            if (await repository.updateJob(running) !== true) {
+              throw new Error('stale-action-job-claim-not-confirmed');
+            }
+            job = running;
+          }
           if (job.state === 'running') {
-            const held = transitionJob(job,'held',{reason:uncertain.reason,nextAttemptAt:new Date(Date.parse(at)+30*60_000).toISOString()});
+            const held = transitionJob(job,'held',{reason:uncertain.reason,nextAttemptAt:null});
             if (await repository.updateJob(held) !== true) {
               throw new Error('stale-action-job-hold-not-confirmed');
             }
@@ -234,6 +241,13 @@ export function createD1HeartbeatRuntime({
           }
         }
 
+        if (['queued','deferred'].includes(job.state)) {
+          const running = transitionJob(job,'running',{reason:'stale-action-recovery-readback'});
+          if (await repository.updateJob(running) !== true) {
+            throw new Error('stale-action-job-claim-not-confirmed');
+          }
+          job = running;
+        }
         if (job.state === 'running') {
           if (job.kind === 'thread-participation') {
             await saveConfirmedConversationRecord({ job, now: at, readback: publicReadback, storage: repository });
@@ -608,16 +622,31 @@ export function createD1HeartbeatRuntime({
       };
     },
     async runScheduledStep(input = {}) {
+      // Recover an expired Worker lease before the scheduler tries to acquire
+      // another one. A stale lease must not strand every future Cron wake.
+      let staleRunRecovery = null;
+      try {
+        staleRunRecovery = await this.recoverStaleRun(clock.now());
+      } catch (error) {
+        staleRunRecovery = {
+          released: false,
+          reason: 'stale-run-recovery-failed',
+          errorName: error?.name ?? 'Error'
+        };
+      }
       // Save the first-run marker before the schedule controller writes its
       // own operation-mode version, avoiding a version race during the step.
       await ensureLiveStartedAt(repository, clock.now(), configuredLiveStartedAt);
-      return runScheduledHeartbeatStep({
+      const result = await runScheduledHeartbeatStep({
         repository,
         at: clock.now(),
         wakeAt: Number.isFinite(input.scheduledTime) ? new Date(input.scheduledTime).toISOString() : clock.now(),
         runId: input.runId ?? null,
         runStep: (step) => this.run({ ...input, ...step })
       });
+      return staleRunRecovery?.released === true || staleRunRecovery?.reason !== 'stale-run-not-ready-for-inspection'
+        ? { ...result, staleRunRecovery }
+        : result;
     },
     async getHeartbeatReport(heartbeatId) {
       const report = await repository.getHeartbeatReport(heartbeatId);
