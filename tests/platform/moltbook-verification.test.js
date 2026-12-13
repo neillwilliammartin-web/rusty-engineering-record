@@ -213,7 +213,7 @@ test('the solver prompt warns against repeating an answer from a recorded failur
   });
   assert.match(prompt, /Failure lesson: Force direction must be explicit/iu);
   assert.match(prompt, /Failure lesson: Use one complete operation cue; conflicts hold/iu);
-  assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction; a count of identical sources is scalar scaling and needs none'));
+  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
   assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
   assert.equal(prompt.includes('99.00'), false);
 });
@@ -530,7 +530,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.match(prompt,/distractor/iu);
  assert.match(prompt,/compatible dimensions, except an explicit scalar multiplier applied to one physical quantity/iu);
  assert.match(prompt,/A speed change explicitly phrased as accelerates\/slows by X may inherit one unambiguous speed unit/iu);
- assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction; a count of identical sources is scalar scaling and needs none'));
+ assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
  assert.match(prompt,/Missing or conflicting cues/iu);
  assert.ok(prompt.includes('Quote the full number phrases exactly in aE/bE'));
@@ -561,7 +561,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  });
  assert.ok(prompt.includes('Quote the full number phrases exactly in aE/bE'));
  assert.match(prompt, /compatible dimensions, except an explicit scalar multiplier applied to one physical quantity/iu);
- assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction; a count of identical sources is scalar scaling and needs none'));
+ assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only'));
  assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95'));
  assert.match(prompt, /never guess or mix dimensions/iu);
