@@ -19,7 +19,8 @@ permissions:
   actions: read
 
 concurrency:
-  group: rusty-isolated-restart-proof-${{ github.event.pull_request.number }}
+  # The isolated test Worker and D1 are shared; serialize proofs across all PRs.
+  group: rusty-isolated-restart-proof
   cancel-in-progress: false
 
 jobs:
@@ -181,13 +182,19 @@ jobs:
           base="https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev"
           header="x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN"
           user_agent="User-Agent: rusty-isolated-runtime-test/1.0 (+https://github.com/neillwilliammartin-web/rusty-engineering-record)"
-          sleep 10
-          status="$(curl -sS -o "$RUNNER_TEMP/isolated-restart-health.json" -w '%{http_code}' -H "$user_agent" "$base/health")"
+          status="000"
+          for attempt in $(seq 1 18); do
+            status="$(curl -sS -o "$RUNNER_TEMP/isolated-restart-health.json" -w '%{http_code}' -H "$user_agent" "$base/health" || true)"
+            if [[ "$status" == "200" ]] && jq -e --arg first "$RUSTY_ISOLATED_PHASE_ONE_INSTANCE" '.ok == true and .diagnosticTokenConfigured == true and .deploymentMarker == "phase-two" and (.isolateInstanceId | type == "string" and length > 0) and .isolateInstanceId != $first' "$RUNNER_TEMP/isolated-restart-health.json" >/dev/null 2>&1; then
+              break
+            fi
+            sleep 5
+          done
           [[ "$status" == "200" ]] || { cat "$RUNNER_TEMP/isolated-restart-health.json"; exit 1; }
           jq -e '.ok == true and .diagnosticTokenConfigured == true and .deploymentMarker == "phase-two" and (.isolateInstanceId | type == "string" and length > 0)' "$RUNNER_TEMP/isolated-restart-health.json" >/dev/null
           phase_two_instance="$(jq -r '.isolateInstanceId' "$RUNNER_TEMP/isolated-restart-health.json")"
           [[ "$phase_two_instance" != "$RUSTY_ISOLATED_PHASE_ONE_INSTANCE" ]] || {
-            echo "::error::The second Worker version did not create a new isolate instance."
+            echo "::error::The second Worker version did not create a fresh isolate after the propagation window."
             exit 1
           }
           status="$(curl -sS -o "$RUNNER_TEMP/isolated-restart-proof.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/restart-check?run_id=$RUSTY_ISOLATED_DIAGNOSTIC_RUN_ID")"

@@ -495,8 +495,17 @@ export function createMoltbookHeartbeatPlatform({
         code: 'ACCEPTANCE_UNCONFIRMED'
       });
     }
+    const responseRoot = rootData(result.data);
+    const responseItem = object(responseRoot?.comment) ?? object(responseRoot?.post) ??
+      object(responseRoot?.data?.comment) ?? object(responseRoot?.data?.post) ?? responseRoot;
+    const returnedCreatedAt = responseItem?.created_at ?? responseItem?.createdAt ??
+      responseRoot?.created_at ?? responseRoot?.createdAt;
+    const parsedCreatedAt = Date.parse(returnedCreatedAt ?? '');
+    const submittedAt = Number.isFinite(parsedCreatedAt)
+      ? new Date(parsedCreatedAt).toISOString()
+      : new Date().toISOString();
     const verification = typeof verificationHandler === 'function'
-      ? await verificationHandler(result.data, { actionId, kind, createdAt: payload.createdAt ?? null })
+      ? await verificationHandler(result.data, { actionId, kind, createdAt: submittedAt })
       : {
           status: challengeRequired ? 'unresolved' : 'not-required',
           verified: !challengeRequired,
@@ -509,6 +518,7 @@ export function createMoltbookHeartbeatPlatform({
     return {
       accepted: true,
       actionId,
+      submittedAt,
       remoteId: (verification.contentId ?? remoteId) === null ? null : String(verification.contentId ?? remoteId),
       remoteKind: kind === 'post' ? 'post' : 'comment',
       verificationRequired: verification.verificationRequired === true || challengeRequired,
@@ -901,6 +911,11 @@ export function createMoltbookHeartbeatPlatform({
     const expectedText = intent.payload?.text ?? intent.payload?.content ?? intent.payload?.commentText;
     const expectedParent = intent.payload?.parentCommentId ?? intent.payload?.parent_id ?? null;
     const expectedCommentId = submission?.remoteId ?? null;
+    const timestampReference = [
+      submission?.submittedAt,
+      submission?.recordedAt,
+      submission?.acceptedAt
+    ].find(value => typeof value === 'string' && Number.isFinite(Date.parse(value))) ?? intent.createdAt;
     const comments = flattenComments(rows);
     const matches = comments.filter((item) => {
       const itemId = idOf(item);
@@ -912,7 +927,7 @@ export function createMoltbookHeartbeatPlatform({
         (expectedParent ? String(itemParent ?? '') === String(expectedParent) : !itemParent) &&
         contentOf(item) === expectedText &&
         authorMatches(item) &&
-        matchesTimestamp(item, intent.createdAt);
+        matchesTimestamp(item, timestampReference);
     });
 
     if (matches.length !== 1) {
