@@ -1252,6 +1252,7 @@ function deriveGroundedEvidence(value, challengeText) {
     /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(forceQuestion);
   const scalarEvidence = !candidateA?.units ? candidateA?.evidence : !candidateB?.units ? candidateB?.evidence : '';
   const explicitForceScale = forceDimension && groundedOperator === '*' &&
+    !/(?:speed|velocity)/u.test(normalizeEvidence(challengeText)) &&
     !hasNearbyNonForceDimensionCue(challengeText, scalarEvidence) && !singleGroundedSpeedUnitSignature(challengeText) &&
     operationCueMatches(OPERATOR_INFERENCE_CUES['*'], challengeText) && containsNoisyTerm(forceQuestion, ['force']);
   const inheritedForceUnit = Boolean(sourceUnits && (explicitForceIncrease || explicitForceReduction || explicitForceScale) &&
@@ -1347,6 +1348,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const scalarEvidence = dimensionA === 'force' ? rawEvidence.operandB : rawEvidence.operandA;
   const oneForceOneScalar = (dimensionA === 'force' && !dimensionB) || (dimensionB === 'force' && !dimensionA);
   const explicitForceScale = oneForceOneScalar &&
+    !/(?:speed|velocity)/u.test(normalizeEvidence(challengeText)) &&
     !hasNearbyNonForceDimensionCue(challengeText, scalarEvidence) && !singleGroundedSpeedUnitSignature(challengeText) &&
     operationCueMatches(OPERATOR_INFERENCE_CUES['*'], rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
