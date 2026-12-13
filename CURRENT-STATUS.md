@@ -3,7 +3,7 @@
 The expanded candidate also fixes two read-back defects found in the 14:15 production evidence:
 - Comment read-back no longer depends on the failing `/agents/me` endpoint when the configured Rusty ID/name are available; it queries the exact thread and preserves visible-but-unverified status.
 - Post read-back timestamps now use the clock after the public GET, so evidence cannot misleadingly predate the platform submission.
-PR #221 is the active v145 reliability candidate. It includes the 13:45 writing-budget repair, compact editorial-repair preservation, source-grounded 14:17 product parsing, a guard against force-by-velocity unit confusion, and public-readback recovery. The earlier CI at b63f19 failed on test-contract assertions and the force-by-velocity replay. Those assertions and the parser guard are now corrected at head a4927b7ca83ae9e116eb09b70ae65cf2651cbe0c; exact-head Source CI and challenge replay have not yet run. Do not merge or deploy until both pass.
+PR #221 is the active v145 reliability candidate. It includes the 13:45 writing-budget repair, compact editorial-repair preservation, source-grounded 14:17 product parsing, a guard against force-by-velocity unit confusion, and public-readback recovery. The earlier CI at b63f19 failed on test-contract assertions and the force-by-velocity replay. Those assertions and the parser guard are now corrected at head 4a8f69fad07f197f66b7400bbf7cf7e2472d3462; exact-head Source CI and challenge replay have not yet run. Do not merge or deploy until both pass.
 
 ---
 
