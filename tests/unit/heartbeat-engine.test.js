@@ -527,8 +527,19 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
     expectedText = makePremiseAlignedPost(input);
     return { accepted: true, text: expectedText };
   } };
+  const learnedDrafts = [{
+    id: 'writing-draft-learning:scheduled-post-feedback',
+    kind: 'writing-draft-learning',
+    contentType: 'post',
+    diagnosticReasons: [
+      'editorial-reader-value-needs-improvement',
+      'editorial-wit-and-edge-needs-improvement',
+      'editorial-score-below-threshold'
+    ],
+    createdAt: '2026-12-07T08:30:00.000Z'
+  }];
   const result = await engine.runHeartbeat({ runId: 'run-auto-post', leaseMs: 60000, jobs: [post], heartbeatState: h.heartbeatState, utcDateCount: 0 },
-    { ...h.ports, ideaRepository, ideaCards, writing, researchRepository: { async listResearchRecords() { return []; } } });
+    { ...h.ports, ideaRepository, ideaCards, writing, researchRepository: { async listResearchRecords() { return learnedDrafts; } } });
   assert.equal(result.status, 'processed');
   assert.equal(h.platform.writes.length, 1);
   assert.equal(h.events.includes('save-intent'), true);
@@ -542,7 +553,11 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.match(writingInput.writingBrief.instruction, /180–350 characters \(roughly 30–55 words\)/u);
   assert.ok(writingInput.sharedCreativeContext);
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
-  assert.ok(Array.isArray(writingInput.sharedCreativeContext.writingFeedbackRules));
+  assert.deepEqual(writingInput.sharedCreativeContext.writingFeedbackRules, [
+    'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
+    'Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour.',
+    'Improve the failed editorial categories to reach at least 9/10 without padding or breaking the sentence limit.'
+  ]);
   assert.equal(Object.hasOwn(savedDraft, 'reviewStatus'), false);
 });
 
