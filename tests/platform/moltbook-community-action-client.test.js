@@ -497,20 +497,31 @@ test('comment readback uses the accepted submission timestamp instead of the old
   assert.equal(result.verificationStatus, 'pending');
 });
 
-test('comment readback rejects a matching comment attached to the wrong parent', async () => {
-  const createdAt = '2026-12-13T02:16:15.342Z';
+test('profile readback reports an exact visible comment with the wrong parent without treating it as a successful reply', async () => {
+  const createdAt = '2026-12-13T15:46:22.262Z';
   const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
-    async getPostComments() { return { success: true, data: { comments: [{
-      id: 'comment-wrong-parent', post_id: 'post_123', parent_id: 'another-comment',
+    async getPostComments() { return { success: true, data: { comments: [] } }; },
+    async getAgentComments() { return { success: true, data: { comments: [{
+      id: 'comment-wrong-parent', post_id: 'post_123', parent_id: null,
       content: 'A useful contribution.', created_at: createdAt,
-      verification_status: 'verified', author: { id: 'rusty-id' }
+      verification_status: 'pending'
     }] } }; }
   }), fetchImpl: async () => { throw new Error('not used'); } });
   const result = await client.readback(intent('thread-participation', {
-    threadId: 'post_123', commentText: 'A useful contribution.'
-  }), { remoteId: 'comment-wrong-parent', submittedAt: createdAt, verificationRequired: true, verificationStatus: 'verified', verified: true });
+    threadId: 'post_123', commentText: 'A useful contribution.', parentCommentId: 'parent_1'
+  }), { remoteId: 'comment-wrong-parent', submittedAt: createdAt, verificationRequired: true, verificationStatus: 'quarantined', verified: false });
   assert.equal(result.available, true);
-  assert.equal(result.visible, false);
+  assert.equal(result.authoritative, true);
+  assert.equal(result.found, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, false);
+  assert.equal(result.parentVerified, false);
+  assert.equal(result.parentMismatch, true);
+  assert.equal(result.expectedParentId, 'parent_1');
+  assert.equal(result.actualParentId, null);
+  assert.equal(result.verificationStatus, 'pending');
+  assert.equal(result.readbackSource, 'agent-profile-comments');
+  assert.equal(result.evidence, 'exact-public-comment-visible-but-parent-mismatch');
 });
 
 
