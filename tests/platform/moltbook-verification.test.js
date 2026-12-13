@@ -23,6 +23,31 @@ test('requires two matching confident parses and submits exactly one answer',asy
  assert.equal(calls[0].url.hostname,'www.moltbook.com');assert.equal(calls[0].url.pathname,'/api/v1/verify');
  assert.deepEqual(JSON.parse(calls[0].options.body),{verification_code:c.verification_code,answer:'15.00'});
 });
+test('a definite failed challenge submission is recorded once and is never retried', async () => {
+  const submissions = [];
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async () => s,
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: false, error: 'incorrect verification answer', hint: 'Re-read the operation.' }, 400);
+    }
+  });
+  const out = await handler({ success: true, data: { verification: c } });
+  assert.equal(out.status, 'failed');
+  assert.equal(out.reason, 'moltbook-rejected-verification');
+  assert.equal(out.reconciliationRequired, false);
+  assert.equal(out.verificationAttemptCount, 2);
+  assert.deepEqual(submissions, [{ verification_code: c.verification_code, answer: '15.00' }]);
+  assert.equal(saved.at(-1).status, 'failed');
+  assert.equal(saved.at(-1).answerSubmitted, '15.00');
+  assert.equal(saved.at(-1).platformFeedback.statusCode, 400);
+  assert.equal(submissions.length, 1, 'a rejected one-use challenge must not be blindly submitted again');
+});
+
 test('normalises compact solver aliases and accepts calibrated 0.95 confidence only after two matching evidence-checked parses', async () => {
   const compact = {
     a: 20,
