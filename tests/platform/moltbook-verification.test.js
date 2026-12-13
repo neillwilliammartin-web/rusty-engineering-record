@@ -551,7 +551,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.ok(prompt.includes('Hold missing/conflicting cues or confidence below 0.95; never guess or mix dimensions.'));
  assert.match(prompt, /never guess or mix dimensions/iu);
  assert.ok(prompt.includes('Keep compound numbers whole'));
- assert.match(prompt, /Factor of N means multiply/u);
+ assert.match(prompt, /factor of N means multiply/iu);
  assert.match(prompt, /Only for an accelerates\/slows-by new-speed question may a distance-only X complete to the unique source speed unit when its numerator matches/iu);
  assert.match(prompt, /operandA and operandB are finite numbers only/u);
  assert.ok(prompt.length <= 2_300, `verification prompt was ${prompt.length} characters`);
