@@ -100,7 +100,7 @@ export function createD1HeartbeatRuntime({
   db, limits, clock, platform, communityActions = null, notifications = null,
   ideaCards = null, research = null, researchSettings = null,
   researchSources = null, maxJobs = 500, liveStartedAt: configuredLiveStartedAt = null,
-  commentRequirementEnabled = Boolean(communityActions)
+  commentRequirementEnabled = true
 } = {}) {
   if (!clock || typeof clock.now !== 'function') throw new TypeError('runtime clock is required');
   if (!platform) throw new TypeError('runtime platform adapters are required');
