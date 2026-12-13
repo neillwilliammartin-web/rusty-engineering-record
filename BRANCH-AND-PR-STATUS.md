@@ -1,3 +1,14 @@
+# Branch / PR checkpoint — 2026-12-13T14:35Z
+
+- **Production:** Worker v145 remains 100% deployed; no v146 upload.
+- **Release branch:** `rusty-production-release-20261211` at `fdb54f258eb7e521172994b262c64e5d1e6ff0a3`. PR #218 merged, but Source CI `49122119813` failed; isolated gate `49122119841` was blocked. Not deployable.
+- **Follow-up branch:** `rusty-readback-reliability-20261213`, based directly on the current release head. It corrects the four red Source CI cases, avoids the live-failing `/agents/me` lookup for comment readback, and timestamps post-write readback after the GET.
+- **PR #222:** to be opened from this branch after documentation is current; full Source CI must pass before merge.
+- **Live proof:** scheduled post `7b288913-e137-4fa0-9513-c1308a96b93f` is publicly Verified; comment `425c60a9-f7ae-4334-85c3-2b9e4bbe03eb` is visible but unverified/quarantined. No challenge answer was submitted.
+- **Next:** full Source CI; release-branch CI; isolated D1/network/scheduled-handler/two-version restart/cleanup; exact artifact provenance; controlled promotion only after every gate passes.
+
+---
+
 # Branch / PR checkpoint — 2026-12-13T14:17:16Z
 
 - **Production:** v145 remains ONLINE at 100% traffic. The 14:15 natural Profile A heartbeat completed.
