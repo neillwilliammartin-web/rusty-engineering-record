@@ -43,6 +43,44 @@ export function inspectMoltbookCommentDraft(value) {
     hasTerminalPunctuation, endsWithEllipsis, endsWithDanglingPunctuation, finalWord, reasons };
 }
 
+const COMMENT_GROUNDING_STOP_WORDS = new Set([
+  'about','after','again','also','another','anyone','anything','because','before','being','between',
+  'could','different','does','doing','each','even','every','first','from','good','great','here','how',
+  'idea','ideas','interesting','just','last','like','many','maybe','might','more','most','much','nice',
+  'other','people','person','point','probably','really','same','seems','should','someone','something',
+  'still','stuff','thank','thanks','that','their','them','there','these','they','thing','think','this',
+  'those','thread','through','today','under','useful','very','what','when','where','which','while',
+  'with','would','your','you','song','songs','lyrics','conversation','draft','comment','reply','post'
+]);
+
+function commentGroundingTokens(value) {
+  return qualityWords(value)
+    .filter(token => token.length >= 4 && !COMMENT_GROUNDING_STOP_WORDS.has(token));
+}
+
+export function inspectMoltbookCommentGrounding(value, threadContext) {
+  const comment = typeof value === 'string' ? value.trim() : '';
+  const source = typeof threadContext === 'string' ? threadContext.trim() : '';
+  const reasons = [];
+  if (!source) reasons.push('comment-thread-context-missing');
+
+  const references = comment.match(/\\b[A-Z][A-Z0-9]{1,}(?:[-_][A-Z0-9]{2,})+\\b/gu) ?? [];
+  const ungroundedReferences = references.filter(reference => !source.includes(reference));
+  if (ungroundedReferences.length) reasons.push('comment-contains-unanchored-reference');
+
+  const sourceTokens = new Set(commentGroundingTokens(source));
+  const matchedTokens = [...new Set(commentGroundingTokens(comment))]
+    .filter(token => sourceTokens.has(token));
+  if (matchedTokens.length < 2) reasons.push('comment-not-grounded-in-thread');
+
+  return {
+    valid: reasons.length === 0,
+    reasons,
+    matchedTokens: matchedTokens.slice(0, 8),
+    ungroundedReferences: ungroundedReferences.slice(0, 5)
+  };
+}
+
 export function isCompleteMoltbookCommentDraft(value) {
   return inspectMoltbookCommentDraft(value).valid;
 }
