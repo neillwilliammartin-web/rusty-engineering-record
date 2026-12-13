@@ -162,7 +162,11 @@ jobs:
           jq -e '.ok == true and .publicWritesEnabled == false and .communityActionsDisabled == true and .networkGuardEnabled == true and .injectedFetchCalls == 0 and .blockedOutboundAttempts > 0' "$RUNNER_TEMP/isolated-network.json" >/dev/null
           status="$(curl -sS -o "$RUNNER_TEMP/isolated-scheduled.json" -w '%{http_code}' -X POST -H "$user_agent" -H "$header" "$base/run-scheduled-now")"
           [[ "$status" == "200" ]] || { cat "$RUNNER_TEMP/isolated-scheduled.json"; exit 1; }
-          jq -e '.ok == true and .scheduledHandlerExecuted == true and .scheduledAiStubbed == true and .publicWritesEnabled == false and .outboundNetwork == "blocked" and .scheduledProof.ranSteps >= 1 and .scheduledProof.safeCompletedSteps >= 1 and .scheduledProof.allSavedReportsErrorFree == true and .scheduledProof.publicWrites == 0' "$RUNNER_TEMP/isolated-scheduled.json" >/dev/null
+          if ! jq -e '.ok == true and .scheduledHandlerExecuted == true and .scheduledAiStubbed == true and .publicWritesEnabled == false and .outboundNetwork == "blocked" and .scheduledProof.ranSteps >= 1 and .scheduledProof.safeCompletedSteps >= 1 and .scheduledProof.allSavedReportsErrorFree == true and .scheduledProof.publicWrites == 0' "$RUNNER_TEMP/isolated-scheduled.json" >/dev/null; then
+            echo "::error::Isolated scheduled-handler proof response failed its acceptance checks:"
+            jq '.' "$RUNNER_TEMP/isolated-scheduled.json"
+            exit 1
+          fi
 
       - name: Deploy phase two to force a fresh Worker isolate
         run: npx wrangler deploy --config wrangler.isolated-runtime.jsonc --var RUSTY_ISOLATED_DEPLOYMENT_MARKER:phase-two
@@ -205,7 +209,14 @@ jobs:
           cleanup_failed=0
           if [[ -n "${RUSTY_ISOLATED_TEST_TOKEN:-}" ]]; then
             curl -fsS -X POST -H "$auth" -H "Content-Type: application/json" --data '{"enabled":false,"previews_enabled":false}' "$root/subdomain" > "$RUNNER_TEMP/subdomain-disable.json" || cleanup_failed=1
-            curl -fsS -X DELETE -H "$auth" "$root/secrets/RUSTY_ISOLATED_TEST_TOKEN" > "$RUNNER_TEMP/secret-delete.json" || cleanup_failed=1
+            delete_status="$(curl -sS -o "$RUNNER_TEMP/secret-delete.json" -w '%{http_code}' -X DELETE -H "$auth" "$root/secrets/RUSTY_ISOLATED_TEST_TOKEN" || true)"
+            if [[ "$delete_status" != "200" && "$delete_status" != "404" ]]; then
+              cleanup_failed=1
+            fi
+            if [[ "$delete_status" == "404" ]]; then
+              curl -fsS -H "$auth" "$root/secrets" > "$RUNNER_TEMP/secret-list-after-cleanup.json" || cleanup_failed=1
+              jq -e '[.result[]?.name] | index("RUSTY_ISOLATED_TEST_TOKEN") == null' "$RUNNER_TEMP/secret-list-after-cleanup.json" >/dev/null || cleanup_failed=1
+            fi
           fi
           if [[ "$cleanup_failed" -ne 0 ]]; then
             echo "::error::Temporary isolated diagnostic exposure cleanup failed; manual cleanup is required."

@@ -358,7 +358,7 @@ test('post readback only confirms exact content, Rusty author and matching time'
     available: true, visible: true, verified: true, remoteId: 'post-99', verificationStatus: 'verified',
     profileVerificationStatus: 'verified', apiVerificationStatus: 'verified',
     renderedVerificationStatus: 'verified',
-    evidence: 'rendered-public-profile-and-individual-challenge-badge-confirmed'
+    evidence: 'public-profile-api-rendered-card-and-individual-challenge-badge-confirmed'
   });
 });
 
@@ -1079,6 +1079,50 @@ test('public profile health check reads the visitor-rendered Posts tab as well a
   assert.equal(result.publicFeed.postsReturnedByApiProfile, 1);
   assert.equal(result.publicFeed.postsReturnedByRenderedProfile, 1);
   assert.deepEqual(result.publicFeed.postsNotListedOnRenderedProfile, []);
+});
+
+test('client-rendered profile app shell falls back to author-filtered public profile APIs for verification', async () => {
+  const client = readClient({
+    async getPublicAgentProfilePage() {
+      return { html: '<html><head><title>u/rustybollocks | moltbook</title></head><body><div id="__next">Loading...</div></body></html>' };
+    },
+    async getPosts() {
+      return { success: true, data: { posts: [{
+        id: 'api-listed-post', title: 'Fresh API-listed post',
+        author: { id: 'rusty-1', name: 'rustybollocks' },
+        verification_status: 'verified', created_at: '2026-12-07T12:00:00.000Z'
+      }] } };
+    },
+    async getPost(id) {
+      return { success: true, data: { post: {
+        id, title: 'Fresh API-listed post', content: 'The exact public post content.',
+        author: { id: 'rusty-1', name: 'rustybollocks' },
+        verification_status: 'verified', created_at: '2026-12-07T12:00:00.000Z'
+      } } };
+    }
+  });
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1',
+    defaultSubmolt: 'general', readClient: client,
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const health = await platform.checkPublicProfile();
+  assert.equal(health.available, true);
+  assert.equal(health.publicFeed.source, 'public-profile-api-posts-and-comments');
+  assert.equal(health.publicFeed.posts[0].publiclyListed, true);
+  assert.equal(health.publicFeed.posts[0].profileListedAndVerified, true);
+  assert.equal(health.publicFeed.postsReturnedByRenderedProfile, null);
+
+  const action = intent('post', 'post-slot', {
+    text: 'The exact public post content.', title: 'Fresh API-listed post'
+  });
+  const readback = await platform.readPublic(action.id, action, {
+    remoteId: 'api-listed-post', verificationRequired: true, verificationStatus: 'verified'
+  });
+  assert.equal(readback.available, true);
+  assert.equal(readback.visible, true);
+  assert.equal(readback.verified, true);
+  assert.equal(readback.evidence, 'public-profile-api-and-individual-post-challenge-badge-confirmed');
 });
 
 test('pending public post is owner-visible when the rendered profile and individual record match', async () => {

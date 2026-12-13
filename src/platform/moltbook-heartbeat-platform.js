@@ -543,14 +543,18 @@ export function createMoltbookHeartbeatPlatform({
           expectedId: expectedAgentId, actualId: ownId === null ? null : String(ownId) };
       }
       if (typeof readClient.getAgentProfile !== 'function' ||
-          typeof readClient.getPublicAgentProfilePage !== 'function' ||
           typeof readClient.getPosts !== 'function' ||
           typeof readClient.getAgentComments !== 'function') {
         return { available: false, reason: 'public-profile-read-capabilities-incomplete' };
       }
-      const [publicResponse, pageResponse, postsResponse, commentsResponse] = await Promise.all([
+
+      // Moltbook's public profile is a client-rendered page. A server-side
+      // Worker fetch can legitimately receive only the app shell ("Loading...")
+      // even while the public profile APIs return the live Posts and Comments
+      // tabs. Use those author-filtered public endpoints as the source of truth;
+      // rendered cards remain an optional extra cross-check when available.
+      const [publicResponse, postsResponse, commentsResponse] = await Promise.all([
         readClient.getAgentProfile(expectedAgent),
-        readClient.getPublicAgentProfilePage(expectedAgent),
         readClient.getPosts({ author: expectedAgent, sort: 'new', limit: 20 }),
         readClient.getAgentComments(expectedAgent, { limit: 50 })
       ]);
@@ -566,38 +570,47 @@ export function createMoltbookHeartbeatPlatform({
         return { available: false, reason: 'public-profile-id-does-not-match-configured-rusty-account',
           expectedId: expectedAgentId, actualId: publicId === null ? null : String(publicId) };
       }
-      const pageIdentity = parseMoltbookPublicProfileIdentity(pageResponse?.html, expectedAgent);
-      if (!pageIdentity.available) {
-        return { available: false, reason: pageIdentity.reason, publicPageTitle: pageIdentity.actualTitle ?? null };
+
+      let renderedProfile = null;
+      if (typeof readClient.getPublicAgentProfilePage === 'function') {
+        try {
+          const pageResponse = await readClient.getPublicAgentProfilePage(expectedAgent);
+          const candidate = parseMoltbookPublicProfilePosts(pageResponse?.html, expectedAgent);
+          if (candidate.available) renderedProfile = candidate;
+        } catch {
+          // The public API lists remain authoritative; a failed optional HTML
+          // cross-check must not turn a healthy public profile into an outage.
+        }
       }
-      const renderedProfile = parseMoltbookPublicProfilePosts(pageResponse?.html, expectedAgent);
-      if (!renderedProfile.available) {
-        return { available: false, reason: renderedProfile.reason, publicPageTitle: pageIdentity.actualTitle ?? null };
-      }
-      const renderedById = new Map(renderedProfile.posts.map(item => [String(item.id), item]));
+
       const postsRoot = rootData(postsResponse);
       const commentsRoot = rootData(commentsResponse);
       if (!Array.isArray(postsRoot?.posts) || !Array.isArray(commentsRoot?.comments)) {
         return { available: false, reason: 'public-profile-post-or-comment-list-unavailable' };
       }
-
+      const renderedById = new Map((renderedProfile?.posts ?? []).map(item => [String(item.id), item]));
       const profileItem = (item, kind) => {
         const value = publicProfileActivityItem(item, kind, expectedAgentId ?? publicId, expectedAgent);
         const explicitAuthor = object(item?.author) ?? object(item?.agent) ?? object(item?.created_by);
         const hasAuthorEvidence = Boolean(explicitAuthor?.id ?? explicitAuthor?.name ??
           item?.author_id ?? item?.agent_id ?? item?.author_name ?? item?.agent_name);
-        // These are the same author-filtered Posts and Comments lists used by
-        // the public profile tabs. An omitted author field inherits that filter;
-        // an explicit author field must still match the configured ID.
+        // These endpoints are the same author-filtered lists backing the
+        // public profile tabs. An omitted author inherits that server filter;
+        // an explicit author must still match Rusty's stable account ID.
         const authorConfirmed = hasAuthorEvidence ? value.authorConfirmed : true;
         const status = verificationStatusOf(item);
         const listedInApi = Boolean(value.id && authorConfirmed);
         const renderedCard = kind === 'post' && value.id ? renderedById.get(String(value.id)) ?? null : null;
         const renderedTitleMatches = kind !== 'post' || !renderedCard?.title || !value.title || renderedCard.title === value.title;
-        const renderedListed = kind === 'post' ? Boolean(renderedCard && renderedTitleMatches) : null;
-        const publiclyListed = kind === 'post' ? listedInApi && renderedListed : listedInApi;
-        const renderedVerified = kind === 'post' && renderedCard?.verificationStatus === 'verified';
-        const verificationPassed = publiclyListed && status === 'verified' && (kind !== 'post' || renderedVerified);
+        const renderedListed = kind === 'post' && renderedProfile
+          ? Boolean(renderedCard && renderedTitleMatches) : null;
+        const publiclyListed = kind === 'post'
+          ? listedInApi && (renderedProfile ? renderedListed : true)
+          : listedInApi;
+        const renderedVerified = kind === 'post' && renderedProfile
+          ? renderedCard?.verificationStatus === 'verified' : null;
+        const verificationPassed = publiclyListed && status === 'verified' &&
+          (kind !== 'post' || !renderedProfile || renderedVerified);
         return {
           ...value,
           authorConfirmed,
@@ -608,7 +621,8 @@ export function createMoltbookHeartbeatPlatform({
           renderedVerificationStatus: renderedCard?.verificationStatus ?? null,
           verificationPassed,
           profileListedAndVerified: verificationPassed,
-          publicUrl: renderedCard?.publicUrl ?? value.publicUrl ?? (value.id ? API_ORIGIN + '/post/' + encodeURIComponent(String(value.id)) : null),
+          publicUrl: renderedCard?.publicUrl ?? value.publicUrl ??
+            (value.id ? API_ORIGIN + '/post/' + encodeURIComponent(String(value.id)) : null),
           renderedTitle: renderedCard?.title ?? null,
           renderedCreatedAt: renderedCard?.createdAt ?? null
         };
@@ -625,28 +639,31 @@ export function createMoltbookHeartbeatPlatform({
       }, null);
       const latestPost = latest(posts.filter(item => item.authorConfirmed && item.publiclyListed));
       const latestComment = latest(comments.filter(item => item.authorConfirmed));
+      const publicProfileUrl = API_ORIGIN + '/u/' + encodeURIComponent(expectedAgent);
       return {
         available: true,
-        profile: { name: publicName, id: publicId === null ? null : String(publicId), publicUrl: pageIdentity.publicUrl },
+        profile: { name: publicName, id: publicId === null ? null : String(publicId), publicUrl: publicProfileUrl },
         publicFeed: {
-          source: 'rendered-public-profile-posts-tab-and-api',
+          source: renderedProfile ? 'rendered-public-profile-posts-tab-and-api' : 'public-profile-api-posts-and-comments',
           checkedAt: new Date().toISOString(),
-          publicProfileUrl: pageIdentity.publicUrl,
+          publicProfileUrl,
           recentPosts: posts.filter(item => item.publiclyListed).length,
           recentComments: comments.filter(item => item.publiclyListed).length,
           commentsReturnedByProfile: commentsRoot.comments.length,
           postsReturnedByApiProfile: postsRoot.posts.length,
           postsReturnedByPublicProfileList: postsRoot.posts.length,
-          postsReturnedByRenderedProfile: renderedProfile.posts.length,
-          postsNotListedOnRenderedProfile: posts.filter(item => item.id && !item.renderedListed).map(item => item.id),
+          postsReturnedByRenderedProfile: renderedProfile ? renderedProfile.posts.length : null,
+          postsNotListedOnRenderedProfile: renderedProfile
+            ? posts.filter(item => item.id && !item.renderedListed).map(item => item.id) : null,
           postsWithoutVisibleVerifiedMark: posts.filter(item => item.publiclyListed && !item.verificationPassed).map(item => item.id),
-          postsSnapshotLimited: postsRoot.posts.length >= MAX_RENDERED_PROFILE_POSTS || renderedProfile.posts.length >= MAX_RENDERED_PROFILE_POSTS,
+          postsSnapshotLimited: postsRoot.posts.length >= MAX_RENDERED_PROFILE_POSTS ||
+            Boolean(renderedProfile && renderedProfile.posts.length >= MAX_RENDERED_PROFILE_POSTS),
           commentsSnapshotLimited: commentsRoot.comments.length > comments.length,
           posts,
           comments,
           postsWithVerifiedStatus: posts.filter(item => item.publiclyListed && item.verificationPassed).length,
           commentsWithVerifiedStatus: comments.filter(item => item.publiclyListed && item.verificationStatus === 'verified').length,
-          postsVerifiedForRusty: posts.filter(item => item.profileListedAndVerified && item.renderedListed).length,
+          postsVerifiedForRusty: posts.filter(item => item.profileListedAndVerified).length,
           commentsVerifiedForRusty: comments.filter(item => item.profileListedAndVerified).length,
           latestPostId: latestPost?.id ?? null,
           latestPostAt: latestPost?.at ?? null,
@@ -679,40 +696,41 @@ export function createMoltbookHeartbeatPlatform({
 
   async function readProfileRecentPosts() {
     if (typeof readClient.getAgentProfile !== 'function' ||
-        typeof readClient.getPublicAgentProfilePage !== 'function' ||
         typeof readClient.getPosts !== 'function') {
       return { available: false, posts: null, evidence: 'public-profile-read-capabilities-incomplete' };
     }
-    const [response, page, listResponse] = await Promise.all([
+    const [response, listResponse] = await Promise.all([
       readClient.getAgentProfile(expectedAgent),
-      readClient.getPublicAgentProfilePage(expectedAgent),
       readClient.getPosts({ author: expectedAgent, sort: 'new', limit: 20 })
     ]);
     const root = rootData(response);
-    const profileAgent = object(root?.agent) ?? object(root?.profile) ?? object(root?.data?.agent);
+    const profileAgent = object(root?.agent) ?? object(root?.profile) ?? root;
     if (!profileAgent || String(profileAgent.name ?? '') !== expectedAgent ||
-        (expectedAgentId && String(profileAgent.id ?? '') !== expectedAgentId)) {
+        (expectedAgentId && String(profileAgent.id ?? profileAgent.agent_id ?? '') !== expectedAgentId)) {
       return { available: false, posts: null, evidence: 'public-profile-identity-mismatch' };
-    }
-    const pageIdentity = parseMoltbookPublicProfileIdentity(page?.html, expectedAgent);
-    if (!pageIdentity.available) {
-      return { available: false, posts: null, evidence: pageIdentity.reason };
-    }
-    const renderedProfile = parseMoltbookPublicProfilePosts(page?.html, expectedAgent);
-    if (!renderedProfile.available) {
-      return { available: false, posts: null, evidence: renderedProfile.reason };
     }
     const listRoot = rootData(listResponse);
     if (!Array.isArray(listRoot?.posts)) {
       return { available: false, posts: null, evidence: 'public-profile-post-list-unavailable' };
     }
+
+    let renderedProfile = null;
+    if (typeof readClient.getPublicAgentProfilePage === 'function') {
+      try {
+        const page = await readClient.getPublicAgentProfilePage(expectedAgent);
+        const candidate = parseMoltbookPublicProfilePosts(page?.html, expectedAgent);
+        if (candidate.available) renderedProfile = candidate;
+      } catch {
+        // See checkPublicProfile: public API lists work even when SSR HTML is only an app shell.
+      }
+    }
     return {
       available: true,
       posts: listRoot.posts,
-      rendered: true,
-      renderedPosts: renderedProfile.posts,
-      source: 'rendered-public-profile-posts-tab-and-api',
-      profileUrl: pageIdentity.publicUrl,
+      rendered: Boolean(renderedProfile),
+      renderedPosts: renderedProfile?.posts ?? null,
+      source: renderedProfile ? 'rendered-public-profile-posts-tab-and-api' : 'public-profile-api-only-fallback',
+      profileUrl: API_ORIGIN + '/u/' + encodeURIComponent(expectedAgent),
       apiPosts: listRoot.posts
     };
   }
@@ -722,9 +740,9 @@ export function createMoltbookHeartbeatPlatform({
     if (!profile.available) {
       return { available: false, visible: false, verificationStatus: 'unknown', evidence: profile.evidence };
     }
-    // The profile card proves that the exact ID is listed. Its displayed date
-    // is visitor-local and has no timezone, so compare the authoritative UTC
-    // timestamp on the individual post record below instead.
+    // The author-filtered public profile API list proves profile listing. When
+    // server-rendered cards are available, require the exact card as an
+    // additional cross-check; a client-only app shell cannot provide HTML cards.
     const listed = profile.posts.filter((item) =>
       String(idOf(item) ?? item?.id ?? '') === String(postId)
     );
@@ -736,15 +754,18 @@ export function createMoltbookHeartbeatPlatform({
         evidence: listed.length > 1 ? 'duplicate-posts-in-public-profile' : 'post-not-listed-on-public-agent-profile'
       };
     }
-    const renderedMatches = (profile.renderedPosts ?? []).filter(item => String(item.id ?? '') === String(postId));
-    if (renderedMatches.length !== 1) {
-      return {
-        available: true, visible: false, verified: false,
-        verificationStatus: 'unknown',
-        evidence: renderedMatches.length > 1 ? 'duplicate-post-cards-on-rendered-public-profile' : 'post-not-listed-on-rendered-public-profile'
-      };
+    let renderedCard = null;
+    if (profile.rendered) {
+      const renderedMatches = (profile.renderedPosts ?? []).filter(item => String(item.id ?? '') === String(postId));
+      if (renderedMatches.length !== 1) {
+        return {
+          available: true, visible: false, verified: false,
+          verificationStatus: 'unknown',
+          evidence: renderedMatches.length > 1 ? 'duplicate-post-cards-on-rendered-public-profile' : 'post-not-listed-on-rendered-public-profile'
+        };
+      }
+      renderedCard = renderedMatches[0];
     }
-    const renderedCard = renderedMatches[0];
     const profileVerificationStatus = verificationStatusOf(listed[0]);
     const challengeNotRequired = submission?.verificationRequired === false && submission?.verificationStatus === 'not-required';
     const result = await readPostById(String(postId));
@@ -759,18 +780,17 @@ export function createMoltbookHeartbeatPlatform({
     const timeMatches = matchesTimestamp(post, intent.createdAt);
     const apiVerificationStatus = verificationStatusOf(post);
     const pending = profileVerificationStatus === 'pending' || apiVerificationStatus === 'pending';
-    const renderedVerified = renderedCard.verificationStatus === 'verified';
+    const renderedVerified = !renderedCard || renderedCard.verificationStatus === 'verified';
     const profileMatch = postIdMatches && contentMatches && titleMatches && authorIsCorrect && timeMatches &&
-      (!renderedCard.title || renderedCard.title === post.title);
-    // Visibility is proven by the visitor-rendered profile card plus the exact
-    // individual public post record. Challenge status is a separate fact.
+      (!renderedCard?.title || renderedCard.title === post.title);
     const visible = profileMatch;
     const verified = visible && (challengeNotRequired ||
       (profileVerificationStatus === 'verified' && apiVerificationStatus === 'verified' && renderedVerified));
     const verificationStatus = challengeNotRequired ? 'not-required'
       : pending ? 'pending'
         : verified ? 'verified'
-          : (apiVerificationStatus === 'unverified' || profileVerificationStatus === 'unverified' || !renderedVerified ? 'unverified' : 'unknown');
+          : (apiVerificationStatus === 'unverified' || profileVerificationStatus === 'unverified' ||
+             (renderedCard && !renderedVerified) ? 'unverified' : 'unknown');
     return {
       available: true,
       visible,
@@ -779,9 +799,11 @@ export function createMoltbookHeartbeatPlatform({
       verificationStatus,
       profileVerificationStatus,
       apiVerificationStatus,
-      renderedVerificationStatus: renderedCard.verificationStatus,
-      evidence: !profileMatch ? 'profile-rendered-card-or-individual-post-mismatch'
-        : (verified ? 'rendered-public-profile-and-individual-challenge-badge-confirmed'
+      renderedVerificationStatus: renderedCard?.verificationStatus ?? null,
+      evidence: !profileMatch ? 'profile-api-list-or-individual-post-mismatch'
+        : (verified ? (renderedCard
+          ? 'public-profile-api-rendered-card-and-individual-challenge-badge-confirmed'
+          : 'public-profile-api-and-individual-post-challenge-badge-confirmed')
           : (pending ? 'public-profile-post-visible-but-verification-pending'
             : 'public-profile-post-visible-but-verification-not-confirmed'))
     };
