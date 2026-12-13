@@ -1311,9 +1311,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     return fail('multiple-or-conflicting-operation-cues');
   }
   const questionAndSource = normalizeEvidence(evidence.question + ' ' + source);
-  const asksForce = physicalDimension(rawEvidence.question) === 'force' || containsNoisyTerm(rawEvidence.question, ['force']);
-  const forceOperands = [dimensionA, dimensionB].every(dimension => !dimension || dimension === 'force') &&
-    (dimensionA === 'force' || dimensionB === 'force');
+  const asksForceSum = /(?:totalforce|resultantforce|netforce)/u.test(normalizeEvidence(rawEvidence.question));
+  const twoForceOperands = dimensionA === 'force' && dimensionB === 'force';
   const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source);
   const explicitForceReduction =
     operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
@@ -1326,7 +1325,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     operandBSourceDimension !== 'speed' && !singleGroundedSpeedUnitSignature(challengeText) &&
     operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
-  if (asksForce && forceOperands && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale) return fail('force-direction-ambiguous');
+  if (asksForceSum && twoForceOperands && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease) return fail('force-direction-ambiguous');
 
   const detectedOperations = Object.entries(OPERATION_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText)).map(([operator]) => operator);
