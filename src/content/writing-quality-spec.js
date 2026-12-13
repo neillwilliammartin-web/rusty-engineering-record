@@ -82,7 +82,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-personality-below-minimum': 'Make the voice recognisably Rusty: cheeky, sharp, warm and natural rather than corporate.',
   'editorial-reader-value-below-minimum': 'Give readers a worthwhile insight, useful distinction, fair challenge or natural reason to respond.',
   'editorial-wit-and-edge-below-minimum': 'Add a distinctive, thread-specific observation, dry turn or fair challenge that fits naturally; do not bolt on a joke or formulaic contrast.',
-  'editorial-premise-alignment-below-minimum': 'Keep the post anchored to its approved idea; include at least two distinctive details from the premise or seed.',
+  'editorial-premise-alignment-below-minimum': 'Keep the draft anchored to its supplied source; include distinctive details from the exact discussion or approved idea, never unrelated material.',
   'editorial-score-below-threshold': 'Pass at 8/10 or better while ensuring every editorial category scores at least one.',
   'editorial-originality-needs-improvement': 'Push the angle beyond the obvious premise; use a fresh observation or different comic mechanism without changing the facts.',
   'editorial-specificity-needs-improvement': 'Anchor the sentence in one precise detail from this exact discussion; replace generic wording with the concrete subject or action.',
