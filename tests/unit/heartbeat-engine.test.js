@@ -41,8 +41,8 @@ test('closes a queued action with an already-confirmed public outcome without re
     id: queued.id,
     idempotencyKey: queued.idempotencyKey,
     kind: 'notification-reply',
-    sourceId: 'notification-1',
-    payload: { text: 'already publicly visible' },
+    sourceId: queued.sourceId,
+    payload: queued.payload,
     createdAt: now
   });
   h.storage.intents.push(intent);
