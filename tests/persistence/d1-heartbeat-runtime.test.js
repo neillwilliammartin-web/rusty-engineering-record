@@ -1609,6 +1609,7 @@ test('held scheduled post intent conflict is loaded after restart and reconciled
     status: result.status, reason: result.reason, job: result.job, resolution: result.resolution
   }));
   assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.readbackOnlyRecovery, true);
   assert.equal(result.publicWrites, 0);
   assert.equal(readbackCalls, 1);
   assert.equal(platform.writes.length, 0, 'a previously accepted post must never be submitted again');
@@ -1616,6 +1617,42 @@ test('held scheduled post intent conflict is loaded after restart and reconciled
   assert.equal(saved.resolution.state, 'visible');
   assert.equal(saved.publicReadback, 'visible');
   assert.equal((await restarted.repository.getJob(id)).state, 'completed');
+});
+
+test('held intent conflict without a durable saved intent remains held and cannot create a new post', async () => {
+  const db = createD1();
+  const clock = createFakeClock('2026-12-13T15:45:00.000Z');
+  const platform = createFakePlatform();
+  const id = 'scheduled-post:2026-12-13:missing-intent-regression';
+  let readbackCalls = 0;
+  const readPublic = platform.readPublic.bind(platform);
+  platform.readPublic = async (...args) => {
+    readbackCalls += 1;
+    return readPublic(...args);
+  };
+  const runtime = createD1HeartbeatRuntime({
+    db, limits: limits(), clock, platform, notifications: null, research: null
+  });
+  await runtime.repository.saveJob(createJob({
+    id, idempotencyKey: 'missing-intent-regression-key', priority: 1,
+    state: 'held', reason: 'public-action-intent-conflict',
+    nextAttemptAt: '2026-12-13T14:45:59.520Z',
+    kind: 'post', sourceId: '2026-12-13:missing-intent-regression',
+    payload: {
+      text: 'A saved post with no durable intent must remain untouched.',
+      ideaPremise: 'A missing durable public action intent must not trigger a fresh draft'
+    },
+    scheduledAt: '2026-12-13T14:00:00.000Z',
+    createdAt: '2026-12-13T01:45:47.334Z'
+  }));
+
+  const result = await runtime.run({ runId: 'held-post-without-intent', leaseMs: 60_000 });
+  const stored = await runtime.repository.getJob(id);
+  assert.equal(stored.state, 'held');
+  assert.equal(stored.reason, 'public-action-intent-conflict');
+  assert.equal(readbackCalls, 0, 'without a saved intent there is no safe readback target');
+  assert.equal(platform.writes.length, 0, 'missing intent must never fall through to a new post submission');
+  assert.equal(result.publicWrites, 0);
 });
 
 test('stale interrupted conversation reply saves its joined-conversation record after public confirmation', async () => {

@@ -277,6 +277,13 @@ export function createD1HeartbeatRuntime({
         for (const heldJob of held) {
           if (!recoverableKinds.has(heldJob.kind) || !recoverableReasons.has(heldJob.reason)) continue;
           if (heldJob.nextAttemptAt && Date.parse(heldJob.nextAttemptAt) > Date.parse(now)) continue;
+          if (heldJob.reason === 'public-action-intent-conflict') {
+            // Keep the original held state and reason until heartbeat-engine
+            // proves the saved intent and uncertain outcome permit readback-only
+            // recovery. Requeueing here could erase that gate and draft anew.
+            initialJobs.push(heldJob);
+            continue;
+          }
           const queued = transitionJob(heldJob, 'queued', { reason: 'retrying-readback-only-recovery' });
           if (await repository.updateJob(queued) !== true) throw new Error('held-community-recovery-requeue-not-confirmed');
           initialJobs.push(queued);
