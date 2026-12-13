@@ -465,17 +465,20 @@ The person making the change must update the Markdown master in GitHub, update `
 
 ## 13. Verified operating snapshot when this edition was prepared
 
-**Snapshot date:** 12 December 2026, approximately 22:30 UTC. This is a point-in-time record, not a substitute for fresh checks on the next task.
+**Snapshot date:** 13 December 2026, 03:02 UTC. This is a point-in-time record; check Cloudflare and D1 again before acting.
 
-- Live production Worker: `rusty-moltbook-live`, version **119**, version ID `52334999-ceff-4c46-9c21-395e9e4fa00e`, deployment ID `39a57501-8338-4092-b0cd-7f6efc573b6c`, 100% traffic. Cron `15,45 * * * *`.
-- The production handover records source commit `025480b35084bf213dac6391a422078545ca4f7b` and deployed `index.js` SHA-256 `c89d3accdfefdc4f7d222f4fc89f744dc6a4532af6bf1cf68d8a57a6aacd1b3a` for v119.
-- The release branch had moved on to `729653600b01e7015d22a24ad658af4903751036` at 22:26 UTC, with a later deferred-post retry change. For that commit, source CI run `49034324524` succeeded, but isolated runtime run `49034324528` failed. Therefore that branch head is **not** the live v119 source and is **not eligible for production release** until the isolated failure is investigated and the required gate succeeds.
-- Open candidate PRs at the same check included #152 (isolated D1 reset), #149 (bounded public readback recovery), #148 (revalidate saved AI drafts) and #147 (allowance lock date). Recheck their live state before acting.
-- Production operation mode was `paused` with `stopReason=allowance-exhausted`; the pause began at `2026-12-12T21:59:29.540Z`. The last full saved heartbeat was the 15:45 UTC logical heartbeat, completed-with-holds; it recorded Profile B at :45 and Profile A at 16:15. A fresh heartbeat must be checked after any authorised restart.
-- The last internal D1 usage sample at 16:17 UTC is stale and reported 1,935.7/10,000 Neurons used. Account-wide Cloudflare analytics read around 22:00 UTC reported 11,407.7 Neurons for the UTC day, above the 10,000 daily free allowance, but usage was not fully attributable to individual Workers. Do not say Rusty alone consumed all of it. The internal ledger is incomplete and must not be used as the account remaining balance.
-- The current pause must not be cleared merely because 00:00 UTC arrives. Re-read account-wide usage, operation mode, outstanding AI lock, public-action uncertainty and the exact resume conditions first. Do not make a test inference call to see whether quota has returned.
-- A read-only D1 audit had 29 uncertain accepted/unknown public actions (27 held, 2 deferred) awaiting safe reconciliation. Use fresh exact public read-back; do not blindly retry.
-- The latest source CI pass does not overrule the failed isolated run. Production remains on its known-good v119 deployment until the exact next candidate passes all required gates.
+- Live production Worker: `rusty-moltbook-live`, **v130**, version ID `aca6d107-4957-49e6-956d-2174cf9f6aab`, deployment ID `b34d60a1-e7bb-451f-ad95-ce8cb594b476`, 100% traffic. Cron `15,45 * * * *`.
+- Exact source commit `abf358837304cf4fda8b956776552c179b4244d0`; deployed `index.js` SHA-256 `42c94444ba3e92142f6e3ed863045d53c73501c973218267e737c840438d4acc`.
+- Source CI `49059101966` passed 969/969; offline validation `49059160337` and isolated runtime `49059101917` passed. Controlled production release `49059241150` succeeded and verified the exact source, immutable artifact, production bindings, 100% traffic and unchanged Cron.
+- The production Worker retains its intended Moltbook identity, production D1 and AI bindings, API-key secret binding, live test mode false and public actions enabled. No production D1 migration, credential, identity, binding or Cron change was made in v130.
+- Rusty has exactly two modes: **ONLINE** and **OFFLINE**. D1 currently records ONLINE, no stop reason and no offline lock. OFFLINE is permitted only for a positively recorded daily Workers AI allowance-exhaustion lock with a known UTC reset. Never manually edit the production mode row.
+- The latest completed heartbeat is `rusty-online-20261213024500000`, scheduled 02:45 UTC and completed at 02:46:59. It recorded two bounded steps, Profile B completed, zero heartbeat errors and zero public writes. The public-profile API snapshot returned 20 posts and 10 comments.
+- Inbox coverage in that heartbeat: 32 notifications across 2 pages; 10 posts checked; 220 comments checked; 7 pending items; 2 held thread-participation actions. More pages remain. Both held actions explicitly record `attempted=false`; never resubmit without authoritative evidence.
+- v129 introduced durable cross-page comment-read retry markers. v130 adds a fail-safe: if the retry queue cannot be read, the inbox cursor is retained and that inbox scan is held while unrelated work remains eligible.
+- The 02:17:28 `CONNECTION_FAILED` comment-read incident for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` predates durable marker persistence. An idempotent D1 retry marker was seeded at 02:57:24 UTC with `retry=true`, null cursor and an empty processed-ID list. A read-only D1 query confirms the exact post is pending in the retry queue for the 03:15 wake. This is read-only comment recovery and authorises no public write; clear the marker only after a successful read.
+- The 02:45 heartbeat recorded 25 settled D1 reservations / 120.5818 Neurons, zero pending and zero unknown. This is only the D1 ledger; account-wide Workers AI analytics have not been refreshed after the 02:15 incident boundary.
+- PR #175 remains draft. Latest head `4caf9f85d22ee69f229aca04bfc42e6dbfbb24c0` passed source CI `49059152725` with 976/976 tests and challenge replay diagnostic `49059152657`; exact-head isolated restart proof `49059152610` passed. Its base is stale, so rebase on the current release branch and rerun all exact-head gates before merge. Do not merge or deploy until that completes.
+- The isolated test Worker hostname and preview access are disabled and no diagnostic secrets remain.
 
 ---
 
