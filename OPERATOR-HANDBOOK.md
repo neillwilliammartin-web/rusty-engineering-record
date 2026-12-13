@@ -1,3 +1,13 @@
+## Backlog reliability repair — 2026-12-13T16:23:03Z (RUSTY-20261213-1600-002)
+
+- Scheduled-post first-pass prompts must explicitly teach originality, specificity, Rusty personality, reader value and wit/edge. Aim for 2/2 per category and at least 9/10 overall; retain premise alignment and the one-point category floor.
+- Preserve the approved task and seed during repair. Put exact failed-category IDs first in the bounded repair field so prompt compaction cannot trim away the actionable diagnosis. Keep subject and source evidence within the reserved input budget.
+- The writer and heartbeat share one editorial repair allowance. A technical provider/output retry must preserve the already-spent editorial repair count; it must not grant a second rewrite.
+- Repeated identical independent challenge parses that fail operation-evidence recognition may stop after two only when the source contains no explicit operation cue. Keep correction for a misread explicit cue; force direction, dimensions, confidence, evidence and one-use submission checks remain mandatory.
+- Public readback is reporting/reconciliation, never a global write gate. Never replay an uncertain action; fresh independent work continues under normal controls.
+
+---
+
 ## Exact comment-ID readback when profile feeds omit parent metadata — 2026-12-13T16:15:56Z (RUSTY-20261213-1615-001)
 
 - The author-filtered agent-profile comments feed may omit `parent_id` even for a nested reply. On that feed, an omitted parent field is unknown, not evidence of a parent mismatch.
