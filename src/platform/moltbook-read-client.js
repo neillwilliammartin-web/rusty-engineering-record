@@ -47,7 +47,7 @@ function classifyHttpFailure(status, details = {}) {
   if (status === 403) {
     const explanation = [details.platformError, details.platformHint]
       .filter(value => typeof value === 'string').join(' ').toLowerCase();
-    if (/\\bgeo[_ -]?blocked\\b/u.test(explanation)) return 'geo_blocked';
+    if (/\bgeo[_ -]?blocked\b/u.test(explanation)) return 'geo_blocked';
     if (/\b(?:account|agent)\b.{0,48}\b(?:suspend(?:ed)?|restrict(?:ed|ion)?|disable(?:d)?|deactivat(?:ed|ion)?|ban(?:ned)?)\b/u.test(explanation)) {
       return 'account_restricted';
     }
