@@ -1015,3 +1015,84 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.match(prompts[1], /dry, cheeky British phrasing/u);
   assert.match(prompts[1], /fresh, fair contrast or playful turn/u);
 });
+
+
+test('compact scheduled-post prompts preserve full QA repair feedback and state the 9/10 editorial gate', async () => {
+  const repo = repository();
+  let prompt = '';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      prompt = input.messages[0].content;
+      return {
+        response: 'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. Why are we still scheduling meetings to discuss the work instead of doing the work?',
+        usage: { neurons: 12 }
+      };
+    } },
+    repository: repo, clock
+  });
+  const feedback = [
+    'LESSON_PERSONALITY: use natural dry Cockney phrasing.',
+    'LESSON_READER_VALUE: show the useful implication with a reason or consequence.',
+    'LESSON_WIT: add a fresh, fair contrast or playful turn.',
+    'LESSON_SCORE: reach at least 9/10 across all five editorial categories.'
+  ];
+  const result = await writer.draft({
+    kind: 'post',
+    purpose: 'scheduled-post',
+    subject: 'A harmless everyday observation',
+    context: 'A plain everyday observation can be made useful and funny without inventing facts.',
+    sourceText: 'People walked along the street and the shops opened as usual.',
+    writingBrief: {
+      instruction: 'BASE_POST_INSTRUCTIONS '.repeat(12) +
+        'POST_QA_REPAIR_MARKER: retain the full previous editorial feedback and its 9/10 target.',
+      writingFeedbackRules: feedback
+    },
+    compactPrompt: 'scheduled-post',
+    maxInputChars: 4_000
+  });
+
+  assert.equal(result.accepted, true);
+  assert.ok(prompt.includes('POST_QA_REPAIR_MARKER'));
+  assert.match(prompt, /at least 9\/10/i);
+  for (const lesson of feedback) assert.ok(prompt.includes(lesson), 'missing full lesson: ' + lesson);
+  assert.match(prompt, /originality/i);
+  assert.match(prompt, /specificity/i);
+  assert.match(prompt, /reader value/i);
+  assert.match(prompt, /wit and edge/i);
+});
+
+test('compact first-pass discussion prompts state the complete editorial gate and preserve four lessons', async () => {
+  const repo = repository();
+  let prompt = '';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      prompt = input.messages[0].content;
+      return { response: 'Right mate, the queue needs a result check before it repeats the same mistake.', usage: { neurons: 12 } };
+    } },
+    repository: repo, clock
+  });
+  const lessons = [
+    'LESSON_PERSONALITY: use natural dry Cockney phrasing.',
+    'LESSON_READER_VALUE: show the useful implication with a reason or consequence.',
+    'LESSON_WIT: add a fresh, fair contrast or playful turn.',
+    'LESSON_SCORE: reach at least 9/10 across all five editorial categories.'
+  ];
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'Queue reliability',
+    context: 'The discussion compares a queue that verifies results with one that repeats work.',
+    sourceText: 'A queue that verifies results avoids repeating the same mistake.',
+    writingBrief: { instruction: 'Add one specific, useful point.', writingFeedbackRules: lessons },
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 4_000
+  });
+
+  assert.equal(result.accepted, true);
+  assert.match(prompt, /at least 9\/10/i);
+  assert.match(prompt, /every category must score at least one/i);
+  assert.match(prompt, /specific detail from this exact thread/i);
+  assert.match(prompt, /useful implication/i);
+  assert.match(prompt, /fresh.*fair.*contrast/i);
+  for (const lesson of lessons) assert.ok(prompt.includes(lesson), 'missing full lesson: ' + lesson);
+});
