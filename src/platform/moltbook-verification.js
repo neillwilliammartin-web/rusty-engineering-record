@@ -1320,11 +1320,6 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const explicitForceIncrease =
     operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
-  const operandBSourceDimension = sourceDimensionForEvidence(challengeText, rawEvidence.operandB);
-  const explicitForceScale =
-    operandBSourceDimension !== 'speed' && !singleGroundedSpeedUnitSignature(challengeText) &&
-    operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText) &&
-    /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
   if (asksForceSum && twoForceOperands && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease) return fail('force-direction-ambiguous');
 
   const detectedOperations = Object.entries(OPERATION_CUES)
