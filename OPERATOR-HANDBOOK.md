@@ -1,3 +1,9 @@
+## Production version and next natural verification
+
+As of 2026-12-13T14:57:10Z, v148 is the live production Worker at 100% traffic. The 14:45 Profile B heartbeat's discussion comment was publicly visible but remained verification-pending after four local dimension-check failures. Do not treat public visibility as a passed challenge, and do not replay the action. The next scheduled natural heartbeat is 15:15 UTC; use it to observe the read-back identity/timing changes and v148's challenge behavior. Any 14:46 OCR speed-delta completion remains candidate-only until exact-head challenge replay and full Source CI pass.
+
+---
+
 ## Live speed-change challenge unit completion
 
 A speed-change puzzle may omit the time denominator from a delta amount while OCR preserves the distance numerator (for example, a source speed in centimetres per second followed by “accelerates by seven centimetres”). This is not a general unit-conversion permission. Complete the delta to the source speed unit only when all of the following are true: the exact operation cue explicitly says accelerates/slows by; the final question asks for new speed/velocity; exactly one source speed unit is established; the delta's distance-only unit exactly matches that speed unit's sole numerator; the speed operand is independently grounded; and two independent parses agree. Any extra dimension, competing unit, ambiguous phrase or disagreement must remain quarantined with no challenge submission.
