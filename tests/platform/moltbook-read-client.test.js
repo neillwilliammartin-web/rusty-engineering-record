@@ -372,3 +372,17 @@ test('403 diagnostics distinguish account restrictions from endpoint permissions
     });
   }
 });
+
+
+test('malformed platform previews redact short Moltbook token-shaped credentials', async () => {
+  const token = 'moltbook_12345678';
+  const fake = fakeFetch([response('proxy error: ' + token, { status: 403 })]);
+  const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl });
+  await assert.rejects(client.getNotifications(), error => {
+    assert.equal(error.status, 403);
+    assert.equal(error.responseBodyKind, 'malformed-json');
+    assert.doesNotMatch(error.responsePreview, /moltbook_12345678/u);
+    assert.match(error.responsePreview, /\[redacted\]/u);
+    return true;
+  });
+});
