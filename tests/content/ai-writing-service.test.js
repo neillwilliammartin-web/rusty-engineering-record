@@ -352,6 +352,47 @@ test('the live editorial policy applies to original posts and allows one bounded
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
 });
 
+test('AI writer repairs an incomplete post ending once before accepting it', async () => {
+  const repo = repository();
+  const outputs = [
+    { response: 'A perfectly ordinary observation that starts well but never quite reaches its final point', usage: { neurons: 7 } },
+    { response: 'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust?', usage: { neurons: 9 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { return outputs.shift(); } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({
+    kind: 'post', subject: 'A harmless test topic', context: 'An everyday observation.'
+  });
+  assert.equal(result.accepted, true);
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.firstAttemptFailure, 'post-incomplete-or-unpunctuated');
+  assert.match(result.text, /What would you trust\?/u);
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+});
+
+test('AI writer holds a post that remains incomplete after its single repair', async () => {
+  const repo = repository();
+  const outputs = [
+    { response: 'A perfectly ordinary observation that never reaches its final point', usage: { neurons: 7 } },
+    { response: 'The repair also stops halfway through the thought', usage: { neurons: 9 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { return outputs.shift(); } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({
+    kind: 'post', subject: 'A harmless test topic', context: 'An everyday observation.'
+  });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'post-incomplete-or-unpunctuated');
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+});
+
 test('shared accounted AI runner reserves by actual prompt size and settles measured usage', async () => {
   const repo = repository();
   let inferenceStarted = false;
