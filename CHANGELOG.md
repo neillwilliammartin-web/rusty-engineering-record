@@ -1,3 +1,19 @@
+## RUSTY-20261213-1347-001 — prevent readback-only recovery from starving fresh work; deployed as v145
+
+- PR #213 merged to `rusty-production-release-20261211` as commit `de7b70237e10263e4d39312ba8c092a93084be83`.
+- Root cause: D1 `listOpenJobs` ordered equal-priority jobs solely by original scheduled time. Older jobs explicitly marked `retrying-readback-only-recovery` could repeatedly consume both bounded heartbeat worker steps ahead of fresh eligible work.
+- Fix: preserve primary priority; within equal priority schedule ordinary fresh work before explicit readback-only recovery, then FIFO within each group. Recovery remains queued, bounded and readback-only. No retry semantics, evidence gates, public-action policy, quotas, schema, credentials or Cron changed.
+- TDD red run `49117923085` failed the new persistence regression against old SQL ordering: actual post → old recovery → fresh comment; expected post → fresh comment → old recovery.
+- Exact merged-source CI `49118384495`: **1,020/1,020 tests passed**, all four offline acceptance benchmarks met 9/10, reproducibility and artifact checks passed.
+- Isolated runtime `49118384490`: D1, blocked-network and scheduled-handler proofs passed; second Worker version created a fresh isolate; cross-isolate D1 marker persisted and completed with `publicWritesEnabled=false` and outbound network blocked. Temporary workers.dev exposure and diagnostic token cleanup passed.
+- Cloudflare read-back at `2026-12-13T14:00:59.245Z`: production Worker v145 version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, **100% traffic**; deployed bindings and unchanged Cron `15,45 * * * *` confirmed. Version created 14:00:21.475Z; deployment created 14:00:22.231Z. Cloudflare version metadata does not expose the Git commit SHA, so source-CI/isolated proof and deployment read-back are retained as separate evidence.
+- Production D1 read-only queue check confirms post priority 1, fresh thread priority 2 ahead of old readback-only recovery priority 2, and notification recovery priority 3. D1 operation mode remains ONLINE.
+- Latest natural heartbeat 13:45 Profile B ran on v144 before v145 deployment: 0 public actions, 0 notification draft attempts, 2 held uncertain actions, 11 notifications seen, 0 acknowledged; no heartbeat errors. No post-deployment natural heartbeat yet.
+- The 14:00 original-post slot `interesting-discovery` remains queued; no post was confirmed by 13:45. Inspect next natural 14:15 Profile A heartbeat. Do not manually invoke the handler or backfill 09:00/12:00 expired slots.
+- The 99% target remains unproven; require at least 100 eligible natural challenge/draft outcomes, with passes, holds, rejects and technical failures reported separately.
+
+---
+
 ## RUSTY-20261213-1322-001 — editorial and verification reliability repair deployed as v144
 
 - PR #212 merged at `2026-12-13T13:19:22Z` as exact production-release source commit `c97fc04ef77d4b1258dae211fd2ea29f9226a27e`. Duplicate PR #210 was closed unmerged at `13:22:08Z`; no duplicate code was deployed.
