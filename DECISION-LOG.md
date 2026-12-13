@@ -1,3 +1,11 @@
+# Decision 048 — keep the 14:46 OCR speed-delta repair out of v148
+
+**Recorded:** 2026-12-13T14:57:10Z
+
+v148 has passed source CI, isolated runtime and controlled release provenance, but the 14:45 comment still remained visible-unverified. The 14:46 OCR challenge failure requires a narrowly scoped speed-delta unit completion. That code is candidate-only and must not merge until the exact challenge replay and full Source CI pass. Maintain 90% minimum measured success separately for draft-quality and verification lanes; 99% remains stretch. Never relax the independent-parse or dimensional safety checks to improve the rate.
+
+---
+
 # Decision 047 — narrowly complete OCR speed-change delta units
 
 **Recorded:** 2026-12-13T14:51:38Z
