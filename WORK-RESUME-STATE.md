@@ -1,13 +1,27 @@
+## 2026-12-13T15:14:02Z — 1,036/1,037 full-suite tests pass; final assertion corrected
+
+- Production remains v148 at 100% traffic; no candidate deployment.
+- Exact-head challenge replay passes 126/126 verification tests and 12/12 captured challenge cases.
+- Full Source CI `49126141493` ran 1,037 tests: 1,036 passed. The sole remaining failure was a second learning-map assertion still expecting `After rejection, re-parse` instead of the prompt's `After rejection, reparse from the start`. All occurrences are now aligned in commit `08b06393a6d5e1141d0c396bbf9b4154ef725e3d`.
+- Candidate PR #236 replaces closed PR #236. Exact-head full Source CI and offline proof generation must rerun on this corrected commit.
+- Release branch head has advanced to `29784308618190a4c097e058143852b09a125e1d` for the scheduled-post metadata recovery. Its source CI passed; isolated deployment is still in progress. Candidate PR must retain this current base.
+- v148's next natural heartbeat is due at 15:15 UTC. The 14:45 comment remains visible but unverified; never replay it.
+- Operating floor: >=9/10 (90%) separately for draft-quality acceptance and verification success over >=100 eligible natural attempts per lane; 99% is stretch.
+
+**Release stop:** keep v148 live until release branch isolated proof is complete and candidate PR #236 passes exact-head challenge replay, full Source CI, all four offline 9/10 benchmarks, workflow parity, exact-source artifact proof, isolated D1/network/scheduled-handler/two-version restart/cleanup and post-merge release checks. No manual heartbeat, production D1 mutation, public test write, uncertain-action replay, quota bypass or paid spend.
+
+---
+
 ## 2026-12-13T15:11:04Z — final two learning-map assertions corrected; rerun required
 
 - Production remains v148 at 100% traffic; no candidate has been deployed.
 - Exact-head challenge replay passed 126/126 platform verification tests and 12/12 captured cases, including the 14:46 speed-delta recovery and disagreement/no-submit case.
 - Full Source CI `49125859193` ran 1,037 tests: 1,035 passed, 2 failed only because learning-map assertions expected `After rejection, re-parse` and `alone proves no operation`, while the compact prompt correctly says `After rejection, reparse from the start` and `total alone gives no operation`. Those two assertions were aligned in commit `efea5a777abd80c54017477902ce4d5c693cfdc7`; no production logic or safeguards changed.
-- Current PR #235 replaces closed PR #234. Exact-head full Source CI and offline proof generation must rerun on the corrected commit before merge.
+- Current PR #236 replaces closed PR #234. Exact-head full Source CI and offline proof generation must rerun on the corrected commit before merge.
 - v148's next natural heartbeat is due at 15:15 UTC. The 14:45 comment remains visible but unverified and must not be replayed.
 - Operating floor remains >=9/10 (90%) separately for draft-quality and verification success over >=100 eligible natural attempts per lane; 99% is stretch.
 
-**Release stop:** keep v148 live. PR #235 must pass the full exact-head suite, all four offline 9/10 benchmarks, workflow parity, exact-source artifact proof, isolated D1/network/scheduled-handler/two-version restart/cleanup and post-merge release checks. No manual heartbeat, production D1 mutation, public test write, uncertain-action replay, quota bypass or paid spend.
+**Release stop:** keep v148 live. PR #236 must pass the full exact-head suite, all four offline 9/10 benchmarks, workflow parity, exact-source artifact proof, isolated D1/network/scheduled-handler/two-version restart/cleanup and post-merge release checks. No manual heartbeat, production D1 mutation, public test write, uncertain-action replay, quota bypass or paid spend.
 
 ---
 
@@ -16,24 +30,24 @@
 - **Production:** v148 remains live at 100% traffic. Source commit `088ae1fe48593800c43720b7f983c2b7d8c3886f`, version `12e66115-c383-4801-9c19-afd483c62f5e`, deployed module SHA-256 `2dee8891902b792fadea9aba2ee58822800531f8b5f0ab8b4c0b9c69425fc248`. No candidate deployment.
 - **Focused verification:** exact candidate head `bda523d9e5a06021b6ed25e18162b6a81f63a0d7` passed 126/126 platform verification tests and all 12 captured challenge replays, including the 14:46 live speed-delta success, 14:17 force-product success, independent-parse disagreement hold, and force/speed separation.
 - **Full Source CI:** run `49125458772` failed only three prompt/learning-map assertion mismatches: the compact prompt had dropped the explicit `twenty-five=25` example, changed the factor cue's capitalisation, and changed the exact dimension-guidance wording. The source prompt/lesson text has now been corrected without changing acceptance thresholds or solver safety. New exact-head validation is required; do not rely on the failed run.
-- **Candidate:** `rusty-speed-delta-recovery-20261213`, PR #235 (replaces closed PR #235), based on v148 release head `088ae1fe...`. Exact-head challenge replay passed; full Source CI for the corrected prompt text is pending.
+- **Candidate:** `rusty-speed-delta-recovery-20261213`, PR #236 (replaces closed PR #236), based on v148 release head `088ae1fe...`. Exact-head challenge replay passed; full Source CI for the corrected prompt text is pending.
 - **Next production observation:** v148's next natural heartbeat is due at 15:15 UTC. The 14:45 comment remains visible but unverified; never replay it.
 - **Success target:** >=9/10 (90%) draft-quality acceptance and >=9/10 verification success, measured separately over at least 100 eligible natural attempts per lane; 99% is stretch. Visible-but-unverified comments and holds are not passes.
 
-**Release stop:** keep v148 live. PR #235 must pass exact-head challenge replay and full Source CI, all four offline 9/10 benchmarks, workflow parity, exact-source artifact proof, isolated D1/network/scheduled-handler/two-version restart/cleanup and post-merge release checks before promotion. No manual heartbeat, production D1 mutation, public test write, uncertain-action replay, quota bypass or paid spend.
+**Release stop:** keep v148 live. PR #236 must pass exact-head challenge replay and full Source CI, all four offline 9/10 benchmarks, workflow parity, exact-source artifact proof, isolated D1/network/scheduled-handler/two-version restart/cleanup and post-merge release checks before promotion. No manual heartbeat, production D1 mutation, public test write, uncertain-action replay, quota bypass or paid spend.
 
 ---
 
 ## 2026-12-13T14:57:10Z — v148 live; 14:46 solver repair still candidate-only
 
 - **Production:** Cloudflare confirms `rusty-moltbook-live` Worker v148, version `12e66115-c383-4801-9c19-afd483c62f5e`, deployment `9b13c8d4-feee-4c74-a612-24cefba156c0`, 100% traffic from `2026-12-13T14:56:52.900395Z`. Source release commit `088ae1fe48593800c43720b7f983c2b7d8c3886f`; deployed `index.js` SHA-256 `2dee8891902b792fadea9aba2ee58822800531f8b5f0ab8b4c0b9c69425fc248`; source-map SHA-256 `5f0a70641888b23fcdcbd2de2ea67ddbde2a845520e1b1ef0430943d2287e169`; archive SHA-256 `4a146218b247aad078d6c78ee2723c1ec905518a43f48edabfd58dbc44e5325e`.
-- **Release provenance:** source CI `49124253113` and isolated runtime `49124253159` both passed for exact source `088ae1fe...`; controlled release `49124506568` succeeded and verified deployed module SHA against the immutable artifact. This is v148, not the candidate in PR #235.
+- **Release provenance:** source CI `49124253113` and isolated runtime `49124253159` both passed for exact source `088ae1fe...`; controlled release `49124506568` succeeded and verified deployed module SHA against the immutable artifact. This is v148, not the candidate in PR #236.
 - **Included in v148:** production-sized conversation-follow-up budget, one-repair editorial improvements, source-grounded 14:17 force-product recovery, configured-agent identity and post-write public read-back. The 14:46 speed-delta completion rule is not in v148.
 - **14:45 heartbeat:** latest completed natural report remains Profile B. Its comment is visible but verification-pending after four dimension-check failures; it is not a verified success. The next natural heartbeat is due at 15:15 UTC; do not replay the 14:45 action.
-- **Candidate PR #235:** branch `rusty-speed-delta-recovery-20261213`, now based on release head `088ae1fe...`. It contains the narrow 14:46 speed-delta completion, independent-parse disagreement hold, force/speed separation regression and full historical challenge suite. Latest exact-head challenge replay is still failing; no merge or deployment.
+- **Candidate PR #236:** branch `rusty-speed-delta-recovery-20261213`, now based on release head `088ae1fe...`. It contains the narrow 14:46 speed-delta completion, independent-parse disagreement hold, force/speed separation regression and full historical challenge suite. Latest exact-head challenge replay is still failing; no merge or deployment.
 - **Target:** at least 9/10 (90%) draft-quality acceptance and at least 9/10 verification success, measured separately over at least 100 eligible natural attempts per lane. 99% remains a stretch goal. Visible-but-unverified comments and holds are not passes.
 
-**Release stop:** v148 remains live. PR #235 must not merge until its exact-head challenge replay and full Source CI pass, including the live 14:17/14:46 cases, all 45 archived failure patterns, all four offline 9/10 benchmarks, workflow parity, exact-source artifact proof and isolated D1/network/scheduled-handler/two-version restart/cleanup. After merge, repeat release-branch CI and controlled release checks. No manual heartbeat, production D1 mutation, public test write, uncertain-action replay, quota bypass or paid spend.
+**Release stop:** v148 remains live. PR #236 must not merge until its exact-head challenge replay and full Source CI pass, including the live 14:17/14:46 cases, all 45 archived failure patterns, all four offline 9/10 benchmarks, workflow parity, exact-source artifact proof and isolated D1/network/scheduled-handler/two-version restart/cleanup. After merge, repeat release-branch CI and controlled release checks. No manual heartbeat, production D1 mutation, public test write, uncertain-action replay, quota bypass or paid spend.
 
 ---
 
