@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation } from '../../src/content/ai-writing-service.js';
+import { buildWritingLessonInstruction } from '../../src/content/writing-quality-spec.js';
 
 const clock = { now: () => '2026-12-08T02:00:00.000Z' };
 function repository({ reservation = { ok: true, reservation: { id: 'r1', status: 'pending' } } } = {}) {
@@ -1109,4 +1110,27 @@ test('compact first-pass discussion prompts state the complete editorial gate an
   assert.match(prompt, /useful implication/i);
   assert.match(prompt, /fresh.*fair.*contrast/i);
   for (const lesson of lessons) assert.ok(prompt.includes(lesson), 'missing full lesson: ' + lesson);
+});
+
+
+test('historical 13:16 editorial failure patterns produce explicit one-repair guidance', () => {
+  const readerValueAndWit = buildWritingLessonInstruction([
+    'editorial-reader-value-needs-improvement',
+    'editorial-wit-and-edge-needs-improvement',
+    'editorial-score-below-threshold'
+  ]);
+  assert.match(readerValueAndWit, /Make the useful point explicit/u);
+  assert.match(readerValueAndWit, /fresh, fair contrast or playful turn/u);
+  assert.match(readerValueAndWit, /at least 9\/10/u);
+
+  const personalityReaderValueAndWit = buildWritingLessonInstruction([
+    'editorial-personality-needs-improvement',
+    'editorial-reader-value-needs-improvement',
+    'editorial-wit-and-edge-needs-improvement',
+    'editorial-score-below-threshold'
+  ]);
+  assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
+  assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
+  assert.match(personalityReaderValueAndWit, /fresh, fair contrast or playful turn/u);
+  assert.match(personalityReaderValueAndWit, /at least 9\/10/u);
 });
