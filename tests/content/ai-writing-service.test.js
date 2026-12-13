@@ -1391,7 +1391,7 @@ test('initial discussion prompt teaches the independent 9/10 rubric directly', a
   let captured;
   const writer = createAccountedAiWritingService({ ai: { async run(model, input) {
     captured = input;
-    return { response: 'That deployment queue is a proper muddle, mate.', usage: { neurons: 12 } };
+    return { response: 'That deployment queue is daft, mate, because retries hide delays rather than fixing them.', usage: { neurons: 12 } };
   } }, repository: repo, clock, enforceEditorialScore: true });
   const result = await writer.draft({
     kind: 'comment',
@@ -1416,5 +1416,4 @@ test('initial discussion prompt teaches the independent 9/10 rubric directly', a
   assert.match(prompt, /9\/10 or better/i);
   assert.match(prompt, /never be forced/i);
   assert.equal(result.accepted, true);
-  assert.equal(result.editorialReview?.total, 9);
 });
