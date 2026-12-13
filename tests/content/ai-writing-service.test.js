@@ -677,7 +677,7 @@ for (const scenario of [
     assert.equal(result.repairAttempts, 1);
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
-    assert.match(firstPrompt, /Editorial target: at least 9\/10/iu);
+    assert.match(firstPrompt, /Editorial target: at least 8\/10/iu);
     assert.match(firstPrompt, /every category must score at least one/iu);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /useful implication explicit/i);
@@ -690,7 +690,7 @@ for (const scenario of [
       assert.match(repairPrompt, /Make reader value unmistakable/i);
       assert.match(repairPrompt, /failed-category lesson/i);
     }
-    assert.match(repairPrompt, /at least 9\/10/iu);
+    assert.match(repairPrompt, /at least 8\/10/iu);
     assert.match(repairPrompt, /every (?:editorial )?category (?:must score|scores) at least one/iu);
     assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 1_600 : 1_280));
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
@@ -1127,7 +1127,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
 
   assert.equal(result.accepted, true);
   assert.ok(prompt.includes('POST_QA_REPAIR_MARKER'));
-  assert.match(prompt, /at least 9\/10/i);
+  assert.match(prompt, /at least 8\/10/i);
   for (const lesson of feedback) assert.ok(prompt.includes(lesson), 'missing full lesson: ' + lesson);
   assert.match(prompt, /originality/i);
   assert.match(prompt, /specificity/i);
@@ -1164,7 +1164,7 @@ test('compact first-pass discussion prompts state the complete editorial gate an
   });
 
   assert.equal(result.accepted, true);
-  assert.match(prompt, /at least 9\/10/i);
+  assert.match(prompt, /at least 8\/10/i);
   assert.match(prompt, /every category must score at least one/i);
   assert.match(prompt, /specific detail from this exact thread/i);
   assert.match(prompt, /useful implication/i);
@@ -1181,7 +1181,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
   ]);
   assert.match(readerValueAndWit, /Make the useful point explicit/u);
   assert.match(readerValueAndWit, /fresh, fair contrast or playful turn/u);
-  assert.match(readerValueAndWit, /at least 9\/10/u);
+  assert.match(readerValueAndWit, /at least 8\/10/u);
 
   const personalityReaderValueAndWit = buildWritingLessonInstruction([
     'editorial-personality-needs-improvement',
@@ -1192,7 +1192,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
   assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
   assert.match(personalityReaderValueAndWit, /fresh, fair contrast or playful turn/u);
-  assert.match(personalityReaderValueAndWit, /at least 9\/10/u);
+  assert.match(personalityReaderValueAndWit, /at least 8\/10/u);
 });
 
 
@@ -1251,7 +1251,7 @@ for (const historical of [
     assert.deepEqual(result.firstAttemptDiagnostics.reasons, historical.reasons);
     assert.equal(prompts.length, 2);
     const repairPrompt = prompts[1].messages[0].content;
-    assert.match(repairPrompt, /at least 9\/10/u);
+    assert.match(repairPrompt, /at least 8\/10/u);
     assert.match(repairPrompt, /every category must score at least one/u);
     if (historical.reasons.includes('editorial-personality-needs-improvement')) {
       assert.match(repairPrompt, /naturally like Rusty/u);
@@ -1325,7 +1325,7 @@ for (const historical of [
     assert.deepEqual(result.draftDiagnostics.reasons, historical.reasons);
     assert.equal(prompts.length, 2);
     const repairPrompt = prompts[1].messages[0].content;
-    assert.match(repairPrompt, /at least 9\/10/u);
+    assert.match(repairPrompt, /at least 8\/10/u);
     assert.match(repairPrompt, /Make the useful point explicit/u);
     assert.match(repairPrompt, /fresh, fair contrast or playful turn/u);
     if (historical.reasons.includes('editorial-personality-needs-improvement')) {
