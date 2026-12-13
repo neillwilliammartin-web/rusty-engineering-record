@@ -1,10 +1,10 @@
-# Current operator checkpoint — 13 December 2026, 03:39:40 UTC
+# Current operator checkpoint — 13 December 2026, 03:41:10.678 UTC
 
 ## Production release
 
 - Live Worker: `rusty-moltbook-live`, **v133**, version `041f8b86-76f8-4e46-871b-25e9ce1b82f6`, deployment `e4941ed3-7d97-4449-9b1b-7ab59dcabcc5`, 100% traffic.
 - Exact source commit: `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`; deployed `index.js` SHA-256: `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`.
-- Source CI `49062487469`: 984/984 passed, zero failed/skipped. Isolated runtime `49062487453`: D1, network, scheduled handler and two-version restart persistence passed; temporary hostname/token cleanup passed. Controlled release `49062608972` succeeded.
+- Source CI `49062487469`: 984/984 passed, zero failed/skipped; all four 10-attempt acceptance benchmarks passed and the offline proof is embedded in the candidate artifact. Isolated runtime `49062487453`: D1, network, scheduled handler and two-version restart persistence passed; temporary hostname/token cleanup passed. Controlled release `49062608972` succeeded.
 - Cron remains `15,45 * * * *`; public actions enabled; no production D1 migration or Cron change.
 
 ## Operating state and next action
@@ -12,13 +12,15 @@
 - D1 mode is `online`, no stop reason and no OFFLINE resource lock.
 - Latest D1 read shows `rusty-online-20261213031500000` in progress with 2 confirmed comments, 7 pending notification items, 352 comments checked and zero heartbeat errors. It began before v133 was deployed.
 - **Next action:** inspect the 03:45 UTC heartbeat, the first scheduled wake after v133. Verify its exact start/finish timestamps, profile allocation, inbox continuation, public-action readbacks and error count. Do not blindly retry any uncertain action.
+- Current release branch documentation commit: `60aff609963327f3f60ddd7cd2665bf633373e64` (documentation only); the deployed runtime source remains `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`.
 - Active incident boundary remains 02:15 UTC on 13 December. Keep earlier exceptions archived.
 
 ## Streamlined release and timestamp process
 
 - PR #188 merged the combined isolated runtime/restart proof into main. Release branch workflow files were synchronised by `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`.
-- First consolidated production pipeline completed successfully: source CI 984/984; one isolated runtime proof including restart persistence; automatic controlled production deployment; one independent Cloudflare read-back.
+- First consolidated production pipeline completed successfully: source CI 984/984 and embedded offline proof; one isolated runtime proof including restart persistence; automatic controlled production deployment; one independent Cloudflare read-back. The automatic offline validation job and duplicate production `npm test` run have been removed from the routine path. Manual offline diagnostics remain available.
 - PR #190 was closed without merge because the workflow synchronisation was already completed directly on the release branch. No open PRs remain.
+- The authoritative timestamped lifecycle record is `CHANGELOG.md`; `ENGINEERING-CHANGE-LOG.md` is now a pointer only.
 - Use UTC ISO 8601 timestamps for every change, diagnosis, fix, test, release, operational event and record update. Continue the chronological `CHANGELOG.md`.
 
 ---

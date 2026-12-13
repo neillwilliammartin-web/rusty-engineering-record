@@ -1,9 +1,10 @@
-# Latest release and branch state — 13 December 2026, 03:39:40 UTC
+# Latest release and branch state — 13 December 2026, 03:41:10.678 UTC
 
 - Production Worker v133 is live at 100% traffic: version `041f8b86-76f8-4e46-871b-25e9ce1b82f6`, deployment `e4941ed3-7d97-4449-9b1b-7ab59dcabcc5`, exact source `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`, bundle SHA-256 `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`. Cron remains `15,45 * * * *`; D1 mode ONLINE, no stop reason.
-- Consolidated pipeline: source CI `49062487469` passed 984/984; isolated runtime `49062487453` passed D1/network/scheduled-handler/two-version restart proof and cleanup; controlled production release `49062608972` succeeded.
-- PR #188 merged to main; release workflow parity is synchronised on the production branch by commit `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`.
-- PR #190 was closed without merge because its workflow changes were already synchronised. No open PRs remain.
+- Consolidated pipeline: source CI `49062487469` passed 984/984, zero failed/skipped, and attached the four-benchmark offline proof to the immutable candidate artifact; isolated runtime `49062487453` passed D1/network/scheduled-handler/two-version restart proof and cleanup; controlled production release `49062608972` succeeded.
+- PR #188 and PR #189 merged to main; PR #189 merged at `2026-12-13T03:36:16Z` as `990dd997ee932cb1861c02cf4b9c3ab878bb883d`. Release workflow parity is synchronised on the production branch by commit `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`.
+- PR #190 was closed without merge because its workflow changes were already synchronised. PR #189's workflow change is now live; the automatic duplicate offline-validation job and production full-suite rerun are removed. `deploy-isolated.yml` is manual-only diagnostics. No open PRs remain.
+- Independent Cloudflare read-back at `2026-12-13T03:41:10.678Z` confirms v133, exact bundle hash, production bindings, identity, public actions, live test mode, ONLINE D1 mode, unchanged Cron and isolated diagnostic cleanup.
 - First post-v133 scheduled heartbeat is due 03:45 UTC. Check its report and profile/inbox continuation before declaring the release operationally complete.
 
 ---

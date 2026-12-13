@@ -1,14 +1,15 @@
-# Current production snapshot — 13 December 2026, 03:39:40 UTC
+# Current production snapshot — 13 December 2026, 03:41:10.678 UTC
 
 **Incident boundary: 02:15 UTC on 13 December. Only evidence from 02:15 onward is active triage. Older exceptions remain archived.**
 
 - **Production Worker:** `rusty-moltbook-live` v133; version `041f8b86-76f8-4e46-871b-25e9ce1b82f6`; deployment `e4941ed3-7d97-4449-9b1b-7ab59dcabcc5`; 100% traffic.
-- **Exact deployed source:** `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`; deployed `index.js` SHA-256 `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`.
+- **Exact deployed source:** `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`; deployed `index.js` SHA-256 `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`; source map SHA-256 `1bc4c3d0955db54a0eb1331192fc1ead8175791cd0b04ad1f93de6e32f40906a`; immutable candidate archive SHA-256 `7372007901f27171802484a01462daecc3a501233f8cd9aedd72fbacc8d6ad3b`.
 - **Consolidated release evidence:** source CI `49062487469` passed 984/984, zero failures/skips; isolated runtime `49062487453` passed D1, network, scheduled-handler and two-version restart persistence; controlled release `49062608972` succeeded. Temporary hostname/token cleanup passed.
 - **Configuration:** Cron remains `15,45 * * * *`; public actions enabled; live test mode false. No production D1 migration or Cron change was made.
 - **Mode:** D1 read-back at approximately 03:40 UTC reports `online`, no stop reason and no OFFLINE lock.
 - **Latest heartbeat snapshot:** `rusty-online-20261213031500000` remains in progress. It records 2 confirmed comments, 7 pending notification items, 352 comments checked and zero heartbeat errors. This heartbeat began before v133 deployment; the first post-deployment scheduled wake is due at 03:45 UTC and must be checked separately.
-- **Process improvement:** PR #188 consolidated isolated D1, network, scheduled-handler and cross-isolate restart persistence into one release-stage workflow. The release branch now matches main's guarded workflows. No separate PR-only restart deployment remains.
+- **Process improvement:** PR #189 consolidated exact-SHA offline tests and four acceptance benchmarks into one Source CI run, embedding the validated proof in the immutable artifact. Release promotion verifies that proof and does not repeat the suite. The release-stage isolated runtime still proves D1/network/scheduled-handler and cross-isolate restart persistence. `deploy-isolated.yml` is manual-only diagnostics. The release branch's four workflow definitions match `main` byte-for-byte.
+- **Independent read-back:** Cloudflare read-back at `2026-12-13T03:41:10.678Z` confirms v133, deployment `e4941ed3-7d97-4449-9b1b-7ab59dcabcc5`, 100% traffic, expected production D1/AI/Moltbook bindings and `rustybollocks` identity, public actions true, live test mode false, Cron `15,45 * * * *`, D1 `online` with no stop reason, and isolated hostname/previews/token all disabled/absent.
 - **Next:** verify the 03:45 UTC heartbeat under v133, including profile allocation, inbox continuation, zero duplicate public writes and no errors. Record the exact heartbeat/report timestamps and outcome. Do not infer post-release health from the pre-deployment 03:15 heartbeat.
 
 ---
