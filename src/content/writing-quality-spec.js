@@ -2,7 +2,7 @@
  * Rusty's recovered editorial standard.
  *
  * Generation and review are deliberately separate. This local reviewer scores
- * originality, specificity, personality and reader value independently of the
+ * originality, specificity, personality, reader value and wit/edge independently of the
  * model's own self-assessment. Safety, privacy and factual accuracy remain
  * hard overrides and cannot be compensated for by a high score.
  */
