@@ -943,7 +943,7 @@ test('editorial failures are taught on the spot and the same discussion gets one
   assert.equal(second.initialCommentsQueued, 1);
   assert.equal(queued.length, 1);
   assert.match(inputs[1].writingBrief.instruction, /natural dry, cheeky British voice/u);
-  assert.match(inputs[1].writingBrief.instruction, /one fresh, useful contribution/u);
+  assert.match(inputs[1].writingBrief.instruction, /fresh, useful point/u);
   assert.equal(candidate.status, 'join-queued');
   assert.equal(candidate.draftQaAttemptCount, 0);
   assert.equal(candidate.draftQaFeedback, null);
