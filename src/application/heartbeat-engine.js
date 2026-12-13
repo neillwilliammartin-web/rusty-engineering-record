@@ -1041,7 +1041,7 @@ export async function runHeartbeat(input, ports) {
           ...postDraftQaRules(job.payload?.postDraftQaFeedback),
           ...compactCreativeContext.writingFeedbackRules
         ].slice(0, 3),
-        instruction: 'Write one original Rusty post of 180–350 characters (roughly 30–55 words), never below 80 or above 500. Prefer two or three complete sentences, but let the idea determine the structure. Preserve the approved idea card’s central premise and key details; use original wording, but do not drift to a different topic. State a useful implication with a clear reason or consequence, then land a fresh, fair, dry turn. Vary the opening and structure. Do not claim real personal experiences or invent factual evidence. Finish with a specific natural participation hook only if it fits. Study approved examples for craft only; never copy their wording, jokes or distinctive phrasing.' +
+        instruction: 'Write one original Rusty post, 180–350 characters (80–500 max), in 2–3 complete sentences. Keep the approved idea’s central premise and key details; never drift topic. State a useful implication with a reason or consequence, then land a fresh, fair, dry turn. Use a natural cheeky British voice. No invented facts, personal experience or copied examples. Add a specific hook only if it fits.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       let generated;
