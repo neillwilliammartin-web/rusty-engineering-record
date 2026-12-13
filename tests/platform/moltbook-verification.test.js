@@ -1589,7 +1589,11 @@ test('an uncertain verification submission is never repeated and requires reconc
 });
 
 
+let capturedChallengeSequence = 0;
+
 async function verifyCapturedChallenge(challengeText, solution) {
+  const sequence = ++capturedChallengeSequence;
+  const verificationCode = 'moltbook_verify_captured-' + sequence;
   let solverCalls = 0;
   const submissions = [];
   const handler = createMoltbookVerificationHandler({
@@ -1605,13 +1609,13 @@ async function verifyCapturedChallenge(challengeText, solution) {
     success: true,
     data: {
       verification: {
-        verification_code: 'moltbook_verify_captured-challenge-code',
+        verification_code: verificationCode,
         challenge_text: challengeText,
         expires_at: '2026-12-13T12:00:00.000Z'
       }
     }
-  }, { actionId: 'captured-challenge', kind: 'post' });
-  return { result, solverCalls, submissions };
+  }, { actionId: 'captured-challenge-' + sequence, kind: 'post' });
+  return { result, solverCalls, submissions, verificationCode };
 }
 
 test('replays captured two-claw multiplier when the source explicitly says it uses two claws', { timeout: 15000 }, async () => {
