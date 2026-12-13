@@ -1,3 +1,16 @@
+# Decision 045 — A merged release branch is not deployable while exact-head CI is red
+
+**Recorded:** 2026-12-13T14:35Z  
+**Release head:** `fdb54f258eb7e521172994b262c64e5d1e6ff0a3`
+
+- Source CI `49122119813` failed; isolated runtime gate `49122119841` was blocked. Keep Worker v145 at 100%; do not upload/promote the merged candidate.
+- Correct the four exact failing tests and verification prompt reservation overflow on a branch based on the current release head. Require a fresh full run on the final branch head and after merge.
+- Read-back repair must use configured agent identity to query the exact public comment thread and preserve visible-but-unverified state. Public post read-back timestamps must be captured after the GET.
+- The 14:00 post is public and Verified; keep the internal job held for readback-only reconciliation at 14:45. Never resubmit.
+- The 14:15 comment is visible but unverified; keep quarantined, do not submit a guessed answer or retry.
+
+---
+
 # Decision 043 — Treat unit-shaped operands as a schema failure; recover only exact explicit products
 
 **Recorded:** 2026-12-13T14:17:16Z  
