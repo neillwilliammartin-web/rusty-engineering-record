@@ -54,21 +54,42 @@ function activeDailyAllowanceLock(state, nowMs) {
   };
 }
 
+function stoppedPreflight(reason) {
+  return {
+    skip: true,
+    result: {
+      ran: false,
+      action: 'stay-off',
+      operationMode: 'unknown',
+      heartbeatStatus: 'stay-off',
+      publicWrites: 0,
+      reason,
+      offUntil: null
+    }
+  };
+}
+
 export async function readOperationModePreflight({ env, now = Date.now() } = {}) {
   const nowMs = typeof now === 'number' ? now : Date.parse(now);
-  if (!Number.isFinite(nowMs)) return null;
+  if (!Number.isFinite(nowMs)) return stoppedPreflight('operation-mode-preflight-clock-invalid');
   const db = env?.DB;
-  if (!db || typeof db.prepare !== 'function') return null;
+  if (!db || typeof db.prepare !== 'function') {
+    return stoppedPreflight('operation-mode-preflight-database-unavailable');
+  }
   try {
     const row = await db.prepare(
       'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?'
     ).bind('operation_mode', 'singleton').first();
-    if (!row?.payload_json) return null;
+    if (!row?.payload_json) return stoppedPreflight('operation-mode-state-not-found');
     const state = JSON.parse(row.payload_json);
-    if (!['off', 'paused'].includes(state?.mode)) return null;
+    if (!state || !['normal', 'observation', 'off', 'paused'].includes(state.mode)) {
+      return stoppedPreflight('operation-mode-state-invalid');
+    }
+    if (!['off', 'paused'].includes(state.mode)) return null;
     if (state.mode === 'off' && state.offUntil) {
       const offUntil = Date.parse(state.offUntil);
-      if (!Number.isFinite(offUntil) || offUntil <= nowMs) return null;
+      if (!Number.isFinite(offUntil)) return stoppedPreflight('operation-mode-off-marker-invalid');
+      if (offUntil <= nowMs) return null;
     }
     const resourceLock = activeDailyAllowanceLock(state, nowMs);
     const nonResourcePauseReason = state.pauseReason ??
@@ -94,7 +115,7 @@ export async function readOperationModePreflight({ env, now = Date.now() } = {})
       }
     };
   } catch {
-    return null;
+    return stoppedPreflight('operation-mode-preflight-read-failed');
   }
 }
 
