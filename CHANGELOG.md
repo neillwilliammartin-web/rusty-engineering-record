@@ -1,12 +1,12 @@
-## RUSTY-20261213-1525-002 — readback-only recovery no longer consumes write pacing or comment slots
+## RUSTY-20261213-1533-001 — scheduled-post first-pass rubric and task-preserving repair
 
-**Recorded:** 2026-12-13T15:33:22.169Z  
-**Status:** rebased candidate branch; not deployed.
+**Recorded:** 2026-12-13T15:36:48.269Z  
+**Status:** candidate branch; not deployed.
 
-- Removed the conservative public-write timestamp from reused-reservation readback recovery. The operation performs no public write and now reports zero writes without starting the 21-second cooldown.
-- Added regression assertions that successful and unresolved readbacks do not set lastPublicWriteAt or increment the five-comment heartbeat allowance.
-- The original uncertain action remains protected from blind resubmission; unrelated work continues under normal independent limits. The 9/10 editorial gate and verification safeguards are unchanged.
-- Source CI and exact-source isolated D1/network/scheduled-handler/two-version restart proof are required before production deployment.
+- Added a five-category first-pass writing method to the compact scheduled-post prompt: non-obvious angle, concrete seed detail, recognisable natural voice, useful implication, and fair contrast/payoff. Explicitly aims for 2/2 per category and 9/10 overall without changing the evaluator.
+- Fixed a repair-context loss: the scheduled-post retry previously replaced the original writing task with a generic repair instruction. The compact repair now carries the original task and targeted failed-category instruction as separate protected fields.
+- Added a regression test covering the first-pass rubric and proving that a rejected draft's repair prompt retains the original task and failed editorial categories.
+- No editorial threshold, category floor, repair count, AI budget, publishing policy or public-action verification rule changed. Exact-head Source CI and isolated release gates remain pending; production is unchanged.
 
 ---
 
