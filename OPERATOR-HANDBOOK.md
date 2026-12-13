@@ -1,3 +1,14 @@
+## Public-action reporting and non-blocking readback — 2026-12-13T15:33:22.169Z
+
+- Public readback is an observability and reporting mechanism; it must not gate unrelated public work, research, notification processing or heartbeat completion.
+- A readback-only recovery performs no public write. It must not consume a comment-attempt allowance, start the public-write cooldown, increment public-write counts or delay the next independent eligible action.
+- An uncertain action remains individually protected: never blindly resubmit that same post/comment/reply. Continue bounded read-only reconciliation and report its status as pending/uncertain until authoritative evidence resolves it.
+- Fresh independent posts/comments continue under their own editorial, permission, rate-limit, resource, daily and per-heartbeat controls. An unresolved reservation must not globally pause Rusty or starve fresh work.
+- Keep transport acceptance, public visibility and verification as separate facts. Count a post/comment as publicly confirmed only after authoritative readback; count a comment as verified only when its verification state is confirmed.
+- If readback is unavailable, record the failure and continue unrelated work. Never translate “not observed” into proof that a prior write did not happen.
+
+---
+
 ## Live OCR challenge recovery and post-write read-back invariants — 2026-12-13
 
 - Solver `operandA` and `operandB` fields are finite JSON numbers only. Unit names (for example Newtons), dimension labels (for example dimensionless), strings and nested objects are not numeric operands. Put exact numeric phrases in the evidence fields and units only where the source grounds them.

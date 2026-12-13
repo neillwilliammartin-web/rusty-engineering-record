@@ -7,6 +7,7 @@ import { createInMemoryRepository } from '../../src/testing/in-memory-repository
 import { createLimitTable } from '../../src/domain/limits.js';
 import { createHarness } from '../helpers/heartbeat.js';
 import { createMoltbookCommunityActionClient } from '../../src/platform/moltbook-community-action-client.js';
+import { commentActionsUsed } from '../../src/domain/comment-heartbeat-limit.js';
 
 const limits = createLimitTable({
   aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
@@ -225,6 +226,10 @@ test('reused pending reservation is reconciled by authoritative readback and nev
   const result = await runHeartbeat({ runId: 'recover-run', leaseMs: 60_000, jobs: [job], heartbeatState: h.heartbeatState }, ports);
   assert.equal(result.job.state, 'completed');
   assert.equal(result.reconciledExistingReservation, true);
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.conservativeWriteGapStartedAt, undefined);
+  assert.equal(h.heartbeatState.lastPublicWriteAt, null);
+  assert.equal(commentActionsUsed(h.heartbeatState, 'recover-run'), 0);
   assert.equal(calls.submits.length, 0);
   assert.deepEqual(calls.readbackSubmissions[0], savedSubmissionEvidence,
     'recovery must pass original submission evidence, never the later outcome-recorded timestamp');
@@ -275,6 +280,10 @@ test('an accepted uncertain transport is never resent after an authoritative not
   assert.equal(result.job.reason, 'reused-reservation-not-visible-after-accepted-or-unknown-transport');
   assert.equal(result.resolution.state, 'uncertain');
   assert.equal(result.resolution.retryable, false);
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.conservativeWriteGapStartedAt, undefined);
+  assert.equal(h.heartbeatState.lastPublicWriteAt, null);
+  assert.equal(commentActionsUsed(h.heartbeatState, 'accepted-action-readback-recovery'), 0);
   assert.equal(calls.readbacks.length, 1);
   assert.equal(calls.submits.length, 0);
   const outcome = ports.storage.outcomes.at(-1);

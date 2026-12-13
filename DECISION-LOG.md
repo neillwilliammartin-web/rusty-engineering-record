@@ -1,3 +1,16 @@
+# Decision 044 — Public readback reports outcomes but never gates unrelated work
+
+**Recorded:** 2026-12-13T15:33:22.169Z  
+**Change:** RUSTY-20261213-1525-002 — rebased candidate PR for readback-only accounting
+
+- Public readback is required for accurate reporting, but it is not a prerequisite for Rusty to continue unrelated eligible work.
+- A readback-only recovery has zero public writes and must not consume the per-heartbeat comment allowance or start the 21-second public-write cooldown.
+- The exact uncertain action remains readback-only; do not resubmit it without positive evidence that the previous request was not sent or was rejected and retry is safe.
+- Fresh independent posts and comments remain governed by their own editorial, permission, budget, pacing and duplicate-protection rules. An uncertain reservation must not silence the agent or starve fresh work.
+- Transport acceptance, visibility and verification are separate report states. “Not observed” is not proof of absence; verified comment reporting requires a confirmed verification state.
+
+---
+
 # Decision 043 — Treat unit-shaped operands as a schema failure; recover only exact explicit products
 
 **Recorded:** 2026-12-13T14:17:16Z  
