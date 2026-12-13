@@ -20,7 +20,7 @@
 - Combines scheduled-post first-pass quality and shared repair accounting with deterministic verification-challenge retry handling.
 - Post prompts explicitly teach all five categories, preserve the approved task/seed, and reserve compact input for the subject and evidence. The 9/10 threshold, category floor and premise alignment remain unchanged.
 - One editorial repair allowance is shared across the AI writer and heartbeat, including bounded technical retries.
-- Repeated identical, source-grounded force-direction failures stop after two independent parses; explicit source operation cues still receive the bounded correction path. No answer is submitted for a force total without direction.
+- Repeated identical parses that fail `operation-evidence-not-recognised` stop after two only when the source contains no explicit operation cue. If a clear source cue exists and the model misread it, the bounded correction path remains available. Existing force-direction checks are unchanged; no answer is submitted for an ambiguous force total.
 - Exact-head full Source CI, challenge replay, all four offline 9/10 acceptance benchmarks, release artifact provenance and isolated restart gates are still required. Do not claim these changes are deployed until the controlled release workflow verifies the exact bundle hash.
 
 ---
