@@ -615,7 +615,7 @@ export async function runHeartbeat(input, ports) {
     for (const candidate of input.jobs) {
       if (!['queued', 'deferred', 'held'].includes(candidate.state) ||
           (candidate.state === 'held' && !['public-action-intent-conflict', 'public-readback-not-confirmed', 'public-readback-unavailable'].includes(candidate.reason)) ||
-          !['post', 'ordinary-comment', 'notification-reply'].includes(candidate.kind) ||
+          !PUBLIC_ACTION_KINDS.has(candidate.kind) ||
           !isDue({ ...candidate, state: 'queued' }, nowMs)) continue;
       try {
         const savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
