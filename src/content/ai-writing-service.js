@@ -590,12 +590,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const repairInstruction = failureReason === 'ai-response-output-limited'
         ? 'Complete the selected response; preserve its original point.'
         : compactDiscussionPrompt
-          ? [
-              typeof writingBrief?.instruction === 'string'
-                ? briefText(writingBrief.instruction, 160)
-                : 'Add one specific, useful point to the exact thread; do not invent facts or force humour.',
-              buildWritingLessonInstruction(reasons)
-            ].filter(Boolean).join(' ')
+          ? typeof writingBrief?.instruction === 'string'
+            ? briefText(writingBrief.instruction, 160)
+            : 'Add one specific, useful point to the exact thread; do not invent facts or force humour.'
           : 'Fix: ' + reasons.join(', ') + '. ' + buildWritingLessonInstruction(reasons) + ' Repair once: one complete 8–18-word sentence; no preamble or second sentence; finish with punctuation.';
       const repaired = await draft({ kind, purpose: repairPurpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
         writingBrief: {
