@@ -42,6 +42,17 @@
 
 **Authority:** This is the canonical operating procedure for Rusty's source, tests, isolated validation and production release. The current state is recorded at the top of [CURRENT-STATUS.md](CURRENT-STATUS.md). Historical notes below its snapshot are retained for audit, not as live instructions.
 
+## Fast path for ordinary repairs — 13 December 2026
+
+- One coherent repair gets one candidate branch, one Change ID, one PR, and one permanent engineering-log entry.
+- Complete the fix, regression test and supporting documentation on the working branch before opening the PR. Do not open a PR for each intermediate edit.
+- When the PR is ready, allow the exact-head source CI and isolated restart proof to run. Keep the head unchanged until both finish. Challenge replay is an additional targeted check when verification/challenge code changes, not a general extra check for unrelated work.
+- If a workflow fails, start with its first failed step. On an unchanged source SHA, rerun only a failed job when the cause is transient. If code changes, treat the new SHA as a new candidate and run its required gates.
+- Merge only after the required gates pass. The production-release branch then runs its exact-SHA release chain. Do not manually dispatch routine releases or ask the owner to perform technical steps.
+- Do not skip any currently configured check. The existing YAML still repeats offline test-suite work; a separate workflow refactor is required before that duplication can be removed.
+
+All new change records and status updates use UTC ISO 8601 timestamps with milliseconds (for example, `2026-12-13T03:30:00.000Z`). The exact source of each lifecycle time is recorded in [ENGINEERING-CHANGE-LOG.md](ENGINEERING-CHANGE-LOG.md). Commit, PR, Actions and Cloudflare metadata take precedence over manually written summaries.
+
 
 
 ## Current live checkpoint — 13 December 2026, 02:04 UTC
