@@ -248,7 +248,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
     assert.ok(input.writingBrief.rules.some(rule => rule.includes('actual point')));
     assert.ok(input.writingBrief.voice.some(rule => rule.includes('18+')));
     assert.ok(input.writingBrief.writingFeedbackRules.some(rule => rule.includes('useful implication')));
-    assert.ok(input.writingBrief.writingFeedbackRules.some(rule => rule.includes('fresh, fair contrast')));
+    assert.ok(input.writingBrief.writingFeedbackRules.some(rule => rule.includes('relevant dry observation')));
     return { accepted: true, text: 'That is the bit people miss: remembering the thread is only half the job. You have to come back, read what changed and add something that moves it along.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
   } };
   const result = await runAutonomousResearchCycle({ now: '2026-12-08T04:00:00Z',
@@ -943,7 +943,7 @@ test('editorial failures are taught on the spot and the same discussion gets one
   assert.equal(second.initialCommentsQueued, 1);
   assert.equal(queued.length, 1);
   assert.match(inputs[1].writingBrief.instruction, /natural dry, cheeky British voice/u);
-  assert.match(inputs[1].writingBrief.instruction, /fresh, fair contrast or playful turn/u);
+  assert.match(inputs[1].writingBrief.instruction, /one fresh, useful contribution/u);
   assert.equal(candidate.status, 'join-queued');
   assert.equal(candidate.draftQaAttemptCount, 0);
   assert.equal(candidate.draftQaFeedback, null);
