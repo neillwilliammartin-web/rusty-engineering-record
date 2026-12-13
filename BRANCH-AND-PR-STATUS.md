@@ -1,21 +1,11 @@
-# Latest release and branch state — 13 December 2026, 02:46 UTC
+# Candidate update — 13 December 2026, 02:38 UTC
 
-- PR #174 is merged into `rusty-production-release-20261211` as exact release commit `b52db70605b8348a0d48d9a823cf70a83a554590`. It delivers the ONLINE/OFFLINE contract, prevents held actions from starving independent work, and persists retry markers for failed notification comment reads.
-- Production Worker v127 is deployed at 100% traffic: version `d25812b0-d889-43a8-b2e7-0b6ff34bb4a9`, deployment `1ca52fe4-d533-49c6-8c23-d76469f9ded8`, deployed bundle SHA-256 `c2d31b2313e47c1f4655676c37aa52d3d998144a4ee2ce3a17172dd12f32bc5d`.
-- Controlled release `49057783629` succeeded. Exact release source CI `49057682002` passed **963/963**. Isolated runtime `49057682027` passed and removed its temporary diagnostic hostname/token. Restart persistence proof `49057493312` passed on the same Git tree as the merged release commit.
-- Cron remains `15,45 * * * *`; public actions remain enabled; live test mode remains false. No production D1 migration or manual mode write occurred.
-- First live wake at 02:45 normalized the D1 mode from legacy `observation` to **`online`**, closed the previous heartbeat idempotently, and completed heartbeat `rusty-online-20261213024500000` with `completed-with-holds`, zero heartbeat errors, Profile B completed, 24 notifications seen, 5 posts checked, 119 comments checked, 1 held action and zero public writes.
-- The 02:17:28 `CONNECTION_FAILED` on post `b69608f7-48de-4203-9d84-1d4f7c995cb4` is covered by the deployed durable retry-marker fix. The 02:45 wake did not reproduce the error; exact retry of that post remains to be observed.
-- PR #175 (`rusty-community-comment-readback-v2-20261213`) remains a separate open candidate for thread-participation comment readback timestamps; it is not part of the two-mode release.
-- The incident boundary is **02:15 UTC on 13 December**. Earlier historical issues remain archived and are not reopened.
-
-## Immediate follow-up
-
-1. At the 03:15 UTC wake, verify Profile A alternation and confirm inbox pagination continues.
-2. Read-only check whether the 02:17:28 failed post is revisited through its durable retry marker; do not resubmit public actions.
-3. Keep the one uncertain thread-participation action held until exact authoritative readback.
-4. Reconcile fresh AI allowance and reservation totals without test inference calls.
-5. Keep the handbook, current status and resume checkpoint aligned; do not create duplicate candidate branches or reopen merged PR #174.
+- PR #174 is the active two-mode candidate. Prior candidate SHA `c763c3bef10bbd2a0ae447a29209e6429c52f3a8` passed source CI run `49056834934` and isolated restart proof `49056834967`.
+- A new post-02:15 reliability issue is being fixed in `src/platform/moltbook-notification-sync.js`: the 02:17:28 `CONNECTION_FAILED` comment read advanced the scan cursor without a durable retry marker. The candidate now saves a per-post retry marker before advancing; if saving fails, the cursor is retained. Regression coverage proves neighbouring posts are checked before the failed post is retried.
+- Because this is a new source change, source CI and isolated restart proof must pass again on the exact new SHA. Do not merge/deploy based on the prior SHA's results.
+- Production remains Worker v126, exact source `10248462ce8d87618e722ce0b20cdcd02623bff7`, 100% traffic. Production D1 remains legacy `observation`, version 637. No candidate deployment, production D1 write or Cron change has occurred.
+- New contract: ONLINE/OFFLINE only; OFFLINE only for a current explicit `allowance-exhausted` lock. Task errors and held actions do not make Rusty OFFLINE.
+- The 02:15 UTC baseline is the incident boundary. Earlier errors remain historical and are not reopened.
 
 ---
 

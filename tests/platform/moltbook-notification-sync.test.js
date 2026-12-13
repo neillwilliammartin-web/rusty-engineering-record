@@ -85,11 +85,21 @@ function makeRepository() {
   };
 }
 
-test('round-robin inbox cursor advances even when a post comment read fails', async () => {
+test('round-robin inbox persists a failed-comment retry marker before advancing the post cursor', async () => {
   const repository = makeRepository();
   let cursor = null;
+  const writes = [];
   repository.getNotificationScanCursor = async () => cursor;
-  repository.setNotificationScanCursor = async postId => { cursor = postId; return true; };
+  const saveMarker = repository.setNotificationCommentPageState.bind(repository);
+  repository.setNotificationCommentPageState = async (postId, state) => {
+    writes.push('retry-marker');
+    return saveMarker(postId, state);
+  };
+  repository.setNotificationScanCursor = async postId => {
+    writes.push('scan-cursor');
+    cursor = postId;
+    return true;
+  };
   const visited = [];
   const sync = createMoltbookNotificationSynchronizer({
     repository,
@@ -113,11 +123,58 @@ test('round-robin inbox cursor advances even when a post comment read fails', as
   });
   const first = await sync.sync();
   assert.equal(first.postsChecked, 0);
+  assert.deepEqual(await repository.getNotificationCommentPageState('post-one'), {
+    cursor: null, processedCommentIds: [], retry: true
+  });
   assert.equal(cursor, 'post-one');
+  assert.deepEqual(writes, ['retry-marker', 'scan-cursor']);
   const second = await sync.sync();
   assert.equal(second.postsChecked, 1);
   assert.equal(cursor, 'post-two');
   assert.deepEqual(visited, ['post-one', 'post-two']);
+});
+
+test('failed retry-marker persistence keeps the previous post cursor so the failed post is retried first', async () => {
+  const repository = makeRepository();
+  let cursor = null;
+  let markerWriteAttempts = 0;
+  const visited = [];
+  repository.getNotificationScanCursor = async () => cursor;
+  repository.setNotificationScanCursor = async postId => { cursor = postId; return true; };
+  repository.setNotificationCommentPageState = async () => {
+    markerWriteAttempts += 1;
+    if (markerWriteAttempts === 1) throw new Error('temporary D1 write failure');
+    return true;
+  };
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-11T04:15:00.000Z' },
+    maxPosts: 1,
+    readClient: {
+      async getNotifications() {
+        return { notifications: [
+          { post_id: 'post-one', comment_id: 'comment-one' },
+          { post_id: 'post-two', comment_id: 'comment-two' }
+        ] };
+      },
+      async getPostComments(postId) {
+        visited.push(postId);
+        if (visited.length === 1) throw Object.assign(new Error('temporary read failure'), { code: 'TEMPORARY_READ' });
+        return { comments: [] };
+      }
+    },
+    async draftReply() { throw new Error('no comment should be drafted'); }
+  });
+  const first = await sync.sync();
+  assert.equal(first.postsChecked, 0);
+  assert.equal(cursor, null);
+  assert.equal(markerWriteAttempts, 1);
+  const second = await sync.sync();
+  assert.equal(second.postsChecked, 1);
+  assert.equal(cursor, 'post-one');
+  assert.equal(markerWriteAttempts, 1);
+  assert.deepEqual(visited, ['post-one', 'post-one']);
 });
 
 test('real inbox-shaped data becomes durable notifications and reply jobs with stable IDs', async () => {

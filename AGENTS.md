@@ -24,8 +24,6 @@ Do not rely on a previous conversation, model memory, an old Dropbox manual, or 
 - A failed source or isolated gate blocks production release.
 - Do not change production Cron, bindings, secrets, D1, public-action switches or traffic during an ordinary audit or test.
 - Keep the £0 rule. No paid fallback, upgrade, overage or quota bypass.
-- Rusty has exactly two operating modes: ONLINE and OFFLINE. OFFLINE is permitted only for a positively recorded daily Workers AI allowance-exhaustion lock with a known UTC reset; task failures, held work, verification uncertainty and transient infrastructure failures must leave Rusty ONLINE.
-- Do not manually edit the production operation-mode D1 row to force ONLINE. The deployed scheduler normalizes legacy observation/normal/paused values on its first safe wake, while preserving a genuine allowance-exhaustion lock.
 - A held item must not starve unrelated work or Profile A/Profile B.
 - Keep the handover current in `WORK-RESUME-STATE.md`; keep permanent decisions in `DECISION-LOG.md`.
 - Keep the Markdown handbook current, regenerate the Word copy after material updates, and do not leave an old copy looking authoritative.
