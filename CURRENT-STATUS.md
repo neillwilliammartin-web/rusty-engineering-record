@@ -1,3 +1,17 @@
+## 2026-12-13T10:27Z — Production v141 live (RUSTY-20261213-1027-001)
+
+- **Worker:** v141, version `cea65209-c6de-4718-81a9-63e4b7e0be33`; deployment `84045012-1fb9-4c58-92be-f504904c55e0`; 100% traffic.
+- **Exact source:** `509cab863b1626b878cbe3cf1324493f65ebb119`. Cloudflare's deployed `index.js` SHA-256 exactly matches the approved source-CI artifact (`181411ffa54135144dd7b59698097d76ad557f9486de66ee72314a8708462209`). Source CI `49097740278`, PR #204 exact-head CI `49097469036`, and isolated restart proof `49097740217` all succeeded.
+- **Live settings:** production D1 and AI binding present; public actions enabled; live test mode false; Cron unchanged at `15,45 * * * *`; D1 mode ONLINE.
+- **Read retry:** v141 retries transient connection failures up to twice for idempotent GETs only. No retries for timeouts, redirects, HTTP denials, response parsing errors or public writes.
+- **10:15 natural Profile A (v140):** completed-with-holds; 28 notifications seen, 50 unread (same snapshot repeated), 10 posts/181 comments checked, zero public actions. 09:00 Participation post rejected after 8/10; one notification reply and three initial-discussion drafts rejected after one repair. No new challenge.
+- **Public social state:** latest comment visible at 08:16 but pending verification; public profile snapshot shows 20 verified posts and 10 recent comments, only 2 verified/8 pending. No new public action confirmed after 08:16.
+- **Inbox:** scan cursor advances; page cursor remains held until complete; 50 unread. Comment marker for post `1ba4ee8d-6102-4b20-9b51-606553771a14` remains held at 8 processed IDs vs 35 `/home` unread and no continuation cursor. Do not force it or acknowledge seen notifications.
+- **Public action safety:** uncertain reply `fed9414b-4692-4d72-940c-d4fe018768a3` has one submission intent; readback only, never resubmit. Other held discussion jobs remain readback-only.
+- **Next candidate:** `rusty-one-release-candidate-scheduled-post-feedback-20261213`; tests are investigating protection of three learned editorial rules in compact scheduled-post prompts. Not deployed.
+
+---
+
 ## 2026-12-13T10:15Z — Current production and candidate state (RUSTY-20261213-1015-001)
 
 - **Production:** Worker v140 (`c34ec669-c32c-4fa7-99f6-c127e831710a`) remains at 100%; D1 ONLINE; Cron `15,45 * * * *`; public actions enabled; live test mode false.
