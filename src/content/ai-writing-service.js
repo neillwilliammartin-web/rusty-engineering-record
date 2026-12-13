@@ -523,7 +523,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : ''
     };
     const retainedWritingFeedbackRules = compactDiscussionPrompt && repairAttempt > 0
-      ? [briefText(writingBrief?.instruction, 180)].filter(Boolean)
+      ? (Array.isArray(rawBrief.writingFeedbackRules)
+          ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 180)).filter(Boolean)
+          : [])
       : (compactDiscussionPrompt || compactScheduledPostPrompt) && Array.isArray(rawBrief.writingFeedbackRules)
         ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 110)).filter(Boolean)
         : compactNotificationPrompt && Array.isArray(rawBrief.writingFeedbackRules)
@@ -576,8 +578,14 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : compactDiscussionPrompt
           ? 'Fix only the failed editorial categories: ' + buildWritingLessonInstruction(reasons)
           : 'Fix: ' + reasons.join(', ') + '. ' + buildWritingLessonInstruction(reasons) + ' Repair once: one complete 8–18-word sentence; no preamble or second sentence; finish with punctuation.';
+      const originalTaskInstruction = compactDiscussionPrompt
+        ? briefText(writingBrief?.instruction, 180)
+        : '';
+      const repairFeedbackRules = compactDiscussionPrompt
+        ? [originalTaskInstruction, ...(brief.writingFeedbackRules ?? [])].filter(Boolean).slice(0, 4)
+        : brief.writingFeedbackRules;
       const repaired = await draft({ kind, purpose: repairPurpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
-        writingBrief: { ...brief, instruction: repairInstruction },
+        writingBrief: { ...brief, instruction: repairInstruction, writingFeedbackRules: repairFeedbackRules },
         maxOutputTokens: Math.min(repairOutputTokens, boundedRepairTokens),
         maxInputChars: communityRepair ? 689 : inputLimit,
         compactPrompt: communityRepair ? 'community-repair' : compactPrompt,
