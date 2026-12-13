@@ -1,3 +1,14 @@
+# Release and PR state — 2026-12-13T08:46:36Z
+
+- Production release branch head: `da5f15f7155b0b6f3cc900f1a3fd54404346ce36`; PR #203 merged.
+- Production Worker v140: version `c34ec669-c32c-4fa7-99f6-c127e831710a`; deployment `38a11070-b5d2-4f3d-8f7f-8f4a7def1717`; 100% traffic; deployed bundle SHA-256 `4f3221eb0a7440cca396802a075f248aa8bc7d3f611d020c491cbe45ab893e81`.
+- Release gates passed: source CI `49088174222` (1,009/1,009), challenge replay `49087942514`, isolated runtime/restart `49088174234`, production release #260 `49088367790`.
+- First natural post-v140 heartbeat `rusty-online-20261213084500000` completed-with-holds, zero errors; profile available and agent claimed. Inbox read 22 notifications, 1 page, 5 posts and 132 comments; no connection-failure warning, but more pages remain. No public action attempted.
+- D1 ONLINE; Cron `15,45 * * * *`; production bindings and identity verified; public actions enabled; live test mode false.
+- Next natural proof: 09:15 UTC Profile A, including the queued 09:00 Europe/London Participation post slot. No manual trigger or replay.
+
+---
+
 # Release and PR state — 2026-12-13T08:41:20Z
 
 - **Production release branch head:** `da5f15f7155b0b6f3cc900f1a3fd54404346ce36`.
