@@ -356,7 +356,7 @@ async function finish(input, ports, now, status, details = {}) {
   const finalStatus = deadlineReached ? 'safe-work-pending' : status;
   const completionStatus = deadlineReached || finalStatus === 'partial' ? 'partial'
     : finalStatus === 'failed' ? 'failed' : 'completed';
-  const completionReason = deadlineReached ? 'logical-heartbeat-time-limit-reached' : details.reason ?? status;
+  const completionReason = deadlineReached ? input.deadlineReason ?? 'logical-heartbeat-time-limit-reached' : details.reason ?? status;
   if (typeof ports.storage.completeHeartbeat === 'function') {
     await ports.storage.completeHeartbeat(input.runId, finishedAt, {
       status: completionStatus,
@@ -385,7 +385,7 @@ async function finish(input, ports, now, status, details = {}) {
       logicalHeartbeatDeadlineReached: true,
       heartbeatFinishedAt: finishedAt,
       deadlineAt: input.deadlineAt ?? null,
-      reason: 'logical-heartbeat-time-limit-reached'
+      reason: completionReason
     } : {})
   };
 }
@@ -400,7 +400,7 @@ function heartbeatDeadlineReached(input, ports) {
 async function finishAtHeartbeatDeadline(input, ports) {
   const finishedAt = timestamp(ports.clock.now());
   return finish(input, ports, finishedAt, 'safe-work-pending', {
-    reason: 'logical-heartbeat-time-limit-reached',
+    reason: input.deadlineReason ?? 'logical-heartbeat-time-limit-reached',
     logicalHeartbeatDeadlineReached: true,
     heartbeatFinishedAt: finishedAt,
     deadlineAt: input.deadlineAt ?? null,
