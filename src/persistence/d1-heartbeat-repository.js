@@ -363,7 +363,11 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           (state='held' AND json_extract(payload_json,'$.reason') IN
             ('public-readback-not-confirmed','public-readback-unavailable','reused-reservation-readback-unavailable-or-not-authoritative')))
         AND (scheduled_at IS NULL OR scheduled_at<=?) AND (next_attempt_at IS NULL OR next_attempt_at<=?)
-        ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`,timestamp,timestamp,bounded);
+        -- A post is tied to its scheduled UTC slot day. Neither a deferred job nor
+        -- a held readback-recovery job may revive yesterday's missed post slot.
+        AND (json_extract(payload_json,'$.kind')<>'post' OR
+          date(COALESCE(scheduled_at,created_at))=date(?))
+        ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`,timestamp,timestamp,timestamp,bounded);
       return result.map(parse);
     },
     savePublicActionIntent, recordPublicOutcome,
