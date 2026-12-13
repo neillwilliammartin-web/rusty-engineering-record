@@ -1,3 +1,9 @@
+## RUSTY-20261213-1701-001 — readback recovery classification follow-up (candidate, not deployed)
+
+The 16:45 v153 natural heartbeat showed two worker steps spent on older uncertain readback work and no fresh public action attempted. PR #213's marker-only classification was incomplete: the live jobs retained `reused-reservation-readback-unavailable-or-not-authoritative`. The candidate fix classifies any job with a saved public-action intent, plus the explicit recoverable readback reasons, behind fresh work within the same priority. Regression tests reproduce the live reason and saved uncertain intent. Candidate source/test commits: `3c23be5e452963454bc80197340bfc4d2b8a3454` and `15e79e26176c9a391833bce4c26d308dc992497e`. Not deployed; exact-SHA gates and controlled release remain mandatory.
+
+---
+
 ## v153 deployed quality and challenge behaviour — 2026-12-13T16:33:49Z
 
 - Scheduled-post generation now uses an explicit first-pass checklist for originality, specificity, Rusty personality, reader value and wit/edge. Aim for 2/2 per category and 9/10 overall; the scorer, premise-alignment requirement and category floor remain unchanged.
@@ -649,9 +655,11 @@ Use the other records for their specific purposes:
 
 ### Queue fairness for read-back-only recovery
 
-- The D1 open-job list must preserve the existing numeric priority order. Within the same priority, fresh unrelated work must be scheduled before records explicitly marked `retrying-readback-only-recovery`; retain FIFO inside each group.
-- Recovery jobs are observational only. They may perform bounded exact public read-back, but must never resubmit an uncertain public write. If the platform read-back is unavailable, hold that item and continue unrelated eligible work on the next bounded step.
+- The D1 open-job list must preserve the existing numeric priority order. Within the same priority, fresh unrelated work must be scheduled before every reconciliation job, retaining FIFO within each group.
+- **Classify by durable state, not only a mutable reason string.** Any job with a saved `action_intent` is reconciliation work and must sort behind fresh work in the same priority band. Also recognise the explicit recoverable readback/reservation reasons in `RECOVERABLE_HELD_JOB_REASONS`, including `reused-reservation-readback-unavailable-or-not-authoritative`; retain compatibility with `retrying-readback-only-recovery`.
+- Recovery jobs are observational only. They may perform bounded exact public read-back, but must never resubmit an uncertain public write. If the platform read-back is unavailable, hold that item and continue unrelated eligible work on the next bounded step. A recovery attempt must not consume a fresh public-write allowance or cooldown.
 - This ordering is not permission to bypass verification, expiry, quality or action-budget controls. Original post jobs retain their higher priority than ordinary comments.
+- Regression coverage must include a queued job with the actual reservation/readback reason and a saved timed-out/uncertain action intent, then prove a fresh same-priority job sorts first. A reason-only fixture is insufficient.
 
 ### No-repeat and safe-retry rules
 
