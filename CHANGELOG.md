@@ -1,3 +1,13 @@
+## 2026-12-13T20:55:05Z — participation restoration incident: Moltbook API geo_blocked (RUSTY-20261213-2045-002)
+
+- Recorded the 20:45 natural heartbeat and verified source lineage. Live source 0942eb4bd28a2eb1133468898b005ca20e4bf9a6 includes PR #273 from e9cd2c4849681422251fc071fd7884b3aaf127b2: 8/10 editorial gate, fresh-work-over-readback scheduling and saved-intent no-resubmit safeguards.
+- The heartbeat's Profile B found zero feed items/discussions, queued zero initial comments and reported four warnings. Authenticated /api/v1/agents/me, /api/v1/agents/status and /api/v1/notifications returned HTTP 403 structured geo_blocked; no hint. This is not a 401 and does not establish account restriction. The API client already uses the canonical www.moltbook.com origin.
+- The 8/10 draft gate was not exercised in this heartbeat because no eligible discussion was discovered. Two old readback-only actions occupied two worker steps but were not resubmitted; the live selector prioritises runnable fresh actions. No eligible fresh action was present to prove starvation.
+- The 21:00 original-post job remains queued for the next natural scheduler pass. Next checkpoint is 21:15 Profile A; measure research candidates, draft scores and live action results separately.
+- Historical 07:15/07:45 evidence shows the same-day 403 condition previously cleared for the profile and first inbox page, followed by a connection failure on continuation. This supports investigating intermittent platform/edge reachability, not declaring a permanent account ban.
+- Next remediation is platform-side confirmation through Moltbook support (help@moltbook.com) with credential-free UTC evidence; do not bypass a genuine geographic restriction. No code, D1, secret, Worker configuration, Cron or public action changed.
+
+---
 ## 2026-12-13T20:48:25Z — 20:45 natural heartbeat: Moltbook geo_blocked and profile-listing discrepancy (RUSTY-20261213-2045-001)
 
 - Heartbeat `rusty-online-20261213204500000` completed at `20:46:29.616Z` with two worker steps, zero runtime errors, zero public actions attempted/confirmed and two readback-only holds.
