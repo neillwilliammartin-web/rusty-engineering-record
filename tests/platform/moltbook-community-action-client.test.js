@@ -83,6 +83,67 @@ test('comment readback requires matching text, own identity and recent timestamp
   assert.equal(result.commentId, 'c1');
 });
 
+test('comment readback can confirm an exact public profile comment when thread readback fails', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() {
+      throw Object.assign(new Error('connection failed'), {
+        code: 'CONNECTION_FAILED', endpoint: '/api/v1/posts/post_123/comments', retryAttempts: 2
+      });
+    },
+    async getAgentComments(name, options) {
+      assert.equal(name, 'Rusty');
+      assert.equal(options.limit, 100);
+      return { success: true, data: { comments: [{
+        id: 'c-profile', content: 'A useful contribution.', post_id: 'post_123',
+        created_at: '2026-12-07T12:00:03.000Z', author: { id: 'rusty-id', name: 'Rusty' }
+      }] } };
+    }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.',
+    aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }
+  }), {
+    remoteId: 'c-profile', submittedAt: '2026-12-07T12:00:00.000Z',
+    verificationRequired: false, verificationStatus: 'not-required', verified: true
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.authoritative, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.readbackSource, 'agent-profile-comments');
+  assert.equal(result.remoteId, 'c-profile');
+  assert.equal(result.verified, true);
+});
+
+test('profile-feed absence is not proof and thread readback errors retain redacted endpoint diagnostics', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() {
+      throw Object.assign(new Error('connection failed'), {
+        code: 'CONNECTION_FAILED',
+        endpoint: '/api/v1/posts/post_123/comments?token=do-not-store',
+        retryAttempts: 2,
+        platformError: 'Bearer secret-token rejected',
+        platformHint: 'check api_key=super-secret',
+        responseBodyKind: 'json',
+        responsePreview: '{"token":"super-secret","error":"connection failed"}'
+      });
+    },
+    async getAgentComments() { return { success: true, data: { comments: [] } }; }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.',
+    aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }
+  }));
+  assert.equal(result.available, false);
+  assert.equal(result.authoritative, false);
+  assert.equal(result.visible, false);
+  assert.equal(result.evidence, 'comment-not-observed-is-not-proof-of-absence');
+  assert.equal(result.readbackSource, 'agent-profile-comments');
+  assert.equal(result.primaryReadbackError.errorEndpoint, '/api/v1/posts/post_123/comments');
+  assert.equal(result.primaryReadbackError.retryAttempts, 2);
+  assert.match(result.primaryReadbackError.platformError, /Bearer \[redacted\]/u);
+  assert.doesNotMatch(JSON.stringify(result), /secret-token|super-secret|do-not-store/u);
+});
+
 test('comment readback never treats an absent or partial comment list as proof of non-visibility', async () => {
   const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient(), fetchImpl: async () => { throw new Error('not used'); } });
   const result = await client.readback(intent('thread-participation', { threadId: 'post_123', commentText: 'A useful contribution.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }));
