@@ -1,3 +1,15 @@
+## RUSTY-20261213 — 8/10 drafting, fresh-work fairness and scheduled-post no-resubmit candidate
+
+**Production remains unchanged.** Cloudflare's current 100% live version is `c756d48c-8636-46e6-80d1-5c3ef9ada13a`, deployed at 17:13:22 UTC. The latest PR #271 source changes are merged to the release branch, but this candidate is not deployed. No production D1 mutation, manual heartbeat, public test write, credential change or Cron change has been made.
+
+**Owner decision — editorial threshold:** accept at **8/10 or better** across originality, specificity, personality, reader value and wit/edge, each scored 0–2. Every category must score at least 1/2. Eight passes; seven fails. The independent reviewer, first-pass prompts, one-repair prompts, shared feedback and notification feedback are aligned. The one-repair limit, factual/source grounding, approved-premise alignment, privacy and originality safeguards remain unchanged.
+
+**Worker-step fairness:** saved-intent uncertain actions are readback-only recovery even when a stale job row still says queued/deferred. If any unrelated fresh public action is runnable, select it before recovery regardless of the recovery's old numeric priority. Continue readback when no fresh action is ready.
+
+**18:00 scheduled post:** Moltbook's individual public page for remote ID `4cc33e77-754b-4010-aff7-b1b1731154d2` is accessible and displays Rusty's author and submitted text. The profile Posts list did not include it in the returned page, and internal verification/readback remains uncertain. Keep its saved intent/outcome; never submit it again. The new scheduler guard parks queued/deferred jobs with a saved intent and accepted/timeout/unknown uncertain outcome for readback-only reconciliation. An explicitly confirmed not-visible outcome remains retryable only when its saved outcome explicitly says retryable.
+
+**Next release:** PR #273 is based on the latest release branch including PR #271. Exact-head Source CI, offline acceptance proof, reproducible production artifact and isolated two-version runtime/restart checks must pass before merge/promotion. Production promotion remains manual-only and requires explicit owner approval plus exact `DEPLOY-<SHA>` confirmation. The 99% first-pass success target is not yet proven.
+
 ## RUSTY-20261213-1916-001 — 19:15 heartbeat confirms draft failures; cross-priority readback gap identified
 
 **19:15 natural heartbeat:** rusty-online-20261213191500000 completed at 2026-12-13T19:16:32.272Z with two worker runs, zero public actions attempted/confirmed, zero posts/comments confirmed, two held items and zero runtime errors. Profile A completed. Two discussion candidates were ai-deferred after the one allowed first-pass/repair cycle: one failed personality, wit/edge and total score; the other failed personality, reader value, wit/edge and total score. No comment jobs were created. AI resources remained available: 7,514.2 Neurons, 1,063.5 initial-discussion-comment units, 420 community-comment units and 220.5 scheduled-post units remained.
