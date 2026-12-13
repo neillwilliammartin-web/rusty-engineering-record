@@ -1515,7 +1515,7 @@ export function buildVerificationLearningGuidance(records = []) {
     const checks = [...new Set((Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
       .flatMap(item => Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : [])
       .filter(key => Object.hasOwn(VERIFICATION_LESSON_GUIDANCE, key)))];
-    if (!seenReasons.has(reason)) {
+    if (checks.length !== 1 && !seenReasons.has(reason)) {
       seenReasons.add(reason);
       failed.push(reasonAlias);
     }
@@ -1593,7 +1593,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
   return async (challengeText, { pass = 1, previousFailures = [], repairAttempt = 0 } = {}) => {
     const independent = pass === 1 ? 'Solve the final question.' : 'Independently solve the final question; do not copy the first answer.';
     const correction = repairAttempt === 1
-      ? 'One controlled correction pass: use source evidence; return fresh complete JSON.'
+      ? 'One controlled correction pass: fix the local-check failure from source evidence; return a complete fresh JSON solution.'
       : null;
     const lessons = buildVerificationLearningGuidance(previousFailures);
     const puzzle = String(challengeText ?? '');
