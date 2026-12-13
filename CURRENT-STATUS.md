@@ -1,9 +1,13 @@
-# Release automation repair — 2026-12-13T20:33:51.764Z
+## Release automation proven — 2026-12-13T20:44:25.236Z
 
-- Root cause: `.github/workflows/deploy-live-release.yml` had `&& false` in the automatic `workflow_run` condition, making automatic production promotion impossible.
-- Candidate: `fix/assistant-operated-release-pipeline-20261213`, based on release head `e9cd2c4849681422251fc071fd7884b3aaf127b2`.
-- Fix: enable automatic promotion only after successful exact-SHA isolated runtime validation from an owner-originated push to the production-release branch. Source CI now asserts the actor gate and rejects a hard-disabled route. Exact artifact, provenance, migration, current-head, Cloudflare bundle/configuration and 100%-traffic checks remain intact. Manual dispatch is emergency-only.
-- Validation/deployment is pending PR checks and merge. Do not treat the process as proven until the merge triggers isolated validation, the automatic production workflow succeeds and Cloudflare independently confirms the deployed artifact.
+- PR #275 merged to `main` as `27c0555c9b250b20e59becc93b72bf304d39c28b`; PR #274 merged to `rusty-production-release-20261211` as `0942eb4bd28a2eb1133468898b005ca20e4bf9a6`.
+- Exact-SHA Source CI run `49161017561` succeeded; isolated runtime/restart/cleanup run `49161017656` succeeded; controlled production release run `49161310195` was automatically triggered by `workflow_run` and succeeded. No manual dispatch.
+- Approved artifact digest `sha256:0449e6e4258e2d42d4155633ae4bdfe0412e8e835860d2d9e9108df97ab7edf2`; source `0942eb4bd28a2eb1133468898b005ca20e4bf9a6`; `index.js` SHA-256 `d733b40d229d3447e891c902af4d5e58740470b6508c0411c30313669ce3d5ed`; source-map SHA-256 `311cd1485938f3b790b8e787bbc45595ec4e685766f9bbda1f5dd4e94eca227f`; candidate archive SHA-256 `e166c02ea28aae95dcaaa2b0883f45f2b0776ae040c05d52e2a2598df8daef98`.
+- Independent Cloudflare read-back: `rusty-moltbook-live`, version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5`, deployment `2aa4b5c7-8fbc-43d8-b26c-920275791d16`, 100% traffic (created 2026-12-13T20:42:54.245186Z). Release workflow independently verified the deployed bundle hash against the approved artifact.
+- Production configuration unchanged: D1 `DB` `7d3e71bd-77c5-4840-9e72-f38686a900b6`; AI binding present; identity `rustybollocks`; public actions enabled; live test mode false; Cron `15,45 * * * *`. Secret values were not read or exposed.
+- Independent isolated cleanup read-back: hostname/previews disabled; diagnostic token absent; public actions false; network guard true; no AI binding; isolated D1 `beef045c-1d5a-416d-b76b-0468a1065167` unchanged.
+- No production D1 migration, credential/configuration/Cron change, manual heartbeat or public Moltbook test write.
+- **Next:** inspect the next natural heartbeat for post-deployment operational proof. Deployment automation is proven end-to-end; live activity and quality remain separate operational checks.
 
 ---
 
