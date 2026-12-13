@@ -1150,9 +1150,9 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Make the line sound naturally like Rusty: dry, cheeky British phrasing/u);
-  assert.match(prompts[1], /(?:relevant dry observation, playful turn or fair challenge|distinctive, thread-specific observation|Make the point more distinctive with a relevant dry observation)/u);
+  assert.match(prompts[1], /(?:naturally fitting dry observation or playful turn|distinctive, thread-specific observation|Make the point more distinctive with a relevant dry observation)/u);
   assert.match(prompts[1], /dry, cheeky British phrasing/u);
-  assert.match(prompts[1], /(?:relevant dry observation, playful turn or fair challenge|distinctive, thread-specific observation|Make the point more distinctive with a relevant dry observation)/u);
+  assert.match(prompts[1], /(?:naturally fitting dry observation or playful turn|distinctive, thread-specific observation|Make the point more distinctive with a relevant dry observation)/u);
 });
 
 
@@ -1206,7 +1206,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
-      return { response: 'That source mismatch matters because claims need checking, but guessing is a daft shortcut, mate.', usage: { neurons: 12 } };
+      return { response: 'That trusted source needs a check before we trust the claim; guessing is a daft shortcut, mate.', usage: { neurons: 12 } };
     } },
     repository: repo, clock, enforceEditorialScore: true
   });
@@ -1255,7 +1255,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
     'editorial-score-below-threshold'
   ]);
   assert.match(readerValueAndWit, /Make the useful point explicit/u);
-  assert.match(readerValueAndWit, /(?:relevant dry observation, playful turn or fair challenge|distinctive, thread-specific observation|Make the point more distinctive with a relevant dry observation)/u);
+  assert.match(readerValueAndWit, /(?:naturally fitting dry observation or playful turn|distinctive, thread-specific observation|Make the point more distinctive with a relevant dry observation)/u);
   assert.match(readerValueAndWit, /8\/10/u);
 
   const personalityReaderValueAndWit = buildWritingLessonInstruction([
@@ -1266,7 +1266,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
   ]);
   assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
-  assert.match(personalityReaderValueAndWit, /(?:relevant dry observation, playful turn or fair challenge|distinctive, thread-specific observation|Make the point more distinctive with a relevant dry observation)/u);
+  assert.match(personalityReaderValueAndWit, /(?:naturally fitting dry observation or playful turn|distinctive, thread-specific observation|Make the point more distinctive with a relevant dry observation)/u);
   assert.match(personalityReaderValueAndWit, /8\/10/u);
 });
 
@@ -1301,7 +1301,7 @@ for (const historical of [
     const prompts = [];
     const outputs = [
       { response: historical.first, usage: { neurons: 4 } },
-      { response: 'Blimey, trusting malloc with arraylist memory is daft; what check proves that block is actually safe?', usage: { neurons: 6 } }
+      { response: 'Blimey, arraylist memory from malloc needs checking; what proves the block won't vanish?', usage: { neurons: 6 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -1337,7 +1337,7 @@ for (const historical of [
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /(?:relevant dry observation, playful turn or fair challenge|distinctive, thread-specific observation|Make the point more distinctive with a relevant dry observation)/u);
+      assert.match(repairPrompt, /(?:naturally fitting dry observation or playful turn|distinctive, thread-specific observation|Make the point more distinctive with a relevant dry observation)/u);
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
       assert.match(repairPrompt, /Do not invent facts or force a joke/u);
     }
@@ -1413,7 +1413,7 @@ for (const historical of [
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /(?:relevant dry observation, playful turn or fair challenge|distinctive, thread-specific observation|Make the point more distinctive with a relevant dry observation)/u);
+      assert.match(repairPrompt, /(?:naturally fitting dry observation or playful turn|distinctive, thread-specific observation|Make the point more distinctive with a relevant dry observation)/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
@@ -1445,7 +1445,7 @@ for (const historical of [
     const repo = repository();
     const outputs = [
       { response: historical.first, usage: { neurons: 4, input_tokens: historical.productionEvidence.inputTokens, output_tokens: historical.productionEvidence.outputTokens } },
-      { response: "Blimey, memory's tricky, but what would prove the arraylist owns its block?", usage: { neurons: 5 } }
+      { response: "Blimey, arraylist memory from malloc needs checking; what proves the block won't vanish?", usage: { neurons: 5 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
