@@ -114,11 +114,29 @@ test('intent-conflict holds are loaded for readback-only recovery, not public re
     scheduledAt: '2026-12-07T09:00:00.000Z'
   });
   await f.repository.saveJob(held);
+  await f.repository.saveIntent({
+    id: held.id, idempotencyKey: held.idempotencyKey, kind: held.kind,
+    sourceId: held.sourceId, payload: held.payload, createdAt: held.createdAt
+  });
+  await f.repository.recordOutcome({
+    actionId: held.id, idempotencyKey: held.idempotencyKey,
+    transportOutcome: 'accepted', publicReadback: 'not-visible',
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-not-confirmed' }
+  });
+  const missingIntent = createJob({
+    ...job('held-post-conflict-without-intent', 'post', 1),
+    state: 'held',
+    reason: 'public-action-intent-conflict',
+    nextAttemptAt: '2026-12-07T11:30:00.000Z',
+    scheduledAt: '2026-12-07T10:00:00.000Z'
+  });
+  await f.repository.saveJob(missingIntent);
 
   assert.ok(RECOVERABLE_HELD_JOB_REASONS.includes('public-action-intent-conflict'),
     'the scheduled runtime must recognise this held reason as eligible for its saved-intent safety gate');
-  assert.deepEqual(await f.repository.listHeldJobs(10), [held]);
-  assert.deepEqual(await f.repository.listRecoverableHeldJobs(10), [held]);
+  assert.deepEqual(await f.repository.listHeldJobs(10), [held, missingIntent]);
+  assert.deepEqual(await f.repository.listRecoverableHeldJobs(10), [held],
+    'the D1 query must exclude a held conflict job when its durable saved intent is missing');
 });
 
 test('open jobs schedule fresh same-priority work before readback-only recovery', async () => {
