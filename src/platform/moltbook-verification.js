@@ -851,8 +851,13 @@ function hasNearbyNonForceDimensionCue(challengeText, evidence) {
   const start = starts[0];
   const end = start + phraseTokens.length;
   const nearbyContext = tokens.slice(Math.max(0, start - 5), Math.min(tokens.length, end + 2)).join(' ');
-  const dimension = physicalDimension(nearbyContext);
-  return Boolean(dimension && dimension !== 'force');
+  return containsNoisyTerm(nearbyContext, [
+    'speed', 'velocity', 'distance', 'length', 'mass', 'time',
+    'meter', 'meters', 'metre', 'metres', 'second', 'seconds',
+    'minute', 'minutes', 'hour', 'hours', 'kilogram', 'kilograms',
+    'gram', 'grams', 'mile', 'miles', 'mph', 'kmh', 'kph',
+    'meterpersecond', 'meterspersecond', 'metrepersecond', 'metrespersecond'
+  ]);
 }
 
 function sourceUnitDimensionDiagnostics(challengeText) {
