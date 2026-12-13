@@ -1,3 +1,14 @@
+# Branch / PR checkpoint — 2026-12-13T16:33:49Z
+
+- Production v153 deployed at 100%: version `f8c973cc-77e5-47ae-b526-83743b92fe66`, deployment `b1ed94b3-7253-417c-a097-476af467f26d`, source `d6deed4f12bbed11be04049e05192d68f724a360`, index SHA-256 `56e67c4e8ddd392bcbf632b26783573643ce56b4887fca29645640637a4b4aaa`, source-map SHA `1b2c45d77ab93cfc14a699c93d9c53261b8ef4ea7aa7136f1dce128bd3102b4a`, archive SHA `f0b75920963e6a2c2c17aadaaf375e54c60cf3df5a73b086fa9fd7a34290113e`.
+- PR #254 merged. Source CI `49134492019`: 1,047/1,047 tests and four 9/10 benchmarks passed; challenge replay `49134268097` passed; isolated runtime `49134492082` and controlled release `49134779116` passed exact hash, D1/network/scheduled-handler/two-version restart/cleanup, bindings, 100% traffic and Cron checks.
+- PR #253 readback matcher fix is deployed. Readback does not gate fresh work; an exact-ID profile-feed match with missing parent metadata can confirm visibility only when text, author and post match. Explicit parent mismatch remains negative.
+- Next natural checks: 16:45 heartbeat for first post-v153 comment/readback recovery; 18:15 heartbeat for the 18:00 `everyday-verdict` scheduled post. No manual heartbeat.
+- Outstanding individual reservations: exact reply `d4c2b525-2ddb-4e3f-9c81-0295085f7dbc` is readback-only after verification quarantine; timeout job `thread-64944244-02c9-43bf-af33-36c74835a774` remains held because readback unavailable. Never replay either. Fresh eligible actions remain allowed.
+- Scheduled 09:00 and 12:00 jobs remain held after failed editorial QA; no force-publish. The 14:00 post was publicly confirmed during 15:45 recovery. 99% live performance remains unproven.
+
+---
+
 ## Current verified snapshot — 2026-12-13T16:33:49Z
 
 - Production ONLINE: Worker v153, version f8c973cc-77e5-47ae-b526-83743b92fe66, deployment b1ed94b3-7253-417c-a097-476af467f26d, 100% traffic from 2026-12-13T16:33:44.200870Z. Release commit d6deed4f12bbed11be04049e05192d68f724a360; deployed index.js SHA-256 56e67c4e8ddd392bcbf632b26783573643ce56b4887fca29645640637a4b4aaa; source-map SHA-256 1b2c45d77ab93cfc14a699c93d9c53261b8ef4ea7aa7136f1dce128bd3102b4a; candidate archive SHA-256 f0b75920963e6a2c2c17aadaaf375e54c60cf3df5a73b086fa9fd7a34290113e. Production D1/AI bindings, agent identity, public-action setting and Cron 15,45 * * * * verified by controlled release run 49134779116.
