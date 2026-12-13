@@ -172,6 +172,20 @@ export async function runScheduledHeartbeatStep({
       );
       active = null;
       logicalHeartbeatClosed = true;
+      if (closeReason === 'logical-heartbeat-slot-window-ended' &&
+          Array.isArray(original.pendingNormalSlots)) {
+        const currentSlotMs = Date.parse(wakeSlot);
+        const remainingSlots = original.pendingNormalSlots.filter(slot => {
+          const slotMs = Date.parse(slot);
+          return Number.isFinite(slotMs) && slotMs >= currentSlotMs;
+        });
+        if (remainingSlots.length !== original.pendingNormalSlots.length) {
+          original = await persist(repository, original, {
+            ...original,
+            pendingNormalSlots: remainingSlots
+          });
+        }
+      }
     }
   }
   // Cloudflare's scheduledTime is the authoritative slot even when the
