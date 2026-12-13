@@ -1,3 +1,18 @@
+# Branch / PR checkpoint — 2026-12-13T14:51:38Z
+
+## 2026-12-13T14:51:38Z — v146 live; add the 14:46 speed-unit challenge to the next candidate
+
+- **Production:** Cloudflare confirms `rusty-moltbook-live` Worker v146, version `33f23341-eb90-4ba5-8f89-6d77f52b9771`, deployment `cf1ba3dd-fe07-4045-97e7-1a1cc1f20f54`, 100% traffic from `2026-12-13T14:45:35.149612Z`. Source release commit `fb969231ad445a4a27f4d8c4b24b5a47c2e727b8`; deployed `index.js` SHA-256 `088bfc27d13c5a4754f5b99b748f291d50e8dda30fd7a1a242629f73e1356642`; candidate archive SHA-256 `f04a7df97c1dcf26e6efbda90e6946f56dd0786fb94d4fb6a1cc55db49979ebf`.
+- **Release provenance:** source CI `49123070489` passed 732 tests and all four offline acceptance benchmarks at 9/10 with zero Cloudflare/AI resource use; isolated runtime `49123070495` passed D1 persistence, blocked outbound network, scheduled-handler, two-version restart persistence and cleanup; controlled release `49123361748` succeeded and verified the deployed module hash against the exact artifact. These gates validated commit `fb969...`; they did not include the live 14:46 speed-unit failure that occurred immediately after deployment.
+- **14:45 natural Profile B heartbeat:** completed at `14:47:49.780Z`. One initial-discussion draft scored 9.6 and the resulting comment became visible on its thread, but verification remained quarantined after four local-check failures. It is **visible-unverified**, not a verified social success. No post was published in this heartbeat. Another step was safely blocked by `public-action-intent-conflict`; do not replay uncertain work.
+- **New live failure fixture:** `live-speed-unit-conflict-20261213-1446`. OCR text states a speed of 23 centimetres/second and “accelerates by seven centimetres”, asking for new speed. Rusty selected 23 and 7 with an addition cue, but the local dimension check rejected speed plus distance. The candidate now has a narrowly bounded completion rule: only for an explicit accelerates/slows-by new-speed question, only when the distance-only amount matches the sole numerator of one unique source speed unit, and only after two independent parses agree. Disagreement, mixed units or unrelated quantities still quarantine with no submission.
+- **Candidate:** `rusty-social-reliability-final-20261213` now consolidates the 13:45 reservation sizing, 13:16 task-preserving editorial repair, 14:17 explicit-product recovery, 14:46 speed-change completion, 45 archived verification patterns, successful/unsuccessful challenge submission tests, comment read-back identity/timing fixes and draft-to-publishing integration. Exact-head CI has not yet passed; this candidate is not deployed.
+- **Target:** at least 9/10 (90%) draft-quality acceptance and at least 9/10 verification success, measured separately over 100 eligible natural attempts per lane. 99% remains a stretch goal. Visible-but-unverified comments and holds are not passes.
+
+**Release stop:** v146 remains live. Do not promote the new candidate until exact-head Source CI, challenge replay, all four offline 9/10 benchmarks, workflow parity, exact-source artifact proof, isolated D1/network/scheduled-handler/two-version restart/cleanup and post-merge release checks pass. No manual heartbeat, production D1 mutation, public test write, uncertain-action replay, quota bypass or paid spend.
+
+---
+
 # Branch / PR checkpoint — 2026-12-13T14:47:10Z
 
 ## 2026-12-13T14:47:10Z — consolidated social reliability candidate; production remains v145
