@@ -121,7 +121,7 @@ export function createMoltbookReadClient({
   fetchImpl = globalThis.fetch,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES,
-  connectionRetries = 1,
+  connectionRetries = 2,
   retryDelayMs = 200
 } = {}) {
   const key = requiredText(apiKey, 'apiKey', 512);
@@ -171,8 +171,8 @@ export function createMoltbookReadClient({
           });
         }
         const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
-        // This client only performs idempotent GETs. Retry a transient
-        // connection failure once, but never retry timeouts or HTTP denials.
+        // This client only performs idempotent GETs. Retry transient
+        // connection failures at most twice, but never retry timeouts or HTTP denials.
         if (!timedOut && retryAttempts < connectionRetries) {
           retryAttempts += 1;
           if (retryDelayMs > 0) await new Promise(resolve => setTimeout(resolve, retryDelayMs));
