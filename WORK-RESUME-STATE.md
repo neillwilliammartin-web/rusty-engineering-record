@@ -1,3 +1,14 @@
+## 2026-12-13T08:46:36Z — Handover after first v140 heartbeat
+
+- Production Worker v140 remains ONLINE at 100%; exact source commit `da5f15f7155b0b6f3cc900f1a3fd54404346ce36`; bundle SHA-256 `4f3221eb0a7440cca396802a075f248aa8bc7d3f611d020c491cbe45ab893e81`.
+- First natural post-deployment heartbeat `rusty-online-20261213084500000` (Profile B) completed-with-holds at 08:46:36.219Z, zero errors. Profile check and authenticated agent status succeeded (`claimed`).
+- Inbox: 22 notifications seen; 50 unread; 1 page; 5/5 posts checked; 132 comments checked; 3 pending items. No replies/drafts or acknowledgements. More pages remain; global page cursor stays unchanged; per-post retry markers persist.
+- No `CONNECTION_FAILED` warning appeared in this heartbeat; only “more pages remain”. This is positive read-path recovery evidence, not proof that the retry branch was exercised.
+- Profile B: 2 discussions checked, 2 initial comments skipped; no fresh feed items. No public action attempted. Keep `thread-9289dd05-52c3-4fe6-990a-145a9a871e75` held; `attempted=false`.
+- **Next:** let the queued 09:00 Europe/London Participation slot run naturally at the 09:15 UTC Profile A wake. Continue saved inbox cursors only; never replay visible/uncertain/held actions.
+
+---
+
 ## 2026-12-13T08:41:20Z — Handover: PR #203 deployed successfully
 
 **Live production is Worker v140 at 100% traffic; D1 mode ONLINE.**
