@@ -33,6 +33,41 @@ test('prioritises a due original post and saves intent before submit and public 
   assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-07'], 1);
 });
 
+test('closes a queued action with an already-confirmed public outcome without resubmitting', async () => {
+  const now = '2026-12-13T21:45:00.000Z';
+  const h = createHarness({ now });
+  const queued = job('old-notification-reply', 'notification-reply', 1, now);
+  const intent = createPublicActionIntent({
+    id: queued.id,
+    idempotencyKey: queued.idempotencyKey,
+    kind: 'notification-reply',
+    sourceId: 'notification-1',
+    payload: { text: 'already publicly visible' },
+    createdAt: now
+  });
+  h.storage.intents.push(intent);
+  h.storage.outcomes.push({
+    actionId: queued.id,
+    transportOutcome: 'accepted',
+    publicReadback: 'visible',
+    resolution: { state: 'visible', retryable: false, reason: 'browser-public-readback-confirmed' }
+  });
+
+  const result = await engine.runHeartbeat({
+    runId: 'close-already-visible-reply',
+    leaseMs: 60_000,
+    jobs: [queued],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.job.reason, 'public-readback-already-confirmed');
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.events.includes('submit'), false);
+  assert.equal(h.events.includes('readback'), false);
+});
+
 test('rechecks deferred jobs after inbox work so a retry becoming due mid-invocation is not missed', async () => {
   let clockNow = '2026-12-11T04:15:47.000Z';
   const h = createHarness({ now: clockNow, visibleIds: ['comment-due-during-wake'] });
