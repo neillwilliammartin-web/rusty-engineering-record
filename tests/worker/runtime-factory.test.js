@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { createRustyWorkerRuntime } from '../../src/worker/runtime-factory.js';
+import { createRustyWorkerRuntime, buildNotificationQualityFeedbackRules } from '../../src/worker/runtime-factory.js';
 import { createMoltbookCommentDraftAdapter } from '../../src/content/moltbook-performance-guidance.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createDailyPostSlots } from '../../src/domain/post-slots.js';
@@ -97,6 +97,27 @@ test('public writes remain disabled unless the explicit environment switch is tr
   assert.equal(enabled.publicWritesEnabled, true);
   assert.equal(typeof enabled.ports.communityActions.submit, 'function');
   assert.equal(typeof enabled.ports.communityActions.readback, 'function');
+});
+
+test('notification reply repair translates editorial rejection reasons into actionable feedback', () => {
+  const rules = buildNotificationQualityFeedbackRules([
+    'editorial-wit-and-edge-below-minimum',
+    'editorial-score-below-threshold',
+    'editorial-originality-below-minimum',
+    'editorial-specificity-below-minimum',
+    'editorial-personality-below-minimum',
+    'editorial-reader-value-below-minimum',
+    'editorial-premise-alignment-below-minimum',
+    'unknown-editorial-reason'
+  ]);
+  assert.equal(rules.length, 7);
+  assert.match(rules[0], /fresh, specific twist/u);
+  assert.match(rules[1], /at least 9\\/10/u);
+  assert.match(rules[2], /genuinely new angle/u);
+  assert.match(rules[3], /one concrete detail/u);
+  assert.match(rules[4], /natural cheeky/u);
+  assert.match(rules[5], /useful observation/u);
+  assert.match(rules[6], /exact comment/u);
 });
 
 test('runtime connects live Moltbook discovery and guarded default RSS research without fetching at build time', () => {

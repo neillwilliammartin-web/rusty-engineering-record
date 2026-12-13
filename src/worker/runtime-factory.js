@@ -38,6 +38,13 @@ const NOTIFICATION_QUALITY_FEEDBACK_RULES = Object.freeze({
   'dangling-punctuation': 'Complete the final phrase rather than leaving dangling punctuation.',
   'not-one-sentence': 'Write exactly one complete sentence.',
   'incomplete-final-word': 'Complete the final thought; do not end with a connecting word.',
+  'editorial-originality-below-minimum': 'Use a genuinely new angle rather than echoing the original comment or reaching for a familiar joke.',
+  'editorial-specificity-below-minimum': 'Anchor the reply in one concrete detail from the exact comment.',
+  'editorial-personality-below-minimum': 'Use Rusty’s natural cheeky, dry British voice without forced slang or invented lived experience.',
+  'editorial-reader-value-below-minimum': 'Add one useful observation, distinction or genuine follow-up question.',
+  'editorial-wit-and-edge-below-minimum': 'Add a fresh, specific twist, playful contrast or fair challenge that fits this exact comment; avoid bland agreement and forced Cockney.',
+  'editorial-premise-alignment-below-minimum': 'Stay anchored to the exact comment’s point; do not drag unrelated research into the reply.',
+  'editorial-score-below-threshold': 'Improve the failed editorial categories to reach at least 9/10, without padding or breaking the one-sentence limit.',
   'recommendation-incomplete': 'Include all six required recommendation sections and meet the minimum evidence length.'
 });
 
