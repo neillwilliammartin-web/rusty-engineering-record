@@ -1,6 +1,12 @@
-## 2026-12-13T14:57:10Z — v148 live; candidate PR #229 held
+## 2026-12-13T15:08:20Z — v148 live; PR #234 awaiting exact-head validation
 
-Production v148 is at 100% traffic from source commit `088ae1fe48593800c43720b7f983c2b7d8c3886f`; deployed module SHA-256 `2dee8891902b792fadea9aba2ee58822800531f8b5f0ab8b4c0b9c69425fc248`. Source CI `49124253113`, isolated runtime `49124253159`, and controlled release `49124506568` all succeeded for that exact source/artifact. The 14:46 speed-delta unit completion is only in candidate PR #229; its latest challenge replay is failing, so do not merge or deploy it. The next natural heartbeat is due at 15:15 UTC; verify v148 without manually invoking the handler or replaying the 14:45 visible-but-unverified comment.
+Production v148 remains at 100% traffic from source commit `088ae1fe48593800c43720b7f983c2b7d8c3886f`. Candidate PR #234 has 126/126 focused verification tests and 12/12 captured challenge replays passing. Full Source CI `49125458772` failed on three stale prompt/learning-map assertions; the source prompt has been corrected to restore the compound-number example, factor cue and exact unit-invariant wording. A new exact-head full suite is required before merge. The 14:45 comment remains visible but unverified; do not replay it. Next natural heartbeat 15:15 UTC.
+
+---
+
+## 2026-12-13T14:57:10Z — v148 live; candidate PR #234 held
+
+Production v148 is at 100% traffic from source commit `088ae1fe48593800c43720b7f983c2b7d8c3886f`; deployed module SHA-256 `2dee8891902b792fadea9aba2ee58822800531f8b5f0ab8b4c0b9c69425fc248`. Source CI `49124253113`, isolated runtime `49124253159`, and controlled release `49124506568` all succeeded for that exact source/artifact. The 14:46 speed-delta unit completion is only in candidate PR #234; its latest challenge replay is failing, so do not merge or deploy it. The next natural heartbeat is due at 15:15 UTC; verify v148 without manually invoking the handler or replaying the 14:45 visible-but-unverified comment.
 
 ---
 
