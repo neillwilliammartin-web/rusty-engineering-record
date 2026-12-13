@@ -31,19 +31,33 @@ function publicReadbackState(readback) {
   return readback.visible ? 'visible' : 'not-visible';
 }
 
-function submissionEvidenceOf(submission) {
+function submissionEvidenceOf(submission, observedAt = null) {
   const result = submission?.result?.data ?? submission?.result ?? {};
   const comment = result?.comment ?? result?.data?.comment ?? null;
-  const candidateId = comment?.id ?? result?.comment_id ?? result?.id ?? submission?.remoteId;
+  const post = result?.post ?? result?.data?.post ?? null;
+  const candidateId = comment?.id ?? post?.id ?? result?.comment_id ?? result?.id ?? submission?.remoteId;
   const remoteId = typeof candidateId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(candidateId)
     ? candidateId : null;
+  const submittedAt = [
+    submission?.submittedAt,
+    comment?.created_at,
+    comment?.createdAt,
+    post?.created_at,
+    post?.createdAt,
+    submission?.recordedAt,
+    observedAt
+  ].find(value => typeof value === 'string' && Number.isFinite(Date.parse(value)));
   return {
     accepted: submission?.accepted === true,
     verificationRequired: submission?.verificationRequired === true,
     verificationStatus: typeof submission?.verificationStatus === 'string'
       ? submission.verificationStatus.slice(0, 40) : 'unknown',
     verified: submission?.verified === true,
-    remoteId
+    ...(submission?.verificationReason ? { verificationReason: String(submission.verificationReason).slice(0, 120) } : {}),
+    ...(Number.isInteger(submission?.verificationAttemptCount)
+      ? { verificationAttemptCount: submission.verificationAttemptCount } : {}),
+    ...(submittedAt ? { submittedAt: new Date(Date.parse(submittedAt)).toISOString() } : {}),
+    ...(remoteId ? { remoteId } : {})
   };
 }
 
@@ -72,8 +86,13 @@ async function saveJob(job, storage, jobs) {
 }
 
 async function reconcileReusedReservation({ job, intent, reservation, previousOutcome, now, storage, communityActions, jobs }) {
+  const readbackSubmission = previousOutcome?.submissionEvidence
+    ? { ...previousOutcome.submissionEvidence, recordedAt: previousOutcome.recordedAt ?? null }
+    : previousOutcome?.recordedAt
+      ? { recordedAt: previousOutcome.recordedAt }
+      : null;
   let readback;
-  try { readback = await communityActions.readback(intent, previousOutcome?.submissionEvidence ?? null); } catch { readback = null; }
+  try { readback = await communityActions.readback(intent, readbackSubmission); } catch { readback = null; }
   const state = publicReadbackState(readback);
   const running = transitionJob(job, 'running', { reason: 'reconciling-existing-community-action-reservation' });
   const priorTransport = previousOutcome?.transportOutcome ?? 'unknown-before-recovery';
@@ -255,8 +274,12 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     // unnecessary and unavailable in the isolated environment.
     publicReadback = 'not-visible';
   } else {
-    try { readback = await communityActions.readback(intent, submitResponse); } catch { readback = null; }
+    const submissionForReadback = submitResponse
+      ? { ...submitResponse, submittedAt: submitResponse.submittedAt ?? observedAt }
+      : null;
+    try { readback = await communityActions.readback(intent, submissionForReadback); } catch { readback = null; }
     publicReadback = publicReadbackState(readback);
+    submitResponse = submissionForReadback;
   }
   const resolution = resolvePublicAction(intent, transportOutcome, publicReadback);
 
@@ -320,7 +343,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       publicReadback,
       resolution,
       publicReadbackEvidence: readback,
-      submissionEvidence: submissionEvidenceOf(submitResponse)
+      submissionEvidence: submissionEvidenceOf(submitResponse, observedAt)
     });
   } catch { outcomeSaved = false; }
 
