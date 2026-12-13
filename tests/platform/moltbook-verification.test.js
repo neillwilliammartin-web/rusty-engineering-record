@@ -997,6 +997,16 @@ test('nested post challenge aliases and pending status are treated as verificati
 test('recovers clear obfuscated Moltbook force and speed challenge patterns from live failures', async () => {
   const cases = [
     {
+      name: 'force reduction expressed as the other claw grabbing away a grounded magnitude',
+      challenge: 'ThE] ClAw^ FoRcE- Of- ThE lOo.oBbSsStErRr~ Is FIfTy {NeUwToNs} BuT| ThE OtHeR ClAw/ GrAbS- aWaY tWeNtY tWo <NeUwToNs>, WhAt Is ThE ToTaL- FoRcE?',
+      // Mirror the live failure: the model parses the two magnitudes and a
+      // subtraction operator but omits the exact operation/question evidence.
+      // The deterministic local evidence layer must recover only the wording
+      // actually present in the source challenge.
+      solution: { operandA: 50, operandB: 22, operator: '-', confidence: 0.99 },
+      answer: '28.00'
+    },
+    {
       name: 'force reduction expressed as reduces force by',
       challenge: 'A] lO b-StEr ClAw] ApPlIeS^ tHiRrTtY NooToNs~ BuT/ mO lTtInG ReDuCeS| fOrCe< bY^ tW eLvE, Um- wHaT/ Is] ReMaInInG} FoRcE?',
       solution: { operandA: 30, operandB: 12, operator: '-', confidence: 0.99,

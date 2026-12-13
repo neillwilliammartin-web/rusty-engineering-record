@@ -1,5 +1,16 @@
 # Rusty engineering changelog
 
+## 2026-12-13T03:52:51.746Z — Recognise explicit “grabs away” force-reduction evidence (RUSTY-20261213-0352-001)
+
+- **Status:** candidate prepared; exact-SHA checks pending.
+- **Observed at (UTC):** `2026-12-13T03:46:54.408Z` (saved challenge-learning record for public comment `515ff71e-d9bd-4a73-9044-e91c3d51998b`).
+- **Recorded failure:** challenge was quarantined after four bounded local-check attempts. The solver parsed the two force magnitudes and proposed subtraction in its first attempts, but did not ground the operation/question evidence. The learning record was retained.
+- **Candidate created at (UTC):** `2026-12-13T03:52:51.746Z`; branch `candidate/recognise-explicit-grabs-away-force-cue-20261213`; base commit `a0949bb2b8bf2299c9373a5d407ca5c2c55ab264`.
+- **Fix:** recognise the exact noisy “grabs away” phrasing as an explicit subtraction cue, and allow “total force” as the requested result only when that explicit reduction cue and grounded operand evidence are both present.
+- **Safety:** ambiguous two-claw force totals without an explicit reduction/direction remain quarantined. The already-visible comment remains visible-unverified and must not be resubmitted. No live challenge retry, production D1 write, Workers AI request or public Moltbook write is part of this candidate.
+- **Regression:** added the exact captured challenge as an offline fixture where the model supplies operands/operator but omits verbatim evidence; the source-evidence layer must recover only from the exact text.
+- **Implementation commit:** pending. **Source CI:** pending. **Isolated proof:** pending. **Deployment:** pending.
+
 ## 2026-12-13T03:46:56.378Z — First post-v133 heartbeat read-back
 
 - **Heartbeat:** `rusty-online-20261213034500000`, scheduled `2026-12-13T03:45:00.000Z`, started `2026-12-13T03:45:47.828Z`; report last updated `2026-12-13T03:46:56.378Z` and remains `in-progress`. Do not mark complete.
