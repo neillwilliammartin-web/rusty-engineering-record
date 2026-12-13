@@ -1150,7 +1150,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Make the line sound naturally like Rusty: dry, cheeky British phrasing/u);
-  assert.match(prompts[1], /thread-specific dry observation or fair challenge when it fits/u);
+  assert.match(prompts[1], /naturally fitting dry observation or playful turn/u);
   assert.match(prompts[1], /dry, cheeky British phrasing/u);
   assert.match(prompts[1], /Use dry wit or a playful turn only when it naturally fits/u);
 });
@@ -1239,7 +1239,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.match(prompt, /8\/10/i);
   assert.match(prompt, /every category must score at least one/i);
   assert.match(prompt, /one precise detail from this thread/i);
-  assert.match(prompt, /one unmistakable subject anchor from the source/i);
+  assert.match(prompt, /retain at least one distinctive subject term from the source/i);
   assert.match(prompt, /one useful point/i);
   assert.match(prompt, /Make one useful point rather than summarising/i);
   assert.match(prompt, /Use dry wit or a playful turn only when it naturally fits/i);
@@ -1256,7 +1256,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
     'editorial-score-below-threshold'
   ]);
   assert.match(readerValueAndWit, /Make the useful point explicit/u);
-  assert.match(readerValueAndWit, /fresh, fair contrast or playful turn tied to the exact thread/u);
+  assert.match(readerValueAndWit, /thread-specific dry observation or fair challenge when it fits/u);
   assert.match(readerValueAndWit, /8\/10/u);
 
   const personalityReaderValueAndWit = buildWritingLessonInstruction([
