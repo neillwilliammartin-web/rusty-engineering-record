@@ -1536,8 +1536,8 @@ test('quarantines a repeated total-force challenge with no direction after two i
     operandB: 7,
     operator: '+',
     confidence: 0.99,
-    aE: 'twenty five',
-    bE: 'seven',
+    aE: 'twenty five newtons',
+    bE: 'seven newtons',
     opE: 'total force',
     qE: 'what is the total force?'
   };
