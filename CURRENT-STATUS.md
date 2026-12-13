@@ -12,8 +12,8 @@
 - Public actions attempted: 2; actions confirmed in the heartbeat report: 1; scheduled posts confirmed: 1; comments confirmed in the report: 0; held: 1; runtime errors: 0.
 - The held scheduled-post reservation was reconciled and its post publicly confirmed without a second submission.
 - A fresh discussion reply was attempted after that readback-only recovery, proving the recovery path did not silence unrelated work.
-- The reply was not platform-verified: its force challenge lacked direction. A later public thread API readback found the exact comment under its intended parent. It is publicly visible and correctly nested, but verification remains pending; do not repost it or count it as verified.
-- The first thread readback was temporarily behind the profile-comment listing. The profile fallback did not expose parent_id, so the initial report conservatively held the reply. Subsequent thread API readback confirmed the relationship.
+- The reply was not platform-verified: its force challenge lacked direction and was quarantined after four local-check failures. The profile-comment readback found the exact comment ID but reported a parent mismatch. The durable D1 action outcome still records `publicReadback: not-visible` and `resolution: uncertain`; no later authoritative parent confirmation is recorded. Do not repost it or count it as publicly confirmed.
+- The profile fallback did not provide sufficient parent evidence. An exact comment ID with a parent mismatch must remain uncertain until a subsequent authoritative thread readback is durably recorded.
 
 ### Active candidate PR #251 — not deployed
 
