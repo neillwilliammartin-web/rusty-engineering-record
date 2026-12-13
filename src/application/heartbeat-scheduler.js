@@ -86,7 +86,7 @@ async function closeAgedLogicalHeartbeat(repository, previous, heartbeat, now, r
         id: `${heartbeat.id}:logical-heartbeat-closed`,
         heartbeatId: heartbeat.id,
         at: now,
-        type: 'logical-heartbeat-time-limit-reached',
+        type: reason === 'logical-heartbeat-slot-window-ended' ? reason : 'logical-heartbeat-time-limit-reached',
         description: note,
         details: {
           reason,
