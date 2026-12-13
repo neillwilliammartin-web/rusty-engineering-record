@@ -213,9 +213,44 @@ test('the solver prompt warns against repeating an answer from a recorded failur
   });
   assert.match(prompt, /Failure lesson: Force direction must be explicit/iu);
   assert.match(prompt, /Failure lesson: Use one complete operation cue; conflicts hold/iu);
-  assert.ok(prompt.includes('Force vectors need explicit same/opposite direction; scalar scaling needs none'));
+  assert.ok(prompt.includes('For force-vector addition or subtraction between separately stated forces, require explicit same/opposite direction. Scalar multiplication by an explicit count of identical force-producing units does not require direction'));
   assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
   assert.equal(prompt.includes('99.00'), false);
+});
+
+test('challenge solver distinguishes an identical-force-source count from vector addition', async () => {
+  const challenge = String.raw`U]m Lo bS tEr^ ClAw] Fo RcE] Is^ ThIrTy NeW]To Ns- AnD] It^ UsEs/ TwO ClAwS, WhAt] Is^ ThE To TaL Fo RcE?`;
+  const expected = {
+    operandA: 30, operandB: 2, operator: '*', confidence: 1,
+    aE: 'ThIrTy NeW]To Ns', bE: 'TwO',
+    opE: 'It^ UsEs/ TwO ClAwS', qE: 'WhAt] Is^ ThE To TaL Fo RcE?'
+  };
+  const prompts = [];
+  const solver = createWorkersAiChallengeSolver({
+    async run(_model, request) {
+      prompts.push(request.messages[0].content);
+      return { response: JSON.stringify(expected) };
+    }
+  });
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async (_text, { pass }) => solver(challenge, { pass }),
+    fetchImpl: async (_url, init) => {
+      assert.equal(JSON.parse(init.body).answer, '60.00');
+      return response({ success: true, content_type: 'comment', content_id: 'two-claws-scalar' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(prompts.length, 2);
+  for (const prompt of prompts) {
+    assert.match(prompt, /shortest exact source phrase that proves the operation/u);
+    assert.match(prompt, /count of those units .*dimensionless scalar multiplier/u);
+    assert.match(prompt, /two separately specified force vectors as a scalar count/u);
+    assert.match(prompt, /Scalar multiplication by an explicit count of identical force-producing units does not require direction/u);
+    assert.doesNotMatch(prompt, /total force still requires explicit direction/u);
+  }
 });
 
 test('challenge solver extracts structured text responses and records bounded response metadata', async () => {
@@ -495,7 +530,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.match(prompt,/distractor/iu);
  assert.match(prompt,/compatible dimensions, except an explicit scalar multiplier applied to one physical quantity/iu);
  assert.match(prompt,/A speed change explicitly phrased as accelerates\/slows by X may inherit one unambiguous speed unit/iu);
- assert.ok(prompt.includes('Force vectors need explicit same/opposite direction; scalar scaling needs none'));
+ assert.ok(prompt.includes('For force-vector addition or subtraction between separately stated forces, require explicit same/opposite direction. Scalar multiplication by an explicit count of identical force-producing units does not require direction'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
  assert.match(prompt,/Missing or conflicting cues/iu);
  assert.ok(prompt.includes('Quote the full number phrases exactly in aE/bE'));
@@ -526,7 +561,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  });
  assert.ok(prompt.includes('Quote the full number phrases exactly in aE/bE'));
  assert.match(prompt, /compatible dimensions, except an explicit scalar multiplier applied to one physical quantity/iu);
- assert.ok(prompt.includes('Force vectors need explicit same/opposite direction; scalar scaling needs none'));
+ assert.ok(prompt.includes('For force-vector addition or subtraction between separately stated forces, require explicit same/opposite direction. Scalar multiplication by an explicit count of identical force-producing units does not require direction'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only'));
  assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95'));
  assert.match(prompt, /never guess or mix dimensions/iu);
