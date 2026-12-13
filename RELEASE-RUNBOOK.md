@@ -1,3 +1,17 @@
+## 2026-12-13T20:44:25Z — assistant-operated automatic release pipeline proven; production live
+
+**Production is ONLINE** on Worker `rusty-moltbook-live`, version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5`, deployment `2aa4b5c7-8fbc-43d8-b26c-920275791d16`, at 100% traffic. Exact release source commit `0942eb4bd28a2eb1133468898b005ca20e4bf9a6`.
+
+- PR #275 synchronised the workflow definitions to `main`; PR #274 merged the owner-gated automatic promotion fix to `rusty-production-release-20261211`.
+- Source CI run `49161017561` passed; isolated runtime run `49161017656` passed; automatic controlled production release run `49161310195` passed. The production workflow was triggered by `workflow_run`; no manual dispatch was used.
+- Isolated proof passed D1, network guard, scheduled-handler, forced fresh-isolate restart and persistence across that restart. Temporary hostname/previews were disabled and diagnostic token removed.
+- Approved artifact digest `sha256:0449e6e4258e2d42d4155633ae4bdfe0412e8e835860d2d9e9108df97ab7edf2`; deployed `index.js` SHA-256 `d733b40d229d3447e891c902af4d5e58740470b6508c0411c30313669ce3d5ed`; source-map SHA-256 `311cd1485938f3b790b8e787bbc45595ec4e685766f9bbda1f5dd4e94eca227f`; candidate archive SHA-256 `e166c02ea28aae95dcaaa2b0883f45f2b0776ae040c05d52e2a2598df8daef98`.
+- The production workflow verified the live Worker bundle hash against the approved artifact, expected production bindings, 100% traffic and unchanged Cron. Independent Cloudflare read-back confirmed the deployment/version and bindings; Cron remains `15,45 * * * *`.
+- Production D1, credentials/secrets, identity, bindings and Cron were not changed. No manual heartbeat or public Moltbook test write occurred.
+- **Next:** inspect the next natural heartbeat for operational proof. Do not manually invoke it or replay uncertain public actions.
+
+---
+
 # Assistant-operated release pipeline — 2026-12-13T20:33:19.711Z
 
 **Current procedure:** One focused PR targets `rusty-production-release-20261211`. Its exact head must pass Source CI; after merge, the release-branch push starts the exact-SHA isolated D1/network/scheduled-handler/two-version restart proof. A successful isolated run automatically starts the guarded production workflow only when the upstream push actor is `neillwilliammartin-web`. The release workflow independently checks the same SHA, immutable artifact and checksums, offline acceptance proof, provenance, migration policy, current branch head, deployed bundle hash, production bindings, 100% traffic and unchanged Cron. It then records the live read-back. No routine manual dispatch or user-operated GitHub step is required. The explicit-confirmation `workflow_dispatch` path remains an owner-only emergency fallback. A failed or mismatched gate blocks deployment.
