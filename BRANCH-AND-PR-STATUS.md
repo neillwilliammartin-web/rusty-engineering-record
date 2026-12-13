@@ -1,3 +1,11 @@
+## RUSTY-20261213-1613-001 — PR #251 candidate update
+
+- Source commit `5c1f7b548fcaf3915fd9944ffc39c5fd1dc840ca` restores “total force” as a narrowly scoped operation-evidence phrase when both operands are grounded force magnitudes.
+- The independent direction guard remains in force and must quarantine unspecified vector direction. This corrects the intended failure classification without restoring broad force-scaling acceptance.
+- Exact-head challenge replay and Source CI are pending. PR #251 remains the single combined candidate; no production deployment has occurred.
+
+---
+
 ## RUSTY-20261213-1610-001 — PR #251 candidate repair
 
 - PR #251 remains the single combined candidate for scheduled-post first-pass quality/shared repair accounting and deterministic challenge-failure handling.
