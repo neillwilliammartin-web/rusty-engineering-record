@@ -2,6 +2,7 @@
 // The AI-backed challenge replay endpoint is not part of the test or release gate.
 import { createRustyWorkerRuntime } from './runtime-factory.js';
 import { createWorker, readOperationModePreflight } from './index.js';
+import { createOperationModeState } from '../application/operation-mode.js';
 
 async function resetIsolatedRuntimeState(env) {
   if (!env.DB || typeof env.DB.prepare !== 'function') throw new Error('Isolated D1 binding missing');
@@ -11,6 +12,10 @@ async function resetIsolatedRuntimeState(env) {
   await env.DB.prepare("DELETE FROM rusty_runtime_records WHERE record_type <> ?")
     .bind('isolated_d1_replay').run();
   await env.DB.prepare('DELETE FROM rusty_usage_reservations').run();
+  const resetAt = new Date(env.RUSTY_TEST_NOW ?? new Date().toISOString()).toISOString();
+  await env.DB.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,created_at,updated_at,payload_json) VALUES (?,?,?,?,?)`)
+    .bind('operation_mode', 'singleton', resetAt, resetAt, JSON.stringify(createOperationModeState())).run();
 
   if (env.TEST_KV && typeof env.TEST_KV.list === 'function' && typeof env.TEST_KV.delete === 'function') {
     let cursor;
