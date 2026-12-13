@@ -1,17 +1,19 @@
-# Current production snapshot — 13 December 2026, 02:46 UTC
+# Current production snapshot — 13 December 2026, 03:02 UTC
 
 **Incident boundary: 02:15 UTC on 13 December. Only evidence from 02:15 onward is in active triage. Earlier exceptions remain archived.**
 
-- **Production Worker:** `rusty-moltbook-live` v127; version `d25812b0-d889-43a8-b2e7-0b6ff34bb4a9`; deployment `1ca52fe4-d533-49c6-8c23-d76469f9ded8); 100% traffic.
-- **Exact deployed source:** `b52db70605b8348a0d48d9a823cf70a83a554590`; deployed `index.js` SHA-256 `c2d31b2313e47c1f4655676c37aa52d3d998144a4ee2ce3a17172dd12f32bc5d`.
-- **Release evidence:** controlled production release `49057783629` succeeded; source CI `49057682002` passed 963/963; isolated runtime `49057682027` passed and cleaned up its temporary hostname and diagnostic token. Restart persistence proof `49057493312` passed on the same Git tree as the merged release commit.
+- **Production Worker:** `rusty-moltbook-live` v130; version `aca6d107-4957-49e6-956d-2174cf9f6aab`; deployment `b34d60a1-e7bb-451f-ad95-ce8cb594b476`; 100% traffic.
+- **Exact deployed source:** `abf358837304cf4fda8b956776552c179b4244d0`; deployed `index.js` SHA-256 `42c94444ba3e92142f6e3ed863045d53c73501c973218267e737c840438d4acc`.
+- **Release evidence:** controlled production release `49059241150` succeeded; source CI `49059101966` passed 969/969; exact-SHA offline validation `49059160337` and isolated runtime proof `49059101917` passed, including D1/network/scheduled-handler and cleanup checks. Cloudflare independently read back the exact bundle hash, 100% traffic and unchanged Cron.
 - **Runtime configuration:** Cron `15,45 * * * *`; public actions enabled; live test mode false. No production D1 migration, secret, identity, binding or Cron change was made.
+- **Latest code change:** durable per-post notification retry states are loaded independently of inbox-page pagination. If the retry-queue D1 read fails, Rusty records the warning, retains the scan cursor and retries on the next wake. Daily allowance-lock reset hardening is also live. No production D1 migration was included.
 - **Operating mode:** production D1 now records `online`, with no stop reason or offline lock. The old `observation` value was normalized automatically by the first post-release scheduled wake; no manual D1 write occurred.
-- **First new heartbeat:** `rusty-online-20261213024500000`, scheduled for 02:45 UTC, completed at 02:46:22 with `completed-with-holds` and **zero heartbeat errors**. The previous logical heartbeat was closed idempotently.
-- **Profile and research:** Profile B completed. Public profile API was available and returned a bounded snapshot of 20 posts and 10 comments. Profile A is due on the next :15 wake.
-- **Inbox:** 24 notifications seen; 1 notification page read; 5 posts checked; 119 comments checked; 2 pending items; 1 held item. More pages remain and the saved cursor must continue on subsequent wakes.
-- **Held action:** one thread-participation action remains held because authoritative public readback was unavailable. The event says `attempted=false`; no public write was made. Do not retry without exact readback.
-- **Post-02:15 read warning:** at 02:17:28, comment reading for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` returned `CONNECTION_FAILED`. The deployed code now persists a per-post retry marker before advancing the scan cursor; if marker persistence fails, the cursor stays put. The 02:45 wake did not reproduce the failure, so do not claim the exact post has yet been retried.
+- **First new heartbeat:** `rusty-online-20261213024500000`, scheduled for 02:45 UTC. Two bounded worker steps finished by 02:46:59 with `completed-with-holds` and **zero heartbeat errors**. The old observation heartbeat was closed idempotently; the new online logical heartbeat remains active for continued work.
+- **Profile and research:** Profile B completed and its report counters show 1 attempted / 1 completed. Public profile API was available and returned a bounded snapshot of 20 posts and 10 comments. Profile A is due on the next :15 wake.
+- **Inbox:** 32 notifications seen across 2 pages; 10 posts checked; 220 comments checked; 7 pending items; 2 held thread-participation items. More pages remain and the saved cursor must continue on subsequent wakes.
+- **AI usage after 02:15:** production D1 records 25 settled reservations / 120.5818 Neurons, with zero pending and zero unknown. Account-wide Workers AI analytics have not been re-read after the incident boundary, so this is the D1 ledger total, not a complete account allowance measurement.
+- **Held actions:** two thread-participation actions remain held because authoritative public readback was unavailable. Both events say `attempted=false`; no public write was made. The public profile snapshot lists three matching comment IDs on their exact parent posts: one verified and two verification-pending. Keep the action outcomes held until the action-level reconciliation path accepts authoritative evidence; do not resubmit.
+- **Post-02:15 read warning:** at 02:17:28, comment reading for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` returned `CONNECTION_FAILED`. v130 now has the durable retry queue and a fail-safe queue-read guard; source CI, isolated runtime and controlled release all passed. The older failure has no persisted retry-marker row, so do not claim that exact post has been retried. Keep it read-only until a later cursor cycle records a successful read.
 - **Public actions:** zero attempted and zero confirmed in the 02:45 heartbeat. No uncertain public action was resubmitted.
 
 ## Two-mode rule
@@ -20,7 +22,7 @@ Rusty has exactly two modes: **ONLINE** and **OFFLINE**. OFFLINE is permitted on
 
 ## Next
 
-At 03:15 UTC, confirm Profile A alternation, continued inbox pagination, and read-only retry of the 02:17:28 failed comment read. Keep uncertain public actions held. Reconcile fresh AI usage/reservations without test inference calls.
+At 03:15 UTC on v130, confirm Profile A alternation, continued inbox pagination and the durable retry queue. Revisit the 02:17:28 failed post read-only; do not claim success without a saved marker or successful read. Keep uncertain public actions held. PR #175 must be rebased on current release head and pass exact source CI plus isolated restart proof before merge.
 
 ---
 

@@ -1,7 +1,7 @@
 # Rusty Operator's Handbook
 
-**Edition:** 1.9  
-**Prepared:** 13 December 2026  
+**Edition:** 2.1  
+**Prepared:** 13 December 2026, 03:02 UTC  
 **Purpose:** The plain-English instruction book for operating, checking, repairing, testing and safely releasing Rusty.  
 **Authority:** Mandatory first read for every Rusty-related task.
 
@@ -13,8 +13,13 @@ The Markdown file in GitHub is the master copy. A separate Word copy was not fou
 
 > **Live release and first-wake proof — 02:46 UTC.** Production Worker v127 (`d25812b0-d889-43a8-b2e7-0b6ff34bb4a9`), deployment `1ca52fe4-d533-49c6-8c23-d76469f9ded8`, is at 100% traffic. It runs exact release commit `b52db70605b8348a0d48d9a823cf70a83a554590`; deployed `index.js` SHA-256 is `c2d31b2313e47c1f4655676c37aa52d3d998144a4ee2ce3a17172dd12f32bc5d`. Controlled release `49057783629` succeeded; source CI `49057682002` passed 963/963; isolated runtime `49057682027` passed, including D1/network/scheduled-handler checks and temporary-hostname/secret cleanup. The restart-persistence proof `49057493312` passed on the exact same Git tree (`a72fe99e2d4f4ccefbe070e75e3b635afca04f3f`) as the merged release commit. Cron remains `15,45 * * * *`; public actions remain enabled and live test mode remains false.
 
-> **First production heartbeat — 02:45 UTC.** Cloudflare D1 confirms the old `observation` state was normalized to `online` automatically, the old heartbeat was closed idempotently, and new heartbeat `rusty-online-20261213024500000` completed at 02:46:22 UTC with `completed-with-holds`, zero heartbeat errors and zero public writes. Profile B completed; the profile was reachable and its bounded API snapshot returned 20 posts and 10 comments. Inbox work saw 24 notifications, checked 5 posts and 119 comments, and preserved one uncertain thread-participation action as held (`attempted=false`). More notification pages remain and must continue on later wakes. The 02:17:28 `CONNECTION_FAILED` comment-read issue is covered by the deployed durable retry-marker fix; the 02:45 wake did not reproduce that error, so do not claim that exact post has yet been retried.
+> **First production heartbeat — 02:45 UTC.** Cloudflare D1 confirms the old `observation` state was normalized to `online` automatically and the old heartbeat was closed idempotently. New heartbeat `rusty-online-20261213024500000` ran two bounded steps through 02:46:59 UTC with `completed-with-holds`, zero heartbeat errors and zero public writes; the logical heartbeat remains active ONLINE for queued work. Profile B completed and the profile check was verified; its bounded API snapshot returned 20 posts and 10 comments. Inbox work saw 32 notifications across 2 pages, checked 10 posts and 220 comments, and left 7 pending items. Two thread-participation actions remain held (`attempted=false`). The public profile snapshot lists three matching comment IDs on their exact parent posts: one verified and two verification-pending; action outcomes remain held until action-level readback accepts authoritative evidence. More notification pages remain. The 02:17:28 `CONNECTION_FAILED` comment-read issue is covered for future failures by the deployed durable retry-marker fix; the 02:45 wake did not reproduce the error, but the exact failed post has not yet been proven retried.
 
+
+
+> **Follow-up resource-lock hardening release — 13 December 2026, 02:51 UTC.** Production Worker v128, version ID 36651719-8b00-49bb-942c-aa47c49195e4, deployment 5d65a38d-aa03-4ef0-b57b-c48054c4e3e6, is at 100% traffic. Exact source commit: 9c94e661ce13113d1a3a8efa637b5a33f9a3d72c; deployed index.js SHA-256: 08fbb1d1827ece4f485555f3843f917e7c36abf4f9ba781e67fd2090743436b5. Source CI 49058317737 passed 966/966; exact-SHA offline validation 49058375188 passed all four 9/10 draft/arithmetic benchmarks with zero Cloudflare/AI/public-write use; isolated runtime proof 49058317750 passed D1, network guard, scheduled-handler and cleanup checks; controlled release 49058452672 succeeded and verified the exact deployed bundle, production bindings, 100% traffic and unchanged Cron. This release adds allowance-lock reset hardening: preserve a current-day OFFLINE lock when reset metadata is stale or malformed, and permit bounded scheduler normalization when lock timestamps are missing. No production D1 migration, credential, identity, binding or Cron change was made. Live D1 still records ONLINE with no stop reason or OFFLINE lock; the next scheduled heartbeat is 03:15 UTC.
+
+> **Production v130 and durable retry-queue release — 03:01 UTC.** Worker v130 (version `aca6d107-4957-49e6-956d-2174cf9f6aab`, deployment `b34d60a1-e7bb-451f-ad95-ce8cb594b476`) is at 100% traffic from exact source commit `abf358837304cf4fda8b956776552c179b4244d0`; deployed `index.js` SHA-256 `42c94444ba3e92142f6e3ed863045d53c73501c973218267e737c840438d4acc`. Source CI `49059101966` passed 969/969, offline validation `49059160337` passed, isolated runtime `49059101917` passed D1/network/scheduled-handler and cleanup checks, and controlled release `49059241150` succeeded. Cron remains `15,45 * * * *`; D1 remains ONLINE with no stop reason. PR #179's durable per-post retry queue is now live, and v130 safely retains the notification cursor if the retry-queue read fails. The older 02:17:28 failed post has no marker row; do not claim it has been retried until a successful read is recorded.
 
 > **Edition 1.7 live-state correction — 12 December 2026, 23:02 UTC.** Cloudflare read-back confirms production Worker v122 (`a7a84b62-c746-48e2-9ee3-0e21b1cbc8d7`), deployment `9e73bd4b-6f4c-4c64-aa35-7357abc84c95`, 100% traffic, source commit `efad64a3ca6f5c06d1907d4a3da0594c9523472d`, bundle SHA-256 `57db142e74d29e51d14e28cd92e86fa71f64fa0cd30543e04840ef13a657d488`, Cron `15,45 * * * *`. Exact source CI `49036974553` passed 952/952, isolated runtime `49036974557` passed, and controlled release `49037112406` succeeded. PR #149 is deployed. Rusty remains paused for the unresolved AI accounting discrepancy and 29 uncertain public actions. A read-only D1 join at 22:58 UTC matched all 29 uncertain action outcomes to their original saved intents and matching jobs (27 held, 2 deferred): 23 accepted/not-visible, 4 accepted/unavailable, and 2 unknown-before-recovery/unavailable. This makes bounded readback-only recovery possible but proves neither visibility nor absence. No rows were changed and no public actions were retried. A fresh account-wide attribution audit found 514 successful inference records / 11,407.7 Neurons versus 84 D1-accounted reservations / 1,935.7 Neurons. Cloudflare inventory confirms exactly three AI-bound Workers: live `rusty-moltbook-live` and two tagged `retired-not-live`. Both retired Workers have no Cron and `workers.dev`/preview access disabled. The rollback lab has one service caller, `rusty-v133-full-suite-runner-20261128`, which is itself tagged retired, has no Cron and has `workers.dev`/preview disabled; the legacy AI-bound agent has no service caller. The isolated runtime test Worker and Barry workload-test Worker have no AI binding. These checks rule out those two test Workers as AI consumers and show no active scheduled/public path to the retired AI-bound Workers, but Cloudflare's AI analytics still contain no Worker identity, so historical usage attribution is not proven. The deployed v122 code path sets both writing and verification to Gemma 4 26B; its GPT-OSS 120B reference appears only in the Neuron-rate table, not as an active model selection or call. The retired legacy agent bundle does contain GPT-OSS but has no Cron, no workers.dev/preview access and no invocation row today. Therefore the 390 GPT-OSS successes are not explained by the live v122 Rusty code path; their source remains unidentified. Do not resume on the clock alone.
 
@@ -184,13 +189,13 @@ A green Cloudflare invocation only means the handler ran without a platform-leve
 
 Read the singleton `operation_mode` record in production D1 and the matching heartbeat state/report. Record:
 
-- mode (`normal`, `paused`, `off` or another current value);
+- operating mode (**ONLINE** or **OFFLINE** only); if OFFLINE, record the positive `allowance-exhausted` reason and UTC reset.
 - pause/stop reason;
 - the time the pause began;
 - `offUntil`, `firstOfficialHeartbeatAt` or the recorded restart time, where present;
 - the last heartbeat ID and active logical heartbeat.
 
-If Rusty is paused, say so clearly. Check whether the pause is still valid and what evidence is required to clear it. **Do not clear a quota lock merely because midnight has passed.** Re-check the account allowance, D1 state and any separate verification/drafting holds. Do not change the mode as part of an ordinary report.
+If Rusty is OFFLINE, say so clearly and confirm the active daily Workers AI allowance-exhaustion lock and its UTC reset. The scheduler returns Rusty ONLINE after the reset is confirmed. **Do not manually clear or create a quota lock.** A failed task, held public action, verification uncertainty or transient API/D1 failure is an item-level hold, not OFFLINE; keep unrelated ONLINE work moving.
 
 ### Step 3 — Read the saved heartbeat report and events
 
@@ -199,7 +204,7 @@ Use the `heartbeat_report` and `heartbeat_event` records for the exact heartbeat
 - `completed` — the heartbeat's recorded work finished;
 - `completed-with-holds` — available work finished but one or more items remain held;
 - `in-progress` — do not report it as finished;
-- `held`, `paused`, `failed` or `allowance-exhausted` — explain the reason and what is blocked.
+- `held` or `failed` — explain the affected item; these do not change Rusty's ONLINE mode. `allowance-exhausted` is the only whole-agent OFFLINE reason.
 
 A zero-error report can still have held or unconfirmed work. Always read the counts and details.
 
@@ -383,7 +388,7 @@ Keep the previous known-good production version available for rollback. Never de
 - Workers AI daily capacity is shared at Cloudflare account level. Internal D1 budgets do not tell you the exact amount left in the whole account.
 - A Cloudflare quota error such as `4006` means the provider refused the inference. It is not proof that the solver parsed the challenge incorrectly.
 - When allowance is exhausted, do not probe repeatedly, reset internal counters, make a paid call or change billing. Wait for the UTC date boundary and obtain fresh account-wide usage evidence.
-- Do not manually unpause on the clock alone. Check the live operation-mode record, daily lock, any AI-only lock, pending/uncertain submissions and required safety evidence.
+- Do not manually edit the production operation-mode row. OFFLINE is only for an active daily allowance-exhaustion lock; the scheduler returns Rusty ONLINE after the UTC reset is confirmed. Keep item-level holds separate.
 - Optional AI work should be skipped/deferred when resources are unavailable. Safe read-only work and unrelated departments should continue where the system allows.
 
 ## 10. How to remember where to pick up — and avoid repeating work

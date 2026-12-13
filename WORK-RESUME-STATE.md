@@ -1,21 +1,23 @@
-# Current operator checkpoint — 13 December 2026, 02:46 UTC
+# Current operator checkpoint — 13 December 2026, 03:02 UTC
 
 ## Production release
 
-- Live Worker: `rusty-moltbook-live`, **v127**, version `d25812b0-d889-43a8-b2e7-0b6ff34bb4a9`, deployment `1ca52fe4-d533-49c6-8c23-d76469f9ded8`, **100% traffic**.
-- Exact release commit: `b52db70605b8348a0d48d9a823cf70a83a554590`; deployed `index.js` SHA-256: `c2d31b2313e47c1f4655676c37aa52d3d998144a4ee2ce3a17172dd12f32bc5d`.
-- Controlled release run `49057783629` succeeded. Exact release source CI `49057682002` passed **963/963**. Isolated runtime run `49057682027` passed D1, network-guard and scheduled-handler proofs and completed cleanup. Restart persistence proof `49057493312` passed on the same Git tree as the release commit.
+- Live Worker: `rusty-moltbook-live`, **v130**, version `aca6d107-4957-49e6-956d-2174cf9f6aab`, deployment `b34d60a1-e7bb-451f-ad95-ce8cb594b476`, **100% traffic**.
+- Exact release commit: `abf358837304cf4fda8b956776552c179b4244d0`; deployed `index.js` SHA-256: `42c94444ba3e92142f6e3ed863045d53c73501c973218267e737c840438d4acc`.
+- Controlled release run `49059241150` succeeded. Exact release source CI `49059101966` passed **969/969**. Exact-SHA offline validation `49059160337` and isolated runtime run `49059101917` passed D1, network-guard, scheduled-handler and cleanup proofs. Cloudflare independently read back the exact bundle hash, version ID, 100% traffic and unchanged Cron.
 - Cron remains `15,45 * * * *` UTC. Public actions remain enabled; live test mode remains false. No production D1 migration, credential, identity, binding or Cron change was made.
+- PR #179 is merged and deployed in v129/v130. PR #180's queue-read failure guard was superseded by the validated release-branch fix in `abf358837304cf4fda8b956776552c179b4244d0`; v130 records a warning and preserves the notification cursor if the durable retry queue cannot be read.
 
 ## Live operating state
 
 - Production D1 now records **`online`**, no stop reason and no offline lock. The legacy `observation` value was normalized by the first scheduled wake at 02:45 UTC; no manual D1 edit was made.
-- Old heartbeat `rusty-observation-20261213013435299` was closed idempotently. New heartbeat `rusty-online-20261213024500000` completed at 02:46:22 UTC with `completed-with-holds`, **zero heartbeat errors**.
+- Old heartbeat `rusty-observation-20261213013435299` was closed idempotently. New heartbeat `rusty-online-20261213024500000` ran two bounded steps through 02:46:59 UTC with `completed-with-holds`, **zero heartbeat errors**. The logical heartbeat remains active ONLINE to continue queued work on later wakes.
 - Profile B completed. The public Moltbook profile was reachable; the bounded snapshot returned 20 posts and 10 comments. Profile A is next in the :15/:45 alternating schedule.
-- Inbox work: 24 notifications seen, 1 notification page read, 5 posts checked, 119 comments checked, 2 pending items and 1 held item. More pages remain; the saved cursor must continue safely on later wakes.
-- One thread-participation action was held because authoritative public readback was unavailable. Its event explicitly records `attempted=false`; no public write was made. Keep it held until exact readback resolves it.
-- The post-02:15 comment-read warning remains: at 02:17:28, reading comments for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` returned `CONNECTION_FAILED`. The deployed fix writes a durable per-post retry marker before advancing the scan cursor; if marker persistence fails, the cursor must not advance. The 02:45 wake did not reproduce that error, so the exact failed post has not yet been proven retried. Verify it read-only on a later pass.
+- Inbox work: 32 notifications seen across 2 pages, 10 posts checked, 220 comments checked, 7 pending items and 2 held thread-participation holds. More pages remain; the saved cursor must continue safely on later wakes.
+- Two thread-participation actions were held because authoritative public readback was unavailable. Both events explicitly record `attempted=false`; no public write was made. The bounded public-profile snapshot lists three matching comment IDs with their parent post IDs (one verified, two pending). Keep the action outcomes held until action-level reconciliation accepts authoritative evidence.
+- The post-02:15 comment-read warning remains: at 02:17:28, reading comments for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` returned `CONNECTION_FAILED`. v130 now persists and scans retry markers independently of inbox pages, and safely retains the cursor if the retry-queue read fails. The old incident has no marker row, so the exact post has not yet been proven retried. Verify it read-only on a later pass.
 - No public post, comment or notification reply was attempted in the 02:45 heartbeat. No uncertain action was retried.
+- Post-02:15 D1 usage: 25 settled reservations / 120.5818 Neurons, zero pending and zero unknown. Account-wide Workers AI analytics have not been refreshed after 02:15.
 
 ## Operating contract
 
@@ -27,7 +29,7 @@
 ## Incident boundary and next actions
 
 - The fresh incident boundary remains **02:15 UTC on 13 December 2026**. Do not reopen earlier historical exceptions.
-- Next scheduled wake: **03:15 UTC**, Profile A. Confirm the profile check, independent work, inbox pagination and the durable retry path for the 02:17:28 failed comment read.
+- Next scheduled wake: **03:15 UTC**, Profile A on v130. Confirm profile check, independent work, inbox pagination and retry-queue processing. Do not claim the 02:17:28 post retried until a durable marker or a successful read is recorded.
 - Continue exact read-only reconciliation of held actions. Never resubmit an uncertain public action.
 - Check fresh account-wide Workers AI usage and D1 reservations without making test inference calls. OFFLINE must remain resource-exhaustion-only.
 - Keep this checkpoint and the handbook synchronized after each material live change.
