@@ -8,6 +8,10 @@ import {
   createWorkersAiChallengeSolver
 } from '../../src/platform/moltbook-verification.js';
 
+const historicalFailures = JSON.parse(readFileSync(
+  new URL('../fixtures/verification-retired-failure-patterns.sanitized.json', import.meta.url), 'utf8'
+));
+
 test('every verification local-check failure maps to a prompt instruction', () => {
   const source = readFileSync(new URL('../../src/platform/moltbook-verification.js', import.meta.url), 'utf8');
   const emitted = new Set([...source.matchAll(/fail\('([^']+)'\)/gu)].map(match => match[1]));
@@ -112,4 +116,34 @@ test('solver prompt keeps factor wording when recent learning concerns operation
   assert.match(capturedPrompt, /Factor of N means multiply/u);
   assert.match(capturedPrompt, /alone proves no operation/u);
   assert.match(capturedPrompt, /After rejection, re-parse/u);
+});
+
+
+test('all 45 sanitised historical failure patterns remain mapped to explicit no-submit lessons', () => {
+  assert.equal(historicalFailures.sourceRecordCount, 45);
+  assert.equal(historicalFailures.records.length, 45);
+  const expectedLessons = {
+    'force-total-direction-unknown': 'force-direction-ambiguous',
+    'ambiguous-total-only': 'operation-evidence-not-grounded',
+    'too-few-unambiguous-operands': 'invalid-operands-operator-or-confidence',
+    'operation-not-recognised': 'operation-not-recognised',
+    'server-rejected-answer': 'moltbook-rejected-verification',
+    'preflight-conflicting-operation-wording': 'operation-evidence-not-grounded',
+    'verification-regression-failed': 'unknown',
+    'diagnostic-not-recorded': 'unknown'
+  };
+  for (const record of historicalFailures.records) {
+    assert.equal(record.safeExpectedAction, 'hold-no-submit', record.caseId);
+    const lessonKey = expectedLessons[record.diagnosticPattern];
+    assert.ok(lessonKey, record.caseId + ': unmapped historical pattern ' + record.diagnosticPattern);
+    const instruction = VERIFICATION_LESSON_GUIDANCE[lessonKey] ??
+      VERIFICATION_REASON_LESSON_GUIDANCE[lessonKey];
+    assert.equal(typeof instruction, 'string', record.caseId + ': missing lesson ' + lessonKey);
+    const prompt = buildVerificationLearningGuidance([{
+      status: 'quarantined',
+      reason: lessonKey,
+      solverAttempts: [{ localCheckFailures: [lessonKey] }]
+    }]);
+    assert.ok(prompt.includes(instruction), record.caseId + ': lesson not injected');
+  }
 });
