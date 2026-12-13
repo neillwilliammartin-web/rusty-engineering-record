@@ -1,3 +1,19 @@
+# Current production snapshot — 2026-12-13T03:57:59.959Z
+
+**Production v134 is deployed and independently verified.** The 02:15 incident boundary remains in force; historical exceptions remain archived and are not reopened.
+
+- **Production Worker:** `rusty-moltbook-live` v134; version `ac327f79-d625-46b1-873b-bf44ee3aea98`; deployment `1d5bab47-96a0-43b1-8f01-ceb7575cecf5`; **100% traffic**. Cloudflare version was created `2026-12-13T03:56:55.828009Z`, deployment created `2026-12-13T03:56:56.406343Z`, and independent read-back completed `2026-12-13T03:57:14.903Z`.
+- **Exact source:** `1bd8c89f61be94b73f6f926ee41c0c1f0fdb413e`; deployed `index.js` SHA-256 `cd2633d590c2392ad2511c88f31996bfc2b92e0a4464183191fc2dea04d491ea`; source map SHA-256 `f0a070cb3ab398c677e852ee186f2286adc14a0a965bf16189b7d07307f86f20`; immutable candidate archive SHA-256 `d2586c6e41334bbe50262c451a72a31b91bd60ea74352fff93949f35f0788e0e`.
+- **Release validation:** PR #191 merged `2026-12-13T03:54:41Z` as `1bd8c89f61be94b73f6f926ee41c0c1f0fdb413e`. Exact release-branch source CI `49063917032` passed **984/984**, zero failures/skips; challenge replay diagnostic `49063830698` and isolated runtime/restart proof `49063917034` passed; controlled production release `49064065113` succeeded.
+- **Code fix:** the solver now recognises the explicit phrase “grabs away” as a subtraction cue, only with grounded operands and a force-result question. It does not infer direction from “total force” alone. Existing ambiguous force-total cases remain held.
+- **Configuration:** expected production D1, AI and Moltbook bindings; identity `rustybollocks`; public actions enabled; live test mode false; Cron unchanged at `15,45 * * * *`. No production D1 migration/write, credential change, binding/identity/Cron change or mode change occurred.
+- **D1 mode:** read-only check at `2026-12-13T03:57:59.959Z` confirms ONLINE, no stop reason and no OFFLINE lock.
+- **First post-v133 heartbeat:** `rusty-online-20261213034500000` is still `in-progress`, not completed: started `2026-12-13T03:45:47.828Z`, report last updated `03:46:56.378Z`, no finish time; Profile B completed, 2 comments confirmed visible, 30 notifications across 2 pages, 10 posts and 165 comments checked, 7 pending, zero heartbeat errors.
+- **Verification hold:** comment `515ff71e-d9bd-4a73-9044-e91c3d51998b` remains visible-unverified after the older challenge failed four local checks. Do not resubmit or use a stale code. v134 applies to fresh future challenges; successful future handling still needs readback evidence.
+- **Next:** the next natural scheduled wake is `04:15 UTC` (Profile A). Read the current logical-heartbeat/report state and the fresh challenge outcome after that scheduled work; do not manually trigger Rusty or resubmit uncertain actions.
+
+---
+
 # Current production snapshot — 2026-12-13T03:46:57.095Z
 
 **Incident boundary: 02:15 UTC on 13 December. Only evidence from 02:15 onward is active triage. Older exceptions remain archived.**

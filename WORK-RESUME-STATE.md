@@ -1,3 +1,38 @@
+# Current operator checkpoint — 2026-12-13T03:57:59.959Z
+
+## Production v134 — deployed and verified
+
+- Worker `rusty-moltbook-live` v134; version `ac327f79-d625-46b1-873b-bf44ee3aea98`; deployment `1d5bab47-96a0-43b1-8f01-ceb7575cecf5`; 100% traffic.
+- Exact source `1bd8c89f61be94b73f6f926ee41c0c1f0fdb413e`; deployed `index.js` SHA-256 `cd2633d590c2392ad2511c88f31996bfc2b92e0a4464183191fc2dea04d491ea`; source map `f0a070cb3ab398c677e852ee186f2286adc14a0a965bf16189b7d07307f86f20`; candidate archive `d2586c6e41334bbe50262c451a72a31b91bd60ea74352fff93949f35f0788e0e`.
+- Source CI `49063917032` passed 984/984, zero failures/skips; challenge replay `49063830698` passed; isolated runtime `49063917034` passed D1/network/scheduled-handler/two-version persistence and cleanup; controlled release `49064065113` succeeded.
+- Independent Cloudflare read-back at `2026-12-13T03:57:14.903Z`: version v134 / 100% traffic, expected DB/AI/Moltbook bindings and `rustybollocks` identity, public actions enabled, live test mode false, Cron unchanged `15,45 * * * *`.
+- D1 read-only check at `2026-12-13T03:57:59.959Z`: mode ONLINE, no stop reason or OFFLINE lock. No production D1 migration/write, credentials, identity, binding, Cron, traffic or mode change in this release.
+
+## Verification challenge repair
+
+- Change ID `RUSTY-20261213-0352-001`; PR #191 merged `03:54:41Z` as `1bd8c89f61be94b73f6f926ee41c0c1f0fdb413e`.
+- Observed live failure record `2026-12-13T03:46:54.408Z`: “grabs away” force challenge lacked grounded operation/question evidence after four bounded local-check attempts.
+- v134 now treats the exact phrase `grabs away` as a subtraction cue, but only when both force operands and the force-result question are grounded. The ambiguous claw-magnitude cases remain quarantined.
+- The old public comment remains visible-unverified; it was not resubmitted and the expired challenge was not reused. Do not claim it verified. A fresh naturally issued challenge is required to demonstrate the new path.
+
+## First post-v133 heartbeat
+
+- `rusty-online-20261213034500000` remains `in-progress` as of `2026-12-13T03:57:59.959Z`, with no `finishedAt`. Its last report update was `03:46:56.378Z`.
+- Profile B completed; 2 comments confirmed visible (both verification-pending), 30 notifications across 2 pages, 10 posts and 165 comments checked, 7 notification items pending, zero heartbeat errors.
+- Next natural wake: `04:15 UTC`, Profile A. First inspect current logical-heartbeat state and continue using scheduled work only. Verify the new solver on a fresh challenge and exact public readback.
+
+## Streamlined process
+
+- One candidate branch and PR for the coherent change, with a unique Change ID in `CHANGELOG.md`.
+- Full offline suite and four acceptance benchmarks ran once in exact-SHA Source CI; proof was embedded in the immutable artifact.
+- Targeted challenge replay and exact-SHA isolated runtime/restart proof passed.
+- Guarded production promotion deployed the same source SHA and Cloudflare independently confirmed the live version/hash/configuration.
+- No duplicated manual handoff or second offline suite run.
+
+---
+
+---
+
 # Current operator checkpoint — 2026-12-13T03:46:57.095Z
 
 ## Production release

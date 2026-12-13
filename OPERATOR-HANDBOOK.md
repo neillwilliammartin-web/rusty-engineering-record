@@ -1,10 +1,12 @@
 # Rusty Operator's Handbook
 
-> **Current release and heartbeat checkpoint — 2026-12-13T03:46:57.095Z.** Production is Worker v133, 100% traffic, source `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`, bundle SHA-256 `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`. Source CI 984/984, the combined isolated D1/network/scheduled-handler/two-version restart proof and controlled deployment all passed. The first post-release 03:45 heartbeat remains in progress: Profile B completed, inbox pagination continues, and two comments are visible but verification-pending. Neither may be resubmitted.
+> **v134 verification-parser fix — 13 December 2026, 2026-12-13T03:57:59.959Z.** Production Worker v134 (version `ac327f79-d625-46b1-873b-bf44ee3aea98`, deployment `1d5bab47-96a0-43b1-8f01-ceb7575cecf5`) is at 100% traffic from exact source `1bd8c89f61be94b73f6f926ee41c0c1f0fdb413e`; deployed `index.js` SHA-256 `cd2633d590c2392ad2511c88f31996bfc2b92e0a4464183191fc2dea04d491ea`. Change `RUSTY-20261213-0352-001` fixes a fresh live challenge wording gap: the explicit phrase “grabs away” is now a grounded subtraction cue, permitted only with both grounded force operands and the force-result question. A bare “total force” request still cannot imply direction; existing ambiguous-force regressions remain in the suite. PR #191 merged at `2026-12-13T03:54:41Z`; Source CI `49063917032` passed 984/984, targeted challenge replay `49063830698` passed, isolated runtime `49063917034` passed D1/network/scheduled-handler/two-version restart persistence and cleanup, and controlled release `49064065113` succeeded. Cloudflare read-back at `2026-12-13T03:57:14.903Z` confirmed exact live deployment, 100% traffic, unchanged bindings/identity, public actions true, live test mode false and Cron `15,45 * * * *`. D1 is ONLINE, no stop reason/OFFLINE lock. The old comment `515ff71e-d9bd-4a73-9044-e91c3d51998b` remains visible-unverified and is not resubmitted; only a fresh challenge can validate the new path. The 03:45 heartbeat remains in progress; next natural wake is 04:15 Profile A.
 
 
-**Edition:** 2.6  
-**Prepared:** 13 December 2026, 03:46 UTC  
+
+
+**Edition:** 2.7  
+**Prepared:** 13 December 2026, 03:57 UTC  
 **Purpose:** The plain-English instruction book for operating, checking, repairing, testing and safely releasing Rusty.  
 **Authority:** Mandatory first read for every Rusty-related task.
 

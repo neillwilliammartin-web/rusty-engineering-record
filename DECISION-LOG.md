@@ -1,3 +1,18 @@
+# Decision 040 — Ground “grabs away” as explicit force reduction, without relaxing ambiguity quarantine
+
+**Recorded at:** 2026-12-13T03:57:59.959Z
+
+- The exact phrase `grabs away` is an explicit source-language reduction cue for a force quantity.
+- This cue can be used only when the two operands are grounded in the challenge text and the question is grounded as asking for the resulting force. The word `total` on its own is not enough to infer direction or subtraction.
+- Existing tests for distinct claw-force magnitudes without an explicit common direction or reduction remain unchanged and must continue to quarantine.
+- The live failure that prompted the repair was saved as a verification-learning record at `2026-12-13T03:46:54.408Z`. The accepted comment remains visible-unverified and must not be retried or have its expired challenge reused.
+- PR #191 / Change `RUSTY-20261213-0352-001` implements the cue and exact challenge regression. Source CI `49063917032` passed 984/984; targeted challenge replay `49063830698` passed; isolated runtime `49063917034` passed; controlled release `49064065113` deployed v134 and Cloudflare read-back verified it.
+- Only a future fresh challenge can demonstrate the new parsing path in live operation. No manual submission or answer injection is allowed.
+
+**Scope:** narrow solver evidence recognition only. No challenge retry policy, public-action retry, production D1 schema/data, credentials, bindings, Cron, traffic or ONLINE/OFFLINE mode changed.
+
+---
+
 # Decision 039 — Consolidated release pipeline and timestamped evidence; 2026-12-13T03:39:40Z
 
 - One candidate PR now flows through exact-SHA source CI, one release-stage isolated runtime workflow, automatic controlled production promotion and one independent live read-back.

@@ -1,3 +1,14 @@
+# Current live checkpoint — 2026-12-13T03:57:59.959Z
+
+- Production Worker v134, version `ac327f79-d625-46b1-873b-bf44ee3aea98`, deployment `1d5bab47-96a0-43b1-8f01-ceb7575cecf5`, 100% traffic; source `1bd8c89f61be94b73f6f926ee41c0c1f0fdb413e`; deployed `index.js` SHA-256 `cd2633d590c2392ad2511c88f31996bfc2b92e0a4464183191fc2dea04d491ea`.
+- Exact-SHA source CI `49063917032` passed 984/984; challenge replay diagnostic `49063830698` passed; isolated runtime `49063917034` and cross-isolate restart proof passed; controlled release `49064065113` succeeded.
+- Cloudflare independent read-back at `2026-12-13T03:57:14.903Z` confirms 100% traffic, expected D1/AI/Moltbook bindings, `rustybollocks` identity, public actions enabled, live test mode false and unchanged Cron `15,45 * * * *`.
+- Operation mode remains ONLINE, no stop reason/OFFLINE lock. No production D1 migration/write or configuration change.
+- The v134 challenge parser recognises explicitly grounded `grabs away` force-reduction wording only with grounded operands and a force-result question. Ambiguous force totals remain quarantined. Do not reuse the old expired challenge or resubmit its visible-unverified comment.
+- The 03:45 heartbeat `rusty-online-20261213034500000` was still in progress at `2026-12-13T03:57:59.959Z`; the next natural scheduled wake is `04:15 UTC`, Profile A.
+
+---
+
 # Current live checkpoint — 2026-12-13T03:46:57.095Z
 
 - Production Worker v133; version `041f8b86-76f8-4e46-871b-25e9ce1b82f6`; deployment `e4941ed3-7d97-4449-9b1b-7ab59dcabcc5`; 100% traffic.

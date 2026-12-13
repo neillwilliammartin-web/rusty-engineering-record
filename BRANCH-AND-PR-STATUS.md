@@ -1,3 +1,14 @@
+# Latest release and branch state — 2026-12-13T03:57:59.959Z
+
+- **Production Worker:** v134 at 100% traffic; version `ac327f79-d625-46b1-873b-bf44ee3aea98`; deployment `1d5bab47-96a0-43b1-8f01-ceb7575cecf5`; exact source `1bd8c89f61be94b73f6f926ee41c0c1f0fdb413e`; `index.js` SHA-256 `cd2633d590c2392ad2511c88f31996bfc2b92e0a4464183191fc2dea04d491ea`. Cloudflare read-back confirmed v134 and unchanged production bindings, identity, public-action setting, live-test setting and Cron `15,45 * * * *`.
+- **Verification fix:** Change ID `RUSTY-20261213-0352-001`; PR #191 merged `2026-12-13T03:54:41Z` as `1bd8c89f61be94b73f6f926ee41c0c1f0fdb413e`. It recognises the explicit `grabs away` phrase only when force operands and the requested result are grounded. Ambiguous force totals remain held.
+- **Checks:** PR-head Source CI `49063830696` passed; challenge replay `49063830698` passed. Release-branch Source CI `49063917032` passed **984/984**; isolated runtime `49063917034` passed D1/network/scheduled-handler/two-version persistence and cleanup; production release `49064065113` succeeded.
+- **No open PRs.** Release branch head `1bd8c89f61be94b73f6f926ee41c0c1f0fdb413e`.
+- **Safety:** no production D1 migration/write, secret/credential change, binding/identity/Cron/traffic/mode change. No test inference or public write. The previous visible-unverified comment remains unsubmitted; no stale challenge reuse.
+- **Next:** inspect the current 03:45 heartbeat and the next natural 04:15 Profile A wake; only a fresh challenge can demonstrate this parser fix live.
+
+---
+
 # Latest release and branch state — 2026-12-13T03:46:57.095Z
 
 - Production Worker v133 at 100% traffic: version `041f8b86-76f8-4e46-871b-25e9ce1b82f6`, deployment `e4941ed3-7d97-4449-9b1b-7ab59dcabcc5`, source `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`, bundle SHA-256 `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`.
