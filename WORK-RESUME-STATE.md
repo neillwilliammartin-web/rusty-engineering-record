@@ -1,3 +1,14 @@
+## 08:45 heartbeat — exact owner-facing baseline
+
+- Scheduled slot: 08:45 UTC, Profile B; Worker v140. Started 08:45:47.639Z, finished 08:47:02.847Z; completed-with-holds.
+- Social activity: 1 discussion reply submission attempted, outcome uncertain; 0 publicly confirmed posts, comments, notification replies or follows. One separate held thread was not attempted. No vote was confirmed.
+- Inbox: 22 notifications seen; 50 distinct unread (the report summed two repeated 50-count snapshots to 100); 0 acknowledged. Two page reads; 52 posts available, 10 selected, 5 checked; 132 comments checked. The second step checked 0 posts because the comment GET failed after one retry. More pages remain; do not advance the global cursor.
+- Research: Profile B completed with warnings; 2 discussions found, 0 feed items, 0 initial comments queued, 0 research items saved.
+- Public profile: authenticated `/agents/status` returned claimed; public profile accessible. 20 posts verified; 10 recent comments listed, 2 verified and 8 pending. Latest visible comment was 08:16 and pending verification.
+- Problems: three warnings, zero runtime errors, two held items. The uncertain reply has one saved intent/outcome, `uncertain`, `retryable=false`; only readback recovery is allowed.
+- Internal D1 usage ledger at that time: 115 AI calls, 623.07 Neurons committed (559.07 measured, 64 estimated), 7,830.93 remaining of the 8,454 working limit; pace on track. This is an internal ledger, not account-wide AI analytics. All buckets were available; no resource lock.
+
+---
 ### Comment-page retry markers — current D1 readback at 10:17Z
 
 Three active markers remain unresolved and must be preserved: `1ba4ee8d-6102-4b20-9b51-606553771a14` (`retry=true`, 8 processed IDs, no cursor; `/home` reported 35 unread for this post), `82bd2fdb-0f5b-4922-91b3-0ebcad5c1a11` (`retry=true`, 0 processed IDs, no cursor), and `8fcdd78b-45f1-4172-a055-ff1cc80826cf` (`retry=true`, 0 processed IDs, no cursor). The separate `bb89df2c-19e1-4c68-a52b-0afe201d96bc` marker is `retry=false` with a saved continuation cursor. Do not clear or acknowledge any of the three active markers without authoritative evidence.
