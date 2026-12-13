@@ -852,7 +852,7 @@ function hasNearbyNonForceDimensionCue(challengeText, evidence) {
   const end = start + phraseTokens.length;
   const nearbyContext = tokens.slice(Math.max(0, start - 5), Math.min(tokens.length, end + 2)).join(' ');
   return containsNoisyTerm(nearbyContext, [
-    'speed', 'velocity', 'distance', 'length', 'mass', 'time',
+    'speed', 'velocity', 'distance', 'length', 'mass', 'duration', 'elapsed',
     'meter', 'meters', 'metre', 'metres', 'second', 'seconds',
     'minute', 'minutes', 'hour', 'hours', 'kilogram', 'kilograms',
     'gram', 'grams', 'mile', 'miles', 'mph', 'kmh', 'kph',
