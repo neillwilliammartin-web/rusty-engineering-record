@@ -828,7 +828,7 @@ function sourceDimensionForEvidence(challengeText, evidence) {
   if (!tokens.length || !phraseTokens.length) return null;
   for (let start = 0; start <= tokens.length - phraseTokens.length; start += 1) {
     if (!phraseTokens.every((token, offset) => tokens[start + offset] === token)) continue;
-    const prefix = tokens.slice(Math.max(0, start - 3), start).join('');
+    const prefix = normalizeEvidence(tokens.slice(Math.max(0, start - 3), start).join(''));
     if (/(?:speed|velocity)(?:of)?$/u.test(prefix)) return 'speed';
     if (/(?:force)(?:of)?$/u.test(prefix)) return 'force';
     return null;
