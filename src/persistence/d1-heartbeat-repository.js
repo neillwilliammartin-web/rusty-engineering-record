@@ -261,8 +261,28 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         WHERE job.record_type='job' AND job.state='held'
         AND json_extract(job.payload_json,'$.kind') IN (${kindPlaceholders})
         AND json_extract(job.payload_json,'$.reason') IN (${reasonPlaceholders})
-        -- This is a listing for recovery diagnostics. Actual execution is
-        -- gated by listOpenJobs and the heartbeat's saved-intent/outcome check.
+        AND (
+          json_extract(job.payload_json,'$.reason')<>'public-action-intent-conflict'
+          OR EXISTS (
+            SELECT 1 FROM rusty_runtime_records AS intent
+            WHERE intent.record_type='action_intent'
+              AND intent.parent_id=job.record_id
+              AND (
+                NOT EXISTS (
+                  SELECT 1 FROM rusty_runtime_records AS outcome
+                  WHERE outcome.record_type='action_outcome'
+                    AND outcome.record_id=intent.record_id
+                )
+                OR EXISTS (
+                  SELECT 1 FROM rusty_runtime_records AS outcome
+                  WHERE outcome.record_type='action_outcome'
+                    AND outcome.record_id=intent.record_id
+                    AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
+                    AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
+                )
+              )
+          )
+        )
         ORDER BY job.priority ASC,COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`,
       ...RECOVERABLE_HELD_JOB_KINDS, ...RECOVERABLE_HELD_JOB_REASONS, bounded);
       return result.map(parse);
