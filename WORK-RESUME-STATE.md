@@ -2,7 +2,7 @@
 
 **Live state remains production Worker v139.** The following fixes are in the candidate only; do not describe them as live until the isolated proof, controlled release and Cloudflare read-back have succeeded.
 
-- **Candidate PR:** [#203](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/203), branch `candidate/moltbook-read-transient-retry-20261213`, based on `rusty-production-release-20261211`, source commit `5d225fda8f674070200e4b0139f5925afe8215cb`.
+- **Candidate PR:** [#203](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/203), branch `candidate/moltbook-read-transient-retry-20261213`, based on `rusty-production-release-20261211`, source-code change commit `5d225fda8f674070200e4b0139f5925afe8215cb`; current PR/documentation head is `d26d4c5febf44103b4026ea91f2b84652ab9a349`.
 - **Source CI:** run `49087587131` passed 1,009/1,009 offline tests, zero failures; exact-commit proof generation, reproducible build checks and isolated build dry-runs passed.
 - **Challenge replay:** run `49087587182` passed. Mixed-dimension arithmetic now holds before AI inference; the speed-targeted acceleration case with a force distractor remains on the strict local-check path.
 - **Editorial:** three carried-forward writing lessons survive both compact prompt stages. The 9/10 threshold and one controlled repair remain unchanged; rejected drafts are not published.
