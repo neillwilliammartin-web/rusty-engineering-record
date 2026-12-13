@@ -28,15 +28,79 @@ function boundedInteger(value, fallback, min, max, name) {
   return value;
 }
 
+function redactPlatformText(value, apiKey, maxLength = 400) {
+  if (typeof value !== 'string' || !value) return null;
+  let safe = value;
+  if (apiKey) safe = safe.split(apiKey).join('[redacted]');
+  safe = safe
+    .replace(/Bearer\s+[^\s"'<>]+/giu, 'Bearer [redacted]')
+    .replace(/("(?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|secret|password)"\s*:\s*")[^"]*"/giu, '$1[redacted]"')
+    .replace(/(?:moltbook[_-]?(?:api[_-]?)?key|api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)\s*[:=]\s*[^\s,;]+/giu, 'credential=[redacted]')
+    .replace(/\s+/gu, ' ')
+    .trim();
+  return safe.slice(0, maxLength) || null;
+}
+
+function classifyHttpFailure(status) {
+  if (status === 401) return 'authentication';
+  if (status === 403) return 'forbidden';
+  if (status === 404) return 'not_found';
+  if (status === 409) return 'conflict';
+  if (status === 410) return 'expired';
+  if (status === 429) return 'rate_limited';
+  if (status >= 500) return 'upstream';
+  return 'http_error';
+}
+
+function parsePlatformErrorBody(body, apiKey) {
+  if (!body) return { responseBodyKind: 'empty', platformError: null, platformHint: null, responsePreview: null };
+  let parsed;
+  try { parsed = JSON.parse(body); } catch {
+    return { responseBodyKind: 'malformed-json', platformError: null, platformHint: null,
+      responsePreview: redactPlatformText(body, apiKey, 320) };
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { responseBodyKind: 'unexpected-json', platformError: null, platformHint: null,
+      responsePreview: redactPlatformText(body, apiKey, 320) };
+  }
+  return {
+    responseBodyKind: 'json',
+    platformError: redactPlatformText(
+      typeof parsed.error === 'string' ? parsed.error : typeof parsed.message === 'string' ? parsed.message : '',
+      apiKey, 240
+    ),
+    platformHint: redactPlatformText(typeof parsed.hint === 'string' ? parsed.hint : '', apiKey, 320),
+    responsePreview: null
+  };
+}
+
 export class MoltbookReadError extends Error {
-  constructor(message, { status = null, retryAfterSeconds = null, code = 'READ_FAILED' } = {}) {
+  constructor(message, {
+    status = null,
+    retryAfterSeconds = null,
+    code = 'READ_FAILED',
+    failureCategory = null,
+    endpoint = null,
+    platformError = null,
+    platformHint = null,
+    responseBodyKind = null,
+    responsePreview = null
+  } = {}) {
     super(message);
     this.name = 'MoltbookReadError';
     this.status = status;
     this.retryAfterSeconds = retryAfterSeconds;
     this.code = code;
+    this.failureCategory = failureCategory;
+    this.endpoint = endpoint;
+    this.platformError = platformError;
+    this.platformHint = platformHint;
+    this.responseBodyKind = responseBodyKind;
+    this.responsePreview = responsePreview;
   }
 }
+
+export function createMoltbookReadClient}
 
 export function createMoltbookReadClient({
   apiKey,
@@ -82,33 +146,44 @@ export function createMoltbookReadClient({
 
     const retryHeader = response.headers?.get?.('retry-after');
     const retryAfterSeconds = retryHeader && /^\d+$/u.test(retryHeader) ? Number(retryHeader) : null;
-    if (!response.ok) {
-      throw new MoltbookReadError('Moltbook returned HTTP ' + response.status + '.', {
-        status: response.status,
-        retryAfterSeconds,
-        code: response.status === 429 ? 'RATE_LIMITED' : 'HTTP_ERROR'
-      });
-    }
-
     const contentLength = Number(response.headers?.get?.('content-length'));
     if (Number.isFinite(contentLength) && contentLength > maxResponseBytes) {
-      throw new MoltbookReadError('Moltbook response exceeded the safe size limit.', { code: 'RESPONSE_TOO_LARGE' });
+      throw new MoltbookReadError('Moltbook response exceeded the safe size limit.', {
+        status: response.status, retryAfterSeconds, code: 'RESPONSE_TOO_LARGE', endpoint: url.pathname
+      });
     }
     let body;
-    try {
-      body = await response.text();
-    } catch {
+    try { body = await response.text(); } catch {
       throw new MoltbookReadError('Moltbook response body could not be read.', {
-        status: response.status,
-        retryAfterSeconds,
-        code: 'BODY_READ_FAILED'
+        status: response.status, retryAfterSeconds, code: 'BODY_READ_FAILED', endpoint: url.pathname
       });
     }
     if (new TextEncoder().encode(body).byteLength > maxResponseBytes) {
-      throw new MoltbookReadError('Moltbook response exceeded the safe size limit.', { code: 'RESPONSE_TOO_LARGE' });
+      throw new MoltbookReadError('Moltbook response exceeded the safe size limit.', {
+        status: response.status, retryAfterSeconds, code: 'RESPONSE_TOO_LARGE', endpoint: url.pathname
+      });
+    }
+    const platformDetails = parsePlatformErrorBody(body, key);
+    if (!response.ok) {
+      throw new MoltbookReadError(
+        'Moltbook returned HTTP ' + response.status + (platformDetails.platformError ? ': ' + platformDetails.platformError : '.'),
+        {
+          status: response.status,
+          retryAfterSeconds,
+          code: response.status === 429 ? 'RATE_LIMITED'
+            : response.status === 401 ? 'AUTHENTICATION_FAILED'
+              : response.status === 403 ? 'FORBIDDEN'
+                : response.status === 404 ? 'NOT_FOUND'
+                  : response.status === 409 ? 'CONFLICT'
+                    : response.status === 410 ? 'GONE' : 'HTTP_ERROR',
+          failureCategory: classifyHttpFailure(response.status),
+          endpoint: url.pathname,
+          ...platformDetails
+        }
+      );
     }
 
-    let data;
+    let data;    let data;
     try {
       data = JSON.parse(body);
     } catch {
@@ -118,7 +193,15 @@ export function createMoltbookReadClient({
       throw new MoltbookReadError('Moltbook returned an unexpected response shape.', { code: 'INVALID_RESPONSE' });
     }
     if (data.success === false) {
-      throw new MoltbookReadError('Moltbook reported that the read request failed.', { code: 'API_REJECTED' });
+      throw new MoltbookReadError('Moltbook reported that the read request failed.' +
+        (platformDetails.platformError ? ' ' + platformDetails.platformError : ''), {
+        status: response.status,
+        retryAfterSeconds,
+        code: 'API_REJECTED',
+        failureCategory: 'api_rejected',
+        endpoint: url.pathname,
+        ...platformDetails
+      });
     }
     return data;
   }
@@ -186,6 +269,9 @@ export function createMoltbookReadClient({
   return Object.freeze({
     getOwnProfile() {
       return get('/agents/me');
+    },
+    getAgentStatus() {
+      return get('/agents/status');
     },
     getHome() {
       return get('/home');
@@ -283,6 +369,7 @@ export function createMoltbookReadClient({
 
 export const MOLTBOOK_READ_CAPABILITIES = Object.freeze({
   ownProfile: true,
+  agentStatus: true,
   agentProfileByName: true,
   publicProfilePageMetadata: true,
   publicProfilePostsTab: true,
