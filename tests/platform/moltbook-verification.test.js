@@ -2099,7 +2099,6 @@ test('does not submit the 14:46 speed-change answer when the independent parse d
   assert.ok(saved.length >= 1);
 });
 
-const liveForceProductReplay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS[0];
 
 test('recovers the live 14:17 force-product challenge from two explicit numeric phrases and submits one grounded answer', async () => {
   const calls = [];
