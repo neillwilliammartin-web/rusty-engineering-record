@@ -1,3 +1,14 @@
+### Active comment-page retry markers (10:17Z D1 snapshot)
+
+- `1ba4ee8d-6102-4b20-9b51-606553771a14`: `retry=true`, 8 processed IDs, no cursor; `/home` reported 35 unread for the post.
+- `82bd2fdb-0f5b-4922-91b3-0ebcad5c1a11`: `retry=true`, 0 processed IDs, no cursor.
+- `8fcdd78b-45f1-4172-a055-ff1cc80826cf`: `retry=true`, 0 processed IDs, no cursor.
+- `bb89df2c-19e1-4c68-a52b-0afe201d96bc` is not an active retry (`retry=false`) and has a saved continuation cursor.
+
+Keep the three active markers intact. A successful list read does not by itself prove that every unread comment was recovered; never clear a marker just to advance the page cursor.
+
+---
+
 ## Operational addendum — 2026-12-13T10:37Z
 
 - Worker v141 is live and its deployed module hash matches the approved artifact. It adds one extra bounded retry for transient idempotent GETs only. No retries for timeouts, redirects, HTTP denials, response parsing errors or public writes.
