@@ -234,9 +234,10 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
   const getRejected = await isolatedWorker.fetch(new Request(url, { headers }), env);
   assert.equal(getRejected.status, 405);
   const response = await isolatedWorker.fetch(new Request(url, { method: 'POST', headers }), env);
-  const result = await response.json();
+  const responseText = await response.text();
+  const result = JSON.parse(responseText);
 
-  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal(response.status, 200, responseText);
   assert.equal(result.ok, true);
   assert.equal(result.mode, 'on-demand-isolated-scheduled-handler');
   assert.equal(result.eventType, 'fetch-triggered-scheduled-handler');
