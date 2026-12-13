@@ -1529,6 +1529,51 @@ test('uniquely wrapped values do not bypass the ambiguous live force-direction h
   ), JSON.stringify(result.verificationAttempts));
 });
 
+test('quarantines a repeated total-force challenge with no direction after two independent parses', async () => {
+  const challengeText = "A lobster claw exerts twenty five newtons and a rival lobster pushes with seven newtons. What is the total force?";
+  const interpretation = {
+    operandA: 25,
+    operandB: 7,
+    operator: '+',
+    confidence: 0.99,
+    aE: 'twenty five newtons',
+    bE: 'seven newtons',
+    opE: 'total force',
+    qE: 'What is the total force?'
+  };
+  const passes = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-live-total-force-ambiguity',
+    clock: () => Date.parse('2026-12-13T15:46:00.000Z'),
+    solveChallenge: async (_text, { pass }) => {
+      passes.push(pass);
+      return interpretation;
+    },
+    fetchImpl: async () => {
+      submissions += 1;
+      return response({ success: true, content_type: 'comment', content_id: 'offline-total-force-ambiguity' });
+    }
+  });
+  const result = await handler({ success: true, data: {
+    verification_required: true,
+    verification: {
+      verification_code: 'moltbook_verify_total_force_ambiguity',
+      challenge_text: challengeText,
+      expires_at: '2026-12-13T16:30:00.000Z'
+    }
+  } });
+
+  assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(passes, [1, 2], JSON.stringify(result.verificationAttempts));
+  assert.equal(result.verificationAttemptCount, 2);
+  assert.equal(submissions, 0);
+  assert.ok(result.verificationAttempts.every(attempt =>
+    (attempt.localCheckFailures?.includes('force-direction-ambiguous') || attempt.localCheckFailures?.includes('operation-evidence-not-recognised'))
+  ), JSON.stringify(result.verificationAttempts));
+});
+
+
 test('bounded nested-value recovery rejects wrappers that exceed traversal limits', async () => {
   const challengeText = 'A runner speeds up. What is the new velocity?';
   const overWide = { parsed_magnitude: '23' };
