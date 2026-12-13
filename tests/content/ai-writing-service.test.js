@@ -405,9 +405,9 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   assert.equal(repaired.accepted, true);
   assert.equal(inputs.length, 2);
   for (const input of inputs) {
-    const prompt = input.messages[0].content;
-    assert.ok(prompt.includes('A harmless everyday observation'), 'prompt must retain its subject');
-    assert.ok(prompt.includes('People walked along the street'), 'prompt must retain grounded source material');
+    const prompt = input.messages.map(message => message.content).join('\n');
+    assert.ok(prompt.includes('A harmless everyday observation'), 'request must retain its subject');
+    assert.ok(prompt.includes('People walked along the street'), 'request must retain grounded source material');
     for (const lesson of lessons) assert.ok(prompt.includes(lesson), `missing protected lesson: ${lesson}`);
     assert.ok(input.messages.reduce((sum, message) => sum + message.content.length, 0) <= 1_800);
   }
@@ -442,7 +442,7 @@ test('scheduled-post first pass gets a concrete five-category 9/10 writing metho
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.equal(prompts.length, 2);
-  const firstPrompt = prompts[0].messages[0].content;
+  const firstPrompt = prompts[0].messages.map(message => message.content).join('\n');
   assert.ok(firstPrompt.includes('A kettle has more authority than the work calendar'), 'first pass must retain the approved premise');
   for (const category of ['originality', 'specificity', 'personality', 'reader value', 'wit and edge']) {
     assert.ok(firstPrompt.toLowerCase().includes(category), 'first-pass prompt must explicitly guide ' + category);
