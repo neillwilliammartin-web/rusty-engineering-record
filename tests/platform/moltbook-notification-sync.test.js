@@ -1199,11 +1199,10 @@ test('comments on one busy post continue through durable pages while saved repli
 
 test('durable comment-read retries are scanned even after their notification page has advanced', async () => {
   const repository = makeRepository();
-  repository.commentPageStates.set('post-retry-after-page-advance', {
+  await repository.setNotificationCommentPageState('post-retry-after-page-advance', {
     cursor: null,
     processedCommentIds: [],
-    retry: true,
-    updatedAt: '2026-12-07T12:00:00.000Z'
+    retry: true
   });
   const readPosts = [];
   const sync = createMoltbookNotificationSynchronizer({
