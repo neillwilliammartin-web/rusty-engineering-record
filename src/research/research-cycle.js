@@ -704,7 +704,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         maxComments: settings.discussionMaxComments ?? 80, now: observedAt
       }).filter(item => !ownAgentName || String(item.authorName ?? '').toLowerCase() !== String(ownAgentName).toLowerCase());
       for (const item of ranked) {
-        if (aiBudgetUnavailable || summary.initialCommentsQueued >= (settings.maxInitialCommentsPerCycle ?? 3)) break;
+        const maxDraftAttempts = Math.max(1, Math.min(5, Math.floor(settings.maxInitialDraftAttemptsPerCycle ?? 3)));
+        if (aiBudgetUnavailable || summary.initialCommentsQueued >= (settings.maxInitialCommentsPerCycle ?? 3) || summary.initialThreadsChecked >= maxDraftAttempts) break;
         const priorCandidate = candidates.find(record => record.subjectId === item.id) ?? null;
         const priorQaAttemptCount = priorCandidate?.status === 'ai-deferred'
           ? Number(priorCandidate.draftQaAttemptCount ?? 0) : 0;
