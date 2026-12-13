@@ -1,3 +1,16 @@
+# Decision 046 — A total-force request still requires explicit vector direction
+
+**Recorded:** 2026-12-13T16:02:37.603Z  
+**Evidence:** natural 15:45 UTC heartbeat; challenge quarantined after four repeated local-check failures; candidate PR #249.
+
+- “Total force” may indicate that the question requests a sum, but it does not establish whether the force vectors act in the same or opposite directions.
+- Keep the existing force-direction invariant. Without explicit direction, quarantine the challenge and submit no answer.
+- When two independent parses agree on the same operands, operator and source evidence and both fail the same force-direction check, further model corrections cannot create missing direction evidence. Stop after those two parses rather than spending two more calls on the same ambiguity.
+- Do not apply this short-circuit to correctable evidence failures. If the source contains an explicit operation cue or a correction can recover a grounded interpretation, retain the bounded correction path.
+- This guard is not a claim of a higher verification pass rate. Measure eligible natural challenge outcomes separately; the 99% objective remains unproven.
+
+---
+
 # Decision 045 — Share one editorial repair allowance across the writer and heartbeat
 
 **Recorded:** 2026-12-13T16:00:55.420Z  
