@@ -557,7 +557,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, [
     'Pass at 8/10 or better while ensuring every editorial category scores at least one.',
     'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
-    'Make the point more distinctive with a relevant dry observation or playful turn when it fits; avoid bland agreement and forced jokes.'
+    'Make the point more distinctive with a relevant dry observation, playful turn or fair challenge when it fits; avoid bland agreement and forced jokes.'
   ]);
   assert.equal(Object.hasOwn(savedDraft, 'reviewStatus'), false);
 });
