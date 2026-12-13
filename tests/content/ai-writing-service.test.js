@@ -581,7 +581,7 @@ test('notification replies have the same strict short-comment limit', async () =
     kind: 'comment', purpose: 'notification-reply', subject: 'Reply to a notification',
     context: 'A user has made a point about tea.',
     compactPrompt: true,
-    maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 1_600 : 1_280
+    maxInputChars: 1_280
   });
   assert.deepEqual(requests.map(request => request.max_tokens), [192, 320]);
   assert.match(requests[0].messages[0].content, /Return exactly one complete sentence of 4–25 words/u);
