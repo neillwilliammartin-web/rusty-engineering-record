@@ -849,9 +849,8 @@ function classifySourceUnitConflict(challengeText) {
   if (questionDimension === 'speed' && explicitSpeedChange) return null;
   // Only short-circuit when the text also contains an explicit arithmetic cue.
   // A contextual unit mention alone is not enough to reject a challenge.
-  const hasArithmeticCue = Object.values(OPERATION_CUES)
-    .some(pattern => operationCueMatches(pattern, challengeText));
-  return hasArithmeticCue ? diagnostics : null;
+  const hasExplicitSumCue = operationCueMatches(/(?:sum|plus|add(?:s|ed|ing)?)/u, challengeText);
+  return hasExplicitSumCue ? diagnostics : null;
 }
 
 function finiteOperand(value) {
