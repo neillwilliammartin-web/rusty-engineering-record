@@ -1,3 +1,12 @@
+## Operational addendum — 2026-12-13T10:37Z
+
+- Worker v141 is live and its deployed module hash matches the approved artifact. It adds one extra bounded retry for transient idempotent GETs only. No retries for timeouts, redirects, HTTP denials, response parsing errors or public writes.
+- PR #205 fixes compact scheduled-post prompts retaining only two learned editorial rules; they now retain three, including the score target. Exact PR-head Source CI has passed, but this change is **not deployed**. Observe the natural 10:45 Profile B heartbeat on v141 before merging, so the read-retry change is measured independently.
+- After the 10:45 heartbeat, merge PR #205 only if its exact-head CI remains green; then require the isolated runtime/restart proof and controlled production release. Never publish the held 09:00 post as a backfill.
+- The 9/10 editorial gate and one-repair limit remain unchanged. Rejected drafts stay held. No challenge should be fabricated to test verification.
+
+---
+
 ## Latest operational checkpoint — 2026-12-13T10:27Z (Worker v141 live)
 
 **Production:** Worker v141 (`cea65209-c6de-4718-81a9-63e4b7e0be33`), deployment `84045012-1fb9-4c58-92be-f504904c55e0`, 100% traffic. Exact source commit `509cab863b1626b878cbe3cf1324493f65ebb119`. Cloudflare's live module SHA-256 matches the approved artifact's `index.js` hash `181411ffa54135144dd7b59698097d76ad557f9486de66ee72314a8708462209`. Production D1/AI bindings present, public actions enabled, live test mode false, Cron `15,45 * * * *`; D1 mode ONLINE. The older v138/v140 checkpoints below are historical.
