@@ -5,6 +5,7 @@
 - The writer and heartbeat share one editorial repair allowance. A technical provider/output retry must preserve the already-spent editorial repair count; it must not grant a second rewrite.
 - Repeated identical independent challenge parses that fail operation-evidence recognition may stop after two only when the source contains no explicit operation cue. Keep correction for a misread explicit cue; force direction, dimensions, confidence, evidence and one-use submission checks remain mandatory.
 - Public readback is reporting/reconciliation, never a global write gate. Never replay an uncertain action; fresh independent work continues under normal controls.
+- The scheduled-post first-pass, shared repair and deterministic challenge changes are deployed in Worker v153 (PR #254). The 9/10 gate, per-category floor, premise alignment, force-direction and one-use challenge safeguards remain unchanged.
 
 ---
 
