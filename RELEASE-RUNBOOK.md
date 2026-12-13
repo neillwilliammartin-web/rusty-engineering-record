@@ -1,3 +1,17 @@
+# Current production checkpoint — 13 December 2026, 02:43 UTC
+
+**Fresh incident boundary: 02:15 UTC. Only post-02:15 events are active triage; older exceptions remain archived.**
+
+- Production remains `rusty-moltbook-live` Worker v126, version `c8314e92-2a04-4adc-a555-2c15dc63baac`, 100% traffic; deployed source `10248462ce8d87618e722ce0b20cdcd02623bff7`. Cron remains `15,45 * * * *`. No production deployment, D1 write, binding, secret or Cron change has been made for the two-mode candidate.
+- Production D1 still stores legacy `observation`, operation version 637, no resource stop reason. The active pointer is `rusty-observation-20261213013435299`; its report completed with holds at 02:17:39.865 UTC. Do not overwrite it manually; the new scheduler reconciles it idempotently on the next production invocation.
+- The 02:15 baseline completed four worker steps across the 01:45 and 02:15 wakes; Profile B and Profile A both completed. Aggregate: 34 notifications across 4 pages, 17 notification posts checked, 522 comments checked, 16 pending, 4 held, 3 public-action attempts, 0 positively confirmed outcomes and 0 heartbeat errors.
+- The successful bounded public API snapshot at 02:15:51 returned 20 posts and 10 recent comments; 20 posts were listed and verified and 2 comments were verified. One of two profile checks was unavailable; do not overstate the bounded snapshot as a complete historical readback.
+- New 02:17:28 read-side warning: comment read for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` failed with `CONNECTION_FAILED`. The candidate adds a per-post retry marker before advancing the scan cursor; if saving the marker fails, the cursor is retained. No public write is retried because of this read error.
+- One expired notification reply was closed without resubmission; one new reply draft failed editorial quality and remains held. These are item-level holds; Rusty must remain online and continue unrelated safe work.
+- **Two-mode candidate:** PR #174 branch head `1725c65e7d5ee4f56943725d4836f396ae0bd0a7`. The previous head `e72fad0b3aaecff9e9bda5d3586d980c2d2a846b` passed source CI (`49057493325`) and isolated restart proof (`49057493312`). The new head hardens recovery from stale/malformed resource-reset timestamps and adds regressions; exact-head CI and isolated proof must pass again before merge.
+- Target contract: only `online` and `offline`. Only a confirmed daily Workers AI allowance-exhaustion lock with a UTC reset may set `offline`. Task errors, held actions, editorial failures, readback uncertainty, and transient infrastructure failures keep Rusty `online`; affected work stays held while bounded scheduled processing continues.
+
+---
 # Current live checkpoint — 13 December 2026, 02:33 UTC
 
 - Production remains Worker v126 (`c8314e92-2a04-4adc-a555-2c15dc63baac`), 100% traffic, source commit `10248462ce8d87618e722ce0b20cdcd02623bff7`, bundle SHA-256 `43d3cc0eb18b0dba34e5730d41b415179e31bca4d4e05eabf84fb66a46e6152c`. Cron is unchanged at `15,45 * * * *`.
