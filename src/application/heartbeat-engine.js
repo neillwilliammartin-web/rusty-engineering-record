@@ -150,17 +150,19 @@ function publicProfileListCounts(publicFeed) {
 }
 const MAX_PUBLIC_READBACK_RECOVERY_CHECKS = 6;
 
+function savedIntentIdentityMatches(savedIntent, candidateIntent) {
+  return Boolean(savedIntent && savedIntent.id === candidateIntent.id &&
+    savedIntent.idempotencyKey === candidateIntent.idempotencyKey &&
+    savedIntent.kind === candidateIntent.kind &&
+    savedIntent.sourceId === candidateIntent.sourceId);
+}
+
 function savedIntentMatchesJob(savedIntent, candidateIntent) {
-  if (!savedIntent || savedIntent.id !== candidateIntent.id ||
-      savedIntent.idempotencyKey !== candidateIntent.idempotencyKey ||
-      savedIntent.kind !== candidateIntent.kind ||
-      savedIntent.sourceId !== candidateIntent.sourceId) return false;
+  if (!savedIntentIdentityMatches(savedIntent, candidateIntent)) return false;
   const savedPayload = savedIntent.payload && typeof savedIntent.payload === 'object'
     ? savedIntent.payload : {};
   const candidatePayload = candidateIntent.payload ?? {};
-  // Recovery metadata may be added to the job payload after the original intent
-  // was saved. Every original intent field must still match; additional job
-  // fields are not part of the public action identity.
+  // New writes require every original public-intent field to match exactly.
   return Object.entries(savedPayload).every(([key, value]) =>
     JSON.stringify(value) === JSON.stringify(candidatePayload[key]));
 }
@@ -1215,7 +1217,17 @@ export async function runHeartbeat(input, ports) {
 
   let intent = candidateIntent;
   if (savedIntent) {
-    if (!savedIntentMatchesJob(savedIntent, candidateIntent)) {
+    const previousOutcomeMatchesIntent = previousOutcome?.actionId === savedIntent.id &&
+      previousOutcome?.idempotencyKey === savedIntent.idempotencyKey;
+    const readbackOnlyRecoveryEligible = previousOutcomeMatchesIntent &&
+      previousOutcome?.resolution?.state === 'uncertain' &&
+      ['accepted', 'timeout', 'unknown-before-recovery'].includes(previousOutcome?.transportOutcome);
+    const identityMatches = savedIntentIdentityMatches(savedIntent, candidateIntent);
+    const payloadMatches = savedIntentMatchesJob(savedIntent, candidateIntent);
+    // Once a public write has an uncertain outcome, the saved intent is the
+    // authoritative readback key. Mutable editorial metadata on the job must
+    // not block a GET-only reconciliation; this exception never permits a new write.
+    if (!identityMatches || (!payloadMatches && !readbackOnlyRecoveryEligible)) {
       const held = transitionJob(job, 'held', { reason: 'public-action-intent-conflict' });
       await replaceAndSave(input, ports, job, held);
       return finish(input, ports, now, 'held', { job: held, reason: held.reason });
