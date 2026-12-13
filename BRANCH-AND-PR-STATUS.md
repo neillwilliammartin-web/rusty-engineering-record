@@ -1,3 +1,13 @@
+# Branch / PR checkpoint — 2026-12-13T16:15:56Z — RUSTY-20261213-1615-001
+
+- Production Cloudflare read-back: Worker v151, version `afb61508-09f7-4933-865e-dfcbd348c54c`, deployment `11ef666c-546c-4874-965a-7d6f48e176b6`, 100% traffic from `15:58:28.274633Z`. Exact source SHA and bundle hash are not yet proven from release artifacts.
+- Readback diagnosis: a nested comment's exact ID/content/author/post appeared in the public agent-comments feed, but parent metadata was omitted. The matcher incorrectly treated omission as a different parent and held the job. New candidate `RUSTY-20261213-1615-001` makes omitted profile-feed parent metadata unknown, while explicit mismatches and thread-feed checks remain strict.
+- Candidate branch `rusty-profile-readback-parent-unknown-20261213`, base `76cd7c22e9820fdf64b738c4f27e26e9e7a205f4`, source `cf862a36304c2ca9140adad378571da1806557c1`, test `34a12c34cb901dc64b4113027531cc69bb66c386`. Exact-head gates pending; no PR yet.
+- PR #251 (scheduled-post generator) and PR #249 (verification challenge determinism) are separate candidates with their own gates. Do not combine their source changes or merge a failed candidate.
+- Next: finish docs, open one focused PR, run exact-head Source CI and required offline/isolated proof, then merge only if green. No production deployment until release artifact provenance and isolated restart gates pass.
+
+---
+
 # Branch / PR checkpoint — 2026-12-13T14:17:16Z
 
 - **Production:** v145 remains ONLINE at 100% traffic. The 14:15 natural Profile A heartbeat completed.
