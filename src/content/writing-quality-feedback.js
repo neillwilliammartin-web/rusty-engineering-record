@@ -32,5 +32,5 @@ export function buildWritingQualityFeedbackRules(lessons = []) {
   const reasons = [...new Set((Array.isArray(lessons) ? lessons : [])
     .flatMap(item => Array.isArray(item?.diagnosticReasons) ? item.diagnosticReasons : []))];
   return reasons.map(reason => GENERAL_WRITING_QUALITY_FEEDBACK_RULES[reason] ?? null)
-    .filter(Boolean).slice(0, 2);
+    .filter(Boolean).slice(0, 4);
 }
