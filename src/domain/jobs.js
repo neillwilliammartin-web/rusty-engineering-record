@@ -70,7 +70,13 @@ export function createJob(input) {
 }
 
 export function transitionJob(job, nextState, details = {}) {
-  if (!job || !states.has(job.state) || !transitions[job.state].has(nextState)) {
+  // A previously submitted action may be closed from queued/deferred only
+  // when an authoritative public readback has already confirmed visibility.
+  // This is not a general queued-to-completed transition.
+  const confirmedReadbackCompletion = nextState === 'completed' &&
+    ['public-readback-already-confirmed', 'public-readback-confirmed-during-recovery'].includes(details.reason);
+  if (!job || !states.has(job.state) ||
+      (!transitions[job.state].has(nextState) && !confirmedReadbackCompletion)) {
     throw new Error('invalid job state transition');
   }
   return Object.freeze({
