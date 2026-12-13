@@ -716,7 +716,7 @@ for (const scenario of [
     assert.match(firstPrompt, /every category must score at least one/iu);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /State why it matters with because/i);
-      assert.match(firstPrompt, /2\/2 in originality, specificity, reader value and wit\/edge/i);
+      assert.match(firstPrompt, /without forcing 2\/2 everywhere/i);
       assert.match(firstPrompt, /never force slang/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
