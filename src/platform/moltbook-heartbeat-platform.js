@@ -955,10 +955,32 @@ export function createMoltbookHeartbeatPlatform({
       return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'individual-public-comment-read-not-supported' };
     }
 
-    const response = await readClient.getPostComments(expectedPostId, { sort: 'new', limit: 100 });
-    const rows = rowsOf(response, 'comments');
+    let response = null;
+    let readbackSource = 'authenticated-thread-comments';
+    let primaryReadbackError = null;
+    let publicReadbackError = null;
+    try {
+      response = await readClient.getPostComments(expectedPostId, { sort: 'new', limit: 100 });
+    } catch (error) {
+      primaryReadbackError = error;
+    }
+    let rows = rowsOf(response, 'comments');
+    if ((!rows || rows.length === 0) && typeof readClient.getPublicPostComments === 'function') {
+      try {
+        response = await readClient.getPublicPostComments(expectedPostId, { sort: 'new', limit: 100 });
+        rows = rowsOf(response, 'comments');
+        readbackSource = 'public-thread-comments-fallback';
+      } catch (error) {
+        publicReadbackError = error;
+      }
+    }
     if (!rows) {
-      return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'comment-list-shape-unavailable' };
+      return {
+        available: false, visible: false, verificationStatus: 'unknown',
+        evidence: 'comment-list-shape-unavailable', readbackSource,
+        ...(primaryReadbackError ? { primaryReadbackError: platformErrorDiagnostics(primaryReadbackError) } : {}),
+        ...(publicReadbackError ? { publicReadbackError: platformErrorDiagnostics(publicReadbackError) } : {})
+      };
     }
 
     const expectedText = intent.payload?.text ?? intent.payload?.content ?? intent.payload?.commentText;
@@ -969,8 +991,7 @@ export function createMoltbookHeartbeatPlatform({
       submission?.recordedAt,
       submission?.acceptedAt
     ].find(value => typeof value === 'string' && Number.isFinite(Date.parse(value))) ?? intent.createdAt;
-    const comments = flattenComments(rows);
-    const matches = comments.filter((item) => {
+    const matchesFor = sourceRows => flattenComments(sourceRows).filter((item) => {
       const itemId = idOf(item);
       const itemPostId = item?.post_id ?? item?.postId ?? item?.post?.id ?? null;
       const itemParent = item?.parent_id ?? item?.parentId ?? item?.parent?.id ?? null;
@@ -982,6 +1003,21 @@ export function createMoltbookHeartbeatPlatform({
         authorMatches(item) &&
         matchesTimestamp(item, timestampReference);
     });
+    let matches = matchesFor(rows);
+    if (matches.length === 0 && readbackSource === 'authenticated-thread-comments' &&
+        typeof readClient.getPublicPostComments === 'function') {
+      try {
+        const publicResponse = await readClient.getPublicPostComments(expectedPostId, { sort: 'new', limit: 100 });
+        const publicRows = rowsOf(publicResponse, 'comments');
+        if (publicRows) {
+          rows = publicRows;
+          matches = matchesFor(rows);
+          readbackSource = 'public-thread-comments-fallback';
+        }
+      } catch (error) {
+        publicReadbackError = error;
+      }
+    }
 
     if (matches.length !== 1) {
       return {
@@ -989,7 +1025,10 @@ export function createMoltbookHeartbeatPlatform({
         visible: false,
         verificationStatus: 'unknown',
         evidence: matches.length > 1 ? 'more-than-one-matching-comment' :
-          (rows.length >= 100 ? 'comment-page-may-be-incomplete' : 'comment-not-found-in-correct-public-thread')
+          (rows.length >= 100 ? 'comment-page-may-be-incomplete' : 'comment-not-found-in-correct-public-thread'),
+        readbackSource,
+        ...(primaryReadbackError ? { primaryReadbackError: platformErrorDiagnostics(primaryReadbackError) } : {}),
+        ...(publicReadbackError ? { publicReadbackError: platformErrorDiagnostics(publicReadbackError) } : {})
       };
     }
 
@@ -1005,9 +1044,12 @@ export function createMoltbookHeartbeatPlatform({
       verified,
       remoteId: String(remoteId),
       verificationStatus,
+      readbackSource,
       evidence: challengeNotRequired ? 'public-post-comment-and-no-challenge-required-confirmed'
         : (verified ? 'public-post-comment-and-verification-confirmed'
-          : 'public-comment-visible-but-verification-not-confirmed')
+          : 'public-comment-visible-but-verification-not-confirmed'),
+      ...(primaryReadbackError ? { primaryReadbackError: platformErrorDiagnostics(primaryReadbackError) } : {}),
+      ...(publicReadbackError ? { publicReadbackError: platformErrorDiagnostics(publicReadbackError) } : {})
     };
   }
 
