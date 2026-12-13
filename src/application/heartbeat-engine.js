@@ -1128,7 +1128,7 @@ export async function runHeartbeat(input, ports) {
           const nextAttemptAt = retry ? new Date(Date.parse(now) + 30 * 60_000).toISOString() : null;
           const updated = retry ? recreateJob(job, {
             state: 'deferred', reason: 'ai-post-' + reason, nextAttemptAt,
-            payload: { ...job.payload, postDraftTechnicalRetryCount: technicalRetries + 1 }
+            payload: { ...job.payload, postDraftTechnicalRetryCount: technicalRetries + 1, postDraftAttemptCount: repairsUsed }
           }) : transitionJob(job, 'held', { reason: 'ai-post-' + reason });
           await replaceAndSave(input, ports, job, updated);
           return finish(input, ports, now, updated.state, {
