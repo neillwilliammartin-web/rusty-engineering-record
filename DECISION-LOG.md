@@ -1,3 +1,16 @@
+# Decision 045 — Share one editorial repair allowance across the writer and heartbeat
+
+**Recorded:** 2026-12-13T16:00:55.420Z  
+**Change:** RUSTY-20261213-1542-001 — scheduled-post quality and repair accounting
+
+- Keep the editorial threshold at 9/10, with every category scoring at least one. Do not trade quality safeguards for throughput.
+- The first-pass writer prompt must explicitly teach originality, specificity, Rusty personality, reader value and wit/edge; target 2/2 in each category.
+- The approved task, premise and grounded seed remain authoritative during repair. Category feedback is separate from the original task; optional inspiration/history is trimmed before subject/source evidence.
+- The AI writer's internal repair and heartbeat's deferred repair share one allowance. Persist the number already used and pass it as `repairAttempt`; once consumed, do not begin another editorial repair. Technical transport/provider retries remain separately bounded and do not grant another editorial repair.
+- Record first-pass and repaired outcomes separately. The 99% objective remains unproven until measured over at least 100 eligible natural outcomes per lane.
+
+---
+
 # Decision 044 — Public readback reports outcomes but never gates unrelated work
 
 **Recorded:** 2026-12-13T15:33:22.169Z  
