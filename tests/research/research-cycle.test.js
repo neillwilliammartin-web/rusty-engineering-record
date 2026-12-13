@@ -792,6 +792,11 @@ test('editorial failures are taught on the spot and the same discussion gets one
   assert.equal(queued.length, 1);
   assert.match(inputs[1].writingBrief.instruction, /natural dry, cheeky British voice/u);
   assert.match(inputs[1].writingBrief.instruction, /fresh, fair contrast or playful turn/u);
+  assert.deepEqual(inputs[1].writingBrief.writingFeedbackRules, [
+    'Use Rusty’s natural cheeky, dry British voice without forced slang.',
+    'Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour.',
+    'Improve the named editorial categories to reach at least 9/10 without padding or changing the thread’s facts.'
+  ]);
   assert.equal(candidate.status, 'join-queued');
   assert.equal(candidate.draftQaAttemptCount, 0);
   assert.equal(candidate.draftQaFeedback, null);
