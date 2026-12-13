@@ -323,6 +323,41 @@ test('logical heartbeat report separates each scheduled wake and its profile act
   assert.match(report.plainEnglish, /Profile A completed/);
 });
 
+
+test('heartbeat proof keeps notification inbox read failures and bounded retry counts separate', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-notification-read-failure',
+    startedAt: '2026-12-13T11:15:00.000Z',
+    updatedAt: '2026-12-13T11:16:00.000Z',
+    finishedAt: '2026-12-13T11:16:00.000Z',
+    status: 'completed-with-holds',
+    events: [
+      createHeartbeatEvent({
+        id: 'inbox-read-failed', heartbeatId: 'hb-notification-read-failure',
+        at: '2026-12-13T11:15:30.000Z',
+        type: 'notification-inbox-unavailable',
+        description: 'Notification inbox read failed after bounded retries.',
+        details: {
+          reason: 'moltbook-notifications-read-failed',
+          errorCode: 'CONNECTION_FAILED',
+          failureCategory: 'network',
+          errorEndpoint: '/api/v1/notifications',
+          retryAttempts: 2
+        }
+      })
+    ]
+  });
+  assert.deepEqual(report.proof.notificationReadFailures, [{
+    at: '2026-12-13T11:15:30.000Z',
+    reason: 'moltbook-notifications-read-failed',
+    errorCode: 'CONNECTION_FAILED',
+    errorStatus: null,
+    failureCategory: 'network',
+    errorEndpoint: '/api/v1/notifications',
+    retryAttempts: 2
+  }]);
+});
+
 test('allowance-exhausted heartbeat report is a short, clear UTC resource lock notice', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-neuron-lock',
