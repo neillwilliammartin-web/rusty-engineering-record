@@ -522,13 +522,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? 'Write exactly one complete sentence of 4–25 words. End with punctuation; no preamble or extra sentence.'
         : ''
     };
-    const retainedWritingFeedbackRules = compactDiscussionPrompt && repairAttempt > 0
-      ? []
-      : (compactDiscussionPrompt || compactScheduledPostPrompt) && Array.isArray(rawBrief.writingFeedbackRules)
-        ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 110)).filter(Boolean)
-        : compactNotificationPrompt && Array.isArray(rawBrief.writingFeedbackRules)
-          ? rawBrief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 60)).filter(Boolean)
-          : [];
+    const retainedWritingFeedbackRules = (compactDiscussionPrompt || compactScheduledPostPrompt) && Array.isArray(rawBrief.writingFeedbackRules)
+      ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 110)).filter(Boolean)
+      : compactNotificationPrompt && Array.isArray(rawBrief.writingFeedbackRules)
+        ? rawBrief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 60)).filter(Boolean)
+        : [];
     let brief = compactWritingBrief(sanitizeWritingBriefValue(rawBrief), kind, {
       compactNotificationPrompt, compactDiscussionPrompt, compactCommunityRepairPrompt, compactScheduledPostPrompt, repairAttempt
     });
@@ -537,7 +535,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const briefBudget = Math.max(250, Math.floor((inputLimit - 380) * budgetShare));
       brief = fitCompactWritingBrief(brief, briefBudget, {
         instructionLimit: compactScheduledPostPrompt ? 400 :
-          compactDiscussionPrompt ? repairAttempt > 0 ? 480 : 70 :
+          compactDiscussionPrompt ? repairAttempt > 0 ? 180 : 70 :
             repairAttempt > 0 ? 260 : 72,
         feedbackLimit: compactDiscussionPrompt || compactScheduledPostPrompt ? 110 : 60,
         feedbackItems: compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
@@ -570,18 +568,22 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const boundedRepairTokens = communityRepair
         ? Math.min(maxOutputTokens, repairedCommunityCommentOutputLimit)
         : Math.min(maxOutputTokens, repairedCommentOutputLimit);
+      const repairLessons = compactDiscussionPrompt
+        ? buildWritingLessonInstruction(reasons).split(/(?<=\\.)\\s+/u).filter(Boolean).slice(0, 4)
+        : [];
       const repairInstruction = failureReason === 'ai-response-output-limited'
         ? 'Complete the selected response; preserve its original point.'
         : compactDiscussionPrompt
-          ? [
-              'Fix only the failed editorial categories: ' + buildWritingLessonInstruction(reasons),
-              typeof writingBrief?.instruction === 'string'
-                ? 'Preserve the original discussion task: ' + briefText(writingBrief.instruction, 180)
-                : ''
-            ].filter(Boolean).join(' ')
+          ? typeof writingBrief?.instruction === 'string'
+            ? briefText(writingBrief.instruction, 180)
+            : 'Add one specific, useful point to the exact thread; do not invent facts or force humour.'
           : 'Fix: ' + reasons.join(', ') + '. ' + buildWritingLessonInstruction(reasons) + ' Repair once: one complete 8–18-word sentence; no preamble or second sentence; finish with punctuation.';
       const repaired = await draft({ kind, purpose: repairPurpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
-        writingBrief: { ...brief, instruction: repairInstruction },
+        writingBrief: {
+          ...brief,
+          instruction: repairInstruction,
+          ...(compactDiscussionPrompt ? { writingFeedbackRules: repairLessons } : {})
+        },
         maxOutputTokens: Math.min(repairOutputTokens, boundedRepairTokens),
         maxInputChars: communityRepair ? 689 : inputLimit,
         compactPrompt: communityRepair ? 'community-repair' : compactPrompt,
