@@ -1150,7 +1150,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Make the line sound naturally like Rusty: dry, cheeky British phrasing/u);
-  assert.match(prompts[1], /Use dry wit or a playful turn only when it naturally fits/u);
+  assert.match(prompts[1], /thread-specific dry observation or fair challenge when it fits/u);
   assert.match(prompts[1], /dry, cheeky British phrasing/u);
   assert.match(prompts[1], /Use dry wit or a playful turn only when it naturally fits/u);
 });
@@ -1244,7 +1244,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.match(prompt, /Use dry wit or a playful turn only when it naturally fits/i);
   assert.match(prompt, /never force a joke, contrast, question, slang or catchphrase/i);
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
-  for (const lesson of lessons) assert.ok(userPrompt.includes(lesson), 'missing full lesson: ' + lesson);
+  for (const lesson of lessons) assert.ok(prompt.includes(lesson), 'missing full lesson in protected writing brief: ' + lesson);
   assert.ok(prompt.length + userPrompt.length <= 5_200);
 });
 
