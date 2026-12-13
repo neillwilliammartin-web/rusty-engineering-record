@@ -623,9 +623,12 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const repairBrief = compactScheduledPostPrompt
         ? {
             ...brief,
-            // Preserve the original task; targeted failed-category guidance is separate.
+            // Preserve the original task; put exact failed-category IDs first so
+            // compact prompt limits cannot trim away the actionable diagnosis.
             instruction: brief.instruction,
-            repairInstruction: instruction
+            repairInstruction: (reasons.length
+              ? reasons.join(', ') + '. ' + buildWritingLessonInstruction(reasons)
+              : failureReason + '. Improve the weak editorial categories without changing the approved premise.')
           }
         : { ...brief, instruction };
       const repaired = await draft({
