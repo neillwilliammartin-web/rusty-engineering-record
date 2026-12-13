@@ -1,3 +1,13 @@
+# Branch / PR checkpoint — 2026-12-13T16:23:35Z
+
+- Production v152 is ONLINE at 100% traffic; version `a7f4379f-0e4c-4b4f-877e-1016e846b7b1`, deployment `0562bf92-e4b9-4e9d-8251-2df63f29efe0`, source `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`, deployed index SHA-256 `931d6d7017b6e2b722ee52f061b4b82e64f3924a9adbbee0012424b40ef8d2d8`, archive SHA-256 `6a2d42115efb33fd9fbb65625a6ddc5abba520f6c3aefbea824ce8e2931944c7`.
+- PR #253 merged as `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`; Source CI `49133392108` passed 1,044/1,044 and four 9/10 benchmarks; isolated runtime `49133392153` passed D1/network/scheduled-handler/two-version restart/cleanup; controlled release `49133686214` verified the exact hash and 100% traffic.
+- Natural 16:15 heartbeat confirmed one fresh Verified comment and completed with zero runtime errors; one unrelated older action remained held. Next natural heartbeat 16:45 UTC Profile B.
+- Current candidate branch `rusty-writing-and-challenge-quality-20261213`, based on `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`, includes scheduled-post first-pass quality/shared repair and challenge evidence fixes. Candidate head before docs: `e011bbf43e86746621927473783a424ddca9dc92`; full exact-head Source CI, challenge replay and isolated proof pending. Not deployed.
+- Previous PR #251 and #252 are stale/duplicate candidates; PR #251's run on `d6d25a55fd15d776e6014bf179fae5166f74326e` failed one obsolete assertion. The updated assertion from `f1532a8891720b65da51f2e2b8d2b249803b2534` is included in this clean current-base branch. Do not merge stale branches.
+
+---
+
 # Branch / PR checkpoint — 2026-12-13T16:15:56Z — RUSTY-20261213-1615-001
 
 - Production Cloudflare read-back: Worker v151, version `afb61508-09f7-4933-865e-dfcbd348c54c`, deployment `11ef666c-546c-4874-965a-7d6f48e176b6`, 100% traffic from `15:58:28.274633Z`. Exact source SHA and bundle hash are not yet proven from release artifacts.
