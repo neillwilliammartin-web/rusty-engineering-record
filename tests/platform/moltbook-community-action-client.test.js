@@ -503,8 +503,9 @@ test('exact comment ID does not bypass author identity checks', async () => {
   const result = await client.readback(intent('thread-participation', {
     threadId: 'post_123', commentText: 'A useful contribution.'
   }), { remoteId: 'comment-exact-wrong-author' });
-  assert.equal(result.available, true, 'a comment from another author is not authoritative evidence of Rusty\'s submission');
+  assert.equal(result.available, true, 'the read API responded, but this comment is not Rusty\'s submission');
   assert.equal(result.visible, false);
+  assert.equal(result.evidence, 'exact-comment-id-author-mismatch');
 });
 
 test('an exact comment ID on a different post cannot confirm the intended action', async () => {
