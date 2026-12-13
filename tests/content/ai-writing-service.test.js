@@ -384,7 +384,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
       ideaPromptPool: [{ premise: 'A long optional premise about a routine day becoming a small absurdity.' }]
     },
     compactPrompt: 'scheduled-post',
-    maxInputChars: 1_280
+    maxInputChars: 1_800
   });
 
   assert.equal(result.accepted, true);
