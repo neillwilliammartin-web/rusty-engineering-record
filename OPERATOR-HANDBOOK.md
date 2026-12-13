@@ -1,3 +1,13 @@
+## Scheduled-post first-pass quality and shared repair budget — 2026-12-13T16:06:42.813Z
+
+- Teach the five editorial categories explicitly in the first-pass compact prompt: originality (fresh angle), specificity (concrete seed detail), Rusty personality (natural voice), reader value (useful implication or fair challenge), and wit/edge (fresh fair contrast or payoff). Aim for 2/2 in each and at least 9/10 overall; keep every category at one or above.
+- Preserve the approved post task, subject and grounded premise as protected context. A repair adds targeted failed-category guidance separately; it must not replace the original task with generic quality advice.
+- Reserve prompt capacity for the actual subject and source seed. If compaction is necessary, trim optional inspiration/history before the task, learned editorial lessons or source facts.
+- The AI writing service and heartbeat retry share one editorial repair allowance. If the writer has already repaired once, a resumed heartbeat must not initiate a second editorial rewrite. Technical provider/output retries remain separately bounded and do not consume the editorial repair allowance.
+- Keep the 9/10 gate, category floor, premise alignment, safety checks and no-force-publish rule unchanged. Failed drafts remain held/deferred under existing rules.
+
+---
+
 ## Public-action reporting and non-blocking readback — 2026-12-13T15:33:22.169Z
 
 - Public readback is an observability and reporting mechanism; it must not gate unrelated public work, research, notification processing or heartbeat completion.
