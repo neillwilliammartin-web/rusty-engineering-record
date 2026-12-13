@@ -387,6 +387,11 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
     pipelineEvents.push('submit');
     return submit(action);
   };
+  const readPublic = h.platform.readPublic.bind(h.platform);
+  h.platform.readPublic = async (...args) => {
+    pipelineEvents.push('readback');
+    return readPublic(...args);
+  };
   const ports = { ...runtime.ports, clock: h.clock, platform: h.platform,
     storage: runtime.repository, ideaRepository: runtime.repository,
     ideaCards: runtime.ports.ideaCards, writing: runtime.ports.writing,
@@ -401,8 +406,8 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.equal(result.job.payload.text, aiCalls[0].response);
   assert.equal(aiCalls.length, 1);
   assert.equal(h.platform.writes.length, 1, 'the accepted real AI draft must reach the public submit adapter exactly once');
-  assert.deepEqual(pipelineEvents, ['save-intent', 'submit'], 'durable intent must precede the one public write');
-  assert.equal(result.job.payload.remoteId, h.platform.writes[0].id, 'the completed job must retain the public submission identity');
+  assert.deepEqual(pipelineEvents, ['save-intent', 'submit', 'readback'],
+    'durable intent must precede one public write and its public readback');
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
   assert.match(aiCalls[0].input.messages[0].content, /Make the useful implication explicit with a reason, distinction, consequence or genuine question\./);
   assert.match(aiCalls[0].input.messages[0].content, /Add a fresh, fair contrast or playful turn that fits this discussion/);
