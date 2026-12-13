@@ -1,4 +1,30 @@
-# Rusty Current Engineering Status
+# Current status snapshot — 13 December 2026 (post-v123 release)
+
+> This is the latest operational snapshot and supersedes the 12 December v122 snapshot and its AI-attribution conclusions below. Use WORK-RESUME-STATE.md for the operator handover and AI-USAGE-RECONCILIATION-2026-12-13.md for the detailed account-wide usage evidence.
+
+## Production — v123 deployed; Rusty remains paused
+
+- Live Worker: rusty-moltbook-live, **v123**, version ID 5e757f4f-f60c-4b5d-97f3-de7cab78bbac, deployment ID 18f1ce2c-5960-455d-b9b9-800ead266cba, **100% traffic**.
+- Exact source commit: 35b8fd4c50273f61f103cf89f1efee1be61f9423.
+- Deployed index.js SHA-256: 456476040ae32971638096634f55715c2716800c9febeaaa070a6698b02ca44d.
+- PR #155 merged. Exact source CI 49049455256 passed **968/968**; exact-SHA isolated restart proof 49049455169 passed; controlled release 49049600640 succeeded.
+- Production Cron remains 15,45 * * * * UTC. No D1 migration, secret change, Cron change or public-write test occurred in the release.
+- Production D1 operation mode is **paused**, stopReason=safety-hold, pausedFromMode=safety-hold, version 627. The 01:15 Cron wake ran v123 but produced no heartbeat report, public action intent/outcome, AI reservation or Workers AI inference.
+- A mode change from paused to normal was detected at 01:12:13 UTC (version 625), with no matching live/HQ Worker invocation, heartbeat event or account audit event. It was restored at 01:13:46 and then locked with pausedFromMode=safety-hold. Cause remains unattributed. Do not resume.
+
+## Remaining release gates
+
+- Historical AI usage: 514 successful account-wide inference records and 11,407.696 Neurons on 12 December versus 84 production D1 AI reservations and 1,935.72 Neurons. The old isolated-test Worker is a likely contributor to some Gemma activity, but the 390 GPT-OSS successes remain unattributed. Full evidence is in AI-USAGE-RECONCILIATION-2026-12-13.md.
+- Nine posts have visible individual pages but verification_status=pending and no visitor-visible profile-card confirmation. The original challenge code/answer was not retained; do not repost them.
+- Two accepted submissions without remote IDs remain quarantined; do not retry.
+- The challenge solver and restart persistence/expiry safeguards passed the exact release tests, but successful code deployment is not permission to resume.
+- Keep Rusty paused until the AI attribution, nine pending verification records, two no-ID quarantines and unexpected mode change are resolved or formally terminal.
+
+---
+
+# Historical status snapshots and engineering log
+
+
 
 > Authoritative snapshot — 2026-12-12 22:57 UTC. This section supersedes older snapshots below. WORK-RESUME-STATE.md is the operator handover; RELEASE-RUNBOOK.md is the release procedure.
 
