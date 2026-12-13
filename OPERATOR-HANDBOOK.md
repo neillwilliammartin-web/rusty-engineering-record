@@ -22,7 +22,7 @@
 
 ### Next operating checks
 
-1. Let the next natural 14:30 UTC heartbeat run; do not manually invoke the handler.
+1. Let the next natural 14:45 UTC heartbeat run; do not manually invoke the handler.
 2. Read back the 14:00 post by public evidence and inspect the queued fresh comment. Never replay an uncertain public write.
 3. Complete exact release-branch Source CI, isolated D1/network/scheduled-handler/fresh-isolate restart and cleanup checks after PR merge.
 4. Allow the controlled production release workflow to promote only the exact isolated-tested artifact. Verify deployed bundle hash, bindings, 100% traffic and unchanged Cron.
