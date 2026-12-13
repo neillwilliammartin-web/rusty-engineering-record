@@ -352,7 +352,7 @@ test('controlled correction prompt includes the current local-check lesson and a
     }]
   });
   assert.match(prompt, /one controlled correction pass/iu);
-  assert.match(prompt, /Quote the full number phrases exactly in aE/bE/iu);
+  assert.match(prompt, /Quote the full number phrases exactly in aE\\/bE/iu);
   assert.match(prompt, /exact final question from the current challenge in qE/iu);
   assert.match(prompt, /return a complete fresh JSON solution/iu);
 });
@@ -424,7 +424,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Force vectors need explicit same/opposite direction; scalar scaling needs none'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
  assert.match(prompt,/Missing or conflicting cues/iu);
- assert.match(prompt,/Quote the full number phrases exactly in aE/bE/iu);
+ assert.match(prompt,/Quote the full number phrases exactly in aE\\/bE/iu);
  assert.match(prompt,/confidence below 0.95/iu);
  assert.ok(prompt.length <= 2_300, `verification prompt was ${prompt.length} characters`);
 });
@@ -450,7 +450,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
      }]
    }]
  });
- assert.match(prompt, /Quote the full number phrases exactly in aE/bE/iu);
+ assert.match(prompt, /Quote the full number phrases exactly in aE\\/bE/iu);
  assert.match(prompt, /compatible dimensions, except an explicit scalar multiplier applied to one physical quantity/iu);
  assert.ok(prompt.includes('Force vectors need explicit same/opposite direction; scalar scaling needs none'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only'));
