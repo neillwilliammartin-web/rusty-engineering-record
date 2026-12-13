@@ -172,7 +172,7 @@ export function createRustyWorkerRuntime(env, {
       }
   });
   const communityActions = publicWritesEnabled
-    ? createMoltbookCommunityActionClient({ apiKey, readClient, fetchImpl: runtimeFetch, verificationHandler: verificationAdapter })
+    ? createMoltbookCommunityActionClient({ apiKey, agentId, agentName, readClient, fetchImpl: runtimeFetch, verificationHandler: verificationAdapter })
     : null;
 
   const researchSources = {
