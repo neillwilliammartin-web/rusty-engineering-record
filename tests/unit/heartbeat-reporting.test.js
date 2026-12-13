@@ -216,7 +216,7 @@ test('heartbeat report exposes unread inbox backlog, durable continuation and re
     details: {
       wakeSlot: '2026-12-11T19:15:00.000Z',
       unreadCount: 50, notificationPagesRead: 1, notificationPagesRemaining: true,
-      retryAttempts: 2, errorCode: 'CONNECTION_FAILED',
+      inboxRetryAttempts: 2, errorCode: 'CONNECTION_FAILED',
       postsAvailableInPage: 29, postsSelected: 5, postsChecked: 1, postsRemainingInPage: true,
       commentsChecked: 56, homeActivityCommentsReported: 35, commentsRecoveredFromHomeActivity: 0,
       homeActivityPostDiagnostics: [{
@@ -249,7 +249,7 @@ test('heartbeat report exposes unread inbox backlog, durable continuation and re
   assert.equal(report.counts.notificationPendingWork, 4);
   assert.equal(report.counts.notificationWarnings, 1);
   assert.equal(report.proof.notificationInbox[0].pendingNotificationRecordsLoaded, 4);
-  assert.equal(report.proof.notificationInbox[0].retryAttempts, 2);
+  assert.equal(report.proof.notificationInbox[0].inboxRetryAttempts, 2);
   assert.equal(report.proof.notificationInbox[0].errorCode, 'CONNECTION_FAILED');
   assert.equal(report.proof.notificationInbox[0].draftingPausedByBacklog, true);
   assert.equal(report.proof.notificationInbox[0].homeActivityPostDiagnostics[0].commentPageCursorAvailable, true);
