@@ -29,53 +29,48 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
     const slot = byKey.get(plannedSlot.key) ?? await repository.upsertPostSlot(plannedSlot);
     const jobId = 'scheduled-post:' + slot.key;
     const existingJob = jobsById.get(jobId) ?? null;
-    if (existingJob && ['queued', 'deferred', 'held'].includes(existingJob.state) &&
-        typeof repository.getPublicActionIntent === 'function') {
-      // A saved intent means the public action may already have been submitted.
-      // Never let a still-queued calendar slot create a second submission.
+    if (typeof repository.getPublicActionIntent === 'function') {
+      // The durable intent is authoritative even if a stale job row is absent
+      // or the calendar slot was only partly updated by an earlier invocation.
       const savedIntent = await repository.getPublicActionIntent(jobId);
       if (savedIntent) {
         const outcome = typeof repository.getPublicOutcome === 'function'
           ? await repository.getPublicOutcome(jobId) : null;
         const alreadyConfirmedVisible = outcome?.resolution?.state === 'visible' ||
           outcome?.publicReadback === 'visible';
-        const confirmedRetryableNoSend = outcome?.transportOutcome === 'not-sent' &&
-          outcome?.resolution?.state === 'not-visible' && outcome?.resolution?.retryable === true;
         let protectedJob = existingJob;
-        if (alreadyConfirmedVisible) {
-          const queued = existingJob.state === 'held'
-            ? transitionJob(existingJob, 'queued', { reason: 'scheduled-post-already-confirmed' })
-            : existingJob;
-          protectedJob = transitionJob(transitionJob(queued, 'running', {
-            reason: 'scheduled-post-already-confirmed'
-          }), 'completed', {
-            reason: 'scheduled-post-already-confirmed'
-          });
-        } else if (confirmedRetryableNoSend && existingJob.state === 'held') {
-          protectedJob = transitionJob(existingJob, 'queued', {
-            reason: 'confirmed-no-send-retry',
-            nextAttemptAt: null
-          });
-        } else if (!confirmedRetryableNoSend && ['queued', 'deferred'].includes(existingJob.state)) {
+        if (existingJob && alreadyConfirmedVisible &&
+            ['queued', 'deferred', 'held', 'running'].includes(existingJob.state)) {
+          let next = existingJob;
+          if (next.state === 'held' || next.state === 'deferred') {
+            next = transitionJob(next, 'queued', { reason: 'scheduled-post-already-confirmed' });
+          }
+          if (next.state === 'queued') {
+            next = transitionJob(next, 'running', { reason: 'scheduled-post-already-confirmed' });
+          }
+          if (next.state === 'running') {
+            next = transitionJob(next, 'completed', { reason: 'scheduled-post-already-confirmed' });
+          }
+          protectedJob = next;
+        } else if (existingJob && ['queued', 'deferred', 'running'].includes(existingJob.state)) {
           protectedJob = transitionJob(existingJob, 'held', {
             reason: 'public-action-intent-conflict',
             nextAttemptAt: null
           });
         }
-        if (protectedJob !== existingJob &&
+        if (protectedJob && protectedJob !== existingJob &&
             (typeof repository.updateJob !== 'function' || await repository.updateJob(protectedJob) !== true)) {
           throw new Error('saved scheduled post intent could not be protected from resubmission');
         }
-        if (!confirmedRetryableNoSend) {
-          const protectedSlot = {
-            ...slot,
-            state: alreadyConfirmedVisible ? 'completed' : 'held'
-          };
-          if (typeof repository.updatePostSlot === 'function' &&
-              await repository.updatePostSlot(protectedSlot) !== true) {
-            throw new Error('scheduled post slot state could not be protected from resubmission');
-          }
+        const protectedSlot = {
+          ...slot,
+          state: alreadyConfirmedVisible ? 'completed' : 'held'
+        };
+        if (typeof repository.updatePostSlot !== 'function' ||
+            await repository.updatePostSlot(protectedSlot) !== true) {
+          throw new Error('scheduled post slot state could not be protected from resubmission');
         }
+        continue;
       }
     }
     if (!['queued', 'deferred'].includes(slot.state)) {
