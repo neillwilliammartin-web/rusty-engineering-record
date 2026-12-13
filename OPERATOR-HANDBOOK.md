@@ -12,10 +12,10 @@
 ### Fresh work and readback recovery
 
 - Readback is mandatory for reliable public-action reporting and remains enabled.
-- A saved-intent action with no outcome or an accepted/timeout/unknown uncertain outcome is observational recovery only; it must never submit again.
+- A saved-intent action with no outcome or an accepted/timeout/unknown uncertain outcome is observational recovery only; it must never submit again. Once its retry time is due, held `public-readback-not-confirmed` and `public-readback-unavailable` jobs may re-enter the readback-only lane.
 - When an unrelated fresh public action is runnable, select it before readback-only recovery regardless of the recovery job's old numeric priority. Continue recovery when no fresh public action is ready.
-- A scheduled post with a saved intent but no recorded outcome is uncertain. A saved accepted/timeout/unknown uncertain outcome is also uncertain. Park a stale queued/deferred job as held readback-only work so it cannot be mistaken for a fresh post.
-- A definitive not-visible outcome may be retried only when the saved outcome explicitly marks it retryable. Never infer retryability from a missing or unavailable readback.
+- A scheduled post with a saved intent but no recorded outcome is uncertain. A saved accepted/timeout/unknown uncertain outcome is also uncertain. Park a stale queued/deferred job as held readback-only work and mark its calendar slot held so it cannot be mistaken for a fresh post. If later readback confirms visibility, close the job; never resubmit it.
+- A definitive not-visible outcome may be retried only when the saved outcome explicitly marks it retryable (the current contract is a confirmed `not-sent` transport with `retryable: true`). Never infer retryability from a missing or unavailable readback. An already-visible saved action closes its queued job/slot as completed.
 - Do not clear, recreate or replay the 18:00 everyday-verdict submission. Its individual public page is accessible, but profile-feed and internal verification evidence remain unresolved; reconcile by readback only.
 
 ### Current release boundary
