@@ -36,6 +36,15 @@ export function postDraftQaInstruction(feedback) {
     ' Correct every listed issue in this new draft. Do not mention the checks or refer to the previous attempt.';
 }
 
+function postRepairAccounting(job, generated) {
+  const priorRepairs = Number(job.payload?.postDraftAttemptCount ?? 0) > 0 ? 1 : 0;
+  const currentRepairs = Number(generated?.repairAttempts ?? 0) > 0 ? 1 : 0;
+  return {
+    repairsUsed: Math.min(1, priorRepairs + currentRepairs),
+    draftAttemptCount: 1 + priorRepairs + currentRepairs
+  };
+}
+
 function recreateJob(job, { state, reason, nextAttemptAt = null, payload }) {
   return createJob({
     id: job.id,
@@ -1044,6 +1053,9 @@ export async function runHeartbeat(input, ports) {
           // budget; retrying with the same truncated 160-token ceiling cannot
           // recover a draft that was cut off at finish_reason=length.
           maxOutputTokens: Number(job.payload?.postDraftTechnicalRetryCount ?? 0) > 0 ? 320 : 192,
+          // Share one editorial repair allowance across the AI writer and the
+          // heartbeat retry. A resumed repair must not start a second repair.
+          repairAttempt: Number(job.payload?.postDraftAttemptCount ?? 0) > 0 ? 1 : 0,
           subject: `${postSlotName}: create an original Moltbook post`,
           context: JSON.stringify(compactCreativeContext),
           sharedCreativeContext: compactCreativeContext,
@@ -1091,7 +1103,7 @@ export async function runHeartbeat(input, ports) {
         const qualityErrors = Array.isArray(generated?.draftDiagnostics?.reasons)
           ? [...new Set(generated.draftDiagnostics.reasons.filter(error => Object.hasOwn(POST_DRAFT_QA_GUIDANCE, error)))]
           : [];
-        const attempts = Number(job.payload?.postDraftAttemptCount ?? 0);
+        const { repairsUsed, draftAttemptCount } = postRepairAccounting(job, generated);
         const technicalRetries = Number(job.payload?.postDraftTechnicalRetryCount ?? 0);
         const technicalFailure = ['provider-error', 'refusal', 'output-limit', 'malformed-output', 'empty-output']
           .includes(responseDiagnostics?.failureClass);
@@ -1116,7 +1128,7 @@ export async function runHeartbeat(input, ports) {
           const nextAttemptAt = retry ? new Date(Date.parse(now) + 30 * 60_000).toISOString() : null;
           const updated = retry ? recreateJob(job, {
             state: 'deferred', reason: 'ai-post-' + reason, nextAttemptAt,
-            payload: { ...job.payload, postDraftTechnicalRetryCount: technicalRetries + 1 }
+            payload: { ...job.payload, postDraftTechnicalRetryCount: technicalRetries + 1, postDraftAttemptCount: repairsUsed }
           }) : transitionJob(job, 'held', { reason: 'ai-post-' + reason });
           await replaceAndSave(input, ports, job, updated);
           return finish(input, ports, now, updated.state, {
@@ -1125,15 +1137,15 @@ export async function runHeartbeat(input, ports) {
         }
         if (qualityErrors.length) {
           await persistPostDraftLearning(ports, {
-            job, now, errors: qualityErrors, attemptCount: attempts + 1, reason,
+            job, now, errors: qualityErrors, attemptCount: draftAttemptCount, reason,
             responseDiagnostics, editorialReview: generated?.editorialReview
           });
         }
-        if (reason === 'writing-quality-rejected' && qualityErrors.length && attempts < 1) {
+        if (reason === 'writing-quality-rejected' && qualityErrors.length && repairsUsed < 1) {
           const nextAttemptAt = new Date(Date.parse(now) + 30 * 60_000).toISOString();
           const deferred = recreateJob(job, {
             state: 'deferred', reason: 'ai-post-writing-quality-repair-retry', nextAttemptAt,
-            payload: { ...job.payload, postDraftAttemptCount: attempts + 1, postDraftQaFeedback: { errors: qualityErrors } }
+            payload: { ...job.payload, postDraftAttemptCount: repairsUsed + 1, postDraftQaFeedback: { errors: qualityErrors } }
           });
           await replaceAndSave(input, ports, job, deferred);
           return finish(input, ports, now, 'deferred', {
@@ -1146,7 +1158,12 @@ export async function runHeartbeat(input, ports) {
         const base = job.state === 'deferred' ? transitionJob(job, 'queued') : job;
         const updated = nextAttemptAt
           ? transitionJob(base, 'deferred', { reason: `ai-post-${reason}`, nextAttemptAt })
-          : transitionJob(base, 'held', { reason: `ai-post-${reason}` });
+          : qualityErrors.length
+            ? recreateJob(job, {
+                state: 'held', reason: `ai-post-${reason}`,
+                payload: { ...job.payload, postDraftAttemptCount: repairsUsed, postDraftQaFeedback: { errors: qualityErrors } }
+              })
+            : transitionJob(base, 'held', { reason: `ai-post-${reason}` });
         await replaceAndSave(input, ports, job, updated);
         return finish(input, ports, now, updated.state, { job: updated, reason: updated.reason, nextAttemptAt });
       }
@@ -1160,15 +1177,15 @@ export async function runHeartbeat(input, ports) {
         const validationErrors = Array.isArray(draft.errors)
           ? [...new Set(draft.errors.filter(error => Object.hasOwn(POST_DRAFT_QA_GUIDANCE, error)))]
           : [];
-        const attempts = Number(job.payload?.postDraftAttemptCount ?? 0);
+        const { repairsUsed, draftAttemptCount } = postRepairAccounting(job, generated);
         if (validationErrors.length) {
           await persistPostDraftLearning(ports, {
-            job, now, errors: validationErrors, attemptCount: attempts + 1,
+            job, now, errors: validationErrors, attemptCount: draftAttemptCount,
             reason: draft.reason, responseDiagnostics: draft.responseDiagnostics,
             editorialReview: draft.editorialReview
           });
         }
-        if (draft.reason === 'ai-post-draft-failed-validation' && validationErrors.length && attempts < 1) {
+        if (draft.reason === 'ai-post-draft-failed-validation' && validationErrors.length && repairsUsed < 1) {
           const nextAttemptAt = new Date(Date.parse(now) + 30 * 60_000).toISOString();
           const deferred = recreateJob(job, {
             state: 'deferred',
@@ -1176,7 +1193,7 @@ export async function runHeartbeat(input, ports) {
             nextAttemptAt,
             payload: {
               ...job.payload,
-              postDraftAttemptCount: attempts + 1,
+              postDraftAttemptCount: repairsUsed + 1,
               postDraftQaFeedback: { errors: validationErrors }
             }
           });
@@ -1191,7 +1208,7 @@ export async function runHeartbeat(input, ports) {
               reason: draft.reason,
               payload: {
                 ...job.payload,
-                postDraftAttemptCount: Math.min(2, attempts + 1),
+                postDraftAttemptCount: repairsUsed,
                 postDraftQaFeedback: { errors: validationErrors }
               }
             })
