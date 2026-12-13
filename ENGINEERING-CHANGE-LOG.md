@@ -25,8 +25,7 @@ If a value is not yet available, write `pending`. If a milestone does not apply,
 - **Working branch:** `candidate/engineering-workflow-timestamps-20261213`
 - **Base release commit:** `265a81867fc3b4073d6347b60075c246d92a361a`
 - **Pull request:** [#187](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/187), created `2026-12-13T03:31:46Z`
-- **Implementation commit:** `21af09263e870e425d0e9f6d6976ca7db264e9a9` (initial commit; branch rebased onto latest release head below)
-- **Rebased commit:** pending
+- **Implementation commit:** `654fabbaa29b2d0221b45e884a53ef1ace47a536` (committed `2026-12-13T03:32:37Z`)
 - **Tests:** documentation-only review; no runtime code, tests, production D1 or Worker configuration changed in this change.
 - **Deployment:** not applicable; this change does not deploy Rusty.
 - **Scope:** one-PR repair workflow, exact-SHA retry rules, timestamp source standard, PR template and lifecycle log.
