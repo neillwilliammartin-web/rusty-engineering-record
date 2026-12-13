@@ -1587,3 +1587,40 @@ test('an uncertain verification submission is never repeated and requires reconc
   assert.equal(solverCalls, 2);
   assert.equal(submissions, 1);
 });
+
+
+test('replays the remaining exact D1 challenge failures and quarantines ambiguous multi-subject arithmetic', async () => {
+  const cases = [
+    { name: "molting speed gain", challenge: "A] Lo.bStEr Sw^ImS aT/ TwEnTy ThReE] CeMmEeNtErS PeR| SeCoNd AnD~ AfTeR MoLtInG It GaInS+ FiVe] CeMmEnTeRs PeR/ SeCoNd, WhAt Is ThE NeW VeLoWcItEe?", status: "verified", answer: "28.00", solution: {"operandA":23,"operandB":5,"operator":null,"confidence":0.99,"aE":"TwEnTy ThReE] CeMmEeNtErS PeR| SeCoNd","bE":"FiVe] CeMmEnTeRs PeR/ SeCoNd","opE":"add","qE":"WhAt Is ThE NeW VeLoWcItEe?"} },
+    { name: "explicit force addition", challenge: "A] lO.bStEr ClAw^ FoRcE Is- fOrTy ]nEuToNs ~ aNd- tHe/ oThEr ClAw| aDdS TwEnTy FoUr {nEu-TonS, hOw^ MuCh ToTaL FoRcE?", status: "verified", answer: "64.00", solution: {"operandA":40,"operandB":24,"operator":null,"confidence":0.99,"aE":"fOrTy ]nEuToNs","bE":"TwEnTy FoUr {nEu-TonS","opE":"+","qE":"hOw^ MuCh ToTaL FoRcE?"} },
+    { name: "force total without direction or explicit addition", challenge: "ThIs] LoO b-S tEr^'S ClAw- FoRcE_iS- tHiR tY TwO~ NeW ToNs\\\\ AnD| ThE- OtHeR{ ClAw} HaS^ FoU rTeEn< NeW ToNs, WhAt/ Is- ToTaL> FoRcE?", status: "quarantined", answer: null, solution: {"operandA":32,"operandB":14,"operator":"+","confidence":0.99,"aE":"tHiR tY TwO~ NeW ToNs","bE":"FoU rTeEn< NeW ToNs","opE":"total","qE":"WhAt/ Is- ToTaL> FoRcE?"} },
+    { name: "second lobster speed is not the first lobster speed change", challenge: "A] lOoOoBbSsStTeErr ~ sW^iMmS[ iN- tHe/ cOoOl- wAtEr, uMh, sEnSiNg] tErRiToRy; iT sPeEdS uP bY/ tWeNtY tHrEe ~ aNd] tHe/ oThEr ~ lObb- errr sHaVeS oN fIvE, hOw/ fAsT iS tHe/ fInAl- sPeEd?", status: "quarantined", answer: null, solution: {"operandA":23,"operandB":5,"operator":"+","confidence":0.99,"aE":"tWeNtY tHrEe","bE":"fIvE","opE":"sPeEdS uP bY","qE":"hOw/ fAsT iS tHe/ fInAl- sPeEd?"} }
+  ];
+  for (const item of cases) {
+    let submissions = 0;
+    let submittedAnswer = null;
+    const handler = createMoltbookVerificationHandler({
+      apiKey: 'k',
+      clock: () => Date.parse('2026-12-13T01:00:00Z'),
+      solveChallenge: async () => ({ ...item.solution }),
+      fetchImpl: async (_url, init) => {
+        submissions += 1;
+        submittedAnswer = JSON.parse(init.body).answer;
+        return response({ success: true });
+      }
+    });
+    const out = await handler({ success: true, data: { verification: {
+      ...c,
+      challenge_text: item.challenge,
+      expires_at: '2026-12-13T01:05:00Z'
+    } } });
+    assert.equal(out.status, item.status, item.name + ': ' + JSON.stringify(out.verificationAttempts));
+    if (item.status === 'verified') {
+      assert.equal(submissions, 1, item.name);
+      assert.equal(submittedAnswer, item.answer, item.name);
+      assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks), item.name);
+    } else {
+      assert.equal(submissions, 0, item.name);
+    }
+  }
+});
