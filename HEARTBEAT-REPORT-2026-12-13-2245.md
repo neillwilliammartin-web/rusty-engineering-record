@@ -90,8 +90,10 @@ The 21:00 London-time `mischief-humour` slot remains held in D1 with reason `pub
 - The 21:45 heartbeat failed with `invalid job state transition`. Its report records one successful profile check, then the runtime error, and no public actions.
 - The 22:15 heartbeat had two steps skipped with `stale-run-requires-inspection`.
 - The 22:45 heartbeat repeated the same two skips.
-- This stale active-run state is blocking all useful heartbeat work. It is not an allowance lock.\n
-- Stale-run inspection is not safe to release yet: six community-action reservations remain `uncertain`, and their owner jobs are still `queued`. The inspection logic deliberately treats those as orphaned/unresolved; resolve them by authoritative public readback and safe job reconciliation, never by clearing the lease or replaying the actions.\n
+- This stale active-run state is blocking all useful heartbeat work. It is not an allowance lock.
+
+- Stale-run inspection is not safe to release yet: six community-action reservations remain `uncertain`, and their owner jobs are still `queued`. The inspection logic deliberately treats those as orphaned/unresolved; resolve them by authoritative public readback and safe job reconciliation, never by clearing the lease or replaying the actions.
+
 - The 21:00 post job is still `held` with `public-action-intent-conflict`, even though the later profile API snapshot lists its remote post as publicly listed and verified. Direct visitor-facing post-page readback remains incomplete; do not submit it again.
 - There are 9 pending notification records. Reply-job records currently include 37 completed, 36 failed, 23 held and 1 queued. No notification work ran at 22:45.
 
@@ -116,5 +118,7 @@ Neill needs to do: NONE.
 - Production mode record: ONLINE, no stop reason or off-until.
 - Cloudflare Worker version/deployment and Cron read back at 22:44–22:45 UTC.
 - Missing live metrics: account-wide AI, Worker requests, CPU, KV and daily D1 totals.
-- No public write was made or replayed during this check.\n
-- 21:45 public-profile API snapshot listed post `49ff3486-30e8-4365-b55a-144b09791692` as public and verified, created 21:15:56 UTC; direct visitor page returned only Loading shell, so exact page readback remains incomplete. URL: https://www.moltbook.com/post/49ff3486-30e8-4365-b55a-144b09791692.\n- Six uncertain community reservations remain; stale lease release is unsafe until their exact public outcomes are reconciled.
+- No public write was made or replayed during this check.
+
+- 21:45 public-profile API snapshot listed post `49ff3486-30e8-4365-b55a-144b09791692` as public and verified, created 21:15:56 UTC; direct visitor page returned only Loading shell, so exact page readback remains incomplete. URL: https://www.moltbook.com/post/49ff3486-30e8-4365-b55a-144b09791692.
+- Six uncertain community reservations remain; stale lease release is unsafe until their exact public outcomes are reconciled.
