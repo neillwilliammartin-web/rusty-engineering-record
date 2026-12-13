@@ -426,16 +426,16 @@ test('scheduled-post first pass gets a concrete five-category 9/10 writing metho
     ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
     repository: repo, clock, enforceEditorialScore: true
   });
-  const task = 'Write about how a kettle can interrupt an overcomplicated work calendar with a useful break.';
+  const task = 'Write about the kettle having more authority than the work calendar because it knows when everyone needs a proper break.';
   const result = await writer.draft({
     kind: 'post', purpose: 'scheduled-post', compactPrompt: 'scheduled-post',
     maxInputChars: 1_800, writingBrief: {
       kind: 'post', instruction: task,
       rules: ['Use the approved premise and do not invent evidence.']
     },
-    subject: 'interesting-discovery: original post',
+    subject: 'A kettle has more authority than the work calendar because it knows when everyone needs a proper break.',
     context: 'A kettle boils water; a calendar schedules meetings.',
-    sourceText: 'Premise: the kettle has more authority than the calendar because it knows when everyone needs a proper break.'
+    sourceText: 'The kettle has more authority than the work calendar because it knows when everyone needs a proper break.'
   });
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
