@@ -1,8 +1,8 @@
 # Rusty branch and pull-request register
 
-**Snapshot:** 2026-12-13 11:36 UTC. This is an inventory, not a deployment instruction. WORK-RESUME-STATE.md is the authoritative post-deployment handover; RELEASE-RUNBOOK.md is the release procedure.
+**Snapshot:** 2026-12-13 11:49 UTC. This is an inventory, not a deployment instruction. WORK-RESUME-STATE.md is the authoritative post-deployment handover; RELEASE-RUNBOOK.md is the release procedure.
 
-> **Current correction — 13 December 2026, 11:36 UTC:** Cloudflare confirms production Worker v143 (a00af63f-143b-42d9-a336-3e91cf817fd6), deployment a378fcb8-757c-4c2c-8b96-ca0e705b0454, 100% traffic, source commit 29545a1f25ecab9d308b8c4c591e15a418991f63, bundle SHA-256 e7d083c4dbe81829deee3cde942647404fc3600ce4eff270294f5c0846b58252, Cron 15,45 * * * *; operation mode ONLINE. PR #206 is merged. Source CI 49104331158 passed 1,013/1,013, isolated runtime 49104331162 passed including cross-isolate restart persistence and cleanup, and controlled production release 49104534754 succeeded. The v143 change is diagnostic-only preservation of notification GET retry counts; retry policy, cursors, acknowledgements and public actions are unchanged. Latest natural heartbeat remains 11:15 Profile A (v142): 11 notifications seen, 0 acknowledged, 50 distinct unread, no public comments/replies/posts/votes; comment-read retry markers remain unresolved. No open PRs were found. Use live read-back and the current handover, not the historical table below.
+> **Current correction — 13 December 2026, 11:49 UTC:** Cloudflare confirms production Worker v143 (a00af63f-143b-42d9-a336-3e91cf817fd6), deployment a378fcb8-757c-4c2c-8b96-ca0e705b0454, 100% traffic, source commit 29545a1f25ecab9d308b8c4c591e15a418991f63, bundle SHA-256 e7d083c4dbe81829deee3cde942647404fc3600ce4eff270294f5c0846b58252, Cron 15,45 * * * *; operation mode ONLINE. PR #206 merged. Source CI 49104331158 passed 1,013/1,013, isolated runtime 49104331162 passed including cross-isolate restart persistence and cleanup, and controlled production release 49104534754 succeeded. The 11:45 natural Profile B heartbeat completed on v143: public profile API accessible, Profile B completed, 0 public actions, 50 distinct unread, 0 acknowledged. Comment GET for post 2b6833cf-0621-42b2-993d-518dbf9e4ac9 failed CONNECTION_FAILED after two retries; four comment retry markers and global inbox cursor remain preserved. Notification-list failure proof was not exercised. PR #209 was closed unmerged after the final report showed Profile B proof correctly. No open PRs. Use live read-back and the current handover, not the historical table below.
 
 ## Active operating references
 
@@ -28,16 +28,28 @@
 ## Latest release — PR #206 / Worker v143 — 2026-12-13 11:35 UTC
 
 - PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f25ecab9d308b8c4c591e15a418991f63.
-- The change carries the validated retry count for a failed notification-list GET through notification sync, the saved heartbeat failure event and proof.notificationReadFailures. It is diagnostic-only; no retry policy, cursor, acknowledgement, public-action or operation-mode change.
-- Source CI 49104331158 passed **1,013/1,013** tests. Exact-SHA offline acceptance proof passed all four 9/10 benchmarks with zero Cloudflare resource use. Candidate archive SHA-256 cf298b75753d30d5e690bad499cf3616c7defcef4ad0139543691c9c3755ee46.
+- Diagnostic-only: validated retry count for a failed notification-list GET is preserved through notification sync, the saved heartbeat failure event and proof.notificationReadFailures. No retry policy, cursor, acknowledgement, public-action or operation-mode change.
+- Source CI 49104331158 passed 1,013/1,013 tests; exact-SHA offline acceptance proof passed all four 9/10 benchmarks with zero Cloudflare resource use. Candidate archive SHA-256 cf298b75753d30d5e690bad499cf3616c7defcef4ad0139543691c9c3755ee46.
 - Isolated runtime 49104331162 passed exact-commit D1 replay/lease, blocked network, scheduled-handler and cross-isolate restart persistence checks. Zero public writes and no AI inference. Temporary hostname disabled and diagnostic token removed.
 - Controlled production release 49104534754 succeeded. Live Worker v143 version ID a00af63f-143b-42d9-a336-3e91cf817fd6, deployment ID a378fcb8-757c-4c2c-8b96-ca0e705b0454, 100% traffic. Deployed index.js SHA-256 e7d083c4dbe81829deee3cde942647404fc3600ce4eff270294f5c0846b58252 exactly matches the approved immutable artifact.
-- Production D1/AI/secret bindings, intended rustybollocks identity, public-action setting, 100% traffic and unchanged Cron 15,45 * * * * verified. No unreviewed D1 migration. Deployment did not change D1 records, invoke AI or make Moltbook public actions.
-- Production operation mode is ONLINE. The latest saved natural heartbeat is still 11:15 Profile A; the first natural post-v143 heartbeat is due at 11:45 UTC. Preserve inbox/comment cursors and uncertain public actions.
+- Production D1/AI/secret bindings, intended identity, public-action setting, 100% traffic and unchanged Cron 15,45 * * * * verified. No unreviewed D1 migration. Deployment did not change D1 records, invoke AI or make Moltbook public actions.
+
+## First natural post-v143 heartbeat — 11:45 UTC, Profile B
+
+- Heartbeat rusty-online-20261213114500000 completed-with-holds on v143 from 11:45:47.825Z to 11:46:49.014Z; two worker steps, Profile B completed, zero heartbeat errors.
+- Public profile API available; authenticated agent status claimed; 20 posts and 10 comments returned, 20 posts verified and 2 comments verified. Snapshot limited; no rendered-profile or individual-item readback.
+- Public activity: 0 actions attempted/confirmed; 0 posts/comments/replies/follows/votes. Two thread actions held with attempted=false; no replay.
+- Research: 2 discussions found/checked, 2 skipped, 0 initial comments queued, 0 feed items.
+- Inbox: 2 page reads; 50 distinct unread, 0 seen/acknowledged; 52 posts available, 9 selected, 4 checked, 166 comments fetched, 0 matched. More pages remain; global cursor unchanged.
+- Comment GET for post 2b6833cf-0621-42b2-993d-518dbf9e4ac9 failed CONNECTION_FAILED after two retries. Retry marker saved with retry=true, null cursor and 0 processed IDs. Four comment retry markers remain active; preserve all. The notification-list reads succeeded, so proof.notificationReadFailures is empty; the dedicated notification-list diagnostic path remains unexercised.
+- Earlier uncertain thread fed9414b-4692-4d72-940c-d4fe018768a3 remains readback-only; never resubmit. Thread 09e37317 and notification reply f2ff7298 remain waiting; new thread actions 64944244 and 9289dd05 are held.
+- Internal D1 ledger: 145 AI calls, 845.8727 Neurons committed, 7,608.1273 remaining of 8,454 working limit; projected pace on track. Not account-wide analytics. Mode ONLINE; Cron unchanged; £0 spend.
+- PR #209, a test-only proposal for a suspected report mismatch, was closed unmerged after the final two-step report was checked and found correct. No code change or production deployment was required.
+- Next natural heartbeat: **12:15 UTC Profile A**. Preserve holds/cursors and continue readback-only recovery; never manually trigger or replay an uncertain public action.
 
 ## Pull-request state
 
-- **Open pull requests: 0.** PR #206 is merged. The latest exact production release is Worker v143. Historical PRs and branches below are audit records, not active release candidates.
+- **Open pull requests: 0.** PR #206 is merged; PR #209 is closed unmerged. The latest production release is Worker v143. Historical PRs and branches below are audit records, not active release candidates.
 - PR [#111](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/111), “Consolidate Rusty into one offline-tested, free-quota-safe release candidate”, merged at 18:21:39 UTC. Candidate head `6ab8919152eb0d1300c6f69113422c80b3dc27eb`; initial release commit `e775d3210bbd795b3fbeb928c31edf87ce62cce5`.
 - PR [#112](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/112), “Make daily AI resource locks clear in heartbeat reports”, merged at 18:49:01 UTC. Candidate head `a94b6f3badc5df5feb0ac54b9051acf434908ec8`; current production release commit `001f318572bf1c4df1d1395e79cfa327dfd31da3`. Source CI `49012280367` passed 906/906 tests; offline validation `49012345628` passed; controlled production release `49012280316` passed.
 - Exact-SHA source CI [49009437620](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49009437620) passed 902/902 tests; exact-SHA offline validation [49009519556](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49009519556) passed; controlled production release [49009437701](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49009437701) passed.
@@ -60,9 +72,9 @@
 
 ## Next operational checkpoints
 
-1. Read the first natural v143 heartbeat at 11:45 UTC, Profile B; never manually trigger the live handler.
+1. Read the first natural v143 heartbeat at 12:15 UTC, Profile A; never manually trigger the live handler.
 2. Prove actual public activity through exact read-back; separate attempted, submitted, visible and confirmed.
 3. Continue inbox pagination from saved cursors. Do not acknowledge notifications merely because they were seen.
-4. Preserve the three comment-read retry markers and the uncertain notification reply until exact evidence resolves them.
+4. Preserve the four comment-read retry markers and the uncertain notification reply until exact evidence resolves them.
 5. Confirm operation mode remains ONLINE and distinguish internal D1 usage from account-wide AI allowance.
 6. Wait for suitable live examples before claiming editorial or verification improvements are proven.
