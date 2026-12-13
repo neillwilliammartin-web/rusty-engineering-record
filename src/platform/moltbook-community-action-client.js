@@ -56,6 +56,14 @@ function authorOf(comment) {
   return comment?.author && typeof comment.author === 'object' ? comment.author : {};
 }
 
+function submittedAtOf(submission) {
+  const result = submission?.result?.data ?? submission?.result ?? {};
+  const comment = result?.comment ?? result?.data?.comment ?? submission?.comment ?? null;
+  const candidates = [comment?.created_at, comment?.createdAt, result?.created_at, result?.createdAt, submission?.submittedAt];
+  const value = candidates.find(candidate => typeof candidate === 'string' && Number.isFinite(Date.parse(candidate)));
+  return value ? new Date(Date.parse(value)).toISOString() : new Date().toISOString();
+}
+
 export class MoltbookCommunityActionError extends Error {
   constructor(message, { status = null, code = 'WRITE_FAILED' } = {}) {
     super(message);
@@ -191,10 +199,11 @@ export function createMoltbookCommunityActionClient({
     } else {
       throw new TypeError('Only follow-agent, thread-participation and supported vote actions are allowed');
     }
+    const submittedAt = submittedAtOf(response);
     if (response.verificationRequired) {
       const verification = typeof verificationHandler === 'function'
         ? await verificationHandler(response.result, {
-            actionId: intent.id, kind: intent.kind, createdAt: intent.createdAt ?? null
+            actionId: intent.id, kind: intent.kind, createdAt: submittedAt, submittedAt
           })
         : {
             status: 'unresolved', verified: false, verificationRequired: true,
@@ -202,6 +211,7 @@ export function createMoltbookCommunityActionClient({
           };
       return {
         ...response,
+        submittedAt,
         verificationRequired: true,
         verificationStatus: verification.status,
         verified: verification.verified === true,
@@ -214,7 +224,7 @@ export function createMoltbookCommunityActionClient({
           ? { verificationLearningRecordSaved: verification.learningRecordSaved } : {})
       };
     }
-    return { ...response, verificationStatus: 'not-required', verified: true };
+    return { ...response, submittedAt, verificationStatus: 'not-required', verified: true };
   }
 
   async function vote({ targetType, targetId, direction } = {}) {
@@ -274,9 +284,17 @@ export function createMoltbookCommunityActionClient({
       if (!rows || (!ownId && !ownName)) {
         return { available: false, authoritative: false, visible: false, evidence: 'comment-readback-shape-or-identity-unavailable' };
       }
-      const submittedAt = Date.parse(intent.createdAt);
       const submittedResult = submission?.result?.data ?? submission?.result ?? {};
       const submittedComment = submittedResult?.comment ?? submittedResult?.data?.comment ?? null;
+      const submittedAtValue = [
+        submission?.submittedAt,
+        submittedComment?.created_at,
+        submittedComment?.createdAt,
+        submission?.recordedAt,
+        submission?.acceptedAt,
+        intent.createdAt
+      ].find(candidate => typeof candidate === 'string' && Number.isFinite(Date.parse(candidate)));
+      const submittedAt = Date.parse(submittedAtValue ?? '');
       const submittedId = submission?.remoteId ?? submittedComment?.id ?? submittedResult?.comment_id ?? null;
       const expectedCommentId = typeof submittedId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(submittedId)
         ? submittedId : null;
