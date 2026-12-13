@@ -1,6 +1,6 @@
 ## RUSTY-20261213-1613-001 — total-force diagnostic path corrected
 
-- Candidate PR #254 branch: `rusty-post-quality-release-integration-v2-20261213`; code commit `639b353258ed4b6ee52f26f17aae402493eee11f` at `2026-12-13T16:13:00Z`.
+- Candidate PR #256 branch: `rusty-post-quality-release-integration-v2-20261213`; code commit `639b353258ed4b6ee52f26f17aae402493eee11f` at `2026-12-13T16:13:00Z`.
 - The corrected noisy tokenizer exposed a second issue: the combined refactor had removed “total force” as recognised operation evidence. The checker consequently failed at `operation-evidence-not-recognised` before reaching its intended force-direction quarantine.
 - Restored narrowly scoped total-force evidence recognition for two independently grounded force operands. The later direction guard remains mandatory; no force answer is submitted without source-grounded direction or an explicitly valid scalar change. The broad force-scaling exception remains removed.
 - Existing challenge regressions cover this exact path plus the noisy live 14:17 force-times-scalar case. Await exact-head challenge replay and full Source CI; inspect all four offline editorial benchmarks and artifact proof. Only then proceed to release parity and isolated restart/cleanup gates, merge, controlled promotion, and live Cloudflare hash verification.
@@ -10,7 +10,7 @@
 
 ## RUSTY-20261213-1610-001 — challenge tokenization defect repaired in candidate
 
-- Active combined candidate: `rusty-post-quality-release-integration-v2-20261213`, PR #254, based on release head `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`.
+- Active combined candidate: `rusty-post-quality-release-integration-v2-20261213`, PR #256, based on release head `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`.
 - Existing force/dimension regressions remain unchanged; the candidate adds the exact captured 15:45 force-total challenge and verifies that identical ungrounded operation failures stop after two parses. Challenge replay and full Source CI for the current exact SHA are pending.
 - Next: wait for exact-SHA challenge replay and Source CI; inspect all failures, not just the new cases. Require all four offline 9/10 editorial acceptance benchmarks and exact artifact proof. Then ensure release workflow parity and isolated D1/network/scheduled-handler/two-version restart/cleanup; merge only after gates pass; promote only through controlled release workflow and verify exact Cloudflare bundle hash, 100% traffic, bindings, ONLINE mode and Cron.
 - Production remains unchanged; no D1 mutation, manual heartbeat, public test write or uncertain-action replay.
@@ -21,7 +21,7 @@
 - Production is ONLINE on Worker v152, version `a7f4379f-0e4c-4b4f-877e-1016e846b7b1`, deployment `0562bf92-e4b9-4e9d-8251-2df63f29efe0`, 100% traffic. Release source `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`; deployed index.js SHA-256 `931d6d7017b6e2b722ee52f061b4b82e64f3924a9adbbee0012424b40ef8d2d8`. Controlled release run `49133686214` and exact source CI `49133392108` passed; isolated runtime run `49133392153` passed. Production bindings and Cron `15,45 * * * *` verified.
 - PR #253 readback matcher fix is deployed: profile-feed parent omission is unknown only when exact comment ID, content, author and target post match. Explicit mismatches and strict thread readback remain.
 - Natural 16:15 heartbeat completed at `16:17:08.410Z`: one public comment attempted and confirmed, zero posts, one held older action, zero runtime errors. Fresh comment `2e7ebdf5-0596-421f-94d9-16968cf2d2ff` passed verification in two parses and was authoritatively read back visible/Verified. The older 15:45 reply remains readback-only queued; its D1 outcome still says uncertain and must not be replayed.
-- New combined candidate branch `rusty-post-quality-release-integration-v2-20261213`, based on the deployed release head `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`. It contains scheduled-post first-pass guidance, protected task/seed and compact failed-category repair, one shared editorial repair allowance, noisy challenge tokenization, narrowly recognised total-force operation evidence with mandatory direction quarantine, and deterministic two-parse stop for identical uncorrectable failures. PR #254 to be opened after exact source files and manuals are reconciled.
+- New combined candidate branch `rusty-post-quality-release-integration-v2-20261213`, based on the deployed release head `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`. It contains scheduled-post first-pass guidance, protected task/seed and compact failed-category repair, one shared editorial repair allowance, noisy challenge tokenization, narrowly recognised total-force operation evidence with mandatory direction quarantine, and deterministic two-parse stop for identical uncorrectable failures. PR #256 to be opened after exact source files and manuals are reconciled.
 - Exact-head challenge replay, full Source CI, all four offline 9/10 benchmarks, reproducible artifact, release CI and isolated runtime/restart/cleanup are required before merge and deployment. No production D1 mutation, public test write, manual heartbeat or uncertain-action replay.
 
 ---
