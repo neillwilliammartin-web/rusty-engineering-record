@@ -493,15 +493,13 @@ export function createMoltbookNotificationSynchronizer({
       // notification page; otherwise a failed post can disappear after its
       // inbox page cursor advances.
       let persistedRetryStates = [];
+      let persistedRetryReadFailed = false;
       if (typeof repository.listPendingNotificationCommentPageStates === 'function') {
         try {
           persistedRetryStates = await repository.listPendingNotificationCommentPageStates(100);
           if (!Array.isArray(persistedRetryStates)) throw new Error('invalid-comment-page-retry-list');
         } catch {
-          summary.warnings.push('The durable comment-read retry queue could not be read; the notification page cursor was retained.');
-          summary.pendingWork.push('Comment-read retry queue is unavailable; retry this inbox scan on the next wake.');
-          summary.postScanBlocked = true;
-          return summary;
+          persistedRetryReadFailed = true;
         }
       }
 
@@ -589,6 +587,12 @@ export function createMoltbookNotificationSynchronizer({
         notificationDraftCooldownActive: false,
         notificationDraftCooldownUntil: null
       };
+      if (persistedRetryReadFailed) {
+        summary.warnings.push('The durable comment-read retry queue could not be read; the notification page cursor was retained.');
+        summary.pendingWork.push('Comment-read retry queue is unavailable; retry this inbox scan on the next wake.');
+        summary.postScanBlocked = true;
+        return summary;
+      }
       if (summary.expiredNotifications > 0) {
         summary.pendingWork.push(`${summary.expiredNotifications} mentions older than 72 hours were expired without a reply.`);
       }
