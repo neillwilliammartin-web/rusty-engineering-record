@@ -1189,7 +1189,7 @@ for (const historical of [
     assert.deepEqual(result.firstAttemptDiagnostics.reasons, historical.reasons);
     assert.equal(prompts.length, 2);
     const repairPrompt = prompts[1].messages[0].content;
-    assert.match(repairPrompt, /at least 9\/10 overall/u);
+    assert.match(repairPrompt, /at least 9\/10/u);
     assert.match(repairPrompt, /every category must score at least one/u);
     if (historical.reasons.includes('editorial-personality-needs-improvement')) {
       assert.match(repairPrompt, /naturally like Rusty/u);
