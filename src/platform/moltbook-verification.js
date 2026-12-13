@@ -1764,7 +1764,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Choose two source-grounded numeric operands with compatible dimensions. An explicit scalar count may multiply one physical quantity; it is dimensionless and preserves the unit of that quantity.',
       'Quote full numeric phrases exactly in aE/bE; include only attached units. Never use unit names or dimension labels as operands.',
       'Quote the exact final question in qE and the shortest source phrase proving the operation in opE; if none, hold.',
-      'Compounds stay whole (twenty-five=25); Factor of N means multiply; total alone is not an operation. A stated count of identical force sources multiplies the per-source magnitude as a dimensionless scalar; it is not vector addition. After rejection, re-parse the full challenge.',
+      'Compounds stay whole (twenty-five=25); Factor of N means multiply; total alone is not an operation cue. A stated count of identical force sources multiplies the per-source magnitude as a dimensionless scalar; it is not vector addition. After rejection, re-parse the full challenge.',
       'An explicit accelerates/slows by X may inherit one unambiguous speed unit; never across dimensions.',
       'Missing or conflicting cues: hold; confidence below 0.95; never guess or mix dimensions.',
       'Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.',
