@@ -1325,11 +1325,11 @@ for (const historical of [
     assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
     assert.equal(prompts.length, 2);
     const repairPrompt = prompts[1].messages[0].content;
-    assert.match(repairPrompt, /one specific reader-useful insight/u);
+    assert.match(repairPrompt, /one useful insight or genuine question/u);
     assert.match(repairPrompt, /one fresh, fair contrast/u);
-    assert.match(repairPrompt, /natural British conversational marker/u);
+    assert.match(repairPrompt, /natural British marker/u);
     assert.match(repairPrompt, /Silently check that reader value, wit\/edge and Rusty personality are all present/u);
-    assert.match(repairPrompt, /Apply each failed-category lesson/u);
+    assert.match(repairPrompt, /apply the failed-category lessons in the brief/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
