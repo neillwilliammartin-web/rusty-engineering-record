@@ -1,3 +1,11 @@
+## 2026-12-13T08:33:50.000Z — Candidate repair status (not deployed)
+
+- Live Worker remains v139 at 100% traffic pending a separate approved release.
+- PR #203 candidate source `5d225fda8f674070200e4b0139f5925afe8215cb`; exact-head source CI `49087587131` passed 1,009/1,009; challenge replay `49087587182` passed.
+- Changes: one retry for transient idempotent Moltbook GET failures only; early hold for explicit mixed-dimension arithmetic before AI inference; preserve up to three editorial lessons through compact prompts without changing the 9/10 threshold or one-repair limit.
+- 08:15 Profile A completed-with-holds, zero heartbeat errors. One discussion reply is publicly visible but challenge verification remains pending. Notification page is incomplete; per-post cursors and retry markers persist. The repeated 50-unread snapshot across two steps must not be reported as 100 distinct unread notifications.
+- Isolated restart proof and controlled production promotion remain outstanding. Do not merge/deploy until required gates pass.
+
 ## 2026-12-13T08:01:00Z — Post-deployment readiness and held-action reconciliation
 
 - **Clock:** production D1 read at 2026-12-13T08:00:48Z; first natural heartbeat after v138 is scheduled for 08:15 UTC (Profile A). No manual Worker invocation.
