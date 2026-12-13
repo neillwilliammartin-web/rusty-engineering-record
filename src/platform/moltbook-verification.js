@@ -1554,7 +1554,7 @@ export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'operation-evidence-not-grounded': 'Quote the operation cue exactly from the challenge; never substitute a paraphrase that is absent from the source.',
   'operation-evidence-not-recognised': 'Use only an operation explicitly supported by the question wording or the symbol between the selected operands.',
   'operation-symbol-or-cue-not-grounded': 'Quote the operation cue or symbol from the source; do not infer an operation from the word total alone.',
-  'force-direction-ambiguous': 'Force vectors need explicit same/opposite direction. Multiplying one force magnitude by a dimensionless scalar is valid scaling.',
+  'force-direction-ambiguous': 'Force vectors need explicit same/opposite direction; a total force question does not establish direction. Multiplying one force magnitude by a dimensionless scalar is valid scaling.',
   'same-operand-evidence-not-distinct': 'Prove the two operands are separate occurrences in the challenge, not one phrase reused twice.',
   'invalid-operands-operator-or-confidence': 'Return two finite numeric operands, one supported operator and calibrated confidence of at least 0.95. Both independent parses must still agree and pass every source-evidence check.',
   'solver-output-not-object': 'Return the required JSON object only, with every required field complete.',
@@ -1638,7 +1638,7 @@ const VERIFICATION_PROMPT_LESSONS = Object.freeze({
   'operation-evidence-not-grounded': 'Quote the exact operation cue; never paraphrase.',
   'operation-evidence-not-recognised': 'Use an explicit operation cue or symbol.',
   'operation-symbol-or-cue-not-grounded': 'Quote the operation cue; total alone is not enough.',
-  'force-direction-ambiguous': 'Force direction must be explicit.',
+  'force-direction-ambiguous': 'Force direction must be explicit; total force alone does not establish it.',
   'same-operand-evidence-not-distinct': 'Prove operands are separate source occurrences.',
   'invalid-operands-operator-or-confidence': 'Use finite operands, one supported operator and confidence >=0.95.',
   'solver-output-not-object': 'Return the complete required JSON object only.',
@@ -2042,11 +2042,10 @@ export function createMoltbookVerificationHandler({
       attempts[0].unitDiagnostics?.operandA === attempts[1].unitDiagnostics?.operandA &&
       attempts[0].unitDiagnostics?.operandB === attempts[1].unitDiagnostics?.operandB;
 
-    // Repeating the same unsupported operation cue or force-direction failure
-    // cannot create missing source evidence. Stop after the two independent
-    // parses rather than spending two more model calls on the same ambiguity.
+    // Repeating the same force-direction failure cannot create missing source
+    // direction. Stop after two independent parses rather than spending two
+    // more model calls on the same physical ambiguity.
     const deterministicOperationFailures = new Set([
-      'operation-evidence-not-recognised',
       'force-direction-ambiguous'
     ]);
     const firstOperationFailures = (attempts[0]?.localCheckFailures ?? [])
