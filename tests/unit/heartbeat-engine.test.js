@@ -2144,7 +2144,7 @@ test('a saved post still fails closed when the public content itself has changed
     resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-not-confirmed' }
   });
   const scheduled = createJob({
-    id, idempotencyKey, priority: 1, state: 'held', reason: 'public-action-intent-conflict',
+    id, idempotencyKey, priority: 1, state: 'held', reason: 'public-readback-not-confirmed',
     nextAttemptAt: '2026-12-13T14:45:59.520Z',
     kind: 'post', sourceId: 'post-slot-content-mismatch',
     payload: { ...originalPayload, text: 'A different post must not replace the saved public action.' },
