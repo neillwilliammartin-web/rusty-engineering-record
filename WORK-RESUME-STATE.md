@@ -1,4 +1,20 @@
-# Current operator checkpoint — 13 December 2026, 11:49 UTC
+# Current operator checkpoint — 2026-12-13T20:44:25Z
+
+**Verified production release — 2026-12-13T20:44:25Z.** Worker `rusty-moltbook-live` is on version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5`, deployment `2aa4b5c7-8fbc-43d8-b26c-920275791d16`, at 100% traffic. Release source `0942eb4bd28a2eb1133468898b005ca20e4bf9a6`; deployed `index.js` SHA-256 `d733b40d229d3447e891c902af4d5e58740470b6508c0411c30313669ce3d5ed`. Source CI `49161017561`, isolated runtime/restart/cleanup `49161017656`, and automatic controlled production release `49161310195` all succeeded. Production workflow was automatically triggered by the successful isolated `workflow_run`; no manual dispatch. Cloudflare independently confirms 100% traffic, expected production bindings and unchanged Cron `15,45 * * * *`. Isolated temporary hostname/previews were disabled and diagnostic token removed. No production D1 migration, secret/configuration/Cron change, manual heartbeat or public Moltbook test write occurred. Next: observe the next natural heartbeat separately.
+
+## Normal assistant-operated deployment process (proven 2026-12-13)
+
+1. Make a focused change on a candidate branch and open one PR to `rusty-production-release-20261211`.
+2. Require exact-PR-head Source CI to pass: full offline tests, exact-SHA acceptance proof, reproducible production artifact, and isolated build dry-runs. Merge only the validated head.
+3. The release-branch push runs Source CI for the exact commit and automatically starts `Rusty isolated runtime deployment`.
+4. Isolated validation proves isolated-only bindings and safety switches, D1 persistence/lease behaviour, blocked outbound network, scheduled-handler execution, a second deployment that forces a fresh isolate, cross-isolate persistence, and cleanup of the temporary hostname/token.
+5. A successful isolated run automatically triggers `Rusty controlled production release` through the owner-gated `workflow_run` path. The upstream event must be a push to the release branch by `neillwilliammartin-web`.
+6. Production promotion verifies the same exact SHA, immutable Source-CI artifact/checksums, embedded offline proof, provenance, migration policy and current branch head, then deploys the exact prebuilt artifact without re-bundling.
+7. Verify the deployed bundle hash, intended production bindings, 100% traffic and unchanged Cron in the workflow; independently read Cloudflare deployment/version, traffic, bindings and schedule before reporting success.
+
+**Fast path:** fix → PR → exact-head Source CI → merge → automatic isolated runtime/restart/cleanup → automatic guarded production promotion → independent Cloudflare read-back.
+
+Routine manual GitHub dispatch is not required. The exact-SHA `workflow_dispatch` with matching `DEPLOY-<SHA>` is an owner-only emergency fallback. A failed, stale or mismatched gate blocks promotion. Never manually invoke a natural heartbeat, replay an uncertain public action, create public test writes, or mutate production D1/secrets/configuration/Cron as a release test.
 
 This is the latest verified handover. Read root AGENTS.md, this handover and the full OPERATOR-HANDBOOK.md before the next Rusty action. Cloudflare live read-back is authoritative for deployment state.
 
