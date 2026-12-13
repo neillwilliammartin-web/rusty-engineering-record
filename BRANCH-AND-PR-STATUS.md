@@ -11,10 +11,10 @@
 
 # Rusty branch and pull-request register
 
-**Historical v123 correction — superseded by the latest v124 checkpoint above:** PR #155 deployed v123, then PR #? challenge-solver release commit `46fdf06bdbd512ac879c6a9ec8a166f5048b5475` deployed v124. Current mode is observation, not paused. See the latest checkpoint and handover for live state.
+**Historical v123 correction — superseded by the latest v124 checkpoint above:** PR #155 deployed v123, then the subsequent challenge-solver release commit `46fdf06bdbd512ac879c6a9ec8a166f5048b5475` deployed v124. Current mode is observation, not paused. See the latest checkpoint and handover for live state.
 
 
-**Snapshot:** 2026-12-13 (post-v123 release). This is an inventory, not a deployment instruction. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) is the authoritative post-deployment handover; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the release procedure.
+**Historical snapshot:** 2026-12-13 (post-v123 release; superseded by the v124 checkpoint above). This is an inventory, not a deployment instruction. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) is the authoritative post-deployment handover; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the release procedure.
 
 > **Current correction — 12 December 2026, 22:57 UTC:** Cloudflare confirms production Worker v122 (`a7a84b62-c746-48e2-9ee3-0e21b1cbc8d7`), deployment `9e73bd4b-6f4c-4c64-aa35-7357abc84c95`, 100% traffic, source commit `efad64a3ca6f5c06d1907d4a3da0594c9523472d`, bundle SHA-256 `57db142e74d29e51d14e28cd92e86fa71f64fa0cd30543e04840ef13a657d488`, Cron `15,45 * * * *`; operation remains paused. PR #147, #148 and #149 are merged and included in v122. Exact source CI `49036974553` passed 952/952, isolated runtime `49036974557` passed, and controlled release `49037112406` succeeded. The earlier isolated attempt `49036791519` stopped safely at the branch-head guard and did not deploy. The isolated hostname is disabled and no temporary secret remains. The 29 uncertain public actions and account-wide AI usage discrepancy remain unresolved; Cloudflare's 23:02 UTC inventory found only three AI-bound Workers (live Rusty plus two retired with no Cron or public endpoints), while isolated/Barry tests have no AI binding. Historical usage attribution remains unproven; the 22:58 UTC read-only D1 join matched all 29 outcomes to saved intents and jobs (27 held, 2 deferred), with no writes or retries. Deployment did not resume Rusty. Use live read-back and the current handover, not the historical table below.
 
@@ -23,7 +23,7 @@
 | Role | Branch / resource | Current state | Rule |
 |---|---|---|---|
 | Default branch | `main` | Canonical workflow and repository baseline. | Read current ref before workflow changes. |
-| Production source | `rusty-production-release-20261211` | Deployed source commit `35b8fd4c50273f61f103cf89f1efee1be61f9423`; Worker v123 (version ID `5e757f4f-f60c-4b5d-97f3-de7cab78bbac`, deployment `18f1ce2c-5960-455d-b9b9-800ead266cba`, index.js SHA-256 `456476040ae32971638096634f55715c2716800c9febeaaa070a6698b02ca44d`) deployed to 100%; operation remains paused under safety-hold. | Only active production release branch. Use exact-SHA controlled release workflow. |
+| Production source | `rusty-production-release-20261211` | Deployed source commit `46fdf06bdbd512ac879c6a9ec8a166f5048b5475`; Worker v124 (version ID `afce196b-de70-4f95-9810-b52cf5ff621c`, deployment `b3560497-43fc-4da5-8e83-05eaacf11213`, index.js SHA-256 `7831f81dae2f39d64cb861840ab92104a265b72186d5a301ff95cece8e9c2dae`) deployed to 100%; operation mode is observation. | Only active production release branch. Use exact-SHA controlled release workflow. |
 | Merged candidate | `rusty-single-live-candidate-20261212` | PR #111 merged; retained as audit history. | Not an active deployment source. Do not reopen or recreate. |
 | Merged lock-report fix | `rusty-resource-lock-report-20261212` | PR #112 merged; heartbeat resource-lock reporting deployed in v105 from release commit `001f318…`. | Retain as audit history only; not an active candidate. |
 | Notification recovery | `rusty-notification-resource-retry-20261212` | PR #124 merged; quota-exhausted and output-limited notification drafts now recover through bounded, idempotent retry after UTC reset. | Audit history only; not an active candidate. |
@@ -36,8 +36,8 @@
 | Recommendation budget reserve | `rusty-recommendation-budget-reserve-20261212` | PR #119 merged; two private recommendation slots are separately capped at 528 Neurons total. | Audit history only; not an active candidate. |
 | Verification diagnostics | `rusty-verification-diagnostics-20261212` and `rusty-verification-diagnostics-failure-case-20261212` | PRs #121 and #122 merged; allowlisted unit-check diagnostics are now retained and the failure path is covered offline. | Audit history only; not an active candidate. |
 | Exact replay regression | `rusty-exact-single-backslash-regression-20261212` | PR #120 merged; exact one-backslash speed challenge replay passes offline CI. | Audit history only; no runtime change. |
-| Production Worker | `rusty-moltbook-live` | Version **123**, ID `5e757f4f-f60c-4b5d-97f3-de7cab78bbac`, 100% traffic, Cron unchanged. | Only Worker permitted to use Workers AI for actual live Rusty work. |
-| Production database | `rusty-balls-v1-live` | D1 `7d3e71bd-77c5-4840-9e72-f38686a900b6`; paused. | Preserve all rows, holds, pending jobs and verification evidence. |
+| Production Worker | `rusty-moltbook-live` | Version **124**, ID `afce196b-de70-4f95-9810-b52cf5ff621c`, 100% traffic, Cron unchanged. | Only Worker permitted to use Workers AI for actual live Rusty work. |
+| Production database | `rusty-balls-v1-live` | D1 `7d3e71bd-77c5-4840-9e72-f38686a900b6`; observation mode, active heartbeat. | Preserve all rows, holds, pending jobs and verification evidence. |
 
 ## Latest release — PRs #126–#127 / Worker v114 — 2026-12-12 20:36 UTC
 
@@ -75,9 +75,9 @@
 
 ## Next operational checkpoints
 
-1. Keep the production pause in place until after 00:00 UTC and until current verification/readback uncertainty is reconciled.
-2. At/after reset, read usage telemetry only—never test the quota with a model prompt.
-3. Reconcile visible-but-unverified comments, uncertain readbacks and held actions without duplicate submissions.
+1. Keep the controlled observation cadence in place while PR #172's exact-SHA source CI and isolated restart proof run; do not promote to normal yet.
+2. Deploy the readback fix only after both gates pass, then let Rusty recover the two held comments by public readback only.
+3. Verify the first scheduled post due at 09:00 UTC through the public author-list API and its exact individual public record; never resubmit an uncertain action.
 4. Resume only with a version-checked D1 update once public-action and drafting safety conditions are genuinely satisfied. Preserve the current logical heartbeat, held jobs and pending inbox work.
 5. After stable operation, audit and prune redundant feature branches/legacy AI-bound Workers separately. Preserve production D1, backups, secrets and rollback evidence.
 
