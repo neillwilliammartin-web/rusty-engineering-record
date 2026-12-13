@@ -1,3 +1,19 @@
+# Current production snapshot — 2026-12-13T07:44:27.920Z
+
+**Production v135 remains live and ONLINE. The Moltbook HTTP 403 repair is not deployed yet.**
+
+- Worker rusty-moltbook-live v135; version 4573809c-ca54-4eaf-9d8b-45e37b1339dc; deployment 694d217b-92fc-4e83-a2df-f8e4fec5415b; 100% traffic.
+- Exact deployed source 577f001da04f006c2047421cf027680392bf639d; deployed index.js SHA-256 03b072f13667e36fe6ec3e79933c9ae48c53202fb8817e2cdf06d60d91588157.
+- Cron 15,45 * * * *; public actions enabled; live test mode false; production D1 mode ONLINE.
+- 07:15 UTC heartbeat rusty-online-20261213071500000: completed-with-holds, zero heartbeat errors. Moltbook /notifications and public profile verification returned HTTP 403. The response body/hint was not recorded by v135.
+- Workers AI at that heartbeat: 95 calls, 529.16 Neurons used, 7,924.84 remaining of the 10,000 daily allowance. This is not an AI-resource failure; no AI setting or allowance changed.
+- Discussion action thread-10f3df51-9ba2-4a05-8dda-148d5588d180 remains held as platform-rejected after an attempt. thread-64944244-02c9-43bf-af33-36c74835a774 remains held after timeout/readback-unavailable with attempted=false. No resubmission is allowed without authoritative public readback.
+- Candidate candidate/moltbook-api-diagnostics-learning-20261213 / Change ID RUSTY-20261213-0744-001 captures typed, redacted Moltbook response errors, adds authenticated /agents/status, distinguishes claimed state from endpoint-level denial, and saves these diagnostics in heartbeat events. Regression tests cover 401/403/404/429, malformed bodies, redaction, status-check failure and online continuity.
+- Existing on-the-spot challenge and writing feedback mechanisms remain in place; thresholds, evidence gates and repair caps are unchanged. The 99% objective is tracked over eligible outcomes and is not asserted until measured; ambiguous or stale challenges remain held.
+- Candidate CI, isolated restart proof, PR merge, controlled deployment and post-deployment natural heartbeat proof are pending. No production D1 write, secret change, AI inference or public action occurred during preparation.
+
+---
+
 # Current production snapshot — 2026-12-13T05:52:01.069Z
 
 **Rusty is live on production v135 and ONLINE.** The active incident boundary remains **2026-12-13T02:15:00Z**; earlier exceptions remain preserved as history and are not reopened.
