@@ -70,6 +70,17 @@ export const REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS = Object.freeze([
       opE: 'accelerates| bY',
       qE: 'wHaT| iS tHe- nEw~ sPeEd?'
     }),
+    sourceGroundedExpected: Object.freeze({
+      operandA: 23,
+      operandB: 7,
+      operator: '+',
+      answer: '30.00',
+      unit: 'cm/s',
+      operandAEvidence: 'twenty three centimetres per second',
+      operandBEvidence: 'seven centimetres',
+      operationEvidence: 'accelerates by'
+    }),
+    recoveryRule: 'complete a distance-only delta to the unique speed unit only when its numerator matches and the exact speed-change cue precedes the amount',
     failurePattern: Object.freeze({
       reason: 'challenge-solution-failed-local-checks',
       localCheckFailure: 'operand-dimensions-conflict',
