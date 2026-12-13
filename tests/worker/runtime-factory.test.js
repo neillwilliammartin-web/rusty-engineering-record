@@ -385,6 +385,8 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
 
   assert.equal(result.status, 'processed');
   assert.equal(result.job.state, 'completed');
+  assert.equal(h.platform.writes.length, 1, 'the successful Neuron-accounted draft must reach the public submit adapter');
+  assert.equal(h.platform.writes[0].id, job.id);
   assert.equal(result.job.payload.text, aiCalls[0].response);
   assert.equal(aiCalls.length, 1);
   assert.equal(h.platform.writes.length, 1, 'the accepted real AI draft must reach the public submit adapter exactly once');
