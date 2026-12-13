@@ -201,7 +201,12 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const bounded=positive(limit,'limit',2000);
       const result=await all(`SELECT payload_json FROM rusty_runtime_records
         WHERE record_type='job' AND state IN ('queued','deferred')
-        ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`,bounded);
+        -- A readback-only retry is observational recovery, not fresh public work.
+        -- Keep it behind unrelated jobs in the same priority band so repeated
+        -- platform read failures cannot consume every bounded heartbeat step.
+        ORDER BY priority ASC,
+          CASE WHEN json_extract(payload_json,'$.reason')='retrying-readback-only-recovery' THEN 1 ELSE 0 END ASC,
+          COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`,bounded);
       return result.map(parse);
     },
     async listOutstandingJobs(limit=500) {
