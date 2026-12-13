@@ -551,9 +551,12 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt
       });
       // Learned editorial rules are protected; optional inspiration and history yield.
-      if (retainedWritingFeedbackRules.length && repairAttempt === 0) {
+      if (retainedWritingFeedbackRules.length && repairAttempt === 0 && !compactScheduledPostPrompt) {
         brief.writingFeedbackRules = retainedWritingFeedbackRules;
       }
+      // Scheduled-post feedback has already been bounded by the compact brief
+      // budget above. Re-expanding it here can consume the entire reserved
+      // prompt and erase the actual seed, premise and subject context.
       // On a repair, the full failed-category lessons already live in the
       // protected system instruction. Do not duplicate them in the JSON brief
       // and crowd out the original discussion context.
