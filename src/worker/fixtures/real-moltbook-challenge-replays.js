@@ -28,7 +28,7 @@ export const REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS = Object.freeze([
     id: 'live-force-product-20261213-1417',
     source: 'live-moltbook-verification-learning',
     capturedAt: '2026-12-13T14:17:12.263Z',
-    challengeText: 'LoB]sT-eR ]sWiMmS~ aT^ vElOocItyyy, Um] ClAw F/oRCe Is Lo.bS tE rr ed As Noo-ToNs, ThIrTy] ThReE ^TiMeS< TwElVe, WhAtS\\\\ tHe~ PrOdUcT?',
+    challengeText: 'LoB]sT-eR ]sWiMmS~ aT^ vElOocItyyy, Um] ClAw F/oRCe Is Lo.bS tE rr ed As Noo-ToNs, ThIrTy] ThReE ^TiMeS< TwElVe, WhAtS\\ tHe~ PrOdUcT?',
     observedSolverShape: Object.freeze({
       operandA: Object.freeze({ value: 'Newtons' }),
       operandB: Object.freeze({ value: 'dimensionless' }),
