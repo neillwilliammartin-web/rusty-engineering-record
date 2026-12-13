@@ -1,3 +1,16 @@
+# Decision 043 — Treat unit-shaped operands as a schema failure; recover only exact explicit products
+
+**Recorded:** 2026-12-13T14:17:16Z  
+**Evidence:** natural v145 Profile A heartbeat; live challenge `live-force-product-20261213-1417`; candidate PR #217.
+
+- The 14:17 challenge solver returned nested/string values `Newtons` and `dimensionless` instead of numeric operands; subsequent parses were unavailable. The comment is visible but unverified and remains quarantined. No verification answer was submitted.
+- Do not coerce unit labels into numbers or weaken the confidence/dimension/evidence gates. The candidate adds a source parser only for one explicit `times` cue, exactly two unambiguous number phrases, a product question, a high-confidence compatible model operation and a single unit immediately before the first operand. It grounds `thirty three × twelve` as 33 × 12 and inherits the Newton unit only from its immediate source position.
+- Both independent interpretations must still agree exactly. If the correction parse is missing, ambiguous, expired or contradictory, quarantine and do not submit.
+- The 14:00 scheduled post is publicly visible and Verified, but D1's recorded read-back predates the submission; leave the job held for readback-only reconciliation at 14:45. Never resubmit.
+- PR #217 full Source CI is pending. The 99% target remains unproven; require at least 100 eligible natural outcomes.
+
+---
+
 # Decision 042 — Match follow-up reservation to the real prompt; preserve task intent during repair
 
 **Recorded at:** 2026-12-13T14:12:51Z  
