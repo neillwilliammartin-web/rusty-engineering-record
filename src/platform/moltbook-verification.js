@@ -1614,7 +1614,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Conflicts: hold; confidence <0.95; never guess or mix dimensions.',
       'Force sums need explicit same/opposite direction; scalar scaling does not.',
       'Use explicit operation cues; ignore unrelated names/OCR; conflicts hold.',
-      'JSON keys: operandA, operandB, operator, confidence, aE, bE, opE, qE; primitives only.',
+      'JSON keys: operandA, operandB, operator, confidence, aE, bE, opE, qE; Primitive values only; no nested objects.',
       correction,
       'Puzzle:', JSON.stringify(puzzle)
     ].filter(Boolean);
