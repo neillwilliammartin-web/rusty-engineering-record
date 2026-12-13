@@ -1944,6 +1944,37 @@ test('holds a mixed force-and-speed sum before calling the AI solver or submitti
 
 const liveSpeedUnitConflictReplay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS[1];
 
+test('does not inherit a force unit onto a scalar operand grounded in nearby speed evidence', async () => {
+  const saved = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-force-speed-unit-guard',
+    clock: () => Date.parse('2026-12-13T08:17:30Z'),
+    solveChallenge: async () => ({
+      operandA: 15, operandB: 2, operator: '*', confidence: 1,
+      aE: 'fifteen newtons', bE: 'two', opE: 'multiply by',
+      qE: 'What is the force now?'
+    }),
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async () => { submissions += 1; throw new Error('speed operand cannot be submitted as force scalar'); }
+  });
+  const result = await handler({
+    success: true,
+    data: { verification: {
+      verification_code: 'moltbook_verify_force_speed_unit_guard',
+      challenge_text: 'A lobster swims at two metres per second. Its claw exerts fifteen newtons. Multiply the claw force by three. What is the force now?',
+      expires_at: '2026-12-13T08:30:00Z'
+    } }
+  }, { actionId: 'force-speed-scalar-misattribution', kind: 'comment' });
+
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.verified, false);
+  assert.equal(submissions, 0);
+  assert.ok(saved.length >= 1);
+  assert.ok(result.verificationAttempts.every(attempt =>
+    attempt.localCheckFailures.includes('force-direction-ambiguous')));
+});
+
 test('recovers the 14:46 live speed-change challenge from its unique matching speed numerator', async () => {
   const calls = [];
   const submissions = [];
