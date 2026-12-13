@@ -338,6 +338,47 @@ test('original posts and comments both complete Moltbook challenges through the 
   assert.equal(fake.calls.length, 2);
 });
 
+test('post readback falls back to the exact unauthenticated public post when authenticated read is geo blocked', async () => {
+  const client = readClient({
+    async getPost() {
+      throw Object.assign(new Error('Moltbook returned HTTP 403.'), {
+        status: 403, failureCategory: 'geo_blocked', endpoint: '/api/v1/posts/post-99'
+      });
+    },
+    async getPublicPost(id) {
+      assert.equal(id, 'post-99');
+      return { success: true, data: { post: {
+        id: 'post-99', title: 'A fresh post',
+        content: 'The exact text that Rusty has just published.',
+        author: { id: 'rusty-1', name: 'rustybollocks' },
+        verification_status: 'verified', created_at: '2026-12-07T12:00:03.000Z',
+        is_deleted: false, is_spam: false
+      } } };
+    },
+    async getAgentProfile() {
+      throw Object.assign(new Error('profile list remains geo blocked'), { status: 403, failureCategory: 'geo_blocked' });
+    },
+    async getPosts() {
+      throw Object.assign(new Error('profile list remains geo blocked'), { status: 403, failureCategory: 'geo_blocked' });
+    }
+  });
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1',
+    defaultSubmolt: 'general', readClient: client, fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('post', 'post-slot', {
+    text: 'The exact text that Rusty has just published.', title: 'A fresh post'
+  });
+  const result = await platform.readPublic(action.id, action, { remoteId: 'post-99' });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, true);
+  assert.equal(result.remoteId, 'post-99');
+  assert.equal(result.profileListed, false);
+  assert.equal(result.readbackSource, 'public-individual-post-api-fallback');
+  assert.equal(result.evidence, 'individual-post-confirmed-profile-list-lagging');
+});
+
 test('post readback only confirms exact content, Rusty author and matching time', async () => {
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret', agentName: 'Rusty', defaultSubmolt: 'general',
