@@ -390,3 +390,59 @@ test('vote transport preserves rate-limit response and never retries it', async 
   assert.equal(result.retryAfterSeconds, 30);
   assert.equal(fake.calls.length, 1);
 });
+
+
+test('thread comment submission persists the platform creation timestamp', async () => {
+  const createdAt = '2026-12-13T02:16:15.342Z';
+  const fake = fakeFetch([response({ success: true, data: { comment: { id: 'comment-created-at', created_at: createdAt } } })]);
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient(), fetchImpl: fake.fetchImpl });
+  const result = await client.submit(intent('thread-participation', {
+    threadId: 'post_123',
+    commentText: 'A useful contribution.',
+    aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }
+  }));
+  assert.equal(result.accepted, true);
+  assert.equal(result.submittedAt, createdAt);
+  assert.equal(result.result.data.comment.id, 'comment-created-at');
+});
+
+test('comment readback uses the accepted submission timestamp instead of the old job creation time', async () => {
+  const createdAt = '2026-12-13T02:16:15.342Z';
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() { return { success: true, data: { comments: [{
+      id: 'comment-live', post_id: 'post_123', parent_id: null,
+      content: 'A useful contribution.', created_at: createdAt,
+      verification_status: 'pending', author: { id: 'rusty-id' }
+    }] } }; }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.'
+  }), {
+    remoteId: 'comment-live',
+    submittedAt: createdAt,
+    verificationRequired: true,
+    verificationStatus: 'pending',
+    verified: false
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, false);
+  assert.equal(result.remoteId, 'comment-live');
+  assert.equal(result.verificationStatus, 'pending');
+});
+
+test('comment readback rejects a matching comment attached to the wrong parent', async () => {
+  const createdAt = '2026-12-13T02:16:15.342Z';
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() { return { success: true, data: { comments: [{
+      id: 'comment-wrong-parent', post_id: 'post_123', parent_id: 'another-comment',
+      content: 'A useful contribution.', created_at: createdAt,
+      verification_status: 'verified', author: { id: 'rusty-id' }
+    }] } }; }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.'
+  }), { remoteId: 'comment-wrong-parent', submittedAt: createdAt, verificationRequired: true, verificationStatus: 'verified', verified: true });
+  assert.equal(result.available, false);
+  assert.equal(result.visible, false);
+});
