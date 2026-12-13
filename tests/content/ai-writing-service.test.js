@@ -1170,10 +1170,10 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
     repository: repo, clock
   });
   const feedback = [
-    'Use Rusty’s natural dry British voice; never force slang or catchphrases.',
-    'State a useful implication with a reason, distinction, consequence or question.',
+    'Use Rusty’s dry British voice without forced slang.',
+    'Add one useful implication or relevant question.',
     'Use a thread-specific dry observation or fair challenge when it fits; never force a joke.',
-    'Raise failed categories to 8/10 without padding or breaking the sentence limit.'
+    'Reach 8/10 without padding or breaking the sentence limit.'
   ];
   const result = await writer.draft({
     kind: 'post',
@@ -1211,10 +1211,10 @@ test('compact first-pass discussion prompt preserves source evidence and produce
     repository: repo, clock, enforceEditorialScore: true
   });
   const lessons = [
-    'Use Rusty’s natural dry British voice; never force slang or catchphrases.',
-    'State a useful implication with a reason, distinction, consequence or question.',
+    'Use Rusty’s dry British voice without forced slang.',
+    'Add one useful implication or relevant question.',
     'Use a thread-specific dry observation or fair challenge when it fits; never force a joke.',
-    'Raise failed categories to 8/10 without padding or breaking the sentence limit.'
+    'Reach 8/10 without padding or breaking the sentence limit.'
   ];
   const source = 'The post asks what to do when a trusted source does not match a claim. '.repeat(25) + 'Recent reply: check the original evidence before deciding. THREAD_EVIDENCE_SENTINEL';
   const result = await writer.draft({
