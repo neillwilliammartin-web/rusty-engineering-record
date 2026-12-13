@@ -444,8 +444,8 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /preserve the approved idea card’s central premise/i);
   assert.match(prompt, /because, which means, the point is or the difference is/i);
   assert.match(prompt, /a question alone is not enough/i);
-  assert.match(prompt, /fresh, fair contrast and genuinely dry turn/i);
-  assert.match(prompt, /daft, shame, cheeky, nonsense/i);
+  assert.match(prompt, /Use dry wit or a playful turn only when it naturally fits/i);
+  assert.match(prompt, /never force a joke, contrast, question, slang or catchphrase/i);
   assert.match(prompt, /8\/10/i);
 });
 
@@ -484,8 +484,8 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
   assert.match(repairPrompt, /Preserve the approved idea card’s central premise/i);
-  assert.match(repairPrompt, /because, which means, the point is/i);
-  assert.match(repairPrompt, /fresh, fair contrast and genuinely dry turn/i);
+  assert.match(repairPrompt, /one useful point/i);
+  assert.match(repairPrompt, /Use dry wit or a playful turn only when it naturally fits/i);
   const failedCategories = result.firstAttemptDiagnostics.reasons
     .filter(reason => reason.startsWith('editorial-') && reason !== 'editorial-score-below-threshold')
     .map(reason => reason.replace(/^editorial-/u, '')
@@ -1123,9 +1123,9 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Make the line sound naturally like Rusty: dry, cheeky British phrasing/u);
-  assert.match(prompts[1], /fresh, fair contrast or playful turn/u);
+  assert.match(prompts[1], /relevant dry observation, playful turn or fair challenge/u);
   assert.match(prompts[1], /dry, cheeky British phrasing/u);
-  assert.match(prompts[1], /fresh, fair contrast or playful turn/u);
+  assert.match(prompts[1], /relevant dry observation, playful turn or fair challenge/u);
 });
 
 
@@ -1211,11 +1211,11 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /8\/10/i);
   assert.match(prompt, /every category must score at least one/i);
-  assert.match(prompt, /two concrete details from this exact thread/i);
-  assert.match(prompt, /because, which means, the point is/i);
-  assert.match(prompt, /a bare question is not reader value/i);
-  assert.match(prompt, /fresh, fair contrast and genuinely dry turn/i);
-  assert.match(prompt, /daft, shame, cheeky, nonsense/i);
+  assert.match(prompt, /one precise detail from this thread/i);
+  assert.match(prompt, /one useful point/i);
+  assert.match(prompt, /Make one useful point rather than summarising/i);
+  assert.match(prompt, /Use dry wit or a playful turn only when it naturally fits/i);
+  assert.match(prompt, /never force a joke, contrast, question, slang or catchphrase/i);
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
   for (const lesson of lessons) assert.ok(prompt.includes(lesson), 'missing full lesson: ' + lesson);
   assert.ok(prompt.length + userPrompt.length <= 5_200);
@@ -1228,7 +1228,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
     'editorial-score-below-threshold'
   ]);
   assert.match(readerValueAndWit, /Make the useful point explicit/u);
-  assert.match(readerValueAndWit, /fresh, fair contrast or playful turn/u);
+  assert.match(readerValueAndWit, /relevant dry observation, playful turn or fair challenge/u);
   assert.match(readerValueAndWit, /8\/10/u);
 
   const personalityReaderValueAndWit = buildWritingLessonInstruction([
@@ -1239,7 +1239,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
   ]);
   assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
-  assert.match(personalityReaderValueAndWit, /fresh, fair contrast or playful turn/u);
+  assert.match(personalityReaderValueAndWit, /relevant dry observation, playful turn or fair challenge/u);
   assert.match(personalityReaderValueAndWit, /8\/10/u);
 });
 
@@ -1310,7 +1310,7 @@ for (const historical of [
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /fresh, fair contrast or playful turn/u);
+      assert.match(repairPrompt, /relevant dry observation, playful turn or fair challenge/u);
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
       assert.match(repairPrompt, /Do not invent facts or force a joke/u);
     }
@@ -1386,7 +1386,7 @@ for (const historical of [
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /fresh, fair contrast or playful turn/u);
+      assert.match(repairPrompt, /relevant dry observation, playful turn or fair challenge/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
@@ -1449,8 +1449,8 @@ for (const historical of [
       assert.match(prompts[0].messages[0].content, /8\/10/u);
     } else {
     const repairPrompt = prompts[1].messages[0].content;
-    assert.match(repairPrompt, /one grounded useful insight or genuine question/u);
-    assert.match(repairPrompt, /fresh, fair contrast tied to this thread/u);
+    assert.match(repairPrompt, /one fresh, useful contribution/u);
+    assert.match(repairPrompt, /dry observation or playful turn/u);
     assert.match(repairPrompt, /natural, dry British voice/u);
     assert.match(repairPrompt, /Apply every failed-category lesson in Brief/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
