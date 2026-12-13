@@ -2241,5 +2241,5 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   await solver(liveForceProductReplay.challengeText);
   assert.match(prompt, /finite numeric operands/u);
   assert.match(prompt, /Never use unit names or dimension labels as operands/u);
-  assert.match(prompt, /explicit scalar multiplier applied to one physical quantity/u);
+  assert.match(prompt, /explicit scalar count may multiply one physical quantity/u);
 });
