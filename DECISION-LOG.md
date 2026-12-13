@@ -5,9 +5,8 @@
 
 - “Total force” may indicate that the question requests a sum, but it does not establish whether the force vectors act in the same or opposite directions.
 - Keep the existing force-direction invariant. Without explicit direction, quarantine the challenge and submit no answer.
-- The candidate classifies this ambiguity before operation-cue validation. Two independent parses agreeing on the same operands/operator and failing the same non-correctable direction check stop after two calls; do not spend two additional corrections trying to invent missing direction evidence.
-- Source-grounded explicit force increase/reduction/scalar cues are considered independently of the model's guessed operator, preserving the bounded correction path when the model misreads a clear operation.
-- A force-by-velocity product must not inherit a force unit as if velocity were a dimensionless scalar.
+- The candidate does not change force-direction or dimension inference. It stops after two independent parses only when both return identical operands/operator/evidence, both fail `operation-evidence-not-recognised`, and the source contains no explicit operation cue.
+- If the source contains an explicit operation cue that the model may have misread, the bounded correction path remains available.
 - This is a safety and budget repair, not a claim of a higher verification pass rate. Measure eligible natural challenge outcomes separately; the 99% objective remains unproven. PR #251 is not deployed.
 
 ---
