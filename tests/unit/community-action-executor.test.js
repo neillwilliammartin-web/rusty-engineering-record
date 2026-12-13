@@ -228,7 +228,7 @@ test('reused pending reservation is reconciled by authoritative readback and nev
   assert.equal(result.reconciledExistingReservation, true);
   assert.equal(result.publicWrites, 0);
   assert.equal(result.conservativeWriteGapStartedAt, undefined);
-  assert.equal(h.heartbeatState.lastPublicWriteAt, undefined);
+  assert.equal(h.heartbeatState.lastPublicWriteAt, null);
   assert.equal(commentActionsUsed(h.heartbeatState, 'recover-run'), 0);
   assert.equal(calls.submits.length, 0);
   assert.deepEqual(calls.readbackSubmissions[0], savedSubmissionEvidence,
@@ -282,7 +282,7 @@ test('an accepted uncertain transport is never resent after an authoritative not
   assert.equal(result.resolution.retryable, false);
   assert.equal(result.publicWrites, 0);
   assert.equal(result.conservativeWriteGapStartedAt, undefined);
-  assert.equal(h.heartbeatState.lastPublicWriteAt, undefined);
+  assert.equal(h.heartbeatState.lastPublicWriteAt, null);
   assert.equal(commentActionsUsed(h.heartbeatState, 'accepted-action-readback-recovery'), 0);
   assert.equal(calls.readbacks.length, 1);
   assert.equal(calls.submits.length, 0);
