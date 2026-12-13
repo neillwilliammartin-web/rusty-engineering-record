@@ -49,19 +49,22 @@ function nextNormalSlotAtOrAfter(now) {
  * Old observation/normal states become online. Old pauses become online
  * unless they carry the explicit daily resource-exhaustion lock.
  */
-export function normalizeOperationModeState(state) {
+export function normalizeOperationModeState(state, at = new Date().toISOString()) {
   if (!state || typeof state !== 'object') throw new TypeError('operation mode state required');
-  const legacyMode = state.mode;
-  const resourceLocked = state.stopReason === 'allowance-exhausted';
-  let mode;
-  if (legacyMode === 'offline' || legacyMode === 'off' || legacyMode === 'paused') {
-    mode = resourceLocked ? 'offline' : 'online';
-  } else if (['online', 'normal', 'observation'].includes(legacyMode)) {
-    mode = 'online';
-  } else {
-    throw new TypeError(`unsupported operation mode: ${String(legacyMode)}`);
+  const nowMs = Date.parse(validTime(at, 'normalization time'));
+  const lockStart = state.stoppedAt ?? state.pausedAt ?? null;
+  const lockStartMs = Date.parse(lockStart ?? '');
+  const resetAt = state.offUntil ?? (
+    Number.isFinite(lockStartMs)
+      ? new Date(nextUtcMidnight(lockStart)).toISOString()
+      : new Date(nextUtcMidnight(at)).toISOString()
+  );
+  const resourceLocked = state.stopReason === 'allowance-exhausted' &&
+    Date.parse(resetAt) > nowMs;
+  if (!['online', 'normal', 'observation', 'offline', 'off', 'paused'].includes(state.mode)) {
+    throw new TypeError(`unsupported operation mode: ${String(state.mode)}`);
   }
-
+  const mode = resourceLocked ? 'offline' : 'online';
   const next = {
     ...state,
     mode,
@@ -78,6 +81,10 @@ export function normalizeOperationModeState(state) {
     next.offUntil = null;
     next.stopReason = null;
     next.stoppedAt = null;
+  } else {
+    next.offUntil = resetAt;
+    next.firstOfficialHeartbeatAt = state.firstOfficialHeartbeatAt ??
+      new Date(Date.parse(resetAt) + 15 * 60_000).toISOString();
   }
   if (next.activeLogicalHeartbeat) {
     next.activeLogicalHeartbeat = { ...next.activeLogicalHeartbeat, mode: 'online' };
@@ -199,7 +206,7 @@ export function lockOperationModeUntilMidnight(state, at, reason = 'allowance-ex
 }
 
 export function decideWorkerSchedule(inputState, at, { logicalHeartbeatActive = false } = {}) {
-  const state = normalizeOperationModeState(inputState);
+  const state = normalizeOperationModeState(inputState, at);
   const now = validTime(at, 'current time');
   const nowMs = Date.parse(now);
 

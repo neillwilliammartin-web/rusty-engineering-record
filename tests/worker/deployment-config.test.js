@@ -61,7 +61,7 @@ test('live V1 release keeps free Cloudflare monitoring enabled on every future d
   });
 });
 
-test('live V1 release uses the deployed twice-hourly schedule and ends observation mode', () => {
+test('live V1 release keeps the deployed twice-hourly online schedule', () => {
   assert.equal(liveConfig.name, 'rusty-moltbook-live');
   assert.equal(liveConfig.main, 'src/worker/index.js');
   assert.deepEqual(liveConfig.triggers.crons, ['15,45 * * * *']);
@@ -174,8 +174,8 @@ test('offline resource exhaustion is fail-closed and never starts the isolated r
   );
   assert.equal(result.preflight, true);
   assert.equal(result.action, 'stay-off');
-  assert.equal(result.operationMode, 'paused');
-  assert.equal(result.reason, 'heartbeat event ID conflict');
+  assert.equal(result.operationMode, 'offline');
+  assert.equal(result.reason, 'Cloudflare Workers AI daily Neuron allowance exhausted');
   assert.equal(result.stepBatch.stepCount, 0);
   assert.equal(result.stepBatch.publicWrites, 0);
   assert.equal(runtimeCalls, 0);

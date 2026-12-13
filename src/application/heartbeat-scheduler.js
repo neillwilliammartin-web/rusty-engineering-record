@@ -96,7 +96,7 @@ export async function runScheduledHeartbeatStep({
   const wakeSlot = new Date(Math.floor(Date.parse(wakeTime) / 60_000) * 60_000).toISOString();
   const wakeMinute = new Date(wakeSlot).getUTCMinutes();
   const workProfile = wakeMinute === 15 ? 'a' : wakeMinute === 45 ? 'b' : 'all';
-  let original = normalizeOperationModeState(await repository.getOperationModeState());
+  let original = normalizeOperationModeState(await repository.getOperationModeState(), now);
   let active = original.activeLogicalHeartbeat ?? null;
   let logicalHeartbeatClosed = false;
   let logicalHeartbeatCloseReason = null;

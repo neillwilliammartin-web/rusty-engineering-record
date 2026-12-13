@@ -28,6 +28,13 @@ test('legacy observation, normal and non-resource pause states migrate to online
     assert.equal(state.pauseReason, null);
   }
   assert.equal(normalizeOperationModeState({ mode: 'offline', stopReason: 'allowance-exhausted' }).mode, 'offline');
+  const missingTimestampLock = normalizeOperationModeState(
+    { mode: 'paused', stopReason: 'allowance-exhausted' },
+    '2026-12-13T00:05:00.000Z'
+  );
+  assert.equal(missingTimestampLock.mode, 'offline');
+  assert.equal(missingTimestampLock.offUntil, '2026-12-14T00:00:00.000Z');
+  assert.equal(normalizeOperationModeState(missingTimestampLock, '2026-12-14T00:00:00.000Z').mode, 'online');
 });
 
 test('observation and pause compatibility APIs cannot create a third mode or stop online work', () => {

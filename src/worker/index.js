@@ -37,12 +37,12 @@ export async function readOperationModePreflight({ env, now = Date.now() } = {})
   const nowMs = typeof now === 'number' ? now : Date.parse(now);
   if (!Number.isFinite(nowMs)) return null;
   const db = env?.DB;
-  if (!db || typeof db.prepare !== 'function') return null;
+  if (!db || typeof db.prepare !== 'function') return unavailablePreflight('operation-mode-preflight-database-unavailable');
   try {
     const row = await db.prepare(
       'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?'
     ).bind('operation_mode', 'singleton').first();
-    if (!row?.payload_json) return null;
+    if (!row?.payload_json) return unavailablePreflight('operation-mode-state-not-found');
     const state = JSON.parse(row.payload_json);
     const resourceLock = activeDailyAllowanceLock(state, nowMs);
     if (!resourceLock) return null;
@@ -61,9 +61,8 @@ export async function readOperationModePreflight({ env, now = Date.now() } = {})
       }
     };
   } catch {
-    // The runtime will surface an infrastructure failure; do not relabel it
-    // as an exhausted-resource OFFLINE transition.
-    return null;
+    // Hold this invocation without changing ONLINE; a failed read is not proof of exhaustion.
+    return unavailablePreflight('operation-mode-preflight-read-failed');
   }
 }
 
