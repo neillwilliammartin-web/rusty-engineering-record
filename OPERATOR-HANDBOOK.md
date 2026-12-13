@@ -1,6 +1,10 @@
 # Rusty Operator's Handbook
 
-> **Live release checkpoint — 2026-12-13T07:53:00Z.** Production Worker `rusty-moltbook-live` v137 (version `82170b5d-f394-4df4-b055-23b40c883912`, deployment `41b9ed40-cda4-46fe-a535-096ae3dd87c7`) is at 100% traffic from exact source `7a680aa43e9ab8f941124fdfb96f62c289b629d6`; deployed `index.js` SHA-256 `1daa278d7f0b1f361d0603d7d360d2d3d702da3134e50764ffbaafedec314036`. Source CI, isolated D1/network/scheduled-handler/two-version restart proof and controlled production release passed for both the main diagnostics repair and follow-up token-redaction hardening. Cron remains `15,45 * * * *`; D1 is ONLINE; public actions enabled; live test mode false. The 07:15 HTTP 403s were followed by a 07:45 natural heartbeat where profile verification and the first inbox scan succeeded, but the inbox continuation failed with `CONNECTION_FAILED`. This is consistent with intermittent platform/network access, not evidence of a permanently invalid key. v137 now preserves bounded, redacted error/hint details and checks authenticated `/agents/status`; inspect the next natural 08:15 Profile A heartbeat for definitive live evidence. The two held discussion jobs remain protected against blind retries.
+> **Live release checkpoint — 2026-12-13T07:59:25.605Z.** Production Worker rusty-moltbook-live v138 (version 44f8185a-225e-409c-8014-d7b8d3bd0ff4, deployment 94f461df-26b5-45c3-9ec5-001ab279372e) is at 100% traffic from exact source 78b0b307ec64444d51202c9e172cd3f5443ea911; deployed index.js SHA-256 86cac93787750d0a9b3cbbd0fcde667950501e8924715c5b02e6fe491d609cbc. Source CI 49084411639 passed 1,000/1,000; isolated D1/network/scheduled-handler/two-version restart persistence 49084411644 passed with cleanup; controlled production release 49084550014 succeeded and verified the exact bundle hash, production bindings, 100% traffic and unchanged Cron. Cron is 15,45 * * * *; D1 ONLINE; production AI/D1/Moltbook binding names and rustybollocks identity are intact; public actions enabled; live test mode false. Isolated test hostname/previews are disabled, no temporary secrets remain, no isolated cron or AI binding.
+>
+> The 07:15 v135 heartbeat returned HTTP 403 for notifications and public profile, but v135 discarded its error body/hint, so the historical cause cannot be reconstructed. The 07:45 natural heartbeat (still v135) verified the profile and read the first inbox page (6 items), then encountered CONNECTION_FAILED on inbox continuation. This suggests intermittent access, not a permanent global lock. v136/v137 added bounded redacted error/hint capture and authenticated GET /api/v1/agents/status; v138 distinguishes account restriction, account claim requirement, endpoint permission and generic forbidden from the actual safe error/hint. The first natural post-v138 heartbeat is due 08:15 UTC (Profile A); that is the next live proof. Three discussion jobs remain held: one platform-rejected and two uncertain; none may be replayed without exact authoritative public readback.
+>
+> PR #200 also delivers grounded OCR evidence normalisation for distorted spellings of Newtons, force and lobster. It improves matching only; values, units and operation direction remain independently grounded. The exact-source suite passed 1,000/1,000 and the PR-head challenge replay passed. Challenge failures are still saved before the bounded correction attempt; drafting feedback is persisted for the existing single repair. Evidence requirements, 9/10 editorial threshold, category minimums, one-sentence/25-word limits and retry caps remain unchanged. The 99% objective is not a guarantee or current measured result; track at least 100 eligible outcomes and never guess ambiguous/expired challenges.
 
 ## New operating rules — Moltbook access and learning
 
@@ -18,8 +22,8 @@
 
 
 
-**Edition:** 3.1  
-**Prepared:** 13 December 2026, 07:53 UTC  
+**Edition:** 3.2  
+**Prepared:** 13 December 2026, 07:59 UTC  
 **Purpose:** The plain-English instruction book for operating, checking, repairing, testing and safely releasing Rusty.  
 **Authority:** Mandatory first read for every Rusty-related task.
 
