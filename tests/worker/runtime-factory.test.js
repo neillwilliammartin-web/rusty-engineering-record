@@ -78,12 +78,12 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   assert.equal(conversationBudget.dailyLimit, 760, 'follow-up drafting must have enough protected capacity to prevent an early daily stop');
   assert.equal(communityCommentBudget.dailyLimit, 105, 'the unclaimed generic comment reserve is reduced, not the shared AI ceiling');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
-  assert.equal(researchBudget.dailyLimit, 528);
-  assert.equal(researchBudget.workingLimit, 528);
-  // All 170 core calls plus two separately reserved private recommendations
-  // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 8454);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 1546);
+  assert.equal(researchBudget.dailyLimit, 264);
+  assert.equal(researchBudget.workingLimit, 264);
+  // Rebalanced public follow-ups and one private recommendation fit under
+  // the Free daily ceiling while preserving the protected emergency reserve.
+  assert.equal(totalAiBudget.workingLimit, 8407);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 1593);
   assert.equal(requests, 0);
 });
 
@@ -834,27 +834,25 @@ test('isolated no-network mode blocks every runtime outbound reader before fetch
   assert.equal(injectedFetchCalls, 0, 'the caller-provided fetch implementation must never be invoked');
 });
 
-test('two private research recommendations cannot consume the reserved capacity for the full public workload', async () => {
+test('one private research recommendation cannot consume capacity reserved for public work', async () => {
   const runtime = createRustyWorkerRuntime(env(), {
     fetchImpl: async () => { throw new Error('offline budget test must not fetch'); },
     clock: { now: () => '2026-12-07T23:00:00.000Z' }
   });
   const at = '2026-12-07T23:00:00.000Z';
   const recommendationBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', at);
-  const perRecommendation = recommendationBudget.workingLimit / 2;
+  const perRecommendation = recommendationBudget.workingLimit;
   assert.equal(perRecommendation, 264);
 
-  for (let index = 0; index < 2; index += 1) {
-    const reserved = await runtime.repository.reserveUsage(
-      'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:' + index, at
-    );
-    assert.equal(reserved.ok, true);
-  }
-  const third = await runtime.repository.reserveUsage(
-    'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:third', at
+  const firstRecommendation = await runtime.repository.reserveUsage(
+    'aiResearchRecommendations', perRecommendation, 'budget-test:recommendation:first', at
   );
-  assert.equal(third.ok, false);
-  assert.equal(third.reason, 'exhausted');
+  assert.equal(firstRecommendation.ok, true);
+  const secondRecommendation = await runtime.repository.reserveUsage(
+    'aiResearchRecommendations', 1, 'budget-test:recommendation:second', at
+  );
+  assert.equal(secondRecommendation.ok, false);
+  assert.equal(secondRecommendation.reason, 'exhausted');
 
   const coreBuckets = [
     'aiScheduledPosts',
@@ -874,8 +872,34 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 8454);
+  assert.equal(total.committed, 8407);
   assert.equal(total.remaining, 0);
+});
+
+test('conversation follow-up lane stays available after three measured drafts', async () => {
+  const runtime = createRustyWorkerRuntime(env(), {
+    fetchImpl: async () => { throw new Error('offline budget test must not fetch'); },
+    clock: { now: () => '2026-12-07T23:00:00.000Z' }
+  });
+  const at = '2026-12-07T23:00:00.000Z';
+
+  for (let index = 0; index < 3; index += 1) {
+    const reserved = await runtime.repository.reserveUsage(
+      'aiConversationReturns', 175, 'budget-test:conversation-return:' + index, at
+    );
+    assert.equal(reserved.ok, true);
+    await runtime.repository.settleUsage(reserved.reservation.id, 24, { usageSource: 'measured' });
+  }
+
+  const fourth = await runtime.repository.reserveUsage(
+    'aiConversationReturns', 175, 'budget-test:conversation-return:fourth', at
+  );
+  assert.equal(fourth.ok, true, 'a fourth follow-up must not be blocked by an undersized purpose budget');
+  assert.equal(fourth.reservation.status, 'pending');
+
+  const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
+  assert.equal(total.committed, 72 + 175);
+  assert.ok(total.committed <= total.workingLimit);
 });
 
 test('runtime latches Workers AI quota exhaustion without globally pausing read-only work', async () => {
