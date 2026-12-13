@@ -568,7 +568,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const boundedRepairTokens = communityRepair
         ? Math.min(maxOutputTokens, repairedCommunityCommentOutputLimit)
         : Math.min(maxOutputTokens, repairedCommentOutputLimit);
-      const repairLessons = compactDiscussionPrompt
+      const repairLessons = (compactDiscussionPrompt || compactNotificationPrompt)
         ? reasons.map(reason => buildWritingLessonInstruction([reason])).filter(Boolean).slice(0, 4)
         : [];
       const repairInstruction = failureReason === 'ai-response-output-limited'
@@ -582,7 +582,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         writingBrief: {
           ...brief,
           instruction: repairInstruction,
-          ...(compactDiscussionPrompt ? { writingFeedbackRules: repairLessons } : {})
+          ...((compactDiscussionPrompt || compactNotificationPrompt) ? { writingFeedbackRules: repairLessons } : {})
         },
         maxOutputTokens: Math.min(repairOutputTokens, boundedRepairTokens),
         maxInputChars: communityRepair ? 689 : inputLimit,
