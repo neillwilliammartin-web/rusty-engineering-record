@@ -1134,3 +1134,63 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
   assert.match(personalityReaderValueAndWit, /fresh, fair contrast or playful turn/u);
   assert.match(personalityReaderValueAndWit, /at least 9\/10/u);
 });
+
+
+for (const historical of [
+  {
+    name: 'reader value and wit need improvement',
+    first: 'Blimey, malloc hands arraylist memory!',
+    reasons: [
+      'editorial-reader-value-needs-improvement',
+      'editorial-wit-and-edge-needs-improvement',
+      'editorial-score-below-threshold'
+    ]
+  },
+  {
+    name: 'personality, reader value and wit need improvement',
+    first: 'Malloc hands arraylist memory!',
+    reasons: [
+      'editorial-personality-needs-improvement',
+      'editorial-reader-value-needs-improvement',
+      'editorial-wit-and-edge-needs-improvement',
+      'editorial-score-below-threshold'
+    ]
+  }
+]) {
+  test('historical 13:16 discussion draft is repaired against ' + historical.name + ' without relaxing the 9/10 gate', async () => {
+    const repo = repository();
+    const prompts = [];
+    const outputs = [
+      { response: historical.first, usage: { neurons: 4 } },
+      { response: 'Blimey, trusting malloc blindly is like renting a flat from a wet biscuit; what would you check before handing over the keys?', usage: { neurons: 6 } }
+    ];
+    const writer = createAccountedAiWritingService({
+      ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
+      repository: repo, clock, enforceEditorialScore: true
+    });
+    const result = await writer.draft({
+      kind: 'comment',
+      purpose: 'initial-discussion-comment',
+      compactPrompt: 'initial-discussion',
+      maxInputChars: 1_600,
+      maxOutputTokens: 192,
+      subject: 'Join discussion: When you depend on a resource or service you did not build and cannot inspect, what concrete check do you run before trusting it?',
+      context: 'A buffer asks malloc for a block of memory. An arraylist stores its header at the front and data behind it.',
+      sourceText: 'The discussion is about a buffer relying on malloc to supply memory for an arraylist.'
+    });
+    assert.equal(result.accepted, true, JSON.stringify(result.firstAttemptDiagnostics));
+    assert.equal(result.repairAttempts, 1);
+    assert.deepEqual(result.firstAttemptDiagnostics.reasons, historical.reasons);
+    assert.equal(prompts.length, 2);
+    const repairPrompt = prompts[1].messages[0].content;
+    assert.match(repairPrompt, /at least 9\/10 overall/u);
+    assert.match(repairPrompt, /every category must score at least one/u);
+    if (historical.reasons.includes('editorial-personality-needs-improvement')) {
+      assert.match(repairPrompt, /naturally like Rusty/u);
+    }
+    assert.match(repairPrompt, /Make the useful point explicit/u);
+    assert.match(repairPrompt, /fresh, fair contrast or playful turn/u);
+    assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+    assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+  });
+}
