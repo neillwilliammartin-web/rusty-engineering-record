@@ -1,3 +1,17 @@
+# Current handover — 20:45 natural heartbeat checked (2026-12-13T20:48:25Z)
+
+- Natural heartbeat `rusty-online-20261213204500000` started `2026-12-13T20:45:49.863Z` and completed `2026-12-13T20:46:29.616Z`, status `completed-with-holds`; two worker steps, zero runtime errors, zero public actions attempted/confirmed.
+- Profile B completed with warnings: 0 agents, 0 discussions, 0 initial comments queued, 5 feed scans and 4 warnings.
+- Moltbook returned HTTP 403 `geo_blocked` for authenticated `/api/v1/agents/me`, `/api/v1/agents/status` and `/api/v1/notifications`. Notification read failure recorded `retryAttempts=0`; forbidden responses were not retried. Profile/account state remains unknown, not classified as an authentication failure or account restriction.
+- Two readback-only thread reservations were held without resubmission: `thread-fed9414b-4692-4d72-940c-d4fe018768a3` and `thread-64944244-02c9-43bf-af33-36c74835a774`. They occupied both action-processing steps. No fresh discussion candidates were found, so this wake does not prove an eligible fresh comment was starved. Other older readback-only jobs remain queued/held.
+- Mode remains ONLINE, no OFFLINE allowance lock. AI resources remain available (7,498.2 Neurons; 220.5 scheduled-post units; 420 community-comment units; 596.1 conversation-return units).
+- The 21:00 UTC `mischief-humour` original-post job remains queued at the 20:46 readback; do not backfill or manually invoke it.
+- Public browser readback: 18:00 `everyday-verdict` post `4cc33e77-754b-4010-aff7-b1b1731154d2` is visible at its individual page, title “A traffic cone is elected chair after being the only thing that stays in one place”, with zero comments. However, the public `/u/rustybollocks` profile Posts listing still shows 20 posts and tops out at the 14:16 UTC sat-nav post, matching the owner's 20:30 screenshot. This is a profile-listing/readback discrepancy; the direct post page is visible. Latest internal confirmed comment remains 16:16 UTC, consistent with the screenshot's roughly four-hour-old comments.
+- Production Cloudflare readback: Worker `rusty-moltbook-live`, version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5`, deployment `2aa4b5c7-8fbc-43d8-b26c-920275791d16`, 100% traffic; D1/AI/identity/public-action/test-mode bindings present as expected. No production configuration, D1, secret, Cron or public action was changed during this check.
+- Next: diagnose why the Worker receives Moltbook `geo_blocked` 403s while the public web pages remain readable; separately investigate why the profile Posts listing omits the individually visible 18:00 post. Preserve all uncertain actions as readback-only. Recheck the natural 21:15 Profile A heartbeat; no manual heartbeat or public test write.
+
+---
+
 # Current handover — post-deployment verification (2026-12-13T20:44:25.236Z)
 
 - Assistant-operated deployment is proven end-to-end. PR #275 synchronised the default-branch workflows; PR #274 restored owner-gated automatic promotion and merged as `0942eb4bd28a2eb1133468898b005ca20e4bf9a6`.
