@@ -421,7 +421,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.match(prompt,/same physical quantity and dimension/iu);
  assert.match(prompt,/A speed change explicitly phrased as accelerates\/slows by X may inherit one unambiguous speed unit/iu);
  assert.ok(prompt.includes('Force vectors need explicit same/opposite direction; scalar scaling needs none'));
- assert.match(prompt,/Use complete operation phrases/symbols only; ignore names\/OCR\/partial words; hold conflicts/u);
+ assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
  assert.match(prompt,/Missing or conflicting cues/iu);
  assert.match(prompt,/Quote full number phrases and any explicit units exactly/iu);
  assert.match(prompt,/confidence below 0.95/iu);
