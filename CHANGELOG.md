@@ -1,3 +1,17 @@
+## RUSTY-20261213-1600-001 — scheduled-post first-pass quality and shared repair accounting
+
+**Recorded:** 2026-12-13T15:59:31.337Z  
+**Status:** candidate PR; not deployed.
+
+- The scheduled-post first-pass prompt now teaches the five independent editorial categories (originality, specificity, Rusty personality, reader value, wit/edge) and targets 2/2 per category while retaining the existing 9/10 threshold and category floor.
+- The original task and approved premise remain protected during repair; failed-category instructions are passed separately.
+- Compact prompt budgeting reserves space for the subject and grounded seed, with tests asserting they survive a tight input limit.
+- The heartbeat and AI writer share one editorial repair allowance. Technical provider/output failures remain separate and do not consume the editorial rewrite allowance.
+- Regression tests cover first-pass prompt quality, premise/context retention and shared repair accounting. No editorial threshold, safety rule or public-write safeguard was weakened.
+- Exact-head Source CI, all four offline acceptance benchmarks and isolated release/restart checks are still required before controlled production promotion.
+
+---
+
 ## RUSTY-20261213-1525-002 — readback-only recovery no longer consumes write pacing or comment slots
 
 **Recorded:** 2026-12-13T15:33:22.169Z  
