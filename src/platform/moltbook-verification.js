@@ -816,6 +816,37 @@ function physicalDimension(value) {
   return null;
 }
 
+function sourceUnitDimensionDiagnostics(challengeText) {
+  const signature = unitSignature(challengeText);
+  const components = signature.split('|').filter(Boolean);
+  const distanceUnits = new Set(['metre', 'centimetre', 'kilometre', 'mile', 'foot']);
+  const timeUnits = new Set(['second', 'minute', 'hour']);
+  const massUnits = new Set(['kilogram', 'gram']);
+  const hasDistanceNumerator = components.some(component =>
+    component.startsWith('*') && distanceUnits.has(component.slice(1)));
+  const hasTimeDenominator = components.some(component =>
+    component.startsWith('/') && timeUnits.has(component.slice(1)));
+  const dimensions = new Set();
+  for (const component of components) {
+    const unit = component.slice(1);
+    if (unit === 'newton') dimensions.add('force');
+    else if (massUnits.has(unit)) dimensions.add('mass');
+    else if (distanceUnits.has(unit)) dimensions.add(hasTimeDenominator ? 'speed' : 'distance');
+    else if (timeUnits.has(unit) && !hasDistanceNumerator) dimensions.add('time');
+  }
+  return { signature, dimensions: [...dimensions] };
+}
+
+function classifySourceUnitConflict(challengeText) {
+  const diagnostics = sourceUnitDimensionDiagnostics(challengeText);
+  if (diagnostics.dimensions.length < 2) return null;
+  // Only short-circuit when the text also contains an explicit arithmetic cue.
+  // A contextual unit mention alone is not enough to reject a challenge.
+  const hasArithmeticCue = Object.values(OPERATION_CUES)
+    .some(pattern => operationCueMatches(pattern, challengeText));
+  return hasArithmeticCue ? diagnostics : null;
+}
+
 function finiteOperand(value) {
   if (Number.isFinite(value)) return value;
   if (typeof value !== 'string' || !/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(value.trim())) return null;
@@ -1703,6 +1734,7 @@ export function createMoltbookVerificationHandler({
           decision: result.decision ?? null,
           reconciliationRequired: result.reconciliationRequired === true,
           reason: result.reason ?? null,
+          ...(result.sourceUnitDiagnostics ? { sourceUnitDiagnostics: result.sourceUnitDiagnostics } : {}),
           ...(result.status === 'failed' && answerSubmitted ? { answerSubmitted } : {}),
           challengeText: challenge?.challengeText?.slice(0, 1200) ?? null,
           solverAttempts: verificationAttempts.map(sanitiseLearningAttempt),
@@ -1781,6 +1813,16 @@ export function createMoltbookVerificationHandler({
         : Number.NaN;
     if (!Number.isFinite(expiry)) {
       return finish({ status: 'quarantined', verified: false, decision: 'must-remain-held', reason: 'challenge-expiry-unknown' });
+    }
+    const sourceUnitConflict = classifySourceUnitConflict(challenge.challengeText);
+    if (sourceUnitConflict) {
+      return finish({
+        status: 'quarantined',
+        verified: false,
+        decision: 'must-remain-held',
+        reason: 'operand-dimensions-conflict',
+        sourceUnitDiagnostics: sourceUnitConflict
+      });
     }
     // Keep stale challenge text available for evidence classification. Both
     // independent parses may recover the interpretation, but classify it as
