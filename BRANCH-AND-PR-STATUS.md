@@ -389,3 +389,6 @@
 3. PR #181 is merged and deployed; keep its readback results held until the next scheduled live heartbeat confirms exact-ID reconciliation.
 4. No open PRs remain. Keep uncertain public actions held; no duplicate submissions.
 5. Refresh account-wide AI usage and D1 reservations without making test inference calls. OFFLINE remains resource-exhaustion-only.
+
+
+- Validation note: initial CI surfaced stale 9/10 expectations and two test-source syntax/assertion issues. These were corrected on the branch. The next exact-head Source CI run must pass before merge; prior failed/cancelled runs are not release evidence.
