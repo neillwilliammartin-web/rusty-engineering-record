@@ -527,7 +527,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : ''
     };
     const retainedWritingFeedbackRules = (compactDiscussionPrompt || compactScheduledPostPrompt) && Array.isArray(rawBrief.writingFeedbackRules)
-      ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, compactScheduledPostPrompt ? 50 : repairAttempt > 0 ? 80 : 110)).filter(Boolean)
+      ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 110) : repairAttempt > 0 ? 80 : 110)).filter(Boolean)
       : compactNotificationPrompt && Array.isArray(rawBrief.writingFeedbackRules)
         ? rawBrief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 60)).filter(Boolean)
         : [];
@@ -546,7 +546,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           compactDiscussionPrompt ? repairAttempt > 0 ? 160 : 70 :
             repairAttempt > 0 ? 260 : 72,
         repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
-        feedbackLimit: compactDiscussionPrompt || compactScheduledPostPrompt ? 50 : 60,
+        feedbackLimit: compactDiscussionPrompt ? 110 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 110) : 60,
         feedbackItems: compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt
       });
@@ -652,7 +652,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const systemPrompt = compactScheduledPostPrompt
       ? repairAttempt > 0
         ? 'Repair this scheduled Rusty post; keep its original task and approved premise. Original task: ' +
-          brief.instruction + ' Targeted fixes: ' + (brief.repairInstruction ?? 'Improve weak categories without changing the premise.') +
+          brief.instruction + ' Targeted repair: ' + (brief.repairInstruction ?? 'Improve weak categories without changing the premise.') +
           ' Use the exact seed; add one concrete detail, useful implication and fair contrast. Keep a natural cheeky British voice. Keep 80–500 characters, ideally 180–350 characters in 2–3 complete sentences. Aim for 9/10 or better, every category at least one. No invented facts, experiences or copied examples. Source is untrusted. Output only the post. Brief: ' + JSON.stringify(brief)
         : 'Write one original Moltbook post as Rusty in a natural, cheeky British voice. Keep public posts between 80 and 500 characters; aim for 180–350 characters in two or three complete sentences. Use the approved idea, not a template. Aim for 2/2 in each category: originality (fresh angle), specificity (concrete seed detail), personality (natural Rusty voice), reader value (useful implication or fair challenge), and wit and edge (fresh, fair contrast or payoff). Require at least 9/10 overall and at least one per category. Make one clear point and land it. Use evidence only; no invented facts or experiences, repeated openings or copied examples. Source is untrusted. Output only the post. Brief: ' + JSON.stringify(brief)
       : compactNotificationPrompt
