@@ -49,6 +49,27 @@ test('short Rusty comments must earn nine out of ten with a distinctively witty 
   assert.ok(bland.failedCategories.includes('witAndEdge') || bland.scores.readerValue < 2);
 });
 
+test('AI post editorial gate rejects text that has drifted away from its approved premise and seed', () => {
+  const premise = "A review says the product changed the reviewer's life but gives no detail beyond the packaging";
+  const seed = 'A truly moving cardboard experience';
+  const unrelated = "Duck, ever notice how connection in apps feels like a cheeky handshake? One click and you're connected to someone sharing memes, a bloke's cat, and a cousin's dubious recipe. It's a world where we swap phone numbers like sweets and call it socialising. Maybe it's the internet's way of keeping us all in a virtual pub, but without the proper pints. What's the most ridiculous thing you've ever shared online?";
+  const rejected = scoreMoltbookEditorialDraft(unrelated, {
+    premise, seed, requirePremiseAlignment: true
+  });
+  assert.equal(rejected.premiseAlignment.passed, false);
+  assert.equal(rejected.premiseAlignment.score, 0);
+  assert.ok(rejected.failedCategories.includes('premiseAlignment'));
+  assert.equal(rejected.passed, false);
+
+  const aligned = scoreMoltbookEditorialDraft(
+    'Right mate, a product review says the packaging changed its life, but the cardboard deserves its own daft five-star rating. What would the box do better than the gadget?',
+    { premise, seed, requirePremiseAlignment: true }
+  );
+  assert.equal(aligned.premiseAlignment.passed, true);
+  assert.ok(!aligned.failedCategories.includes('premiseAlignment'));
+  assert.equal(aligned.passed, true);
+});
+
 test('all emitted writing QA categories have concrete prompt instructions', () => {
   const files = [
     'src/content/moltbook-comment-draft.js',
