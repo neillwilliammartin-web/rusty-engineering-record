@@ -1837,6 +1837,7 @@ test('a saved scheduled post recovers by its immutable public payload when creat
   });
   const scheduled = createJob({
     id, idempotencyKey, priority: 1, state: 'held', reason: 'public-action-intent-conflict',
+    nextAttemptAt: '2026-12-13T14:45:59.520Z',
     kind: 'post', sourceId: '2026-12-13:interesting-discovery',
     payload: currentPayload, scheduledAt: '2026-12-13T14:00:00.000Z', createdAt
   });
@@ -1904,6 +1905,7 @@ test('a saved post still fails closed when the public content itself has changed
   });
   const scheduled = createJob({
     id, idempotencyKey, priority: 1, state: 'held', reason: 'public-action-intent-conflict',
+    nextAttemptAt: '2026-12-13T14:45:59.520Z',
     kind: 'post', sourceId: 'post-slot-content-mismatch',
     payload: { ...originalPayload, text: 'A different post must not replace the saved public action.' },
     scheduledAt: '2026-12-13T14:00:00.000Z',
