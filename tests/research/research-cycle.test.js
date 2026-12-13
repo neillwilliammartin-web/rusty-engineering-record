@@ -1074,3 +1074,49 @@ test('a transient provider failure skips that thread for the day and tries the n
   assert.equal(queued.length, 1);
   assert.equal(queued[0].sourceId, 'provider-fallback-thread');
 });
+
+
+test('transient AI provider errors are deferred briefly rather than retried every heartbeat', async t => {
+  const { repository } = await temporaryRepository(t);
+  let draftCalls = 0;
+  const sources = {
+    async listDiscussions() {
+      return [{
+        id: 'provider-error-thread',
+        title: 'AI agents and reliable research',
+        summary: 'A practical question about reliable AI agent research workflows.',
+        tags: ['AI', 'agents'],
+        createdAt: '2026-12-13T08:00:00.000Z',
+        commentCount: 1,
+        authorId: 'human',
+        authorName: 'Human'
+      }];
+    },
+    async getDiscussionThread() {
+      return { available: true, post: { title: 'AI agents and reliable research', content: 'A practical question about reliable AI agent research workflows.' }, comments: [] };
+    }
+  };
+  const writing = {
+    async draftComment() {
+      draftCalls += 1;
+      return { accepted: false, reason: 'ai-provider-error' };
+    }
+  };
+  const first = await runAutonomousResearchCycle({
+    now: '2026-12-13T08:00:00.000Z',
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' },
+    sources, writing, repository
+  });
+  const candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
+  assert.equal(first.initialCommentsSkipped, 1);
+  assert.equal(candidate.status, 'ai-deferred');
+  assert.equal(candidate.nextAttemptAt, '2026-12-13T08:30:00.000Z');
+  assert.equal(candidate.skipUntil, null);
+
+  await runAutonomousResearchCycle({
+    now: '2026-12-13T08:15:00.000Z',
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' },
+    sources, writing, repository
+  });
+  assert.equal(draftCalls, 1, 'a transient provider error must not be retried on the immediately following heartbeat');
+});
