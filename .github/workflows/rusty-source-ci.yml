@@ -247,16 +247,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git fetch --no-tags origin main --depth=1
-          for workflow in .github/workflows/rusty-source-ci.yml .github/workflows/deploy-isolated.yml .github/workflows/deploy-isolated-runtime.yml .github/workflows/deploy-live-release.yml; do
-            git show "origin/main:$workflow" > "$RUNNER_TEMP/default-branch-workflow.yml"
-            if ! cmp -s "$workflow" "$RUNNER_TEMP/default-branch-workflow.yml"; then
-              echo "::error::$workflow differs from the default-branch manual workflow. Synchronise it before release."
-              diff -u "$RUNNER_TEMP/default-branch-workflow.yml" "$workflow" || true
-              exit 1
-            fi
-          done
-          echo "Default-branch source and release workflow definitions exactly match the reviewed candidate workflows."
+          if [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" && "${GITHUB_BASE_REF:-}" == "main" ]]; then
+            echo "Workflow change PR targets the default branch; parity with main is checked after merge and on release-branch PRs."
+          else
+            git fetch --no-tags origin main --depth=1
+            for workflow in .github/workflows/rusty-source-ci.yml .github/workflows/deploy-isolated.yml .github/workflows/deploy-isolated-runtime.yml .github/workflows/deploy-live-release.yml; do
+              git show "origin/main:$workflow" > "$RUNNER_TEMP/default-branch-workflow.yml"
+              if ! cmp -s "$workflow" "$RUNNER_TEMP/default-branch-workflow.yml"; then
+                echo "::error::$workflow differs from the default-branch manual workflow. Synchronise it before release."
+                diff -u "$RUNNER_TEMP/default-branch-workflow.yml" "$workflow" || true
+                exit 1
+              fi
+            done
+            echo "Default-branch source and release workflow definitions exactly match the reviewed candidate workflows."
+          fi
 
       - name: Run full offline test suite
         if: hashFiles('package-lock.json') != ''
