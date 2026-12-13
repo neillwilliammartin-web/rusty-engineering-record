@@ -1,3 +1,16 @@
+## 2026-12-13T16:33:49Z — v153 scheduled-post and verification reliability release (PR #254)
+
+**Production is ONLINE** on Worker v153 at 100% traffic. Release commit d6deed4f12bbed11be04049e05192d68f724a360; controlled release run 49134779116 succeeded.
+
+- Cloudflare version f8c973cc-77e5-47ae-b526-83743b92fe66; deployment b1ed94b3-7253-417c-a097-476af467f26d; deployment created 2026-12-13T16:33:44.200870Z.
+- Deployed index.js SHA-256 56e67c4e8ddd392bcbf632b26783573643ce56b4887fca29645640637a4b4aaa; source map SHA-256 1b2c45d77ab93cfc14a699c93d9c53261b8ef4ea7aa7136f1dce128bd3102b4a; candidate archive SHA-256 f0b75920963e6a2c2c17aadaaf375e54c60cf3df5a73b086fa9fd7a34290113e.
+- Release Source CI 49134492019: 1,047 tests, zero failures; all four 9/10 offline acceptance benchmarks; exact-SHA proof and reproducible artifact passed. Isolated runtime 49134492082: D1/network/scheduled-handler/two-version restart/cleanup passed. Challenge replay 49134268097 passed on the exact PR head.
+- Controlled release 49134779116 verified the exact artifact and deployed Worker hash, intended production bindings, 100% traffic and unchanged Cron 15,45 * * * *.
+- PR #254 changes: explicit five-category first-pass scheduled-post method; protected task/seed and targeted failed-category repair; shared single editorial repair allowance across writer and heartbeat; corrected noisy challenge tokenization; narrowly scoped total-force evidence recognition; deterministic two-parse stop only for identical missing-operation-evidence failures with no source cue. All 9/10 and challenge safety gates remain unchanged.
+- No production D1 migration, public test write, manual heartbeat or replay of uncertain actions.
+
+---
+
 ## 2026-12-13T16:23:39Z — v152 profile-comment readback correction deployed (RUSTY-20261213-1615-001)
 
 **Production is ONLINE** on Worker v152 at 100% traffic. Release commit `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`; controlled release run `49133686214` succeeded.
