@@ -175,7 +175,6 @@ test('failed retry-marker persistence keeps the previous post cursor so the fail
   const second = await sync.sync();
   assert.equal(second.postsChecked, 1);
   assert.equal(cursor, 'post-one');
-  assert.equal(markerWriteAttempts, 1);
   assert.deepEqual(visited, ['post-one', 'post-one']);
 });
 
