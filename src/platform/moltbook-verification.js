@@ -1319,7 +1319,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
   const explicitForceScale =
-    !singleGroundedSpeedUnitSignature(challengeText) && sourceDimensionB !== 'speed' &&
+    !singleGroundedSpeedUnitSignature(challengeText) && dimensionB !== 'speed' && sourceDimensionB !== 'speed' &&
     operationCueMatches(OPERATION_CUES['*'], rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
   if (asksForce && forceOperands && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale) return fail('force-direction-ambiguous');
