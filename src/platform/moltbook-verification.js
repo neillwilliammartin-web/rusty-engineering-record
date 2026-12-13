@@ -1304,7 +1304,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
       /finalspeed/u.test(source)) {
     return fail('multiple-or-conflicting-operation-cues');
   }
-  const questionAndSource = evidence.question + source;
+  const questionAndSource = normalizeEvidence(evidence.question + ' ' + source);
   const asksForce = physicalDimension(rawEvidence.question) === 'force' || containsNoisyTerm(rawEvidence.question, ['force']);
   const forceOperands = [dimensionA, dimensionB].every(dimension => !dimension || dimension === 'force') &&
     (dimensionA === 'force' || dimensionB === 'force');
