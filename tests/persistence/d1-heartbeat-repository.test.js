@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { createD1HeartbeatRepository, assertD1HeartbeatRepository } from '../../src/persistence/d1-heartbeat-repository.js';
 import { createLimitTable } from '../../src/domain/limits.js';
 import { createJob } from '../../src/domain/jobs.js';
+import { createPublicActionIntent } from '../../src/domain/public-actions.js';
 
 function sqliteD1() {
   const database = new DatabaseSync(':memory:');
@@ -131,6 +132,79 @@ test('open jobs schedule fresh same-priority work before readback-only recovery'
   assert.deepEqual(
     (await repository.listOpenJobs(10)).map(item => item.id),
     ['due-original-post', 'fresh-thread-comment', 'old-readback-recovery']
+  );
+});
+
+test('open and due job lists include only held intent conflicts with a saved uncertain public action', async () => {
+  const { repository } = fixture();
+  const fresh = job('fresh-open-public-work', 'post', 1);
+  const heldRecovery = createJob({
+    ...job('held-intent-conflict-recovery', 'post', 1),
+    state: 'held',
+    reason: 'public-action-intent-conflict',
+    nextAttemptAt: '2026-12-07T11:59:00.000Z'
+  });
+  const heldWithoutIntent = createJob({
+    ...job('held-intent-conflict-without-intent', 'post', 1),
+    state: 'held',
+    reason: 'public-action-intent-conflict'
+  });
+  const heldResolved = createJob({
+    ...job('held-intent-conflict-already-resolved', 'post', 1),
+    state: 'held',
+    reason: 'public-action-intent-conflict'
+  });
+  for (const item of [fresh, heldRecovery, heldWithoutIntent, heldResolved]) {
+    await repository.saveJob(item);
+  }
+
+  const uncertainIntent = createPublicActionIntent({
+    id: heldRecovery.id,
+    idempotencyKey: heldRecovery.idempotencyKey,
+    kind: 'post',
+    sourceId: heldRecovery.sourceId,
+    payload: { text: 'The exact saved public post.' },
+    createdAt: '2026-12-07T11:00:00.000Z'
+  });
+  assert.equal(await repository.saveIntent(uncertainIntent), true);
+  await repository.recordOutcome({
+    actionId: uncertainIntent.id,
+    idempotencyKey: uncertainIntent.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'not-visible',
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-not-confirmed' },
+    recordedAt: '2026-12-07T11:01:00.000Z'
+  });
+
+  const resolvedIntent = createPublicActionIntent({
+    id: heldResolved.id,
+    idempotencyKey: heldResolved.idempotencyKey,
+    kind: 'post',
+    sourceId: heldResolved.sourceId,
+    payload: { text: 'A different saved post already confirmed.' },
+    createdAt: '2026-12-07T11:00:00.000Z'
+  });
+  assert.equal(await repository.saveIntent(resolvedIntent), true);
+  await repository.recordOutcome({
+    actionId: resolvedIntent.id,
+    idempotencyKey: resolvedIntent.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'visible',
+    resolution: { state: 'visible', retryable: false },
+    recordedAt: '2026-12-07T11:01:00.000Z'
+  });
+
+  assert.deepEqual(
+    (await repository.listOpenJobs(10)).map(item => item.id),
+    [fresh.id, heldRecovery.id]
+  );
+  assert.deepEqual(
+    (await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10)).map(item => item.id),
+    [fresh.id, heldRecovery.id]
+  );
+  assert.deepEqual(
+    (await repository.listRecoverableHeldJobs(10)).map(item => item.id),
+    [heldRecovery.id]
   );
 });
 

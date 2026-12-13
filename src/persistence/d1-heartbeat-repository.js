@@ -13,7 +13,8 @@ export const RECOVERABLE_HELD_JOB_REASONS = Object.freeze([
   'community-action-recovery-could-not-be-confirmed',
   'public-action-outcome-uncertain',
   'public-readback-unavailable',
-  'public-readback-not-confirmed'
+  'public-readback-not-confirmed',
+  'public-action-intent-conflict'
 ]);
 
 function assertDatabase(db) {
@@ -199,14 +200,43 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async listOpenJobs(limit=500) {
       const bounded=positive(limit,'limit',2000);
-      const result=await all(`SELECT payload_json FROM rusty_runtime_records
-        WHERE record_type='job' AND state IN ('queued','deferred')
+      const result=await all(`SELECT job.payload_json FROM rusty_runtime_records AS job
+        WHERE job.record_type='job' AND (
+          job.state IN ('queued','deferred')
+          OR (
+            job.state='held'
+            AND json_extract(job.payload_json,'$.reason')='public-action-intent-conflict'
+            AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply')
+            AND EXISTS (
+              SELECT 1 FROM rusty_runtime_records AS intent
+              WHERE intent.record_type='action_intent'
+                AND intent.parent_id=job.record_id
+                AND (
+                  NOT EXISTS (
+                    SELECT 1 FROM rusty_runtime_records AS outcome
+                    WHERE outcome.record_type='action_outcome'
+                      AND outcome.record_id=intent.record_id
+                  )
+                  OR EXISTS (
+                    SELECT 1 FROM rusty_runtime_records AS outcome
+                    WHERE outcome.record_type='action_outcome'
+                      AND outcome.record_id=intent.record_id
+                      AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
+                      AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
+                  )
+                )
+            )
+          )
+        )
         -- A readback-only retry is observational recovery, not fresh public work.
-        -- Keep it behind unrelated jobs in the same priority band so repeated
-        -- platform read failures cannot consume every bounded heartbeat step.
-        ORDER BY priority ASC,
-          CASE WHEN json_extract(payload_json,'$.reason')='retrying-readback-only-recovery' THEN 1 ELSE 0 END ASC,
-          COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`,bounded);
+        -- Keep held recovery behind unrelated jobs in the same priority band.
+        ORDER BY job.priority ASC,
+          CASE
+            WHEN job.state='held' THEN 2
+            WHEN json_extract(job.payload_json,'$.reason')='retrying-readback-only-recovery' THEN 1
+            ELSE 0
+          END ASC,
+          COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`,bounded);
       return result.map(parse);
     },
     async listOutstandingJobs(limit=500) {
@@ -227,11 +257,33 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const bounded = positive(limit, 'limit', 2000);
       const kindPlaceholders = RECOVERABLE_HELD_JOB_KINDS.map(() => '?').join(',');
       const reasonPlaceholders = RECOVERABLE_HELD_JOB_REASONS.map(() => '?').join(',');
-      const result = await all(`SELECT payload_json FROM rusty_runtime_records
-        WHERE record_type='job' AND state='held'
-        AND json_extract(payload_json,'$.kind') IN (${kindPlaceholders})
-        AND json_extract(payload_json,'$.reason') IN (${reasonPlaceholders})
-        ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`,
+      const result = await all(`SELECT job.payload_json FROM rusty_runtime_records AS job
+        WHERE job.record_type='job' AND job.state='held'
+        AND json_extract(job.payload_json,'$.kind') IN (${kindPlaceholders})
+        AND json_extract(job.payload_json,'$.reason') IN (${reasonPlaceholders})
+        AND (
+          json_extract(job.payload_json,'$.reason')<>'public-action-intent-conflict'
+          OR EXISTS (
+            SELECT 1 FROM rusty_runtime_records AS intent
+            WHERE intent.record_type='action_intent'
+              AND intent.parent_id=job.record_id
+              AND (
+                NOT EXISTS (
+                  SELECT 1 FROM rusty_runtime_records AS outcome
+                  WHERE outcome.record_type='action_outcome'
+                    AND outcome.record_id=intent.record_id
+                )
+                OR EXISTS (
+                  SELECT 1 FROM rusty_runtime_records AS outcome
+                  WHERE outcome.record_type='action_outcome'
+                    AND outcome.record_id=intent.record_id
+                    AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
+                    AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
+                )
+              )
+          )
+        )
+        ORDER BY job.priority ASC,COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`,
       ...RECOVERABLE_HELD_JOB_KINDS, ...RECOVERABLE_HELD_JOB_REASONS, bounded);
       return result.map(parse);
     },
@@ -365,8 +417,33 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const result=await all(`SELECT payload_json FROM rusty_runtime_records
         WHERE record_type='job'
         AND (state IN ('queued','deferred') OR
-          (state='held' AND json_extract(payload_json,'$.reason') IN
-            ('public-readback-not-confirmed','public-readback-unavailable','reused-reservation-readback-unavailable-or-not-authoritative')))
+          (state='held' AND (
+            json_extract(payload_json,'$.reason') IN
+              ('public-readback-not-confirmed','public-readback-unavailable','reused-reservation-readback-unavailable-or-not-authoritative')
+            OR (
+              json_extract(payload_json,'$.reason')='public-action-intent-conflict'
+              AND json_extract(payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply')
+              AND EXISTS (
+                SELECT 1 FROM rusty_runtime_records AS intent
+                WHERE intent.record_type='action_intent'
+                  AND intent.parent_id=rusty_runtime_records.record_id
+                  AND (
+                    NOT EXISTS (
+                      SELECT 1 FROM rusty_runtime_records AS outcome
+                      WHERE outcome.record_type='action_outcome'
+                        AND outcome.record_id=intent.record_id
+                    )
+                    OR EXISTS (
+                      SELECT 1 FROM rusty_runtime_records AS outcome
+                      WHERE outcome.record_type='action_outcome'
+                        AND outcome.record_id=intent.record_id
+                        AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
+                        AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
+                    )
+                  )
+              )
+            )
+          )))
         AND (scheduled_at IS NULL OR scheduled_at<=?) AND (next_attempt_at IS NULL OR next_attempt_at<=?)
         -- A post is tied to its scheduled UTC slot day. Neither a deferred job nor
         -- a held readback-recovery job may revive yesterday's missed post slot.
