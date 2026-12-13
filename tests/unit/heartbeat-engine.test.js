@@ -2061,7 +2061,7 @@ test('fresh public comments run before a held thread-participation readback reco
   h.storage.getPublicActionIntent = async id => id === recoveryId ? recoveryIntent : null;
   const recovery = createJob({
     id: recoveryId, idempotencyKey: recoveryKey, priority: 2,
-    state: 'held', reason: 'reused-reservation-readback-unavailable-or-not-authoritative',
+    state: 'held', reason: 'public-readback-unavailable',
     nextAttemptAt: '2026-12-13T14:45:00.000Z',
     kind: 'thread-participation', sourceId: 'old-readback-thread',
     payload: recoveryPayload, scheduledAt: '2026-12-13T14:00:00.000Z',
