@@ -589,3 +589,50 @@ test('an exact comment ID on a different post cannot confirm the intended action
   assert.equal(result.visible, false);
   assert.equal(result.evidence, 'exact-comment-id-post-mismatch');
 });
+
+
+test('configured Rusty identity lets comment readback proceed when the /agents/me endpoint fails', async () => {
+  let ownProfileCalls = 0;
+  let threadReadbacks = 0;
+  const client = createMoltbookCommunityActionClient({
+    apiKey: 'key',
+    agentId: 'rusty-id',
+    agentName: 'Rusty',
+    readClient: readClient({
+      async getOwnProfile() {
+        ownProfileCalls += 1;
+        throw Object.assign(new Error('connection failed'), {
+          code: 'CONNECTION_FAILED', endpoint: '/api/v1/agents/me', retryAttempts: 2
+        });
+      },
+      async getPostComments(postId, options) {
+        threadReadbacks += 1;
+        assert.equal(postId, 'post_123');
+        assert.equal(options.sort, 'new');
+        return { success: true, data: { comments: [{
+          id: 'c-live', content: 'A fresh comment.', post_id: 'post_123',
+          created_at: '2026-12-13T14:17:12.000Z', verification_status: 'quarantined',
+          author: { id: 'rusty-id', name: 'Rusty' }
+        }] } };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A fresh comment.'
+  }), {
+    remoteId: 'c-live',
+    submittedAt: '2026-12-13T14:17:10.000Z',
+    verificationRequired: true,
+    verificationStatus: 'quarantined',
+    verified: false
+  });
+  assert.equal(ownProfileCalls, 0, 'configured identity avoids the failing /agents/me request');
+  assert.equal(threadReadbacks, 1, 'the public thread is still read back by exact post ID');
+  assert.equal(result.available, true);
+  assert.equal(result.authoritative, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, false, 'a visible unverified comment must not be counted as verified');
+  assert.equal(result.verificationStatus, 'quarantined');
+  assert.equal(result.remoteId, 'c-live');
+});
