@@ -1,3 +1,16 @@
+# Terminal disposition — 13 December 2026, 01:40 UTC
+
+The four historic items are closed as preserved exceptions, not marked successful:
+
+- AI usage: 12 December's 9,471.976-Neuron / 390 GPT-OSS discrepancy remains unattributed. Retired from further forensic investigation; preserve as a historical accounting exception. Do not infer a source or make test inference calls.
+- Nine posts: retire as visible-unverified / verification pending. Preserve all records; no stale challenge reuse, deletion, editing, or reposting.
+- Two no-ID submissions: permanent quarantine. Preserve original payloads; no retries or replacement submissions.
+- Unexpected D1 mode write: close as unattributed. Preserve audit event 01a26cf5-1d77-7455-9f53-def97ed7a394; no actor/session attribution is supported by available audit data.
+
+**Live-state correction:** the latest production D1 read at 01:37:45 UTC showed mode observation, no stopReason, ending 23:59 UTC. It is not paused / safety-hold. Do not promote it to normal. The four historical investigations are retired, but normal public operation remains gated until observation is independently confirmed to prohibit public writes and the current AI allowance/usage is read back. Production Worker v123 and its deployed source commit remain unchanged.
+
+---
+
 # Current status snapshot — 13 December 2026 (post-v123 release)
 
 > This is the latest operational snapshot and supersedes the 12 December v122 snapshot and its AI-attribution conclusions below. Use WORK-RESUME-STATE.md for the operator handover and AI-USAGE-RECONCILIATION-2026-12-13.md for the detailed account-wide usage evidence.
