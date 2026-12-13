@@ -1,3 +1,15 @@
+# Branch / PR checkpoint — PR #272
+
+- Candidate branch: `fix/8-of-10-editorial-fairness-post-safety-20261213`.
+- PR #272: [Accept 8/10 editorial drafts and isolate readback recovery from fresh work](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/272).
+- Base: `rusty-production-release-20261211`; status: open, exact-head validation pending.
+- Source changes: independent editorial minimum lowered to 8/10; all five category floors remain 1/2; first-pass and repair instructions updated; one-repair cap and safety overrides retained.
+- Queue change: saved-intent uncertain work is readback-only regardless of stale queued/deferred state. Any runnable fresh public action precedes recovery regardless of retained numeric priority.
+- Scheduled post change: an existing saved intent with no outcome or an accepted/unknown uncertain outcome parks the queued/deferred post job as held for readback-only recovery; no duplicate submit. Definitive not-visible retry remains possible only when the saved outcome explicitly marks it retryable.
+- Regression coverage: 8/10 passes with all categories at least 1; 7/10 fails and produces targeted lessons; fresh lower-priority comment outranks old higher-priority readback recovery; queued uncertain scheduled slot is held and never resubmitted.
+- Production snapshot remains Worker v154, ONLINE, 100% traffic; PR #272 is not deployed. No production D1 mutation, manual heartbeat, public test write or uncertain-action replay.
+- Release gates remain mandatory: final-head Source CI, exact-SHA offline proof/artifact reproducibility, post-merge Source CI, isolated runtime/restart proof, then separate owner-approved manual production dispatch with exact `DEPLOY-<SHA>`.
+
 ## RUSTY-20261213-1854-001 — live OCR increase-by failure diagnosed; PR #270 under validation
 
 **Production snapshot:** Cloudflare read-back confirms rusty-moltbook-live remains Worker v154 at 100% traffic, version c756d48c-8636-46e6-80d1-5c3ef9ada13a, deployment 7db239f1-bc8a-42bc-b6f8-34b5dd199d68 (2026-12-13T17:13:22.993764Z). Cron remains 15,45 * * * *. Production D1 remains 7d3e71bd-77c5-4840-9e72-f38686a900b6. PR #270 is not deployed.
