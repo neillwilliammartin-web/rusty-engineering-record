@@ -2047,7 +2047,6 @@ export function createMoltbookVerificationHandler({
     // parses rather than spending two more model calls on the same ambiguity.
     const deterministicOperationFailures = new Set([
       'operation-evidence-not-recognised',
-      'multiple-or-conflicting-operation-cues',
       'force-direction-ambiguous'
     ]);
     const firstOperationFailures = (attempts[0]?.localCheckFailures ?? [])
