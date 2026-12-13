@@ -1944,7 +1944,11 @@ test('holds a mixed force-and-speed sum before calling the AI solver or submitti
 
 const liveForceProductReplay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS[0];
 
-test('grounded parser recovers only the explicit 33 times 12 product from the captured noisy challenge', () => {\n  assert.deepEqual(deriveExplicitProductOperands(liveForceProductReplay.challengeText), { operandA: 33, operandB: 12, aE: 'thirty three', bE: 'twelve', opE: 'times' });\n});
+test('grounded parser recovers only the explicit 33 times 12 product from the captured noisy challenge', () => {
+  assert.deepEqual(deriveExplicitProductOperands(liveForceProductReplay.challengeText), {
+    operandA: 33, operandB: 12, aE: 'thirty three', bE: 'twelve', opE: 'times'
+  });
+});
 
 test('recovers the live 14:17 force-product challenge from two explicit numeric phrases and submits one grounded answer', async () => {
   const calls = [];
