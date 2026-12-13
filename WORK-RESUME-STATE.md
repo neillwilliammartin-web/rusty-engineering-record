@@ -1,3 +1,15 @@
+## 2026-12-13T15:59:31.337Z — scheduled-post first-pass quality and shared repair candidate
+
+- Candidate branch: `rusty-scheduled-post-quality-v4-20261213`, based on release head `76cd7c22e9820fdf64b738c4f27e26e9e7a205f4` (which includes merged comment-repair PR #243).
+- Change ID: `RUSTY-20261213-1600-001`. Changes: `src/content/ai-writing-service.js`, `src/application/heartbeat-engine.js`, `tests/content/ai-writing-service.test.js`, `tests/unit/heartbeat-engine.test.js`.
+- Diagnosis: the compact scheduled-post prompt stated the 9/10 target without a concrete five-category first-pass method; repair guidance could replace the original task; prompt compaction could crowd out the subject/seed; and the writer plus heartbeat could each spend an editorial repair.
+- Candidate fix: explicit five-category first-pass rubric; preserve task/premise separately from repair lessons; reserve subject/seed space; enforce one shared editorial repair allowance. Technical output/provider retries remain separate.
+- Not deployed. Required: inspect exact diff, full exact-head Source CI, four offline 9/10 acceptance benchmarks, reproducible artifact proof, exact release-branch Source CI, isolated D1/network/scheduled-handler/two-version restart/cleanup, then controlled production promotion and exact artifact readback.
+- Public readback non-blocking repair PR #245 is deployed (Worker version `35be3ea9-7997-42db-a7d6-58b056f0ed25`, bundle SHA-256 `798043a11452eb9f6b76491a04fcbee55abb7d31d8ce60bf60f78f8b417d38a9`). PR #243 is merged in release source head `76cd7c22e9820fdf64b738c4f27e26e9e7a205f4`; its Source CI and isolated runtime passed, with controlled production release pending at time of this note.
+- The 15:45 UTC natural heartbeat after PR #245 confirmed one scheduled post and attempted a fresh discussion reply. The reply is publicly visible under its intended parent on subsequent public API readback, but its verification challenge remains pending; no repost. The challenge lacked force direction and remains correctly quarantined.
+
+---
+
 ## 2026-12-13T14:17:16Z — natural v145 Profile A heartbeat complete; PR #218 carries next fixes
 
 - The 14:15 heartbeat ran naturally on v145 and completed Profile A. Authenticated `/agents/status` and public profile access succeeded.
