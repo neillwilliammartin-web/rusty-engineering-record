@@ -714,6 +714,10 @@ for (const scenario of [
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Editorial target: at least 8\/10/iu);
     assert.match(firstPrompt, /every category must score at least one/iu);
+    assert.match(firstPrompt, /sharp, proportionate comeback/i);
+    assert.match(firstPrompt, /challenge claims and reasoning/i);
+    assert.match(firstPrompt, /adult humour, innuendo and natural swearing/i);
+    assert.match(firstPrompt, /no threats, harassment, hateful slurs/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from this thread/i);
       assert.match(firstPrompt, /Use dry wit or a playful turn only when it naturally fits/i);
