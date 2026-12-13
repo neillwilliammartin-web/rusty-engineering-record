@@ -495,9 +495,9 @@ The person making the change must update the Markdown master in GitHub, update `
 
 ### Timestamp standard
 
-Use one format everywhere: **UTC ISO 8601 with milliseconds and a trailing `Z`**.
+Use one format everywhere: **UTC ISO 8601 with a trailing `Z`**. Preserve authoritative source precision; include milliseconds when available, and never invent precision.
 
-`2026-12-13T03:30:00.000Z`
+`2026-12-13T03:41:10.678Z` (millisecond source) or `2026-12-13T03:41:10Z` (second-precision source).
 
 Use timestamps on every new change, fix, decision, incident note, deployment record, status snapshot and handover update. Each coherent change gets one unique ID, for example `RUSTY-20261213-0330-001`. The ID is permanent; do not recycle it.
 

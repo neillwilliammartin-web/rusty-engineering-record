@@ -4,7 +4,7 @@
 - The single isolated runtime workflow contains D1, network, scheduled-handler and two-version cross-isolate restart-persistence checks under one temporary credential/hostname lifecycle and guaranteed cleanup.
 - Source-CI workflow parity is enforced between `main` and `rusty-production-release-20261211`. Workflow changes reviewed against `main` must be synchronised before a release candidate is promoted.
 - The full offline test suite and four 10-attempt acceptance benchmarks run once in exact-SHA Source CI. Its proof JSON is attached to the immutable candidate artifact; the production-release workflow verifies that proof rather than rerunning the suite or triggering a separate automatic offline-validation workflow. `deploy-isolated.yml` remains manual-only diagnostics.
-- UTC ISO 8601 timestamps are mandatory for all changes, fixes, tests, releases, operational events and record updates. Each record carries exact SHAs and relevant run IDs, test counts, artifact hashes and Worker identifiers.
+- UTC ISO 8601 timestamps ending in `Z` are mandatory for all changes, fixes, tests, releases, operational events and record updates. Preserve authoritative source precision; milliseconds are included when available. Each record carries exact SHAs and relevant run IDs, test counts, artifact hashes and Worker identifiers.
 - First consolidated pipeline execution: source CI `49062487469` passed 984/984; isolated runtime `49062487453` passed all checks and cleanup; controlled release `49062608972` succeeded.
 - Production read-back: Worker v133, version `041f8b86-76f8-4e46-871b-25e9ce1b82f6`, deployment `e4941ed3-7d97-4449-9b1b-7ab59dcabcc5`, 100% traffic, source `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`, bundle SHA-256 `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`.
 - D1 mode is ONLINE with no stop reason. The first post-release scheduled heartbeat at 03:45 UTC remains the next operational check.
@@ -22,7 +22,7 @@
 - Prepare the candidate before opening the PR so GitHub does not run the full validation chain for every intermediate edit.
 - Treat the exact source SHA as the identity of a candidate. Do not rerun successful checks for an unchanged SHA. For a transient workflow failure, rerun only the failed job. Any code change creates a new SHA and needs fresh exact-SHA validation.
 - Keep all currently configured source, isolated, release and deployment checks in place until a separate workflow change has been reviewed and tested. The existing workflows repeat some offline-suite work; that duplication is a follow-up optimisation, not permission to skip a gate.
-- Give each repair a permanent Change ID and use UTC ISO 8601 timestamps with milliseconds for every lifecycle event. GitHub commit/PR/Actions metadata and Cloudflare deployment/read-back metadata are the authoritative timestamps. Do not estimate, backdate or silently overwrite historical times.
+- Give each repair a permanent Change ID and use UTC ISO 8601 timestamps ending in `Z` for every lifecycle event. Preserve authoritative source precision and include milliseconds when available; do not invent extra precision. GitHub commit/PR/Actions metadata and Cloudflare deployment/read-back metadata are the authoritative timestamps. Do not estimate, backdate or silently overwrite historical times.
 - Maintain the single human-readable index in `CHANGELOG.md`. Update the same entry through implementation, testing, merge and deployment.
 
 **Why**

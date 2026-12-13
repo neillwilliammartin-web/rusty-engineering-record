@@ -59,7 +59,7 @@
 - When the PR is ready, allow the exact-head source CI and isolated restart proof to run. Keep the head unchanged until both finish. Challenge replay is an additional targeted check when verification/challenge code changes, not a general extra check for unrelated work.
 - If a workflow fails, start with its first failed step. On an unchanged source SHA, rerun only a failed job when the cause is transient. If code changes, treat the new SHA as a new candidate and run its required gates.
 - Merge only after the required gates pass. The production-release branch then runs its exact-SHA release chain. Do not manually dispatch routine releases or ask the owner to perform technical steps.
-- Do not skip any currently configured check. The existing YAML still repeats offline test-suite work; a separate workflow refactor is required before that duplication can be removed.
+- Normal release: exact-SHA Source CI runs the full offline suite and four acceptance benchmarks once, then attaches the validated proof JSON to the same immutable candidate artifact as the deployable bundle. Production promotion verifies the embedded proof rather than rerunning the full suite or triggering the automatic offline-validation workflow. `.github/workflows/deploy-isolated.yml` remains available for manual diagnostics only. The exact-SHA isolated runtime/restart proof and final Cloudflare live read-back remain mandatory.
 
 All new change records and status updates use UTC ISO 8601 timestamps with milliseconds (for example, `2026-12-13T03:30:00.000Z`). The exact source of each lifecycle time is recorded in [ENGINEERING-CHANGE-LOG.md](ENGINEERING-CHANGE-LOG.md). Commit, PR, Actions and Cloudflare metadata take precedence over manually written summaries.
 
