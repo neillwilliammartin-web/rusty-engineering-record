@@ -754,7 +754,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             researchContext: creativeContext.research,
             cockneyVocabulary: creativeContext.cockneyVocabulary,
             writingFeedbackRules: await getWritingFeedbackRules(),
-            instruction: 'First-time reply to the post itself: use one exact detail and the latest replies to add one fresh, useful contribution: a fresh, useful point in Rusty’s natural dry British/Cockney voice. Never invent facts or personal experience, repeat an existing reply or force humour; use research only if directly useful. Answer an invited prompt directly and return [SKIP] only if no worthwhile contribution exists.' + commentDraftQaInstruction(priorQaFeedback)
+            instruction: 'Reply to this post itself. Use one exact detail and add one useful implication, distinction or fair challenge. Sound naturally like Rusty: cheeky British conversation, with a fitting marker such as mate/reckon or a pointed question/clean contrast; dry wit only when it fits. Do not summarise, blandly agree, force slang or invent facts. One concise sentence; skip only if there is genuinely no worthwhile safe reply.' + commentDraftQaInstruction(priorQaFeedback)
           };
           summary.initialThreadsChecked += 1;
           let drafted;
@@ -916,14 +916,16 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           }
         } catch (error) {
           const errorCode = error?.code ?? error?.name ?? 'Error';
-          summary.warnings.push(`feed-${feed.id}:${errorCode}`);
-          summary.feedScans.push({ feedId: feed.id, lane: feed.lane, itemCount: 0, status: 'unavailable', errorCode });
+          const errorMessage = String(error?.message ?? '').replace(/Bearer\\s+[^\\s,;]+/giu, 'Bearer [redacted]')
+            .replace(/https?:\\/\\/[^\\s]+/giu, '[feed-url]').replace(/\\s+/gu, ' ').trim().slice(0, 160);
+          summary.warnings.push(`feed-${feed.id}:${errorCode}${errorMessage ? ':' + errorMessage : ''}`);
+          summary.feedScans.push({ feedId: feed.id, lane: feed.lane, itemCount: 0, status: 'unavailable', errorCode, errorMessage: errorMessage || null });
           try {
             await repository.saveResearchRecord({
               id: `feed-scan:${feed.id}:${observedAt.slice(0, 10)}`, kind: 'feed-scan-result', lane: feed.lane,
               subjectId: feed.id, title: feed.name ?? feed.id, sourceUrl: feed.url,
               status: 'unavailable', createdAt: observedAt, checkedAt: observedAt,
-              summary: `Feed could not be read (${errorCode})`, evidence: { feedId: feed.id, errorCode }
+              summary: `Feed could not be read (${errorCode})${errorMessage ? ': ' + errorMessage : ''}`, evidence: { feedId: feed.id, errorCode, errorMessage: errorMessage || null }
             });
           } catch { /* diagnostic writes must never stop the other feeds */ }
         }
