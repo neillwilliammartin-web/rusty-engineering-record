@@ -210,6 +210,17 @@ export function createInMemoryRepository({ clock, limits } = {}) {
     return clone(slot);
   }
 
+  async function updatePostSlot(slot) {
+    const key = requiredText(slot?.key, 'postSlot.key');
+    const existing = postSlots.get(key);
+    if (!existing) return false;
+    if (existing.localDate !== slot.localDate || existing.scheduledAtUtc !== slot.scheduledAtUtc) {
+      throw new Error('post slot identity conflict');
+    }
+    postSlots.set(key, clone(slot));
+    return true;
+  }
+
   async function saveNotification(notification) {
     const id = requiredText(notification?.id, 'notification.id');
     const receivedAt = validIso(notification.receivedAt, 'notification.receivedAt');
@@ -577,6 +588,7 @@ export function createInMemoryRepository({ clock, limits } = {}) {
       return { dayUtc, buckets };
     },
     upsertPostSlot,
+    updatePostSlot,
     async listPostSlots(localDate) {
       const date = requiredText(localDate, 'localDate');
       return [...postSlots.values()]
