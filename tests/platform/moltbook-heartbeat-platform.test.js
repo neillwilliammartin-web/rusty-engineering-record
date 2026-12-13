@@ -452,7 +452,7 @@ test('thread-participation readback matches the exact public comment using its s
   assert.equal(result.available, true);
   assert.equal(result.visible, true);
   assert.equal(result.verified, false);
-  assert.equal(result.verificationStatus, 'pending');
+  assert.equal(result.verificationStatus, 'unverified');
   assert.equal(result.remoteId, 'thread-reply-42');
 });
 
