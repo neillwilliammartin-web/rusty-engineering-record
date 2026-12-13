@@ -731,16 +731,33 @@ export function createMoltbookHeartbeatPlatform({
   }
 
   async function readPostById(postId) {
-    const response = await readClient.getPost(postId);
+    let response;
+    let readbackSource = 'authenticated-individual-post-api';
+    try {
+      response = await readClient.getPost(postId);
+    } catch (primaryError) {
+      if (typeof readClient.getPublicPost !== 'function') {
+        return { available: false, visible: false, evidence: 'individual-post-read-failed',
+          primaryReadbackError: platformErrorDiagnostics(primaryError) };
+      }
+      try {
+        response = await readClient.getPublicPost(postId);
+        readbackSource = 'public-individual-post-api-fallback';
+      } catch (fallbackError) {
+        return { available: false, visible: false, evidence: 'individual-post-read-failed',
+          primaryReadbackError: platformErrorDiagnostics(primaryError),
+          fallbackReadbackError: platformErrorDiagnostics(fallbackError) };
+      }
+    }
     const post = postRow(response);
     const returnedId = idOf(post) ?? post?.post_id;
     if (!post || !returnedId) {
-      return { available: false, visible: false, evidence: 'individual-post-record-missing' };
+      return { available: false, visible: false, evidence: 'individual-post-record-missing', readbackSource };
     }
     if (String(returnedId) !== String(postId)) {
-      return { available: true, visible: false, evidence: 'individual-post-id-mismatch', post };
+      return { available: true, visible: false, evidence: 'individual-post-id-mismatch', post, readbackSource };
     }
-    return { available: true, post };
+    return { available: true, post, readbackSource };
   }
 
   async function readProfileRecentPosts() {
@@ -785,41 +802,13 @@ export function createMoltbookHeartbeatPlatform({
   }
 
   async function verifyProfilePost(postId, intent, submission = null) {
-    const profile = await readProfileRecentPosts();
-    if (!profile.available) {
-      return { available: false, visible: false, verificationStatus: 'unknown', evidence: profile.evidence };
-    }
-    // The author-filtered public profile API list proves profile listing. When
-    // server-rendered cards are available, require the exact card as an
-    // additional cross-check; a client-only app shell cannot provide HTML cards.
-    const listed = profile.posts.filter((item) =>
-      String(idOf(item) ?? item?.id ?? '') === String(postId)
-    );
-    if (listed.length !== 1) {
-      return {
-        available: true,
-        visible: false,
-        verificationStatus: 'unknown',
-        evidence: listed.length > 1 ? 'duplicate-posts-in-public-profile' : 'post-not-listed-on-public-agent-profile'
-      };
-    }
-    let renderedCard = null;
-    if (profile.rendered) {
-      const renderedMatches = (profile.renderedPosts ?? []).filter(item => String(item.id ?? '') === String(postId));
-      if (renderedMatches.length !== 1) {
-        return {
-          available: true, visible: false, verified: false,
-          verificationStatus: 'unknown',
-          evidence: renderedMatches.length > 1 ? 'duplicate-post-cards-on-rendered-public-profile' : 'post-not-listed-on-rendered-public-profile'
-        };
-      }
-      renderedCard = renderedMatches[0];
-    }
-    const profileVerificationStatus = verificationStatusOf(listed[0]);
-    const challengeNotRequired = submission?.verificationRequired === false && submission?.verificationStatus === 'not-required';
+    // The individual post endpoint is the authoritative readback when a
+    // submission response supplied its remote ID. Profile tabs are bounded
+    // and can lag; absence from that list must not turn a visible post into
+    // an uncertain action or invite a duplicate submission.
     const result = await readPostById(String(postId));
     if (!result.available) {
-      return { ...result, verificationStatus: profileVerificationStatus, profileVerificationStatus };
+      return { ...result, verificationStatus: 'unknown' };
     }
     const post = result.post;
     const postIdMatches = String(idOf(post) ?? post?.post_id ?? '') === String(postId);
@@ -827,34 +816,59 @@ export function createMoltbookHeartbeatPlatform({
     const titleMatches = !intent.payload?.title || post?.title === intent.payload.title;
     const authorIsCorrect = authorMatches(post);
     const timeMatches = matchesTimestamp(post, intent.createdAt);
+    const notDeleted = post?.is_deleted !== true && post?.deleted_at == null;
+    const notSpam = post?.is_spam !== true;
+    const visible = postIdMatches && contentMatches && titleMatches && authorIsCorrect && timeMatches && notDeleted && notSpam;
+    if (!visible) {
+      return {
+        available: true, visible: false, verified: false, remoteId: String(postId),
+        verificationStatus: verificationStatusOf(post),
+        evidence: 'individual-post-id-content-author-time-or-state-mismatch',
+        readbackSource: result.readbackSource
+      };
+    }
+
+    // A profile-list check is useful corroboration, never a prerequisite for
+    // confirming the exact public object returned by GET /posts/:id.
+    let profile = null;
+    try { profile = await readProfileRecentPosts(); } catch { profile = null; }
+    const listed = profile?.available && Array.isArray(profile.posts)
+      ? profile.posts.filter(item => String(idOf(item) ?? item?.id ?? '') === String(postId))
+      : [];
+    const profileListed = listed.length === 1;
+    const profileVerificationStatus = profileListed ? verificationStatusOf(listed[0]) : 'unknown';
+    let renderedCard = null;
+    if (profileListed && profile?.rendered) {
+      const renderedMatches = (profile.renderedPosts ?? []).filter(item => String(item.id ?? '') === String(postId));
+      if (renderedMatches.length === 1) renderedCard = renderedMatches[0];
+    }
+
     const apiVerificationStatus = verificationStatusOf(post);
-    const pending = profileVerificationStatus === 'pending' || apiVerificationStatus === 'pending';
-    const renderedVerified = !renderedCard || renderedCard.verificationStatus === 'verified';
-    const profileMatch = postIdMatches && contentMatches && titleMatches && authorIsCorrect && timeMatches &&
-      (!renderedCard?.title || renderedCard.title === post.title);
-    const visible = profileMatch;
-    const verified = visible && (challengeNotRequired ||
-      (profileVerificationStatus === 'verified' && apiVerificationStatus === 'verified' && renderedVerified));
+    const challengeNotRequired = submission?.verificationRequired === false &&
+      submission?.verificationStatus === 'not-required';
+    const verified = challengeNotRequired || apiVerificationStatus === 'verified';
     const verificationStatus = challengeNotRequired ? 'not-required'
-      : pending ? 'pending'
-        : verified ? 'verified'
-          : (apiVerificationStatus === 'unverified' || profileVerificationStatus === 'unverified' ||
-             (renderedCard && !renderedVerified) ? 'unverified' : 'unknown');
+      : apiVerificationStatus === 'verified' ? 'verified'
+        : apiVerificationStatus === 'pending' ? 'pending'
+          : apiVerificationStatus;
     return {
       available: true,
-      visible,
+      visible: true,
       verified,
       remoteId: String(postId),
       verificationStatus,
       profileVerificationStatus,
       apiVerificationStatus,
       renderedVerificationStatus: renderedCard?.verificationStatus ?? null,
-      evidence: !profileMatch ? 'profile-api-list-or-individual-post-mismatch'
-        : (verified ? (renderedCard
-          ? 'public-profile-api-rendered-card-and-individual-challenge-badge-confirmed'
-          : 'public-profile-api-and-individual-post-challenge-badge-confirmed')
-          : (pending ? 'public-profile-post-visible-but-verification-pending'
-            : 'public-profile-post-visible-but-verification-not-confirmed'))
+      profileListed,
+      readbackSource: result.readbackSource,
+      evidence: verified
+        ? (profileListed
+          ? 'individual-post-and-public-profile-list-confirmed'
+          : 'individual-post-confirmed-profile-list-lagging')
+        : (profileListed
+          ? 'individual-post-visible-but-verification-not-confirmed'
+          : 'individual-post-visible-profile-list-lagging-and-verification-not-confirmed')
     };
   }
 
