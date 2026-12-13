@@ -1031,7 +1031,7 @@ function deriveGroundedOperandEvidence(value, challengeText) {
 function deriveQuestionEvidence(challengeText) {
   const raw = String(challengeText ?? '');
   const { normalized, offsets } = normalizedTextWithOffsets(raw);
-  const markers = ['whatis', 'whatare', 'whatwas', 'howmany', 'howmuch', 'howfast', 'howfar', 'calculate', 'determine', 'which'];
+  const markers = ['whats', 'whatis', 'whatare', 'whatwas', 'howmany', 'howmuch', 'howfast', 'howfar', 'calculate', 'determine', 'which'];
   let start = -1;
   for (const marker of markers) start = Math.max(start, normalized.lastIndexOf(marker));
   if (start < 0) return null;
