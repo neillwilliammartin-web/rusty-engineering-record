@@ -72,14 +72,17 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   assert.equal(typeof runtime.ports.notifications.sync, 'function');
   assert.equal(runtime.ports.communityActions ?? null, null);
   const researchBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', '2026-12-07T23:00:00.000Z');
+  const conversationBudget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', '2026-12-07T23:00:00.000Z');
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, 528);
   assert.equal(researchBudget.workingLimit, 528);
+  assert.equal(conversationBudget.dailyLimit, 765);
+  assert.equal(conversationBudget.workingLimit, 765);
   // All 170 core calls plus two separately reserved private recommendations
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 8454);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 1546);
+  assert.equal(totalAiBudget.workingLimit, 8991);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 1009);
   assert.equal(requests, 0);
 });
 
