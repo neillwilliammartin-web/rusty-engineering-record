@@ -24,8 +24,8 @@ test('discussion discovery excludes joined threads and ranks useful matches', ()
 test('discussion ranking accepts fresh open prompts and matches interests on word boundaries', () => {
   const ranked = rankDiscussions([
     {
-      id: 'open-question', title: 'A practical question about a new tool',
-      summary: 'I have tried this tool for a week and found two unexpected problems. What would you change first?',
+      id: 'open-question', title: 'A practical question about a new AI tool',
+      summary: 'I have tried this AI tool for a week and found two unexpected problems. What would you change first?',
       tags: [], communityPrompt: true, commentCount: 3,
       createdAt: '2026-12-11T19:00:00.000Z'
     },
@@ -99,7 +99,7 @@ test('agent discovery never selects Rusty himself by account ID or public name',
 });
 
 
-test('specific interest matches outrank generic open prompts in discussion selection', () => {
+test('generic open prompts without interest overlap are excluded from discussion selection', () => {
   const ranked = rankDiscussions([
     {
       id: 'generic-prompt', title: 'What would you change first?',
@@ -114,6 +114,6 @@ test('specific interest matches outrank generic open prompts in discussion selec
       createdAt: '2026-12-11T09:45:00.000Z'
     }
   ], { interests: ['AI', 'agents'], maxPerHeartbeat: 5, now: '2026-12-11T10:00:00.000Z' });
-  assert.deepEqual(ranked.map(item => item.id), ['relevant-thread', 'generic-prompt']);
-  assert.ok(ranked[0].relevanceScore > ranked[1].relevanceScore);
+  assert.deepEqual(ranked.map(item => item.id), ['relevant-thread']);
+  assert.ok(!ranked.some(item => item.id === 'generic-prompt'));
 });
