@@ -1942,6 +1942,40 @@ test('holds a mixed force-and-speed sum before calling the AI solver or submitti
 });
 
 
+const liveSpeedUnitConflictReplay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS[1];
+
+test('quarantines the 14:46 live speed challenge when its explicit length operand conflicts with speed', async () => {
+  const attempts = [];
+  const saved = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-live-speed-unit-conflict',
+    clock: () => Date.parse('2026-12-13T14:46:30.000Z'),
+    solveChallenge: async (_text, context) => {
+      attempts.push(context.pass);
+      return { ...liveSpeedUnitConflictReplay.observedSolverShape };
+    },
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async () => { submissions += 1; throw new Error('dimension-conflicting answer must never be submitted'); }
+  });
+  const result = await handler({
+    success: true,
+    data: { verification: {
+      verification_code: 'moltbook_verify_live_speed_unit_conflict',
+      challenge_text: liveSpeedUnitConflictReplay.challengeText,
+      expires_at: '2026-12-13T14:51:00.000Z'
+    } }
+  }, { actionId: liveSpeedUnitConflictReplay.id, kind: 'comment' });
+
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.verified, false);
+  assert.equal(submissions, 0);
+  assert.ok(attempts.length >= 1 && attempts.length <= 4);
+  assert.ok(result.verificationAttempts.every(attempt =>
+    attempt.localCheckFailures.includes('operand-dimensions-conflict')));
+  assert.ok(saved.length >= 1);
+});
+
 const liveForceProductReplay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS[0];
 
 test('does not inherit a force unit onto a scalar operand that is actually grounded in nearby speed evidence', async () => {
