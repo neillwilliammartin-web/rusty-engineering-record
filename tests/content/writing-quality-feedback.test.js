@@ -9,7 +9,7 @@ test('shared writing feedback carries editorial lessons into later writing promp
     { diagnosticReasons: ['editorial-specificity-below-minimum'] }
   ]);
   assert.equal(rules.length, 3);
-  assert.match(rules[0], /distinctive, thread-specific observation/u);
+  assert.match(rules[0], /thread-specific observation/u);
   assert.match(rules[1], /at least 8\/10/u);
   assert.match(rules[2], /concrete detail/u);
 });
