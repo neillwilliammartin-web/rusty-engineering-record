@@ -595,7 +595,33 @@ export async function runHeartbeat(input, ports) {
     const previous = Date.parse(input.heartbeatState.lastPublicWriteAt);
     return !Number.isFinite(previous) || nowMs < previous + WRITE_GAP_MS;
   };
-  const isPublicJobRunnable = (candidate) => isDue(candidate, nowMs) &&
+  // A previous intent-identity conflict is held by default. Reconsider it
+  // only when the durable original intent still exists and the saved outcome
+  // is uncertain (or absent). The normal processing path then validates the
+  // public request fields and performs readback only; it cannot submit anew.
+  const heldReadbackRecoveryIds = new Set();
+  if (typeof ports.storage.getPublicActionIntent === 'function') {
+    for (const candidate of input.jobs) {
+      if (candidate.state !== 'held' || candidate.reason !== 'public-action-intent-conflict' ||
+          !['post', 'ordinary-comment', 'notification-reply', 'thread-participation'].includes(candidate.kind) ||
+          !isDue({ ...candidate, state: 'queued' }, nowMs)) continue;
+      try {
+        const savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
+        if (!savedIntent) continue;
+        const outcome = typeof ports.storage.getPublicOutcome === 'function'
+          ? await ports.storage.getPublicOutcome(candidate.id) : null;
+        const outcomeAllowsReadback = !outcome ||
+          (outcome.resolution?.state === 'uncertain' &&
+            ['accepted', 'timeout', 'unknown-before-recovery'].includes(outcome.transportOutcome));
+        if (outcomeAllowsReadback) heldReadbackRecoveryIds.add(candidate.id);
+      } catch {
+        // An unreadable intent/outcome remains held; never guess and never submit.
+      }
+    }
+  }
+
+  const isPublicJobRunnable = (candidate) =>
+    (isDue(candidate, nowMs) || heldReadbackRecoveryIds.has(candidate.id)) &&
     !postDailyLimitReached(candidate) &&
     !commentLimitReached(candidate) &&
     !postCooldownActive(candidate);
