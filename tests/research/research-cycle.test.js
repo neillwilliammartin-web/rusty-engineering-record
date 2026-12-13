@@ -1120,3 +1120,39 @@ test('transient AI provider errors are quarantined for the day rather than retri
   });
   assert.equal(draftCalls, 1, 'a transient provider error must not be retried on the immediately following heartbeat');
 });
+
+test('a wider relevant shortlist never increases the per-heartbeat AI draft-attempt cap', async t => {
+  const { repository } = await temporaryRepository(t);
+  const discussions = Array.from({ length: 5 }, (_, index) => ({
+    id: 'relevant-' + index,
+    title: 'AI agents and useful research ' + index,
+    summary: 'A practical question about AI agents, useful research and reliable software workflows.',
+    tags: ['AI', 'agents'],
+    createdAt: '2026-12-13T08:00:00.000Z',
+    commentCount: 1,
+    authorId: 'human-' + index,
+    authorName: 'Human ' + index
+  }));
+  let draftCalls = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-13T08:05:00.000Z',
+    settings: { interests: ['AI', 'agents'], maxInitialCommentsPerCycle: 3, maxInitialDraftAttemptsPerCycle: 3 },
+    sources: {
+      async listDiscussions() { return discussions; },
+      async getDiscussionThread(item) {
+        return { available: true, post: { title: item.title, content: item.summary }, comments: [] };
+      }
+    },
+    writing: {
+      async draftComment() {
+        draftCalls += 1;
+        return { accepted: false, reason: 'writing-quality-rejected', draftDiagnostics: { reasons: ['editorial-score-below-threshold'] } };
+      }
+    },
+    repository
+  });
+  assert.equal(draftCalls, 3);
+  assert.equal(result.initialThreadsChecked, 3);
+  assert.equal(result.initialCommentsSkipped, 3);
+  assert.equal(result.initialCommentsQueued, 0);
+});
