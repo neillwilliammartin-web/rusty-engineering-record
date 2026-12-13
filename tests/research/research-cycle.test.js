@@ -1034,3 +1034,43 @@ test('legacy rejected discussion drafts are quarantined instead of replayed into
   assert.equal(result.initialCommentsQueued, 0);
   assert.equal(result.initialCommentsSkipped, 0);
 });
+
+test('a transient provider failure skips that thread for the day and tries the next relevant discussion', async t => {
+  const { repository } = await temporaryRepository(t);
+  const queued = [];
+  let draftCalls = 0;
+  const sources = {
+    async listDiscussions() {
+      return [
+        { id: 'provider-failed-thread', title: 'AI agent memory reliability', summary: 'A discussion about AI agent memory and reliable research notes.', tags: ['AI', 'agents'], createdAt: '2026-12-11T09:50:00Z', commentCount: 1, authorId: 'human-a', authorName: 'Human A', url: 'https://www.moltbook.com/post/provider-failed-thread' },
+        { id: 'provider-fallback-thread', title: 'AI agents and useful research', summary: 'A separate discussion about AI agents, research quality and durable notes.', tags: ['AI', 'agents'], createdAt: '2026-12-11T09:45:00Z', commentCount: 2, authorId: 'human-b', authorName: 'Human B', url: 'https://www.moltbook.com/post/provider-fallback-thread' }
+      ];
+    },
+    async getDiscussionThread(id) {
+      return { available: true, post: { id, title: id, content: 'A specific discussion about AI agents, research and durable notes.' }, comments: [] };
+    }
+  };
+  const writing = {
+    async draftComment() {
+      draftCalls += 1;
+      if (draftCalls === 1) throw new Error('temporary provider timeout');
+      return { accepted: true, text: 'Durable notes matter because an agent must explain what changed, not merely remember it.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'fallback-provider-draft', usageVerified: true } };
+    }
+  };
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-11T10:00:00Z',
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 3 },
+    sources, writing,
+    repository: { ...repository, async saveJob(job) { queued.push(job); } }
+  });
+  const candidates = await repository.listResearchRecords({ kind: 'discussion-candidate' });
+  const failed = candidates.find(item => item.subjectId === 'provider-failed-thread');
+  assert.equal(draftCalls, 2);
+  assert.equal(result.initialCommentsQueued, 1);
+  assert.equal(result.initialCommentsSkipped, 1);
+  assert.equal(failed.status, 'ai-skipped');
+  assert.equal(failed.nextAttemptAt, null);
+  assert.equal(failed.skipUntil, '2026-12-12T10:00:00.000Z');
+  assert.equal(queued.length, 1);
+  assert.equal(queued[0].sourceId, 'provider-fallback-thread');
+});
