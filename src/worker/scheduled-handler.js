@@ -79,7 +79,7 @@ export function createScheduledHandler({
       if (early?.skip === true) {
         const last = early.result && typeof early.result === 'object'
           ? early.result
-          : { ran: false, action: 'stay-off', operationMode: 'off', heartbeatStatus: 'stay-off', publicWrites: 0 };
+          : { ran: false, action: 'stay-off', operationMode: 'offline', heartbeatStatus: 'stay-off', publicWrites: 0 };
         const batch = {
           stepCount: 0,
           publicWrites: 0,
