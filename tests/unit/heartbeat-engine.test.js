@@ -1736,8 +1736,8 @@ test('readback-only recovery uses the saved outcome timestamp for an old comment
     resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' }
   });
   const jobs = [createJob({
-    id, idempotencyKey, priority: 2, state: 'held',
-    reason: 'public-readback-unavailable',
+    id, idempotencyKey, priority: 2, state: 'queued',
+    reason: 'retrying-readback-only-recovery',
     kind: 'ordinary-comment', sourceId: 'parent-post', payload,
     createdAt: jobCreatedAt
   })];
