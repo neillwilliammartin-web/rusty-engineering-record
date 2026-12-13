@@ -376,6 +376,17 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
     priority: 1, reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
     payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
   await runtime.repository.saveJob(job);
+  const pipelineEvents = [];
+  const saveIntent = runtime.repository.saveIntent.bind(runtime.repository);
+  runtime.repository.saveIntent = async intent => {
+    pipelineEvents.push('save-intent');
+    return saveIntent(intent);
+  };
+  const submit = h.platform.submit.bind(h.platform);
+  h.platform.submit = async action => {
+    pipelineEvents.push('submit');
+    return submit(action);
+  };
   const ports = { ...runtime.ports, clock: h.clock, platform: h.platform,
     storage: runtime.repository, ideaRepository: runtime.repository,
     ideaCards: runtime.ports.ideaCards, writing: runtime.ports.writing,
@@ -390,7 +401,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.equal(result.job.payload.text, aiCalls[0].response);
   assert.equal(aiCalls.length, 1);
   assert.equal(h.platform.writes.length, 1, 'the accepted real AI draft must reach the public submit adapter exactly once');
-  assert.equal(h.events.includes('save-intent'), true, 'durable intent must be saved before the public write');
+  assert.deepEqual(pipelineEvents, ['save-intent', 'submit'], 'durable intent must precede the one public write');
   assert.equal(result.job.payload.remoteId, h.platform.writes[0].id, 'the completed job must retain the public submission identity');
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
   assert.match(aiCalls[0].input.messages[0].content, /Make the useful implication explicit with a reason, distinction, consequence or genuine question\./);
