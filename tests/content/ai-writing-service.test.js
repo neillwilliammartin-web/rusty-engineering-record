@@ -1150,7 +1150,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Make the line sound naturally like Rusty: dry, cheeky British phrasing/u);
-  assert.match(prompts[1], /fresh, fair contrast or playful turn tied to the exact thread/u);
+  assert.match(prompts[1], /Use dry wit or a playful turn only when it naturally fits/u);
   assert.match(prompts[1], /dry, cheeky British phrasing/u);
   assert.match(prompts[1], /fresh, fair contrast or playful turn tied to the exact thread/u);
 });
@@ -1213,7 +1213,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   const lessons = [
     'Use Rusty’s natural dry British voice; never force slang or catchphrases.',
     'State a useful implication with a reason, distinction, consequence or question.',
-    'Use a relevant dry observation or fair challenge when it fits; never force humour.',
+    'Use a thread-specific dry observation or fair challenge when it fits; never force a joke.',
     'Raise failed categories to 8/10 without padding or breaking the sentence limit.'
   ];
   const source = 'The post asks what to do when a trusted source does not match a claim. '.repeat(25) + 'Recent reply: check the original evidence before deciding. THREAD_EVIDENCE_SENTINEL';
@@ -1244,7 +1244,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.match(prompt, /Use dry wit or a playful turn only when it naturally fits/i);
   assert.match(prompt, /never force a joke, contrast, question, slang or catchphrase/i);
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
-  for (const lesson of lessons) assert.ok(prompt.includes(lesson), 'missing full lesson: ' + lesson);
+  for (const lesson of lessons) assert.ok(userPrompt.includes(lesson), 'missing full lesson: ' + lesson);
   assert.ok(prompt.length + userPrompt.length <= 5_200);
 });
 
