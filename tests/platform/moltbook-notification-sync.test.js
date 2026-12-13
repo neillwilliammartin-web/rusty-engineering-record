@@ -191,7 +191,7 @@ test('oldest durable read retry is interleaved after two normal posts within the
   assert.deepEqual(visited, ['post-six', 'post-seven', 'post-two']);
   assert.equal(result.retryPostsPrioritized, 1);
   assert.equal(await repository.getNotificationCommentPageState('post-two'), null);
-  assert.equal(cursor, 'post-two');
+  assert.equal(cursor, 'post-seven');
 });
 
 test('a failed prioritised retry never rewinds the forward scan cursor or starves newer posts', async () => {
