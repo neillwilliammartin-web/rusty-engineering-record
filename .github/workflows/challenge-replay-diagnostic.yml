@@ -1,0 +1,55 @@
+name: Challenge replay diagnostic
+
+on:
+  pull_request:
+    branches:
+      - rusty-production-release-20261211
+    paths:
+      - src/platform/moltbook-verification.js
+      - tests/platform/moltbook-verification.test.js
+      - .github/workflows/challenge-replay-diagnostic.yml
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Run captured challenge cases independently
+        shell: bash
+        run: |
+          set +e
+          cases=(
+            "two-claw multiplier"
+            "distinct dominant"
+            "OCR acceleration"
+            "captured noisy gains challenge without"
+            "force-by-velocity product"
+            "two-claw force sum"
+            "force multiplied by four"
+            "added claw force"
+            "noisy speed increase"
+            "original centimetre-per-second evidence"
+            "mixed speed-change wording"
+          )
+          failures=0
+          for case_name in "${cases[@]}"; do
+            echo "::group::Challenge case: $case_name"
+            timeout 20s node --test --test-name-pattern="$case_name" tests/platform/moltbook-verification.test.js
+            result=$?
+            echo "::endgroup::"
+            if [ "$result" -ne 0 ]; then
+              echo "::error::Challenge case '$case_name' failed or exceeded 20 seconds (exit $result)."
+              failures=$((failures + 1))
+            fi
+          done
+          if [ "$failures" -ne 0 ]; then
+            echo "$failures captured challenge case(s) failed."
+            exit 1
+          fi
