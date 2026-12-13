@@ -70,6 +70,8 @@ test('recently delayed Cron wake honours its scheduled slot but stale wakes are 
   assert.equal(received.scheduledSlot, '2026-12-11T03:15:00.000Z');
   assert.equal(received.wakeSlot, '2026-12-11T03:15:00.000Z');
   assert.equal(received.workProfile, 'a');
+  assert.equal(received.requireCommentPerHeartbeat, true);
+  assert.equal(received.commentConfirmedThisWake, false);
 
   const staleStore = repository();
   const stale = await runScheduledHeartbeatStep({
@@ -144,6 +146,8 @@ test('a :45 normal slot closes the prior heartbeat and starts its own bounded pr
   assert.equal(due.logicalHeartbeatClosed, true);
   assert.equal(seen.isContinuation, false);
   assert.equal(seen.workProfile, 'b');
+  assert.equal(seen.requireCommentPerHeartbeat, true);
+  assert.equal(seen.commentConfirmedThisWake, false);
   assert.equal(seen.logicalHeartbeatId, 'rusty-online-20261207154500000');
   assert.deepEqual(store.state.pendingNormalSlots, []);
   assert.equal(store.reports.find(report => report.heartbeatId === oldHeartbeat.id).status, 'completed-with-holds');
