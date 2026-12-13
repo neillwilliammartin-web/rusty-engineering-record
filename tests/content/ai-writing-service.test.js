@@ -321,7 +321,7 @@ test('writer skips empty and non-contributing responses', async () => {
 
 
 
-test('the live editorial policy accepts a 8/10 Rusty comment and rejects bland agreement', async () => {
+test('the live editorial policy accepts a passing Rusty comment and rejects bland agreement', async () => {
   const repo = repository();
   let calls = 0;
   const outputs = [
@@ -1064,7 +1064,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
       prompts.push(input.messages[0].content);
       return {
         response: calls === 1
-          ? 'The queue is longer because the tool keeps repeating the same mistake, but nobody checks the result.'
+          ? 'The queue is longer because the tool repeats the same mistake.'
           : "Right mate, the queue keeps looping because the tool's lost the plot; who checks the result before everyone applauds?",
         usage: { neurons: 12 }
       };
