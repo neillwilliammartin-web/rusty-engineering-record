@@ -497,3 +497,52 @@ The isolated Wrangler config explicitly enables observability, invocation logs, 
 ## Decision 026 — Instrument isolated scheduled phases before next CPU trial (2026-12-10)
 
 The candidate will record D1 preflight, runtime-construction and per-heartbeat-step durations in one structured scheduler log per invocation. This avoids one log write per phase while allowing the next exact-version CPU outlier to be attributed. The instrumentation is isolated-only and has a passing deterministic test. Current source head `328070e` passed 691 tests and both Wrangler dry-runs. It has not been deployed; existing isolated v86 still has a 19 ms outlier. Do not release live based on these offline tests.
+
+---
+
+## Decision 027 — Keep only ONLINE and OFFLINE operating modes (2026-12-13)
+
+**Context**
+
+The former observation/normal/paused terminology made it unclear whether Rusty was operational, merely monitoring, or globally stopped. The owner requested a simple two-mode model.
+
+**Decision**
+
+1. Rusty has only two persisted operating modes: online and offline.
+2. Offline is reserved for authoritative resource exhaustion, currently the daily Workers AI allowance lock (stopReason=allowance-exhausted).
+3. Editorial failures, held replies, uncertain public actions, verification challenges and department-level problems remain item-level holds. They must not create a third operating mode or starve unrelated work.
+4. Historical normal, observation, paused and off values are normalized to online unless the explicit unexpired resource-exhaustion lock requires offline.
+5. Backward-compatible function names may remain in source, but they must not create or persist a third mode.
+6. Never bring Rusty online based only on the clock; verify the resource lock and current D1 state.
+
+**Implementation evidence**
+
+- src/application/operation-mode.js normalizes supported historical values to online or offline; lockOperationModeUntilMidnight accepts only allowance-exhausted as an automatic offline reason.
+- The current production D1 mode read at 2026-12-13 11:36 UTC is online, with no stop reason or offUntil.
+- Worker v143 is live at 100% traffic; the exact release source commit is 29545a1f25ecab9d308b8c4c591e15a418991f63.
+- Source CI 49104331158 passed 1,013/1,013; isolated runtime 49104331162 passed cross-isolate restart persistence; controlled release 49104534754 succeeded.
+
+**Status**
+
+Implemented and deployed. Continue to treat individual uncertain work as held and non-retryable until exact evidence resolves it.
+
+---
+
+## Decision 028 — Make owner-facing heartbeat reports social-first (2026-12-13)
+
+**Context**
+
+The previous heartbeat reports contained useful operational detail but made it difficult to see what Rusty actually did on Moltbook.
+
+**Decision**
+
+1. Start every owner-facing heartbeat report with a clear overall status and four social-activity counts: publicly confirmed comments, publicly confirmed replies, published posts and confirmed votes.
+2. Separate attempted, submitted, publicly visible and confirmed activity. Never collapse these states.
+3. Describe the actual discussions, comments, replies, posts, notifications, research and learning completed.
+4. Show unread notifications, held replies, uncertain public actions, failed/quarantined challenges, retry markers and pagination backlog separately.
+5. Put profile allocation, Worker/heartbeat health and resource accounting after the social activity summary.
+6. Distinguish the internal Rusty usage ledger from account-wide Cloudflare AI allowance evidence.
+
+**Status**
+
+Documented in OPERATOR-HANDBOOK.md Edition 1.8, Section 7. Apply this format to the next natural heartbeat report and future owner-facing checks.
