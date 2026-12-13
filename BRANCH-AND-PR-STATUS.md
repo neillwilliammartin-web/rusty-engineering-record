@@ -1,3 +1,16 @@
+# Release and PR state — 2026-12-13T08:41:20Z
+
+- **Production release branch head:** `da5f15f7155b0b6f3cc900f1a3fd54404346ce36`.
+- **PR #203:** merged successfully — Repair safe Moltbook reads, verification preflight and editorial feedback.
+- **Production:** Worker `rusty-moltbook-live` v140, version `c34ec669-c32c-4fa7-99f6-c127e831710a`, deployment `38a11070-b5d2-4f3d-8f7f-8f4a7def1717`, 100% traffic.
+- **Exact deployed bundle SHA-256:** `4f3221eb0a7440cca396802a075f248aa8bc7d3f611d020c491cbe45ab893e81`.
+- **Validation:** source CI `49088174222` passed 1,009/1,009; challenge replay `49087942514` passed; isolated runtime/restart proof `49088174234` passed and cleaned up; controlled production release #260 `49088367790` completed successfully and verified bundle hash, production bindings, 100% traffic and unchanged Cron.
+- **Mode/configuration:** D1 ONLINE; production bindings and intended identity verified; public actions enabled; live test mode false; Cron `15,45 * * * *`. No D1 migration.
+- **Next natural proof:** 08:45 UTC Profile B; verify transient GET recovery and inbox cursor continuation. Do not replay held public actions.
+- Historical branches and closed PRs remain for audit; no cleanup that deletes history is required.
+
+---
+
 # Candidate and PR state — 2026-12-13T08:33:50.000Z
 
 - **Production release branch:** `rusty-production-release-20261211`; current live Worker remains v139 pending this candidate's release.
