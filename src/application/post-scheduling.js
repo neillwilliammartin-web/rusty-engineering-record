@@ -68,7 +68,7 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
             nextAttemptAt: null
           });
         }
-        if (protectedJob && protectedJob !== existingJob &&
+        if (protectedJob && (protectedJob !== existingJob || alreadyConfirmedVisible) &&
             (typeof repository.updateJob !== 'function' || await repository.updateJob(protectedJob) !== true)) {
           throw new Error('saved scheduled post intent could not be protected from resubmission');
         }
@@ -76,7 +76,7 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
           ...slot,
           state: alreadyConfirmedVisible ? 'completed' : confirmedNotVisibleRetryable ? 'queued' : 'held'
         };
-        if (slot.state !== protectedSlot.state &&
+        if ((slot.state !== protectedSlot.state || alreadyConfirmedVisible) &&
             (typeof repository.updatePostSlot !== 'function' ||
               await repository.updatePostSlot(protectedSlot) !== true)) {
           throw new Error('scheduled post slot state could not be protected from resubmission');
