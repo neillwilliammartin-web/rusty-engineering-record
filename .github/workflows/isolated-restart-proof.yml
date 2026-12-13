@@ -218,7 +218,14 @@ jobs:
             echo "::error::The distinct phase-two Worker did not create a fresh isolate instance."
             exit 1
           }
-          status="$(curl -sS -o "$RUNNER_TEMP/isolated-restart-proof.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/restart-check?run_id=$RUSTY_ISOLATED_DIAGNOSTIC_RUN_ID")"
+          status="000"
+          for attempt in $(seq 1 12); do
+            status="$(curl -sS -o "$RUNNER_TEMP/isolated-restart-proof.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/restart-check?run_id=$RUSTY_ISOLATED_DIAGNOSTIC_RUN_ID" || true)"
+            if [[ "$status" == "200" ]]; then
+              break
+            fi
+            sleep 2
+          done
           [[ "$status" == "200" ]] || { cat "$RUNNER_TEMP/isolated-restart-proof.json"; exit 1; }
           jq -e '.ok == true and .mode == "isolated-restart-persistence" and .markerStatus == "completed" and .markerChecksPassed == true and .markerFromPhaseOne == true and .runningPhaseTwo == true and .instanceChanged == true and .publicWritesEnabled == false and .outboundNetwork == "blocked"' "$RUNNER_TEMP/isolated-restart-proof.json" >/dev/null
           jq -c '{ok,mode,markerId,markerStatus,markerChecksPassed,markerFromPhaseOne,runningPhaseTwo,instanceChanged,writerInstanceId,isolateInstanceId,publicWritesEnabled,outboundNetwork}' "$RUNNER_TEMP/isolated-restart-proof.json"
