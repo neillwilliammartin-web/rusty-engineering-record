@@ -916,8 +916,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           }
         } catch (error) {
           const errorCode = error?.code ?? error?.name ?? 'Error';
-          const errorMessage = String(error?.message ?? '').replace(/Bearer\\s+[^\\s,;]+/giu, 'Bearer [redacted]')
-            .replace(/https?:\\/\\/[^\\s]+/giu, '[feed-url]').replace(/\\s+/gu, ' ').trim().slice(0, 160);
+          const errorMessage = String(error?.message ?? '').replace(/Bearer\s+[^\s,;]+/giu, 'Bearer [redacted]')
+            .replace(/https?:\/\/[^\s]+/giu, '[feed-url]').replace(/\s+/gu, ' ').trim().slice(0, 160);
           summary.warnings.push(`feed-${feed.id}:${errorCode}${errorMessage ? ':' + errorMessage : ''}`);
           summary.feedScans.push({ feedId: feed.id, lane: feed.lane, itemCount: 0, status: 'unavailable', errorCode, errorMessage: errorMessage || null });
           try {
