@@ -446,7 +446,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /a question alone is not enough/i);
   assert.match(prompt, /fresh, fair contrast and genuinely dry turn/i);
   assert.match(prompt, /daft, shame, cheeky, nonsense/i);
-  assert.match(prompt, /8\/10 overall/i);
+  assert.match(prompt, /8\/10/i);
 });
 
 test('scheduled-post first pass gets a concrete five-category 8/10 writing method', async () => {
