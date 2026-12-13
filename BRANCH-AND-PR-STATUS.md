@@ -1,3 +1,20 @@
+# Latest release and branch state — 13 December 2026, 03:39:40 UTC
+
+- Production Worker v133 is live at 100% traffic: version `041f8b86-76f8-4e46-871b-25e9ce1b82f6`, deployment `e4941ed3-7d97-4449-9b1b-7ab59dcabcc5`, exact source `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`, bundle SHA-256 `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`. Cron remains `15,45 * * * *`; D1 mode ONLINE, no stop reason.
+- Consolidated pipeline: source CI `49062487469` passed 984/984; isolated runtime `49062487453` passed D1/network/scheduled-handler/two-version restart proof and cleanup; controlled production release `49062608972` succeeded.
+- PR #188 merged to main; release workflow parity is synchronised on the production branch by commit `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`.
+- PR #190 was closed without merge because its workflow changes were already synchronised. No open PRs remain.
+- First post-v133 scheduled heartbeat is due 03:45 UTC. Check its report and profile/inbox continuation before declaring the release operationally complete.
+
+---
+
+# Previous process update — 13 December 2026, 03:24 UTC
+
+- PR #186 merged at 03:30:26 UTC as `3bc0455e59e0de67e12aa5bdf530618ce82d5bd0`.
+- UTC ISO 8601 timestamps are required for all material changes, fixes, tests, deployments and operational events. See `CHANGELOG.md`.
+
+---
+
 # Engineering process update — 2026-12-13T03:24:00Z
 
 - Latest documented production checkpoint remains the 03:10 UTC v131 read-back; this process-only update does not claim a newer live state.

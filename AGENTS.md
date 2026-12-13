@@ -42,6 +42,10 @@ Do not rely on a previous conversation, model memory, an old Dropbox manual, or 
 - Only the controlled workflow defined in `.github/workflows/` may promote a candidate to production. Do not deploy from a feature branch or from Dropbox.
 - Always compare the deployed source SHA and deployed bundle SHA-256 with the candidate. Branch head alone is not proof of deployment.
 
+## Release workflow synchronisation gate
+
+The default-branch and production-release copies of `.github/workflows/rusty-source-ci.yml`, `.github/workflows/deploy-isolated.yml`, `.github/workflows/deploy-isolated-runtime.yml` and `.github/workflows/deploy-live-release.yml` must match before release. The single release runtime workflow must include isolated D1, network, scheduled-handler and two-version cross-isolate restart-persistence proof, plus guaranteed cleanup of its temporary hostname and token. If workflow parity fails or restart persistence is absent, do not promote a production candidate.
+
 ## Timestamp and change-record standard
 
 Use UTC exclusively in ISO 8601 form, e.g. `2026-12-13T03:24:00Z`. Every material change, fault, diagnosis, fix, test, release, operational event and documentation update records its event time and record/update time when they differ. Engineering entries identify the exact 40-character commit SHA and changed paths. Tests identify exact SHA, workflow/run ID, start/end timestamps and pass/fail/skip counts. Releases identify source SHA, artifact SHA-256, Worker version/deployment IDs, deployment time and independent live read-back time. Never backdate; mark unknown event times as unknown.

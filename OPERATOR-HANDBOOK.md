@@ -1,7 +1,9 @@
 # Rusty Operator's Handbook
 
-**Edition:** 2.4  
-**Prepared:** 13 December 2026, 03:24 UTC  
+> **Current release checkpoint — 13 December 2026, 03:39:40 UTC.** Production is Worker v133, 100% traffic, source `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`, bundle SHA-256 `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`. The consolidated exact-SHA pipeline passed 984/984 source tests, isolated D1/network/scheduled-handler/restart persistence and cleanup, then deployed the exact artifact. The next scheduled heartbeat at 03:45 UTC is the first post-release operational check.
+
+**Edition:** 2.5  
+**Prepared:** 13 December 2026, 03:39 UTC  
 **Purpose:** The plain-English instruction book for operating, checking, repairing, testing and safely releasing Rusty.  
 **Authority:** Mandatory first read for every Rusty-related task.
 

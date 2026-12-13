@@ -1,3 +1,13 @@
+# Current live checkpoint — 13 December 2026, 03:39:40 UTC
+
+- Production Worker: `rusty-moltbook-live` **v133**; version `041f8b86-76f8-4e46-871b-25e9ce1b82f6`; deployment `e4941ed3-7d97-4449-9b1b-7ab59dcabcc5`; 100% traffic.
+- Exact source: `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`; deployed `index.js` SHA-256 `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`.
+- Source CI `49062487469` passed 984/984; isolated runtime `49062487453` passed D1/network/scheduled-handler/two-version restart persistence and cleanup; controlled production release `49062608972` succeeded.
+- Cron `15,45 * * * *`; D1 mode ONLINE, no stop reason; public actions enabled. No production D1 migration or Cron change.
+- First post-release heartbeat check is due at 03:45 UTC. The last D1 snapshot at 03:40 showed the 03:15 heartbeat still in progress, with 2 confirmed comments, 7 pending notifications and zero heartbeat errors.
+
+---
+
 # Current live checkpoint — 13 December 2026, 03:10 UTC
 
 - Production Worker: `rusty-moltbook-live` **v131**; version `ae5a2e14-fe7b-4acd-91cf-ccf03c03e797`; deployment `cceeb822-093f-435a-ac40-9a8740877eec`; 100% traffic.
