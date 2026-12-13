@@ -1662,15 +1662,15 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Compounds: twenty-five=25.',
       'A speed change explicitly phrased as accelerates/slows by X may inherit speed units; never cross dimensions.',
       'Missing or conflicting cues: confidence below 0.95; never guess or mix dimensions.',
-      'Force direction explicit; scalar scaling needs none.',
-      'Use explicit operation cues; ignore names/OCR/partial words; hold conflicts.',
+      'Force vectors need explicit same/opposite direction; scalar scaling needs none.',
+      'Use complete operation phrases/symbols only; ignore unrelated names, OCR fragments and partial words; conflicts mean hold.',
       'JSON: operandA, operandB, operator, confidence, aE, bE, opE, qE; primitive values only; no nested objects.',
       correction,
       'Puzzle:', JSON.stringify(puzzle)
     ].filter(Boolean);
     const basePrompt = promptParts.join('\n');
-    if (basePrompt.length > 1_200) return null;
-    const lessonBudget = Math.max(0, 1_200 - basePrompt.length - 1);
+    if (basePrompt.length > 2_300) return null;
+    const lessonBudget = Math.max(0, 2_300 - basePrompt.length - 1);
     // Include whole lesson sentences only; never send misleading fragments.
     const completeLessons = lessons.split('\n').reduce((kept, lesson) => {
       const next = kept ? kept + '\n' + lesson : lesson;
@@ -1679,7 +1679,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const prompt = completeLessons
       ? basePrompt.replace('\nPuzzle:', '\n' + completeLessons + '\nPuzzle:')
       : basePrompt;
-    if (prompt.length > 1_200) return null;
+    if (prompt.length > 2_300) return null;
     const r = await ai.run(model, {
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
