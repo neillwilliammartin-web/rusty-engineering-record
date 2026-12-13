@@ -256,7 +256,7 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
     writingFeedbackRules: briefStrings(source.writingFeedbackRules,
       compactDiscussionPrompt || compactScheduledPostPrompt ? 4 :
         compactNotificationPrompt ? 3 : compactCommunityRepairPrompt ? 2 : 4,
-      compactDiscussionPrompt ? 260 : compactScheduledPostPrompt ? 110 : compactMode ? 44 : 80)
+      compactDiscussionPrompt ? 260 : compactScheduledPostPrompt ? 180 : compactMode ? 44 : 80)
   };
 
   if (!compactMode && source.evidence && typeof source.evidence === 'object') {
@@ -476,7 +476,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       ideaPromptPool: (writingBrief?.ideaPromptPool ?? []).slice(0, 1)
         .map(item => ({ premise: briefText(item.premise, 70), category: briefText(item.category, 20) })),
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 3)
-        .map(item => briefText(item, 60)).filter(Boolean)
+        .map(item => briefText(item, 180)).filter(Boolean)
     } : compactDiscussionPrompt ? {
       version: 'moltbook-initial-discussion-comment-compact-v1',
       kind: 'comment',
