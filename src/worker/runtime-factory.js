@@ -75,7 +75,7 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   // the larger prompt reservation. Keep the actual 120-token comment ceiling.
   { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 12_000, maxOutputTokens: 120 },
   { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: DEFAULT_WRITING_MODEL, calls: 40, maxInputChars: 1_600, maxOutputTokens: 192 },
-  { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 27, maxInputChars: 1_280, maxOutputTokens: 112 },
+  { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 27, maxInputChars: 2_048, maxOutputTokens: 112 },
   // The one controlled community-comment repair uses the compact 689-character prompt and its full 512-token output reservation.
   // Up to thirty-six daily verification challenges receive two independent parses each.
   { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 72, maxInputChars: 2_500, maxOutputTokens: 192 },
@@ -432,7 +432,7 @@ export function createRustyWorkerRuntime(env, {
       }),
       sourceText: input.untrustedCommentText ?? '',
       maxOutputTokens: input.maxOutputTokens ?? 112,
-      maxInputChars: input.maxInputChars ?? 1_280,
+      maxInputChars: input.maxInputChars ?? 2_048,
       compactPrompt: true,
       writingBrief: {
         ...input.writingBrief,
