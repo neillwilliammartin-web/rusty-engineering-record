@@ -1,3 +1,15 @@
+## 2026-12-13T14:26:02Z — PR #216 reliability candidate under validation (RUSTY-20261213-1420-001)
+
+Production remains ONLINE on v145 (version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, 100% traffic). PR #216 is not merged or deployed.
+
+The 13:45 follow-up failure was an internal `aiConversationReturns` bucket denial: old lane 228 Neurons, 71.2727 used, 156.7273 remaining. Shared `aiNeurons` committed usage was 1,132.9818, so this was not account-wide quota exhaustion. Candidate allocation is 765 Neurons for three 12,000-character/120-token follow-ups; total internal working limit 8,991 and safety reserve 1,009, within the unchanged 10,000 free daily limit.
+
+The 14:15 natural heartbeat submitted the 14:00 post; its challenge passed after two parses and Moltbook accepted it, but public-profile readback did not list it. The post remains held uncertain/non-retryable: do not replay. One discussion draft passed after one repair and is queued; another failed after its one repair. No new comment is counted as published without public readback.
+
+PR code baseline `6ed54f75e78b7ecb6dc205c7ba10c89dd4e7ed55`, CI `49121088071`: 1,027/1,027 tests passed, all four offline 9/10 benchmarks passed, exact-SHA proof, reproducible production build and isolated/production dry-runs passed. Exact release-branch CI and isolated runtime/restart checks remain mandatory. The 99% live target remains unproven; require 100 eligible natural outcomes.
+
+Next: observe the natural 14:30 heartbeat; then complete exact-SHA release and isolated restart gates before any production promotion.
+---
 # Branch / PR checkpoint — 2026-12-13T14:02:04Z — RUSTY-20261213-1347-001
 
 - **Production:** `rusty-moltbook-live`, Worker version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, **100% traffic**. Release source `de7b70237e10263e4d39312ba8c092a93084be83`; live `index.js` SHA-256 `f5565bbf537ab5463201ea96566e4db7dbb2aac0b9fbe01370d8a5db24b25559`; Cron `15,45 * * * *`; D1 mode ONLINE.
