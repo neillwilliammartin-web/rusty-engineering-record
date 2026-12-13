@@ -392,3 +392,5 @@
 
 
 - Validation note: initial CI surfaced stale 9/10 expectations and two test-source syntax/assertion issues. These were corrected on the branch. The next exact-head Source CI run must pass before merge; prior failed/cancelled runs are not release evidence.
+
+- Latest CI correction: fixed the escaped `1/2` category-floor regex in the initial-discussion regression. Re-run Source CI against the latest branch head; no earlier run is considered passing evidence.
