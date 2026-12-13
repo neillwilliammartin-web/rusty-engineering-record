@@ -1,24 +1,37 @@
-# Current operator checkpoint — 13 December 2026, 03:46:56 UTC
+# Current operator checkpoint — 2026-12-13T03:46:57.095Z
 
 ## Production release
 
 - Live Worker v133; version `041f8b86-76f8-4e46-871b-25e9ce1b82f6`; deployment `e4941ed3-7d97-4449-9b1b-7ab59dcabcc5`; 100% traffic.
 - Source commit `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`; deployed bundle SHA-256 `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`.
 - Source CI `49062487469` passed 984/984; isolated runtime `49062487453` passed D1/network/scheduled-handler/two-version restart proof and cleanup; controlled release `49062608972` succeeded.
-- Cron `15,45 * * * *`; D1 mode ONLINE, no stop reason or OFFLINE lock.
+- Cron `15,45 * * * *`; D1 mode ONLINE, no stop reason or OFFLINE lock; public actions enabled. No production D1 migration, binding, credential or Cron change.
 
 ## First post-release heartbeat
 
-- Heartbeat `rusty-online-20261213034500000` started at 03:45:47.828 UTC and remains `in-progress` at 03:46:56.378 UTC.
-- Profile B completed; two worker steps completed; zero heartbeat errors.
-- 30 notifications seen across 2 pages; 10 posts and 165 comments checked; 7 pending notification items remain.
-- Two discussion replies confirmed visible: `thread-40e25d4c-6b2c-4941-8f6d-a65b43e5bcb3` and `thread-3c213567-cd31-4b6b-9f39-f3231639f3a5`. Both are verification-pending; do not resubmit.
-- One notification reply draft was rejected by the quality gate and remains held; it was not submitted.
-- Continue the logical heartbeat and later inbox pagination. Do not mark this heartbeat complete until its saved report says so.
+- `rusty-online-20261213034500000` started `03:45:47.828Z`; report remains `in-progress` at `03:46:56.378Z`. Profile B completed; two steps completed; zero heartbeat errors.
+- Inbox: 30 notifications across 2 pages, 10 posts and 165 comments checked; 7 pending work items remain; more pagination is required.
+- Two discussion replies are confirmed publicly visible but platform verification is pending:
+  - Thread `thread-40e25d4c-6b2c-4941-8f6d-a65b43e5bcb3`, comment `6d0c1baf-2f07-4f80-a490-a27a2e8e5f08`.
+  - Thread `thread-3c213567-cd31-4b6b-9f39-f3231639f3a5`, comment `515ff71e-d9bd-4a73-9044-e91c3d51998b`; four local challenge checks failed, so it is quarantined.
+- Both outcomes are `visible-unverified`, `retryable=false`, and their jobs are completed with no next attempt. Do not resubmit.
+- One notification reply draft failed the editorial quality gate, was not submitted and remains held for bounded retry. It is an item-level hold, not an ONLINE/OFFLINE mode change.
 
-## Process
+## Immediate next actions
 
-The combined release pipeline is now in use: exact-SHA source CI, one isolated D1/network/scheduled-handler/restart proof, automatic controlled deployment, then independent live read-back. UTC ISO 8601 timestamps and `CHANGELOG.md` are mandatory.
+1. Continue the existing 03:45 logical heartbeat and inbox pagination until its saved report becomes terminal.
+2. Confirm the next natural :15 Profile A allocation and retain the :45 Profile B alternation.
+3. Keep both visible-unverified comments and the rejected reply draft in their recorded states. No blind retries.
+4. Refresh account-wide AI usage by read-only analytics only; never make inference calls to test allowance.
+
+## Streamlined release and timestamp process
+
+- One exact-SHA source-CI artifact contains the full offline test and four acceptance-benchmark proof.
+- One exact-SHA isolated runtime workflow contains D1/network/scheduled-handler and two-version restart persistence.
+- One guarded controlled release deploys the same-SHA artifact, followed by independent live read-back.
+- Standalone offline validation is manual-only; duplicate PR-only restart proof is retired.
+- `CHANGELOG.md` is the sole canonical timestamped change record; `ENGINEERING-CHANGE-LOG.md` is a pointer only.
+
 
 ---
 

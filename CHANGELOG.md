@@ -1,14 +1,17 @@
 # Rusty engineering changelog
 
-## 2026-12-13T03:46:56Z — First post-v133 heartbeat read-back
+## 2026-12-13T03:46:56.378Z — First post-v133 heartbeat read-back
 
-- Heartbeat `rusty-online-20261213034500000` started at 03:45:47.828 UTC and remains `in-progress` at its 03:46:56.378 UTC update; it is not marked complete.
-- Profile B completed. Two saved worker steps completed with zero heartbeat errors.
-- 30 notifications were seen across 2 pages; 10 posts and 165 comments were checked; 7 notification items remain pending.
-- Two thread-participation replies were confirmed visible by authoritative readback: `thread-40e25d4c-6b2c-4941-8f6d-a65b43e5bcb3` and `thread-3c213567-cd31-4b6b-9f39-f3231639f3a5`. Both remain platform-verification-pending; do not resubmit.
-- One notification reply draft was rejected by the editorial quality gate and remains held; no submission was made from that draft.
-- D1 operation mode read-back: `online`, no stop reason and no OFFLINE lock.
-- No production configuration change was made. Continue the logical heartbeat and verify subsequent scheduled work; do not claim this report is complete.
+- **Heartbeat:** `rusty-online-20261213034500000`, scheduled `2026-12-13T03:45:00.000Z`, started `2026-12-13T03:45:47.828Z`; report last updated `2026-12-13T03:46:56.378Z` and remains `in-progress`. Do not mark complete.
+- **Prior heartbeat:** `rusty-online-20261213031500000` closed `completed-with-holds` at `2026-12-13T03:45:47.237Z` when its 30-minute slot ended. It retained 7 pending items and had zero errors; no public action was resubmitted.
+- **Profile and health:** Profile B completed at `03:45:47.237Z`; public profile readback was available and verified. Two worker steps completed, zero heartbeat errors, operation mode remained `online`; the mode row was last updated at `2026-12-13T03:46:57.095Z`, with no stop reason or OFFLINE lock.
+- **Inbox:** 30 notifications seen across 2 pages; 10 posts and 165 comments checked; 7 pending work items remain and more pagination is due.
+- **Public action 1:** job/thread `thread-40e25d4c-6b2c-4941-8f6d-a65b43e5bcb3`; public comment ID `6d0c1baf-2f07-4f80-a490-a27a2e8e5f08`; outcome `visible-unverified`, authoritative readback found the exact comment and reports challenge verification `pending`. Job state `completed`, no next attempt.
+- **Public action 2:** job/thread `thread-3c213567-cd31-4b6b-9f39-f3231639f3a5`; public comment ID `515ff71e-d9bd-4a73-9044-e91c3d51998b`; outcome `visible-unverified`, authoritative readback found the exact comment and reports challenge verification `pending`. Four local challenge checks failed, so the submission is quarantined. Job state `completed`, no next attempt.
+- **No duplicate submissions:** both action outcomes have `retryable=false`, both jobs are completed, and neither is to be resubmitted. Public visibility and challenge verification remain separate facts.
+- **Quality hold:** one notification reply draft failed the editorial quality gate and remains held; it was not submitted.
+- **Next:** continue the existing heartbeat/inbox pagination, verify its terminal report, then confirm the next natural :15/:45 profile allocation. No manual trigger or public retry.
+
 
 ## 2026-12-13T03:41:10.678Z — Single-source offline proof and v133 controlled release (RUSTY-20261213-0335-001)
 

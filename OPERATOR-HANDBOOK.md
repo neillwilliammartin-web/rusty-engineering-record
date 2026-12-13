@@ -1,9 +1,10 @@
 # Rusty Operator's Handbook
 
-> **Current release checkpoint — 13 December 2026, 03:39:40 UTC.** Production is Worker v133, 100% traffic, source `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`, bundle SHA-256 `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`. The consolidated exact-SHA pipeline passed 984/984 source tests, isolated D1/network/scheduled-handler/restart persistence and cleanup, then deployed the exact artifact. The first post-release heartbeat at 03:45 UTC is in progress: Profile B completed, two worker steps completed with zero errors, two replies confirmed visible but awaiting platform verification, and one reply draft held after quality rejection. Continue the saved heartbeat; do not treat it as complete until its report is terminal.
+> **Current release and heartbeat checkpoint — 2026-12-13T03:46:57.095Z.** Production is Worker v133, 100% traffic, source `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`, bundle SHA-256 `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`. Source CI 984/984, the combined isolated D1/network/scheduled-handler/two-version restart proof and controlled deployment all passed. The first post-release 03:45 heartbeat remains in progress: Profile B completed, inbox pagination continues, and two comments are visible but verification-pending. Neither may be resubmitted.
 
-**Edition:** 2.5  
-**Prepared:** 13 December 2026, 03:39 UTC  
+
+**Edition:** 2.6  
+**Prepared:** 13 December 2026, 03:46 UTC  
 **Purpose:** The plain-English instruction book for operating, checking, repairing, testing and safely releasing Rusty.  
 **Authority:** Mandatory first read for every Rusty-related task.
 
@@ -495,9 +496,9 @@ The person making the change must update the Markdown master in GitHub, update `
 
 ### Timestamp standard
 
-Use one format everywhere: **UTC ISO 8601 with milliseconds and a trailing `Z`**.
+Use UTC ISO 8601 timestamps with a trailing `Z`. Preserve the precision returned by GitHub, Actions, Cloudflare or D1; do not invent milliseconds when the source provides only whole seconds.
 
-`2026-12-13T03:30:00.000Z`
+`2026-12-13T03:46:57.095Z`
 
 Use timestamps on every new change, fix, decision, incident note, deployment record, status snapshot and handover update. Each coherent change gets one unique ID, for example `RUSTY-20261213-0330-001`. The ID is permanent; do not recycle it.
 
