@@ -1292,3 +1292,50 @@ test('profile 403 returns endpoint-specific platform error and hint with authent
   assert.equal(result.agentStatus.status, 'claimed');
   assert.equal(result.accountState, 'claimed');
 });
+
+
+test('profile verification probes agent status and records independent endpoint diagnostics', async () => {
+  const calls = [];
+  const client = readClient({
+    async getAgentStatus() {
+      calls.push('/agents/status');
+      const error = new Error('Moltbook returned HTTP 403.');
+      Object.assign(error, {
+        status: 403, code: 'FORBIDDEN', failureCategory: 'forbidden',
+        endpoint: '/api/v1/agents/status',
+        platformError: 'Agent access is restricted.',
+        platformHint: 'Check the agent claim and account permissions.',
+        responseBodyKind: 'json'
+      });
+      throw error;
+    },
+    async getOwnProfile() {
+      calls.push('/agents/me');
+      const error = new Error('Moltbook returned HTTP 403.');
+      Object.assign(error, {
+        status: 403, code: 'FORBIDDEN', failureCategory: 'forbidden',
+        endpoint: '/api/v1/agents/me',
+        platformError: 'Profile access is forbidden.',
+        platformHint: 'This key cannot read the own profile endpoint.',
+        responseBodyKind: 'json'
+      });
+      throw error;
+    }
+  });
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1',
+    defaultSubmolt: 'general', readClient: client,
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const result = await platform.checkPublicProfile();
+  assert.deepEqual(calls, ['/agents/status', '/agents/me']);
+  assert.equal(result.available, false);
+  assert.equal(result.errorStatus, 403);
+  assert.equal(result.failureCategory, 'forbidden');
+  assert.equal(result.errorEndpoint, '/api/v1/agents/me');
+  assert.equal(result.platformError, 'Profile access is forbidden.');
+  assert.equal(result.platformHint, 'This key cannot read the own profile endpoint.');
+  assert.equal(result.agentStatusError.errorStatus, 403);
+  assert.equal(result.agentStatusError.errorEndpoint, '/api/v1/agents/status');
+  assert.equal(result.accountState, 'unknown');
+});
