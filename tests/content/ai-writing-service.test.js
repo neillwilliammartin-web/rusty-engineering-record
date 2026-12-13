@@ -1085,7 +1085,7 @@ test('compact first-pass discussion prompts state the complete editorial gate an
     sourceText: 'A queue that verifies results avoids repeating the same mistake.',
     writingBrief: { instruction: 'Add one specific, useful point.', writingFeedbackRules: lessons },
     compactPrompt: 'initial-discussion',
-    maxInputChars: 4_000
+    maxInputChars: 1_600
   });
 
   assert.equal(result.accepted, true);
