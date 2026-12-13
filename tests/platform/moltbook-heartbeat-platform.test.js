@@ -1174,3 +1174,46 @@ test('pending public post is owner-visible when the rendered profile and individ
   assert.equal(result.verificationStatus, 'pending');
   assert.equal(result.evidence, 'public-profile-post-visible-but-verification-pending');
 });
+
+test('comment readback uses accepted submission time rather than the stale original job timestamp', async () => {
+  const commentText = 'The new public comment belongs to the current submission, not yesterday’s job.';
+  const action = createPublicActionIntent({
+    id: 'action-stale-job-comment',
+    idempotencyKey: 'key-action-stale-job-comment',
+    kind: 'thread-participation',
+    sourceId: 'parent-post-current',
+    payload: { text: commentText, postId: 'parent-post-current' },
+    createdAt: '2026-12-12T01:15:52.688Z'
+  });
+  const client = readClient({
+    async getPostComments(postId) {
+      assert.equal(postId, 'parent-post-current');
+      return { success: true, data: { comments: [{
+        id: 'comment-current-submission',
+        post_id: 'parent-post-current',
+        content: commentText,
+        author: { id: 'rusty-1', name: 'rustybollocks' },
+        created_at: '2026-12-13T01:45:57.614Z',
+        verification_status: 'pending'
+      }] } };
+    }
+  });
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1',
+    defaultSubmolt: 'general', readClient: client,
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+
+  const result = await platform.readPublic(action.id, action, {
+    remoteId: 'comment-current-submission',
+    submittedAt: '2026-12-13T01:45:56.000Z',
+    verificationRequired: true,
+    verificationStatus: 'pending'
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, false);
+  assert.equal(result.remoteId, 'comment-current-submission');
+  assert.equal(result.verificationStatus, 'pending');
+  assert.equal(result.evidence, 'public-comment-visible-but-verification-not-confirmed');
+});
