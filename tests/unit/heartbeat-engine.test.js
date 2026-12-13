@@ -1804,6 +1804,98 @@ test('readback-only recovery uses the saved outcome timestamp for an old comment
 });
 
 
+test('readback-only post recovery uses the saved intent when editorial metadata has drifted', async () => {
+  const now = '2026-12-13T14:45:59.000Z';
+  const id = 'scheduled-post:2026-12-13:interesting-discovery';
+  const idempotencyKey = 'moltbook:' + id;
+  const originalPayload = { text: 'The original scheduled post text.', ideaRepetitionScore: 0.17 };
+  const changedJobPayload = { ...originalPayload, ideaRepetitionScore: 0 };
+  const h = createHarness({ now });
+  h.storage.intents.push(createPublicActionIntent({
+    id, idempotencyKey, kind: 'post', sourceId: 'scheduled-post-slot',
+    payload: originalPayload, createdAt: '2026-12-13T14:00:00.000Z'
+  }));
+  h.storage.outcomes.push({
+    actionId: id,
+    idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'not-visible',
+    publicReadbackEvidence: { available: true, visible: false, verified: false, evidence: 'profile snapshot preceded submission' },
+    submissionEvidence: {
+      status: 201,
+      remoteId: '7b288-post-14-00',
+      submittedAt: '2026-12-13T14:16:05.000Z',
+      verificationRequired: false,
+      verificationStatus: 'verified',
+      verified: true
+    },
+    recordedAt: '2026-12-13T14:16:11.000Z',
+    resolution: { state: 'uncertain', retryable: true, reason: 'public-readback-not-confirmed' }
+  });
+  const jobs = [createJob({
+    id, idempotencyKey, priority: 1, state: 'queued',
+    reason: 'retrying-readback-only-recovery', kind: 'post',
+    sourceId: 'scheduled-post-slot', payload: changedJobPayload,
+    createdAt: '2026-12-13T14:00:00.000Z'
+  })];
+  let readbackCalls = 0;
+  let submitCalls = 0;
+  h.ports.platform.submit = async () => {
+    submitCalls += 1;
+    throw new Error('readback-only recovery must never resubmit the post');
+  };
+  h.ports.platform.readPublic = async (_actionId, intent, submission) => {
+    readbackCalls += 1;
+    assert.equal(intent.payload.text, originalPayload.text);
+    assert.equal(intent.payload.ideaRepetitionScore, 0.17);
+    assert.equal(submission.remoteId, '7b288-post-14-00');
+    return {
+      available: true, visible: true, verified: true,
+      remoteId: '7b288-post-14-00', verificationStatus: 'verified',
+      evidence: 'public-post-id-content-author-time-and-verification-confirmed'
+    };
+  };
+
+  const result = await engine.runHeartbeat({
+    runId: 'reconcile-post-intent-metadata-drift',
+    leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(readbackCalls, 1);
+  assert.equal(submitCalls, 0);
+  assert.equal(h.platform.writes.length, 0);
+});
+
+test('a changed saved public payload still blocks a new write without an uncertain prior outcome', async () => {
+  const now = '2026-12-13T14:45:59.000Z';
+  const id = 'new-post-intent-conflict';
+  const idempotencyKey = 'moltbook:' + id;
+  const h = createHarness({ now });
+  h.storage.intents.push(createPublicActionIntent({
+    id, idempotencyKey, kind: 'post', sourceId: 'new-post-slot',
+    payload: { text: 'The originally approved post.' }, createdAt: now
+  }));
+  const jobs = [createJob({
+    id, idempotencyKey, priority: 1, state: 'queued',
+    reason: 'queued post', kind: 'post', sourceId: 'new-post-slot',
+    payload: { text: 'A different post must not reuse the same intent.' }, createdAt: now
+  })];
+
+  const result = await engine.runHeartbeat({
+    runId: 'block-changed-new-public-intent',
+    leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.reason, 'public-action-intent-conflict');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(h.platform.writes.length, 0);
+});
+
 test('heartbeat fallback preserves retry count when notification sync throws', async () => {
   const now = '2026-12-13T07:45:00.000Z';
   const h = createHarness({ now });
