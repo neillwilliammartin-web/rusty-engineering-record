@@ -1,3 +1,9 @@
+## Candidate validation checkpoint
+
+As of 2026-12-13T15:08:20Z, v148 remains the production Worker. Candidate PR #234 passes 126/126 focused verification tests and 12/12 captured challenge replays. Its first full Source CI run failed on three prompt/learning-map assertions, not on a challenge replay: the compound-number example, factor cue wording and dimension-guidance wording were out of sync. The source prompt now preserves all three invariants; rerun the full suite on the corrected exact commit before merging or deploying. Keep the 14:45 visible-but-unverified comment quarantined and wait for the 15:15 natural heartbeat to assess v148.
+
+---
+
 ## Production version and next natural verification
 
 As of 2026-12-13T14:57:10Z, v148 is the live production Worker at 100% traffic. The 14:45 Profile B heartbeat's discussion comment was publicly visible but remained verification-pending after four local dimension-check failures. Do not treat public visibility as a passed challenge, and do not replay the action. The next scheduled natural heartbeat is 15:15 UTC; use it to observe the read-back identity/timing changes and v148's challenge behavior. Any 14:46 OCR speed-delta completion remains candidate-only until exact-head challenge replay and full Source CI pass.
