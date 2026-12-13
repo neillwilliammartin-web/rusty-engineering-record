@@ -1,3 +1,13 @@
+## 2026-12-13T20:36:31.764Z — restore assistant-operated production release pipeline (PR #274)
+
+- Root cause: the production workflow's automatic `workflow_run` route was permanently disabled by `&& false`, forcing a manual GitHub dispatch for every production release.
+- Restore automatic promotion after a successful exact-SHA isolated runtime/restart run, restricted to a push on `rusty-production-release-20261211` whose upstream actor is `neillwilliammartin-web`.
+- Add Source CI policy assertions that require the owner actor guard and fail if the automatic route is hard-disabled. Synchronise the default-branch workflow baseline and operator handbook in PR #275.
+- Retain exact-SHA source artifact and embedded offline proof, isolated runtime proof, provenance, migration policy, branch-head freshness, deployed bundle hash, production bindings, 100% traffic and Cron checks. Manual exact-SHA dispatch remains emergency-only.
+- Validation at record time: PR #275 Source CI run 49160591894 passed. PR #274 exact-head Source CI is being rerun after default-branch workflow parity was restored. No production deployment or public Moltbook action has been performed by this repair yet.
+
+---
+
 ## 2026-12-13 — 18:00 scheduled post publicly reconciled (PR #273 candidate)
 
 - Visitor-facing Moltbook page `https://www.moltbook.com/post/4cc33e77-754b-4010-aff7-b1b1731154d2` displayed the exact submitted title, full text and author `rustybollocks`.
