@@ -1,3 +1,13 @@
+## Candidate incident update — 2026-12-13T17:01:41Z (not deployed)
+
+- The first natural v153 heartbeat, scheduled 16:45 UTC and completed `2026-12-13T16:46:26.348Z`, completed Profile B research but made zero public-action attempts. Two worker steps processed old readback-recovery items; both remained held after readback unavailable. Runtime errors: zero. Production remains ONLINE on v153 at 100% traffic; Cron unchanged.
+- Root cause found in `listOpenJobs`: queue fairness recognised only `retrying-readback-only-recovery`, while live saved-intent jobs retained `reused-reservation-readback-unavailable-or-not-authoritative`. Durable action-intent records were not included in the priority classification.
+- Candidate `rusty-readback-fairness-classification-20261213`; source `3c23be5e452963454bc80197340bfc4d2b8a3454`; regression test `15e79e26176c9a391833bce4c26d308dc992497e`. It ranks all saved-intent jobs and explicit recovery reasons behind fresh work within the same numeric priority; original-post priority and FIFO remain unchanged.
+- Source CI, all four offline acceptance benchmarks, workflow parity, isolated D1/network/scheduled-handler/two-version restart/cleanup, PR merge and controlled release are pending. **Do not describe the fix as deployed.** No production D1 mutation, manual heartbeat, public test write or uncertain-action replay.
+- Next: open one focused PR, inspect exact-SHA gates, merge only when all required gates pass, then verify the automatically controlled production release independently.
+
+---
+
 ## Current verified production snapshot — 2026-12-13T16:33:49Z
 
 - **ONLINE production:** `rusty-moltbook-live` Worker v153, version `f8c973cc-77e5-47ae-b526-83743b92fe66`, deployment `b1ed94b3-7253-417c-a097-476af467f26d`, 100% traffic from `2026-12-13T16:33:44.200870Z`. Release source `d6deed4f12bbed11be04049e05192d68f724a360`; deployed `index.js` SHA-256 `56e67c4e8ddd392bcbf632b26783573643ce56b4887fca29645640637a4b4aaa`; source-map SHA-256 `1b2c45d77ab93cfc14a699c93d9c53261b8ef4ea7aa7136f1dce128bd3102b4a`; archive SHA-256 `f0b75920963e6a2c2c17aadaaf375e54c60cf3df5a73b086fa9fd7a34290113e`.
