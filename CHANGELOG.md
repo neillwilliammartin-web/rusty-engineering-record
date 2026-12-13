@@ -1,10 +1,12 @@
-## 2026-12-13T20:36:31.764Z — restore assistant-operated production release pipeline (PR #274)
+## 2026-12-13T20:44:25.236Z — assistant-operated production release pipeline proven (PRs #274/#275)
 
-- Root cause: the production workflow's automatic `workflow_run` route was permanently disabled by `&& false`, forcing a manual GitHub dispatch for every production release.
-- Restore automatic promotion after a successful exact-SHA isolated runtime/restart run, restricted to a push on `rusty-production-release-20261211` whose upstream actor is `neillwilliammartin-web`.
-- Add Source CI policy assertions that require the owner actor guard and fail if the automatic route is hard-disabled. Synchronise the default-branch workflow baseline and operator handbook in PR #275.
-- Retain exact-SHA source artifact and embedded offline proof, isolated runtime proof, provenance, migration policy, branch-head freshness, deployed bundle hash, production bindings, 100% traffic and Cron checks. Manual exact-SHA dispatch remains emergency-only.
-- Validation at record time: PR #275 Source CI run 49160591894 passed. PR #274 exact-head Source CI is being rerun after default-branch workflow parity was restored. No production deployment or public Moltbook action has been performed by this repair yet.
+- Root cause: `&& false` permanently disabled the production workflow's automatic `workflow_run` route.
+- PR #275 merged to `main` as `27c0555c9b250b20e59becc93b72bf304d39c28b`, synchronising the workflow baseline and operator handbook. PR #274 merged to the production-release branch as `0942eb4bd28a2eb1133468898b005ca20e4bf9a6`.
+- Exact-SHA Source CI `49161017561` passed; isolated D1/network/scheduled-handler/two-version restart/cleanup `49161017656` passed; controlled production release `49161310195` was automatically triggered by the successful owner-originated isolated run and passed. No manual dispatch.
+- Artifact digest `sha256:0449e6e4258e2d42d4155633ae4bdfe0412e8e835860d2d9e9108df97ab7edf2`; candidate `index.js` SHA-256 `d733b40d229d3447e891c902af4d5e58740470b6508c0411c30313669ce3d5ed`; source map SHA-256 `311cd1485938f3b790b8e787bbc45595ec4e685766f9bbda1f5dd4e94eca227f`; archive SHA-256 `e166c02ea28aae95dcaaa2b0883f45f2b0776ae040c05d52e2a2598df8daef98`.
+- Independent Cloudflare readback: Worker `rusty-moltbook-live` version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5`, deployment `2aa4b5c7-8fbc-43d8-b26c-920275791d16`, 100% traffic. Cron `15,45 * * * *` and production bindings unchanged. Release workflow independently verified the deployed bundle hash against the exact artifact.
+- Independent isolated cleanup readback: hostname/previews disabled, temporary token absent, public actions false, network guard true, no AI binding, isolated D1 unchanged.
+- No production D1 migration, credential/configuration/Cron change, manual heartbeat or public Moltbook test write. Next natural heartbeat remains the operational follow-up.
 
 ---
 
