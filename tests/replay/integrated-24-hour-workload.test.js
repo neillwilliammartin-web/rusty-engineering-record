@@ -120,7 +120,7 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
     clock,
     purpose: 'verification',
     maxInputChars: 2_500,
-    maxOutputTokens: 512
+    maxOutputTokens: 192
   });
   const solveChallenge = createWorkersAiChallengeSolver(challengeAi);
 
