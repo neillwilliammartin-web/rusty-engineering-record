@@ -232,11 +232,20 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         -- Keep held recovery behind unrelated jobs in the same priority band.
         ORDER BY job.priority ASC,
           CASE
-            WHEN job.state='held' THEN 2
+            -- Any saved public-action intent means this job is reconciliation,
+            -- not fresh work. Do not depend on a single mutable reason string:
+            -- real incidents can retain their original reservation/readback reason.
+            WHEN EXISTS (
+              SELECT 1 FROM rusty_runtime_records AS intent
+              WHERE intent.record_type='action_intent'
+                AND intent.parent_id=job.record_id
+            ) THEN 1
             WHEN json_extract(job.payload_json,'$.reason')='retrying-readback-only-recovery' THEN 1
+            WHEN json_extract(job.payload_json,'$.reason') IN (?,?,?,?,?,?,?,?,?,?) THEN 1
             ELSE 0
           END ASC,
-          COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`,bounded);
+          COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`,
+      ...RECOVERABLE_HELD_JOB_REASONS, bounded);
       return result.map(parse);
     },
     async listOutstandingJobs(limit=500) {
