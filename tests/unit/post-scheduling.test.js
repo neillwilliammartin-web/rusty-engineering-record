@@ -32,7 +32,8 @@ function createRepository({ existingSlots = [], existingJobs = [], intents = [],
     async getPublicActionIntent(id) { return savedIntents.has(id) ? structuredClone(savedIntents.get(id)) : null; },
     async getPublicOutcome(id) { return savedOutcomes.has(id) ? structuredClone(savedOutcomes.get(id)) : null; },
     async saveJob(job) { jobs.set(job.id, structuredClone(job)); return structuredClone(job); },
-    async updateJob(job) { if (!jobs.has(job.id)) return false; jobs.set(job.id, structuredClone(job)); return true; }
+    async updateJob(job) { if (!jobs.has(job.id)) return false; jobs.set(job.id, structuredClone(job)); return true; },
+    async updatePostSlot(slot) { if (!slots.has(slot.key)) return false; slots.set(slot.key, structuredClone(slot)); return true; }
   };
 }
 
@@ -149,8 +150,8 @@ test('an uncertain accepted scheduled post is held for readback and never requeu
   assert.equal(repository.jobs.get(jobId).state, 'held');
   assert.equal(repository.jobs.get(jobId).reason, 'public-action-intent-conflict');
   assert.equal(repository.jobs.get(jobId).nextAttemptAt, null);
-  assert.equal(repository.slots.get(slot.key).state, 'queued',
-    'the slot may remain visible as queued, but its existing held job must prevent a fresh submission');
+  assert.equal(repository.slots.get(slot.key).state, 'held',
+    'the calendar slot itself must be held so it cannot be recreated as fresh work');
 
   await ensureDailyPostJobs({
     repository,
@@ -160,6 +161,7 @@ test('an uncertain accepted scheduled post is held for readback and never requeu
 
   assert.equal(repository.jobs.get(jobId).state, 'held');
   assert.equal(repository.jobs.get(jobId).reason, 'public-action-intent-conflict');
+  assert.equal(repository.slots.get(slot.key).state, 'held');
   assert.equal(repository.jobs.size, 5, 'the existing uncertain job is not duplicated');
 });
 
@@ -210,11 +212,13 @@ test('an already-visible saved post completes its queued job instead of submitti
 
   assert.equal(repository.jobs.get(jobId).state, 'completed');
   assert.equal(repository.jobs.get(jobId).reason, 'scheduled-post-already-confirmed');
+  assert.equal(repository.slots.get(slot.key).state, 'completed');
   await ensureDailyPostJobs({
     repository,
     at: '2026-12-13T19:15:00.000Z',
     liveStartedAt: '2026-12-13T00:00:00.000Z'
   });
   assert.equal(repository.jobs.get(jobId).state, 'completed');
+  assert.equal(repository.slots.get(slot.key).state, 'completed');
   assert.equal(repository.jobs.size, 5);
 });
