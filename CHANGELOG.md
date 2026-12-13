@@ -1,3 +1,16 @@
+## 2026-12-13T16:23:35Z — current-base scheduled-post and challenge reliability candidate
+
+**Candidate branch:** `rusty-writing-and-challenge-quality-20261213`, rebased onto deployed release source `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`.  
+**Candidate head before documentation:** `e011bbf43e86746621927473783a424ddca9dc92`.  
+**Functional change IDs retained:** `RUSTY-20261213-1542-001`, `RUSTY-20261213-1610-001`, `RUSTY-20261213-1613-001`, `RUSTY-20261213-1600-002`.
+
+- Carries the five-category scheduled-post first-pass rubric, task/seed-preserving compact repair, bounded prompt budgeting and shared single editorial-repair allowance across writer and heartbeat.
+- Carries the challenge whitespace-tokenization fix and narrowly scoped total-force operation-evidence recognition. Force-direction, dimensional, confidence, independent-parse, expiry and no-submit safeguards remain unchanged.
+- Exact candidate source/test files: `src/application/heartbeat-engine.js`, `src/content/ai-writing-service.js`, `src/platform/moltbook-verification.js`, `tests/content/ai-writing-service.test.js`, `tests/platform/moltbook-verification.test.js`, `tests/platform/verification-learning-map.test.js`, `tests/platform/verification-positive-regression.test.js`, `tests/unit/heartbeat-engine.test.js`.
+- Source CI, four offline 9/10 acceptance benchmarks, challenge replay, reproducible artifact and isolated runtime/restart/cleanup are pending on this current-base candidate. It is not deployed. No threshold, retry count, quota, production D1 or public-action policy was weakened.
+
+---
+
 ## RUSTY-20261213-1615-001 — profile comment readback with omitted parent metadata
 
 **Event time:** 2026-12-13T16:15:56Z (GitHub commit metadata for source/test changes).  
