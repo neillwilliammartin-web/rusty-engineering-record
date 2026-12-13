@@ -1,4 +1,6 @@
-# Latest release and branch state — 13 December 2026, 02:54 UTC
+# Latest release and branch state — 13 December 2026, 02:57 UTC
+
+- PR #179 documentation refresh is committed on the candidate branch after the code-only head passed source CI and isolated restart proof. The documentation-only head must complete fresh exact-SHA checks before merge.
 
 - **Production Worker v128** is live at 100% traffic: version `36651719-8b00-49bb-942c-aa47c49195e4`, deployment `5d65a38d-aa03-4ef0-b57b-c48054c4e3e6`, source commit `9c94e661ce13113d1a3a8efa637b5a33f9a3d72c`, bundle SHA-256 `08fbb1d1827ece4f485555f3843f917e7c36abf4f9ba781e67fd2090743436b5`.
 - PR #174 merged the ONLINE/OFFLINE contract and held-work scheduler fix; its guarded release deployed v127. PR #176 then merged the daily resource-lock reset hardening; its guarded release deployed v128. Production D1 is `online`, operation version 639, no stop reason.
