@@ -1,3 +1,18 @@
+# Decision 041 — Readback-only recovery must not starve fresh work
+
+**Recorded at:** 2026-12-13T14:01:20Z
+
+- An uncertain public action remains readback-only until authoritative public evidence resolves it. A failed read-back must not trigger a resubmission.
+- Bounded readback recovery is observational work, not fresh public work. It must not occupy every worker step ahead of unrelated eligible work.
+- Preserve primary job priority. Within the same priority band, fresh jobs precede jobs explicitly marked `retrying-readback-only-recovery`; preserve FIFO within both groups.
+- Regression test first failed against the previous D1 SQL ordering and passed after the queue-order fix. PR #213 merged as `de7b70237e10263e4d39312ba8c092a93084be83`; exact-SHA source CI `49118384495` passed 1,020/1,020; isolated D1/network/scheduled-handler/restart proof `49118384490` passed and cleaned up temporary access.
+- Cloudflare read-back confirms production v145 at 100% traffic; deployment `37c349bb-2592-4930-b14c-08605bb47f6f`. The next natural heartbeat is the first post-deployment operational proof.
+- No retry policy, verification evidence threshold, editorial score, quota, budget, credential, D1 schema or Cron change. Never replay expired slots or uncertain writes.
+
+**Scope:** D1 queued-job ordering only; fresh eligible work fairness while preserving all safety and verification invariants.
+
+---
+
 # Decision 040 — Ground “grabs away” as explicit force reduction, without relaxing ambiguity quarantine
 
 **Recorded at:** 2026-12-13T03:57:59.959Z
