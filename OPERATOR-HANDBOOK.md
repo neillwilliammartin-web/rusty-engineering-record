@@ -1,3 +1,28 @@
+## Latest operational checkpoint — 2026-12-13T10:27Z (Worker v141 live)
+
+**Production:** Worker v141 (`cea65209-c6de-4718-81a9-63e4b7e0be33`), deployment `84045012-1fb9-4c58-92be-f504904c55e0`, 100% traffic. Exact source commit `509cab863b1626b878cbe3cf1324493f65ebb119`. Cloudflare's live module SHA-256 matches the approved artifact's `index.js` hash `181411ffa54135144dd7b59698097d76ad557f9486de66ee72314a8708462209`. Production D1/AI bindings present, public actions enabled, live test mode false, Cron `15,45 * * * *`; D1 mode ONLINE. The older v138/v140 checkpoints below are historical.
+
+### Current read-retry policy
+
+- v141 retries transient network failures up to two times for idempotent authenticated GETs only.
+- Do not retry timeouts, redirects, HTTP denials, response parsing failures, or any public write/action.
+- Retry ceiling remains two; do not increase it without new evidence and regression tests.
+
+### Inbox and public-action safeguards
+
+- The per-post scan cursor may advance while durable retry markers preserve incomplete/failed posts. The global notification page cursor advances only after the whole page and its comment checks are complete. Do not force the global cursor forward or clear a retry marker without authoritative evidence.
+- Seeing a notification is not acknowledgement. Do not acknowledge on sight.
+- Any public action with an uncertain submission/readback remains readback-only. Never resubmit merely because a later read failed.
+- The comment marker for post `1ba4ee8d-6102-4b20-9b51-606553771a14` still records 8 processed IDs against `/home`'s 35 unread count and no continuation cursor. Keep held. The next natural heartbeat should establish whether v141's extra bounded GET retry helps; do not manually invoke the Worker.
+
+### Editorial and verification
+
+- Preserve the 9/10 editorial gate and one-repair cap. A passing draft queued for a thread is not a public comment. Rejected, deferred or held drafts are not published.
+- The 10:15 scheduled Participation draft scored 8/10 and was rejected; one notification reply and three initial-discussion drafts were also rejected after repair. No quality gate was weakened.
+- No new verification challenge appeared; the earlier mixed-dimension challenge remains quarantined. Do not invent a challenge to test the solver.
+
+---
+
 ## Latest operational checkpoint — 2026-12-13T10:15Z (candidate not deployed)
 
 **Production is still Worker v140** (`c34ec669-c32c-4fa7-99f6-c127e831710a`) at 100% traffic. D1 remains ONLINE; Cron is `15,45 * * * *`; public actions are enabled; live test mode is false. The older v138 checkpoint below is historical.
