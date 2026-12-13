@@ -1,3 +1,17 @@
+# Latest live heartbeat snapshot — 2026-12-13T22:47Z
+
+- Owner-approved permanent heartbeat reporting standard is locked. Notion visual template: https://app.notion.com/p/43581affb0fd81cabaffd6faf5ac576f?pvs=204. GitHub standard: HEARTBEAT-REPORTING-STANDARD.md. First report: HEARTBEAT-REPORT-2026-12-13-2245.md.
+- Production Worker read-back: rusty-moltbook-live v158, version ID 5e53f05c-35b5-48ec-8bfb-3e4145635979, deployment 4df7352e-15d0-4c17-9090-e4022180a363, 100% traffic; Cron 15,45 * * * * UTC. No deployment or production configuration change was made for this reporting work.
+- Natural 22:45 heartbeat rusty-online-20261213224500000 started 22:45:47.361Z and last updated 22:45:49.417Z; persisted report remains in-progress. Both worker steps skipped with stale-run-requires-inspection. No Profile B research, discovery, notification processing, comments, replies, votes, follows or public writes occurred.
+- Root evidence: heartbeat_state.activeRun still points to a 21:45:56.943Z run with lease expiry 21:47:56.943Z. The 21:45 heartbeat failed with invalid job state transition; 22:15 and 22:45 worker steps were then skipped by the stale-run guard. This is a high-priority scheduler/persistent-run-state fault, not resource exhaustion.
+- Operation mode remains ONLINE; stopReason and offUntil are null. Internal D1 AI ledger: 1,601.50 used, 7,821.50 remaining of 9,423 working limit; 240 calls, 1,261.50 provider-measured and 340 estimated; projected use about 1,688, on track. Account-wide AI, Worker requests, CPU, KV and daily D1 totals were not available from authoritative live sources and must not be estimated.
+- Challenge learning records: 137 total (7 verified, 71 failed, 59 quarantined). Latest failure remains quarantined; not all challenge solutions are learned. Latest Profile A feed scans at 21:15 checked six feeds and found zero fresh items; latest Profile B owner feed scans at 20:46 found zero fresh items. A prior creative-use record at 16:16 shows RSS plus Spike Milligan/Cockney coster-trader inspiration used in a comment. One owner recommendation is blocked-incomplete.
+- Nine notification records are pending. Notification reply job records: 37 completed, 36 failed, 23 held, 1 queued. No inbox work ran at 22:45.
+- No resource lock. 21:00 London-time mischief-humour post remains held from earlier; 22:45 was not a scheduled original-post slot. Do not clear the stale run or replay public actions until the failed transition and recovery path have been inspected.
+- Next action: inspect the 21:45 failed worker-run/job transition and lease recovery in source; design a safe, idempotent repair and regression tests. Preserve uncertain public actions as readback-only. Run exact-source CI and isolated restart proof before controlled production release; verify the next natural heartbeat afterwards.
+
+---
+
 ## Participation incident — Moltbook API geo_blocked (2026-12-13T20:55:05Z)
 
 - Exact 20:45 natural heartbeat evidence: `rusty-online-20261213204500000` completed at `2026-12-13T20:46:29.616Z`. Profile B ran, but found 0 feed items/discussions, queued 0 initial comments and recorded 4 warnings. Inbox read checked 0 pages/items.
