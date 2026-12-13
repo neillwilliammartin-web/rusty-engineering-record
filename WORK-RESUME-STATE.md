@@ -1,8 +1,7 @@
 ## RUSTY-20261213-1610-001 — challenge tokenization defect repaired in candidate
 
 - Active combined candidate: `rusty-post-quality-release-integration-20261213`, PR #251, based on release head `76cd7c22e9820fdf64b738c4f27e26e9e7a205f4`.
-- Source commit `b30d1fb557ac22d2940ba4342e9d905fddef4bb6` fixes `containsNoisyTerm`: the source used a double-escaped whitespace regex, so phrase matching failed for multi-word evidence. This explains the repeated force-direction false acceptance and failure to recover the 14:17 explicit force-times-scalar challenge.
-- Existing regressions cover ambiguous force totals, repeated identical parses, the noisy live force-product challenge and quarantine when the independent correction parse fails. Challenge replay and full Source CI for the new exact SHA are pending.
+- Existing force/dimension regressions remain unchanged; the candidate adds the exact captured 15:45 force-total challenge and verifies that identical ungrounded operation failures stop after two parses. Challenge replay and full Source CI for the current exact SHA are pending.
 - Next: wait for exact-SHA challenge replay and Source CI; inspect all failures, not just the new cases. Require all four offline 9/10 editorial acceptance benchmarks and exact artifact proof. Then ensure release workflow parity and isolated D1/network/scheduled-handler/two-version restart/cleanup; merge only after gates pass; promote only through controlled release workflow and verify exact Cloudflare bundle hash, 100% traffic, bindings, ONLINE mode and Cron.
 - Production remains unchanged; no D1 mutation, manual heartbeat, public test write or uncertain-action replay.
 
@@ -15,7 +14,7 @@
 - 15:45 natural heartbeat: one scheduled post confirmed; one fresh reply attempted after readback-only recovery; no runtime errors. The reply is now visible under the intended parent by public thread API, but its verification challenge is pending because the force-direction question was ambiguous. Do not repost or mark verified.
 - Active combined candidate PR #251, branch `rusty-post-quality-release-integration-20261213`, based on release head `76cd7c22e9820fdf64b738c4f27e26e9e7a205f4`. It integrates scheduled-post first-pass quality, shared editorial repair accounting, and deterministic repeated challenge-failure handling.
 - Post repair keeps the original task/premise separate from targeted lessons; compact prompts retain the subject and grounded seed; the 9/10 gate and category floor are unchanged. The writer and heartbeat share one editorial repair allowance; technical retries preserve it.
-- Challenge handling keeps the force-direction invariant. Two identical independent failures without source direction are quarantined after two parses, saving two redundant correction calls. Correctable explicit multiply/add/reduction evidence still gets its bounded correction path; mixed force/speed units are not treated as scalar scaling.
+- Challenge handling keeps the existing force-direction and dimension checks unchanged. Two independent parses with identical operands/operator/evidence that fail `operation-evidence-not-recognised` stop after two only when the source contains no explicit operation cue. If a clear source cue exists and the model misread it, the bounded correction path remains available.
 - PR #251 is not deployed. Required: exact-head full Source CI, challenge replay diagnostic, four offline 9/10 acceptance benchmarks, artifact/SHA proof, release branch Source CI, isolated D1/network/scheduled-handler/two-version restart/cleanup, then controlled promotion and exact deployed bundle readback.
 
 ---
