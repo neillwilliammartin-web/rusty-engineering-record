@@ -1149,7 +1149,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   // a total-force question establish addition without inventing a direction.
   const twoDistinctClawForceTotal = value.operator === '+' &&
     evidence.operandA !== evidence.operandB &&
-    /dominantclaw.*submissiveclaw|submissiveclaw.*dominantclaw|claw.*otherclaw/u.test(source) &&
+    /dominantclaw.*submis+iveclaw|submis+iveclaw.*dominantclaw|claw.*otherclaw/u.test(source) &&
     /totalforce/u.test(evidence.question + source);
   // A final-speed question containing two different speed-change clauses
   // (including noisy "shaves on/off" wording) is not a single-operation puzzle.
