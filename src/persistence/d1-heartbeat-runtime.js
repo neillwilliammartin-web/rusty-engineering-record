@@ -381,6 +381,8 @@ export function createD1HeartbeatRuntime({
               wakeSlot: wakeSlot ?? null,
               unreadCount: notificationSync.unreadNotificationCount ?? null,
               notificationPagesRead: Number(notificationSync.notificationPagesRead ?? 0),
+              inboxRetryAttempts: Number.isInteger(notificationSync.inboxRetryAttempts) ? notificationSync.inboxRetryAttempts : null,
+              errorCode: notificationSync.errorCode ?? null,
               notificationPagesRemaining: notificationSync.notificationPagesRemaining === true,
               postsAvailableInPage: Number(notificationSync.postsAvailableInPage ?? 0),
               postsSelected: Number(notificationSync.postsSelected ?? 0),
