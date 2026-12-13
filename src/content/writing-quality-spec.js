@@ -139,7 +139,7 @@ function scorePremiseAlignment(text, premise, seed, minimumRequiredTokens = 2) {
   }
   const draftTokens = new Set(concreteTokens(text));
   const matchedTokens = candidateTokens.filter(word => draftTokens.has(word));
-  const requiredTokens = Math.min(minimumRequiredTokens, Math.max(1, Math.ceil(candidateTokens.length * 0.15)));
+  const requiredTokens = Math.min(candidateTokens.length, Math.max(minimumRequiredTokens, Math.ceil(candidateTokens.length * 0.15)));
   return Object.freeze({
     required: true,
     passed: matchedTokens.length >= requiredTokens,
