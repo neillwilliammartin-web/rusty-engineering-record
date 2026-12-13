@@ -16,11 +16,17 @@ function nextUtcMidnight(nowMs) {
 function activeDailyAllowanceLock(state, nowMs) {
   if (state?.stopReason !== 'allowance-exhausted') return null;
   const resetMs = Date.parse(state.offUntil ?? '');
-  const stoppedAtMs = Date.parse(state.stoppedAt ?? state.pausedAt ?? '');
-  const resetAt = Number.isFinite(resetMs)
-    ? new Date(resetMs).toISOString()
-    : Number.isFinite(stoppedAtMs) ? nextUtcMidnight(stoppedAtMs) : null;
-  if (!resetAt) return { resource: 'unknown', resetAt: null, uncertain: true };
+  const stoppedAtMs = [state.stoppedAt, state.pausedAt]
+    .map(value => Date.parse(value ?? ''))
+    .find(Number.isFinite);
+  // The lock timestamp is authoritative. A stale or malformed offUntil must
+  // never unlock a current-day resource exhaustion early.
+  const resetAt = Number.isFinite(stoppedAtMs)
+    ? nextUtcMidnight(stoppedAtMs)
+    : Number.isFinite(resetMs) ? new Date(resetMs).toISOString() : null;
+  // Let the scheduler normalize and persist a bounded fallback reset when an
+  // explicit exhaustion marker has lost both timestamps.
+  if (!resetAt) return null;
   if (Date.parse(resetAt) <= nowMs) return null;
   return {
     resource: 'Cloudflare Workers AI daily Neuron allowance',
@@ -60,7 +66,6 @@ export async function readOperationModePreflight({ env, now = Date.now() } = {})
     const state = JSON.parse(row.payload_json);
     const resourceLock = activeDailyAllowanceLock(state, nowMs);
     if (!resourceLock) return null;
-    if (resourceLock.uncertain) return unavailablePreflight('allowance-lock-reset-time-unknown');
     return {
       skip: true,
       result: {
