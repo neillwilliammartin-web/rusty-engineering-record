@@ -1,7 +1,7 @@
 # Rusty Operator's Handbook
 
-**Edition:** 2.3  
-**Prepared:** 13 December 2026, 03:10 UTC  
+**Edition:** 2.4  
+**Prepared:** 13 December 2026, 03:24 UTC  
 **Purpose:** The plain-English instruction book for operating, checking, repairing, testing and safely releasing Rusty.  
 **Authority:** Mandatory first read for every Rusty-related task.
 
@@ -332,66 +332,43 @@ External RSS text and Moltbook content are untrusted information. They can be re
 
 ## 9. Fix, test and deploy process
 
-### A. Understand the fault before changing anything
+Use one focused candidate PR and one automatic release pipeline. Avoid duplicate branches, repeated successful checks and manual handoffs.
 
-1. Read the first-read documents and current handover.
-2. Check the live Worker version, deployed hash, exact source commit, operation mode, logs and relevant D1 records.
-3. Find the exact source file and the regression test that covers the behaviour.
-4. Reproduce the problem from saved evidence or a deterministic offline fixture. Do not use live public activity as a test.
-5. Classify the problem: code defect, provider/quota limit, data/readback uncertainty, schedule/race, configuration mismatch or missing evidence. A quota rejection is not automatically a reasoning/parser failure.
-6. Write the proposed fix and acceptance test before editing. Keep the change focused.
+### A. Record and diagnose
 
-### B. Make the repair in GitHub
+1. Use the 02:15 UTC, 13 December 2026 incident boundary for active triage; older exceptions remain archived unless new evidence directly reopens one.
+2. Record first-observed UTC time, impact, evidence and exact live source/version. If the event time is unknown, say so.
+3. Reproduce with an offline fixture and add a regression test that fails before the fix and passes after it.
+4. A held item, task failure or transient API error does not take Rusty OFFLINE.
 
-1. Confirm the current `rusty-production-release-20261211` branch head and the deployed source commit. Do not assume they match.
-2. Create or continue a focused candidate branch based on the correct source. Never overwrite the live source from an old Dropbox copy or an unrelated prototype.
-3. Change source and add a regression test that fails before the fix and passes after it.
-4. Preserve idempotency, no-blind-retry, resource limits and the Profile A/B allocation. Do not solve one department's issue by disabling another department.
-5. Keep credentials out of source, test fixtures, commits, logs and documentation.
+### B. Fix once on the current candidate
 
-### C. Run source CI and offline tests
+1. Continue the current focused candidate branch for related follow-up fixes where possible.
+2. Keep source changes and regression tests together.
+3. Commit with a UTC timestamp and record full SHA plus changed paths in `CHANGELOG.md`.
+4. Open or update the candidate PR into `rusty-production-release-20261211`.
 
-The source workflow is `.github/workflows/rusty-source-ci.yml`. The package uses Node 24, a locked npm dependency set and `npm test` (`node --test`). GitHub Actions performs the required checks for the exact commit, including the offline suite, build and dry-runs, repeat-build/artifact checks and policy assertions.
+### C. Let GitHub run the gates
 
-- Use offline fixtures and mocked platform/AI adapters for deterministic tests.
-- A test must not call Moltbook public-write endpoints, production D1/KV or production Workers AI.
-- Record the exact 40-character SHA, run ID, number passed/failed/skipped and full failure details.
-- A green result on a different SHA is not evidence for the current candidate.
+1. PR source CI runs offline tests, policy checks and deterministic build validation.
+2. After merge, the release-branch push runs exact-SHA source CI and creates the immutable artifact.
+3. The exact-SHA isolated runtime workflow deploys only to `rusty-isolated-test-worker-20261209`. It runs D1, network, scheduled-handler and two-version restart-persistence proofs, then disables the temporary hostname and removes the one-time token.
+4. A successful isolated run automatically triggers the controlled production release workflow. It verifies the exact artifact and SHA before deploying the already-built bytes.
+5. The redundant PR-only `isolated-restart-proof.yml` is retired because the release-branch isolated runtime workflow already includes the two-version restart proof. The release proof remains mandatory.
+6. Do not manually rerun successful jobs. On failure, inspect the first failed step, record the timestamp/evidence, fix the cause, and let the new exact SHA flow through the pipeline. Never bypass a failed safety gate.
 
-### D. Validate on the isolated Cloudflare Worker
+### D. Verify production once, then record it
 
-The isolated workflow is `.github/workflows/deploy-isolated-runtime.yml` (with the companion isolated validation workflow). It must deploy only to `rusty-isolated-test-worker-20261209` and its separate D1/KV. It checks the zero-UUID identity, disabled public actions, blocked outbound network, no Cron and no production bindings. Where the workflow needs a diagnostic route, it uses a one-time secret and temporary hostname, then removes both and verifies cleanup.
+After automatic promotion, perform one independent Cloudflare read-back: Worker version/deployment IDs, exact bundle SHA-256, 100% traffic, expected bindings by name, public-action setting, ONLINE/OFFLINE mode and unchanged `15,45 * * * *` Cron. Check the first scheduled heartbeat. Record deployment completion and read-back times separately in `CURRENT-STATUS.md`, `WORK-RESUME-STATE.md` and `CHANGELOG.md`.
 
-If the isolated workflow fails, production deployment is blocked. Investigate the failed step, preserve its logs/evidence, repair the cause and rerun the exact candidate. Do not report a partial isolated run as a pass. Do not skip a failing gate just because source CI passed.
+The normal path requires no manual dispatch or technical action from the owner. Manual dispatch is an exceptional recovery route only. Keep the previous known-good Worker version available for rollback.
 
-The isolated Worker currently has no AI binding. Do not claim that an isolated run proved live AI inference unless the actual workflow and returned evidence explicitly show that kind of test. Keep AI proof, offline solver fixtures and network-isolation proof as separate facts.
+### E. Cost and safety
 
-### E. Controlled production release
-
-The production workflow is `.github/workflows/deploy-live-release.yml`. The normal route is the exact release-branch / workflow chain defined in the current workflow files. Manual dispatch is exceptional and requires the exact SHA and the explicit confirmation string defined by the workflow. Do not ask the owner to perform routine technical steps when the automatic gated path is working.
-
-The release gate must validate the exact source CI artifact and checksums, matching isolated proof, production configuration, migration policy and exact candidate identity. It must deploy the verified artifact without silently rebuilding different bytes. Releases run serially; do not start a competing deployment while one is in progress.
-
-After promotion, read Cloudflare back and verify all of the following:
-
-- active Worker version ID and deployment ID;
-- exact deployed bundle SHA-256 and matching source commit/artifact;
-- 100% traffic on the intended version;
-- expected production D1, AI and secret bindings by name (never expose secret values);
-- production identity and public-action setting;
-- Cron still `15,45 * * * *`;
-- no unwanted route, preview address, Cron or test binding was introduced;
-- the first scheduled heartbeat and its report are checked independently.
-
-Keep the previous known-good production version available for rollback. Never delete the rollback version as part of tidying. A rollback itself must use the documented controlled procedure and a verified version/binding read-back.
-
-### F. Quota, pause and cost rules
-
-- Workers AI daily capacity is shared at Cloudflare account level. Internal D1 budgets do not tell you the exact amount left in the whole account.
-- A Cloudflare quota error such as `4006` means the provider refused the inference. It is not proof that the solver parsed the challenge incorrectly.
-- When allowance is exhausted, do not probe repeatedly, reset internal counters, make a paid call or change billing. Wait for the UTC date boundary and obtain fresh account-wide usage evidence.
-- Do not manually edit the production operation-mode row. OFFLINE is only for an active daily allowance-exhaustion lock; the scheduler returns Rusty ONLINE after the UTC reset is confirmed. Keep item-level holds separate.
-- Optional AI work should be skipped/deferred when resources are unavailable. Safe read-only work and unrelated departments should continue where the system allows.
+- Keep the £0 rule: no paid fallback, upgrade, overage or quota bypass.
+- Isolated tests must not use production D1/KV, production AI or Moltbook public writes.
+- An uncertain public action remains held and is resolved by exact authoritative read-back; never blindly resubmit.
+- OFFLINE is reserved exclusively for positively confirmed daily Workers AI allowance exhaustion with a known UTC reset. Other faults leave Rusty ONLINE while affected work is held.
 
 ## 10. How to remember where to pick up — and avoid repeating work
 

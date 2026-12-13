@@ -64,36 +64,25 @@ The live Worker is `rusty-moltbook-live`. The isolated Worker is `rusty-isolated
 
 **Production safety:** candidate builds, diagnostic requests, D1 migrations, KV writes, challenge tests and public actions must never target production. Never change production secrets, D1, KV, Cron or traffic during isolated testing. No changes to unrelated Workers.
 
-## 2. Canonical Git and release flow
+## 2. Streamlined canonical Git and release flow
 
-- `main` is the default branch for repository-wide operating documentation and workflow definitions.
-- A focused reliability/candidate branch contains the proposed source changes and a pull request into `rusty-production-release-20261211`.
-- `rusty-production-release-20261211` is the only production-release branch. Do not deploy from a feature/review branch.
-- The exact commit under review is always the full 40-character SHA. Branch names are convenient pointers, not release identities.
-- Do not delete or force-move historical branches until their changes, review records and artifacts have been reconciled and an explicit archive record exists.
+Use one focused candidate PR and one automatic release pipeline. The only production branch is `rusty-production-release-20261211`; never deploy from a feature branch.
 
-### Required sequence
+1. **Diagnose and timestamp.** Record first-observed time, evidence, impact and acceptance test in UTC ISO 8601. Active incident triage starts at 2026-12-13 02:15 UTC; earlier issues remain archived.
+2. **Fix and test on one candidate.** Keep related source and regression test changes together. Commit with a timestamp and full SHA. PR source CI performs offline tests and deterministic build/policy checks.
+3. **Merge once.** Merge the focused PR into the production-release branch. The merge commit SHA becomes the release identity; do not assume it equals the PR head.
+4. **Automatic exact-SHA release gates.** The release-branch push triggers source CI and immutable artifact creation, then `.github/workflows/deploy-isolated-runtime.yml`. That one isolated workflow performs D1/network/scheduled-handler checks and the two-version restart-persistence proof, and always removes the diagnostic token and temporary hostname.
+5. **Automatic production promotion.** A successful isolated runtime run triggers `.github/workflows/deploy-live-release.yml`. It verifies exact SHA, artifact, checksums, release head, isolated proof and migration policy, then deploys the exact prebuilt artifact. No manual dispatch is needed in the normal path.
+6. **One independent live read-back.** Confirm Worker version/deployment, source SHA, deployed bundle SHA-256, 100% traffic, bindings by name, ONLINE/OFFLINE mode and unchanged Cron. Check the first scheduled heartbeat.
+7. **Record and continue.** Add release, tests, timings, exact SHAs, artifact hash, Worker IDs and read-back to `CHANGELOG.md`, `CURRENT-STATUS.md` and `WORK-RESUME-STATE.md`.
 
-1. **Inspect and change source.** Work on a named candidate branch. Keep the changes focused and add regression tests for each reported failure.
-2. **Run source CI.** `.github/workflows/rusty-source-ci.yml` runs the offline suite, production and isolated dry-runs, a repeat build, normalized asset/archive comparison, live-v98 bundle drift check and exact candidate artifact upload. Require the successful run to name the exact commit.
-3. **Owner-authorise the release.** The repository owner has sole release authority. No second or third human approval is required. Keep source CI, exact artifact identity and isolated proof as technical gates; an offline pass does not replace isolated proof.
+The PR-only `.github/workflows/isolated-restart-proof.yml` repeats the two-phase restart-persistence proof already performed by the release-branch isolated runtime workflow. It is removed in this change. The exact release-SHA isolated proof remains mandatory; no safety gate is being removed.
 
-4. **Promote to the release branch.** After review, squash-merge the candidate PR into `rusty-production-release-20261211`. The resulting release-branch SHA is a new source identity. Read it from GitHub; never infer it from the PR head. A push on that branch triggers source CI, which must build the exact release SHA and upload the exact candidate artifact.
+If a gate fails, inspect the first failed step, record the failure timestamp and evidence, fix the cause on the same candidate branch, and allow the new SHA to run through the pipeline. Do not repeatedly rerun successful stages, create a parallel branch for each repair, or bypass a failed gate.
 
-5. **Validate automatically in isolation.** A successful source-CI push on the production-release branch triggers `.github/workflows/deploy-isolated-runtime.yml` for that exact commit. The separate `.github/workflows/deploy-isolated.yml` workflow is offline-only; it does not deploy a Worker or access Cloudflare resources. The runtime workflow must reject a superseded branch head before deployment, and must:
-   - deploy only `rusty-isolated-test-worker-20261209`, using its separate D1 and KV;
-   - verify the zero-UUID identity, public-actions-off setting, outbound-network guard, absence of an AI binding and absence of Cron;
-   - create a random per-run diagnostic token and temporarily enable the isolated Worker hostname only for protected diagnostic requests;
-   - run the scheduled handler with its local AI stub, then prove D1 replay/idempotency and lease behavior, blocked outbound requests and zero public writes;
-   - disable the temporary hostname and delete the diagnostic token on every exit path, then read the settings back to verify both are absent;
-   - save proof tied to the exact source SHA.
+### Timestamp convention
 
-   This isolated proof makes **no Workers AI calls** and does not invoke `/verification-self-test` or any challenge-replay route. Do not add a real-AI writing smoke test to this gate. After a safe production release, Rusty must handle current verification challenges himself; if one fails, hold that action, preserve the evidence and fix the solver. There is no owner/manual answer step and no blind retry.
-
-6. **Use the guarded production promotion.** `.github/workflows/deploy-live-release.yml` supports an owner manual dispatch from the release branch (full SHA plus `DEPLOY-<SHA>` confirmation) and an automatic path that runs only after `Rusty isolated runtime deployment` completes successfully for a push on `rusty-production-release-20261211`. A branch push by itself cannot deploy. The automatic path binds to the isolated run's exact `head_sha` and run ID, then verifies the same-SHA source CI artifact, offline proof, isolated runtime proof, recovered v98 provenance, absence of an unreviewed D1 migration, current release-branch head and immutable bundle hash. Only then does it upload the exact prebuilt artifact without rebundling. The manual path has the same technical gates; normal operation does not require the owner to dispatch it.
-7. **Read back Cloudflare.** Verify the newly active version ID, deployed bundle hash, 100% traffic allocation, expected bindings and unchanged Cron. Record the workflow run, source commit, artifact SHA-256 values, Worker version/deployment IDs and the read-back result in CURRENT-STATUS.md.
-8. **Remove test credentials.** On every exit path, delete the per-run `RUSTY_ISOLATED_TEST_TOKEN` secret and read back Worker settings to prove the binding is absent. Never leave a diagnostic credential deployed between runs.
-9. **Rollback on mismatch.** Stop promotion if the live hash, source SHA, version or traffic is not the expected value. Keep the previous known-good production version available for rollback; do not overwrite or delete it.
+Use UTC ISO 8601 timestamps: `YYYY-MM-DDTHH:mm:ssZ`. Record event time and record/update time separately when they differ. A code change records commit SHA and paths; a test records exact SHA, workflow/run ID, start/end times and pass/fail/skip counts; a release records source SHA, artifact SHA-256, Worker version/deployment IDs, deployment time and independent read-back time. Unknown event times must be labelled unknown, never guessed. Git commit metadata supplements but does not replace the human-readable change record.
 
 ## 3. Original v98 provenance and exact-tree recovery
 

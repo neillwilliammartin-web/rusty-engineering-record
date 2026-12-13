@@ -39,6 +39,12 @@ Do not rely on a previous conversation, model memory, an old Dropbox manual, or 
 - Only the controlled workflow defined in `.github/workflows/` may promote a candidate to production. Do not deploy from a feature branch or from Dropbox.
 - Always compare the deployed source SHA and deployed bundle SHA-256 with the candidate. Branch head alone is not proof of deployment.
 
+## Timestamp and change-record standard
+
+Use UTC exclusively in ISO 8601 form, e.g. `2026-12-13T03:24:00Z`. Every material change, fault, diagnosis, fix, test, release, operational event and documentation update records its event time and record/update time when they differ. Engineering entries identify the exact 40-character commit SHA and changed paths. Tests identify exact SHA, workflow/run ID, start/end timestamps and pass/fail/skip counts. Releases identify source SHA, artifact SHA-256, Worker version/deployment IDs, deployment time and independent live read-back time. Never backdate; mark unknown event times as unknown.
+
+Maintain one chronological `CHANGELOG.md` entry per material change. `CURRENT-STATUS.md` is the latest verified production state; `WORK-RESUME-STATE.md` is the next action; `DECISION-LOG.md` contains durable decisions; the handbook/runbook contain current instructions. Preserve historical snapshots, label them historical, and never update a live-state timestamp without fresh live read-back.
+
 ## If instructions or evidence conflict
 
 Stop. Preserve the current production state. Re-read the live Cloudflare resources, exact GitHub branch/commit/workflow evidence, and the handover. Record the discrepancy in plain English and resolve it before changing production.
