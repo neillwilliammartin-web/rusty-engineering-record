@@ -118,7 +118,7 @@ test('an eight-point draft teaches the exact one-point editorial categories befo
     'editorial-score-below-threshold'
   ]);
   const instruction = buildWritingLessonInstruction(reasons);
-  assert.match(instruction, /natural dry, cheeky British voice/u);
+  assert.match(instruction, /dry, cheeky British phrasing/u);
   assert.match(instruction, /fresh, fair contrast or playful turn/u);
   assert.match(instruction, /9\/10/u);
 });
