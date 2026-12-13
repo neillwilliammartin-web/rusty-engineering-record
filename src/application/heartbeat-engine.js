@@ -604,12 +604,14 @@ export async function runHeartbeat(input, ports) {
     const previous = Date.parse(input.heartbeatState.lastPublicWriteAt);
     return !Number.isFinite(previous) || nowMs < previous + WRITE_GAP_MS;
   };
-  // A previous intent-identity conflict is held by default. Reconsider it
-  // only when the durable original intent still exists and the saved outcome
-  // is uncertain (or absent). The normal processing path then validates the
-  // public request fields and performs readback only; it cannot submit anew.
+  // A saved-intent action with an uncertain or missing outcome is a
+  // readback-only reservation. Rebuild this set from the final durable job
+  // snapshot immediately before selection, so inbox/list refreshes cannot
+  // accidentally make an old reservation look like fresh work.
   const heldReadbackRecoveryIds = new Set();
-  if (typeof ports.storage.getPublicActionIntent === 'function') {
+  const refreshReadbackRecoveryIds = async () => {
+    heldReadbackRecoveryIds.clear();
+    if (typeof ports.storage.getPublicActionIntent !== 'function') return;
     for (const candidate of input.jobs) {
       if (!['queued', 'deferred', 'held'].includes(candidate.state) ||
           (candidate.state === 'held' && !['public-action-intent-conflict', 'public-readback-not-confirmed', 'public-readback-unavailable'].includes(candidate.reason)) ||
@@ -628,7 +630,7 @@ export async function runHeartbeat(input, ports) {
         // An unreadable intent/outcome remains held; never guess and never submit.
       }
     }
-  }
+  };
 
   const isReadbackRecoveryJob = candidate => heldReadbackRecoveryIds.has(candidate.id);
   const isPublicJobRunnable = (candidate) => {
@@ -769,6 +771,7 @@ export async function runHeartbeat(input, ports) {
   await refreshOpenJobs();
   now = refreshClock();
   if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
+  await refreshReadbackRecoveryIds();
   let job = selectRunnableJob();
   if (!job) {
     if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
