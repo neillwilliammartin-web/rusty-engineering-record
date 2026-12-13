@@ -1,6 +1,13 @@
-# Current operator checkpoint — 12 December 2026, 23:39 UTC
+# Current operator checkpoint — 13 December 2026, 00:02 UTC
 
-This is the newest verified handover and supersedes the older 22:56 checkpoint below. This audit made no production writes. Read-back shows separate system-side changes during the session: the retired full-suite runner was redeployed at 23:36 without its rollback-lab service binding, all 25 post slots were skipped by 23:37, and the operation-mode pause note was updated at 23:42.
+This is the newest verified handover and supersedes the older 22:56 checkpoint below. This audit made no production writes. Read-back shows separate system-side changes during the session: the retired full-suite runner was redeployed at 23:36 without its rollback-lab service binding, all 25 post slots were skipped by 23:37, and the operation-mode pause note was updated at 23:37.
+
+## Fresh post-reset usage and lock check — 13 December 2026, 00:02:49 UTC
+
+- Account-wide Cloudflare AI analytics for 00:00:00–00:02:49 UTC: **zero inference groups / zero new AI usage**.
+- Worker invocation analytics in that window: one request to the Barry workload test; **zero requests** to live Rusty and the isolated test Worker. Barry has no AI binding.
+- Production D1 usage ledger for `day_utc='2026-12-13'`: **zero reservation rows**, zero pending/unknown reservations.
+- Production operation mode remains `paused` from `normal`, with `stopReason='allowance-exhausted'`; no automatic resume. The deployed scheduler returns `stay-off` for a paused state. No model call was used as a quota test.
 
 ## Live production — v122, paused
 
