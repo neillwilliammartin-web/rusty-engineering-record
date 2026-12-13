@@ -9,17 +9,6 @@
 - Production Worker is still v154/version `c756d48c-8636-46e6-80d1-5c3ef9ada13a` at 100%, deployed 17:13:22 UTC. PR #273 not deployed. No public write or manual heartbeat. The one production D1 reconciliation above was explicitly requested and is complete.
 - Next: finish exact-head Source CI; verify full test suite, offline acceptance proof, exact-SHA reproducible build/artifact checks; merge only after required checks pass; verify post-merge Source CI and isolated two-version runtime/restart proof. Before Worker promotion, obtain explicit owner approval with exact `DEPLOY-<SHA>` confirmation and use only the controlled manual release workflow. Then verify exact artifact hash, bindings, 100% traffic, unchanged Cron and first natural heartbeat. Never manually invoke a heartbeat.
 
-## RUSTY-20261213 — immediate work: PR #273 exact-head validation
-
-- Candidate branch: `fix/8-of-10-editorial-fairness-post-safety-20261213-r2`, based on the latest merged release branch (PR #271).
-- Owner's editorial decision: **8/10 minimum**, five categories scored 0–2, minimum 1/2 in every category. Eight passes; seven fails. Keep one repair only and retain factual/source grounding, approved-premise alignment, privacy and originality safeguards.
-- Prompt alignment includes initial discussion comments, scheduled posts, notification replies, repair prompts, shared writing feedback and runtime notification repair feedback. No 2/2 requirement in every category.
-- Runtime fairness: saved-intent uncertain actions are readback-only even if a stale job row remains queued/deferred. Any eligible fresh public action runs before readback-only recovery regardless of the recovery's retained numeric priority. Readback remains enabled.
-- Scheduled-post no-resubmit guard: saved intent plus no outcome or accepted/timeout/unknown uncertain outcome parks a queued/deferred post job as held `public-action-intent-conflict`. Definitive not-visible is retryable only when the saved outcome explicitly marks it retryable.
-- 18:00 everyday-verdict remote ID `4cc33e77-754b-4010-aff7-b1b1731154d2` has accepted transport, quarantined verification after four failed local checks and a profile-feed readback of not-visible; resolution remains uncertain/non-retryable. Its live job is held until 19:46:02Z while the calendar slot still says queued. PR #273 marks the slot held and restores due `public-readback-not-confirmed` jobs to readback-only recovery. Never resubmit.
-- Production is not updated: live version `c756d48c-8636-46e6-80d1-5c3ef9ada13a` remains at 100%, deployed 17:13:22 UTC. No production D1 write, manual heartbeat, public test write or uncertain-action replay.
-- Next: finish exact-head Source CI; verify full test suite, offline acceptance proof, exact-SHA reproducible build/artifact checks; merge only after required checks pass; verify post-merge Source CI and isolated two-version runtime/restart proof. Before production promotion, obtain explicit owner approval with exact `DEPLOY-<SHA>` confirmation and use only the controlled manual release workflow. Then verify exact artifact hash, bindings, 100% traffic, unchanged Cron and the first natural heartbeat. Never manually invoke a heartbeat.
-
 ## RUSTY-20261213-1916-001 — 19:15 heartbeat confirms draft failures; cross-priority readback gap identified
 
 **19:15 natural heartbeat:** rusty-online-20261213191500000 completed at 2026-12-13T19:16:32.272Z with two worker runs, zero public actions attempted/confirmed, zero posts/comments confirmed, two held items and zero runtime errors. Profile A completed. Two discussion candidates were ai-deferred after the one allowed first-pass/repair cycle: one failed personality, wit/edge and total score; the other failed personality, reader value, wit/edge and total score. No comment jobs were created. AI resources remained available: 7,514.2 Neurons, 1,063.5 initial-discussion-comment units, 420 community-comment units and 220.5 scheduled-post units remained.
@@ -122,7 +111,6 @@
 - No production D1 mutation, public test write, manual heartbeat, mode change, quota change or Cron change was made.
 
 ---
-
 
 ## 2026-12-13T16:23:03Z — backlog reliability candidate rebased; live comment proof recorded (RUSTY-20261213-1600-002)
 
@@ -685,7 +673,6 @@ The complete two-step D1 report and Cloudflare invocation telemetry supersede th
 - One guarded controlled release deploys the same-SHA artifact, followed by independent live read-back.
 - Standalone offline validation is manual-only; duplicate PR-only restart proof is retired.
 - `CHANGELOG.md` is the sole canonical timestamped change record; `ENGINEERING-CHANGE-LOG.md` is a pointer only.
-
 
 ---
 
