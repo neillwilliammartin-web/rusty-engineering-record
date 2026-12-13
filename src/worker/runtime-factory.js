@@ -194,7 +194,6 @@ export function createRustyWorkerRuntime(env, {
     ideaCards,
     researchSettings,
     researchSources,
-    commentRequirementEnabled: publicWritesEnabled && env.RUSTY_ISOLATED_NO_NETWORK !== 'true',
     maxJobs: 100,
     liveStartedAt: env.RUSTY_LIVE_STARTED_AT ?? null,
     commentRequirementEnabled: publicWritesEnabled && env.RUSTY_ISOLATED_NO_NETWORK !== 'true'
