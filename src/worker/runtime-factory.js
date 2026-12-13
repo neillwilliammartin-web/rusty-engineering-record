@@ -196,7 +196,7 @@ export function createRustyWorkerRuntime(env, {
     researchSources,
     maxJobs: 100,
     liveStartedAt: env.RUSTY_LIVE_STARTED_AT ?? null,
-    commentRequirementEnabled: publicWritesEnabled && env.RUSTY_ISOLATED_NO_NETWORK !== 'true'
+    commentRequirementEnabled: env.RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT === 'true' && env.RUSTY_ISOLATED_NO_NETWORK !== 'true'
   });
 
   const accountedChallengeAi = env.AI ? createAccountedAiRunner({
