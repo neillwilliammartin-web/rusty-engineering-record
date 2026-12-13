@@ -1,3 +1,25 @@
+## Production version and next natural verification
+
+As of 2026-12-13T14:57:10Z, v148 is the live production Worker at 100% traffic. The 14:45 Profile B heartbeat's discussion comment was publicly visible but remained verification-pending after four local dimension-check failures. Do not treat public visibility as a passed challenge, and do not replay the action. The next scheduled natural heartbeat is 15:15 UTC; use it to observe the read-back identity/timing changes and v148's challenge behavior. Any 14:46 OCR speed-delta completion remains candidate-only until exact-head challenge replay and full Source CI pass.
+
+---
+
+## Live speed-change challenge unit completion
+
+A speed-change puzzle may omit the time denominator from a delta amount while OCR preserves the distance numerator (for example, a source speed in centimetres per second followed by “accelerates by seven centimetres”). This is not a general unit-conversion permission. Complete the delta to the source speed unit only when all of the following are true: the exact operation cue explicitly says accelerates/slows by; the final question asks for new speed/velocity; exactly one source speed unit is established; the delta's distance-only unit exactly matches that speed unit's sole numerator; the speed operand is independently grounded; and two independent parses agree. Any extra dimension, competing unit, ambiguous phrase or disagreement must remain quarantined with no challenge submission.
+
+---
+
+## Social publishing and verification reliability target
+
+- Measure draft-quality acceptance and verification success as separate rates. The operating floor is **at least 9 successful outcomes in 10 eligible attempts (90%)** for each lane; the earlier 99% figure remains a stretch goal.
+- Build the denominator from eligible natural attempts, not queued work or offline tests. Report attempts, first-pass passes, one-repair passes, final rejects, verification holds, provider/budget failures and public-readback outcomes separately. Do not count a generated draft, accepted API response, or visible-but-unverified comment as a confirmed public success.
+- A public post/comment counts as published only after authoritative public read-back confirms the exact content and identity. A challenge counts as passed only after local evidence checks and the platform's successful one-use verification response. A failed or disagreeing independent parse must quarantine and submit nothing.
+- Preserve the 9/10 editorial gate, at most one bounded repair, exact-thread context, source-grounded challenge evidence, dimensional/unit checks, and duplicate-write protection. Never lower quality thresholds or retry uncertain submissions to improve the metric.
+- A backlog reduction is evidence of improved throughput only when the natural heartbeat shows accepted drafts progressing through durable intent, one public submission, and exact public read-back.
+
+---
+
 ## Live OCR challenge recovery and post-write read-back invariants — 2026-12-13
 
 - Solver `operandA` and `operandB` fields are finite JSON numbers only. Unit names (for example Newtons), dimension labels (for example dimensionless), strings and nested objects are not numeric operands. Put exact numeric phrases in the evidence fields and units only where the source grounds them.
