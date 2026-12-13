@@ -852,6 +852,27 @@ function physicalDimension(value) {
   return null;
 }
 
+function hasNearbyNonForceDimensionCue(challengeText, evidence) {
+  const tokens = normalizeCueTokens(challengeText);
+  const phraseTokens = normalizeCueTokens(evidence);
+  if (!tokens.length || !phraseTokens.length) return true;
+  const starts = [];
+  for (let index = 0; index <= tokens.length - phraseTokens.length; index += 1) {
+    if (phraseTokens.every((token, offset) => tokens[index + offset] === token)) starts.push(index);
+  }
+  if (starts.length !== 1) return true;
+  const start = starts[0];
+  const end = start + phraseTokens.length;
+  const nearbyContext = [...tokens.slice(Math.max(0, start - 5), start), ...tokens.slice(end, Math.min(tokens.length, end + 2))].join(' ');
+  return containsNoisyTerm(nearbyContext, [
+    'speed', 'velocity', 'distance', 'length', 'mass', 'duration', 'elapsed',
+    'meter', 'meters', 'metre', 'metres', 'second', 'seconds',
+    'minute', 'minutes', 'hour', 'hours', 'kilogram', 'kilograms',
+    'gram', 'grams', 'mile', 'miles', 'mph', 'kmh', 'kph',
+    'meterpersecond', 'meterspersecond', 'metrepersecond', 'metrespersecond'
+  ]);
+}
+
 function sourceUnitDimensionDiagnostics(challengeText) {
   const signature = unitSignature(challengeText);
   const components = signature.split('|').filter(Boolean);
@@ -1229,8 +1250,9 @@ function deriveGroundedEvidence(value, challengeText) {
   const explicitForceReduction = forceDimension && groundedOperator === '-' &&
     operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, forceChangeEvidence) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(forceQuestion);
+  const scalarEvidence = !candidateA?.units ? candidateA?.evidence : !candidateB?.units ? candidateB?.evidence : '';
   const explicitForceScale = forceDimension && groundedOperator === '*' &&
-    !containsNoisyTerm(challengeText, ['velocity', 'speed']) && !singleGroundedSpeedUnitSignature(challengeText) &&
+    !hasNearbyNonForceDimensionCue(challengeText, scalarEvidence) && !singleGroundedSpeedUnitSignature(challengeText) &&
     operationCueMatches(OPERATOR_INFERENCE_CUES['*'], challengeText) && containsNoisyTerm(forceQuestion, ['force']);
   const inheritedForceUnit = Boolean(sourceUnits && (explicitForceIncrease || explicitForceReduction || explicitForceScale) &&
     ((!candidateA?.units && candidateB?.units === sourceUnits) ||
@@ -1322,9 +1344,11 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const explicitForceIncrease =
     operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
-  const explicitForceScale =
-    !singleGroundedSpeedUnitSignature(challengeText) && dimensionB !== 'speed' && sourceDimensionB !== 'speed' &&
-    operationCueMatches(OPERATION_CUES['*'], rawEvidence.operation + ' ' + challengeText) &&
+  const scalarEvidence = dimensionA === 'force' ? rawEvidence.operandB : rawEvidence.operandA;
+  const oneForceOneScalar = (dimensionA === 'force' && !dimensionB) || (dimensionB === 'force' && !dimensionA);
+  const explicitForceScale = oneForceOneScalar &&
+    !hasNearbyNonForceDimensionCue(challengeText, scalarEvidence) && !singleGroundedSpeedUnitSignature(challengeText) &&
+    operationCueMatches(OPERATOR_INFERENCE_CUES['*'], rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
   if (asksForce && forceOperands && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale) return fail('force-direction-ambiguous');
 
