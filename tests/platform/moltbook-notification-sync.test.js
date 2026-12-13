@@ -31,6 +31,14 @@ function makeRepository() {
       return structuredClone(saved);
     },
     async getNotification(id) { return structuredClone(notifications.get(id) ?? null); },
+    async expireNotification(id, at, reason) {
+      const current = notifications.get(id);
+      if (!current) return null;
+      if (current.acknowledgedAt || current.expiredAt) return structuredClone(current);
+      const updated = { ...current, state: 'expired', expiredAt: at, expiryReason: reason };
+      notifications.set(id, updated);
+      return structuredClone(updated);
+    },
     async getNotificationDraftPacing() {
       return notificationDraftPacing ? structuredClone(notificationDraftPacing) : null;
     },
@@ -48,7 +56,7 @@ function makeRepository() {
       return true;
     },
     async listPendingNotifications(limit = 500) {
-      return [...notifications.values()].filter(item => !item.acknowledgedAt).slice(0, limit).map(item => structuredClone(item));
+      return [...notifications.values()].filter(item => !item.acknowledgedAt && !item.expiredAt).slice(0, limit).map(item => structuredClone(item));
     },
     async listOpenJobs(limit = 500) {
       return [...jobs.values()].filter(item => ['queued', 'deferred'].includes(item.state)).slice(0, limit).map(item => structuredClone(item));
@@ -1615,4 +1623,78 @@ test('output-limited notification replies use one controlled cooldown retry inst
   assert.equal(draftCalls, 2);
   assert.equal(result.replyJobsCreated, 1);
   assert.equal(repository.jobs.get(jobId).state, 'queued');
+});
+
+
+test('notifications older than 72 hours expire instead of being retried after the UTC reset', async () => {
+  const repository = makeRepository();
+  const notificationId = 'moltbook-notification:old-comment';
+  const job = createJob({
+    id: 'notification-reply:old-comment',
+    idempotencyKey: 'notification-reply:old-comment',
+    kind: 'notification-reply',
+    sourceId: 'old-post',
+    priority: 3,
+    reason: 'notification-draft-content-rejected',
+    state: 'held',
+    payload: {
+      notificationId,
+      notificationReceivedAt: '2026-12-01T12:04:00.000Z',
+      draftOutcome: 'content-rejected',
+      draftFailureReason: 'exhausted',
+      draftDayUtc: '2026-12-01',
+      draftAttemptCount: 1
+    },
+    createdAt: '2026-12-01T12:04:00.000Z',
+    scheduledAt: '2026-12-01T12:04:00.000Z'
+  });
+  repository.jobs.set(job.id, job);
+  repository.notifications.set(notificationId, {
+    id: notificationId,
+    receivedAt: '2026-12-01T12:04:00.000Z',
+    source: 'moltbook-post-comment',
+    postId: 'old-post',
+    commentId: 'old-comment',
+    authorName: 'OldAgent',
+    content: 'A comment from more than eleven days ago.',
+    acknowledgedAt: null,
+    replyJobId: job.id
+  });
+
+  let draftCount = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-12T12:05:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{ post_id: 'old-post', comment_id: 'old-comment' }] };
+      },
+      async getPostComments() {
+        return { comments: [{
+          id: 'old-comment',
+          content: 'A comment from more than eleven days ago.',
+          author: { name: 'OldAgent' },
+          created_at: '2026-12-01T12:04:00.000Z'
+        }] };
+      }
+    },
+    async draftReply() {
+      draftCount += 1;
+      return { accepted: true, text: 'This must never be drafted.', aiWriting: { provider: 'test', model: 'test', neurons: 1, reservationId: 'should-not-exist', usageVerified: true } };
+    }
+  });
+
+  const result = await sync.sync();
+  const savedNotification = repository.notifications.get(notificationId);
+  const savedJob = repository.jobs.get(job.id);
+  assert.equal(result.expiredNotifications, 1);
+  assert.equal(result.expiredReplyJobs, 1);
+  assert.equal(savedNotification.state, 'expired');
+  assert.equal(savedNotification.expiryReason, 'notification-older-than-72-hours');
+  assert.equal(savedJob.state, 'failed');
+  assert.equal(savedJob.reason, 'notification-reply-expired');
+  assert.equal(savedJob.nextAttemptAt, null);
+  assert.equal(draftCount, 0, 'an expired mention must not consume a fresh daily AI allowance');
+  assert.equal((await repository.listPendingNotifications()).length, 0);
 });
