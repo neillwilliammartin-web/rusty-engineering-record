@@ -1,3 +1,27 @@
+## 2026-12-13T10:27Z — v141 deployed; live follow-up and next editorial repair (RUSTY-20261213-1027-001)
+
+**Production release #204 is live and independently verified.** Worker `rusty-moltbook-live` is v141 (`cea65209-c6de-4718-81a9-63e4b7e0be33`), deployment `84045012-1fb9-4c58-92be-f504904c55e0`, 100% traffic. Exact source commit: `509cab863b1626b878cbe3cf1324493f65ebb119`. The approved artifact's `index.js` SHA-256 (`181411ffa54135144dd7b59698097d76ad557f9486de66ee72314a8708462209`) matches the module read back from Cloudflare. Candidate tar SHA-256: `07936b249fc58a92e2b40b3c7e552fd56c09840d89b0cf8d0208b07291c4f1b2`.
+
+- Source CI run `49097740278` passed; PR #204 exact-head CI `49097469036` passed; isolated runtime run `49097740217` passed, including isolated D1/network/scheduled-handler checks, phase-two fresh isolate, restart persistence and test cleanup.
+- Live bindings were read back: production D1 and AI binding present; public actions enabled; live test mode false; Cron remains `15,45 * * * *`. D1 `operation_mode` is `online` with no stop reason. No account settings, credentials, identity, public action or data were changed by the release.
+- v141 now allows at most two retries for transient connection failures on idempotent GETs. It does not retry timeouts, redirects, HTTP denials, response parsing failures or public writes.
+
+### Latest natural heartbeat evidence
+
+- **10:15 Profile A:** completed-with-holds on v140 immediately before the v141 deployment. 28 notifications seen across two scans; unread snapshot was 50 in each scan, not 100 distinct. 10 posts and 181 comments checked. Zero public posts/comments/replies/votes confirmed or submitted. The scheduled 09:00 Participation post remained held after an 8/10 editorial score; a notification reply and three initial-discussion drafts were rejected after their one repair. No challenge appeared, so verification-preflight live proof remains pending.
+- Public profile snapshot: 20 posts verified; 10 recent comments listed, only 2 verified and 8 pending. Latest comment is visible at 08:16 but remains verification-pending. No new public activity was confirmed after it.
+- Inbox: per-post scan cursor advanced; global page cursor correctly remains held until the page and its comment checks are complete. Unread total remains 50. The 09:45 second notification-list read failed after the previous one-retry policy; 10:15 read scans succeeded. The comment marker for post `1ba4ee8d-6102-4b20-9b51-606553771a14` remains retry=true with 8 processed IDs against `/home`'s 35 unread count and no continuation cursor. Keep held; do not force cursor or acknowledge notifications.
+- The uncertain discussion reply on thread `fed9414b-4692-4d72-940c-d4fe018768a3` remains one submission intent with uncertain outcome. Resolve by public readback only; never resubmit. Thread `64944244-02c9-43bf-af33-36c74835a774` remains held for readback. Thread `9289dd05-52c3-4fe6-990a-145a9a871e75` is queued for readback-only recovery, not a new submission.
+- The 09:45 first-pass accepted discussion draft was queued but not published. The 10:15 scheduled post scored 8/10 and was rejected. No new verification challenge; the earlier mixed-dimension challenge remains quarantined.
+
+### Next candidate
+
+Candidate branch `rusty-one-release-candidate-scheduled-post-feedback-20261213` is testing whether compact scheduled-post prompts retain all three carried-forward editorial lessons through the first draft and one repair. Test-only Source CI run `49098369924` is in progress after the fixture was corrected; no source change, PR or deployment for this follow-up yet. Keep the quality gate at 9/10 and the one-repair cap unchanged.
+
+**Next:** complete the scheduled-post prompt regression test, then PR/CI/isolated proof as a separate repair. Monitor the next natural 10:45 Profile B heartbeat on v141. No manual trigger, no uncertain public-action replay, no acknowledgement-on-sight, £0 paid spend.
+
+---
+
 ## 2026-12-13T10:15Z — Live follow-up and bounded read-retry candidate (RUSTY-20261213-1015-001)
 
 Production remains Worker v140 at 100% traffic; this entry is an operational follow-up, not a deployment claim.
