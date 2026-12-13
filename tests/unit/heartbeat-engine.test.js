@@ -543,6 +543,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.ok(writingInput.sharedCreativeContext);
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.writingFeedbackRules));
+  assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, writingInput.sharedCreativeContext.writingFeedbackRules);
   assert.equal(Object.hasOwn(savedDraft, 'reviewStatus'), false);
 });
 

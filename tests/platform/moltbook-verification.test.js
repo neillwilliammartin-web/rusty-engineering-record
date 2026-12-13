@@ -427,6 +427,36 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.length <= 1_200, `verification prompt was ${prompt.length} characters`);
 });
 
+test('learned verification failures never remove invariant evidence and ambiguity safeguards', async () => {
+ let prompt = '';
+ const solver = createWorkersAiChallengeSolver({
+   async run(_model, request) {
+     prompt = request.messages[0].content;
+     return { response: JSON.stringify(s) };
+   }
+ });
+ await solver(c.challenge_text, {
+   pass: 2,
+   previousFailures: [{
+     challengeText: 'sanitised prior challenge',
+     solverAttempts: [{
+       localCheckFailures: [
+         'operand-or-question-evidence-not-grounded',
+         'force-direction-ambiguous',
+         'multiple-or-conflicting-operation-cues'
+       ]
+     }]
+   }]
+ });
+ assert.match(prompt, /Quote full number phrases and any explicit units exactly/iu);
+ assert.match(prompt, /same physical quantity and dimension/iu);
+ assert.match(prompt, /Force vectors need explicit same\\/opposite direction/iu);
+ assert.match(prompt, /Use complete operation phrases\\/symbols only/iu);
+ assert.match(prompt, /Missing or conflicting cues: confidence below 0\\.95/iu);
+ assert.match(prompt, /never guess or mix dimensions/iu);
+ assert.ok(prompt.length <= 1_200, `verification prompt was ${prompt.length} characters`);
+});
+
 test('oversized verification puzzles are rejected before spending Neurons', async () => {
  let calls = 0;
  const solver = createWorkersAiChallengeSolver({ async run() { calls += 1; return { response: '{}' }; } });
