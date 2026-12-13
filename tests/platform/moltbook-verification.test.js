@@ -1605,7 +1605,7 @@ async function verifyCapturedChallenge(challengeText, solution) {
     success: true,
     data: {
       verification: {
-        verification_code: 'captured-challenge-code',
+        verification_code: 'moltbook_verify_captured-challenge-code',
         challenge_text: challengeText,
         expires_at: '2026-12-13T12:00:00.000Z'
       }
@@ -1624,7 +1624,7 @@ test('replays captured two-claw multiplier when the source explicitly says it us
   assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
   assert.equal(replay.solverCalls, 2);
   assert.deepEqual(replay.submissions, [{
-    verification_code: 'captured-challenge-code', answer: '60.00'
+    verification_code: 'moltbook_verify_captured-challenge-code', answer: '60.00'
   }]);
 });
 
