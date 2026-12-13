@@ -1,3 +1,14 @@
+## RUSTY-20261213-1447-001 — consolidate social drafting, challenge and read-back reliability (candidate; not deployed)
+
+- Candidate branch `rusty-social-reliability-final-20261213` is based on release head `fb969231ad445a4a27f4d8c4b24b5a47c2e727b8`; production remains ONLINE on v145 at 100% traffic.
+- Fixes the 13:45 conversation-follow-up pre-inference reservation denial without increasing the 10,000-Neuron daily ceiling; keeps the 1,009-Neuron reserve.
+- Replays both sanitised 13:16 editorial failure patterns and keeps the original task separate from failed-category lessons in the one permitted repair. The 9/10 editorial gate is unchanged.
+- Includes 45 sanitised historical verification patterns, the live 14:17 noisy force-product challenge, successful and fail-closed challenge submission tests, and explicit protection against inheriting a force unit onto a scalar operand grounded in nearby speed evidence.
+- Adds configured-identity comment read-back, correct post-readback timestamps, and a scheduled-post integration assertion for durable intent -> one submission -> public read-back.
+- No candidate deployment. Exact-head CI and all release/isolated gates remain outstanding. Target is >=90% per lane across >=100 eligible natural attempts; 99% is stretch.
+
+---
+
 ## Live v145 heartbeat evidence — 2026-12-13T14:17:16Z (extends RUSTY-20261213-1412-001)
 
 The first natural Profile A heartbeat after v145 deployment completed. The 14:00 scheduled post `7b288913-e137-4fa0-9513-c1308a96b93f` is visible on the public profile and individual post page, marked Verified. Its internal public read-back was recorded at `14:15:59.520Z`, before the platform submission at `14:16:05.653Z`; D1 therefore retains a safe readback-only hold until 14:45. No duplicate submission was made.
