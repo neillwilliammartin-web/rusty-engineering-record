@@ -612,7 +612,7 @@ export async function runHeartbeat(input, ports) {
   if (typeof ports.storage.getPublicActionIntent === 'function') {
     for (const candidate of input.jobs) {
       if (!['queued', 'deferred', 'held'].includes(candidate.state) ||
-          (candidate.state === 'held' && candidate.reason !== 'public-action-intent-conflict') ||
+          (candidate.state === 'held' && !['public-action-intent-conflict', 'public-readback-not-confirmed', 'public-readback-unavailable'].includes(candidate.reason)) ||
           !['post', 'ordinary-comment', 'notification-reply'].includes(candidate.kind) ||
           !isDue({ ...candidate, state: 'queued' }, nowMs)) continue;
       try {
