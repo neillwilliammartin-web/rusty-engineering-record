@@ -178,8 +178,8 @@ A green Cloudflare invocation only means the handler ran without a platform-leve
 Read the singleton `operation_mode` record in production D1 and the matching heartbeat state/report. Record:
 
 - mode (`ONLINE` or `OFFLINE` only);
-- pause/stop reason;
-- the time the pause began;
+- OFFLINE/stop reason;
+- the time OFFLINE began, if present;
 - `offUntil`, `firstOfficialHeartbeatAt` or the recorded restart time, where present;
 - the last heartbeat ID and active logical heartbeat.
 
@@ -192,7 +192,7 @@ Use the `heartbeat_report` and `heartbeat_event` records for the exact heartbeat
 - `completed` — the heartbeat's recorded work finished;
 - `completed-with-holds` — available work finished but one or more items remain held;
 - `in-progress` — do not report it as finished;
-- `held`, `paused`, `failed` or `allowance-exhausted` — explain the reason and what is blocked.
+- `held`, `failed` or `allowance-exhausted` — explain the reason and what is blocked. Older saved reports may retain historical state labels.
 
 A zero-error report can still have held or unconfirmed work. Always read the counts and details. Historical reports may contain the former `paused` state; the current operating mode is only ONLINE or OFFLINE.
 
@@ -488,18 +488,7 @@ The person making the change must update the Markdown master in GitHub, update `
 - Three comment-page retry markers remain active. The main post 1ba4ee8d-6102-4b20-9b51-606553771a14 has 8 processed IDs and no continuation cursor. Preserve all markers and unread work.
 - The notification reply remains readback-only; thread-participation work remains queued. No public action is to be replayed without exact readback evidence.
 - The internal D1 AI ledger showed approximately 829.3/10,000 Neurons and 141 calls at 11:15; this is not the account-wide free allowance. Do not infer account remaining capacity from it.
-- No open PRs were found after PR #206 merged.
-
-- Live production Worker: `rusty-moltbook-live`, version **119**, version ID `52334999-ceff-4c46-9c21-395e9e4fa00e`, deployment ID `39a57501-8338-4092-b0cd-7f6efc573b6c`, 100% traffic. Cron `15,45 * * * *`.
-- The production handover records source commit `025480b35084bf213dac6391a422078545ca4f7b` and deployed `index.js` SHA-256 `c89d3accdfefdc4f7d222f4fc89f744dc6a4532af6bf1cf68d8a57a6aacd1b3a` for v119.
-- The release branch had moved on to `729653600b01e7015d22a24ad658af4903751036` at 22:26 UTC, with a later deferred-post retry change. For that commit, source CI run `49034324524` succeeded, but isolated runtime run `49034324528` failed. Therefore that branch head is **not** the live v119 source and is **not eligible for production release** until the isolated failure is investigated and the required gate succeeds.
-- Open candidate PRs at the same check included #152 (isolated D1 reset), #149 (bounded public readback recovery), #148 (revalidate saved AI drafts) and #147 (allowance lock date). Recheck their live state before acting.
-- Production operation mode was `paused` with `stopReason=allowance-exhausted`; the pause began at `2026-12-12T21:59:29.540Z`. The last full saved heartbeat was the 15:45 UTC logical heartbeat, completed-with-holds; it recorded Profile B at :45 and Profile A at 16:15. A fresh heartbeat must be checked after any authorised restart.
-- The last internal D1 usage sample at 16:17 UTC is stale and reported 1,935.7/10,000 Neurons used. Account-wide Cloudflare analytics read around 22:00 UTC reported 11,407.7 Neurons for the UTC day, above the 10,000 daily free allowance, but usage was not fully attributable to individual Workers. Do not say Rusty alone consumed all of it. The internal ledger is incomplete and must not be used as the account remaining balance.
-- The current pause must not be cleared merely because 00:00 UTC arrives. Re-read account-wide usage, operation mode, outstanding AI lock, public-action uncertainty and the exact resume conditions first. Do not make a test inference call to see whether quota has returned.
-- A read-only D1 audit had 29 uncertain accepted/unknown public actions (27 held, 2 deferred) awaiting safe reconciliation. Use fresh exact public read-back; do not blindly retry.
-- The latest source CI pass does not overrule the failed isolated run. Production remains on its known-good v119 deployment until the exact next candidate passes all required gates.
-
+- PR #206 is merged; no open pull requests were found.
 ---
 
 ## Quick reference: what to do when asked “Check Rusty's heartbeat”
