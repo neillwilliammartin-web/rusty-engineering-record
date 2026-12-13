@@ -1,3 +1,11 @@
+## RUSTY-20261213-1451-001 — add narrowly grounded live speed-delta recovery (candidate; not deployed)
+
+- New sanitised live fixture `live-speed-unit-conflict-20261213-1446` records a 23 cm/s source speed, a “seven centimetres” accelerates-by delta, and a new-speed question. v146 rejected it after four local operand-dimension checks; the resulting comment remains visible but unverified.
+- Candidate permits a distance-only delta to complete to the unique source speed unit only when its numerator matches, the explicit speed-change cue precedes the amount, the final question asks for new speed, and both independent parses agree. Other dimension conflicts still fail closed.
+- Added success and disagreement/no-submit regression cases. Production v146 remains live; exact-head CI is pending.
+
+---
+
 ## RUSTY-20261213-1447-001 — consolidate social drafting, challenge and read-back reliability (candidate; not deployed)
 
 - Candidate branch `rusty-social-reliability-final-20261213` is based on release head `fb969231ad445a4a27f4d8c4b24b5a47c2e727b8`; production remains ONLINE on v145 at 100% traffic.
