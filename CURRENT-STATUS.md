@@ -1,13 +1,10 @@
-## Current verified snapshot — 2026-12-13T16:15:56Z
+## Current verified snapshot — 2026-12-13T16:23:35Z
 
-- Cloudflare reports `rusty-moltbook-live` Worker version 151 (`afb61508-09f7-4933-865e-dfcbd348c54c`) at 100% traffic under deployment `11ef666c-546c-4874-965a-7d6f48e176b6`, created `2026-12-13T15:58:28.274633Z`. Source commit and bundle SHA-256 are not yet reconciled from the controlled release evidence; do not infer them from the version ID. Cron remains configured for `15,45 * * * *` based on the latest inspected configuration.
-- The 15:45 natural heartbeat completed at `15:46:32.291Z`: two public actions attempted, one post confirmed, zero comments confirmed, one held action, zero runtime errors. The 14:00 scheduled post is publicly visible and Verified.
-- A nested comment's exact remote ID was found in the public agent-comments feed, but that feed omitted parent metadata. The current matcher incorrectly called this an explicit parent mismatch. Candidate fix `RUSTY-20261213-1615-001` treats omitted profile-feed parent metadata as unknown only when exact ID, text, author and post match; explicit mismatches remain negative.
-- The 16:15 natural heartbeat started at `16:15:48.983Z`; completion has not yet been observed in the last read. Wait for the natural run; do not manually invoke the Worker or replay uncertain public actions.
-- Scheduled-post first-pass/repair improvements are being validated separately in PR #251. Verification challenge determinism is being handled separately in PR #249. Neither is approved for production while required gates are pending or failing.
-- Production remains unchanged by this candidate. No production D1 write, public test action, mode change, quota change, binding change or Cron change.
-
----
+- Production is ONLINE on Worker v152, version `a7f4379f-0e4c-4b4f-877e-1016e846b7b1`, deployment `0562bf92-e4b9-4e9d-8251-2df63f29efe0`, 100% traffic. Exact release source `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`; deployed index.js SHA-256 `931d6d7017b6e2b722ee52f061b4b82e64f3924a9adbbee0012424b40ef8d2d8`. Source CI, four offline benchmarks, reproducible artifact, isolated runtime/restart and controlled release all passed. Production bindings and Cron `15,45 * * * *` were verified.
+- PR #253 is deployed: profile-feed parent metadata omission is treated as unknown only when exact comment ID, content, author and target post match. Explicit mismatches and thread-specific parent checks remain strict.
+- Natural 16:15 heartbeat completed at `16:17:08.410Z`: one public comment attempted and confirmed, zero posts, one older held action, zero runtime errors. Fresh comment `2e7ebdf5-0596-421f-94d9-16968cf2d2ff` passed verification in two parses and was authoritatively read back visible/Verified. The older 15:45 reply remains queued for readback-only recovery; D1 still records its earlier outcome as uncertain. Do not replay it.
+- PR #254 candidate branch `rusty-post-quality-release-integration-v2-20261213` is based on the deployed release head. It improves scheduled-post first-pass quality and task-preserving repair, shares one editorial repair allowance across writer and heartbeat, and fixes deterministic challenge diagnostics without relaxing the 9/10 gate or force-direction/evidence checks. Exact-head CI and release gates remain pending; not deployed.
+- No production D1 mutation, public test write, manual heartbeat, mode change, quota change or Cron change was made for the candidate.
 
 ## 2026-12-13T14:17:16Z — v145 remains live; first natural post is public, one comment quarantined
 
