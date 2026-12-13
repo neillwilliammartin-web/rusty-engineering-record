@@ -983,6 +983,7 @@ test('heartbeat stores the exact submission and verified public-readback evidenc
     accepted: true,
     status: 201,
     remoteId: 'moltbook-post-proof-1',
+    submittedAt: now,
     verificationRequired: true,
     verificationStatus: 'verified',
     verified: true,
@@ -1012,6 +1013,7 @@ test('heartbeat stores the exact submission and verified public-readback evidenc
   assert.equal(outcome.publicReadback, 'visible');
   assert.equal(outcome.submissionEvidence.status, 201);
   assert.equal(outcome.submissionEvidence.remoteId, 'moltbook-post-proof-1');
+  assert.equal(outcome.submissionEvidence.submittedAt, now);
   assert.equal(outcome.submissionEvidence.verificationRequired, true);
   assert.equal(outcome.submissionEvidence.verificationStatus, 'verified');
   assert.equal(outcome.submissionEvidence.verified, true);
@@ -1700,4 +1702,78 @@ test('a new scheduled wake refreshes the profile check even when the logical hea
   assert.equal(profileChecks, 1, 'a prior wake profile check must not mask this scheduled wake');
   assert.equal(result.profileCheck.available, true);
   assert.equal(result.researchProfileCompleted, 'b');
+});
+
+
+
+test('readback-only recovery uses the saved outcome timestamp for an old comment job', async () => {
+  const jobCreatedAt = '2026-12-12T01:15:52.688Z';
+  const submittedAt = '2026-12-13T01:45:57.614Z';
+  const now = '2026-12-13T02:15:57.000Z';
+  const h = createHarness({ now });
+  const id = 'old-comment-job-current-submission';
+  const idempotencyKey = 'moltbook:' + id;
+  const payload = { text: 'The exact comment submitted on the current day.', postId: 'parent-post' };
+  h.storage.intents.push(createPublicActionIntent({
+    id, idempotencyKey, kind: 'ordinary-comment', sourceId: 'parent-post',
+    payload, createdAt: jobCreatedAt
+  }));
+  h.storage.outcomes.push({
+    actionId: id,
+    idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'unavailable',
+    publicReadbackEvidence: { available: false, visible: false, evidence: 'old timestamp false negative' },
+    submissionEvidence: {
+      status: 201,
+      remoteId: 'comment-from-current-day',
+      submittedAt: null,
+      verificationRequired: true,
+      verificationStatus: 'pending',
+      verified: false
+    },
+    recordedAt: submittedAt,
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' }
+  });
+  const jobs = [createJob({
+    id, idempotencyKey, priority: 2, state: 'queued',
+    reason: 'retrying-readback-only-recovery',
+    kind: 'ordinary-comment', sourceId: 'parent-post', payload,
+    createdAt: jobCreatedAt
+  })];
+  let readbackCalls = 0;
+  let submitCalls = 0;
+  h.ports.platform.submit = async () => {
+    submitCalls += 1;
+    throw new Error('readback recovery must never resubmit the comment');
+  };
+  h.ports.platform.readPublic = async (_actionId, intent, submission) => {
+    readbackCalls += 1;
+    assert.equal(intent.createdAt, jobCreatedAt, 'the original saved intent timestamp must remain unchanged');
+    assert.equal(submission.remoteId, 'comment-from-current-day');
+    assert.equal(submission.submittedAt, submittedAt, 'the saved outcome time is the fallback for older outcomes');
+    return {
+      available: true,
+      visible: true,
+      verified: false,
+      remoteId: 'comment-from-current-day',
+      verificationStatus: 'pending',
+      evidence: 'public-comment-visible-but-verification-not-confirmed'
+    };
+  };
+
+  const result = await engine.runHeartbeat({
+    runId: 'recover-old-comment-by-readback',
+    leaseMs: 60_000,
+    jobs,
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(readbackCalls, 1);
+  assert.equal(submitCalls, 0);
 });
