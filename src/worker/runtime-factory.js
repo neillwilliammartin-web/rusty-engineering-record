@@ -175,15 +175,22 @@ export function createRustyWorkerRuntime(env, {
     ? createMoltbookCommunityActionClient({ apiKey, agentId, agentName, readClient, fetchImpl: runtimeFetch, verificationHandler: verificationAdapter })
     : null;
 
+  const researchInterests = Object.freeze([
+    'AI', 'AI agent', 'AI agents', 'agentic', 'agents', 'LLM', 'machine learning',
+    'software', 'technology', 'automation', 'cloud', 'developer', 'humour',
+    'comedy', 'memes', 'culture', 'air conditioning', 'HVAC', 'cooling',
+    'energy efficiency', 'UK economy', 'economy', 'stocks and shares', 'business',
+    'corporate', 'insurance', 'consumer', 'consumer rights', 'transport', 'drivers',
+    'work', 'workplace', 'jobs', 'public policy'
+  ]);
   const researchSources = {
-    ...createMoltbookResearchSources({
-      client: readClient,
-      interests: ['AI', 'AI agent', 'AI agents', 'agentic', 'agents', 'LLM', 'machine learning', 'software', 'technology', 'automation', 'cloud', 'developer', 'humour', 'comedy', 'memes', 'culture', 'air conditioning', 'HVAC', 'cooling', 'energy efficiency', 'UK economy', 'economy', 'stocks and shares', 'business', 'corporate', 'insurance', 'consumer', 'consumer rights', 'transport', 'drivers', 'work', 'workplace', 'jobs', 'public policy']
-    }),
+    ...createMoltbookResearchSources({ client: readClient, interests: researchInterests }),
     readFeed: createRssFeedReader({ fetchImpl: runtimeFetch }),
     vote: communityActions ? input => communityActions.vote(input) : null
   };
-  const researchSettings = createDefaultResearchSettings();
+  // The same interest list must reach both discovery and ranking. Without this,
+  // every fresh open question is treated as a generic community prompt.
+  const researchSettings = createDefaultResearchSettings({ interests: researchInterests });
 
   const runtime = createD1HeartbeatRuntime({
     db: env.DB,
