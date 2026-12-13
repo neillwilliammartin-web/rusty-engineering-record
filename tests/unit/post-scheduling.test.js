@@ -140,3 +140,53 @@ test('an already-visible saved post completes its queued job instead of submitti
   assert.equal(repository.slots.get(slot.key).state, 'completed');
   assert.equal(repository.jobs.size, 5);
 });
+
+
+test('a saved outcome explicitly proving no submission may be queued for its safe retry', async () => {
+  const localDate = '2026-12-13';
+  const slot = createDailyPostSlots(localDate).find(item => item.name === 'everyday-verdict');
+  const jobId = 'scheduled-post:' + slot.key;
+  const payload = { text: 'The exact post that was confirmed not sent.' };
+  const existingJob = createJob({
+    id: jobId,
+    idempotencyKey: 'post-slot:' + slot.key,
+    priority: 1,
+    state: 'held',
+    reason: 'public-readback-not-confirmed',
+    nextAttemptAt: '2026-12-13T18:30:00.000Z',
+    kind: 'post',
+    sourceId: slot.key,
+    payload,
+    scheduledAt: slot.scheduledAtUtc,
+    createdAt: '2026-12-13T18:16:00.000Z'
+  });
+  const repository = createRepository({
+    existingSlots: [slot],
+    existingJobs: [existingJob],
+    existingIntents: [{
+      id: jobId,
+      idempotencyKey: existingJob.idempotencyKey,
+      kind: 'post',
+      sourceId: slot.key,
+      payload,
+      createdAt: existingJob.createdAt
+    }],
+    existingOutcomes: [{
+      actionId: jobId,
+      idempotencyKey: existingJob.idempotencyKey,
+      transportOutcome: 'not-sent',
+      publicReadback: 'not-visible',
+      resolution: { state: 'not-visible', retryable: true, reason: 'submission-not-sent' }
+    }]
+  });
+
+  await ensureDailyPostJobs({
+    repository,
+    at: '2026-12-13T19:00:00.000Z',
+    liveStartedAt: '2026-12-13T00:00:00.000Z'
+  });
+
+  assert.equal(repository.jobs.get(jobId).state, 'queued');
+  assert.equal(repository.jobs.get(jobId).reason, 'confirmed-no-send-retry');
+  assert.equal(repository.slots.get(slot.key).state, 'queued');
+});
