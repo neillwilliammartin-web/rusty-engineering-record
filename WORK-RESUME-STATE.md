@@ -1,3 +1,13 @@
+## RUSTY-20261213-1613-001 — total-force diagnostic path corrected
+
+- Candidate PR #251 branch: `rusty-post-quality-release-integration-20261213`; code commit `5c1f7b548fcaf3915fd9944ffc39c5fd1dc840ca` at `2026-12-13T16:13:00Z`.
+- The corrected noisy tokenizer exposed a second issue: the combined refactor had removed “total force” as recognised operation evidence. The checker consequently failed at `operation-evidence-not-recognised` before reaching its intended force-direction quarantine.
+- Restored narrowly scoped total-force evidence recognition for two independently grounded force operands. The later direction guard remains mandatory; no force answer is submitted without source-grounded direction or an explicitly valid scalar change. The broad force-scaling exception remains removed.
+- Existing challenge regressions cover this exact path plus the noisy live 14:17 force-times-scalar case. Await exact-head challenge replay and full Source CI; inspect all four offline editorial benchmarks and artifact proof. Only then proceed to release parity and isolated restart/cleanup gates, merge, controlled promotion, and live Cloudflare hash verification.
+- Production remains unchanged; no D1 mutation, manual heartbeat or public-action replay.
+
+---
+
 ## RUSTY-20261213-1610-001 — challenge tokenization defect repaired in candidate
 
 - Active combined candidate: `rusty-post-quality-release-integration-20261213`, PR #251, based on release head `76cd7c22e9820fdf64b738c4f27e26e9e7a205f4`.
