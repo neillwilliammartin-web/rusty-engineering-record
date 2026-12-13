@@ -138,7 +138,7 @@ test('the solver prompt warns against repeating an answer from a recorded failur
   });
   assert.match(prompt, /A previous challenge was held because its interpretation was not proven/iu);
   assert.match(prompt, /Failure lesson: A previous challenge was held because its interpretation was not proven/iu);
-  assert.match(prompt, /Force vectors need explicit same/opposite direction; scalar scaling needs none/u);
+  assert.match(prompt, /Force sums need explicit same/opposite direction; scalar scaling does not/u);
   assert.match(prompt, /Use explicit operation cues; ignore unrelated names\/OCR; conflicts hold/u);
   assert.equal(prompt.includes('99.00'), false);
 });
@@ -380,7 +380,7 @@ test('learned challenge failures never suppress the core evidence and ambiguity 
   assert.match(prompt, /Quote full number phrases, units and final question exactly/iu);
   assert.match(prompt, /Quote both complete operands and the final question verbatim/iu);
   assert.match(prompt, /In explicit accelerates\/slows changes, inherit one speed unit only/iu);
-  assert.match(prompt, /Conflicting cues: hold; confidence below 0.95; never guess or mix dimensions/iu);
+  assert.match(prompt, /Conflicts: hold; confidence <0.95; never guess or mix dimensions/iu);
   assert.match(prompt, /Force sums need explicit same\/opposite direction; scalar scaling does not/iu);
   assert.match(prompt, /Use explicit operation cues; ignore unrelated names\/OCR; conflicts hold/iu);
   assert.ok(prompt.length <= 1_200, `verification prompt was ${prompt.length} characters`);
@@ -452,7 +452,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.match(prompt,/In explicit accelerates\/slows changes, inherit one speed unit only/iu);
  assert.match(prompt,/Force sums need explicit same\/opposite direction; scalar scaling does not/u);
  assert.match(prompt,/Use explicit operation cues; ignore unrelated names\/OCR; conflicts hold/u);
- assert.match(prompt,/Conflicting cues/iu);
+ assert.match(prompt,/Conflicts/iu);
  assert.match(prompt,/Quote full number phrases, units and final question exactly/iu);
  assert.match(prompt,/confidence below 0.95/iu);
  assert.ok(prompt.length <= 1_200, `verification prompt was ${prompt.length} characters`);
