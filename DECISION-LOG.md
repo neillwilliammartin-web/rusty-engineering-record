@@ -1,3 +1,16 @@
+# Decision 045 — Omitted profile-feed parent metadata is unknown, not a mismatch
+
+**Recorded:** 2026-12-13T16:15:56Z  
+**Change:** RUSTY-20261213-1615-001
+
+- The 15:46:32Z live action outcome carried a remote comment ID and authoritative profile-feed row, but the row omitted its parent field. The matcher converted that absence to null and incorrectly labelled the exact comment ID as `exact-comment-id-parent-mismatch`.
+- For an exact-ID profile-feed match, require matching content, Rusty identity and target post. If the feed omits every supported parent field, treat parent relation as unknown and confirm the comment's public visibility; do not claim the parent relation itself was independently verified.
+- If the profile feed explicitly supplies a different parent, keep the mismatch. Thread-specific feed matching remains strict.
+- This improves reporting and prevents a false-negative held reservation. It does not authorise replay of an uncertain write; it does not make readback a prerequisite for unrelated fresh work.
+- Regression coverage tests both omitted and explicitly mismatched parent metadata. The candidate is not deployed until exact-source and isolated release gates pass.
+
+---
+
 # Decision 044 — Public readback reports outcomes but never gates unrelated work
 
 **Recorded:** 2026-12-13T15:33:22.169Z  

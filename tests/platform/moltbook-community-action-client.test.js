@@ -114,6 +114,58 @@ test('comment readback can confirm an exact public profile comment when thread r
   assert.equal(result.verified, true);
 });
 
+test('exact profile-feed comment confirms visibility when the feed omits parent metadata', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() {
+      throw Object.assign(new Error('connection failed'), { code: 'CONNECTION_FAILED' });
+    },
+    async getAgentComments() {
+      return { success: true, data: { comments: [{
+        id: 'nested-comment-123', content: 'A useful contribution.', post_id: 'post_123',
+        created_at: '2026-12-07T12:00:03.000Z', author: { id: 'rusty-id', name: 'Rusty' }
+        // Profile feed omits parent_id even for nested comments.
+      }] } };
+    }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', parentCommentId: 'parent_456', commentText: 'A useful contribution.'
+  }), {
+    remoteId: 'nested-comment-123', submittedAt: '2026-12-07T12:00:00.000Z',
+    verificationRequired: false, verificationStatus: 'not-required', verified: true
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.authoritative, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.remoteId, 'nested-comment-123');
+  assert.equal(result.readbackSource, 'agent-profile-comments');
+});
+
+test('profile-feed explicit parent mismatch remains a negative exact-ID readback', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() {
+      throw Object.assign(new Error('connection failed'), { code: 'CONNECTION_FAILED' });
+    },
+    async getAgentComments() {
+      return { success: true, data: { comments: [{
+        id: 'nested-comment-123', content: 'A useful contribution.', post_id: 'post_123',
+        parent_id: 'different-parent', created_at: '2026-12-07T12:00:03.000Z',
+        author: { id: 'rusty-id', name: 'Rusty' }
+      }] } };
+    }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', parentCommentId: 'parent_456', commentText: 'A useful contribution.'
+  }), {
+    remoteId: 'nested-comment-123', submittedAt: '2026-12-07T12:00:00.000Z',
+    verificationRequired: false, verificationStatus: 'not-required', verified: true
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.authoritative, true);
+  assert.equal(result.found, true);
+  assert.equal(result.visible, false);
+  assert.equal(result.evidence, 'exact-comment-id-parent-mismatch');
+});
+
 test('profile-feed absence is not proof and thread readback errors retain redacted endpoint diagnostics', async () => {
   const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
     async getPostComments() {

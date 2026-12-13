@@ -1,3 +1,14 @@
+## Current verified snapshot — 2026-12-13T16:15:56Z
+
+- Cloudflare reports `rusty-moltbook-live` Worker version 151 (`afb61508-09f7-4933-865e-dfcbd348c54c`) at 100% traffic under deployment `11ef666c-546c-4874-965a-7d6f48e176b6`, created `2026-12-13T15:58:28.274633Z`. Source commit and bundle SHA-256 are not yet reconciled from the controlled release evidence; do not infer them from the version ID. Cron remains configured for `15,45 * * * *` based on the latest inspected configuration.
+- The 15:45 natural heartbeat completed at `15:46:32.291Z`: two public actions attempted, one post confirmed, zero comments confirmed, one held action, zero runtime errors. The 14:00 scheduled post is publicly visible and Verified.
+- A nested comment's exact remote ID was found in the public agent-comments feed, but that feed omitted parent metadata. The current matcher incorrectly called this an explicit parent mismatch. Candidate fix `RUSTY-20261213-1615-001` treats omitted profile-feed parent metadata as unknown only when exact ID, text, author and post match; explicit mismatches remain negative.
+- The 16:15 natural heartbeat started at `16:15:48.983Z`; completion has not yet been observed in the last read. Wait for the natural run; do not manually invoke the Worker or replay uncertain public actions.
+- Scheduled-post first-pass/repair improvements are being validated separately in PR #251. Verification challenge determinism is being handled separately in PR #249. Neither is approved for production while required gates are pending or failing.
+- Production remains unchanged by this candidate. No production D1 write, public test action, mode change, quota change, binding change or Cron change.
+
+---
+
 ## 2026-12-13T14:17:16Z — v145 remains live; first natural post is public, one comment quarantined
 
 - Production remains ONLINE on v145 at 100% traffic; no candidate release has been deployed.

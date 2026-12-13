@@ -100,7 +100,15 @@ function inspectCommentRows(rows, {
     const actualPostId = String(comment.post_id ?? comment.postId ?? comment.post?.id ?? '');
     return profileFeed ? actualPostId === postId : (!actualPostId || actualPostId === postId);
   };
-  const parentMatches = comment => (comment.parent_id ?? comment.parentCommentId ?? comment.parentId ?? null) === parentId;
+  const parentMatches = comment => {
+    const parentFields = ['parent_id', 'parentCommentId', 'parentId'];
+    const parentIsReported = parentFields.some(field => Object.hasOwn(comment, field));
+    // The agent-profile comments feed can omit parent metadata. With an exact
+    // submission ID, matching content, author and post, an omitted parent is
+    // unknown rather than evidence that the comment belongs to another thread.
+    if (profileFeed && !parentIsReported) return true;
+    return (comment.parent_id ?? comment.parentCommentId ?? comment.parentId ?? null) === parentId;
+  };
   if (expectedCommentId) {
     const exact = comments.find(comment => String(comment.id ?? '') === expectedCommentId);
     if (exact) {

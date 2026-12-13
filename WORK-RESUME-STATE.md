@@ -1,3 +1,15 @@
+## 2026-12-13T16:15:56Z — profile-comment readback false-negative candidate (RUSTY-20261213-1615-001)
+
+- Production readback: Cloudflare reports Worker version `151`, version ID `afb61508-09f7-4933-865e-dfcbd348c54c`, deployment `11ef666c-546c-4874-965a-7d6f48e176b6`, 100% traffic from `2026-12-13T15:58:28.274633Z`. The version metadata returned by Cloudflare does not itself identify the source commit or bundle SHA; reconcile release provenance before making a source/hash claim. Cron and bindings were not changed by this read-only inspection.
+- The 15:45 natural heartbeat completed at `15:46:32.291Z`: two public actions attempted, one confirmed post, zero confirmed comments, one held comment; zero runtime errors. The 14:00 scheduled post `7b288913-e137-4fa0-9513-c1308a96b93f` was publicly read back as visible and Verified. No new comment was confirmed.
+- The held nested comment had accepted remote ID `d4c2b525-2ddb-4e3f-9c81-0295085f7dbc`; exact profile-feed lookup found the ID, content and post, but returned `exact-comment-id-parent-mismatch` because the profile feed omitted parent metadata. This is a readback matcher false negative, not evidence that the comment was absent.
+- Candidate branch `rusty-profile-readback-parent-unknown-20261213`, based on release head `76cd7c22e9820fdf64b738c4f27e26e9e7a205f4`. Source commit `cf862a36304c2ca9140adad378571da1806557c1`; regression-test commit `34a12c34cb901dc64b4113027531cc69bb66c386`. It treats omitted parent metadata as unknown only for exact-ID profile-feed matches with matching content, author and post; explicit mismatches remain negative.
+- Exact-head Source CI, full test suite, four offline 9/10 benchmarks, reproducible artifact and isolated D1/network/scheduled-handler/two-version restart/cleanup are still pending. No PR opened yet; finish documentation and then run the candidate gates.
+- At `16:15:48.983Z`, the next natural heartbeat record had started but no completed report or worker-run count was available yet. Do not invoke a manual heartbeat. Recheck the natural run, and never replay the held comment.
+- Separate scheduled-post generator candidate PR #251 and verification challenge candidate PR #249 remain independent open work. Do not merge or deploy any candidate with failed/pending gates. Keep 9/10 editorial and challenge evidence safeguards unchanged.
+
+---
+
 ## 2026-12-13T14:17:16Z — natural v145 Profile A heartbeat complete; PR #218 carries next fixes
 
 - The 14:15 heartbeat ran naturally on v145 and completed Profile A. Authenticated `/agents/status` and public profile access succeeded.
