@@ -250,16 +250,18 @@ test('community comment readback reports public visibility separately while veri
 test('thread comment verification challenge is solved before the action is considered verified', async () => {
   const fake = fakeFetch([response({
     success: true,
-    data: { comment: { id: 'comment-needs-verification' }, verification: {
+    data: { comment: { id: 'comment-needs-verification', created_at: '2026-12-07T12:00:04.000Z' }, verification: {
       verification_code: 'comment-code',
       challenge_text: 'What is 2 + 3?'
     } }
   })]);
   const handled = [];
+  const contexts = [];
   const client = createMoltbookCommunityActionClient({
     apiKey: 'key', readClient: readClient(), fetchImpl: fake.fetchImpl,
-    verificationHandler: async result => {
+    verificationHandler: async (result, context) => {
       handled.push(result);
+      contexts.push(context);
       return { status: 'verified', verified: true };
     }
   });
@@ -283,6 +285,9 @@ test('thread comment verification challenge is solved before the action is consi
   });
   assert.equal(handled.length, 1);
   assert.equal(handled[0].data.verification.verification_code, 'comment-code');
+  assert.equal(contexts[0].submittedAt, '2026-12-07T12:00:04.000Z');
+  assert.equal(contexts[0].createdAt, '2026-12-07T12:00:04.000Z');
+  assert.equal(result.submittedAt, '2026-12-07T12:00:04.000Z');
   assert.equal(result.verificationStatus, 'verified');
   assert.equal(result.verified, true);
 });
