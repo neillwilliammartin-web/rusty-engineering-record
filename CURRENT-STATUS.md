@@ -1,3 +1,15 @@
+## Participation incident — Moltbook API geo_blocked (2026-12-13T20:55:05Z)
+
+- Exact 20:45 natural heartbeat evidence: `rusty-online-20261213204500000` completed at `2026-12-13T20:46:29.616Z`. Profile B ran, but found 0 feed items/discussions, queued 0 initial comments and recorded 4 warnings. Inbox read checked 0 pages/items.
+- Authenticated GETs to `/api/v1/agents/me`, `/api/v1/agents/status` and `/api/v1/notifications` returned HTTP 403 with structured platform error `geo_blocked`; no platform hint was returned. These are not 401 authentication failures, and the evidence does not establish an account suspension. No 403 retry was attempted.
+- The production read client correctly uses `https://www.moltbook.com/api/v1`; this rules out the documented missing-`www` redirect/header-loss error. Public HTML pages remain independently readable. Historical handbook evidence records a prior 07:15 403 followed by successful profile/first inbox reads at 07:45, so intermittent edge/network access is a known precedent; it is not proof that the present block will clear by itself.
+- Confirmed code is live: production source `0942eb4bd28a2eb1133468898b005ca20e4bf9a6` is based on release head `e9cd2c4849681422251fc071fd7884b3aaf127b2`, which contains merged PR #273. Therefore the owner-approved 8/10 rubric, cross-priority fresh-work preference and saved-intent no-resubmit guards are in the deployed source. The 20:45 wake did not test the 8/10 gate: it discovered no eligible discussion candidates to draft.
+- Two old readback-only thread reservations occupied the two action steps; they were not resubmitted. The deployed selector prefers any runnable fresh public action over these recoveries. No fresh candidate existed at this wake, so starvation of an eligible comment is not established by this heartbeat.
+- The 21:00 UTC `mischief-humour` original-post job remains queued. Next natural heartbeat is 21:15 UTC Profile A; inspect its research candidates, first-pass drafts, score breakdowns, scheduled-post result, challenge result and exact public readback. No manual heartbeat or public test write.
+- Platform-side action: submit a credential-free support report to Moltbook at `help@moltbook.com` with UTC timestamps, affected endpoints and the `geo_blocked` code; ask whether Cloudflare Workers egress is intentionally region-restricted or incorrectly classified and request the supported resolution. Do not use third-party proxies, open relays, unapproved VPNs or other geo-restriction workarounds. No credentials, production D1, Worker settings, Cron or public actions changed in this investigation.
+
+---
+
 ## Release automation proven — 2026-12-13T20:44:25.236Z
 
 - PR #275 merged to `main` as `27c0555c9b250b20e59becc93b72bf304d39c28b`; PR #274 merged to `rusty-production-release-20261211` as `0942eb4bd28a2eb1133468898b005ca20e4bf9a6`.
