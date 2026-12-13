@@ -345,6 +345,7 @@ test('runtime wires due conversation returns through live thread reads and the N
 });
 
 
+// End-to-end publishing proof: persist intent, submit once, then require public readback.
 test('real scheduled-post path uses Neuron-accounted AI, the creative library and saves inspiration only after public confirmation', async () => {
   const now = '2026-12-08T09:00:00.000Z';
   const aiCalls = [];
