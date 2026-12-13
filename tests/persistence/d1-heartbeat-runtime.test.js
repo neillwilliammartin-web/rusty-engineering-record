@@ -2437,3 +2437,25 @@ test('expired notifications are durably removed from the pending inbox', async (
   assert.equal(expired.expiryReason, 'notification-older-than-72-hours');
   assert.equal((await runtime.repository.listPendingNotifications(10)).length, 0);
 });
+
+test('an official heartbeat without a publicly confirmed comment cannot be reported as completed', async () => {
+  const clock = createFakeClock('2026-12-11T03:15:10.000Z');
+  const runtime = createD1HeartbeatRuntime({
+    db: createD1(),
+    limits: limits(),
+    clock,
+    platform: createFakePlatform(),
+    research: { async runCycle() { return { discussionsFound: 0, warnings: [] }; } }
+  });
+  const result = await runtime.run({
+    runId: 'comment-required-runtime',
+    logicalHeartbeatId: 'rusty-online-20261211031500000',
+    scheduledSlot: '2026-12-11T03:15:00.000Z',
+    wakeSlot: '2026-12-11T03:15:00.000Z',
+    workProfile: 'a',
+    requireCommentPerHeartbeat: true
+  });
+  assert.equal(result.heartbeatReport.status, 'completed-with-holds');
+  const report = await runtime.getHeartbeatReport('rusty-online-20261211031500000');
+  assert.ok(report.report.problems.includes('comment-required-not-publicly-confirmed'));
+});
