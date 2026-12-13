@@ -564,7 +564,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
   assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, writingInput.sharedCreativeContext.writingFeedbackRules);
   assert.deepEqual(writingInput.sharedCreativeContext.writingFeedbackRules, [
-    'Make the useful point explicit: give a reason, distinction, consequence or genuine question.',
+    'Make the useful point explicit: give a reason, distinction, consequence or genuine question that adds something.',
     'Add a fresh, fair contrast or playful turn that fits the exact discussion; avoid bland agreement and forced humour.',
     'Raise the total to at least 9/10 while ensuring every editorial category scores at least one.'
   ]);
