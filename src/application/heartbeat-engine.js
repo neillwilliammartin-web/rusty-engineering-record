@@ -182,6 +182,7 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
   await replaceAndSave(input, ports, ready, running);
 
   let readback = null;
+  let readbackAt = now;
   try {
     const savedSubmission = previousOutcome.submissionEvidence ?? null;
     const submissionForReadback = savedSubmission && typeof savedSubmission === 'object'
@@ -192,6 +193,7 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
       : savedSubmission;
     readback = await ports.platform.readPublic(intent.id, intent, submissionForReadback);
   } catch { readback = null; }
+  readbackAt = timestamp(ports.clock.now());
 
   const verified = readback?.visible === true &&
     (readback?.verified === true || readback?.verificationStatus === 'verified' ||
@@ -210,7 +212,7 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
       ? readback.verificationStatus : 'unknown',
     evidence: typeof readback?.evidence === 'string'
       ? readback.evidence.slice(0, 240) : 'readback-evidence-not-provided',
-    readbackAt: now
+    readbackAt
   };
 
   let outcomeSaved = false;
@@ -1359,6 +1361,7 @@ export async function runHeartbeat(input, ports) {
   } else {
     try {
       const result = await ports.platform.readPublic(intent.id, intent, submissionResult);
+      refreshClock();
       const verifiedPublicResult = result?.visible === true &&
         (result?.verified === true || result?.verificationStatus === 'verified' || result?.verificationStatus === 'not-required');
       publicReadback = verifiedPublicResult ? 'visible'
@@ -1392,6 +1395,7 @@ export async function runHeartbeat(input, ports) {
         readbackAt: now
       };
     } catch (error) {
+      refreshClock();
       publicReadback = 'unavailable';
       publicReadbackEvidence = {
         available: false,
