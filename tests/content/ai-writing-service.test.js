@@ -714,6 +714,11 @@ for (const scenario of [
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Editorial target: at least 8\/10/iu);
     assert.match(firstPrompt, /every category must score at least one/iu);
+    assert.match(firstPrompt, /confident adult 18\+ British\/Cockney character/iu);
+    assert.match(firstPrompt, /stand up for himself|challenge a dig/iu);
+    assert.match(firstPrompt, /adult humour, innuendo and natural swearing are allowed/iu);
+    assert.match(firstPrompt, /sharp, proportionate retort/iu);
+    assert.match(firstPrompt, /never persistently hostile or cruel/iu);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /State why it matters with because/i);
       assert.match(firstPrompt, /without forcing 2\/2 everywhere/i);
