@@ -683,7 +683,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const temporarilySkipped = candidates.filter(item =>
         item.status === 'join-queued' ||
         (item.status === 'ai-skipped' && item.skipUntil && Date.parse(item.skipUntil) > nowMs) ||
-        (item.status === 'ai-deferred' && item.nextAttemptAt && Date.parse(item.nextAttemptAt) > nowMs)
+        (item.status === 'ai-deferred' && item.nextAttemptAt && Date.parse(item.nextAttemptAt) > nowMs) ||
+        (item.status === 'ai-deferred' && Number(item.draftQaAttemptCount ?? 0) > 0 &&
+          Number.isFinite(Date.parse(item.lastDraftAttemptAt ?? '')) &&
+          Date.parse(item.lastDraftAttemptAt) + 24 * 60 * 60_000 > nowMs)
       ).map(item => item.subjectId);
       const openJobs = typeof repository.listOpenJobs === 'function' ? await repository.listOpenJobs(1000) : [];
       const openThreadKeys = openJobs.filter(job => job.kind === 'thread-participation').map(job => job.sourceId);
