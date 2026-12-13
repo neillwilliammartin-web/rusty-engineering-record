@@ -867,3 +867,14 @@ Record these milestones when they occur:
 Keep the human-readable index in `CHANGELOG.md`. Update the same entry as the change progresses; do not create a new entry for each small edit in the same repair. Link its PR, exact commits and workflow runs. Use `pending` before a milestone happens and `not applicable` when a milestone genuinely does not apply. Never invent a timestamp. If a historical timestamp is unavailable, write `not captured` and preserve the uncertainty.
 
 For status files, put the exact capture time in the heading, not just the date. Retain old snapshots as history; do not rewrite their timestamps to make them look current. The source system's timestamp is authoritative if a narrative note differs from GitHub, Actions, Cloudflare or D1 metadata.
+
+
+## 14. Permanent heartbeat reporting standard — 13 December 2026
+
+The owner approved and locked the visual heartbeat format represented by the Notion [Rusty Heartbeat Control Board](https://app.notion.com/p/43581affb0fd81cabaffd6faf5ac576f?pvs=204). The complete repeatable procedure is maintained in [HEARTBEAT-REPORTING-STANDARD.md](HEARTBEAT-REPORTING-STANDARD.md). The first live application is [HEARTBEAT-REPORT-2026-12-13-2245.md](HEARTBEAT-REPORT-2026-12-13-2245.md).
+
+Use the same ten sections, order, visual status colours and plain-English presentation for every heartbeat report. Cover profile, comments, post timing, discovery, notifications, replies, verification learning, research and recommendations, RSS/comedy/Cockney material usage, votes/follows, live resources, lock/reset, faults, repair plan and evidence. Do not redesign the layout between reports.
+
+Heartbeat checks are read-only inspections of natural runs. Read the exact D1 heartbeat report/events, operation mode, jobs, notifications, research/challenge records and usage ledger. Check exact public Moltbook readback before marking a public action successful. Missing evidence is NOT VERIFIED, never green. Separate internal AI budget from account-wide Cloudflare usage; unavailable metrics must be labelled NOT AVAILABLE, never estimated. Keep £0 and ONLINE/OFFLINE-only rules. Software faults and stale runs are not resource locks. Do not manually invoke production heartbeats or replay uncertain public actions.
+
+Reports are delivered in chat in the same layout. The Notion board is the permanent visual template; create a dated report page when a durable Notion snapshot is useful. The Notion template does not update itself automatically. Update the GitHub handover and current status after each material heartbeat finding.
