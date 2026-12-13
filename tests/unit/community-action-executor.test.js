@@ -619,10 +619,12 @@ test('accepted comment submission time is persisted for later readback-only reco
 
 test('reused accepted reservation passes saved submission evidence, not the later outcome time, and never resubmits', async () => {
   const h = createHarness({ now });
+  const submittedAt = '2026-12-07T12:00:01.000Z';
   const recordedAt = '2026-12-07T12:00:04.000Z';
   const { ports, repository, calls } = communityPorts(h, {
     readback: async (_intent, submission) => {
       assert.equal(submission.remoteId, 'comment-from-prior-outcome');
+      assert.equal(submission.submittedAt, submittedAt);
       assert.equal(submission.recordedAt, undefined, 'later outcome-recorded time must not masquerade as the submission time');
       return { available: true, authoritative: true, visible: true, verified: false,
         verificationStatus: 'pending', remoteId: 'comment-from-prior-outcome' };
@@ -640,7 +642,7 @@ test('reused accepted reservation passes saved submission evidence, not the late
     transportOutcome: 'accepted',
     recordedAt,
     resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' },
-    submissionEvidence: { accepted: true, remoteId: 'comment-from-prior-outcome' }
+    submissionEvidence: { accepted: true, remoteId: 'comment-from-prior-outcome', submittedAt }
   };
   ports.storage.outcomes.push(previousOutcome);
   ports.storage.getPublicOutcome = async actionId =>
@@ -653,6 +655,7 @@ test('reused accepted reservation passes saved submission evidence, not the late
   }, ports);
   assert.equal(result.job.state, 'completed');
   assert.equal(result.publicReadback, 'visible-unverified');
-  assert.equal(calls.readbackSubmissions[0].recordedAt, recordedAt);
+  assert.equal(calls.readbackSubmissions[0].submittedAt, submittedAt);
+  assert.equal(calls.readbackSubmissions[0].recordedAt, undefined);
   assert.equal(calls.submits.length, 0);
 });
