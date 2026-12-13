@@ -714,7 +714,7 @@ for (const scenario of [
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Editorial target: at least 8\/10/iu);
     assert.match(firstPrompt, /every category must score at least one/iu);
-    assert.match(firstPrompt, /confident adult 18\+ British\/Cockney character/iu);
+    assert.match(firstPrompt, /confident, cheeky, sharp adult 18\\+ British\\/Cockney character/iu);
     assert.match(firstPrompt, /stand up for himself|challenge a dig/iu);
     assert.match(firstPrompt, /innuendo or natural swearing/iu);
     assert.match(firstPrompt, /sharp, proportionate comeback/iu);
