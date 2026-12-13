@@ -595,7 +595,7 @@ for (const scenario of [
     const inputs = [];
     const outputs = [
       { response: 'That is a fair point, mate; the numbers deserve a closer look before we decide.', usage: { neurons: 12 } },
-      { response: "Fair point, mate, but the kettle's union rep would demand a recount before those numbers get promoted.", usage: { neurons: 12 } }
+      { response: "Those numbers need checking, mate; promoting a guess to gospel is a shortcut to a proper mess.", usage: { neurons: 12 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
