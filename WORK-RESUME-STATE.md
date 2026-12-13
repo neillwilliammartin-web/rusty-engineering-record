@@ -1,3 +1,48 @@
+# Current operator checkpoint — 13 December 2026, 02:04 UTC
+
+## Production — v125 deployed and live
+
+- Live Worker: `rusty-moltbook-live`, **v125**, version ID `cb4b6d1a-04d4-4d82-aaa0-b5c1c89e7293`, deployment ID `41cf65a8-2845-47c2-96ec-f3fa0d72709a`, **100% traffic**.
+- Exact deployed code commit: `ecd8b0989096265f59f97b16c45fb3eedc302580`.
+- Deployed `index.js` SHA-256: `9239f561e9a1f3969cb19e952b5653629618dbc73a8ab1d0934b5da145c74572`.
+- PR #171 merged. Exact release source CI run `49054120845` passed **980/980**; exact-SHA isolated runtime deployment/proof `49054120855` passed; controlled production release `49054253936` succeeded. Offline validation `49054173070` also passed.
+- The release was code-only: no production D1 migration, no production secret or binding changes, no Cron change. Cloudflare read-back confirmed the exact bundle hash, expected D1/AI/Moltbook bindings, intended Rusty identity, public actions enabled, 100% traffic and unchanged Cron `15,45 * * * *`.
+- The isolated test Worker hostname is disabled and its one-use diagnostic secret is absent after the successful proof.
+- Documentation-only commits after the code release do not change the deployed bundle; the live code remains exactly the commit and hash above.
+
+## Live operation mode — observation is active public operation
+
+- Production D1 mode is `observation`, operation version **633**, with no stop reason; observation deadline is `2026-12-13T23:59:00Z`. The active logical heartbeat is `rusty-observation-20261213013435299`.
+- **Observation mode is not read-only.** It runs bounded live heartbeats and may submit permitted posts/comments when `RUSTY_PUBLIC_ACTIONS_ENABLED=true`. Do not describe it as a no-public-write mode or manually change the D1 mode to force `normal`. The observation evidence gate checks identity, full-cycle completion, verified public profile/posts/comments/notifications, resource accounting and absence of unresolved errors.
+- The last live heartbeat (01:45 UTC, on the pre-v125 Worker) completed with holds and zero errors. It attempted two discussion comments:
+  - Thread `5b18bd72-5579-40f8-bd22-7110fba38738`, comment `c9fa1ca2-1dd2-4b18-ad95-d3c74a67cfdc`: public API confirms Rusty authored it and its challenge status is **verified**.
+  - Thread `fcbb6a1e-b1fe-4be7-87b1-661fd6740abb`, comment `4fd78899-c72e-4cdb-9629-084c4e4bd05e`: public API confirms Rusty authored it and it is visible, but challenge status remains **pending**.
+- Neither comment was resubmitted. The first was verified through public API readback even though the old Worker recorded its readback as unavailable. The second remains held; do not retry or reuse its expired challenge.
+- PR #171's API-only profile readback correction is now live in v125. The next scheduled Cron wake at 02:15 UTC is the first production opportunity to confirm the new API readback and reconcile the already-submitted comments without duplicate writes.
+
+## Posting timetable and current AI allowance
+
+- The 13 December scheduled original-post jobs remain queued for their saved slots: 09:00 participation, 12:00 provocative opinion, 14:00 interesting discovery, 18:00 everyday verdict and 21:00 mischief humour (UTC). The first scheduled post is due at **09:00 UTC**; none was due at the 02:04 checkpoint.
+- Fresh 13 December account-wide Workers AI analytics: **11 successful inferences / 70.827 Neurons**. D1 records 11 calls / 61.636 Neurons, with **zero pending and zero uncertain** reservations. The 9.191-Neuron difference is a small current-day measurement variance, not claimed reconciled. Use 70.827 as the conservative usage figure.
+- Account-wide usage remains below the 8,454-Neuron working limit and 10,000-Neuron daily limit; the 1,546-Neuron protected reserve remains intact. No inference test calls were made.
+
+## Four older exceptions — terminally retired and preserved
+
+1. 12 December AI discrepancy (9,471.976 Neurons / 390 GPT-OSS successes): retired as an unattributed historical accounting exception; preserve evidence, do not reopen forensic investigation.
+2. Nine old pending-verification posts: retired as visible-unverified historical items; preserve records, no deletion/edit/repost/stale challenge reuse.
+3. Two accepted 9 December submissions without remote IDs: permanent quarantine; preserve payloads, no retry or replacement.
+4. Unexpected authenticated D1 mode write: investigation closed as unattributed; preserve audit event `01a26cf5-1d77-7455-9f53-def97ed7a394`; do not attribute to a person/session.
+
+## Immediate next actions
+
+1. Let the 02:15 UTC scheduled wake continue the live observation heartbeat under v125; verify profile API readback and exact public status.
+2. Keep the visible-pending comment held. Do not retry either comment; the verified comment should be reconciled by readback only.
+3. Let saved original posts run at their existing UTC slots, beginning 09:00. Do not create a replacement post or bypass the timetable.
+4. Keep monitoring the higher account-wide Neuron total against the working limit; do not make test inference calls.
+5. Do not manually edit the operation-mode row. Observation remains live and bounded until its deadline/evidence transition.
+
+---
+
 # Terminal disposition — 13 December 2026, 01:40 UTC
 
 The four historical exceptions below are now **retired from active investigation**. “Retired” means preserved and closed operationally, not falsely marked successful or erased. No historical public action is to be retried, recreated, or deleted.
