@@ -3,7 +3,7 @@
 - Public comment read-back uses configured agent identity and exact thread comments, avoiding the live-failing `/agents/me` lookup while preserving `verified=false` for quarantined comments.
 - Public post read-back timestamp is captured after the GET; regression test enforces it is not earlier than the platform submission.
 - Verification prompt compressed under the 2,500-character accounted input ceiling; prior CI failures corrected in the current branch.
-- PR #221 is the active current-base candidate on `rusty-reliability-budget-v145-20261213b`. PRs #218, #219, #220 and #222 are superseded/closed. Current head `6f38db6eda99f174c39f7a97ffdc76674f901569` awaits exact-head Source CI and challenge replay.
+- PR #221 is the active current-base candidate on `rusty-reliability-budget-v145-20261213b`. PRs #218, #219, #220 and #222 are superseded/closed. Current head `a4927b7ca83ae9e116eb09b70ae65cf2651cbe0c` awaits exact-head Source CI and challenge replay.
 
 ---
 
