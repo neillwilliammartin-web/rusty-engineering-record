@@ -916,7 +916,7 @@ function normalizeCueTokens(value) {
   return tokens.map(token => token.replace(/^acelerat(e|es|ed|ing)$/u, 'accelerat$1'));
 }
 
-function deriveExplicitProductOperands(challengeText) {
+export function deriveExplicitProductOperands(challengeText) {
   const tokens = normalizeCueTokens(challengeText);
   const timesIndexes = tokens.map((token, index) => token === 'times' ? index : -1).filter(index => index >= 0);
   if (timesIndexes.length !== 1) return null;
