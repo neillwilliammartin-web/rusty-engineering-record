@@ -1608,7 +1608,9 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'A speed change explicitly phrased as accelerates/slows by X may inherit one clear speed unit; never cross dimensions.',
       'Missing or conflicting cues: confidence below 0.95; never guess or mix dimensions.',
       'Force vectors need explicit same/opposite direction; scalar scaling needs none. Multiplying one force magnitude by a dimensionless scalar is valid scaling.',
-      'Use complete operation phrases/symbols only; ignore unrelated names, OCR fragments and partial words; conflicts mean hold.',
+      hasLearning
+        ? 'Use complete operation phrases/symbols; ignore distractors/partial words; hold conflicts.'
+        : 'Use complete operation phrases/symbols only; ignore unrelated names, OCR fragments and partial words; conflicts mean hold.',
       'JSON keys: operandA, operandB, operator, confidence, aE, bE, opE, qE; Primitive values only.',
       correction,
       'Puzzle:', JSON.stringify(puzzle)
