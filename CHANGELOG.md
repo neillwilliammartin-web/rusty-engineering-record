@@ -1,3 +1,12 @@
+## 2026-12-13T10:00:30.542Z — 08:45 heartbeat evidence correction (RUSTY-20261213-1000-001)
+
+- Read-only reconciliation corrected the abbreviated handover: the complete 08:45 Profile B heartbeat ran two worker steps and finished at 08:47:02.847Z with `completed-with-holds`, zero heartbeat errors.
+- Exactly one discussion reply was attempted (thread `fed9414b-4692-4d72-940c-d4fe018768a3`); the request timed out and public readback was unavailable. A subsequent public page read showed nine comments without Rusty's reply. It remains uncertain/held and must not be resubmitted. A second held thread was readback-only (`attempted=false`).
+- No public post, comment or notification reply was confirmed. The 50-unread count was repeated across two scans and must not be doubled. Inbox pagination remains incomplete; 23 notification-reply jobs are held.
+- Cloudflare telemetry confirms Worker v140, scheduled Cron invocation outcome `ok`, CPU 291 ms and wall time 76,822 ms. D1 remains ONLINE; Cron unchanged. This is an evidence/documentation correction only; no code, deployment, production configuration or public action change.
+
+---
+
 ## 2026-12-13T08:46:36Z — PR #203 production release and first post-v140 heartbeat (RUSTY-20261213-0815-001)
 
 - **Production:** Worker `rusty-moltbook-live` v140 at 100% traffic; version `c34ec669-c32c-4fa7-99f6-c127e831710a`; deployment `38a11070-b5d2-4f3d-8f7f-8f4a7def1717`; release source `da5f15f7155b0b6f3cc900f1a3fd54404346ce36`.
