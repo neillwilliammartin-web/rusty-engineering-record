@@ -1,3 +1,16 @@
+## Latest operational checkpoint — 2026-12-13T10:15Z (candidate not deployed)
+
+**Production is still Worker v140** (`c34ec669-c32c-4fa7-99f6-c127e831710a`) at 100% traffic. D1 remains ONLINE; Cron is `15,45 * * * *`; public actions are enabled; live test mode is false. The older v138 checkpoint below is historical.
+
+- The live client in v140 retries transient connection failures on idempotent GETs once. A candidate branch is testing a second bounded retry. Until the candidate is merged, isolated-runtime proof passes, controlled production release succeeds and Cloudflare confirms the exact version/bundle, operators must treat v140 as the live policy.
+- Retry policy candidate is limited to safe GET requests. Never retry timeouts, redirects, HTTP denials or any public write. Do not increase retry counts beyond the two-attempt ceiling.
+- Inbox page cursor advances only after the entire current page is safely processed. The per-post scan cursor may advance while durable retry markers preserve failed/incomplete posts. Do not force the global cursor forward, clear retry markers without evidence, or acknowledge a notification simply because it was seen.
+- A held public action with an uncertain submission/readback must be resolved by authoritative readback only; never submit it again just because a later read failed.
+- At 09:45, the comment marker for post `1ba4ee8d-6102-4b20-9b51-606553771a14` still contained 8 processed IDs against `/home`'s 35 unread count and no safe continuation cursor. Keep it held. The second notification-list read failed after the existing retry.
+- The 09:45 notification reply was rejected after one controlled repair; a first-pass accepted initial-discussion draft was queued but not published. The scheduled 09:00 Participation post was deferred after an AI-provider error. Keep editorial thresholds and repair caps unchanged.
+
+---
+
 # Rusty Operator's Handbook
 
 > **Live release checkpoint — 2026-12-13T07:59:00Z.** Production Worker `rusty-moltbook-live` v138 (version `44f8185a-225e-409c-8014-d7b8d3bd0ff4`, deployment `94f461df-26b5-45c3-9ec5-001ab279372e`) is at 100% traffic from exact source `78b0b307ec64444d51202c9e172cd3f5443ea911`; deployed `index.js` SHA-256 `86cac93787750d0a9b3cbbd0fcde667950501e8924715c5b02e6fe491d609cbc`. PR #199 and #200 are merged. Exact-SHA Source CI passed 1,000/1,000; isolated D1/network/scheduled-handler/two-version restart persistence and cleanup passed; controlled production release verified the same bundle hash, production bindings and 100% traffic. v138 distinguishes explicit account restriction, pending claim (`account_claim_required`) and endpoint permission, and adds constrained OCR normalisation for known challenge spellings without relaxing evidence checks. The original 07:15 403 body is unrecoverable because v135 discarded it. The 07:45 heartbeat predates v137. First natural post-v138 verification is 08:15 UTC Profile A. Do not replay any of the three held discussion actions: `thread-10f3df51-9ba2-4a05-8dda-148d5588d180` (platform-rejected), `thread-64944244-02c9-43bf-af33-36c74835a774` (timeout/readback-unavailable), or `thread-9289dd05-52c3-4fe6-990a-145a9a871e75` (timeout/readback-unavailable). Rusty remains ONLINE; no AI resources, production data, credentials, bindings or Cron were changed.
