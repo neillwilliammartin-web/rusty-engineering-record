@@ -1,3 +1,18 @@
+# Decision 049 — Use the assistant-operated, owner-gated automatic production release pipeline
+
+**Recorded:** 2026-12-13T20:44:25Z  
+**Proven release:** source commit `0942eb4bd28a2eb1133468898b005ca20e4bf9a6`; Cloudflare Worker version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5`.
+
+- The normal release route is exact-head Source CI → merge to `rusty-production-release-20261211` → automatic exact-SHA isolated runtime/restart/cleanup proof → automatic owner-gated `workflow_run` production promotion → independent Cloudflare read-back.
+- The automatic promotion trigger requires a successful isolated runtime workflow from a push to the release branch by `neillwilliammartin-web`. The previous hard-disabled `&& false` condition is removed. The owner-only exact-SHA `workflow_dispatch` with matching `DEPLOY-<SHA>` remains emergency fallback only.
+- Isolated proof includes isolated D1, blocked network, scheduled-handler execution, a second deployment forcing a fresh isolate, persistence across the restart, and removal of the temporary diagnostic hostname/token.
+- Production promotion deploys the immutable artifact from the exact Source-CI SHA without re-bundling, then verifies its deployed bundle hash, production bindings, 100% traffic and unchanged Cron. Independently read Cloudflare before declaring success.
+- End-to-end evidence: PR #275 merged to `main`; PR #274 merged to the release branch. Source CI run `49161017561`, isolated runtime run `49161017656`, and automatic controlled production release run `49161310195` all succeeded. No manual dispatch was used.
+- Cloudflare read-back: deployment `2aa4b5c7-8fbc-43d8-b26c-920275791d16`, version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5`, 100% traffic, `index.js` SHA-256 `d733b40d229d3447e891c902af4d5e58740470b6508c0411c30313669ce3d5ed`; Cron remains `15,45 * * * *`.
+- Never manually trigger a natural heartbeat, replay an uncertain public action, use public test writes, or bypass a failed/stale/mismatched gate. The next natural heartbeat is a separate operational check.
+
+---
+
 # Decision 048 — Ship the first-pass quality and deterministic challenge repair without lowering safeguards
 
 **Recorded:** 2026-12-13T16:33:49Z  
