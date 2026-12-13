@@ -1347,7 +1347,6 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const scalarEvidence = dimensionA === 'force' ? rawEvidence.operandB : rawEvidence.operandA;
   const oneForceOneScalar = (dimensionA === 'force' && !dimensionB) || (dimensionB === 'force' && !dimensionA);
   const explicitForceScale = oneForceOneScalar &&
-    !/(?:speed|velocity)/u.test(normalizeEvidence(challengeText)) &&
     !hasNearbyNonForceDimensionCue(challengeText, scalarEvidence) && !singleGroundedSpeedUnitSignature(challengeText) &&
     operationCueMatches(OPERATOR_INFERENCE_CUES['*'], rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
