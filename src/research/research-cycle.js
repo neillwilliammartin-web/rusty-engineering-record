@@ -788,7 +788,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             const canRepair = false;
             const updated = {
               ...candidateRecord,
-              status: canRepair || isAiBudgetUnavailable(reason) || reason === 'ai-request-failed' ? 'ai-deferred' : 'ai-skipped',
+              status: canRepair || isAiBudgetUnavailable(reason) ? 'ai-deferred' : 'ai-skipped',
               lastDraftAttemptAt: observedAt,
               lastDraftReason: reason,
               ...(qaFailure ? {
@@ -799,8 +799,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                 ? new Date(nowMs + 30 * 60_000).toISOString()
                 : isAiBudgetUnavailable(reason)
                   ? new Date(Math.floor(nowMs / 86_400_000) * 86_400_000 + 86_400_000).toISOString()
-                  : reason === 'ai-request-failed' ? new Date(nowMs + 30 * 60_000).toISOString() : null,
-              skipUntil: qaFailure && !canRepair || reason === 'no-worthy-contribution'
+                  : null,
+              skipUntil: (qaFailure && !canRepair) || reason === 'no-worthy-contribution' || reason === 'ai-request-failed'
                 ? new Date(nowMs + 24 * 60 * 60_000).toISOString() : null
             };
             await repository.saveResearchRecord(updated);
@@ -925,7 +925,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         } catch (error) {
           const errorCode = error?.code ?? error?.name ?? 'Error';
           const errorMessage = String(error?.message ?? '').replace(/Bearer\s+\S+/giu, 'Bearer [redacted]')
-            .replace(/\s+/gu, ' ').trim().slice(0, 160);
+            .replace(/https?:\/\/[^\s]+/giu, '[feed-url]').replace(/\s+/gu, ' ').trim().slice(0, 160);
           summary.warnings.push(`feed-${feed.id}:${errorCode}${errorMessage ? ':' + errorMessage : ''}`);
           summary.feedScans.push({ feedId: feed.id, lane: feed.lane, itemCount: 0, status: 'unavailable', errorCode, errorMessage: errorMessage || null });
           try {
