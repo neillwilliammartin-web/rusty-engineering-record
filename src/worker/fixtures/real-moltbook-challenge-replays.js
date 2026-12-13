@@ -54,4 +54,37 @@ export const REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS = Object.freeze([
       expectedUnsafeSubmissions: 0
     })
   })
+,
+  Object.freeze({
+    id: 'live-speed-unit-conflict-20261213-1446',
+    source: 'live-moltbook-verification-learning',
+    capturedAt: '2026-12-13T14:46:28.034Z',
+    challengeText: 'A] lOoO b-StErRr S^wImS\\\\ aT tWeNtY tHrEe{ cEeNtIiMeTeRs} /pEr ~sEeCoNd, Um- aCcElErAtEs| bY sEvEn< cEeNtI meTeRs>, wHaT| iS tHe- nEw~ sPeEd?',
+    observedSolverShape: Object.freeze({
+      operandA: 23,
+      operandB: 7,
+      operator: '+',
+      confidence: 0.95,
+      aE: 'tWeNtY tHrEe{ cEeNtIiMeTeRs} /pEr ~sEeCoNd',
+      bE: 'sEvEn< cEeNtI meTeRs>',
+      opE: 'accelerates| bY',
+      qE: 'wHaT| iS tHe- nEw~ sPeEd?'
+    }),
+    sourceGroundedExpected: Object.freeze({
+      operandA: 23,
+      operandB: 7,
+      operator: '+',
+      answer: '30.00',
+      unit: 'cm/s',
+      operandAEvidence: 'twenty three centimetres per second',
+      operandBEvidence: 'seven centimetres',
+      operationEvidence: 'accelerates by'
+    }),
+    recoveryRule: 'complete a distance-only delta to the unique speed unit only when its numerator matches and the exact speed-change cue precedes the amount',
+    failurePattern: Object.freeze({
+      reason: 'challenge-solution-failed-local-checks',
+      localCheckFailure: 'operand-dimensions-conflict',
+      expectedUnsafeSubmissions: 0
+    })
+  })
 ]);
