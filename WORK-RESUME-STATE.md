@@ -1,3 +1,14 @@
+## 2026-12-13T15:43:31.397Z — scheduled-post quality and shared repair-accounting candidate
+
+- Candidate branch: `rusty-scheduled-post-quality-v3-20261213`, based on release head `b4db7a48893a3e6706529ff91d4b54b8927fc6c3`.
+- Change ID: `RUSTY-20261213-1542-001`. Changes: `src/content/ai-writing-service.js`, `src/application/heartbeat-engine.js`, tests for both paths.
+- Diagnosis: compact scheduled-post prompts named the 9/10 target but did not teach a practical five-category first-pass method; repair context could overwrite the original task; the prompt could consume the entire input budget; and the AI writer plus heartbeat retry could each spend an editorial repair.
+- Candidate fix: concise five-category prompt; preserve task/premise and failed-category instructions separately; reserve space for actual subject and seed; enforce one shared editorial repair allowance across both layers.
+- Not deployed. Required next steps: inspect exact diff; full exact-head Source CI; four offline 9/10 acceptance benchmarks; reproducible artifact/workflow parity; exact-release CI and isolated D1/network/scheduled-handler/two-version restart/cleanup. Only then consider controlled production promotion and verify exact deployed artifact.
+- The separately merged readback-accounting repair is on release head `b4db7a48893a3e6706529ff91d4b54b8927fc6c3`; its isolated runtime proof is still being checked. Do not claim production deployment or public post/comment success.
+
+---
+
 ## 2026-12-13T14:17:16Z — natural v145 Profile A heartbeat complete; PR #218 carries next fixes
 
 - The 14:15 heartbeat ran naturally on v145 and completed Profile A. Authenticated `/agents/status` and public profile access succeeded.
