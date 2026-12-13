@@ -52,13 +52,16 @@ function nextNormalSlotAtOrAfter(now) {
 export function normalizeOperationModeState(state, at = new Date().toISOString()) {
   if (!state || typeof state !== 'object') throw new TypeError('operation mode state required');
   const nowMs = Date.parse(validTime(at, 'normalization time'));
-  const lockStart = state.stoppedAt ?? state.pausedAt ?? null;
+  const lockStart = [state.stoppedAt, state.pausedAt].find(value =>
+    Number.isFinite(Date.parse(value ?? ''))
+  ) ?? null;
   const lockStartMs = Date.parse(lockStart ?? '');
-  const resetAt = state.offUntil ?? (
-    Number.isFinite(lockStartMs)
-      ? new Date(nextUtcMidnight(lockStart)).toISOString()
-      : new Date(nextUtcMidnight(at)).toISOString()
-  );
+  const storedResetMs = Date.parse(state.offUntil ?? '');
+  const resetAt = Number.isFinite(lockStartMs)
+    ? new Date(nextUtcMidnight(lockStart)).toISOString()
+    : Number.isFinite(storedResetMs)
+      ? new Date(storedResetMs).toISOString()
+      : new Date(nextUtcMidnight(at)).toISOString();
   const resourceLocked = state.stopReason === 'allowance-exhausted' &&
     Date.parse(resetAt) > nowMs;
   if (!['online', 'normal', 'observation', 'offline', 'off', 'paused'].includes(state.mode)) {

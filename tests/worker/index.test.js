@@ -96,6 +96,23 @@ test('an expired daily resource lock no longer prevents ONLINE operation', async
   assert.equal(result, null);
 });
 
+test('preflight does not unlock a current resource lock from a stale reset timestamp', async () => {
+  const env = d1Row({
+    mode: 'offline',
+    stopReason: 'allowance-exhausted',
+    stoppedAt: '2026-12-13T02:00:00.000Z',
+    offUntil: '2026-12-13T00:00:00.000Z'
+  });
+  const result = await readOperationModePreflight({ env, now: Date.parse('2026-12-13T02:30:00.000Z') });
+  assert.equal(result.result.operationMode, 'offline');
+  assert.equal(result.result.offUntil, '2026-12-14T00:00:00.000Z');
+});
+
+test('missing resource-lock timestamps reach the scheduler for bounded normalization', async () => {
+  const env = d1Row({ mode: 'offline', stopReason: 'allowance-exhausted' });
+  assert.equal(await readOperationModePreflight({ env, now: Date.parse('2026-12-13T02:30:00.000Z') }), null);
+});
+
 test('the archived shared Durable Object remains exported but its old work stays retired', async () => {
   const { RustyCoordination } = await import('../../src/worker/index.js');
   const object = new RustyCoordination({}, {});
