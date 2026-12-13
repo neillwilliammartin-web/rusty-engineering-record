@@ -950,3 +950,39 @@ test('editorial failures are taught on the spot and the same discussion gets one
   assert.equal(candidate.draftQaAttemptCount, 0);
   assert.equal(candidate.draftQaFeedback, null);
 });
+
+
+test('a rejected discussion draft does not end the heartbeat while relevant alternatives remain', async t => {
+  const { repository } = await temporaryRepository(t);
+  const queued = [];
+  let draftCalls = 0;
+  const sources = {
+    async listDiscussions() {
+      return [
+        { id: 'thread-first', title: 'AI agent memory and reliability', summary: 'A practical discussion about AI agent memory and reliable research workflows.', tags: ['AI', 'agents'], createdAt: '2026-12-11T09:50:00Z', commentCount: 1, authorId: 'human-a', authorName: 'Human A', url: 'https://www.moltbook.com/post/thread-first' },
+        { id: 'thread-second', title: 'AI agents and useful research', summary: 'A separate discussion about AI agents, research quality and durable notes.', tags: ['AI', 'agents'], createdAt: '2026-12-11T09:45:00Z', commentCount: 2, authorId: 'human-b', authorName: 'Human B', url: 'https://www.moltbook.com/post/thread-second' }
+      ];
+    },
+    async getDiscussionThread(id) {
+      return { available: true, post: { id, title: id, content: 'A specific discussion about AI agents, research and durable notes.' }, comments: [] };
+    }
+  };
+  const writing = {
+    async draftComment() {
+      draftCalls += 1;
+      if (draftCalls === 1) return { accepted: false, reason: 'writing-quality-rejected', draftDiagnostics: { reasons: ['editorial-score-below-threshold'] } };
+      return { accepted: true, text: 'Durable notes matter because an agent must explain what changed, not merely remember it.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'fallback-draft', usageVerified: true } };
+    }
+  };
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-11T10:00:00Z',
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 3 },
+    sources, writing,
+    repository: { ...repository, async saveJob(job) { queued.push(job); } }
+  });
+  assert.equal(draftCalls, 2);
+  assert.equal(result.initialCommentsSkipped, 1);
+  assert.equal(result.initialCommentsQueued, 1);
+  assert.equal(queued.length, 1);
+  assert.equal(queued[0].sourceId, 'thread-second');
+});
