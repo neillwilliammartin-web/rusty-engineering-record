@@ -1,3 +1,12 @@
+# Branch / PR checkpoint — assistant-operated release automation (2026-12-13T20:33:51.764Z)
+
+- Candidate: `fix/assistant-operated-release-pipeline-20261213`, based on `rusty-production-release-20261211` at `e9cd2c4849681422251fc071fd7884b3aaf127b2`.
+- Purpose: restore the automatic `workflow_run` production route, previously hard-disabled by `&& false`.
+- Guard: successful isolated runtime workflow, push event, exact production-release branch, upstream actor `neillwilliammartin-web`. All existing exact-SHA artifact, offline proof, isolated proof, provenance, migration and Cloudflare verification gates remain. Manual dispatch is emergency-only.
+- Pending: exact-head Source CI, PR merge, post-merge Source CI and isolated runtime/restart proof, automatic production release, and independent Cloudflare read-back.
+
+---
+
 # Branch / PR checkpoint — 8/10 and readback fairness candidate
 
 - Candidate branch: `fix/8-of-10-editorial-fairness-post-safety-20261213-r2`.
