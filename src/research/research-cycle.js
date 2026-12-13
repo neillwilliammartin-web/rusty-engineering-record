@@ -694,12 +694,14 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const ranked = rankDiscussions(discussions, {
         interests: settings.interests ?? [], joinedThreadIds: blockedThreadIds,
         mutedThreadIds: muted.map(item => item.subjectId), ownAgentId: settings.ownAgentId ?? null,
-        maxPerHeartbeat: Math.min(settings.discussionsPerScan ?? 5, settings.maxInitialCommentsPerCycle ?? 3),
+        // Inspect a wider ranked shortlist so one rejected draft cannot end the heartbeat's only chance to comment.
+        // Public queueing remains capped separately below.
+        maxPerHeartbeat: Math.min(settings.discussionCandidatesPerCycle ?? 5, 10),
         maxAgeHours: settings.discussionMaxAgeHours ?? 72,
         maxComments: settings.discussionMaxComments ?? 80, now: observedAt
       }).filter(item => !ownAgentName || String(item.authorName ?? '').toLowerCase() !== String(ownAgentName).toLowerCase());
       for (const item of ranked) {
-        if (aiBudgetUnavailable) break;
+        if (aiBudgetUnavailable || summary.initialCommentsQueued >= (settings.maxInitialCommentsPerCycle ?? 3)) break;
         const priorCandidate = candidates.find(record => record.subjectId === item.id) ?? null;
         const priorQaAttemptCount = priorCandidate?.status === 'ai-deferred'
           ? Number(priorCandidate.draftQaAttemptCount ?? 0) : 0;
