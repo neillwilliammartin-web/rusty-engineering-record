@@ -249,7 +249,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
     assert.ok(input.writingBrief.voice.some(rule => rule.includes('18+')));
     assert.ok(input.writingBrief.writingFeedbackRules.some(rule => rule.includes('useful implication')));
     assert.ok(input.writingBrief.writingFeedbackRules.some(rule => rule.includes('thread-specific observation')));
-    return { accepted: true, text: 'Blimey, memory needs the latest reply because yesterday’s answer goes stale; trusting it is daft.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
+    return { accepted: true, text: 'Blimey, memory needs the latest reply because yesterday’s answer goes stale; trusting it is daft.', editorialReview: { passed: true, score: 9 }, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
   } };
   const result = await runAutonomousResearchCycle({ now: '2026-12-08T04:00:00Z',
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' }, sources, writing,
