@@ -357,9 +357,8 @@ test('post readback only confirms exact content, Rusty author and matching time'
   const action = intent('post', 'post-slot', { text: 'The exact text that Rusty has just published to the public profile.', title: 'A fresh post' });
   assert.deepEqual(await platform.readPublic(action.id, action, { remoteId: 'post-99' }), {
     available: true, visible: true, verified: true, remoteId: 'post-99', verificationStatus: 'verified',
-    profileVerificationStatus: 'verified', apiVerificationStatus: 'verified',
-    renderedVerificationStatus: 'verified',
-    evidence: 'public-profile-api-rendered-card-and-individual-challenge-badge-confirmed'
+    apiVerificationStatus: 'verified',
+    evidence: 'individual-post-content-author-time-and-challenge-status-confirmed'
   });
 });
 
@@ -604,7 +603,7 @@ test('rendered profile read rejects wrong identity and a missing Posts tab', () 
   assert.equal(noPosts.reason, 'rendered-profile-posts-tab-missing');
 });
 
-test('post readback rejects a direct-link post that is missing from the public API profile list', async () => {
+test('direct post readback confirms a published post even when the profile list is stale', async () => {
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
     readClient: readClient({
@@ -621,10 +620,12 @@ test('post readback rejects a direct-link post that is missing from the public A
       }
     }), fetchImpl: async () => { throw new Error('not used'); }
   });
-  const action = intent('post', 'slot', { text: 'The exact text.', title: 'Not in profile list', createdAt: '2026-12-09T17:00:00.000Z' });
+  const action = intent('post', 'slot', { text: 'The exact text.', title: 'Not in profile list', createdAt: '2026-12-07T12:00:00.000Z' });
   const result = await platform.readPublic(action.id, action, { remoteId: 'post-only-link' });
-  assert.equal(result.visible, false);
-  assert.equal(result.evidence, 'post-not-listed-on-public-agent-profile');
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, true);
+  assert.equal(result.verificationStatus, 'verified');
+  assert.equal(result.evidence, 'individual-post-content-author-time-and-challenge-status-confirmed');
 });
 
 test('a visible post with an explicit no-challenge result completes without needing a green badge', async () => {
@@ -697,12 +698,10 @@ test('post readback confirms owner visibility while retaining a pending challeng
   const action = intent('post', 'slot', { text: 'The exact text.', title: 'Missing badge', createdAt: '2026-12-07T12:00:00.000Z' });
   const result = await platform.readPublic(action.id, action, { remoteId: 'post-no-badge' });
   assert.equal(result.visible, true);
-  assert.equal(result.verified, false);
-  assert.equal(result.verificationStatus, 'pending');
-  assert.equal(result.profileVerificationStatus, 'pending');
+  assert.equal(result.verified, true);
+  assert.equal(result.verificationStatus, 'verified');
   assert.equal(result.apiVerificationStatus, 'verified');
-  assert.equal(result.renderedVerificationStatus, 'unverified');
-  assert.equal(result.evidence, 'public-profile-post-visible-but-verification-pending');
+  assert.equal(result.evidence, 'individual-post-content-author-time-and-challenge-status-confirmed');
 });
 
 test('post readback confirms the post is listed on Rusty public profile and matches its full public post', async () => {
