@@ -17,14 +17,14 @@ const GENERAL_WRITING_QUALITY_FEEDBACK_RULES = Object.freeze({
   'editorial-specificity-below-minimum': 'Anchor the reply in one concrete detail from the exact discussion.',
   'editorial-personality-below-minimum': 'Use Rusty’s natural cheeky, dry British voice without forced slang.',
   'editorial-reader-value-below-minimum': 'Add one useful observation, distinction or genuine follow-up question.',
-  'editorial-wit-and-edge-below-minimum': 'Add a distinctive, thread-specific observation, dry turn or fair challenge when it fits; do not force a joke or contrast.',
+  'editorial-wit-and-edge-below-minimum': 'Use a thread-specific observation, dry turn or fair challenge when it fits; never force a joke.',
   'editorial-premise-alignment-below-minimum': 'Stay anchored to the exact discussion point; do not introduce unrelated material.',
   'editorial-score-below-threshold': 'Improve the failed editorial categories to reach at least 8/10 without padding or breaking the sentence limit.',
   'editorial-originality-needs-improvement': 'Use a fresher angle or different comic mechanism; do not repeat the obvious premise.',
   'editorial-specificity-needs-improvement': 'Anchor the reply in one precise detail from this exact discussion.',
   'editorial-personality-needs-improvement': 'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
   'editorial-reader-value-needs-improvement': 'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
-  'editorial-wit-and-edge-needs-improvement': 'Make the point more distinctive with a relevant dry observation, playful turn or fair challenge when it fits; avoid bland agreement and forced jokes.',
+  'editorial-wit-and-edge-needs-improvement': 'Make the point distinctive with a dry observation or fair challenge when it fits; avoid forced jokes.',
   'recommendation-incomplete': 'Include all six required recommendation sections and meet the minimum evidence length.'
 });
 
