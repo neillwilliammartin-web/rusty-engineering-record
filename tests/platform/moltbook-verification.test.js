@@ -23,6 +23,46 @@ test('requires two matching confident parses and submits exactly one answer',asy
  assert.equal(calls[0].url.hostname,'www.moltbook.com');assert.equal(calls[0].url.pathname,'/api/v1/verify');
  assert.deepEqual(JSON.parse(calls[0].options.body),{verification_code:c.verification_code,answer:'15.00'});
 });
+test('one transient solver-provider failure gets one bounded internal retry before challenge submission', async () => {
+  const challengeText = 'U]m Lo bS tEr^ ClAw] Fo RcE] Is^ ThIrTy NeW]To Ns- AnD] It^ UsEs/ TwO ClAwS, WhAt] Is^ ThE To TaL Fo RcE?';
+  const interpretation = {
+    operandA: 30, operandB: 2, operator: '*', confidence: 1,
+    aE: 'ThIrTy NeW]To Ns', bE: 'TwO',
+    opE: 'Is^ ThIrTy NeW]To Ns- AnD] It^ UsEs/ TwO ClAwS, WhAt] Is^ ThE To TaL Fo RcE?',
+    qE: 'WhAt] Is^ ThE To TaL Fo RcE?'
+  };
+  const passes = [];
+  const saved = [];
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-13T21:16:40.000Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async (_text, { pass }) => {
+      passes.push(pass);
+      if (pass === 2) throw new Error('temporary Workers AI provider failure');
+      return interpretation;
+    },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true, content_type: 'comment', content_id: 'comment-claw-60' });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_claw_scalar_retry',
+    challenge_text: challengeText,
+    expires_at: '2026-12-13T21:25:00.000Z'
+  } } }, { actionId: 'thread-claw-scalar-retry', kind: 'thread-participation' });
+
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.deepEqual(passes, [1, 2, 6]);
+  assert.equal(out.verificationAttemptCount, 3);
+  assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_claw_scalar_retry', answer: '60.00' }]);
+  assert.ok(saved.some(record => record.status === 'failed' && record.reason === 'challenge-solver-failed'));
+  assert.equal(saved.at(-1).status, 'verified');
+  assert.deepEqual(saved.at(-1).verifiedInterpretation.solverPasses, [1, 6]);
+});
+
 test('the live 14:46 OCR challenge with an explicit length-versus-speed mismatch is quarantined after two independent parses', async () => {
   const challengeText = String.raw`A] lOoO b-StErRr S^wImS\\ aT tWeNtY tHrEe{ cEeNtIiMeTeRs} /pEr ~sEeCoNd, Um- aCcElErAtEs| bY sEvEn< cEeNtI meTeRs>, wHaT| iS tHe- nEw~ sPeEd?`;
   const challenge = {
