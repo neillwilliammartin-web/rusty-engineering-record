@@ -470,7 +470,7 @@ function evidenceOccursInSource(source, evidence) {
 }
 
 function containsNoisyTerm(value, terms) {
-  const tokens = String(value ?? '').toLowerCase().split(/\\s+/u).map(normalizeEvidence).filter(Boolean);
+  const tokens = String(value ?? '').toLowerCase().split(/\s+/u).map(normalizeEvidence).filter(Boolean);
   const targets = Array.isArray(terms) ? terms : [terms];
   for (const rawToken of tokens) {
     const token = collapseRepeatedLetters(rawToken);
