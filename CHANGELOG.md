@@ -1,3 +1,24 @@
+## RUSTY-20261213-1015-001 — bounded Moltbook GET retry (recorded 2026-12-13T10:43Z)
+
+**Code:** test-only commit `bdc6d45d45e6d64cf7619f734ea4c05530dfa369`; implementation commit `06fac4df680dd266d6acfce34bc74131e9af93a7`; merged release commit `509cab863b1626b878cbe3cf1324493f65ebb119`. Source paths: `src/platform/moltbook-read-client.js`, `tests/platform/moltbook-read-client.test.js`.
+
+- TDD red Source CI `49097079008` on the test-only commit: `2026-12-13T10:14:22.1864070Z` to `2026-12-13T10:15:04.4475789Z`; 1,009 tests, 1,007 pass, 2 fail (the two new retry assertions).
+- Green implementation Source CI `49097209606`: `2026-12-13T10:15:43.2988153Z` to `2026-12-13T10:17:14.7137726Z`; 1,009 tests, 1,009 pass, 0 fail.
+- Exact PR-head Source CI `49097469036`: `2026-12-13T10:19:26.5736619Z` to `2026-12-13T10:20:52.3416251Z`; 1,009 tests, 1,009 pass, 0 fail.
+- Release-commit Source CI `49097740278`: `2026-12-13T10:21:23.8328300Z` to `2026-12-13T10:22:55.7093050Z`; 1,009 tests, 1,009 pass, 0 fail, 0 skipped. Exact-source offline proof, production dry-run, reproducible build, deployable-asset hashing, exact-artifact upload dry-run and isolated build dry-runs passed.
+- Isolated runtime/restart proof `49097740217`: `2026-12-13T10:21:23.9501115Z` to `2026-12-13T10:23:57.0336334Z`; success. Included isolated D1/network/scheduled-handler checks, phase-two fresh isolate, cross-isolate restart persistence and temporary hostname/token cleanup.
+- PR #204 merged as `509cab863b1626b878cbe3cf1324493f65ebb119`. Approved artifact `index.js` SHA-256: `181411ffa54135144dd7b59698097d76ad557f9486de66ee72314a8708462209`; candidate bundle tar SHA-256: `07936b249fc58a92e2b40b3c7e552fd56c09840d89b0cf8d0208b07291c4f1b2`.
+- Cloudflare deployed Worker v141 (`cea65209-c6de-4718-81a9-63e4b7e0be33`), deployment `84045012-1fb9-4c58-92be-f504904c55e0`, created `2026-12-13T10:24:35.240229Z`, 100% traffic. Independent live read-back at `2026-12-13T10:42:55.595Z` confirmed the deployed module SHA-256 exactly matches the approved artifact, D1 mode ONLINE, and no stop reason. Cron `15,45 * * * *`; production D1/AI bindings present; public actions enabled; live test mode false.
+- Behaviour: allow up to two retries for transient connection failures on idempotent GETs only. Timeouts, redirects, HTTP denials, response parsing failures and all public writes remain non-retryable.
+
+## RUSTY-20261213-1037-001 — compact scheduled-post editorial lesson repair (candidate only)
+
+- Live evidence: the 10:15 scheduled Participation draft scored 8/10 and was rejected after its one repair. The compact scheduled-post prompt retained only two carried-forward editorial rules, unlike the three retained by compact notification/discussion prompts.
+- TDD red test-only run `49098777636` on the candidate branch proved the third score-target lesson was absent. Implementation commit `43fd65e1bec91acaf348905339acf5a84952dc7f` changes `src/content/ai-writing-service.js` to retain three lessons; test path `tests/content/ai-writing-service.test.js` verifies both initial and repair prompts.
+- Green Source CI `49098947416`: 1,010/1,010 tests passed; four offline 9/10 benchmarks passed with zero Cloudflare resource use; reproducible builds, artifact hash and isolated build dry-runs passed. Exact PR-head CI `49099107221` also passed.
+- PR #205 is open and **not deployed**. Merge is held until after the natural 10:45 Profile B heartbeat on v141 so the GET-retry repair can be evaluated independently. After that, merge only with green exact-head CI and require isolated runtime/restart proof plus controlled production release. Keep the 9/10 quality gate and one-repair cap unchanged.
+
+---
 ## 2026-12-13T10:27Z — v141: bounded Moltbook read retry
 
 - Raised the default transient connection retry ceiling from one to two for idempotent Moltbook GETs only.
