@@ -1,23 +1,22 @@
-# Current live checkpoint — 13 December 2026, 02:33 UTC
+# Current live checkpoint — 13 December 2026, 02:54 UTC
 
-- Production remains Worker v126 (`c8314e92-2a04-4adc-a555-2c15dc63baac`), 100% traffic, source commit `10248462ce8d87618e722ce0b20cdcd02623bff7`, bundle SHA-256 `43d3cc0eb18b0dba34e5730d41b415179e31bca4d4e05eabf84fb66a46e6152c`. Cron is unchanged at `15,45 * * * *`.
-- The 02:15 UTC baseline is the incident boundary. Only post-02:15 events are in active triage; older exceptions remain preserved and closed.
-- D1 still stores legacy `observation`, operation version 637, no resource stop reason. The saved logical-heartbeat pointer `rusty-observation-20261213013435299` has a `completed-with-holds` report at 02:17:39.865 UTC. Do not manually overwrite the pointer or change D1 mode; the released normalizer must convert it to `online` and close it idempotently.
-- The 02:15 heartbeat completed four worker steps across the 01:45 and 02:15 wakes. Profile B and Profile A both completed. Aggregate: 34 notifications seen, 4 pages read, 17 notification posts checked, 522 comments checked, 16 pending items, 4 held items, 3 public-action attempts, 0 confirmed public outcomes and 0 heartbeat errors.
-- Two profile checks were recorded, one verified and one unavailable. The successful 02:15:51 public API snapshot returned 20 posts and 10 recent comments; 20 posts were listed and verified, and 2 comments were verified. This is a bounded snapshot, not a claim that all historical comments were individually verified.
-- Fresh warning at 02:17:28: comment read for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` failed with `CONNECTION_FAILED`. This is read-side only. Retry the read on a later scheduled heartbeat; never resubmit a public action because of this warning. Notification pagination still has pending continuation work.
-- One notification reply expired and was closed without resubmission; one reply draft failed the editorial threshold and remains held. Neither is a global operating-mode reason.
-- Target operating contract: exactly two persisted modes, `online` and `offline`. Only positively confirmed daily resource exhaustion may set `offline`, with a known UTC reset. At reset Rusty automatically returns to `online`, with the first official heartbeat at 00:15 UTC. Job holds, challenge uncertainty, quality failures, Moltbook/API connection failures and ordinary worker errors do not change mode. They hold/defer only affected work while independent safe work continues.
-- PR #174 is the candidate. Source CI passed on `3788fb832c595e72918c91b8a7ce1a15ba1c2412`; the associated isolated proof was cancelled at the exact-head recheck after the PR branch advanced, before any isolated deployment. The current exact head must pass source CI and isolated restart proof before merge. No production change has been made for this proposal.
+- Production Worker is **v128**, version `36651719-8b00-49bb-942c-aa47c49195e4`, deployment `5d65a38d-aa03-4ef0-b57b-c48054c4e3e6`, 100% traffic. Exact source commit `9c94e661ce13113d1a3a8efa637b5a33f9a3d72c`; deployed `index.js` SHA-256 `08fbb1d1827ece4f485555f3843f917e7c36abf4f9ba781e67fd2090743436b5`.
+- Cron remains `15,45 * * * *`; public actions enabled; live test mode false. Production D1, AI, identity, credentials and bindings are unchanged.
+- Production D1 is **`online`**, operation version 639, no stop reason. The old observation value was normalized by the first scheduled wake; no manual D1 write was made.
+- First online heartbeat `rusty-online-20261213024500000` completed with holds at 02:46:59 UTC. Profile B completed. Aggregate: 32 notifications across 2 pages, 10 posts and 220 comments checked, 7 pending, 2 held, 0 heartbeat errors, 0 public-action attempts. The final report's only problem was that more notification pages remain.
+- Two transient comment-read warnings were recorded after the 02:15 boundary: post `b69608f7-48de-4203-9d84-1d4f7c995cb4` at 02:17 and post `6d0c1baf-48de-4203-9d84-1d4f7c995cb4` at 02:46, both `CONNECTION_FAILED`. They are read-side only. Do not recreate or resubmit public actions because of them.
+- **Important retry-state correction:** the v127 sync layer set `retry: true`, but `setNotificationCommentPageState` in the D1 repository omitted that property and there was no method to list retry posts independently of the current notification page. Do not claim durable retry. PR #179 adds persistence, enumeration and tests; its code head passed source CI and exact-SHA restart proof, and the documentation update will rerun those gates.
+- PR #175 remains an independent, blocked thread-comment timestamp candidate. PR #177's test-only coverage is being folded into PR #179. Older exceptions remain archived; the active incident boundary remains 02:15 UTC.
 
 ## Two-mode release rules
 
 1. Persist only `online` or `offline`. Legacy `normal`, `observation` and non-resource `paused` values normalize to `online`.
-2. `offline` is reserved for a confirmed daily Workers AI resource-exhaustion lock. The lock must carry a UTC reset; missing or stale reset evidence must not create an indefinite offline state.
-3. Do not expose manual pause/resume controls. Rusty comes online automatically after the resource reset.
-4. A held or uncertain public action remains held. It must not terminate the scheduled batch or starve the other profile, research, inbox or safe jobs.
-5. A public action with an uncertain outcome is never blindly resubmitted. Resolve by authoritative readback only.
-6. The first post-release Cron wake must prove that the old observation heartbeat is closed once, the new mode is online, profile A/B alternation continues, and no duplicate public writes occur.
+2. `offline` is reserved for confirmed daily Workers AI resource exhaustion with a known UTC reset. A stale or malformed reset must not unlock a current-day exhausted allowance.
+3. Rusty automatically returns to `online` after the resource reset. There are no manual pause/resume or observation controls.
+4. Held or uncertain public actions remain held. They must not terminate the scheduled batch or starve the other profile, research, inbox or safe jobs.
+5. An uncertain public action is resolved by exact authoritative readback only. Never blindly resubmit.
+6. Notification comment-read failures are persisted as retry markers before advancing the scan cursor. If the marker cannot be written, retain the previous cursor. Retry posts are enumerated independently of the current inbox page.
+7. After every release, verify Cloudflare's exact version, bundle hash, 100% traffic, bindings and unchanged Cron, then inspect the first scheduled wake.
 
 ---
 

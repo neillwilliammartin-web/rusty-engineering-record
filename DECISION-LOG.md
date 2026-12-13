@@ -1,3 +1,16 @@
+# Decision 036 — v128 ONLINE state and durable notification retry gap; 13 December 2026, 02:54 UTC
+
+- Production Worker v128 is live at 100% traffic: version `36651719-8b00-49bb-942c-aa47c49195e4`, deployment `5d65a38d-aa03-4ef0-b57b-c48054c4e3e6`, source commit `9c94e661ce13113d1a3a8efa637b5a33f9a3d72c`, bundle SHA-256 `08fbb1d1827ece4f485555f3843f917e7c36abf4f9ba781e67fd2090743436b5`.
+- The guarded release for PR #176 succeeded. The first post-release wake normalized D1 to `online`, operation version 639, with no stop reason; no manual D1 write occurred.
+- Heartbeat `rusty-online-20261213024500000` completed at 02:46:59 with `completed-with-holds`, 32 notifications across 2 pages, 10 posts and 220 comments checked, 7 pending, 2 held, zero heartbeat errors and zero public-action attempts. Profile B completed.
+- Two comment-read failures after the 02:15 boundary returned `CONNECTION_FAILED`: posts `b69608f7-48de-4203-9d84-1d4f7c995cb4` at 02:17 and `6d0c1baf-48de-4203-9d84-1d4f7c995cb4` at 02:46. They are read-side only; no public action may be resubmitted because of them.
+- A code inspection found that v127's synchronizer attempted to persist `retry: true`, but `setNotificationCommentPageState` in the D1 repository omitted the flag and the repository had no method to enumerate pending retry posts after inbox pagination advanced. The retry queue therefore was not durably proven. PR #179 adds the D1 flag, bounded retry enumeration, and tests for successful marker-before-cursor ordering, failed marker persistence, and retry after page advancement.
+- PR #179 code head `315f45f5037dc224402bbfff56a18ae2786ec634` passed source CI `49058601278` and isolated restart proof `49058601267`. The documentation update creates a new head and must rerun both exact-SHA gates before merge.
+- Keep exactly two operating modes. Only confirmed daily Workers AI allowance exhaustion with a known UTC reset may set `offline`; all other task-level failures and holds leave Rusty `online`.
+- Keep the 02:15 UTC incident boundary. Do not reopen older exceptions or blindly resubmit uncertain public actions.
+
+---
+
 # Decision 035 — Production ONLINE/OFFLINE release and first-wake verification; 13 December 2026, 02:46 UTC
 
 - PR #174 was merged into `rusty-production-release-20261211` as `b52db70605b8348a0d48d9a823cf70a83a554590`.

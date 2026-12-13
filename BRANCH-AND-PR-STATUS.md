@@ -1,21 +1,21 @@
-# Latest release and branch state — 13 December 2026, 02:46 UTC
+# Latest release and branch state — 13 December 2026, 02:54 UTC
 
-- PR #174 is merged into `rusty-production-release-20261211` as exact release commit `b52db70605b8348a0d48d9a823cf70a83a554590`. It delivers the ONLINE/OFFLINE contract, prevents held actions from starving independent work, and persists retry markers for failed notification comment reads.
-- Production Worker v127 is deployed at 100% traffic: version `d25812b0-d889-43a8-b2e7-0b6ff34bb4a9`, deployment `1ca52fe4-d533-49c6-8c23-d76469f9ded8`, deployed bundle SHA-256 `c2d31b2313e47c1f4655676c37aa52d3d998144a4ee2ce3a17172dd12f32bc5d`.
-- Controlled release `49057783629` succeeded. Exact release source CI `49057682002` passed **963/963**. Isolated runtime `49057682027` passed and removed its temporary diagnostic hostname/token. Restart persistence proof `49057493312` passed on the same Git tree as the merged release commit.
-- Cron remains `15,45 * * * *`; public actions remain enabled; live test mode remains false. No production D1 migration or manual mode write occurred.
-- First live wake at 02:45 normalized the D1 mode from legacy `observation` to **`online`**, closed the previous heartbeat idempotently, and completed heartbeat `rusty-online-20261213024500000` with `completed-with-holds`, zero heartbeat errors, Profile B completed, 24 notifications seen, 5 posts checked, 119 comments checked, 1 held action and zero public writes.
-- The 02:17:28 `CONNECTION_FAILED` on post `b69608f7-48de-4203-9d84-1d4f7c995cb4` is covered by the deployed durable retry-marker fix. The 02:45 wake did not reproduce the error; exact retry of that post remains to be observed.
-- PR #175 (`rusty-community-comment-readback-v2-20261213`) remains a separate open candidate for thread-participation comment readback timestamps; it is not part of the two-mode release.
-- The incident boundary is **02:15 UTC on 13 December**. Earlier historical issues remain archived and are not reopened.
+- **Production Worker v128** is live at 100% traffic: version `36651719-8b00-49bb-942c-aa47c49195e4`, deployment `5d65a38d-aa03-4ef0-b57b-c48054c4e3e6`, source commit `9c94e661ce13113d1a3a8efa637b5a33f9a3d72c`, bundle SHA-256 `08fbb1d1827ece4f485555f3843f917e7c36abf4f9ba781e67fd2090743436b5`.
+- PR #174 merged the ONLINE/OFFLINE contract and held-work scheduler fix; its guarded release deployed v127. PR #176 then merged the daily resource-lock reset hardening; its guarded release deployed v128. Production D1 is `online`, operation version 639, no stop reason.
+- The first post-v127 wake completed at 02:46:59 UTC: 32 notifications across 2 pages, 10 posts and 220 comments checked, 7 pending, 2 held, 0 heartbeat errors, 0 public-action attempts. Profile B completed. More inbox pages remain.
+- **PR #179** is the active follow-up for durable notification comment-read retries. It persists the retry flag in D1, enumerates retry posts independently of the current inbox page, and proves cursor safety if marker persistence fails. Code head `315f45f5037dc224402bbfff56a18ae2786ec634` passed source CI `49058601278` and isolated restart proof `49058601267`; this documentation update changes the head and will rerun both exact-SHA gates.
+- **PR #175** remains open but blocked by one challenge-expiry regression test; it is not part of the two-mode release. Do not merge it until the regression is fixed and exact-head CI/proof pass.
+- **PR #177** is test-only duplicate coverage now ported into PR #179 and should be closed as superseded. **PR #178** is closed/superseded by merged PR #176.
+- Fresh comment-read warnings after 02:15: `CONNECTION_FAILED` for posts `b69608f7-48de-4203-9d84-1d4f7c995cb4` and `6d0c1baf-48de-4203-9d84-1d4f7c995cb4`. Do not resubmit public actions. The v127 retry layer's D1 repository gap is the subject of PR #179.
+- The 02:15 UTC incident boundary remains in force. Earlier historical exceptions are preserved and not reopened.
 
 ## Immediate follow-up
 
-1. At the 03:15 UTC wake, verify Profile A alternation and confirm inbox pagination continues.
-2. Read-only check whether the 02:17:28 failed post is revisited through its durable retry marker; do not resubmit public actions.
-3. Keep the one uncertain thread-participation action held until exact authoritative readback.
-4. Reconcile fresh AI allowance and reservation totals without test inference calls.
-5. Keep the handbook, current status and resume checkpoint aligned; do not create duplicate candidate branches or reopen merged PR #174.
+1. Complete source CI and exact-SHA isolated restart proof for the updated PR #179 head.
+2. Merge PR #179 only after both pass; let the guarded release workflow deploy the exact artifact.
+3. At the 03:15 UTC wake, confirm Profile A alternation, ONLINE mode, heartbeat pointer closure and inbox pagination.
+4. Verify durable retry posts are actually selected and read; use authoritative readback only, never a duplicate public submission.
+5. Close superseded PR #177 and delete only merged/closed candidate branches after preserving their PR history. Keep PR #175 open but draft/blocked until its test regression is fixed.
 
 ---
 
