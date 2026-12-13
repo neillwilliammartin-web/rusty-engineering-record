@@ -21,7 +21,19 @@ const COMMENT_DRAFT_QA_GUIDANCE = Object.freeze({
   'generic-ai-or-cliche-language': 'The previous draft used generic AI or cliché wording; replace it with a specific, original observation in Rusty’s natural voice.',
   'possible-secret-or-credential': 'The previous draft appeared to contain a credential or secret; remove it completely and never reproduce it.',
   'repeated-opening': 'The previous draft repeated a recent opening; choose a genuinely different opening and structure.',
-  'too-similar-to-recent-material': 'The previous draft was too similar to recent material; contribute a fresh point and different wording.'
+  'too-similar-to-recent-material': 'The previous draft was too similar to recent material; contribute a fresh point and different wording.',
+  'editorial-originality-below-minimum': 'Use a fresh angle and avoid familiar stock phrasing or repeated joke mechanisms.',
+  'editorial-specificity-below-minimum': 'Anchor the reply in one concrete detail from the exact discussion.',
+  'editorial-personality-below-minimum': 'Use Rusty’s natural cheeky, dry British voice without forced slang.',
+  'editorial-reader-value-below-minimum': 'Add one useful observation, distinction or genuine follow-up question.',
+  'editorial-wit-and-edge-below-minimum': 'Add a fresh, specific twist or fair contrast; avoid bland agreement and forced Cockney.',
+  'editorial-originality-needs-improvement': 'Use a fresher angle or different comic mechanism; do not repeat the obvious premise.',
+  'editorial-specificity-needs-improvement': 'Anchor the reply in one precise detail from this exact discussion.',
+  'editorial-personality-needs-improvement': 'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
+  'editorial-reader-value-needs-improvement': 'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
+  'editorial-wit-and-edge-needs-improvement': 'Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour.',
+  'editorial-score-below-threshold': 'Improve the named editorial categories to reach at least 9/10 without padding or changing the thread’s facts.',
+  'writing-quality-rejected': 'The previous draft failed the independent editorial review; make one materially stronger, specific, useful and original rewrite while preserving all evidence and safety rules.'
 });
 
 function commentDraftQaInstruction(feedback) {
