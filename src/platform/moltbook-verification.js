@@ -845,7 +845,7 @@ function classifySourceUnitConflict(challengeText) {
   const normalisedSource = normalizeEvidence(challengeText);
   // A clear acceleration/deceleration question about velocity can contain an
   // unrelated force distractor. Leave that case to the operand-level checks.
-  const explicitSpeedChange = /(?:acc?elerat\\w*by|boost\\w*by|slow\\w*by|reduc\\w*by|decreas\\w*by|spe+ds?\\w*by|speed\\w*by|gain\\w*by|lose\\w*by|increase\\w*by)/u.test(normalisedSource);
+  const explicitSpeedChange = /(?:acc?elerat\w*by|boost\w*by|slow\w*by|reduc\w*by|decreas\w*by|spe+ds?\w*by|speed\w*by|gain\w*by|lose\w*by|increase\w*by)/u.test(normalisedSource);
   if (questionDimension === 'speed' && explicitSpeedChange) return null;
   // Only short-circuit when the text also contains an explicit arithmetic cue.
   // A contextual unit mention alone is not enough to reject a challenge.
@@ -1229,7 +1229,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(questionAndSource);
   const explicitForceIncrease = value.operator === '+' &&
-    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
+    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
   const explicitForceScale = value.operator === '*' &&
     operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText) &&
