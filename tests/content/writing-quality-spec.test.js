@@ -122,5 +122,5 @@ test('a seven-point draft receives targeted lessons under the 8/10 gate', () => 
   const reasons = buildEditorialLessonReasons(review);
   assert.ok(reasons.includes('editorial-score-below-threshold'));
   const instruction = buildWritingLessonInstruction(reasons);
-  assert.match(instruction, /8\\/10/u);
+  assert.match(instruction, /8\/10/u);
 });
