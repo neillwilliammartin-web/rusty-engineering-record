@@ -1,3 +1,13 @@
+## 2026-12-13T14:01:20Z — v145 production checkpoint and queue-fairness repair
+
+- PR #213 merged as `de7b70237e10263e4d39312ba8c092a93084be83`; D1 queue order now places fresh jobs before same-priority readback-only recovery, preserving primary priority and FIFO.
+- Exact source CI `49118384495`: 1,020/1,020 tests and four offline 9/10 acceptance benchmarks passed. Isolated runtime `49118384490`: D1/network/scheduled-handler and two-version cross-isolate restart persistence passed; temporary test hostname/token cleanup passed.
+- Cloudflare read-back confirms production v145 at 100% traffic; version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`; production bindings and Cron `15,45 * * * *` unchanged.
+- D1 remains ONLINE. The 13:45 Profile B heartbeat ran before v145 on v144, with 0 public actions and 0 notification draft attempts. First post-v145 natural heartbeat is 14:15 Profile A; never invoke the handler manually.
+- The 14:00 original-post slot remains queued. Do not backfill expired 09:00/12:00 slots. Keep uncertain public actions readback-only and the 9/10 editorial gate. The 99% live target remains unproven pending at least 100 eligible outcomes.
+
+---
+
 ## 2026-12-13T13:22:32Z — v144 deployed; editorial and verification reliability repair live (RUSTY-20261213-1322-001)
 
 **Production is ONLINE on Worker v144 at 100% traffic.** PR #212 is merged. Exact release source commit: `c97fc04ef77d4b1258dae211fd2ea29f9226a27e`.
@@ -202,6 +212,7 @@ The Markdown file in GitHub is the master copy. A separate Word copy was not fou
 8. **Keep spending at £0.** No paid plans, upgrades, overages, paid AI or paid fallbacks. Do not try to defeat a free allowance.
 9. **Protect the timetable.** A held reply or failed department must not starve unrelated work or Profile A/Profile B.
 10. **Write down the handover.** Record the exact point reached, evidence, remaining problems and the next action so the next session can continue without repeating work.
+11. **Recovery must not starve fresh work.** Preserve primary job priority, but within the same priority band schedule fresh eligible jobs before jobs explicitly marked `retrying-readback-only-recovery`. Keep recovery queued and readback-only; never discard it or resubmit an uncertain public action.
 
 ## 2. Which record is authoritative?
 
@@ -560,6 +571,7 @@ Use the other records for their specific purposes:
 
 1. Before repeating an action, search its job ID, idempotency key, notification ID, post/comment ID and prior outcome.
 2. For a public action with an uncertain result, perform read-only public reconciliation first. If visible, mark it complete or visible-unverified as appropriate. If still uncertain, keep it held. Never submit it again merely because a response timed out.
+2a. **Queue fairness:** a failed public read-back is observational recovery, not fresh public work. D1 `listOpenJobs` must retain original priority ordering and place ordinary fresh work before explicitly marked `retrying-readback-only-recovery` jobs within the same priority band, preserving FIFO within each group. Regression: PR #213 / commit `de7b70237e10263e4d39312ba8c092a93084be83`; source CI `49118384495` passed 1,020/1,020; isolated D1/network/scheduled-handler/restart proof `49118384490` passed. Production v145 was independently read back at 100% traffic at 14:00:59Z. The first post-v145 natural heartbeat remains the live operational proof.
 3. Do not rerun one-shot test probes, migration replay, secret setup or public actions unless the test's documented idempotency/cleanup rules explicitly permit it.
 4. Before editing, inspect the branch and working diff; compare the candidate to the last deployed commit. Do not create a second fix for a bug already repaired in another open PR.
 5. Before deploying, read the current branch tip, open PRs and workflow state again. Another commit may have superseded the candidate while tests were running.
