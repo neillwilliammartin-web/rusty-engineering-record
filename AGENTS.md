@@ -27,6 +27,9 @@ Do not rely on a previous conversation, model memory, an old Dropbox manual, or 
 - Rusty has exactly two operating modes: ONLINE and OFFLINE. OFFLINE is permitted only for a positively recorded daily Workers AI allowance-exhaustion lock with a known UTC reset; task failures, held work, verification uncertainty and transient infrastructure failures must leave Rusty ONLINE.
 - Do not manually edit the production operation-mode D1 row to force ONLINE. The deployed scheduler normalizes legacy observation/normal/paused values on its first safe wake, while preserving a genuine allowance-exhaustion lock.
 - A held item must not starve unrelated work or Profile A/Profile B.
+- Give every coherent engineering change a unique ID and record its lifecycle using exact UTC ISO 8601 timestamps in `ENGINEERING-CHANGE-LOG.md`. Use GitHub commit/PR/Actions metadata and Cloudflare deployment/read-back timestamps as the sources; never estimate or backdate.
+- Prepare one complete candidate branch before opening its pull request. Keep one pull request per coherent repair, avoid splitting one fix across several PRs, and do not push while exact-SHA gates are running unless fixing a failure.
+- Do not rerun successful gates for an unchanged commit. For a transient workflow failure, rerun only the failed job. A source change creates a new SHA and requires fresh exact-SHA validation.
 - Keep the handover current in `WORK-RESUME-STATE.md`; keep permanent decisions in `DECISION-LOG.md`.
 - Keep the Markdown handbook current, regenerate the Word copy after material updates, and do not leave an old copy looking authoritative.
 

@@ -18,6 +18,8 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 
 ## Start here
 
+**Change trail:** [Engineering Change Log](ENGINEERING-CHANGE-LOG.md) — timestamped records from initial work through deployment verification.
+
 1. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) — authoritative operator handover, exact deployed release and next safe actions.
 2. [CURRENT-STATUS.md](CURRENT-STATUS.md) — current live snapshot; older entries are retained as historical audit.
 3. [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) — canonical source → CI → offline proof → controlled production release procedure.

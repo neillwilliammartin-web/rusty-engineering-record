@@ -1,3 +1,26 @@
+## Decision 034 — One coherent repair record and UTC lifecycle timestamps
+
+**Recorded at:** 2026-12-13T03:31:25.667Z
+
+**Decision**
+
+- Use one working branch and one pull request for each coherent repair. Keep its code, regression test and related documentation together; do not split one fix into several PRs.
+- Prepare the candidate before opening the PR so GitHub does not run the full validation chain for every intermediate edit.
+- Treat the exact source SHA as the identity of a candidate. Do not rerun successful checks for an unchanged SHA. For a transient workflow failure, rerun only the failed job. Any code change creates a new SHA and needs fresh exact-SHA validation.
+- Keep all currently configured source, isolated, release and deployment checks in place until a separate workflow change has been reviewed and tested. The existing workflows repeat some offline-suite work; that duplication is a follow-up optimisation, not permission to skip a gate.
+- Give each repair a permanent Change ID and use UTC ISO 8601 timestamps with milliseconds for every lifecycle event. GitHub commit/PR/Actions metadata and Cloudflare deployment/read-back metadata are the authoritative timestamps. Do not estimate, backdate or silently overwrite historical times.
+- Maintain the single human-readable index in `ENGINEERING-CHANGE-LOG.md`. Update the same entry through implementation, testing, merge and deployment.
+
+**Why**
+
+The repair path had become fragmented across multiple branches/PRs and repeated validation attempts. One coherent candidate and an evidence-based timestamp trail make the work easier to follow without weakening exact-SHA or production safety controls.
+
+**Scope**
+
+This is a process and documentation decision only. It does not change the deployed Worker, production D1, Cron, bindings, secrets, public-action settings or any existing release gate.
+
+---
+
 # Decision 038 — Streamlined release workflow and mandatory UTC timestamps; 2026-12-13T03:24:00Z
 
 - Use one focused candidate branch/PR for each coherent repair; continue the current candidate for related follow-up fixes rather than opening a new branch for every small repair.
