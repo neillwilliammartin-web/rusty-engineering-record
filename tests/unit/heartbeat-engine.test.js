@@ -538,6 +538,8 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
     id: 'writing-draft-learning:scheduled-post-feedback',
     kind: 'writing-draft-learning',
     contentType: 'post',
+    purpose: 'scheduled-post',
+    status: 'rejected',
     diagnosticReasons: [
       'editorial-reader-value-needs-improvement',
       'editorial-wit-and-edge-needs-improvement',
