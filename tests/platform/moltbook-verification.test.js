@@ -1681,7 +1681,7 @@ test('keeps the captured force-by-velocity product quarantined because the units
 
 
 test('replays the captured two-claw force sum with distinct force values', async () => {
-  const challenge = 'ThIs] LoO b-S tEr^\\'S ClAw- FoR cE_iS- tHiR tY TwO~ NeW ToNs\\\\ AnD| ThE- OtHeR{ ClAw} HaS^ FoU rTeEn< NeW ToNs, WhAt/ Is- ToTaL> FoRcE?';
+  const challenge = "ThIs] LoO b-S tEr^'S ClAw- FoR cE_iS- tHiR tY TwO~ NeW ToNs\\\\ AnD| ThE- OtHeR{ ClAw} HaS^ FoU rTeEn< NeW ToNs, WhAt/ Is- ToTaL> FoRcE?";
   const replay = await verifyCapturedChallenge(challenge, {
     operandA: 32, operandB: 14, operator: '+', confidence: 0.99,
     aE: 'tHiR tY TwO~ NeW ToNs',
