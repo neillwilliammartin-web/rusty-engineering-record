@@ -780,7 +780,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             const qaReasons = Array.isArray(drafted?.draftDiagnostics?.reasons)
               ? [...new Set(drafted.draftDiagnostics.reasons.filter(value => Object.hasOwn(COMMENT_DRAFT_QA_GUIDANCE, value)))]
               : [];
-            const qaFailure = ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'writing-quality-rejected'].includes(reason) && qaReasons.length > 0;
+            const qaFailure = ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'writing-quality-rejected'].includes(reason);
             const qaAttemptCount = priorQaAttemptCount + (qaFailure ? 1 : 0);
             // The accounted writing service already performs one bounded repair.
             // Do not schedule another 30-minute QA retry for the same thread: that
