@@ -1,19 +1,33 @@
+## 2026-12-13T15:14:02Z — 1,036/1,037 full-suite tests pass; final assertion corrected
+
+- Production remains v148 at 100% traffic; no candidate deployment.
+- Exact-head challenge replay passes 126/126 verification tests and 12/12 captured challenge cases.
+- Full Source CI `49126141493` ran 1,037 tests: 1,036 passed. The sole remaining failure was a second learning-map assertion still expecting `After rejection, re-parse` instead of the prompt's `After rejection, reparse from the start`. All occurrences are now aligned in commit `08b06393a6d5e1141d0c396bbf9b4154ef725e3d`.
+- Candidate PR #236 replaces closed PR #236. Exact-head full Source CI and offline proof generation must rerun on this corrected commit.
+- Release branch head has advanced to `29784308618190a4c097e058143852b09a125e1d` for the scheduled-post metadata recovery. Its source CI passed; isolated deployment is still in progress. Candidate PR must retain this current base.
+- v148's next natural heartbeat is due at 15:15 UTC. The 14:45 comment remains visible but unverified; never replay it.
+- Operating floor: >=9/10 (90%) separately for draft-quality acceptance and verification success over >=100 eligible natural attempts per lane; 99% is stretch.
+
+**Release stop:** keep v148 live until release branch isolated proof is complete and candidate PR #236 passes exact-head challenge replay, full Source CI, all four offline 9/10 benchmarks, workflow parity, exact-source artifact proof, isolated D1/network/scheduled-handler/two-version restart/cleanup and post-merge release checks. No manual heartbeat, production D1 mutation, public test write, uncertain-action replay, quota bypass or paid spend.
+
+---
+
 ## 2026-12-13T15:11:04Z — final two learning-map assertions corrected; rerun required
 
 - Production remains v148 at 100% traffic; no candidate has been deployed.
 - Exact-head challenge replay passed 126/126 platform verification tests and 12/12 captured cases, including the 14:46 speed-delta recovery and disagreement/no-submit case.
 - Full Source CI `49125859193` ran 1,037 tests: 1,035 passed, 2 failed only because learning-map assertions expected `After rejection, re-parse` and `alone proves no operation`, while the compact prompt correctly says `After rejection, reparse from the start` and `total alone gives no operation`. Those two assertions were aligned in commit `efea5a777abd80c54017477902ce4d5c693cfdc7`; no production logic or safeguards changed.
-- Current PR #235 replaces closed PR #234. Exact-head full Source CI and offline proof generation must rerun on the corrected commit before merge.
+- Current PR #236 replaces closed PR #234. Exact-head full Source CI and offline proof generation must rerun on the corrected commit before merge.
 - v148's next natural heartbeat is due at 15:15 UTC. The 14:45 comment remains visible but unverified and must not be replayed.
 - Operating floor remains >=9/10 (90%) separately for draft-quality and verification success over >=100 eligible natural attempts per lane; 99% is stretch.
 
-**Release stop:** keep v148 live. PR #235 must pass the full exact-head suite, all four offline 9/10 benchmarks, workflow parity, exact-source artifact proof, isolated D1/network/scheduled-handler/two-version restart/cleanup and post-merge release checks. No manual heartbeat, production D1 mutation, public test write, uncertain-action replay, quota bypass or paid spend.
+**Release stop:** keep v148 live. PR #236 must pass the full exact-head suite, all four offline 9/10 benchmarks, workflow parity, exact-source artifact proof, isolated D1/network/scheduled-handler/two-version restart/cleanup and post-merge release checks. No manual heartbeat, production D1 mutation, public test write, uncertain-action replay, quota bypass or paid spend.
 
 ---
 
 ## Candidate validation checkpoint
 
-As of 2026-12-13T15:08:20Z, v148 remains the production Worker. Candidate PR #235 passes 126/126 focused verification tests and 12/12 captured challenge replays. Its first full Source CI run failed on three prompt/learning-map assertions, not on a challenge replay: the compound-number example, factor cue wording and dimension-guidance wording were out of sync. The source prompt now preserves all three invariants; rerun the full suite on the corrected exact commit before merging or deploying. Keep the 14:45 visible-but-unverified comment quarantined and wait for the 15:15 natural heartbeat to assess v148.
+As of 2026-12-13T15:08:20Z, v148 remains the production Worker. Candidate PR #236 passes 126/126 focused verification tests and 12/12 captured challenge replays. Its first full Source CI run failed on three prompt/learning-map assertions, not on a challenge replay: the compound-number example, factor cue wording and dimension-guidance wording were out of sync. The source prompt now preserves all three invariants; rerun the full suite on the corrected exact commit before merging or deploying. Keep the 14:45 visible-but-unverified comment quarantined and wait for the 15:15 natural heartbeat to assess v148.
 
 ---
 
