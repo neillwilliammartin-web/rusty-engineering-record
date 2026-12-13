@@ -405,7 +405,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   assert.equal(repaired.accepted, true);
   assert.equal(inputs.length, 2);
   for (const input of inputs) {
-    const prompt = input.messages.map(message => message.content).join('\\n');
+    const prompt = input.messages.map(message => message.content).join('\n');
     assert.ok(prompt.includes('A harmless everyday observation'), 'request must retain its subject');
     assert.ok(prompt.includes('People walked along the street'), 'request must retain grounded source material');
     for (const lesson of lessons) assert.ok(prompt.includes(lesson), `missing protected lesson: ${lesson}`);
