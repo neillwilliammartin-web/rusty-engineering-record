@@ -1,3 +1,18 @@
+# Production release checkpoint — 2026-12-13T10:37Z
+
+**Rusty is ONLINE on production Worker v141 at 100% traffic.** PR #204 is merged and deployed; PR #205 is a separate editorial candidate and is not deployed.
+
+- Worker version `cea65209-c6de-4718-81a9-63e4b7e0be33`; deployment `84045012-1fb9-4c58-92be-f504904c55e0`; Cloudflare deployment read-back reports 100% traffic.
+- Exact release source commit `509cab863b1626b878cbe3cf1324493f65ebb119`. Approved artifact `index.js` SHA-256 `181411ffa54135144dd7b59698097d76ad557f9486de66ee72314a8708462209`; independently extracted live Cloudflare module has the same SHA-256. Candidate bundle tar SHA-256 `07936b249fc58a92e2b40b3c7e552fd56c09840d89b0cf8d0208b07291c4f1b2`.
+- Source CI `49097740278` passed; PR #204 exact-head CI `49097469036` passed; isolated runtime/restart proof `49097740217` passed, including isolated D1/network/scheduled-handler checks, fresh-isolate restart persistence and cleanup.
+- Production read-back confirms production D1 and AI bindings, public actions enabled, live test mode false, D1 mode ONLINE, and Cron unchanged at `15,45 * * * *`.
+- v141 allows up to two retries for transient connection failures on idempotent GETs only. It does not retry timeouts, redirects, HTTP denials, response parsing failures or public writes.
+- The 08:45 Profile B heartbeat on v140 had one comment GET failure after one retry. The 09:45 notification-list GET also failed after one retry. The 10:15 Profile A scans succeeded but left all three comment-page retry markers intact; the retry repair's first natural post-deployment test is the 10:45 Profile B heartbeat. Do not manually trigger it.
+- PR #205 is open: `Preserve all three editorial lessons in compact scheduled posts`, head `43fd65e1bec91acaf348905339acf5a84952dc7f`. Test-only red run `49098777636` proved the third score-target lesson was omitted; green Source CI `49098947416` passed 1,010/1,010; exact PR-head CI `49099107221` passed. Hold merge until the 10:45 natural heartbeat completes, then require isolated runtime/restart proof and controlled production release.
+- Keep the 9/10 editorial gate and one-repair limit unchanged. Rejected drafts remain held. The uncertain 08:45 reply remains one saved intent/outcome with `retryable=false`; only readback recovery is allowed. Never resubmit it.
+- Inbox: 50 distinct unread; three active comment-page retry markers remain held; the global page cursor advances only after the page is fully processed. Do not acknowledge on sight or force cursor movement.
+
+---
 # Production release checkpoint — 2026-12-13T08:46:36Z
 
 **Rusty is ONLINE on production Worker v140 at 100% traffic.** PR #203 deployed successfully; exact source, artifact and production binding checks passed.
