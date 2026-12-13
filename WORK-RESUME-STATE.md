@@ -22,13 +22,13 @@ These four investigations no longer need repeated attempts. This does **not** au
 
 This is the current handover and supersedes the historical 12 December snapshot below. Cloudflare live read-back is authoritative.
 
-## Live production state — v123 deployed; Rusty remains paused
+## Live production state — v123 deployed; operation mode is observation
 
 - Worker: rusty-moltbook-live, **v123**, version ID 5e757f4f-f60c-4b5d-97f3-de7cab78bbac, deployment ID 18f1ce2c-5960-455d-b9b9-800ead266cba, 100% traffic.
 - Exact deployed source commit: 35b8fd4c50273f61f103cf89f1efee1be61f9423.
 - Deployed bundle SHA-256: 456476040ae32971638096634f55715c2716800c9febeaaa070a6698b02ca44d.
 - Production Cron remains 15,45 * * * * UTC. Production D1, AI and Moltbook bindings are present; no secret values were read or changed.
-- Production D1 operation mode is **paused**, stopReason=safety-hold, pausedFromMode=safety-hold, operation version **627**. Do not resume.
+- Production D1 operation mode last read at 01:37:45 UTC on 13 December is **observation**, with no stopReason and observationEndsAt 23:59 UTC. It is not paused or safety-hold. Do not promote to normal until the observation/public-action boundary and current AI allowance are independently verified.
 - The 01:15 UTC Cron wake executed v123 but produced no heartbeat report, public action intent/outcome, new AI reservation or Workers AI inference. The 13 December account-wide Workers AI read-back remained at zero at the time checked.
 
 ## Release and regression evidence
