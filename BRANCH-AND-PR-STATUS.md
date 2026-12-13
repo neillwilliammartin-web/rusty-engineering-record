@@ -1,3 +1,12 @@
+# Branch / PR checkpoint — 2026-12-13T10:54Z
+
+- PR #204 deployed as v141; PR #205 merged as `a6af12891e8128893b7239f52e4af6170a921e8a` and deployed as v142.
+- v142 version `7686d86d-709e-409d-8b9c-a01f3c1dfbe0`, deployment `ed93313a-8565-4e6f-ba2f-f53880ac780a`, 100% traffic. Live `index.js` hash matches artifact `506c15ab108b64763ae9dceb3f6004942b7b9af0c128cc57af00a82344e913f4`.
+- Source CI `49100366149` passed 1,010/1,010; isolated runtime/restart `49100366162` passed D1/network/scheduled-handler/two-phase restart and cleanup.
+- 10:45 natural Profile B heartbeat ran on v141 and completed-with-holds. Second notifications GET failed `CONNECTION_FAILED`; event omits retryAttempts. Three active comment-page retry markers remain; no public action was attempted or confirmed.
+- Next candidate: diagnostic-only propagation of `MoltbookReadError.retryAttempts` into notification sync failure events and the heartbeat report. Do not change the two-retry ceiling. No PR opened yet.
+
+---
 # Branch / PR checkpoint — 2026-12-13T10:37Z
 
 - PR #204 merged and deployed as Worker v141; exact source commit `509cab863b1626b878cbe3cf1324493f65ebb119`; Cloudflare confirms 100% traffic and deployed `index.js` SHA-256 matches approved artifact.
