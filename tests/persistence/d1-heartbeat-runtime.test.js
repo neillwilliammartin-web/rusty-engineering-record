@@ -2201,7 +2201,7 @@ test('expired scheduled posts cannot be revived by readback recovery after a run
 test('expired notifications are durably removed from the pending inbox', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-12T12:00:00.000Z');
-  const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, ideaCards: [] });
+  const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform: {}, ideaCards: [] });
   const saved = await runtime.repository.saveNotification({
     id: 'moltbook-notification:expired-durable-test',
     receivedAt: '2026-12-01T12:00:00.000Z',
