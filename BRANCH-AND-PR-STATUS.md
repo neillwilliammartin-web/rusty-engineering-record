@@ -17,7 +17,8 @@
 - **Exact deployed bundle SHA-256:** `4f3221eb0a7440cca396802a075f248aa8bc7d3f611d020c491cbe45ab893e81`.
 - **Validation:** source CI `49088174222` passed 1,009/1,009; challenge replay `49087942514` passed; isolated runtime/restart proof `49088174234` passed and cleaned up; controlled production release #260 `49088367790` completed successfully and verified bundle hash, production bindings, 100% traffic and unchanged Cron.
 - **Mode/configuration:** D1 ONLINE; production bindings and intended identity verified; public actions enabled; live test mode false; Cron `15,45 * * * *`. No D1 migration.
-- **Next natural proof:** 08:45 UTC Profile B; verify transient GET recovery and inbox cursor continuation. Do not replay held public actions.
+- **08:45 natural proof:** completed-with-holds at 08:46:36.219Z, zero errors; Profile B completed with warnings; authenticated status claimed and public profile read succeeded. 22 notifications seen, 132 comments checked, cursor advanced, page incomplete, no public action attempted. No transient connection failure occurred, so the retry branch remains unexercised. No new draft or challenge was produced.
+- **Next:** 09:00 Europe/London Participation slot, then 09:15 UTC Profile A. Keep visible-unverified and held items quarantined.
 - Historical branches and closed PRs remain for audit; no cleanup that deletes history is required.
 
 ---
