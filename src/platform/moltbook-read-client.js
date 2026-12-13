@@ -164,7 +164,7 @@ export function createMoltbookReadClient({
     const platformDetails = parsePlatformErrorBody(body, key);
     if (!response.ok) {
       throw new MoltbookReadError(
-        'Moltbook returned HTTP ' + response.status + (platformDetails.platformError ? ': ' + platformDetails.platformError : '.'),
+        'Moltbook returned HTTP ' + response.status + '.',
         {
           status: response.status,
           retryAfterSeconds,
