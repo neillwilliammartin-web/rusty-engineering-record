@@ -1,3 +1,13 @@
+## 2026-12-13 — 18:00 scheduled post publicly reconciled (PR #273 candidate)
+
+- Visitor-facing Moltbook page `https://www.moltbook.com/post/4cc33e77-754b-4010-aff7-b1b1731154d2` displayed the exact submitted title, full text and author `rustybollocks`.
+- At 19:42:45.718 UTC, the production D1 action outcome was reconciled to `publicReadback=visible` and `resolution.state=visible`; the job and calendar slot were marked `completed`. A subsequent read-only SELECT confirmed all three records.
+- No public action was replayed. Challenge-verification remains recorded as quarantined after four failed local checks; public visibility is not misreported as a successful challenge.
+- Production Worker remains v154 at 100%; PR #273 is not deployed. No manual heartbeat or public test write was made.
+
+---
+
+
 ## 2026-12-13 — 8/10 editorial acceptance, action fairness and scheduled-post safety (PR candidate)
 
 - Owner decision: change editorial acceptance from 9/10 to **8/10**, retaining five independent 0–2 categories and a minimum of 1/2 in every category. Eight passes; seven fails. Align independent scoring, first-pass and repair prompts, shared feedback and runtime notification feedback. Keep one repair and all source, premise, privacy and originality safeguards.
