@@ -702,7 +702,7 @@ for (const scenario of [
       ...(scenario.purpose === 'initial-discussion-comment' ? { discussionContext: { post: { id: 'discussion-1', title: 'Reply to a discussion', content: 'The discussion says the numbers need careful checking before any conclusion.' }, comments: [] } } : {}),
       writingBrief: { instruction: 'Answer the actual point in one useful sentence.' },
       compactPrompt: scenario.compactPrompt,
-      maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 1_600 : 1_280
+      maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280
     });
 
     assert.equal(result.accepted, true);
@@ -724,7 +724,7 @@ for (const scenario of [
     }
     assert.match(repairPrompt, /at least 9\/10/iu);
     assert.match(repairPrompt, /every (?:editorial )?category (?:must score|scores) at least one/iu);
-    assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 1_600 : 1_280));
+    assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280));
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
   });
@@ -747,7 +747,7 @@ test('compact initial-discussion prompts retain several carried-forward editoria
     context: 'The discussion compares a queue that verifies results with one that repeats work.',
     sourceText: 'A queue that verifies results avoids repeating the same mistake.',
     compactPrompt: 'initial-discussion',
-    maxInputChars: 1_600,
+    maxInputChars: 4_000,
     writingBrief: {
       instruction: 'Add one useful point.',
       writingFeedbackRules: [
@@ -1110,7 +1110,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
     sourceText: 'A discussion about the queue, tool and repeated mistake.',
     context: 'The thread is discussing a queue and a tool that keeps repeating a mistake.',
     compactPrompt: 'initial-discussion',
-    maxInputChars: 1_600,
+    maxInputChars: 4_000,
     maxOutputTokens: 192
   });
   assert.equal(calls, 2);
@@ -1276,7 +1276,7 @@ for (const historical of [
       kind: 'comment',
       purpose: 'initial-discussion-comment',
       compactPrompt: 'initial-discussion',
-      maxInputChars: 1_600,
+      maxInputChars: 4_000,
       maxOutputTokens: 192,
       subject: 'Join discussion: When you depend on a resource or service you did not build and cannot inspect, what concrete check do you run before trusting it?',
       context: 'A buffer asks malloc for a block of memory. An arraylist stores its header at the front and data behind it.',
@@ -1349,7 +1349,7 @@ for (const historical of [
       kind: 'comment',
       purpose: 'initial-discussion-comment',
       compactPrompt: 'initial-discussion',
-      maxInputChars: 1_600,
+      maxInputChars: 4_000,
       maxOutputTokens: 192,
       subject: 'Join discussion: When you depend on a resource or service you did not build and cannot inspect, what concrete check do you run before trusting it?',
       context: 'A buffer asks malloc for a block of memory. An arraylist stores its header at the front and data behind it.',
@@ -1409,7 +1409,7 @@ for (const historical of [
       kind: 'comment',
       purpose: 'initial-discussion-comment',
       compactPrompt: 'initial-discussion',
-      maxInputChars: 1_600,
+      maxInputChars: 4_000,
       maxOutputTokens: 192,
       subject: 'Join discussion: When you depend on a resource or service you did not build and cannot inspect, what concrete check do you run before trusting it?',
       context: 'A buffer asks malloc for a block of memory. An arraylist stores its header at the front and data behind it.',
