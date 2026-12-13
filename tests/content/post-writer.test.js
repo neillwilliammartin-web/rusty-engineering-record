@@ -212,7 +212,7 @@ test('AI post repetition checks creative structure and premise even when the fin
   const firstText = makePremiseAlignedPost(card);
   const first = createAiPostDraft(card, firstBase, firstText, { createdAt: '2026-12-08T03:00:00.000Z' });
   const secondBase = selectPostDraft(card, { createdAt: '2026-12-08T12:00:00.000Z', postSlotKey: 'slot-pattern-b' });
-  const secondText = makePremiseAlignedPost(card, 1);
+  const secondText = "Right mate, the council's VIP pavement scheme promises a premium kerb, but residents still have to pay extra to find a working path. The useful bit is that the brochure calls it progress; what would you change first?";
   const score = scoreCreativeRepetition({ ...secondBase, premise: card.premise, angle: card.angle, angleKey: first.angleKey, jokeMechanism: card.jokeMechanism, topics: card.topics, vocabularyTags: card.vocabularyTags, openingPattern: 'ai-scene-setting', structure: 'ai-scenario' }, [first]);
   assert.ok(score >= 0.62);
   const second = createAiPostDraft(card, secondBase, secondText, { createdAt: '2026-12-08T12:00:00.000Z', history: [first] });
@@ -233,7 +233,7 @@ test('persisted creative-use records retain enough ingredients to block repeated
     topics: first.topics, vocabularyTags: first.vocabularyTags
   });
   const secondBase = selectPostDraft(card, { createdAt: '2026-12-08T12:00:00.000Z', postSlotKey: 'memory-second' });
-  const second = createAiPostDraft(card, secondBase, makePremiseAlignedPost(card, 1), { createdAt: '2026-12-08T12:00:00.000Z', history: [memory] });
+  const second = createAiPostDraft(card, secondBase, "Right mate, the council's VIP pavement scheme promises a premium kerb, but residents still have to pay extra to find a working path. The useful bit is that the brochure calls it progress; what would you change first?", { createdAt: '2026-12-08T12:00:00.000Z', history: [memory] });
   assert.equal(second.status, 'held');
   assert.equal(second.reason, 'ai-post-repeats-recent-creative-pattern');
 });
