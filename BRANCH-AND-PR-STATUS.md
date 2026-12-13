@@ -11,7 +11,7 @@
 
 # Release and PR state — 2026-12-13T08:41:20Z
 
-- **Production release branch head:** `da5f15f7155b0b6f3cc900f1a3fd54404346ce36`.
+- **Production release source commit (deployed):** `da5f15f7155b0b6f3cc900f1a3fd54404346ce36`. Subsequent commits are documentation-only status updates; no Worker source changed after v140.
 - **PR #203:** merged successfully — Repair safe Moltbook reads, verification preflight and editorial feedback.
 - **Production:** Worker `rusty-moltbook-live` v140, version `c34ec669-c32c-4fa7-99f6-c127e831710a`, deployment `38a11070-b5d2-4f3d-8f7f-8f4a7def1717`, 100% traffic.
 - **Exact deployed bundle SHA-256:** `4f3221eb0a7440cca396802a075f248aa8bc7d3f611d020c491cbe45ab893e81`.
