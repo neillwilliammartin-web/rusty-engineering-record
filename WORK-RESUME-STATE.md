@@ -1,3 +1,13 @@
+## RUSTY-20261213-1610-001 — challenge tokenization defect repaired in candidate
+
+- Active combined candidate: `rusty-post-quality-release-integration-20261213`, PR #251, based on release head `76cd7c22e9820fdf64b738c4f27e26e9e7a205f4`.
+- Source commit `b30d1fb557ac22d2940ba4342e9d905fddef4bb6` fixes `containsNoisyTerm`: the source used a double-escaped whitespace regex, so phrase matching failed for multi-word evidence. This explains the repeated force-direction false acceptance and failure to recover the 14:17 explicit force-times-scalar challenge.
+- Existing regressions cover ambiguous force totals, repeated identical parses, the noisy live force-product challenge and quarantine when the independent correction parse fails. Challenge replay and full Source CI for the new exact SHA are pending.
+- Next: wait for exact-SHA challenge replay and Source CI; inspect all failures, not just the new cases. Require all four offline 9/10 editorial acceptance benchmarks and exact artifact proof. Then ensure release workflow parity and isolated D1/network/scheduled-handler/two-version restart/cleanup; merge only after gates pass; promote only through controlled release workflow and verify exact Cloudflare bundle hash, 100% traffic, bindings, ONLINE mode and Cron.
+- Production remains unchanged; no D1 mutation, manual heartbeat, public test write or uncertain-action replay.
+
+---
+
 ## 2026-12-13T16:04:41.018Z — deployed readback/comment repairs and combined candidate
 
 - Production remains ONLINE on `rusty-moltbook-live`, 100% traffic. Current Worker version `afb61508-09f7-4933-865e-dfcbd348c54c`; bundle SHA-256 `b4c5b3bd3e330498873f1e37d72ef7e4f4caff12cd7f9b3f5e6b0962289d91b8`. D1/AI bindings and Cron `15,45 * * * *` verified.
