@@ -1077,7 +1077,7 @@ function deriveGroundedEvidence(value, challengeText) {
   const forceChangeEvidence = (existing.opE ?? '') + ' ' + challengeText;
   const forceDimension = physicalDimension(challengeText) === 'force';
   const explicitForceIncrease = forceDimension && groundedOperator === '+' &&
-    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|add(?:s|ed|ing)?|adds?\d+more|adds?\w+more|ads?\w+more)/u, forceChangeEvidence) &&
+    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|adds?\d+more|adds?\w+more|ads?\w+more)/u, forceChangeEvidence) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(forceQuestion);
   const explicitForceReduction = forceDimension && groundedOperator === '-' &&
     operationCueMatches(/(?:lose|loses|lost|losing|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, forceChangeEvidence) &&
