@@ -564,6 +564,9 @@ export function createD1HeartbeatRuntime({
         .filter(([, item]) => item?.status === 'exhausted')
         .map(([bucket]) => bucket);
       let reportStatus = 'in-progress';
+      // The live production runtime has communityActions only when public writes are enabled.
+      // Isolated/offline tests cannot publish and must not be treated as production heartbeats.
+      const commentRequired = input.requireCommentPerHeartbeat === true && Boolean(ports.communityActions);
       const commentConfirmedThisWake = input.commentConfirmedThisWake === true || Boolean(
         result.job && ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(result.job.kind) &&
         result.resolution?.state === 'visible'
@@ -575,14 +578,14 @@ export function createD1HeartbeatRuntime({
       else if (['deferred', 'safe-work-pending'].includes(result.status)) {
         reportStatus = 'completed-with-holds';
       } else if (remainingJobs.length === 0 && ['processed', 'idle'].includes(result.status)) {
-        reportStatus = input.requireCommentPerHeartbeat === true && !commentConfirmedThisWake
+        reportStatus = commentRequired && !commentConfirmedThisWake
           ? 'completed-with-holds' : 'completed';
       } else if (input.logicalHeartbeatComplete === true && remainingJobs.length === 0) {
-        reportStatus = input.requireCommentPerHeartbeat === true && !commentConfirmedThisWake
+        reportStatus = commentRequired && !commentConfirmedThisWake
           ? 'completed-with-holds' : 'completed';
       }
       const problems = [...(notificationSync?.warnings ?? [])];
-      if (input.requireCommentPerHeartbeat === true && !commentConfirmedThisWake &&
+      if (commentRequired && !commentConfirmedThisWake &&
           !['failed', 'allowance-exhausted'].includes(result.status)) {
         problems.push('comment-required-not-publicly-confirmed');
       }
