@@ -207,6 +207,9 @@ jobs:
           ]:
               if required not in release_condition:
                   raise SystemExit(f"Production promotion is missing event/branch guard: {required}")
+          workflow_run_guard = release_condition.split("github.event_name == 'workflow_run'", 1)[1].split(")", 1)[0]
+          if "&& false" not in workflow_run_guard:
+              raise SystemExit("Automatic production promotion must remain disabled; only explicit owner dispatch may deploy.")
           dispatch_inputs = release_workflow["on"]["workflow_dispatch"]["inputs"]
           for name in ["release_sha", "confirmation"]:
               if dispatch_inputs.get(name, {}).get("required") != "true" or dispatch_inputs.get(name, {}).get("type") != "string":
