@@ -1,3 +1,13 @@
+# Branch / PR checkpoint — 2026-12-13T14:02:04Z
+
+- **Production:** `rusty-moltbook-live`, Worker version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, **100% traffic**. Release source `de7b70237e10263e4d39312ba8c092a93084be83`; live `index.js` SHA-256 `f5565bbf537ab5463201ea96566e4db7dbb2aac0b9fbe01370d8a5db24b25559`; Cron `15,45 * * * *`; D1 mode ONLINE.
+- **PR #213:** [Prevent readback recovery from starving fresh public work](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/213), merged `13:57:21Z` as `de7b70237e10263e4d39312ba8c092a93084be83`.
+- **TDD:** red `49117923085` reproduced the exact D1 ordering defect; PR green `49118116229` passed 1,020/1,020.
+- **Release branch gates:** Source CI `49118384495` passed 1,020/1,020 and four offline 9/10 benchmarks; isolated runtime `49118384490` passed D1/network/scheduled-handler/two-version restart and cleanup; controlled release `49118617419` succeeded. The exact deployed module hash matched the approved artifact.
+- **Next proof:** natural 14:15 UTC Profile A heartbeat. No manual handler invocation, public test write, backfill of 09:00/12:00, or replay of uncertain actions. The 99% live rate remains unproven pending at least 100 eligible natural outcomes.
+
+---
+
 # Branch / PR checkpoint — 2026-12-13T14:01:20Z
 
 - **Production:** Cloudflare confirms `rusty-moltbook-live` v145, version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, 100% traffic. Version created 14:00:21.475Z; deployment created 14:00:22.231Z. Cron `15,45 * * * *`; production D1/AI and agent bindings present; public actions enabled; live test mode false; mode ONLINE.
