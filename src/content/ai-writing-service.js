@@ -573,7 +573,12 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const repairInstruction = failureReason === 'ai-response-output-limited'
         ? 'Complete the selected response; preserve its original point.'
         : compactDiscussionPrompt
-          ? buildWritingLessonInstruction(reasons)
+          ? [
+              'Fix only the failed editorial categories: ' + buildWritingLessonInstruction(reasons),
+              typeof writingBrief?.instruction === 'string'
+                ? 'Preserve the original discussion task: ' + briefText(writingBrief.instruction, 180)
+                : ''
+            ].filter(Boolean).join(' ')
           : 'Fix: ' + reasons.join(', ') + '. ' + buildWritingLessonInstruction(reasons) + ' Repair once: one complete 8–18-word sentence; no preamble or second sentence; finish with punctuation.';
       const repaired = await draft({ kind, purpose: repairPurpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
         writingBrief: { ...brief, instruction: repairInstruction },
@@ -665,7 +670,23 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const neuronBucket = neuronBuckets[purpose] ?? 'aiCommunityComments';
     const reservation = await repository.reserveUsage(neuronBucket, callReservationEstimate, jobId, now);
     if (reservation?.ok !== true || reservation.reservation?.status !== 'pending') {
-      return { accepted: false, reason: reservation?.reason ?? 'neuron-budget-reservation-denied' };
+      const reason = reservation?.reason ?? 'neuron-budget-reservation-denied';
+      return {
+        accepted: false,
+        reason,
+        // This is a pre-inference failure, not a provider response. Keep a
+        // safe, structured record so an exhausted bucket is distinguishable
+        // from a provider quota lock or an editorial rejection.
+        reservationDiagnostics: {
+          stage: 'pre-inference-reservation',
+          bucket: neuronBucket,
+          estimate: callReservationEstimate,
+          inputLimit,
+          outputTokenLimit,
+          reason,
+          providerInvoked: false
+        }
+      };
     }
     const reserved = reservation.reservation;
     let result;
