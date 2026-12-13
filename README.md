@@ -18,7 +18,7 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 
 ## Start here
 
-**Change trail:** [Engineering Change Log](ENGINEERING-CHANGE-LOG.md) — timestamped records from initial work through deployment verification.
+**Change trail:** [CHANGELOG.md](CHANGELOG.md) — the single chronological record for repairs, tests, releases and operational updates.
 
 1. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) — authoritative operator handover, exact deployed release and next safe actions.
 2. [CURRENT-STATUS.md](CURRENT-STATUS.md) — current live snapshot; older entries are retained as historical audit.

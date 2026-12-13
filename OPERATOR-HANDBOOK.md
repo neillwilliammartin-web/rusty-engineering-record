@@ -486,12 +486,12 @@ The person making the change must update the Markdown master in GitHub, update `
 1. Give the repair a unique Change ID and open a working branch from the current production-release head.
 2. Keep all parts of one coherent fix together: diagnosis, code change, regression test, and any required documentation. Do not create separate PRs for the code, its test, and its handover.
 3. Finish the candidate before opening its PR. This avoids starting full GitHub checks for every intermediate edit. The PR is the single review and evidence record.
-4. Keep the PR branch stable while exact-commit checks run. Source CI is the offline authority. The isolated restart proof is the runtime-persistence and safety authority. Run the captured challenge diagnostic only when verification/challenge code is affected.
+4. Keep the PR branch stable while exact-commit checks run. Source CI runs the full offline suite and four acceptance benchmarks once, then embeds its validated proof in the exact-SHA candidate artifact. The release-stage isolated runtime workflow proves D1/network/scheduled-handler safety and two-version restart persistence. Run the captured challenge diagnostic only when verification/challenge code is affected.
 5. Read the result once. If a gate fails, inspect the first failing step and fix the actual cause. For a transient infrastructure failure on an unchanged SHA, rerun only the failed job. Do not restart successful jobs or the whole workflow unnecessarily.
 6. A code fix changes the SHA. The new exact SHA needs its own required checks. When all required exact-SHA gates pass, merge the single PR into the production-release branch. The guarded release workflow handles isolated validation and controlled promotion automatically.
 7. Confirm deployment from Cloudflare's version, source SHA, bundle hash, traffic allocation, bindings and Cron. Never infer deployment from a merged PR or a green workflow alone.
 
-**Current pipeline caveat:** the existing workflows still repeat some offline-suite work across source CI, the separate offline-validation workflow and the production-release workflow. Do not skip those existing checks. The next workflow refactor should make the successful exact-SHA source-CI artifact the single authority for offline tests and benchmarks, while keeping the isolated and post-deployment checks as separate safety gates. This handbook does not itself remove or bypass any current gate.
+**Current pipeline:** Source CI is the single normal-release authority for the full offline suite and four 10-attempt acceptance benchmarks. It creates the proof JSON and attaches it to the same immutable artifact as the deployable bundle. The production-release workflow verifies that embedded proof; it does not wait for an automatic separate offline-validation workflow or repeat the full suite. `.github/workflows/deploy-isolated.yml` remains available for explicitly dispatched offline diagnostics only. The release-stage isolated runtime proof (including two-version cross-isolate persistence) and independent post-deployment Cloudflare read-back remain mandatory.
 
 ### Timestamp standard
 
@@ -513,6 +513,6 @@ Record these milestones when they occur:
 | Worker deployed | Cloudflare deployment/version `created_on` |
 | Deployment verified | Time of the successful Cloudflare read-back |
 
-Keep the human-readable index in `ENGINEERING-CHANGE-LOG.md`. Update the same entry as the change progresses; do not create a new entry for each small edit in the same repair. Link its PR, exact commits and workflow runs. Use `pending` before a milestone happens and `not applicable` when a milestone genuinely does not apply. Never invent a timestamp. If a historical timestamp is unavailable, write `not captured` and preserve the uncertainty.
+Keep the human-readable index in `CHANGELOG.md`. Update the same entry as the change progresses; do not create a new entry for each small edit in the same repair. Link its PR, exact commits and workflow runs. Use `pending` before a milestone happens and `not applicable` when a milestone genuinely does not apply. Never invent a timestamp. If a historical timestamp is unavailable, write `not captured` and preserve the uncertainty.
 
 For status files, put the exact capture time in the heading, not just the date. Retain old snapshots as history; do not rewrite their timestamps to make them look current. The source system's timestamp is authoritative if a narrative note differs from GitHub, Actions, Cloudflare or D1 metadata.

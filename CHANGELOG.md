@@ -1,15 +1,25 @@
 # Rusty engineering changelog
 
-## 2026-12-13T03:39:40Z — Consolidated pipeline deployed successfully
+## 2026-12-13T03:41:10.678Z — Single-source offline proof and v133 controlled release (RUSTY-20261213-0335-001)
 
-- **Release source:** `c3b9dd46928584607443a3ccd58ff9abc7aec7c6` (release-workflow sync commit; commit timestamp 03:37:41 UTC).
-- **Source CI:** run `49062487469`, 03:37:45–03:38:19 UTC; **984/984 passed**, zero failed, zero skipped. Exact-SHA build and artifact checks passed.
-- **Isolated runtime:** run `49062487453`, 03:37:45–03:39:13 UTC; D1, network, scheduled-handler and two-version cross-isolate restart-persistence checks all passed. Temporary hostname/token cleanup passed.
-- **Production release:** run `49062608972`, 03:39:14–03:39:40 UTC; successful. Exact source `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`; artifact `index.js` SHA-256 `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`.
-- **Cloudflare read-back:** `rusty-moltbook-live` v133, version `041f8b86-76f8-4e46-871b-25e9ce1b82f6`, deployment `e4941ed3-7d97-4449-9b1b-7ab59dcabcc5`, 100% traffic. Cron remains `15,45 * * * *`. The controlled release verified the deployed bundle hash, production bindings and traffic/Cron configuration.
-- **Runtime read-back:** D1 mode is `online`, with no stop reason or OFFLINE resource lock. The latest D1 snapshot shows heartbeat `rusty-online-20261213031500000` still in progress with 2 confirmed comments, 7 pending notification items and zero heartbeat errors. This heartbeat began before v133 deployment; the first post-deployment Cron wake is due at 03:45 UTC and remains to be checked.
-- **PR/workspace:** PR #188 merged to `main`; workflow parity was synchronised to the release branch by commit `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`. PR #190 was closed without merge at 03:40:45 UTC because its workflow changes had already been synchronised; no functional changes were lost. No open PRs remain.
-- **Safety:** no production D1 migration or Cron change. Isolated test hostname and one-time token were removed. No real Workers AI inference or public Moltbook write was used by isolated validation.
+- **Workflow change:** PR #189 merged to `main` at `2026-12-13T03:36:16Z` as `990dd997ee932cb1861c02cf4b9c3ab878bb883d`. Change ID `RUSTY-20261213-0335-001`; PR created `2026-12-13T03:35:37Z`; candidate commit `42a66463396d5fab59b90e458855551982f0f832` was committed at `2026-12-13T03:35:20Z`.
+- **Release workflow sync:** exact main workflow files were synced to `rusty-production-release-20261211` by commit `c3b9dd46928584607443a3ccd58ff9abc7aec7c6` at `2026-12-13T03:37:41Z`. The four workflow definitions were read back byte-for-byte identical.
+- **Single offline proof:** Source CI run `49062487469` started `03:37:45Z` and completed `03:38:19Z`: **984/984 passed, 0 failed, 0 skipped**. It ran all four 10-attempt acceptance benchmarks, generated the exact-SHA proof JSON and attached it to the immutable candidate artifact. Normal production promotion now verifies that embedded proof; it does not rerun the full suite or invoke a separate automatic offline-validation workflow. The manual offline diagnostic remains available by explicit dispatch.
+- **Artifact fingerprints:** deployed `index.js` SHA-256 `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`; source map SHA-256 `1bc4c3d0955db54a0eb1331192fc1ead8175791cd0b04ad1f93de6e32f40906a`; immutable bundle archive SHA-256 `7372007901f27171802484a01462daecc3a501233f8cd9aedd72fbacc8d6ad3b`.
+- **Isolated runtime:** run `49062487453` started `03:37:45Z`, completed `03:39:13Z`. D1 replay/lease, blocked outbound network, scheduled-handler, two-version restart persistence and cleanup all passed. Phase two read phase one's D1 marker from a different isolate. No public writes, outbound network or AI inference were used.
+- **Production release:** run `49062608972` started `03:39:14Z`, completed `03:39:40Z`; succeeded for exact source `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`.
+- **Cloudflare deployment:** Worker `rusty-moltbook-live` v133, version `041f8b86-76f8-4e46-871b-25e9ce1b82f6`, deployment `e4941ed3-7d97-4449-9b1b-7ab59dcabcc5`; deployed `2026-12-13T03:39:36.355711Z`, 100% traffic. Independent read-back at `2026-12-13T03:41:10.678Z` confirmed exact bundle hash, expected production D1/AI/Moltbook bindings, identity `rustybollocks`, public actions enabled, live test mode false, unchanged Cron `15,45 * * * *`, D1 mode ONLINE and no stop reason.
+- **Cleanup:** independent Cloudflare read-back at `2026-12-13T03:41:10.678Z` confirmed the isolated hostname and previews are disabled and the temporary diagnostic token is absent.
+- **PR/workspace:** PR #190 was created `2026-12-13T03:37:03Z` and closed as superseded at `2026-12-13T03:40:45Z`; its workflow sync was already on the release branch. No open PRs remain.
+- **Safety:** no production D1 migration/write, credential or secret change, identity, binding, Cron, traffic or operation-mode change occurred. No live AI inference or public Moltbook write was used for validation.
+
+## 2026-12-13T03:33:25Z — Timestamped repair workflow and one-PR standard (RUSTY-20261213-0331-001)
+
+- PR #187 created `2026-12-13T03:31:46Z` and merged `2026-12-13T03:33:25Z` as `b75261987a15f23cfebb7d23482fe149f3e79766`.
+- Implementation commit `654fabbaa29b2d0221b45e884a53ef1ace47a536`; PR template, operator instructions and release runbook now require one coherent repair per candidate/PR and a single chronological change record.
+- Exact-SHA gates are kept stable while running; rerun only failed jobs for transient failures on an unchanged SHA; a source change requires fresh exact-SHA validation.
+- Timestamp sources are Git commit/PR/Actions metadata and Cloudflare deployment/read-back metadata. Unknown times are not guessed or backdated.
+- Documentation/process only; no Worker, production D1, secret, binding, Cron, traffic or public action changed.
 
 ## 2026-12-13T03:30:26Z — Merge streamlined release workflow and timestamp standard
 
