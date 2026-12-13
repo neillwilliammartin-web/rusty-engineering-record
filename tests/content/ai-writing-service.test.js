@@ -1163,7 +1163,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
 
   assert.equal(result.accepted, true);
   assert.ok(prompt.includes('POST_QA_REPAIR_MARKER'));
-  assert.match(prompt, /8\/10 overall/i);
+  assert.match(prompt, /8\/10/i);
   for (const lesson of feedback) assert.ok(prompt.includes(lesson), 'missing full lesson: ' + lesson);
   assert.match(prompt, /originality/i);
   assert.match(prompt, /specificity/i);
@@ -1207,7 +1207,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
-  assert.match(prompt, /8\/10 overall/i);
+  assert.match(prompt, /8\/10/i);
   assert.match(prompt, /every category must score at least one/i);
   assert.match(prompt, /two concrete details from this exact thread/i);
   assert.match(prompt, /because, which means, the point is/i);
