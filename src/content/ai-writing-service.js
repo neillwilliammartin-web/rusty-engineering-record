@@ -735,7 +735,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       };
     }
     if (enforceEditorialScore && (kind === 'post' || kind === 'comment')) {
-      const editorialReview = scoreMoltbookEditorialDraft(text, { recentTexts, premise: cleanSubject, seed: cleanSource });
+      const editorialReview = scoreMoltbookEditorialDraft(text, { recentTexts, premise: cleanSubject, seed: cleanSource, requirePremiseAlignment: kind === 'post' });
       if (!editorialReview.passed) {
         const editorialReasons = [
           ...editorialReview.failedCategories.map(category =>
