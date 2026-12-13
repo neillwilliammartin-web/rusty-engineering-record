@@ -2042,13 +2042,34 @@ export function createMoltbookVerificationHandler({
       attempts[0].unitDiagnostics?.operandA === attempts[1].unitDiagnostics?.operandA &&
       attempts[0].unitDiagnostics?.operandB === attempts[1].unitDiagnostics?.operandB;
 
+    // Repeating the same unsupported operation cue or force-direction failure
+    // cannot create missing source evidence. Stop after the two independent
+    // parses rather than spending two more model calls on the same ambiguity.
+    const deterministicOperationFailures = new Set([
+      'operation-evidence-not-recognised',
+      'multiple-or-conflicting-operation-cues',
+      'force-direction-ambiguous'
+    ]);
+    const firstOperationFailures = (attempts[0]?.localCheckFailures ?? [])
+      .filter(failure => deterministicOperationFailures.has(failure)).sort();
+    const secondOperationFailures = (attempts[1]?.localCheckFailures ?? [])
+      .filter(failure => deterministicOperationFailures.has(failure)).sort();
+    const repeatedGroundedOperationFailure = firstOperationFailures.length > 0 &&
+      firstOperationFailures.join('|') === secondOperationFailures.join('|') &&
+      attempts[0].operandA === attempts[1].operandA &&
+      attempts[0].operandB === attempts[1].operandB &&
+      attempts[0].operator === attempts[1].operator &&
+      attempts[0].evidence?.operandA === attempts[1].evidence?.operandA &&
+      attempts[0].evidence?.operandB === attempts[1].evidence?.operandB &&
+      attempts[0].evidence?.operation === attempts[1].evidence?.operation;
+
     // Rusty gets one bounded correction opportunity for correctable local
     // failures. The failed checks are fed back as learning guidance; no answer
     // is submitted unless both final parses pass and agree. Provider-call
     // failures are not retried here, and this loop cannot repeat.
     for (const index of [0, 1]) {
       const current = index === 0 ? first : second;
-      if (repeatedGroundedUnitConflict || current || settled[index].status !== 'fulfilled' || expiry <= clock() + 5000) continue;
+      if (repeatedGroundedUnitConflict || repeatedGroundedOperationFailure || current || settled[index].status !== 'fulfilled' || expiry <= clock() + 5000) continue;
       const failedAttempt = attempts[index];
       const repairPass = index === 0 ? 3 : 4;
       const repairLearning = [{
