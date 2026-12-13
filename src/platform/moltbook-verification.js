@@ -1148,11 +1148,17 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const detectedOperations = Object.entries(OPERATION_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText)).map(([operator]) => operator);
   if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return fail('multiple-or-conflicting-operation-cues');
-  const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === value.operator) || speedTimeProduct;
+  const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === value.operator) ||
+    speedTimeProduct || twoDistinctClawForceTotal;
   const symbolSupportsOperator = operatorSymbolBetweenEvidence(
     challengeText, rawEvidence.operandA, rawEvidence.operandB, rawOperationEvidence
   );
-  if (evidence.operation.length >= 2 && !evidenceOccursInSource(challengeText, rawEvidence.operation)) {
+  // A model's label (for example "multiplication") need not be a verbatim
+  // quote when the challenge itself contains one unambiguous, grounded cue.
+  // Never accept an ungrounded label on its own.
+  if (evidence.operation.length >= 2 &&
+      !evidenceOccursInSource(challengeText, rawEvidence.operation) &&
+      !sourceCueSupportsOperator) {
     return fail('operation-evidence-not-grounded');
   }
   if (!operationCueMatches(OPERATION_CUES[value.operator], rawEvidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-evidence-not-recognised');
@@ -1171,7 +1177,13 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const explicitForceScale = value.operator === '*' &&
     operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
-  if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale) return fail('force-direction-ambiguous');
+  // Two separately named claws with distinct, grounded force magnitudes and
+  // a total-force question establish addition without inventing a direction.
+  const twoDistinctClawForceTotal = value.operator === '+' &&
+    evidence.operandA !== evidence.operandB &&
+    /dominantclaw.*submissiveclaw|submissiveclaw.*dominantclaw/u.test(source) &&
+    /totalforce/u.test(evidence.question + source);
+  if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale && !twoDistinctClawForceTotal) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
   // If the model quotes only the final word of a compound number, recover the
   // missing tens word only when it is immediately adjacent in the actual puzzle
