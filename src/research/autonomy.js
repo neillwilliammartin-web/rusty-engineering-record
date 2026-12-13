@@ -49,7 +49,10 @@ export function rankDiscussions(discussions, {
     });
     const communityPrompt = item.communityPrompt === true && ageHours !== null && ageHours <= 24 && comments <= 20;
     if (!matchedInterests.length && !communityPrompt) return [];
-    const relevance = matchedInterests.length ? Math.min(12, matchedInterests.length * 4) : 4;
+    // A fresh open question is a useful fallback, not a substitute for topical fit.
+    // Give explicit interest matches a stronger lead so generic prompts do not
+    // outrank discussions Rusty can answer with concrete knowledge.
+    const relevance = matchedInterests.length ? Math.min(12, matchedInterests.length * 5) : 2;
     const activity = scorePart(item.activityScore) * 0.15;
     const quality = scorePart(item.qualityScore) * 0.35;
     const freshness = ageHours === null ? 0 : Math.max(0, 3 - ageHours / 24);
