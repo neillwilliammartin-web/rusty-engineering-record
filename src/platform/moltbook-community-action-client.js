@@ -290,13 +290,37 @@ export function createMoltbookCommunityActionClient({
       const submittedResult = submission?.result?.data ?? submission?.result ?? {};
       const submittedComment = submittedResult?.comment ?? submittedResult?.data?.comment ?? null;
       const timestampReference = submission?.submittedAt ??
-        submittedComment?.created_at ?? submittedComment?.createdAt ?? intent.createdAt;
+        submittedComment?.created_at ?? submittedComment?.createdAt ?? submission?.recordedAt ?? intent.createdAt;
       const submittedAt = Date.parse(timestampReference);
       const submittedId = submission?.remoteId ?? submission?.submissionEvidence?.remoteId ??
         submittedComment?.id ?? submittedResult?.comment_id ?? null;
       const expectedCommentId = typeof submittedId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(submittedId)
         ? submittedId : null;
-      const match = flattenComments(rows).find(comment => {
+      const commentRowsFlat = flattenComments(rows);
+      if (expectedCommentId) {
+        const exact = commentRowsFlat.find(comment => String(comment.id ?? '') === expectedCommentId);
+        if (exact) {
+          const author = authorOf(exact);
+          const identityMatches = ownId ? String(author.id ?? '') === ownId
+            : String(author.name ?? '').toLowerCase() === ownName.toLowerCase();
+          const expectedParentId = intent.payload?.parentCommentId ?? null;
+          const actualParentId = exact.parent_id ?? exact.parentCommentId ?? null;
+          const parentMatches = String(actualParentId ?? '') === String(expectedParentId ?? '');
+          const actualPostId = exact.post_id ?? exact.postId;
+          const postMatches = actualPostId === undefined || actualPostId === null || String(actualPostId) === postId;
+          if (exact.content !== content || !identityMatches || !parentMatches || !postMatches) {
+            return {
+              available: true, authoritative: true, found: true, visible: false,
+              remoteId: expectedCommentId,
+              evidence: !identityMatches ? 'exact-comment-id-author-mismatch'
+                : exact.content !== content ? 'exact-comment-id-content-mismatch'
+                  : !parentMatches ? 'exact-comment-id-parent-mismatch'
+                    : 'exact-comment-id-post-mismatch'
+            };
+          }
+        }
+      }
+      const match = commentRowsFlat.find(comment => {
         if (comment.content !== content) return false;
         if (expectedCommentId && String(comment.id ?? '') !== expectedCommentId) return false;
         const author = authorOf(comment);

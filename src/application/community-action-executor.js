@@ -86,10 +86,14 @@ async function saveJob(job, storage, jobs) {
 }
 
 async function reconcileReusedReservation({ job, intent, reservation, previousOutcome, now, storage, communityActions, jobs }) {
-  // recordedAt is the time this outcome was saved/read back, not the original
-  // public submission time. Only pass durable submission evidence; otherwise
-  // the readback client falls back to the original intent creation time.
-  const readbackSubmission = previousOutcome?.submissionEvidence ?? null;
+  // Prefer exact submittedAt/comment.created_at evidence when available. The
+  // durable outcome timestamp is a conservative fallback for legacy accepted
+  // outcomes that stored a remote ID but omitted the original submit time.
+  const readbackSubmission = previousOutcome?.submissionEvidence
+    ? { ...previousOutcome.submissionEvidence, recordedAt: previousOutcome.recordedAt ?? null }
+    : previousOutcome?.recordedAt
+      ? { recordedAt: previousOutcome.recordedAt }
+      : null;
   let readback;
   try { readback = await communityActions.readback(intent, readbackSubmission); } catch { readback = null; }
   const state = publicReadbackState(readback);

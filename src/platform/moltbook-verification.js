@@ -1888,7 +1888,7 @@ export function createMoltbookVerificationHandler({
       return finish({ status: 'quarantined', verified: false, decision: 'must-remain-held', reason: 'challenge-solutions-do-not-agree' });
     }
     const decision = classifyVerificationDecision({
-      solution: first, expiresAt: challenge.expiresAt, now: clock(),
+      solution: first, expiresAt: new Date(expiry).toISOString(), now: clock(),
       localChecksPassed: true, independentParsesAgree: true
     });
     if (!decision.submitAllowed) {
