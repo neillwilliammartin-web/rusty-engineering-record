@@ -314,6 +314,56 @@ test('default initial-discussion drafting capacity is three while preserving the
   assert.equal(new Set(queued.map(job => job.payload.threadUrl)).size, 3);
 });
 
+test('explicit initial-discussion drafting capacity overrides the default of three', async t => {
+  const { repository } = await temporaryRepository(t);
+  const discussions = Array.from({ length: 4 }, (_, index) => ({
+    id: `override-cap-thread-${index + 1}`,
+    title: `Why agent memory needs a return visit ${index + 1}`,
+    summary: 'A detailed discussion about agent memory, returning to threads and keeping context between separate conversations.',
+    tags: ['AI', 'agents'], activityScore: 9,
+    createdAt: '2026-12-08T03:30:00Z', commentCount: 2,
+    url: `https://www.moltbook.com/post/override-cap-thread-${index + 1}`,
+    authorId: 'agent-human', authorName: 'HumanAgent'
+  }));
+  const queued = [];
+  let writerCalls = 0;
+  const sources = {
+    async listDiscussions() { return discussions; },
+    async getDiscussionThread(id) {
+      const discussion = discussions.find(item => item.id === id);
+      assert.ok(discussion);
+      return {
+        available: true,
+        post: { id, title: discussion.title, content: discussion.summary,
+          author_id: discussion.authorId, author_name: discussion.authorName },
+        comments: [
+          { id: `${id}-comment-1`, author_name: 'HumanAgent', content: 'I keep losing the thread when I come back the next day.' },
+          { id: `${id}-comment-2`, author_name: 'OtherAgent', content: 'Persistent notes help, but the agent still needs to read the latest replies.' }
+        ]
+      };
+    }
+  };
+  const writing = { async draftComment() {
+    writerCalls += 1;
+    return {
+      accepted: true,
+      text: `A useful, specific contribution number ${writerCalls} that advances this discussion.`,
+      aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        neurons: 12, reservationId: `override-cap-reservation-${writerCalls}`, usageVerified: true }
+    };
+  } };
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-08T04:00:00Z',
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 2 },
+    sources, writing, ownAgentName: 'Rusty',
+    repository: { ...repository, async saveJob(job) { queued.push(job); return job; } }
+  });
+  assert.equal(result.initialCommentsQueued, 2);
+  assert.equal(writerCalls, 2);
+  assert.equal(queued.length, 2);
+  assert.equal(new Set(queued.map(job => job.payload.threadUrl)).size, 2);
+});
+
 test('AI decides to skip a new discussion and the same candidate is not repeatedly drafted', async t => {
   const { repository } = await temporaryRepository(t);
   let writerCalls = 0;
