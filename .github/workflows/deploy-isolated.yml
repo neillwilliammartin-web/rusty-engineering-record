@@ -1,4 +1,4 @@
-# Offline-only validation. This workflow must never deploy a Worker or call Cloudflare APIs.
+# Optional manual offline-only diagnostic. Routine release evidence comes from Rusty source CI; this workflow never deploys a Worker or calls Cloudflare APIs.
 name: Rusty offline validation
 
 on:
@@ -16,12 +16,6 @@ on:
         description: "Type VALIDATE-OFFLINE to run local tests only"
         required: true
         type: string
-  workflow_run:
-    workflows: ["Rusty source CI"]
-    types: [completed]
-    branches:
-      - rusty-production-release-20261211
-
 permissions:
   contents: read
 
@@ -32,44 +26,22 @@ concurrency:
 jobs:
   validate-offline:
     timeout-minutes: 25
-    if: ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && contains(fromJSON('["rusty-reliability-current-release-20261211","rusty-production-release-20261211"]'), inputs.source_branch) && inputs.confirmation == 'VALIDATE-OFFLINE') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'rusty-production-release-20261211') }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && contains(fromJSON('["rusty-reliability-current-release-20261211","rusty-production-release-20261211"]'), inputs.source_branch) && inputs.confirmation == 'VALIDATE-OFFLINE' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out the exact source commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.source_branch }}
+          ref: ${{ inputs.source_branch }}
 
       - name: Pin the exact source commit under test
         shell: bash
-        env:
-          EXPECTED_SOURCE_COMMIT: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || '' }}
         run: |
           set -euo pipefail
           candidate_source_commit="$(git rev-parse HEAD)"
           [[ "$candidate_source_commit" =~ ^[a-f0-9]{40}$ ]]
-          if [[ -n "$EXPECTED_SOURCE_COMMIT" && "$candidate_source_commit" != "$EXPECTED_SOURCE_COMMIT" ]]; then
-            echo "::error::Checked-out source SHA differs from the successful source-CI run SHA."
-            exit 1
-          fi
           echo "CANDIDATE_SOURCE_COMMIT=$candidate_source_commit" >> "$GITHUB_ENV"
-          echo "Offline validation is pinned to $candidate_source_commit."
-
-      - name: Reject superseded offline candidates before tests
-        if: ${{ github.event_name == 'workflow_run' }}
-        shell: bash
-        env:
-          RELEASE_BRANCH: rusty-production-release-20261211
-          EXPECTED_SOURCE_COMMIT: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          set -euo pipefail
-          git fetch --no-tags origin "$RELEASE_BRANCH"
-          current_release_head="$(git rev-parse FETCH_HEAD)"
-          if [[ "$current_release_head" != "$EXPECTED_SOURCE_COMMIT" ]]; then
-            echo "::error::This offline candidate has been superseded; validation proof will not be created."
-            exit 1
-          fi
-          echo "Candidate remains the release-branch head."
+          echo "Manual offline validation is pinned to $candidate_source_commit."
 
       - name: Set up Node.js
         uses: actions/setup-node@v4

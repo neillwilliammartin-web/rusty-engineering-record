@@ -212,54 +212,14 @@ jobs:
           echo "EXPECTED_WORKER_SHA256=$candidate_index_sha" >> "$GITHUB_ENV"
           echo "sha256=$candidate_index_sha" >> "$GITHUB_OUTPUT"
           echo "Verified exact-source CI artifact and immutable bundle; index.js SHA-256=$candidate_index_sha; source map SHA-256=$candidate_map_sha; archive SHA-256=$candidate_bundle_sha."
-      - name: Require successful offline validation for this exact release commit
+      - name: Verify exact-SHA offline proof embedded in the source-CI candidate artifact
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
           CANDIDATE_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
         run: |
           set -euo pipefail
-          artifact_name="rusty-offline-validation-$CANDIDATE_COMMIT"
-          artifact=""
-          offline_run_id=""
-          offline_status=""
-          offline_conclusion=""
-
-          for attempt in $(seq 1 45); do
-            artifacts="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$artifact_name&per_page=100")"
-            artifact="$(jq -c '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last // empty' <<< "$artifacts")"
-            if [[ -n "$artifact" ]]; then
-              offline_run_id="$(jq -r '.workflow_run.id // empty' <<< "$artifact")"
-              if [[ -n "$offline_run_id" ]]; then
-                offline_run="$(gh run view "$offline_run_id" --json status,conclusion,event,name)"
-                offline_status="$(jq -r '.status' <<< "$offline_run")"
-                offline_conclusion="$(jq -r '.conclusion // ""' <<< "$offline_run")"
-                if [[ "$offline_status" == "completed" ]]; then
-                  break
-                fi
-              fi
-            fi
-            echo "Waiting for exact-SHA offline validation proof ($attempt/45)."
-            sleep 20
-          done
-
-          if [[ -z "$artifact" || -z "$offline_run_id" ]]; then
-            echo "::error::No exact-SHA offline validation proof exists for $CANDIDATE_COMMIT."
-            exit 1
-          fi
-          if [[ "$offline_status" != "completed" || "$offline_conclusion" != "success" ]]; then
-            echo "::error::Exact-SHA offline validation did not complete successfully."
-            exit 1
-          fi
-          jq -e '
-            .status == "completed" and .conclusion == "success" and
-            (.event == "workflow_dispatch" or .event == "workflow_run" or .event == "push") and
-            .name == "Rusty offline validation"
-          ' <<< "$offline_run" >/dev/null
-
-          mkdir -p artifacts/offline-validation
-          gh run download "$offline_run_id" --name "$artifact_name" --dir artifacts/offline-validation
-          proof="artifacts/offline-validation/offline-validation-proof.json"
+          proof="artifacts/rusty-production-candidate/offline-validation-proof.json"
+          test -s "$proof"
           jq -e --arg sha "$CANDIDATE_COMMIT" '
             .candidateSourceCommit == $sha and
             .validationMode == "offline-only" and
@@ -284,10 +244,8 @@ jobs:
             .resourceUsage.publicWrites == 0 and
             .resourceUsage.externalFetches == 0
           ' "$proof" >/dev/null
-          echo "Verified exact-commit offline regression and draft-quality proof for $CANDIDATE_COMMIT; no Cloudflare test resources were used."
+          echo "Validated the 4 offline acceptance benchmarks and zero-resource-use proof from the same exact-SHA source-CI artifact."
 
-      - name: Run the complete offline test suite
-        run: npm test
 
       - name: Dry-run production and isolated source configurations
         run: |
