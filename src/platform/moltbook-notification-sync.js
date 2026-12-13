@@ -453,6 +453,8 @@ export function createMoltbookNotificationSynchronizer({
         return {
           available: false, reason: 'moltbook-notifications-read-failed',
           errorCode: error?.code ?? error?.name ?? 'unknown',
+          retryAttempts: Number.isSafeInteger(error?.retryAttempts) && error.retryAttempts >= 0
+            ? error.retryAttempts : null,
           errorMessage: typeof error?.message === 'string' && error.message ? error.message.slice(0, 180) : null,
           errorStatus: Number.isInteger(error?.status) ? error.status : null,
           failureCategory: typeof error?.failureCategory === 'string' ? error.failureCategory : null,
