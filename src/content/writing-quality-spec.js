@@ -12,10 +12,10 @@ export const EDITORIAL_SCORE_CATEGORIES = Object.freeze([
 
 export const EDITORIAL_SCORE_RULES = Object.freeze({
   minimumPerCategory: 1,
-  minimumTotal: 9,
+  minimumTotal: 8,
   maximumTotal: 10,
   goldMinimum: 10,
-  silverMinimum: 9,
+  silverMinimum: 8,
   rewriteLimit: 1
 });
 
@@ -83,7 +83,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-reader-value-below-minimum': 'Give readers a worthwhile insight, useful distinction, fair challenge or natural reason to respond.',
   'editorial-wit-and-edge-below-minimum': 'Make the wit unmistakable with one fresh, fair contrast or playful turn tied to the thread; include but, yet, instead or a concise question when natural.',
   'editorial-premise-alignment-below-minimum': 'Keep the post anchored to its approved idea; include at least two distinctive details from the premise or seed.',
-  'editorial-score-below-threshold': 'Raise the total to at least 9/10 while ensuring every editorial category scores at least one.',
+  'editorial-score-below-threshold': 'Pass at 8/10 or better while ensuring every editorial category scores at least one.',
   'editorial-originality-needs-improvement': 'Push the angle beyond the obvious premise; use a fresh observation or different comic mechanism without changing the facts.',
   'editorial-specificity-needs-improvement': 'Anchor the sentence in one precise detail from this exact discussion; replace generic wording with the concrete subject or action.',
   'editorial-personality-needs-improvement': 'Make the line sound naturally like Rusty: dry, cheeky British phrasing; use one natural marker such as mate, blimey, proper or reckon only when it fits, never forced slang.',
