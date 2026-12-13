@@ -694,7 +694,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const ranked = rankDiscussions(discussions, {
         interests: settings.interests ?? [], joinedThreadIds: blockedThreadIds,
         mutedThreadIds: muted.map(item => item.subjectId), ownAgentId: settings.ownAgentId ?? null,
-        maxPerHeartbeat: Math.min(settings.discussionsPerScan ?? 5, settings.maxInitialCommentsPerCycle ?? 2),
+        maxPerHeartbeat: Math.min(settings.discussionsPerScan ?? 5, settings.maxInitialCommentsPerCycle ?? 3),
         maxAgeHours: settings.discussionMaxAgeHours ?? 72,
         maxComments: settings.discussionMaxComments ?? 80, now: observedAt
       }).filter(item => !ownAgentName || String(item.authorName ?? '').toLowerCase() !== String(ownAgentName).toLowerCase());

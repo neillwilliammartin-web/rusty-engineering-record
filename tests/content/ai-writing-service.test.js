@@ -678,8 +678,17 @@ for (const scenario of [
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Editorial target: at least 9\/10/iu);
     assert.match(firstPrompt, /every category must score at least one/iu);
+    if (scenario.purpose === 'initial-discussion-comment') {
+      assert.match(firstPrompt, /useful implication explicit/i);
+      assert.match(firstPrompt, /2\/2 in originality, specificity, reader value and wit\/edge/i);
+      assert.match(firstPrompt, /never force slang/i);
+    }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /fresh, fair contrast/u);
+    if (scenario.purpose === 'initial-discussion-comment') {
+      assert.match(repairPrompt, /Make reader value unmistakable/i);
+      assert.match(repairPrompt, /failed-category lesson/i);
+    }
     assert.match(repairPrompt, /at least 9\/10/iu);
     assert.match(repairPrompt, /every (?:editorial )?category (?:must score|scores) at least one/iu);
     assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 1_600 : 1_280));
@@ -1095,10 +1104,10 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
     repository: repo, clock
   });
   const feedback = [
-    'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
-    'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
-    'Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour.',
-    'Improve the failed editorial categories to reach at least 9/10 without padding or breaking the sentence limit.'
+    'Use Rusty’s natural dry British voice; never force slang or catchphrases.',
+    'State a useful implication with a reason, distinction, consequence or question.',
+    'Add a fresh, fair contrast; avoid bland agreement and forced humour.',
+    'Raise failed categories to 9/10 without padding or breaking the sentence limit.'
   ];
   const result = await writer.draft({
     kind: 'post',
@@ -1136,10 +1145,10 @@ test('compact first-pass discussion prompts state the complete editorial gate an
     repository: repo, clock
   });
   const lessons = [
-    'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
-    'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
-    'Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour.',
-    'Improve the failed editorial categories to reach at least 9/10 without padding or breaking the sentence limit.'
+    'Use Rusty’s natural dry British voice; never force slang or catchphrases.',
+    'State a useful implication with a reason, distinction, consequence or question.',
+    'Add a fresh, fair contrast; avoid bland agreement and forced humour.',
+    'Raise failed categories to 9/10 without padding or breaking the sentence limit.'
   ];
   const result = await writer.draft({
     kind: 'comment',
@@ -1150,7 +1159,7 @@ test('compact first-pass discussion prompts state the complete editorial gate an
     discussionContext: { post: { id: 'queue-reliability', title: 'Queue reliability', content: 'The discussion compares a queue that verifies results with one that repeats work.' }, comments: [] },
     writingBrief: { instruction: 'Add one specific, useful point.', writingFeedbackRules: lessons },
     compactPrompt: 'initial-discussion',
-    maxInputChars: 1_600
+    maxInputChars: 2_400
   });
 
   assert.equal(result.accepted, true);
