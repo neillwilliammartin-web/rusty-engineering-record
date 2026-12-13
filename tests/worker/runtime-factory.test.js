@@ -378,9 +378,12 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   await runtime.repository.saveJob(job);
   const pipelineEvents = [];
   const saveIntent = runtime.repository.saveIntent.bind(runtime.repository);
-  runtime.repository.saveIntent = async intent => {
-    pipelineEvents.push('save-intent');
-    return saveIntent(intent);
+  const storage = {
+    ...runtime.repository,
+    async saveIntent(intent) {
+      pipelineEvents.push('save-intent');
+      return saveIntent(intent);
+    }
   };
   const submit = h.platform.submit.bind(h.platform);
   h.platform.submit = async action => {
@@ -393,7 +396,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
     return readPublic(...args);
   };
   const ports = { ...runtime.ports, clock: h.clock, platform: h.platform,
-    storage: runtime.repository, ideaRepository: runtime.repository,
+    storage, ideaRepository: runtime.repository,
     ideaCards: runtime.ports.ideaCards, writing: runtime.ports.writing,
     researchRepository: runtime.researchRepository, notifications: null, research: null };
   const result = await runHeartbeat({ runId: 'real-ai-post-run', leaseMs: 60_000,
