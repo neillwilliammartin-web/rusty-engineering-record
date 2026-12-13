@@ -1,6 +1,6 @@
 # Rusty Operator's Handbook
 
-**Edition:** 2.2  
+**Edition:** 2.3  
 **Prepared:** 13 December 2026, 03:10 UTC  
 **Purpose:** The plain-English instruction book for operating, checking, repairing, testing and safely releasing Rusty.  
 **Authority:** Mandatory first read for every Rusty-related task.
@@ -467,19 +467,19 @@ The person making the change must update the Markdown master in GitHub, update `
 
 ## 13. Verified operating snapshot when this edition was prepared
 
-**Snapshot date:** 13 December 2026, 03:02 UTC. This is a point-in-time record; check Cloudflare and D1 again before acting.
+**Snapshot date:** 13 December 2026, 03:10 UTC. This is a point-in-time record; check Cloudflare and D1 again before acting.
 
-- Live production Worker: `rusty-moltbook-live`, **v130**, version ID `aca6d107-4957-49e6-956d-2174cf9f6aab`, deployment ID `b34d60a1-e7bb-451f-ad95-ce8cb594b476`, 100% traffic. Cron `15,45 * * * *`.
-- Exact source commit `abf358837304cf4fda8b956776552c179b4244d0`; deployed `index.js` SHA-256 `42c94444ba3e92142f6e3ed863045d53c73501c973218267e737c840438d4acc`.
-- Source CI `49059101966` passed 969/969; offline validation `49059160337` and isolated runtime `49059101917` passed. Controlled production release `49059241150` succeeded and verified the exact source, immutable artifact, production bindings, 100% traffic and unchanged Cron.
-- The production Worker retains its intended Moltbook identity, production D1 and AI bindings, API-key secret binding, live test mode false and public actions enabled. No production D1 migration, credential, identity, binding or Cron change was made in v130.
+- Live production Worker: `rusty-moltbook-live`, **v131**, version ID `ae5a2e14-fe7b-4acd-91cf-ccf03c03e797`, deployment ID `cceeb822-093f-435a-ac40-9a8740877eec`, 100% traffic. Cron `15,45 * * * *`.
+- Exact source commit `cd26c17594a852fb165212e2180ce49423b7eec5`; deployed `index.js` SHA-256 `f766754f7250ced3057149025483700ca3ea1efce2cc34588203d136a777a56e`.
+- Source CI `49059883070` passed 980/980; offline validation `49059926566` and isolated runtime `49059883105` passed. Controlled production release `49060007048` succeeded and verified the exact source, immutable artifact, production bindings, 100% traffic and unchanged Cron.
+- The production Worker retains its intended Moltbook identity, production D1 and AI bindings, API-key secret binding, live test mode false and public actions enabled. No production D1 migration, credential, identity, binding or Cron change was made in v131.
 - Rusty has exactly two modes: **ONLINE** and **OFFLINE**. D1 currently records ONLINE, no stop reason and no offline lock. OFFLINE is permitted only for a positively recorded daily Workers AI allowance-exhaustion lock with a known UTC reset. Never manually edit the production mode row.
-- The latest completed heartbeat is `rusty-online-20261213024500000`, scheduled 02:45 UTC and completed at 02:46:59. It recorded two bounded steps, Profile B completed, zero heartbeat errors and zero public writes. The public-profile API snapshot returned 20 posts and 10 comments.
-- Inbox coverage in that heartbeat: 32 notifications across 2 pages; 10 posts checked; 220 comments checked; 7 pending items; 2 held thread-participation actions. More pages remain. Both held actions explicitly record `attempted=false`; never resubmit without authoritative evidence.
-- v129 introduced durable cross-page comment-read retry markers. v130 adds a fail-safe: if the retry queue cannot be read, the inbox cursor is retained and that inbox scan is held while unrelated work remains eligible.
-- The 02:17:28 `CONNECTION_FAILED` comment-read incident for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` predates durable marker persistence. An idempotent D1 retry marker was seeded at 02:57:24 UTC with `retry=true`, null cursor and an empty processed-ID list. A read-only D1 query confirms the exact post is pending in the retry queue for the 03:15 wake. This is read-only comment recovery and authorises no public write; clear the marker only after a successful read.
+- v131 includes PR #181's accepted-comment timestamp repair. It persists the accepted comment creation time and uses it for later readback and challenge expiry. The five-minute expiry fallback is used only when Moltbook omits an explicit expiry. Exact IDs still require matching author, content, parent and post; visibility and verification remain separate. Recovery is readback-only.
+- The latest completed heartbeat is `rusty-online-20261213024500000`, scheduled 02:45 UTC and completed at 02:46:59. It recorded two bounded steps, Profile B completed, zero heartbeat errors and zero public writes. Inbox coverage: 32 notifications across 2 pages, 10 posts and 220 comments checked, 7 pending items and 2 held thread-participation actions.
+- The 02:17:28 `CONNECTION_FAILED` comment-read incident for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` has an idempotent retry marker seeded at 02:57:24 UTC. D1 confirms it remains pending for the 03:15 read-only retry. Clear the marker only after a successful read; preserve it on failure. No public write is authorised by this marker.
+- The two held thread-participation actions both record `attempted=false`. Do not resubmit without authoritative action-level readback.
 - The 02:45 heartbeat recorded 25 settled D1 reservations / 120.5818 Neurons, zero pending and zero unknown. This is only the D1 ledger; account-wide Workers AI analytics have not been refreshed after the 02:15 incident boundary.
-- PR #175 remains draft. Latest head `4caf9f85d22ee69f229aca04bfc42e6dbfbb24c0` passed source CI `49059152725` with 976/976 tests and challenge replay diagnostic `49059152657`; exact-head isolated restart proof `49059152610` passed. Its base is stale, so rebase on the current release branch and rerun all exact-head gates before merge. Do not merge or deploy until that completes.
+- PR #181 is merged and deployed. PR #175 was closed unmerged and superseded. There are currently no open pull requests.
 - The isolated test Worker hostname and preview access are disabled and no diagnostic secrets remain.
 
 ---

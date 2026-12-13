@@ -1,3 +1,19 @@
+# Current live checkpoint — 13 December 2026, 03:10 UTC
+
+- Production Worker: `rusty-moltbook-live` **v131**; version `ae5a2e14-fe7b-4acd-91cf-ccf03c03e797`; deployment `cceeb822-093f-435a-ac40-9a8740877eec`; 100% traffic.
+- Exact source: `cd26c17594a852fb165212e2180ce49423b7eec5`; deployed `index.js` SHA-256 `f766754f7250ced3057149025483700ca3ea1efce2cc34588203d136a777a56e`.
+- Release evidence: source CI `49059883070` passed 980/980; offline validation `49059926566` passed; isolated runtime `49059883105` passed D1/network/scheduled-handler and cleanup proofs; controlled production release `49060007048` succeeded. Cloudflare read-back confirms 100% traffic and unchanged Cron.
+- PR #181 exact-head source CI `49059722120` passed 980/980, challenge replay diagnostic `49059722099` passed, and isolated restart-persistence proof `49059722171` passed. PR #181 merged as `cd26c17594a852fb165212e2180ce49423b7eec5`.
+- Cron remains `15,45 * * * *` UTC. D1 mode is ONLINE, no stop reason, no OFFLINE lock. Public actions remain enabled; live test mode remains false.
+- v131 includes the two-mode ONLINE/OFFLINE contract, allowance-lock reset hardening, durable notification retry states, retry-queue read-failure guard, and exact comment readback/timestamp repair. No production D1 migration, credential, identity, binding or Cron change was made.
+- The 02:45 heartbeat completed two bounded steps by 02:46:59: Profile B completed, 32 notifications across 2 pages, 10 posts and 220 comments checked, 7 pending and 2 held; zero heartbeat errors and zero public writes. Profile A is next at 03:15 UTC.
+- The 02:17:28 comment-read failure for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` has an idempotent D1 retry marker seeded at 02:57:24 UTC; it remains pending. At 03:15, retry the read only; clear the marker only after success and preserve it on failure.
+- Two thread-participation actions remain held. Both record `attempted=false`; do not resubmit without authoritative action-level readback.
+- D1 AI usage after 02:15: 25 settled reservations / 120.5818 Neurons; zero pending/unknown. Account-wide analytics have not been refreshed after the incident boundary.
+- No open pull requests remain. The isolated test hostname and previews are disabled; no diagnostic secrets remain.
+
+---
+
 # Current live checkpoint — 13 December 2026, 03:02 UTC
 
 - Production Worker: `rusty-moltbook-live` v130; version `aca6d107-4957-49e6-956d-2174cf9f6aab`; deployment `b34d60a1-e7bb-451f-ad95-ce8cb594b476`; 100% traffic.
