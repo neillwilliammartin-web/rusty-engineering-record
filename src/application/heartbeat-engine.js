@@ -150,6 +150,15 @@ function publicProfileListCounts(publicFeed) {
 }
 const MAX_PUBLIC_READBACK_RECOVERY_CHECKS = 6;
 
+const PUBLIC_ACTION_PAYLOAD_FIELDS = Object.freeze({
+  post: ['text', 'content', 'submolt', 'title', 'ideaPremise', 'url'],
+  'ordinary-comment': ['postId', 'text', 'content', 'parentCommentId', 'parent_id'],
+  'notification-reply': ['postId', 'text', 'content', 'parentCommentId', 'parent_id'],
+  'thread-participation': ['threadId', 'commentText', 'parentCommentId'],
+  'follow-agent': ['agentName'],
+  vote: ['targetType', 'targetId', 'direction']
+});
+
 function savedIntentMatchesJob(savedIntent, candidateIntent) {
   if (!savedIntent || savedIntent.id !== candidateIntent.id ||
       savedIntent.idempotencyKey !== candidateIntent.idempotencyKey ||
@@ -158,11 +167,14 @@ function savedIntentMatchesJob(savedIntent, candidateIntent) {
   const savedPayload = savedIntent.payload && typeof savedIntent.payload === 'object'
     ? savedIntent.payload : {};
   const candidatePayload = candidateIntent.payload ?? {};
-  // Recovery metadata may be added to the job payload after the original intent
-  // was saved. Every original intent field must still match; additional job
-  // fields are not part of the public action identity.
-  return Object.entries(savedPayload).every(([key, value]) =>
-    JSON.stringify(value) === JSON.stringify(candidatePayload[key]));
+  // Match only fields that determine the actual public request. Draft/research
+  // metadata can legitimately change during recovery and must not block a
+  // readback of the immutable saved intent. Unknown action kinds fail closed.
+  const identityFields = PUBLIC_ACTION_PAYLOAD_FIELDS[savedIntent.kind];
+  return identityFields
+    ? identityFields.every(key => JSON.stringify(savedPayload[key] ?? null) === JSON.stringify(candidatePayload[key] ?? null))
+    : Object.entries(savedPayload).every(([key, value]) =>
+        JSON.stringify(value) === JSON.stringify(candidatePayload[key]));
 }
 
 async function reconcileUncertainPublicAction(input, ports, job, intent, previousOutcome, now, nowMs) {
@@ -837,7 +849,36 @@ export async function runHeartbeat(input, ports) {
     return finish(input, ports, now, communityResult.status, communityResult);
   }
 
-  if (job.kind === 'post' && Array.isArray(ports.ideaCards)) {
+  let savedIntent = null;
+  let savedIntentRead = false;
+  let previousOutcome = null;
+  // Resolve an existing public action before any scheduled-post preparation.
+  // A saved intent/outcome means this is a retry or readback recovery, not a
+  // fresh editorial task; never regenerate or mutate its submitted payload.
+  if (job.kind === 'post') {
+    if (typeof ports.storage.getPublicActionIntent === 'function') {
+      try {
+        savedIntent = await ports.storage.getPublicActionIntent(job.id);
+        savedIntentRead = true;
+      } catch {
+        const held = transitionJob(job, 'held', { reason: 'saved-public-action-intent-unavailable' });
+        await replaceAndSave(input, ports, job, held);
+        return finish(input, ports, now, 'held', { job: held, reason: held.reason });
+      }
+    }
+    if (typeof ports.storage.getPublicOutcome === 'function') {
+      try {
+        previousOutcome = await ports.storage.getPublicOutcome(job.id);
+      } catch {
+        const held = transitionJob(job, 'held', { reason: 'public-action-outcome-unavailable' });
+        await replaceAndSave(input, ports, job, held);
+        return finish(input, ports, now, 'held', { job: held, reason: held.reason });
+      }
+    }
+  }
+  const hasExistingPublicAction = Boolean(savedIntent || previousOutcome);
+
+  if (job.kind === 'post' && Array.isArray(ports.ideaCards) && !hasExistingPublicAction) {
     if (!ports.ideaRepository || typeof ports.ideaRepository.listIdeaHistory !== 'function' ||
         typeof ports.ideaRepository.saveIdeaUse !== 'function' ||
         typeof ports.ideaRepository.recordIdeaPerformance !== 'function' ||
@@ -1189,27 +1230,26 @@ export async function runHeartbeat(input, ports) {
     createdAt: now
   });
 
-  let savedIntent = null;
-  let savedIntentRead = false;
-  if (typeof ports.storage.getPublicActionIntent === 'function') {
-    try {
-      savedIntent = await ports.storage.getPublicActionIntent(candidateIntent.id);
-      savedIntentRead = true;
-    } catch {
-      const held = transitionJob(job, 'held', { reason: 'saved-public-action-intent-unavailable' });
-      await replaceAndSave(input, ports, job, held);
-      return finish(input, ports, now, 'held', { job: held, reason: held.reason });
+  if (job.kind !== 'post') {
+    if (typeof ports.storage.getPublicActionIntent === 'function') {
+      try {
+        savedIntent = await ports.storage.getPublicActionIntent(candidateIntent.id);
+        savedIntentRead = true;
+      } catch {
+        const held = transitionJob(job, 'held', { reason: 'saved-public-action-intent-unavailable' });
+        await replaceAndSave(input, ports, job, held);
+        return finish(input, ports, now, 'held', { job: held, reason: held.reason });
+      }
     }
-  }
 
-  let previousOutcome = null;
-  if (typeof ports.storage.getPublicOutcome === 'function') {
-    try {
-      previousOutcome = await ports.storage.getPublicOutcome(candidateIntent.id);
-    } catch {
-      const held = transitionJob(job, 'held', { reason: 'public-action-outcome-unavailable' });
-      await replaceAndSave(input, ports, job, held);
-      return finish(input, ports, now, 'held', { job: held, reason: held.reason });
+    if (typeof ports.storage.getPublicOutcome === 'function') {
+      try {
+        previousOutcome = await ports.storage.getPublicOutcome(candidateIntent.id);
+      } catch {
+        const held = transitionJob(job, 'held', { reason: 'public-action-outcome-unavailable' });
+        await replaceAndSave(input, ports, job, held);
+        return finish(input, ports, now, 'held', { job: held, reason: held.reason });
+      }
     }
   }
 
