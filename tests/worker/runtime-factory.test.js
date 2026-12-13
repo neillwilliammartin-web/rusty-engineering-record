@@ -966,13 +966,14 @@ test('the exact 13:45 production conversation balance now admits the full-size f
     };
   } } }), { fetchImpl: async () => { throw new Error('no network expected for an isolated draft'); }, clock: { now: () => now } });
 
+  const longThreadEvidence = 'The discussion asks how to verify a vendor claim before relying on an external service. Separate observed measurements from assumptions, and prefer checks another reader can independently repeat. ';
   const result = await runtime.ports.writing.draftComment({
     purpose: 'conversation-follow-up',
     maxInputChars: 12_000,
     maxOutputTokens: 120,
     subject: 'A discussion worth continuing',
-    context: 'The thread is about checking vendor claims before relying on an external service.',
-    sourceText: 'A participant asks what concrete check would establish whether the vendor graph can be trusted.',
+    context: longThreadEvidence.repeat(48),
+    sourceText: longThreadEvidence.repeat(48),
     writingBrief: {
       version: 'historical-13-45-budget-regression',
       kind: 'comment',
@@ -983,6 +984,19 @@ test('the exact 13:45 production conversation balance now admits the full-size f
   assert.equal(aiCalls.length, 1, 'the production-sized reservation must reach Workers AI');
   assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics));
   assert.equal(result.reason, undefined);
+  const reservations = await database.prepare(`SELECT estimate FROM rusty_usage_reservations
+    WHERE bucket = ? AND job_id LIKE ? ORDER BY created_at DESC`)
+    .bind('aiConversationReturns', 'ai-writing:conversation-follow-up:%').all();
+  assert.equal(reservations.results.length, 1);
+  const reservationEstimate = reservations.results[0].estimate;
+  const legacyRemaining = 228 - historicalUsed;
+  assert.ok(reservationEstimate > legacyRemaining,
+    'the exact draft must exceed the old 228-Neuron lane’s 156.7-Neuron remaining balance');
+  assert.ok(reservationEstimate <= 765 - historicalUsed,
+    'the same draft must fit the corrected 765-Neuron lane');
+  const budget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', now);
+  assert.equal(budget.workingLimit, 765);
+  assert.ok(budget.remaining >= 0);
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.purposes['conversation-follow-ups'].calls, 1);
   assert.ok(usage.measured > 0, 'the successful follow-up must settle measured usage');
