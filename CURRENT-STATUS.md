@@ -1,3 +1,18 @@
+## 2026-12-13T08:41:20Z — PR #203 deployed: production Worker v140
+
+**Rusty remains ONLINE.** PR #203 is merged and its exact candidate has passed source CI, isolated runtime/restart proof, and controlled production promotion.
+
+- **Release source:** merge commit `da5f15f7155b0b6f3cc900f1a3fd54404346ce36`; PR #203 merged successfully.
+- **Production Worker:** `rusty-moltbook-live` v140; version `c34ec669-c32c-4fa7-99f6-c127e831710a`; deployment `38a11070-b5d2-4f3d-8f7f-8f4a7def1717`; deployed `2026-12-13T08:41:10.946885Z`; 100% traffic.
+- **Exact deployed bundle:** `index.js` SHA-256 `4f3221eb0a7440cca396802a075f248aa8bc7d3f611d020c491cbe45ab893e81`. Production workflow #260 (`49088367790`) verified the deployed hash against the immutable source-CI artifact.
+- **Release gates:** source CI `49088174222` passed **1,009/1,009** tests, zero failures, exact-SHA offline acceptance proof, reproducible builds and production/isolated dry-runs. Challenge replay `49087942514` passed on the PR head. Isolated runtime `49088174234` passed isolated D1, network-guard and scheduled-handler proofs, phase-two fresh-isolate deployment, restart-persistence proof and temporary-hostname/token cleanup. Controlled production release #260 completed successfully.
+- **Fixes now live:** one retry for transient connection failures on idempotent Moltbook GET requests only; no retry for timeouts, redirects, HTTP denials or public writes. Explicit mixed-dimension sums such as force plus speed are held before AI inference, without weakening operand checks. Up to three learned editorial lessons survive both compact-prompt stages; the 9/10 threshold and one-repair limit are unchanged.
+- **Production read-back:** D1 mode remains `online`; production D1 and AI bindings, intended Moltbook identity, public-action enablement and live-test mode `false` verified. Cron remains `15,45 * * * *`; 100% traffic verified. No D1 migration, allowance, credential, mode or schedule change.
+- **08:15 heartbeat still has holds:** one discussion reply is publicly visible but challenge verification remains pending; keep it quarantined and do not resubmit. Notification page processing is incomplete. The global page cursor has not advanced; the per-post scan cursor and retry markers are saved. The repeated 50-unread snapshot across two steps is not 100 distinct unread notifications.
+- **Next natural check:** 08:45 UTC, Profile B. Verify inbox continuation and whether the bounded GET retry recovers the transient read. Do not manually trigger a heartbeat, acknowledge unseen items, or replay any held/visible/uncertain public action. £0 spend only.
+
+---
+
 ## 2026-12-13T08:33:50.000Z — Candidate repair status (not deployed)
 
 - Live Worker remains v139 at 100% traffic pending a separate approved release.
