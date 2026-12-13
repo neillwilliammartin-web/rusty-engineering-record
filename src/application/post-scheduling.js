@@ -39,17 +39,20 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
       if (savedIntent) {
         const outcome = typeof repository.getPublicOutcome === 'function'
           ? await repository.getPublicOutcome(jobId) : null;
-        const uncertainSubmission = !outcome ||
-          (outcome.resolution?.state === 'uncertain' &&
-            ['accepted', 'timeout', 'unknown-before-recovery'].includes(outcome.transportOutcome));
-        if (uncertainSubmission) {
-          const held = transitionJob(existingJob, 'held', {
-            reason: 'public-action-intent-conflict',
-            nextAttemptAt: null
-          });
-          if (typeof repository.updateJob !== 'function' || await repository.updateJob(held) !== true) {
-            throw new Error('uncertain scheduled post could not be protected from resubmission');
-          }
+        const alreadyConfirmedVisible = outcome?.resolution?.state === 'visible' ||
+          outcome?.publicReadback === 'visible';
+        const protectedJob = alreadyConfirmedVisible
+          ? transitionJob(transitionJob(existingJob, 'running', {
+              reason: 'scheduled-post-already-confirmed'
+            }), 'completed', {
+              reason: 'scheduled-post-already-confirmed'
+            })
+          : transitionJob(existingJob, 'held', {
+              reason: 'public-action-intent-conflict',
+              nextAttemptAt: null
+            });
+        if (typeof repository.updateJob !== 'function' || await repository.updateJob(protectedJob) !== true) {
+          throw new Error('saved scheduled post intent could not be protected from resubmission');
         }
       }
     }
