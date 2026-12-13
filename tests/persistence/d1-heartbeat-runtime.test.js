@@ -60,7 +60,7 @@ test('scheduled runtime checks and records the notification inbox once on each C
         return {
           available: true, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: [],
           unreadNotificationCount: 20, notificationPagesRead: 1, notificationPagesRemaining: true,
-          retryAttempts: 2, errorCode: 'CONNECTION_FAILED',
+          inboxRetryAttempts: 2, errorCode: 'CONNECTION_FAILED',
           postsAvailableInPage: 7, postsSelected: 5, postsRemainingInPage: true,
           postsChecked: 5, commentsChecked: 20, homeActivityCommentsReported: 12,
           commentsRecoveredFromHomeActivity: 4, draftAttempts: 5, draftLimitReached: true,
@@ -88,7 +88,7 @@ test('scheduled runtime checks and records the notification inbox once on each C
   assert.equal(firstEvents.filter(event => event.type === 'notification-inbox-checked').length, 1);
   const firstInboxEvent = firstEvents.find(event => event.type === 'notification-inbox-checked');
   assert.equal(firstInboxEvent.details.notificationPagesRead, 1);
-  assert.equal(firstInboxEvent.details.retryAttempts, 2);
+  assert.equal(firstInboxEvent.details.inboxRetryAttempts, 2);
   assert.equal(firstInboxEvent.details.errorCode, 'CONNECTION_FAILED');
   assert.equal(firstInboxEvent.details.postsAvailableInPage, 7);
   assert.equal(firstInboxEvent.details.postsSelected, 5);
