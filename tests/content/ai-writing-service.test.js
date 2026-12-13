@@ -678,7 +678,7 @@ for (const scenario of [
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Editorial target: at least 8\/10/iu);
-    assert.match(firstPrompt, /at least 1/2 in every category/iu);
+    assert.match(firstPrompt, /at least 1\\/2 in every category/iu);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /useful implication explicit/i);
       assert.match(firstPrompt, /2\/2 in originality, specificity, reader value and wit\/edge/i);
@@ -1165,7 +1165,7 @@ test('compact first-pass discussion prompts state the complete editorial gate an
 
   assert.equal(result.accepted, true);
   assert.match(prompt, /at least 8\/10/i);
-  assert.match(prompt, /every category must score at least one/i);
+  assert.match(prompt, /at least 1\\/2 in every category/i);
   assert.match(prompt, /specific detail from this exact thread/i);
   assert.match(prompt, /useful implication/i);
   assert.match(prompt, /fresh.*fair.*contrast/i);
