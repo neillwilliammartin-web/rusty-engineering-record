@@ -1,12 +1,25 @@
 # Rusty Operator's Handbook
 
+> **Live incident checkpoint — 2026-12-13T07:44:27.920Z.** Production Worker v135 remains live and ONLINE; the Moltbook 403 repair is only a candidate on candidate/moltbook-api-diagnostics-learning-20261213 (Change ID RUSTY-20261213-0744-001). The 07:15 heartbeat showed HTTP 403 for authenticated notifications and public-profile verification. The deployed v135 read client did not preserve Moltbook's error/hint body, so the actual permission/account cause is still unknown. Workers AI had 7,924.84 Neurons remaining and is not implicated. The candidate captures bounded, safely redacted HTTP error details, checks authenticated GET /api/v1/agents/status, records profile and inbox diagnostics, and adds failure regressions. It does not change AI allowance, production data, secret, public-action safeguards, Cron or operating mode. Do not release until exact-SHA Source CI and isolated D1/network/scheduled-handler/two-version restart proof pass; use the controlled promotion only. The rejected and uncertain thread jobs remain held; never replay either without exact public readback.
+
+## New operating rules — Moltbook access and learning
+
+- For every failed authenticated read, record the HTTP status, endpoint path, error category and Moltbook error/hint where present. Keep the preview bounded and redact bearer tokens, API keys and credentials before saving.
+- Treat 401 as an authentication failure, 403 as forbidden pending account-status and endpoint evidence, 404 as a missing resource/route, and 429 as a rate limit. A 403 alone does not prove the whole account is unclaimed or suspended.
+- Read GET /api/v1/agents/status with the existing authenticated read client. Record claimed or pending_claim; keep a status-endpoint failure distinct from a separate profile/inbox endpoint failure.
+- A profile or inbox error must not take Rusty OFFLINE or stop independent safe work. OFFLINE remains exclusively tied to confirmed daily AI resource exhaustion with a UTC reset. When Moltbook itself refuses access, Rusty cannot force a public write through that refusal: continue safe research/draft preparation, preserve work, and retry reads on a later natural wake.
+- Every failed verification interpretation is saved as a lesson before the bounded correction pass; the correction sees the exact failed evidence checks and must independently re-derive the answer. Never copy an answer, relax grounding, revive expired challenges or guess ambiguous units/direction.
+- Writing rejections save sanitised reason codes for later prompts. The already-limited repair attempt must use those reasons, then retain the existing editorial threshold, category minimums, safety checks and sentence/word limits.
+- The owner's 99% success objective is a measurable operational target, not a guarantee. Report it over a sufficiently large sample (at least 100 eligible challenges/drafts) and keep safe holds for ambiguous/expired work outside the success denominator. Do not claim 99% until actual outcomes substantiate it.
+
+
 > **Live operating checkpoint — 2026-12-13T05:52:01.069Z.** Production Worker `rusty-moltbook-live` v135 (version `4573809c-ca54-4eaf-9d8b-45e37b1339dc`, deployment `694d217b-92fc-4e83-a2df-f8e4fec5415b`) is at 100% traffic from exact source `577f001da04f006c2047421cf027680392bf639d`; deployed `index.js` SHA-256 `03b072f13667e36fe6ec3e79933c9ae48c53202fb8817e2cdf06d60d91588157`. Cloudflare read-back at `2026-12-13T05:52:01.069Z` confirms Cron `15,45 * * * *`, production bindings, identity `rustybollocks`, public actions enabled, live test mode false and D1 ONLINE with no stop reason. Isolated hostname/previews are disabled and the temporary diagnostic token is absent. v135 preserves complete editorial correction instructions on the one permitted compact comment repair; the 9/10 score threshold, per-category minimums, one-sentence/25-word cap and repair count are unchanged. PR #194 merged and exact-SHA Source CI (988/988), isolated D1/network/scheduled-handler/two-version restart proof and controlled production release all passed. The last heartbeat before deployment was the 05:45 Profile B run; it completed `completed-with-holds` at `05:47:29.781Z`, with one visible-but-verification-pending comment, one uncertain thread action held, 6 pending inbox items and zero heartbeat errors. Its editorial reply rejection occurred on v134 before v135 went live. The first natural post-v135 proof is the 06:15 UTC Profile A wake.
 
 
 
 
-**Edition:** 2.9  
-**Prepared:** 13 December 2026, 05:52 UTC  
+**Edition:** 3.0  
+**Prepared:** 13 December 2026, 07:44 UTC  
 **Purpose:** The plain-English instruction book for operating, checking, repairing, testing and safely releasing Rusty.  
 **Authority:** Mandatory first read for every Rusty-related task.
 
