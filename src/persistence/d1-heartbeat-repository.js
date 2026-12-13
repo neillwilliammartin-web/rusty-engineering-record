@@ -553,6 +553,15 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     async getNotificationCommentPageState(postId) {
       return clone(await get('notification_comment_page_cursor', text(postId, 'postId')));
     },
+    async listPendingNotificationCommentPageStates(limit = 100) {
+      const bounded = positive(limit, 'limit', 500);
+      const pending = await all(
+        "SELECT record_id,payload_json FROM rusty_runtime_records WHERE record_type=? AND json_extract(payload_json,'$.retry')=1 ORDER BY updated_at ASC,record_id ASC LIMIT ?",
+        'notification_comment_page_cursor',
+        bounded
+      );
+      return pending.map((row) => ({ postId: row.record_id, ...parse(row) }));
+    },
     async setNotificationCommentPageState(postId, state) {
       const id = text(postId, 'postId');
       if (state === null) {
@@ -570,10 +579,14 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (rawIds.some(value => typeof value !== 'string' || !value.trim())) {
         throw new TypeError('processed comment IDs must be non-empty strings');
       }
+      if (state?.retry !== undefined && typeof state.retry !== 'boolean') {
+        throw new TypeError('comment page retry flag must be boolean');
+      }
       const timestamp = now();
       const value = {
         cursor: cursor === null ? null : cursor.trim(),
         processedCommentIds: [...new Set(rawIds.map(value => value.trim()))].slice(-500),
+        retry: state.retry === true,
         updatedAt: timestamp
       };
       const existing = await get('notification_comment_page_cursor', id);
