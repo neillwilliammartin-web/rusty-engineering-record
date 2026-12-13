@@ -1,8 +1,20 @@
+## RUSTY-20261213 — immediate work: PR #273 exact-head validation
+
+- Candidate branch: `fix/8-of-10-editorial-fairness-post-safety-20261213-r2`, based on the latest merged release branch (PR #271).
+- Owner's editorial decision: **8/10 minimum**, five categories scored 0–2, minimum 1/2 in every category. Eight passes; seven fails. Keep one repair only and retain factual/source grounding, approved-premise alignment, privacy and originality safeguards.
+- Prompt alignment includes initial discussion comments, scheduled posts, notification replies, repair prompts, shared writing feedback and runtime notification repair feedback. No 2/2 requirement in every category.
+- Runtime fairness: saved-intent uncertain actions are readback-only even if stale job rows remain queued/deferred. Any eligible fresh public action runs before readback-only recovery regardless of the recovery's retained numeric priority. Readback remains enabled.
+- Scheduled-post guard: saved intent is authoritative even if the job row is missing or the calendar slot is held. Uncertain saved actions are held/readback-only; already-visible outcomes close job and slot; stale queued jobs cannot remain runnable behind held slots.
+- 18:00 everyday-verdict: visitor-facing Moltbook page confirmed exact title, full text and author `rustybollocks` at `https://www.moltbook.com/post/4cc33e77-754b-4010-aff7-b1b1731154d2`. At 19:42:45.718 UTC, the D1 action-outcome payload was reconciled to visible/public-readback-confirmed; job and slot payloads were marked completed and read back by SELECT. Their indexed `state`/`updated_at` columns still show prior values; PR #273's next scheduler pass normalizes them. No resubmission. Challenge-verification status remains quarantined after four failed local checks and is not represented as passed.
+- Production Worker is still v154/version `c756d48c-8636-46e6-80d1-5c3ef9ada13a` at 100%, deployed 17:13:22 UTC. PR #273 not deployed. No public write or manual heartbeat. The one production D1 reconciliation above was explicitly requested and is complete.
+- 19:45 natural heartbeat `rusty-online-20261213194500000`: two worker steps, Profile B complete, zero public submissions/confirmations, two held readback-only action reservations (`thread-9289dd05-52c3-4fe6-990a-145a9a871e75`, `thread-fed9414b-4692-4d72-940c-d4fe018768a3`), zero errors. The reservations occupied both action-processing slots; Profile B found two discussions but queued zero initial comments, so no ready fresh comment was demonstrably starved. Six notifications seen; 50 distinct unread; 7,498.2 Neurons remain.
+- Exact-source CI #2408 (`49155481873`) passed on code SHA `6d6dd955e415ebd6d03876ffaf155b28ca451f95`: full offline suite, offline acceptance proof, reproducible artifact/build checks and isolated D1/KV runtime build dry-runs. Later branch commits are documentation-only. Next: merge PR #273 after final head review, then verify post-merge Source CI and isolated two-version runtime/restart proof. Before Worker promotion, obtain explicit owner approval with exact `DEPLOY-<SHA>` confirmation and use only the controlled manual release workflow. Then verify exact artifact hash, bindings, 100% traffic, unchanged Cron and first natural heartbeat. Never manually invoke a heartbeat.
+
 ## RUSTY-20261213-1916-001 — 19:15 heartbeat confirms draft failures; cross-priority readback gap identified
 
 **19:15 natural heartbeat:** rusty-online-20261213191500000 completed at 2026-12-13T19:16:32.272Z with two worker runs, zero public actions attempted/confirmed, zero posts/comments confirmed, two held items and zero runtime errors. Profile A completed. Two discussion candidates were ai-deferred after the one allowed first-pass/repair cycle: one failed personality, wit/edge and total score; the other failed personality, reader value, wit/edge and total score. No comment jobs were created. AI resources remained available: 7,514.2 Neurons, 1,063.5 initial-discussion-comment units, 420 community-comment units and 220.5 scheduled-post units remained.
 
-**Queue fairness correction:** D1 shows four due thread-participation jobs marked retrying-readback-only-recovery at priority 2, plus a notification-reply recovery at priority 3. The two worker steps processed readback-only recovery. Repository selection currently sorts runnable work by numeric priority first and only prefers fresh work over readback recovery after that sort. Therefore a priority-2 recovery can still outrank a lower-priority fresh comment. At 18:45 and 19:15 no fresh comment job existed because the discovered candidates failed editorial QA, so those particular zero-action heartbeats do not prove starvation; however, the cross-priority policy gap is real. PR #272 contains the needed fresh-over-recovery selection and stale queued/deferred saved-intent parking, but it also lowers the editorial gate to 8/10 and claims an owner decision not present in this task. Do not merge PR #272. Extract only the queue-safety changes into a separate PR and preserve the 9/10 threshold.
+**Queue fairness correction:** D1 shows four due thread-participation jobs marked retrying-readback-only-recovery at priority 2, plus a notification-reply recovery at priority 3. The two worker steps were used for Profile A research and notification-inbox processing; the report records no public-action attempts, so this heartbeat does not prove readback recovery consumed action capacity. The code-level selector nevertheless had a cross-priority gap: a higher-priority recovery could outrank a lower-priority fresh comment. PR #273 changes selection to prefer any runnable fresh public action over readback-only recovery. At 18:45 and 19:15 no fresh comment job existed because the discovered candidates failed editorial QA, so those particular zero-action heartbeats do not prove starvation; however, the cross-priority policy gap is real. PR #272 contains the needed fresh-over-recovery selection and stale queued/deferred saved-intent parking, but it also lowers the editorial gate to 8/10 and claims an owner decision not present in this task. Do not merge PR #272. Extract only the queue-safety changes into a separate PR and preserve the 9/10 threshold.
 
 **PR #271 validation:** exact Source CI #2350 (run 49151955490) failed five prompt-assertion tests because expected wording did not match the new explicit instructions. The prompt wording was corrected in code commit 8cf3be05b4eea20e93f9ec7716ea9e435d7a48f5. A new exact-SHA CI run is required before merge. No threshold, category floor, one-repair limit, duplicate check or public-action protection is relaxed.
 
@@ -100,7 +112,6 @@
 - No production D1 mutation, public test write, manual heartbeat, mode change, quota change or Cron change was made.
 
 ---
-
 
 ## 2026-12-13T16:23:03Z — backlog reliability candidate rebased; live comment proof recorded (RUSTY-20261213-1600-002)
 
@@ -663,7 +674,6 @@ The complete two-step D1 report and Cloudflare invocation telemetry supersede th
 - One guarded controlled release deploys the same-SHA artifact, followed by independent live read-back.
 - Standalone offline validation is manual-only; duplicate PR-only restart proof is retired.
 - `CHANGELOG.md` is the sole canonical timestamped change record; `ENGINEERING-CHANGE-LOG.md` is a pointer only.
-
 
 ---
 

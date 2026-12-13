@@ -604,15 +604,17 @@ export async function runHeartbeat(input, ports) {
     const previous = Date.parse(input.heartbeatState.lastPublicWriteAt);
     return !Number.isFinite(previous) || nowMs < previous + WRITE_GAP_MS;
   };
-  // A previous intent-identity conflict is held by default. Reconsider it
-  // only when the durable original intent still exists and the saved outcome
-  // is uncertain (or absent). The normal processing path then validates the
-  // public request fields and performs readback only; it cannot submit anew.
+  // A saved-intent action with an uncertain or missing outcome is a
+  // readback-only reservation. Rebuild this set from the final durable job
+  // snapshot immediately before selection, so inbox/list refreshes cannot
+  // accidentally make an old reservation look like fresh work.
   const heldReadbackRecoveryIds = new Set();
-  if (typeof ports.storage.getPublicActionIntent === 'function') {
+  const refreshReadbackRecoveryIds = async () => {
+    heldReadbackRecoveryIds.clear();
+    if (typeof ports.storage.getPublicActionIntent !== 'function') return;
     for (const candidate of input.jobs) {
-      if (candidate.state !== 'held' || candidate.reason !== 'public-action-intent-conflict' ||
-          !['post', 'ordinary-comment', 'notification-reply'].includes(candidate.kind) ||
+      if (!['queued', 'deferred', 'held'].includes(candidate.state) ||
+          !PUBLIC_ACTION_KINDS.has(candidate.kind) ||
           !isDue({ ...candidate, state: 'queued' }, nowMs)) continue;
       try {
         const savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
@@ -620,14 +622,14 @@ export async function runHeartbeat(input, ports) {
         const outcome = typeof ports.storage.getPublicOutcome === 'function'
           ? await ports.storage.getPublicOutcome(candidate.id) : null;
         const outcomeAllowsReadback = !outcome ||
-          (outcome.resolution?.state === 'uncertain' &&
-            ['accepted', 'timeout', 'unknown-before-recovery'].includes(outcome.transportOutcome));
+          (['accepted', 'timeout', 'unknown-before-recovery'].includes(outcome.transportOutcome) &&
+            !['visible', 'not-visible'].includes(outcome.resolution?.state));
         if (outcomeAllowsReadback) heldReadbackRecoveryIds.add(candidate.id);
       } catch {
         // An unreadable intent/outcome remains held; never guess and never submit.
       }
     }
-  }
+  };
 
   const isReadbackRecoveryJob = candidate => heldReadbackRecoveryIds.has(candidate.id);
   const isPublicJobRunnable = (candidate) => {
@@ -751,7 +753,12 @@ export async function runHeartbeat(input, ports) {
     // notification replies, then lower-priority work. Notification capacity
     // remains protected in its separate AI budget; it does not jump ahead of
     // community comments in the public-action queue.
-    return sortWorkByPriority(input.jobs.filter(isRunnableNow))[0] ?? null;
+    const runnable = input.jobs.filter(isRunnableNow);
+    // Saved-intent recovery is readback-only. It must not consume the action
+    // slot while unrelated fresh public work is runnable, regardless of the
+    // recovery's retained numeric priority.
+    const fresh = runnable.filter(candidate => !isReadbackRecoveryJob(candidate));
+    return sortWorkByPriority(fresh.length ? fresh : runnable)[0] ?? null;
   };
   const refreshOpenJobs = async () => {
     if (typeof ports.storage.listOpenJobs !== 'function') return;
@@ -763,6 +770,7 @@ export async function runHeartbeat(input, ports) {
   await refreshOpenJobs();
   now = refreshClock();
   if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
+  await refreshReadbackRecoveryIds();
   let job = selectRunnableJob();
   if (!job) {
     if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
@@ -777,11 +785,13 @@ export async function runHeartbeat(input, ports) {
     // deferred job may have crossed its due time while the cycle was running.
     await refreshOpenJobs();
     now = refreshClock();
+    await refreshReadbackRecoveryIds();
     job = selectRunnableJob();
   }
   if (!job && input.pendingNotificationWork?.length) {
     await refreshOpenJobs();
     now = refreshClock();
+    await refreshReadbackRecoveryIds();
     job = selectRunnableJob();
   }
   if (!job && input.pendingNotificationWork?.length) {

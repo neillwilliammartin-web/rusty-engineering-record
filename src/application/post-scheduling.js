@@ -26,11 +26,77 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
   let jobsCreated = 0;
 
   for (const plannedSlot of plannedSlots) {
-    const slot = byKey.get(plannedSlot.key) ?? await repository.upsertPostSlot(plannedSlot);
-    if (!['queued', 'deferred'].includes(slot.state)) continue;
-
+    let slot = byKey.get(plannedSlot.key) ?? await repository.upsertPostSlot(plannedSlot);
     const jobId = 'scheduled-post:' + slot.key;
     const existingJob = jobsById.get(jobId) ?? null;
+    if (typeof repository.getPublicActionIntent === 'function') {
+      // The durable intent is authoritative even if a stale job row is absent
+      // or the calendar slot was only partly updated by an earlier invocation.
+      const savedIntent = await repository.getPublicActionIntent(jobId);
+      if (savedIntent) {
+        const outcome = typeof repository.getPublicOutcome === 'function'
+          ? await repository.getPublicOutcome(jobId) : null;
+        const alreadyConfirmedVisible = outcome?.resolution?.state === 'visible' ||
+          outcome?.publicReadback === 'visible';
+        const confirmedNotVisibleRetryable = outcome?.transportOutcome === 'not-sent' &&
+          outcome.resolution?.state === 'not-visible' && outcome.resolution.retryable === true;
+        let protectedJob = existingJob;
+        if (alreadyConfirmedVisible && existingJob &&
+            ['queued', 'deferred', 'held', 'running'].includes(existingJob.state)) {
+          let next = existingJob;
+          if (next.state === 'held' || next.state === 'deferred') {
+            next = transitionJob(next, 'queued', { reason: 'scheduled-post-already-confirmed' });
+          }
+          if (next.state === 'queued') {
+            next = transitionJob(next, 'running', { reason: 'scheduled-post-already-confirmed' });
+          }
+          if (next.state === 'running') {
+            next = transitionJob(next, 'completed', { reason: 'scheduled-post-already-confirmed' });
+          }
+          protectedJob = next;
+        } else if (confirmedNotVisibleRetryable && existingJob?.state === 'held') {
+          // Only an authoritative, explicitly retryable not-visible result can
+          // release a prior hold; missing/uncertain readback stays fail-closed.
+          protectedJob = transitionJob(existingJob, 'queued', {
+            reason: 'confirmed-no-send-retry',
+            nextAttemptAt: null
+          });
+        } else if (!confirmedNotVisibleRetryable && existingJob &&
+            ['queued', 'deferred', 'running'].includes(existingJob.state)) {
+          protectedJob = transitionJob(existingJob, 'held', {
+            reason: 'public-action-intent-conflict',
+            nextAttemptAt: null
+          });
+        }
+        if (protectedJob && (protectedJob !== existingJob || alreadyConfirmedVisible) &&
+            (typeof repository.updateJob !== 'function' || await repository.updateJob(protectedJob) !== true)) {
+          throw new Error('saved scheduled post intent could not be protected from resubmission');
+        }
+        const protectedSlot = {
+          ...slot,
+          state: alreadyConfirmedVisible ? 'completed' : confirmedNotVisibleRetryable ? 'queued' : 'held'
+        };
+        if ((slot.state !== protectedSlot.state || alreadyConfirmedVisible) &&
+            (typeof repository.updatePostSlot !== 'function' ||
+              await repository.updatePostSlot(protectedSlot) !== true)) {
+          throw new Error('scheduled post slot state could not be protected from resubmission');
+        }
+        slot = protectedSlot;
+        if (!confirmedNotVisibleRetryable) continue;
+      }
+    }
+    if (!['queued', 'deferred'].includes(slot.state)) {
+      if (existingJob && ['queued', 'deferred'].includes(existingJob.state)) {
+        const held = transitionJob(existingJob, 'held', {
+          reason: 'post-slot-not-runnable',
+          nextAttemptAt: null
+        });
+        if (typeof repository.updateJob !== 'function' || await repository.updateJob(held) !== true) {
+          throw new Error('non-runnable scheduled post slot could not safely hold its queued job');
+        }
+      }
+      continue;
+    }
     if (Date.parse(slot.scheduledAtUtc) < launchInstant) {
       // Slots that had already passed before this V1 launch are not backlog.
       // Missed slots occurring after launch remain retryable as normal.

@@ -538,8 +538,21 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const key=text(slot?.key,'postSlot.key'); text(slot?.localDate,'postSlot.localDate'); iso(slot.scheduledAtUtc,'postSlot.scheduledAtUtc');
       const existing=await get('post_slot',key);
       if (existing) { if (same(existing,slot)) return clone(existing); throw new Error('post slot key conflict'); }
-      await insert('post_slot',key,slot,{dayUtc:slot.localDate,scheduledAt:slot.scheduledAtUtc,createdAt:slot.scheduledAtUtc});
+      await insert('post_slot',key,slot,{dayUtc:slot.localDate,scheduledAt:slot.scheduledAtUtc,state:slot.state??null,createdAt:slot.scheduledAtUtc});
       return clone(await get('post_slot',key));
+    },
+    async updatePostSlot(slot) {
+      const key=text(slot?.key,'postSlot.key');
+      text(slot?.localDate,'postSlot.localDate');
+      iso(slot.scheduledAtUtc,'postSlot.scheduledAtUtc');
+      const existing=await get('post_slot',key);
+      if (!existing) return false;
+      if (existing.localDate !== slot.localDate || existing.scheduledAtUtc !== slot.scheduledAtUtc) {
+        throw new Error('post slot identity conflict');
+      }
+      return await replace('post_slot',key,slot,{
+        dayUtc:slot.localDate,scheduledAt:slot.scheduledAtUtc,state:slot.state??null,createdAt:slot.scheduledAtUtc
+      }) === 1;
     },
     async listPostSlots(localDate) {
       const result = await all(`SELECT payload_json FROM rusty_runtime_records

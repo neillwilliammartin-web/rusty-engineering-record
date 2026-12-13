@@ -555,7 +555,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.writingFeedbackRules));
   assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, [
-    'Raise the total to at least 9/10 while ensuring every editorial category scores at least one.',
+    'Pass at 8/10 or better while ensuring every editorial category scores at least one.',
     'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
     'Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour.'
   ]);
@@ -855,6 +855,122 @@ test('a ready community discussion takes priority over a waiting notification re
   assert.equal(result.job.state, 'completed');
   assert.equal(h.heartbeatState.commentActionsByHeartbeat.count, 1);
   assert.equal(h.heartbeatState.notificationReplyActionsByHeartbeat?.count ?? 0, 0);
+});
+
+test('fresh discussion work gets the action slot before an older readback-only reservation', async () => {
+  const now = '2026-12-07T13:01:00.000Z';
+  const h = createHarness({ now, visibleIds: ['fresh-discussion-comment'] });
+  const recoveryPayload = { text: 'The exact older comment already submitted.', postId: 'parent-post' };
+  h.storage.intents.push(createPublicActionIntent({
+    id: 'old-readback-recovery',
+    idempotencyKey: 'old-readback-recovery',
+    kind: 'ordinary-comment',
+    sourceId: 'parent-post',
+    payload: recoveryPayload,
+    createdAt: '2026-12-07T12:00:00.000Z'
+  }));
+  h.storage.outcomes.push({
+    actionId: 'old-readback-recovery',
+    idempotencyKey: 'old-readback-recovery',
+    transportOutcome: 'accepted',
+    publicReadback: 'unavailable',
+    submissionEvidence: { remoteId: 'old-remote-comment', submittedAt: '2026-12-07T12:00:01.000Z' },
+    recordedAt: '2026-12-07T12:00:02.000Z',
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' }
+  });
+  const recovery = createJob({
+    id: 'old-readback-recovery',
+    idempotencyKey: 'old-readback-recovery',
+    priority: 1,
+    state: 'held',
+    reason: 'public-action-intent-conflict',
+    nextAttemptAt: null,
+    kind: 'ordinary-comment',
+    sourceId: 'parent-post',
+    payload: recoveryPayload,
+    createdAt: '2026-12-07T12:00:00.000Z'
+  });
+  const fresh = job('fresh-discussion-comment', 'ordinary-comment', 4, now);
+  const readbackOrder = [];
+  const originalReadPublic = h.ports.platform.readPublic;
+  h.ports.platform.readPublic = async (actionId, intent, submission) => {
+    readbackOrder.push(actionId);
+    if (actionId === 'old-readback-recovery') {
+      return {
+        available: true, visible: true, verified: true,
+        remoteId: 'old-remote-comment',
+        evidence: 'exact older comment found'
+      };
+    }
+    return originalReadPublic(actionId, intent, submission);
+  };
+  h.ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
+
+  const result = await engine.runHeartbeat({
+    runId: 'fresh-work-before-readback-recovery',
+    leaseMs: 60_000,
+    jobs: [recovery, fresh],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(h.platform.writes[0]?.id, 'fresh-discussion-comment');
+  assert.equal(h.platform.writes.some(write => write.id === 'old-readback-recovery'), false);
+  assert.ok(readbackOrder.includes('fresh-discussion-comment'), 'the fresh public action must receive its own readback');
+  if (readbackOrder.includes('old-readback-recovery')) {
+    assert.ok(readbackOrder.indexOf('fresh-discussion-comment') < readbackOrder.indexOf('old-readback-recovery'),
+      'a fresh comment must be processed before an older readback-only reservation');
+  }
+});
+
+test('readback reservations loaded by the final durable refresh still yield to fresh work', async () => {
+  const now = '2026-12-13T15:15:00.000Z';
+  const h = createHarness({ now, visibleIds: ['fresh-after-refresh'] });
+  const recoveryPayload = { text: 'Previously submitted exact text.', postId: 'old-parent' };
+  const intent = createPublicActionIntent({
+    id: 'late-loaded-readback', idempotencyKey: 'late-loaded-readback',
+    kind: 'ordinary-comment', sourceId: 'old-parent',
+    payload: recoveryPayload, createdAt: '2026-12-13T14:00:00.000Z'
+  });
+  h.storage.intents.push(intent);
+  h.storage.outcomes.push({
+    actionId: intent.id, idempotencyKey: intent.idempotencyKey,
+    transportOutcome: 'accepted', publicReadback: 'unavailable',
+    submissionEvidence: { remoteId: 'old-remote-comment' },
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' }
+  });
+  const recovery = createJob({
+    id: intent.id, idempotencyKey: intent.idempotencyKey, priority: 1,
+    state: 'held', reason: 'public-action-intent-conflict',
+    nextAttemptAt: null, kind: 'ordinary-comment',
+    sourceId: 'old-parent', payload: recoveryPayload,
+    createdAt: '2026-12-13T14:00:00.000Z'
+  });
+  const fresh = job('fresh-after-refresh', 'ordinary-comment', 4, now);
+  let listOpenJobsCalls = 0;
+  h.storage.listOpenJobs = async () => {
+    listOpenJobsCalls += 1;
+    return listOpenJobsCalls === 1 ? [] : [recovery, fresh];
+  };
+  h.ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
+  const readbacks = [];
+  const originalReadPublic = h.ports.platform.readPublic;
+  h.ports.platform.readPublic = async (id, savedIntent, submission) => {
+    readbacks.push(id);
+    return originalReadPublic(id, savedIntent, submission);
+  };
+
+  const result = await engine.runHeartbeat({
+    runId: 'late-loaded-readback-fairness',
+    leaseMs: 60_000,
+    jobs: [],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(listOpenJobsCalls, 2, 'the recovery reservation arrives only in the post-research durable refresh');
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.id, 'fresh-after-refresh');
+  assert.deepEqual(h.platform.writes.map(write => write.id), ['fresh-after-refresh']);
+  assert.deepEqual(readbacks, ['fresh-after-refresh']);
 });
 
 test('after its reserved notification reply, the same heartbeat can serve discussions before more notifications', async () => {
@@ -1924,6 +2040,61 @@ test('readback-only recovery uses the saved outcome timestamp for an old comment
 });
 
 
+test('fresh public comments run before a held thread-participation readback recovery', async () => {
+  const now = '2026-12-13T15:15:00.000Z';
+  const h = createHarness({ now, visibleIds: ['fresh-comment'] });
+  const recoveryId = 'old-readback-thread';
+  const recoveryKey = 'thread-participation:old-readback-thread';
+  const recoveryPayload = { threadId: 'old-readback-thread', commentText: 'The exact previously submitted comment.' };
+  const recoveryIntent = createPublicActionIntent({
+    id: recoveryId, idempotencyKey: recoveryKey, kind: 'thread-participation',
+    sourceId: 'old-readback-thread', payload: recoveryPayload,
+    createdAt: '2026-12-13T14:00:00.000Z'
+  });
+  h.storage.intents.push(recoveryIntent);
+  h.storage.outcomes.push({
+    actionId: recoveryId, idempotencyKey: recoveryKey,
+    transportOutcome: 'timeout', publicReadback: 'unavailable',
+    submissionEvidence: { accepted: false, verificationRequired: false, verificationStatus: 'unknown', verified: false },
+    resolution: { state: 'uncertain', retryable: false, reason: 'reused-reservation-readback-unavailable-or-not-authoritative' }
+  });
+  h.storage.getPublicActionIntent = async id => id === recoveryId ? recoveryIntent : null;
+  const recovery = createJob({
+    id: recoveryId, idempotencyKey: recoveryKey, priority: 2,
+    state: 'held', reason: 'reused-reservation-readback-unavailable-or-not-authoritative',
+    nextAttemptAt: '2026-12-13T14:45:00.000Z',
+    kind: 'thread-participation', sourceId: 'old-readback-thread',
+    payload: recoveryPayload, scheduledAt: '2026-12-13T14:00:00.000Z',
+    createdAt: '2026-12-13T14:00:00.000Z'
+  });
+  const fresh = createJob({
+    id: 'fresh-comment', idempotencyKey: 'fresh-comment-key', priority: 4,
+    state: 'queued', reason: 'new-community-comment',
+    kind: 'ordinary-comment', sourceId: 'fresh-thread',
+    payload: { text: 'A fresh, useful comment.' },
+    scheduledAt: now, createdAt: now
+  });
+  const readbacks = [];
+  const originalReadPublic = h.ports.platform.readPublic;
+  h.ports.platform.readPublic = async (id, intent, submission) => {
+    readbacks.push(id);
+    return originalReadPublic(id, intent, submission);
+  };
+
+  const result = await engine.runHeartbeat({
+    runId: 'fresh-work-before-old-readback',
+    leaseMs: 60_000,
+    jobs: [recovery, fresh],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.id, 'fresh-comment');
+  assert.equal(result.publicWrites, 1);
+  assert.deepEqual(readbacks, ['fresh-comment']);
+  assert.equal(h.platform.writes.length, 1);
+});
+
 test('a saved scheduled post recovers by its immutable public payload when creative metadata has drifted', async () => {
   const now = '2026-12-13T15:15:00.000Z';
   const createdAt = '2026-12-13T01:45:47.334Z';
@@ -1956,7 +2127,7 @@ test('a saved scheduled post recovers by its immutable public payload when creat
     resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-not-confirmed' }
   });
   const scheduled = createJob({
-    id, idempotencyKey, priority: 1, state: 'held', reason: 'public-action-intent-conflict',
+    id, idempotencyKey, priority: 1, state: 'queued', reason: 'scheduled-original-post',
     nextAttemptAt: '2026-12-13T14:45:59.520Z',
     kind: 'post', sourceId: '2026-12-13:interesting-discovery',
     payload: currentPayload, scheduledAt: '2026-12-13T14:00:00.000Z', createdAt
@@ -2024,7 +2195,7 @@ test('a saved post still fails closed when the public content itself has changed
     resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-not-confirmed' }
   });
   const scheduled = createJob({
-    id, idempotencyKey, priority: 1, state: 'held', reason: 'public-action-intent-conflict',
+    id, idempotencyKey, priority: 1, state: 'held', reason: 'public-readback-not-confirmed',
     nextAttemptAt: '2026-12-13T14:45:59.520Z',
     kind: 'post', sourceId: 'post-slot-content-mismatch',
     payload: { ...originalPayload, text: 'A different post must not replace the saved public action.' },

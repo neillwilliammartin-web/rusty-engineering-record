@@ -115,7 +115,7 @@ test('notification reply repair translates editorial rejection reasons into acti
   ]);
   assert.equal(rules.length, 7);
   assert.match(rules[0], /fresh, specific twist/u);
-  assert.match(rules[1], /at least 9\/10/u);
+  assert.match(rules[1], /at least 8\/10/u);
   assert.match(rules[2], /genuinely new angle/u);
   assert.match(rules[3], /one concrete detail/u);
   assert.match(rules[4], /natural cheeky/u);
@@ -415,7 +415,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
   assert.match(aiCalls[0].input.messages[0].content, /Make the useful implication explicit with a reason, distinction, consequence or genuine question\./);
   assert.match(aiCalls[0].input.messages[0].content, /Add a fresh, fair contrast or playful turn that fits this discussion/);
-  assert.match(aiCalls[0].input.messages[0].content, /Improve the failed editorial categories to reach at least 9\/10/);
+  assert.match(aiCalls[0].input.messages[0].content, /Improve the failed editorial categories to reach at least 8\/10/);
   assert.match(aiCalls[0].input.messages[1].content, /CockneyVocabulary|cockneyVocabulary/);
   assert.match(aiCalls[0].input.messages[1].content, /Fresh scheduled post research signal/);
   assert.match(aiCalls[0].input.messages[1].content, /comedy-technique/);

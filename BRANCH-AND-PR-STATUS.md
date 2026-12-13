@@ -1,8 +1,21 @@
+# Branch / PR checkpoint — 8/10 and readback fairness candidate
+
+- Candidate branch: `fix/8-of-10-editorial-fairness-post-safety-20261213-r2`.
+- Based on release branch head after merged PR #271, preserving expanded first-pass writing context and source-evidence improvements.
+- Source changes: 8/10 minimum, 1/2 category floor, flexible category scoring; align initial and repair prompts and shared/runtime feedback.
+- Queue change: saved-intent uncertain actions classified as readback-only even when queued/deferred; any runnable fresh public action precedes readback-only recovery regardless of retained numeric priority.
+- Scheduled-post change: saved intent is authoritative even if a job row is missing; uncertain jobs are held/readback-only; held/completed slots cannot leave stale queued jobs runnable; visible outcomes complete the job and slot.
+- Regression coverage: 8/10 passes with all categories at least 1; 7/10 fails and receives targeted repair guidance; fresh work outranks readback-only recovery; uncertain scheduled posts cannot be resubmitted from queued, held or missing-job states.
+- 18:00 post visitor readback confirms exact title, full text and author `rustybollocks`. At 19:42:45.718 UTC, production D1 action-outcome payload reconciled to visible/public-readback-confirmed; job and calendar-slot payloads completed. A subsequent SELECT verified payloads; indexed state columns remain stale and PR #273 normalizes them on the next scheduler pass. No resubmission. Challenge-verification remains quarantined after four local checks.
+- Production Worker remains `c756d48c-8636-46e6-80d1-5c3ef9ada13a` at 100%; PR #273 is not deployed. One explicit D1 reconciliation only; no public write/manual heartbeat.
+- 19:45 natural heartbeat: two worker steps each recorded a held readback-only reservation (`thread-9289dd05-52c3-4fe6-990a-145a9a871e75`, `thread-fed9414b-4692-4d72-940c-d4fe018768a3`); zero public submissions/confirmations. Profile B found two discussions but queued zero initial comments, so recovery consumed both action slots but no ready fresh comment was demonstrably starved.
+- Exact-source CI #2408 (`49155481873`) passed on code SHA `6d6dd955e415ebd6d03876ffaf155b28ca451f95`: full offline suite, acceptance proof, reproducible artifact/build checks and isolated D1/KV runtime build dry-runs. Later commits are documentation-only. Remaining gates: post-merge Source CI, isolated two-version runtime/restart proof, then separate owner-approved manual Worker promotion with exact `DEPLOY-<SHA>`.
+
 ## RUSTY-20261213-1916-001 — 19:15 heartbeat confirms draft failures; cross-priority readback gap identified
 
 **19:15 natural heartbeat:** rusty-online-20261213191500000 completed at 2026-12-13T19:16:32.272Z with two worker runs, zero public actions attempted/confirmed, zero posts/comments confirmed, two held items and zero runtime errors. Profile A completed. Two discussion candidates were ai-deferred after the one allowed first-pass/repair cycle: one failed personality, wit/edge and total score; the other failed personality, reader value, wit/edge and total score. No comment jobs were created. AI resources remained available: 7,514.2 Neurons, 1,063.5 initial-discussion-comment units, 420 community-comment units and 220.5 scheduled-post units remained.
 
-**Queue fairness correction:** D1 shows four due thread-participation jobs marked retrying-readback-only-recovery at priority 2, plus a notification-reply recovery at priority 3. The two worker steps processed readback-only recovery. Repository selection currently sorts runnable work by numeric priority first and only prefers fresh work over readback recovery after that sort. Therefore a priority-2 recovery can still outrank a lower-priority fresh comment. At 18:45 and 19:15 no fresh comment job existed because the discovered candidates failed editorial QA, so those particular zero-action heartbeats do not prove starvation; however, the cross-priority policy gap is real. PR #272 contains the needed fresh-over-recovery selection and stale queued/deferred saved-intent parking, but it also lowers the editorial gate to 8/10 and claims an owner decision not present in this task. Do not merge PR #272. Extract only the queue-safety changes into a separate PR and preserve the 9/10 threshold.
+**Queue fairness correction:** D1 showed queued thread-participation readback recoveries at priority 2, with retry times becoming due around the 19:15 wake. The 19:15 report shows the two worker steps used for Profile A research and notification-inbox processing; no public-action attempts were recorded, so that heartbeat does not prove recovery reservations consumed action capacity. The code-level cross-priority selector gap was real: higher-priority recovery could outrank a lower-priority fresh comment. PR #273 corrects this by preferring any runnable fresh public action over readback-only recovery regardless of numeric priority. The owner's 8/10 threshold decision is now explicit; retain the category floor, hard safety checks and one-repair limit.
 
 **PR #271 validation:** exact Source CI #2350 (run 49151955490) failed five prompt-assertion tests because expected wording did not match the new explicit instructions. The prompt wording was corrected in code commit 8cf3be05b4eea20e93f9ec7716ea9e435d7a48f5. A new exact-SHA CI run is required before merge. No threshold, category floor, one-repair limit, duplicate check or public-action protection is relaxed.
 
@@ -100,7 +113,6 @@
 - No production D1 mutation, public test write, manual heartbeat, mode change, quota change or Cron change was made.
 
 ---
-
 
 # Branch / PR checkpoint — 2026-12-13T16:23:03Z — RUSTY-20261213-1600-002
 
@@ -353,7 +365,6 @@
 - First v133 heartbeat `rusty-online-20261213034500000` remains in progress at `03:46:56.378Z`. Profile B completed; two worker steps completed; zero heartbeat errors; 30 notifications across 2 pages; 10 posts and 165 comments checked; 7 pending and further pagination required.
 - Two discussion replies are visible-unverified: comment IDs `6d0c1baf-2f07-4f80-a490-a27a2e8e5f08` and `515ff71e-d9bd-4a73-9044-e91c3d51998b`. Jobs completed; no retry. One notification reply draft failed editorial quality and remains held without submission.
 - Next: read the terminal heartbeat report and confirm the next natural Profile A :15 allocation.
-
 
 ---
 
