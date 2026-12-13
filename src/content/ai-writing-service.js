@@ -593,7 +593,13 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? Math.min(maxOutputTokens, repairedCommunityCommentOutputLimit)
         : Math.min(maxOutputTokens, repairedCommentOutputLimit);
       const repairLessonsForRetry = (compactDiscussionPrompt || compactNotificationPrompt)
-        ? reasons.map(reason => buildWritingLessonInstruction([reason])).filter(Boolean).slice(0, 4)
+        ? reasons.map(reason => {
+            if (compactDiscussionPrompt &&
+                ['editorial-wit-and-edge-needs-improvement', 'editorial-wit-and-edge-below-minimum'].includes(reason)) {
+              return 'Use dry wit or a playful turn only when it naturally fits; never force a joke, contrast or slang.';
+            }
+            return buildWritingLessonInstruction([reason]);
+          }).filter(Boolean).slice(0, 4)
         : [];
       // Preserve the original task in instruction; pass failed-category lessons
       // separately through the protected writingFeedbackRules field.
