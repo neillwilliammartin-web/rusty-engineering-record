@@ -1623,12 +1623,12 @@ test('replays captured two-claw multiplier when the source explicitly says it us
   const replay = await verifyCapturedChallenge(challenge, {
     operandA: 30, operandB: 2, operator: '*', confidence: 0.99,
     aE: 'ThIrTy NeW]To Ns', bE: 'TwO ClAwS',
-    opE: 'multiplication', qE: 'ThE To TaL Fo RcE'
+    opE: 'uses two claws', qE: 'ThE To TaL Fo RcE'
   });
   assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
   assert.equal(replay.solverCalls, 2);
   assert.deepEqual(replay.submissions, [{
-    verification_code: 'moltbook_verify_captured-challenge-code', answer: '60.00'
+    verification_code: replay.verificationCode, answer: '60.00'
   }]);
 });
 
@@ -1638,7 +1638,7 @@ test('replays distinct dominant and submissive claw forces as a grounded total',
     operandA: 26, operandB: 14, operator: '+', confidence: 0.99,
     aE: 'twenty six newtons',
     bE: 'fourteen newtons',
-    opE: 'addition',
+    opE: 'total force',
     qE: 'total force'
   });
   assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
@@ -1690,7 +1690,7 @@ test('replays the captured two-claw force sum with distinct force values', { tim
     operandA: 32, operandB: 14, operator: '+', confidence: 0.99,
     aE: 'tHiR tY TwO~ NeW ToNs',
     bE: 'fourteen newtons',
-    opE: 'addition',
+    opE: 'ToTaL> FoRcE',
     qE: 'ToTaL> FoRcE'
   });
   assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
