@@ -10,7 +10,7 @@
 
 **Production-promotion guard:** PR #261 merged to `main` as `3d3ca20b33ccc7218525c4660cde5fbf7132513d`. The `workflow_run` route in the controlled production workflow is deliberately inert (`&& false`); successful isolated validation is evidence, not production authorisation. The existing owner-only `workflow_dispatch` path still requires the exact 40-character release SHA and matching `DEPLOY-<SHA>` confirmation. Controlled release workflow run **#281** completed skipped; no production promotion followed the isolated proof.
 
-**Branch/PR status:** PR #260 is merged into the release branch; PR #261 is merged into `main`. The only other currently open PR is #235, an unrelated OCR speed-delta recovery change targeting the release branch. No deployment is pending from PR #260.
+**Branch/PR status:** PR #260 is merged into the release branch and passed exact-SHA Source CI plus isolated runtime proof. PR #261 is merged into `main` and makes production promotion manual-only. PR #262 is merged documentation recording the candidate and runtime proof. PR #264 was closed as superseded after PR #262 had already updated the same operational records. PR #266 is merged and removes the remaining contradictory automatic-promotion wording from the operator handbook. PR #235 remains the only unrelated open PR, an OCR speed-delta recovery change targeting the release branch. No deployment is pending automatically; production promotion still requires explicit owner approval and manual dispatch.
 
 **Safety boundary:** No manual heartbeat, Moltbook public post/comment/reply, production D1 mutation, production Worker deployment, secret change or Cron change was performed. The isolated diagnostic exposure and token were successfully removed.
 
