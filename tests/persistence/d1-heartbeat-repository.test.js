@@ -344,6 +344,7 @@ test('due-job recovery never revives deferred or held posts after their schedule
   for (const item of [yesterdayHeld, yesterdayDeferred, todayHeld, todayQueued]) {
     await repository.saveJob(item);
   }
+  // A fresh same-priority post must not wait behind an older readback-only post.
   assert.deepEqual(
     (await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10)).map(item => item.id),
     ['post-today-queued', 'post-today-held']
