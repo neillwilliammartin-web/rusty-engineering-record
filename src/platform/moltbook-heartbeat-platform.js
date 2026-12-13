@@ -815,10 +815,13 @@ export function createMoltbookHeartbeatPlatform({
       profileVerificationStatus,
       apiVerificationStatus,
       renderedVerificationStatus: renderedCard?.verificationStatus ?? null,
-      evidence: !profileMatch ? 'public-profile-list-or-individual-post-mismatch'
-        : (verified ? evidencePrefix + '-verification-confirmed'
-          : (pending ? evidencePrefix + '-visible-but-verification-pending'
-            : evidencePrefix + '-visible-but-verification-not-confirmed'))
+      evidence: !profileMatch
+        ? (profile.rendered === true ? 'profile-rendered-card-or-individual-post-mismatch' : 'public-profile-list-or-individual-post-mismatch')
+        : (verified
+          ? (profile.rendered === true ? 'rendered-public-profile-and-individual-challenge-badge-confirmed' : 'public-profile-api-list-and-individual-post-verification-confirmed')
+          : (pending
+            ? (profile.rendered === true ? 'public-profile-post-visible-but-verification-pending' : 'public-profile-api-list-and-individual-post-visible-but-verification-pending')
+            : (profile.rendered === true ? 'public-profile-post-visible-but-verification-not-confirmed' : 'public-profile-api-list-and-individual-post-visible-but-verification-not-confirmed')))
     };
   }
 
