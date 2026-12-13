@@ -218,6 +218,7 @@ test('heartbeat report exposes unread inbox backlog, durable continuation and re
       unreadCount: 50, notificationPagesRead: 1, notificationPagesRemaining: true,
       postsAvailableInPage: 29, postsSelected: 5, postsChecked: 1, postsRemainingInPage: true,
       commentsChecked: 56, homeActivityCommentsReported: 35, commentsRecoveredFromHomeActivity: 0,
+      retryAttempts: 2,
       homeActivityPostDiagnostics: [{
         postId: 'post-1', fetchedCommentCount: 56, matchedNotificationCommentCount: 0,
         selectedCommentCount: 0, commentPageHasMore: true, commentPageCursorAvailable: true
@@ -249,6 +250,7 @@ test('heartbeat report exposes unread inbox backlog, durable continuation and re
   assert.equal(report.counts.notificationWarnings, 1);
   assert.equal(report.proof.notificationInbox[0].pendingNotificationRecordsLoaded, 4);
   assert.equal(report.proof.notificationInbox[0].draftingPausedByBacklog, true);
+  assert.equal(report.proof.notificationInbox[0].retryAttempts, 2);
   assert.equal(report.proof.notificationInbox[0].homeActivityPostDiagnostics[0].commentPageCursorAvailable, true);
   assert.match(report.plainEnglish, /unread notifications reported: 50/);
   assert.match(report.plainEnglish, /notification posts checked: 1/);
