@@ -2003,6 +2003,6 @@ test('notification HTTP failures retain typed status, endpoint, platform error a
   assert.equal(result.platformError, 'Notifications are restricted');
   assert.equal(result.platformHint, 'Check the account claim or notification permissions.');
   assert.equal(result.responseBodyKind, 'json');
-  assert.equal(result.retryAttempts, 2);
+  assert.equal(result.inboxRetryAttempts, 2);
   assert.equal(repository.jobs.size, 0);
 });
