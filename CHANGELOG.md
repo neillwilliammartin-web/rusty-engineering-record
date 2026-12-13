@@ -2,12 +2,12 @@
 
 **Observed:** natural v153 heartbeat `rusty-online-20261213164500000`, scheduled `2026-12-13T16:45:00.000Z`, completed `2026-12-13T16:46:26.348Z`. It reported two worker steps, zero public actions, zero confirmed posts/comments, two held items and zero runtime errors.
 
-**Diagnosis:** PR #213's ordering only recognised the literal `retrying-readback-only-recovery` marker. Existing uncertain reservations retained original reasons such as `reused-reservation-readback-unavailable-or-not-authoritative`; the queue therefore misclassified them as fresh. The durable `action_intent` relation is the authoritative signal that a job requires reconciliation.
+**Diagnosis:** PR #213's fairness sort applied only to `listOpenJobs`, while scheduled heartbeats also load work through `listDueJobs`, whose ordering had no fresh-before-recovery classification. The existing marker-only sort also missed live jobs retaining `reused-reservation-readback-unavailable-or-not-authoritative`. The durable `action_intent` relation and explicit recoverable-reason set identify reconciliation work.
 
-**Candidate:** branch `rusty-readback-fairness-classification-20261213`, based on release head `3e73bc2d4f664c23c469c0f08b1a75b6cecd0057`. Source commit `3c23be5e452963454bc80197340bfc4d2b8a3454`; regression-test commit `15e79e26176c9a391833bce4c26d308dc992497e`. Changed paths: `src/persistence/d1-heartbeat-repository.js`, `tests/persistence/d1-heartbeat-repository.test.js`.
+**Candidate:** branch `rusty-readback-fairness-classification-20261213`, based on release head `3e73bc2d4f664c23c469c0f08b1a75b6cecd0057`. Final source commit `d4ebc9e3e7e79a631b79828ad30a2f649b654c00`; final regression-test commit `62ebb5e9bf7288f3717ef14634c39bf9d3df7bfb`. Changed paths: `src/persistence/d1-heartbeat-repository.js`, `tests/persistence/d1-heartbeat-repository.test.js`.
 
-- Queue ordering now places any job with a saved public-action intent, and all recognised recovery reasons, behind fresh work within the same numeric priority. Original-post priority and FIFO ordering remain unchanged.
-- Regression fixture uses the exact live reservation/readback reason plus a saved timed-out/uncertain action intent; asserts a fresh same-priority comment is selected first.
+- Both `listOpenJobs` and scheduled `listDueJobs` now place any job with a saved public-action intent, and all recognised recovery reasons, behind fresh work within the same numeric priority. Original-post priority and FIFO ordering remain unchanged.
+- Regression fixtures exercise both query paths with the exact live reservation/readback reason plus a saved timed-out/uncertain action intent; they assert fresh same-priority comments are selected first.
 - No public action, production D1 mutation, secret, binding, Cron or mode change. No uncertain action is replayed.
 - Source CI, four offline acceptance benchmarks, workflow parity, isolated D1/network/scheduled-handler/two-version restart/cleanup, PR review/merge and controlled production promotion: **pending**. Do not deploy unless every exact-SHA gate passes.
 
