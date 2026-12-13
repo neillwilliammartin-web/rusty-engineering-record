@@ -1502,11 +1502,15 @@ test('uniquely wrapped values do not bypass the ambiguous live force-direction h
   const solver = createWorkersAiChallengeSolver({
     async run() { return { response: { result: structured } }; }
   });
+  const passes = [];
   let submissions = 0;
   const handler = createMoltbookVerificationHandler({
     apiKey: 'offline-unique-wrapper-force-case',
     clock: () => Date.parse('2026-12-12T16:17:00.000Z'),
-    solveChallenge: async (_text, { pass }) => solver(challengeText, { pass }),
+    solveChallenge: async (_text, { pass }) => {
+      passes.push(pass);
+      return solver(challengeText, { pass });
+    },
     fetchImpl: async () => {
       submissions += 1;
       return response({ success: true, content_type: 'comment', content_id: 'offline-nested-force-case' });
@@ -1522,6 +1526,8 @@ test('uniquely wrapped values do not bypass the ambiguous live force-direction h
   } });
 
   assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(passes, [1, 2], 'identical deterministic operation failures must not trigger correction calls');
+  assert.equal(result.verificationAttemptCount, 2);
   assert.equal(submissions, 0);
   assert.ok(result.verificationAttempts.some(attempt =>
     attempt.localCheckFailures?.includes('operation-evidence-not-recognised') ||
