@@ -1530,7 +1530,7 @@ test('uniquely wrapped values do not bypass the ambiguous live force-direction h
 });
 
 test('quarantines a repeated total-force challenge with no direction after two independent parses', async () => {
-  const challengeText = "A] LoOb.StErR'S ] ClAw^ FoRce~ Is {tWeNty} fIvE ~ nEu-TonS / AnD| A <RiVaL> LoOb.sstEr PuShEs} WiTh [sEvEn] NooTons, WhAt Is ThE ToTaL~ FoRcE?";
+  const challengeText = "A] LoOb.StErR'S ] ClAw^ FoRce~ Is {tWeNty} fIvE ~ nEu-TonS / AnD| A <RiVaL> LoOb.sstEr PuShEs} WiTh [sEvEn] NooTons, WhAt Is ThE ToTaL FoRcE?";
   const interpretation = {
     operandA: 25,
     operandB: 7,
