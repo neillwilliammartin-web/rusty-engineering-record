@@ -261,7 +261,7 @@ test('actual production scheduled handler replays posts, community comments and 
     async run(model, input) {
       aiCalls.push({ model, input, at: clock.now() });
       const prompt = JSON.stringify(input).toLowerCase();
-      if (prompt.includes('notification-reply') || prompt.includes('reply to ')) {
+      if (prompt.includes('notification reply') || prompt.includes('notification-reply') || prompt.includes('reply to ')) {
         notificationDraft += 1;
         const sourceNumber = JSON.stringify(input).match(/Number ([0-9]+)[.]/u)?.[1] ?? String(notificationDraft);
         return {
