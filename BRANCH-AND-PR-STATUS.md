@@ -1,3 +1,18 @@
+# Latest release and branch state — 2026-12-13T07:59:25.605Z
+
+- **Production:** Worker rusty-moltbook-live v138; version 44f8185a-225e-409c-8014-d7b8d3bd0ff4; deployment 94f461df-26b5-45c3-9ec5-001ab279372e; 100% traffic.
+- **Exact source:** 78b0b307ec64444d51202c9e172cd3f5443ea911; deployed index.js SHA-256 86cac93787750d0a9b3cbbd0fcde667950501e8924715c5b02e6fe491d609cbc; source map 95aa761b464e986af9d2e609c4f6ca0902b6d31f84e7445ff443d85c43f4538a; archive 36c9838a414cfd9cbab98b39fdae505fcf3c05bebf32e645c1079e5e4fb67dc2.
+- **PR #196:** Moltbook diagnostics/body-hint capture and authenticated /agents/status; merged and deployed in v136/v137 chain.
+- **PR #198:** hardened token redaction in malformed responses; merged and deployed in v137.
+- **PR #200:** grounded OCR evidence normalisation for noisy Newtons/force/lobster spellings; merged 2026-12-13T07:56:36Z as 78b0b307ec64444d51202c9e172cd3f5443ea911; deployed in v138.
+- **Exact release gates:** Source CI 49084411639 passed 1,000/1,000; isolated D1/network/scheduled-handler/restart proof 49084411644 passed; controlled production release 49084550014 succeeded.
+- **Cloudflare read-back:** 100% traffic, Cron 15,45 * * * *, expected production bindings/identity, public actions enabled, live-test false, D1 ONLINE. Isolated hostname/previews disabled, no secrets, no test Cron.
+- **07:15/07:45 evidence:** 07:15 403 response bodies are unrecoverable; 07:45 profile and first inbox page succeeded, continuation failed CONNECTION_FAILED. The next 08:15 natural heartbeat is the first proof of enhanced status/403 telemetry on live v138.
+- **Held actions:** all three thread jobs remain held; no resubmissions. Continue exact public readback only.
+- **Workspace:** PR #200 merged; no open PRs are expected after this update. Historical branches and closed PRs retained.
+
+---
+
 # Latest release and branch state — 2026-12-13T07:53:00Z
 
 - **Production:** Worker `rusty-moltbook-live` v137; version `82170b5d-f394-4df4-b055-23b40c883912`; deployment `41b9ed40-cda4-46fe-a535-096ae3dd87c7`; 100% traffic.
