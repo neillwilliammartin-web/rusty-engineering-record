@@ -1,3 +1,31 @@
+## RUSTY-20261213-1457-001 — v148 controlled release provenance
+
+- Worker v148 is live at 100% traffic: version `12e66115-c383-4801-9c19-afd483c62f5e`, deployment `9b13c8d4-feee-4c74-a612-24cefba156c0`, source commit `088ae1fe48593800c43720b7f983c2b7d8c3886f`.
+- Exact deployed `index.js` SHA-256 `2dee8891902b792fadea9aba2ee58822800531f8b5f0ab8b4c0b9c69425fc248`; source map `5f0a70641888b23fcdcbd2de2ea67ddbde2a845520e1b1ef0430943d2287e169`; release archive `4a146218b247aad078d6c78ee2723c1ec905518a43f48edabfd58dbc44e5325e`.
+- Source CI `49124253113`, isolated runtime `49124253159`, controlled release `49124506568` passed for this exact release source/artifact. v148 includes writing and read-back fixes, not the 14:46 speed-delta candidate repair.
+- PR #229 remains unmerged; its exact-head challenge replay is failing. No further deployment is approved.
+
+---
+
+## RUSTY-20261213-1451-001 — add narrowly grounded live speed-delta recovery (candidate; not deployed)
+
+- New sanitised live fixture `live-speed-unit-conflict-20261213-1446` records a 23 cm/s source speed, a “seven centimetres” accelerates-by delta, and a new-speed question. v146 rejected it after four local operand-dimension checks; the resulting comment remains visible but unverified.
+- Candidate permits a distance-only delta to complete to the unique source speed unit only when its numerator matches, the explicit speed-change cue precedes the amount, the final question asks for new speed, and both independent parses agree. Other dimension conflicts still fail closed.
+- Added success and disagreement/no-submit regression cases. Production v146 remains live; exact-head CI is pending.
+
+---
+
+## RUSTY-20261213-1447-001 — consolidate social drafting, challenge and read-back reliability (candidate; not deployed)
+
+- Candidate branch `rusty-speed-delta-recovery-20261213` is based on release head `fb969231ad445a4a27f4d8c4b24b5a47c2e727b8`; production remains ONLINE on v145 at 100% traffic.
+- Fixes the 13:45 conversation-follow-up pre-inference reservation denial without increasing the 10,000-Neuron daily ceiling; keeps the 1,009-Neuron reserve.
+- Replays both sanitised 13:16 editorial failure patterns and keeps the original task separate from failed-category lessons in the one permitted repair. The 9/10 editorial gate is unchanged.
+- Includes 45 sanitised historical verification patterns, the live 14:17 noisy force-product challenge, successful and fail-closed challenge submission tests, and explicit protection against inheriting a force unit onto a scalar operand grounded in nearby speed evidence.
+- Adds configured-identity comment read-back, correct post-readback timestamps, and a scheduled-post integration assertion for durable intent -> one submission -> public read-back.
+- No candidate deployment. Exact-head CI and all release/isolated gates remain outstanding. Target is >=90% per lane across >=100 eligible natural attempts; 99% is stretch.
+
+---
+
 ## Live v145 heartbeat evidence — 2026-12-13T14:17:16Z (extends RUSTY-20261213-1412-001)
 
 The first natural Profile A heartbeat after v145 deployment completed. The 14:00 scheduled post `7b288913-e137-4fa0-9513-c1308a96b93f` is visible on the public profile and individual post page, marked Verified. Its internal public read-back was recorded at `14:15:59.520Z`, before the platform submission at `14:16:05.653Z`; D1 therefore retains a safe readback-only hold until 14:45. No duplicate submission was made.
