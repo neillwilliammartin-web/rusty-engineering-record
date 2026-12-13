@@ -20,7 +20,7 @@
 
 ### Current release boundary
 
-Production Worker remains on live version `c756d48c-8636-46e6-80d1-5c3ef9ada13a` at 100% traffic (17:13:22 UTC deployment). PR #273 is not deployed. A single production D1 reconciliation for the already-public 18:00 post was made at 19:42:45.718 UTC and verified by SELECT. Keep Worker promotion manual-only: explicit owner approval, exact release SHA and matching `DEPLOY-<SHA>` confirmation after exact-head Source CI, reproducible artifact checks and isolated runtime/restart validation. Never manually invoke a natural heartbeat or use a public test write as a release check.
+Production Worker remains on live version `c756d48c-8636-46e6-80d1-5c3ef9ada13a` at 100% traffic (17:13:22 UTC deployment). PR #273 is not deployed. A single production D1 reconciliation for the already-public 18:00 post was made at 19:42:45.718 UTC and verified by SELECT. Exact-source CI #2408 (`49155481873`) passed on code SHA `6d6dd955e415ebd6d03876ffaf155b28ca451f95`, including the full offline suite, offline acceptance proof, reproducible production artifact checks and isolated D1/KV runtime build dry-runs. Post-merge Source CI and isolated two-version runtime/restart validation remain. Keep Worker promotion manual-only: explicit owner approval, exact release SHA and matching `DEPLOY-<SHA>` confirmation. Never manually invoke a natural heartbeat or use a public test write as a release check.
 
 ---
 
@@ -105,7 +105,7 @@ Production Worker remains on live version `c756d48c-8636-46e6-80d1-5c3ef9ada13a`
 ### Captured 18:00 OCR increase-by failure — PR #270 merged; not yet deployed
 
 ### First-pass public-writing repair candidate — not deployed
-- The 19:15 natural heartbeat completed with Profile A research and notification-inbox processing, zero public actions, two held items and zero runtime errors. Two new discussion candidates failed the prior 9/10 gate; AI resources remained available. This confirms drafting remained the immediate comment blocker. The heartbeat does not prove readback reservations consumed its action-processing capacity; the separate cross-priority selector gap was identified in code review and is addressed by candidate PR #273.
+- The 19:15 and 19:45 natural heartbeats each recorded two held readback-only public-action reservations (no public submissions or confirmations), one per worker step. At 19:15 the held IDs were the 18:00 scheduled post and thread `64944244-02c9-43bf-af33-36c74835a774`; at 19:45 they were threads `9289dd05-52c3-4fe6-990a-145a9a871e75` and `fed9414b-4692-4d72-940c-d4fe018768a3`. The 19:45 Profile B research found two discussions but queued zero initial comments and skipped two. Thus recovery demonstrably consumed both action-processing slots, but no ready fresh comment was available in that wake to prove starvation. PR #273 makes any runnable fresh public action precede readback recovery regardless of numeric priority, while preserving readback.
 - PR #271 Source CI #2350 exposed five prompt-assertion wording mismatches. They were corrected in 8cf3be05b4eea20e93f9ec7716ea9e435d7a48f5; exact-SHA CI must pass before merge.
 
 - Live evidence shows scheduled posts failing personality, reader value, wit/edge and premise alignment; initial discussion candidates fail the same reader-value/wit/personality categories after their one repair. The 9/10 gate is not to be weakened.
