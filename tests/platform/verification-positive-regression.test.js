@@ -125,7 +125,7 @@ test('a missing model operator is recovered only from one explicit source operat
     challenge_text: 'A lobster swims at twenty three metres per second, then gains five metres per second. What is the new velocity?',
     expires_at: '2026-12-09T08:00:00.000Z'
   } } });
-  assert.equal(calls, 2);
+  assert.equal(calls, 2, JSON.stringify(result.verificationAttempts));
   assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
   assert.equal(submissions.length, 1);
   assert.equal(submissions[0].answer, '28.00');
