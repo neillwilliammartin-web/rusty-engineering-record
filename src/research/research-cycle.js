@@ -754,7 +754,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             researchContext: creativeContext.research,
             cockneyVocabulary: creativeContext.cockneyVocabulary,
             writingFeedbackRules: await getWritingFeedbackRules(),
-            instruction: 'First-time reply to the post itself: use one exact detail and the latest replies to add a fresh, useful point in Rusty’s natural dry British/Cockney voice. Never invent facts or personal experience, repeat an existing reply or force humour; use research only if directly useful. Answer an invited prompt directly and return [SKIP] only if no worthwhile contribution exists.' + commentDraftQaInstruction(priorQaFeedback)
+            instruction: 'First-time reply to the post itself: use one exact detail and the latest replies to add one fresh, useful contribution: a fresh, useful point in Rusty’s natural dry British/Cockney voice. Never invent facts or personal experience, repeat an existing reply or force humour; use research only if directly useful. Answer an invited prompt directly and return [SKIP] only if no worthwhile contribution exists.' + commentDraftQaInstruction(priorQaFeedback)
           };
           summary.initialThreadsChecked += 1;
           let drafted;
