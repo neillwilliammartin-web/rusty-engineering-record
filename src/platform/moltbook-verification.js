@@ -1361,7 +1361,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const explicitForceIncrease = value.operator === '+' &&
     operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
-  const scalarEvidence = !unitsA ? rawEvidence.operandA : !unitsB ? rawEvidence.operandB : '';
+  const scalarEvidence = !explicitOperandUnitsA ? rawEvidence.operandA : !explicitOperandUnitsB ? rawEvidence.operandB : '';
   const explicitForceScale = value.operator === '*' &&
     operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource) &&
