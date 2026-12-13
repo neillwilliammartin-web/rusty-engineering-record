@@ -1,3 +1,26 @@
+## 2026-12-13T14:12:51Z — writing reliability candidate validated; keep v145 live through 14:15 proof (RUSTY-20261213-1412-001)
+
+**Candidate PR #215**: `rusty-reliability-budget-v145-20261213`, exact head `de8f6d4179127346621c8a77ac223eb264cb7778`, ready for review and not merged. PR #214 was closed unmerged after the release branch advanced to v145.
+
+- Exact-head Source CI `49119797972`: **1,025/1,025 tests passed**, four offline 9/10 benchmarks passed with zero Cloudflare resource use, exact-SHA offline proof generated, production/isolated Wrangler dry-runs and reproducible build passed.
+- Candidate bundle SHA-256: `b57f1bf8bbc5e25a8b499c9274040661d48a8322fa3db4ab347d3ced1e855bea`; artifact ID `16678811659`. This is a source-CI artifact only, not a production deployment.
+- 13:45 root cause: conversation lane budget used 3,444 input characters but the writer used its 12,000-character ceiling; D1 had 156.727 left, so the next full prompt reservation failed before provider invocation. Proposed lane allocation 765; total working allowance 8,991; protected reserve 1,009.
+- 13:16 tests replay both recorded editorial category patterns using the production scorer/repair; original generated text was not retained in the sanitised outcomes. Repair now preserves the original task separately from category lessons.
+- 45 sanitised historical verification patterns map to safe no-submit lessons. Existing success/rejection submission tests and the successful AI draft-to-publishing integration path are included in the green full suite.
+
+**Production remains ONLINE on v145**, Worker version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, 100% traffic; source `de7b70237e10263e4d39312ba8c092a93084be83`; deployed module SHA-256 `f5565bbf537ab5463201ea96566e4db7dbb2aac0b9fbe01370d8a5db24b25559`; Cron `15,45 * * * *`; D1 ONLINE.
+
+**Next actions**
+1. Allow the 14:15 UTC Profile A heartbeat to run naturally on v145. Do not invoke the handler manually.
+2. Inspect whether the 14:00 `interesting-discovery` post is drafted, passes the 9/10 gate, submitted once and individually read back. If held or ambiguous, do not backfill or resubmit.
+3. Verify fresh discussion work progresses ahead of readback-only recovery while the uncertain actions remain readback-only.
+4. After this live proof, update PR #215's documentation checkpoint, run exact-head CI again, merge only if green, then require release-branch isolated D1/network/scheduled-handler/two-version restart/cleanup and exact-artifact provenance before promotion.
+5. Measure the 99% target over at least 100 eligible natural outcomes; safe holds are not passes.
+
+No production D1 mutation, manual heartbeat, public test write, expired-slot backfill, uncertain-action replay, quota bypass or paid spend.
+
+---
+
 ## 2026-12-13T14:02:04Z — read-back recovery fairness repair deployed; first natural proof due 14:15 UTC (RUSTY-20261213-1347-001)
 
 **Production repair deployed:** PR #213 merged at 2026-12-13T13:57:21Z as exact release commit `de7b70237e10263e4d39312ba8c092a93084be83`. Worker version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, created `2026-12-13T14:00:22.231895Z`; independent Cloudflare read-back at `14:00:53.131Z` confirms **100% traffic**. Deployed `index.js` SHA-256 `f5565bbf537ab5463201ea96566e4db7dbb2aac0b9fbe01370d8a5db24b25559`; source map SHA-256 `480bc0d5dc7da08f7d40a0d1499bcde15229e1e9c9987f235baf54ea2735ef49`; candidate archive SHA-256 `914bf4a380d3896c251dad58da8d0210de78a2ee7434a3073933b67a65dd9701`. Release workflow `49118617419` verified the exact deployed module hash, production bindings, 100% traffic and unchanged Cron `15,45 * * * *`.
