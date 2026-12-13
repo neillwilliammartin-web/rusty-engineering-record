@@ -1,3 +1,16 @@
+# Decision 047 — Improve first-pass quality and share one bounded repair; preserve challenge evidence gates
+
+**Recorded:** 2026-12-13T16:23:35Z  
+**Candidate:** `rusty-writing-and-challenge-quality-20261213`, current-base head `e011bbf43e86746621927473783a424ddca9dc92`.
+
+- Keep the editorial gate at 9/10 with every category at least one. The first-pass prompt should explicitly target originality, specificity, Rusty personality, reader value and wit/edge; the scoring implementation remains independent.
+- Keep the approved scheduled-post task, seed, subject and grounded source intact through repair. Failed-category lessons are a separate field. The writer and heartbeat share one editorial rewrite allowance; no second rewrite after a resumed job.
+- Repair challenge tokenization so ordinary/obfuscated multi-word evidence is actually tokenized. Recognise “total force” only as operation wording for grounded force magnitudes, then require explicit direction independently. If two independent parses agree and no source operation cue exists, stop after two and quarantine; explicit misread cues keep the bounded correction path.
+- No guessed challenge submissions, no lower confidence/evidence bar, no relaxation of force direction or dimensions, no quota bypass and no force-publish.
+- 99% remains an unproven live target. Require a measured sample of eligible natural outcomes, reporting passes, holds, rejects and technical failures separately.
+
+---
+
 # Decision 045 — Omitted profile-feed parent metadata is unknown, not a mismatch
 
 **Recorded:** 2026-12-13T16:15:56Z  
