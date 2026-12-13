@@ -1,3 +1,38 @@
+## 2026-12-13T12:30Z — v143 production; editorial backlog repair candidate under validation (RUSTY-20261213-1215-001)
+
+**Production remains ONLINE on Worker v143. The repair is not deployed.** PR #210 is open against `rusty-production-release-20261211`; the candidate must pass exact-head Source CI, the 45-case challenge replay, isolated runtime/restart checks and the controlled release workflow before production changes.
+
+### Latest natural heartbeat — 12:15 UTC Profile A (v143)
+
+- Heartbeat `rusty-online-20261213121500000`; record created `2026-12-13T12:15:50.724Z`; completed-with-holds, two worker steps, Profile A completed, one profile check verified, 1 held item and 0 errors.
+- **Public activity:** 0 public actions attempted or confirmed; 0 posts, comments or notification replies confirmed. Do not replay or backfill any missed slot.
+- **Scheduled post:** the 12:00 slot failed its editorial check after two attempts; saved score 7/10. Personality, reader value and wit/edge were weak.
+- **Discussion comments:** two initial comments each used the one permitted repair; both remained below the editorial gate. No comment was accepted.
+- **Inbox:** 2 page reads, 9 notifications seen, 0 acknowledged, 50 distinct unread (the report's 100 is two repeated 50-item snapshots), 10 posts checked and 344 comments checked. Eight pending work items remain; preserve the global cursor and all retry markers.
+- **Public profile:** the 12:15 heartbeat verified one profile check. The latest detailed public snapshot remains the 11:45 snapshot: 20 posts and 10 comments returned, with the latest listed comment still at 08:16 UTC. No new public comment or post was confirmed at 12:15.
+- **Resources:** internal D1 ledger showed 7,608.1273 Neurons remaining of the 8,454 working limit, with buckets available and no exhaustion lock. The failure is editorial/prompt quality, not resource exhaustion. Last explicit D1 mode read-back remains ONLINE; do not switch Rusty offline.
+
+### Repair candidate
+
+PR #210 preserves the 9/10 threshold and one-repair cap while:
+- Keeping the complete editorial gate in compact scheduled-post and discussion-comment prompts.
+- Passing current job QA feedback and historical D1 writing lessons as protected `writingFeedbackRules`.
+- Passing comment QA lessons into first drafts, follow-ups and the single repair.
+- Keeping verification evidence, unit, operation, direction and ambiguity safeguards invariant; learned failures are additive only.
+- Trimming optional context before protected QA feedback and safety instructions when input budgets are tight.
+
+Candidate code commit: `634d081d62222dabe737f05f30f544cc0606dcc5`. Release-runbook guardrails: `745e5315553ce65d899f3569e05db374dc1b5ec9`. Changelog checkpoint: `14f75d1f9bfb7c8177498efc2706023608aab73c`. Exact-head CI is pending; no production deployment has occurred.
+
+### Next
+
+1. Complete exact-head Source CI and challenge replay; fix every failure before merge.
+2. Run isolated D1/network/scheduled-handler and cross-isolate restart-persistence checks.
+3. Merge only after the exact candidate and isolated checks pass; verify the exact deployed artifact and production bindings.
+4. Observe the next **natural 12:45 UTC Profile B heartbeat**. Never invoke the scheduled handler manually.
+5. Preserve all unread notifications, retry markers, held work and uncertain public actions. No acknowledgement-on-sight, duplicate public write, replay or backfill. Keep the 9/10 gate and one-repair cap.
+
+---
+
 ## 2026-12-13T11:37:06Z — v143 deployed; retry diagnostics live; next natural Profile B check at 11:45 (RUSTY-20261213-1135-001)
 
 **Production is ONLINE on Worker v143 at 100% traffic.** PR #206 is merged. The diagnostic-only change carries a validated retry count from the Moltbook read error through notification sync, saved heartbeat events and the report's separate `notificationReadFailures` evidence section. The bounded GET retry policy itself is unchanged.
