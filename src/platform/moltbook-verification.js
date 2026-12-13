@@ -1510,13 +1510,15 @@ export function buildVerificationLearningGuidance(records = []) {
     const reasonAlias = VERIFICATION_REASON_LESSON_GUIDANCE[reason] ??
       (reason.includes('expired') ? VERIFICATION_REASON_LESSON_GUIDANCE['challenge-expired'] :
         VERIFICATION_REASON_LESSON_GUIDANCE.unknown);
-    if (!seenReasons.has(reason)) {
-      seenReasons.add(reason);
-      failed.push(reasonAlias);
-    }
     const checks = [...new Set((Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
       .flatMap(item => Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : [])
       .filter(key => Object.hasOwn(VERIFICATION_LESSON_GUIDANCE, key)))];
+    // Specific failed checks are more actionable than the generic outcome;
+    // do not spend the bounded prompt budget repeating both.
+    if (checks.length === 0 && !seenReasons.has(reason)) {
+      seenReasons.add(reason);
+      failed.push(reasonAlias);
+    }
     for (const check of checks) {
       if (seenChecks.has(check)) continue;
       seenChecks.add(check);
