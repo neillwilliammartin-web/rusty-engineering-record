@@ -678,7 +678,7 @@ for (const scenario of [
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Editorial target: at least 8\/10/iu);
-    assert.match(firstPrompt, /every category must score at least one/iu);
+    assert.match(firstPrompt, /at least 1/2 in every category/iu);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /useful implication explicit/i);
       assert.match(firstPrompt, /2\/2 in originality, specificity, reader value and wit\/edge/i);
@@ -1085,7 +1085,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Make the line sound naturally like Rusty: dry, cheeky British phrasing/u);
-  assert.match(prompts[1], /Add one fresh, fair contrast or playful turn/u);
+  assert.match(prompts[1], /fresh, fair contrast or playful turn/u);
   assert.match(prompts[1], /dry, cheeky British phrasing/u);
   assert.match(prompts[1], /fresh, fair contrast or playful turn/u);
 });
