@@ -26,7 +26,7 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
   let jobsCreated = 0;
 
   for (const plannedSlot of plannedSlots) {
-    const slot = byKey.get(plannedSlot.key) ?? await repository.upsertPostSlot(plannedSlot);
+    let slot = byKey.get(plannedSlot.key) ?? await repository.upsertPostSlot(plannedSlot);
     const jobId = 'scheduled-post:' + slot.key;
     const existingJob = jobsById.get(jobId) ?? null;
     if (typeof repository.getPublicActionIntent === 'function') {
@@ -38,8 +38,10 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
           ? await repository.getPublicOutcome(jobId) : null;
         const alreadyConfirmedVisible = outcome?.resolution?.state === 'visible' ||
           outcome?.publicReadback === 'visible';
+        const confirmedNotVisibleRetryable = outcome?.resolution?.state === 'not-visible' &&
+          outcome.resolution.retryable === true;
         let protectedJob = existingJob;
-        if (existingJob && alreadyConfirmedVisible &&
+        if (alreadyConfirmedVisible && existingJob &&
             ['queued', 'deferred', 'held', 'running'].includes(existingJob.state)) {
           let next = existingJob;
           if (next.state === 'held' || next.state === 'deferred') {
@@ -52,7 +54,15 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
             next = transitionJob(next, 'completed', { reason: 'scheduled-post-already-confirmed' });
           }
           protectedJob = next;
-        } else if (existingJob && ['queued', 'deferred', 'running'].includes(existingJob.state)) {
+        } else if (confirmedNotVisibleRetryable && existingJob?.state === 'held') {
+          // Only an authoritative, explicitly retryable not-visible result can
+          // release a prior hold; missing/uncertain readback stays fail-closed.
+          protectedJob = transitionJob(existingJob, 'queued', {
+            reason: 'scheduled-post-confirmed-not-visible-retryable',
+            nextAttemptAt: null
+          });
+        } else if (!confirmedNotVisibleRetryable && existingJob &&
+            ['queued', 'deferred', 'running'].includes(existingJob.state)) {
           protectedJob = transitionJob(existingJob, 'held', {
             reason: 'public-action-intent-conflict',
             nextAttemptAt: null
@@ -64,13 +74,15 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
         }
         const protectedSlot = {
           ...slot,
-          state: alreadyConfirmedVisible ? 'completed' : 'held'
+          state: alreadyConfirmedVisible ? 'completed' : confirmedNotVisibleRetryable ? 'queued' : 'held'
         };
-        if (typeof repository.updatePostSlot !== 'function' ||
-            await repository.updatePostSlot(protectedSlot) !== true) {
+        if (slot.state !== protectedSlot.state &&
+            (typeof repository.updatePostSlot !== 'function' ||
+              await repository.updatePostSlot(protectedSlot) !== true)) {
           throw new Error('scheduled post slot state could not be protected from resubmission');
         }
-        continue;
+        slot = protectedSlot;
+        if (!confirmedNotVisibleRetryable) continue;
       }
     }
     if (!['queued', 'deferred'].includes(slot.state)) {
