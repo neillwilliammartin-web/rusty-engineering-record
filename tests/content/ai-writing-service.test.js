@@ -287,13 +287,22 @@ test('provider failures retain only a safe status category for isolated diagnosi
   }
 });
 
-test('writer refuses to call AI when durable reservation is denied', async () => {
-  const repo = repository({ reservation: { ok: false, reason: 'daily-limit' } });
+test('writer refuses to call AI when durable reservation is denied and records the pre-inference reason', async () => {
+  const repo = repository({ reservation: { ok: false, reason: 'exhausted' } });
   let calls = 0;
   const writer = createAccountedAiWritingService({ ai: { async run() { calls += 1; } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'comment', subject: 'A thread' });
   assert.equal(result.accepted, false);
-  assert.equal(result.reason, 'daily-limit');
+  assert.equal(result.reason, 'exhausted');
+  assert.deepEqual(result.reservationDiagnostics, {
+    stage: 'pre-inference-reservation',
+    bucket: 'aiCommunityComments',
+    estimate: repo.calls[0][2],
+    inputLimit: 12_000,
+    outputTokenLimit: 192,
+    reason: 'exhausted',
+    providerInvoked: false
+  });
   assert.equal(calls, 0);
   assert.equal(repo.calls.length, 1);
 });
