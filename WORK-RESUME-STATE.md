@@ -1,3 +1,13 @@
+# Current handover — assistant-operated release automation (2026-12-13T20:33:51.764Z)
+
+- Root cause confirmed: `&& false` hard-disabled the production workflow's `workflow_run` route.
+- Candidate branch: `fix/assistant-operated-release-pipeline-20261213`, based on `e9cd2c4849681422251fc071fd7884b3aaf127b2`.
+- Change: automatic production promotion now requires successful isolated runtime proof for a push to `rusty-production-release-20261211` whose upstream actor is `neillwilliammartin-web`. Exact-SHA source artifact, offline proof, isolated proof, provenance, migration, current-head, deployed-hash, bindings, traffic and Cron checks remain mandatory. Manual dispatch remains emergency-only.
+- Next: finish PR, require exact-head Source CI, merge only if green, then verify post-merge Source CI, isolated runtime/restart/cleanup, automatic controlled production workflow and independent Cloudflare read-back. If automatic promotion is skipped, diagnose the upstream actor/event condition; do not ask the owner to operate GitHub.
+- No production action has been taken by this candidate. Do not manually invoke a heartbeat, mutate production D1 or replay uncertain public actions.
+
+---
+
 ## RUSTY-20261213 — immediate work: PR #273 exact-head validation
 
 - Candidate branch: `fix/8-of-10-editorial-fairness-post-safety-20261213-r2`, based on the latest merged release branch (PR #271).
