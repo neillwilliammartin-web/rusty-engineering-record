@@ -2046,17 +2046,14 @@ export function createMoltbookVerificationHandler({
     // non-correctable source-grounding failure do not benefit from two more
     // model calls. Keep the correction path when the source contains an
     // explicit operation cue the model may have misread.
-    const deterministicFailures = new Set(['force-direction-ambiguous', 'operation-evidence-not-recognised']);
+    const deterministicFailures = new Set(['force-direction-ambiguous']);
     const firstDeterministicFailures = (attempts[0]?.localCheckFailures ?? [])
       .filter(failure => deterministicFailures.has(failure)).sort();
     const secondDeterministicFailures = (attempts[1]?.localCheckFailures ?? [])
       .filter(failure => deterministicFailures.has(failure)).sort();
     const sharedDeterministicFailure = firstDeterministicFailures.find(failure =>
       secondDeterministicFailures.includes(failure));
-    const sourceHasExplicitOperationCue = Object.values(OPERATION_CUES)
-      .some(pattern => operationCueMatches(pattern, challenge.challengeText));
     const repeatedGroundedOperationFailure = Boolean(sharedDeterministicFailure) &&
-      (sharedDeterministicFailure === 'force-direction-ambiguous' || !sourceHasExplicitOperationCue) &&
       attempts[0].operandA === attempts[1].operandA &&
       attempts[0].operandB === attempts[1].operandB &&
       attempts[0].operator === attempts[1].operator &&
