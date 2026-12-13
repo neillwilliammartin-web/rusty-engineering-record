@@ -197,6 +197,7 @@ jobs:
           [[ "$status" == "204" ]] || { cat "$RUNNER_TEMP/isolated-version.json"; exit 1; }
 
           diagnostic_run_id="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          echo "RUSTY_ISOLATED_DIAGNOSTIC_RUN_ID=$diagnostic_run_id" >> "$GITHUB_ENV"
           status="$(curl -sS -o "$RUNNER_TEMP/isolated-d1.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/d1-replay?run_id=$diagnostic_run_id")"
           echo "D1 replay HTTP $status"
           show_summary "$RUNNER_TEMP/isolated-d1.json"
@@ -205,6 +206,9 @@ jobs:
             echo "::error::Isolated D1 replay proof did not pass."
             exit 1
           fi
+          phase_one_instance="$(jq -r '.isolateInstanceId // empty' "$RUNNER_TEMP/isolated-d1.json")"
+          [[ -n "$phase_one_instance" ]] || { echo "::error::D1 replay did not return the writer isolate identity."; exit 1; }
+          echo "RUSTY_ISOLATED_PHASE_ONE_INSTANCE=$phase_one_instance" >> "$GITHUB_ENV"
 
           status="$(curl -sS -o "$RUNNER_TEMP/isolated-network.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/network-self-test")"
           echo "Network guard HTTP $status"
@@ -225,6 +229,46 @@ jobs:
           fi
 
           echo "Isolated Cloudflare runtime proofs passed: D1 persistence/lease, blocked network, scheduled handler, no AI spend, and zero public writes."
+
+      - name: Deploy phase two to force a fresh Worker isolate
+        run: npx wrangler deploy --config wrangler.isolated-runtime.jsonc --var RUSTY_ISOLATED_DEPLOYMENT_MARKER:phase-two
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+
+      - name: Prove restart persistence across the new Worker isolate
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://rusty-isolated-test-worker-20261209.ai-commercial-factory-runtime.workers.dev"
+          header="x-rusty-isolated-test-token: $RUSTY_ISOLATED_TEST_TOKEN"
+          user_agent="User-Agent: rusty-isolated-runtime-test/1.0 (+https://github.com/neillwilliammartin-web/rusty-engineering-record)"
+          status="000"
+          for attempt in $(seq 1 18); do
+            status="$(curl -sS -o "$RUNNER_TEMP/isolated-restart-health.json" -w '%{http_code}' -H "$user_agent" "$base/health" || true)"
+            if [[ "$status" == "200" ]] && jq -e --arg first "$RUSTY_ISOLATED_PHASE_ONE_INSTANCE" '.ok == true and .diagnosticTokenConfigured == true and .deploymentMarker == "phase-two" and (.isolateInstanceId | type == "string" and length > 0) and .isolateInstanceId != $first' "$RUNNER_TEMP/isolated-restart-health.json" >/dev/null 2>&1; then
+              break
+            fi
+            sleep 5
+          done
+          [[ "$status" == "200" ]] || { cat "$RUNNER_TEMP/isolated-restart-health.json"; exit 1; }
+          phase_two_instance="$(jq -r '.isolateInstanceId' "$RUNNER_TEMP/isolated-restart-health.json")"
+          [[ "$phase_two_instance" != "$RUSTY_ISOLATED_PHASE_ONE_INSTANCE" ]] || {
+            echo "::error::The second Worker version did not create a fresh isolate."
+            exit 1
+          }
+          status="000"
+          for attempt in $(seq 1 18); do
+            status="$(curl -sS -o "$RUNNER_TEMP/isolated-restart-proof.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/restart-check?run_id=$RUSTY_ISOLATED_DIAGNOSTIC_RUN_ID" || true)"
+            if [[ "$status" == "200" ]] && jq -e '.ok == true and .mode == "isolated-restart-persistence" and .markerStatus == "completed" and .markerChecksPassed == true and .markerFromPhaseOne == true and .runningPhaseTwo == true and .instanceChanged == true and .publicWritesEnabled == false and .outboundNetwork == "blocked"' "$RUNNER_TEMP/isolated-restart-proof.json" >/dev/null 2>&1; then
+              break
+            fi
+            sleep 5
+          done
+          [[ "$status" == "200" ]] || { cat "$RUNNER_TEMP/isolated-restart-proof.json"; exit 1; }
+          jq -e '.ok == true and .mode == "isolated-restart-persistence" and .markerStatus == "completed" and .markerChecksPassed == true and .markerFromPhaseOne == true and .runningPhaseTwo == true and .instanceChanged == true and .publicWritesEnabled == false and .outboundNetwork == "blocked"' "$RUNNER_TEMP/isolated-restart-proof.json" >/dev/null
+          jq -c '{ok,mode,markerId,markerStatus,markerChecksPassed,markerFromPhaseOne,runningPhaseTwo,instanceChanged,writerInstanceId,isolateInstanceId,publicWritesEnabled,outboundNetwork}' "$RUNNER_TEMP/isolated-restart-proof.json"
+          echo "Cross-isolate restart persistence passed with no public writes or outbound network."
 
       - name: Disable the temporary test hostname and remove the diagnostic token
         if: always()
