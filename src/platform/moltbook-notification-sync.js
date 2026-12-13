@@ -572,6 +572,9 @@ export function createMoltbookNotificationSynchronizer({
         notificationDraftCooldownActive: false,
         notificationDraftCooldownUntil: null
       };
+      if (summary.expiredNotifications > 0) {
+        summary.pendingWork.push(`${summary.expiredNotifications} mentions older than 72 hours were expired without a reply.`);
+      }
 
       // Cap new drafts to the amount the scheduled actioner can safely drain.
       // If queue inspection fails, pause AI work but keep scanning and saving.
