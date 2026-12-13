@@ -653,6 +653,9 @@ test('post slots, notifications and acknowledgement survive restart', async () =
   const f = fixture();
   const slot = { key: 'slot-1', localDate: '2026-12-07', scheduledAtUtc: '2026-12-07T13:00:00.000Z', theme: 'technology' };
   await f.repository.upsertPostSlot(slot);
+  const heldSlot = { ...slot, state: 'held' };
+  assert.equal(await f.repository.updatePostSlot(heldSlot), true);
+  assert.equal(await f.repository.updatePostSlot({ ...heldSlot, key: 'missing-slot' }), false);
   const nextDaySlot = { key: 'slot-2', localDate: '2026-12-08', scheduledAtUtc: '2026-12-08T13:00:00.000Z', theme: 'science' };
   await f.repository.upsertPostSlot(nextDaySlot);
   await f.repository.saveNotification({ id: 'notification-1', receivedAt: '2026-12-07T11:30:00.000Z', content: 'reply to me' });
@@ -665,7 +668,7 @@ test('post slots, notifications and acknowledgement survive restart', async () =
   await f.repository.acknowledgeNotification('notification-1', reply.id, '2026-12-07T12:01:00.000Z');
   assert.equal((await f.repository.listPendingNotifications(10)).length, 0);
   const reopened = createD1HeartbeatRepository(f, { limits: f.limits, clock: () => '2026-12-07T12:02:00.000Z' });
-  assert.deepEqual(await reopened.listPostSlots('2026-12-07'), [slot]);
+  assert.deepEqual(await reopened.listPostSlots('2026-12-07'), [heldSlot]);
   assert.deepEqual(await reopened.listPostSlots('2026-12-08'), [nextDaySlot]);
   assert.deepEqual(await reopened.listPostSlots('2026-12-09'), []);
 });
