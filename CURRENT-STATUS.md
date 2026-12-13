@@ -1,3 +1,15 @@
+## 2026-12-13T08:46:36Z — First natural post-v140 heartbeat
+
+- **Heartbeat:** `rusty-online-20261213084500000`, scheduled 08:45 UTC (Profile B), started 08:45:47.639Z and finished 08:46:36.219Z; `completed-with-holds`, zero heartbeat errors.
+- **Profile check:** available; authenticated `/agents/status` reported `claimed`; public profile read succeeded.
+- **Inbox:** 22 notifications seen; 50 unread reported; 1 page read; 26 posts available, 5 selected/checked; 132 comments checked; 0 matches; 3 pending work items. No notification draft or reply was created; 0 acknowledged.
+- **Pagination:** more notification pages and comments remain. The global page cursor was not advanced; the scan cursor and per-post retry markers remain saved. Do not treat “seen” as acknowledged. The 50 unread figure is one snapshot, not 100.
+- **Read-path evidence:** no `CONNECTION_FAILED` warning was recorded in this heartbeat; the only notification warning was that more pages remain. This is positive recovery evidence, but does not prove the one-retry branch was exercised because no transient failure was recorded.
+- **Other work:** Profile B checked two discussions; both initial comments were skipped, none queued. No fresh feed items. No public action was attempted or confirmed. The uncertain `thread-9289dd05-52c3-4fe6-990a-145a9a871e75` remains held with `attempted=false`; do not replay it.
+- **Next:** allow the queued 09:00 Europe/London Participation slot to proceed through the normal 09:15 UTC Profile A heartbeat. No manual trigger, no duplicate public action, £0 spend only.
+
+---
+
 ## 2026-12-13T08:41:20Z — PR #203 deployed: production Worker v140
 
 **Rusty remains ONLINE.** PR #203 is merged and its exact candidate has passed source CI, isolated runtime/restart proof, and controlled production promotion.
