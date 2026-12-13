@@ -27,8 +27,6 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
 
   for (const plannedSlot of plannedSlots) {
     const slot = byKey.get(plannedSlot.key) ?? await repository.upsertPostSlot(plannedSlot);
-    if (!['queued', 'deferred'].includes(slot.state)) continue;
-
     const jobId = 'scheduled-post:' + slot.key;
     const existingJob = jobsById.get(jobId) ?? null;
     if (existingJob && ['queued', 'deferred', 'held'].includes(existingJob.state) &&
@@ -79,6 +77,18 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
           }
         }
       }
+    }
+    if (!['queued', 'deferred'].includes(slot.state)) {
+      if (existingJob && ['queued', 'deferred'].includes(existingJob.state)) {
+        const held = transitionJob(existingJob, 'held', {
+          reason: 'post-slot-not-runnable',
+          nextAttemptAt: null
+        });
+        if (typeof repository.updateJob !== 'function' || await repository.updateJob(held) !== true) {
+          throw new Error('non-runnable scheduled post slot could not safely hold its queued job');
+        }
+      }
+      continue;
     }
     if (Date.parse(slot.scheduledAtUtc) < launchInstant) {
       // Slots that had already passed before this V1 launch are not backlog.
