@@ -513,13 +513,22 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   const slot = createDailyPostSlots('2026-12-07')[0];
   const post = createJob({ id: 'post-idea-auto', idempotencyKey: 'moltbook:auto-post', priority: 1,
     reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
-    payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
+    payload: { postSlotName: slot.name, postSlotKey: slot.key, postDraftQaFeedback: { errors: ['editorial-score-below-threshold'] } }, scheduledAt: now, createdAt: now });
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 45 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
+  const learnedDrafts = [{
+    kind: 'writing-draft-learning',
+    status: 'rejected',
+    diagnosticReasons: [
+      'editorial-reader-value-needs-improvement',
+      'editorial-wit-and-edge-needs-improvement',
+      'editorial-score-below-threshold'
+    ]
+  }];
   let writingInput;
   let expectedText;
   const writing = { async draftPost(input) {
@@ -528,7 +537,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
     return { accepted: true, text: expectedText };
   } };
   const result = await engine.runHeartbeat({ runId: 'run-auto-post', leaseMs: 60000, jobs: [post], heartbeatState: h.heartbeatState, utcDateCount: 0 },
-    { ...h.ports, ideaRepository, ideaCards, writing, researchRepository: { async listResearchRecords() { return []; } } });
+    { ...h.ports, ideaRepository, ideaCards, writing, researchRepository: { async listResearchRecords() { return learnedDrafts; } } });
   assert.equal(result.status, 'processed');
   assert.equal(h.platform.writes.length, 1);
   assert.equal(h.events.includes('save-intent'), true);
@@ -543,7 +552,11 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.ok(writingInput.sharedCreativeContext);
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.writingFeedbackRules));
-  assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, writingInput.sharedCreativeContext.writingFeedbackRules);
+  assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, [
+    'Improve the failed editorial categories to reach at least 9/10 without padding or breaking the sentence limit.',
+    'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
+    'Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour.'
+  ]);
   assert.equal(Object.hasOwn(savedDraft, 'reviewStatus'), false);
 });
 
