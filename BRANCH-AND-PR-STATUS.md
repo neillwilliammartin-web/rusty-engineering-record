@@ -1,3 +1,14 @@
+# Branch / PR checkpoint — 2026-12-13T16:28:42Z — PR #256
+
+- **Production:** Worker v152 (a7f4379f-0e4c-4b4f-877e-1016e846b7b1), deployment 0562bf92-e4b9-4e9d-8251-2df63f29efe0, 100% traffic. Release source 1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50; index.js SHA-256 931d6d7017b6e2b722ee52f061b4b82e64f3924a9adbbee0012424b40ef8d2d8. Exact source CI, four offline benchmarks, reproducible artifact, isolated runtime/restart and controlled production release passed. Bindings and Cron 15,45 * * * * verified.
+- **PR #253:** merged and deployed; profile-feed parent omission is unknown only for exact-ID/content/author/post matches. Explicit mismatches and thread-specific checks remain strict.
+- **Natural 16:15 heartbeat:** completed 16:17:08.410Z; one public comment attempted and confirmed, zero posts, one older held action, zero runtime errors. Comment 2e7ebdf5-0596-421f-94d9-16968cf2d2ff is visible and Verified after two challenge parses. The 15:45 action remains readback-only queued and must not be replayed.
+- **PR #256:** active rebased candidate branch rusty-post-quality-release-integration-v2-20261213, based on deployed release head 1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50. It combines scheduled-post first-pass/repair improvements and deterministic verification failure handling. Exact-head Source CI, challenge replay, offline 9/10 benchmarks and artifact proof are pending. Not deployed.
+- PR #251 is closed unmerged as superseded by PR #256. PRs #248–#250 and #252 remain closed unmerged; do not merge separately.
+- **Next:** pass exact-head Source CI and challenge replay; then release-branch Source CI, isolated D1/network/scheduled-handler/two-version restart/cleanup; only then controlled production promotion with exact artifact hash verification. No production D1 mutation, public test write, manual heartbeat or uncertain-action replay.
+
+---
+
 # Branch / PR checkpoint — 2026-12-13T16:15:56Z — RUSTY-20261213-1615-001
 
 - Production Cloudflare read-back: Worker v151, version `afb61508-09f7-4933-865e-dfcbd348c54c`, deployment `11ef666c-546c-4874-965a-7d6f48e176b6`, 100% traffic from `15:58:28.274633Z`. Exact source SHA and bundle hash are not yet proven from release artifacts.
