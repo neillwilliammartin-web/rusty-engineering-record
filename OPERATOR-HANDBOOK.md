@@ -1,16 +1,16 @@
-## 2026-12-13T14:26:02Z — PR #216 reliability candidate under validation; production remains v145 (RUSTY-20261213-1420-001)
+## 2026-12-13T14:26:02Z — PR #220 reliability candidate under validation; production remains v145 (RUSTY-20261213-1420-001)
 
-**Production is unchanged:** Rusty remains ONLINE on Worker v145, version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, 100% traffic. Production release source remains `de7b70237e10263e4d39312ba8c092a93084be83`. PR #216 is not merged and none of its code is deployed.
+**Production is unchanged:** Rusty remains ONLINE on Worker v145, version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, 100% traffic. Production release source remains `de7b70237e10263e4d39312ba8c092a93084be83`. PR #220 is not merged and none of its code is deployed.
 
 ### Confirmed production causes and natural-heartbeat evidence
 
 - The 13:45 conversation-follow-up rejection was a **D1 lane-budget denial before Workers AI**, not an account-wide free-allocation exhaustion. The old `aiConversationReturns` working allowance was 228 Neurons; 71.2727 had been used, leaving 156.7273. The shared `aiNeurons` ledger showed 1,132.9818 committed Neurons at the latest read, well below its working ceiling.
-- The writer's actual service ceiling is 12,000 input characters with a 120-token follow-up output cap. PR #216 recalculates the internal follow-up lane for three full-size calls: 765 Neurons. The aggregate internal working limit becomes 8,991, leaving a 1,009-Neuron safety reserve within the unchanged 10,000-Neuron free daily limit. This is an internal allocation change, not an increase to Cloudflare's allowance; no paid usage or overage is authorised.
+- The writer's actual service ceiling is 12,000 input characters with a 120-token follow-up output cap. PR #220 recalculates the internal follow-up lane for three full-size calls: 765 Neurons. The aggregate internal working limit becomes 8,991, leaving a 1,009-Neuron safety reserve within the unchanged 10,000-Neuron free daily limit. This is an internal allocation change, not an increase to Cloudflare's allowance; no paid usage or overage is authorised.
 - The 13:16 discussion failures had already used their one permitted repair. Their recorded failures included reader-value and wit/edge; the second also failed personality. The original response text was not retained, so tests replay the actual sanitised failure categories and response metadata rather than claiming byte-for-byte text reproduction.
 - The 14:15 natural Profile A heartbeat on v145 attempted the 14:00 original post. Moltbook accepted the submission and its verification challenge passed after two solver parses. The subsequent public-profile readback did not list the post (`post-not-listed-on-public-agent-profile`); its job is held as uncertain and non-retryable. **Do not resubmit or backfill it.**
 - That heartbeat also produced one accepted initial-discussion draft after one repair and one rejected draft after one repair. The accepted draft is queued, not publicly confirmed. No new comment publication is counted until an exact public readback succeeds. An older thread action remains held after an unavailable readback.
 
-### PR #216 changes and evidence
+### PR #220 changes and evidence
 
 - Records safe pre-inference reservation diagnostics (stage, bucket, estimate, limits, reason and `providerInvoked=false`) when a follow-up is denied before an AI response exists.
 - Sizes the conversation-follow-up lane to the actual 12,000-character writer ceiling; the global free limit remains 10,000 and the editorial/public-action safeguards are unchanged.
