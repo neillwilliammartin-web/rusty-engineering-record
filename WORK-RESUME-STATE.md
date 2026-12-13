@@ -27,7 +27,7 @@
 
 1. Read the natural 08:15 UTC Profile A heartbeat after v138 deployment. Verify authenticated `/agents/status`, profile and notification endpoints; preserve error/hint and classification.
 2. Keep inbox continuation to natural scheduled work. Do not manually trigger a heartbeat.
-3. Reconcile the two original held discussion jobs by exact public ID, author, content and parent only. Never blindly resubmit.
+3. Reconcile all three held discussion jobs by exact public ID, author, content and parent only. Never blindly resubmit.
 4. Track challenge/draft success on eligible outcomes and confirm the on-the-spot lesson/repair path; do not claim 99% until measured.
 5. Keep Rusty ONLINE and preserve all AI resources. OFFLINE remains only for confirmed daily AI resource exhaustion.
 
