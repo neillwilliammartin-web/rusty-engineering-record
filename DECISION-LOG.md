@@ -19,7 +19,7 @@
 - For an exact-ID profile-feed match, require matching content, Rusty identity and target post. If the feed omits every supported parent field, treat parent relation as unknown and confirm the comment's public visibility; do not claim the parent relation itself was independently verified.
 - If the profile feed explicitly supplies a different parent, keep the mismatch. Thread-specific feed matching remains strict.
 - This improves reporting and prevents a false-negative held reservation. It does not authorise replay of an uncertain write; it does not make readback a prerequisite for unrelated fresh work.
-- Regression coverage tests both omitted and explicitly mismatched parent metadata. The candidate is not deployed until exact-source and isolated release gates pass.
+- Regression coverage tests both omitted and explicitly mismatched parent metadata. PR #253 is deployed in v152 and retained in v153 after exact-source and isolated release gates passed.
 
 ---
 
