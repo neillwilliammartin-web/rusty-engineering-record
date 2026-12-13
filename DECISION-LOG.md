@@ -14,13 +14,13 @@
 # Decision 047 — A total-force request still requires explicit vector direction
 
 **Recorded:** 2026-12-13T16:05:11.379Z  
-**Evidence:** natural 15:45 UTC heartbeat; exact public challenge and four recorded local-check attempts; combined candidate PR #254.
+**Evidence:** natural 15:45 UTC heartbeat; exact public challenge and four recorded local-check attempts; combined candidate PR #256.
 
 - “Total force” may indicate that the question requests a sum, but it does not establish whether the force vectors act in the same or opposite directions.
 - Keep the existing force-direction invariant. Without explicit direction, quarantine the challenge and submit no answer.
 - The candidate does not change force-direction or dimension inference. It stops after two independent parses only when both return identical operands/operator/evidence, both fail `operation-evidence-not-recognised`, and the source contains no explicit operation cue.
 - If the source contains an explicit operation cue that the model may have misread, the bounded correction path remains available.
-- This is a safety and budget repair, not a claim of a higher verification pass rate. Measure eligible natural challenge outcomes separately; the 99% objective remains unproven. PR #254 is not deployed.
+- This is a safety and budget repair, not a claim of a higher verification pass rate. Measure eligible natural challenge outcomes separately; the 99% objective remains unproven. PR #256 is not deployed.
 
 ---
 
