@@ -569,7 +569,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? Math.min(maxOutputTokens, repairedCommunityCommentOutputLimit)
         : Math.min(maxOutputTokens, repairedCommentOutputLimit);
       const repairLessons = compactDiscussionPrompt
-        ? buildWritingLessonInstruction(reasons).split(/(?<=\\.)\\s+/u).filter(Boolean).slice(0, 4)
+        ? buildWritingLessonInstruction(reasons).split(/(?<=\.)\s+/u).filter(Boolean).slice(0, 4)
         : [];
       const repairInstruction = failureReason === 'ai-response-output-limited'
         ? 'Complete the selected response; preserve its original point.'
