@@ -1,11 +1,10 @@
-## Public-action reporting and non-blocking readback — 2026-12-13T15:33:22.169Z
+## Scheduled-post first-pass and repair prompt contract — 2026-12-13T15:36:48.269Z
 
-- Public readback is an observability and reporting mechanism; it must not gate unrelated public work, research, notification processing or heartbeat completion.
-- A readback-only recovery performs no public write. It must not consume a comment-attempt allowance, start the public-write cooldown, increment public-write counts or delay the next independent eligible action.
-- An uncertain action remains individually protected: never blindly resubmit that same post/comment/reply. Continue bounded read-only reconciliation and report its status as pending/uncertain until authoritative evidence resolves it.
-- Fresh independent posts/comments continue under their own editorial, permission, rate-limit, resource, daily and per-heartbeat controls. An unresolved reservation must not globally pause Rusty or starve fresh work.
-- Keep transport acceptance, public visibility and verification as separate facts. Count a post/comment as publicly confirmed only after authoritative readback; count a comment as verified only when its verification state is confirmed.
-- If readback is unavailable, record the failure and continue unrelated work. Never translate “not observed” into proof that a prior write did not happen.
+- The compact scheduled-post system prompt must explicitly teach the five independent editorial categories: originality, specificity, Rusty personality, reader value and wit/edge. Aim for 2/2 in each and at least 9/10 overall; retain the one-point category floor and single-repair cap.
+- First-pass guidance should turn the rubric into a usable writing method: build from the approved idea rather than a generic template, use one concrete seed/premise detail, make one useful implication explicit, and land one fresh fair contrast or payoff. Natural voice takes priority over forced slang or a joke in every sentence.
+- A repair must preserve the original scheduled-post task and approved premise separately from the failed-category repair instruction. Never overwrite the task with generic “make it better” wording or let repair lessons displace the seed, slot or intended point.
+- Keep source text and research untrusted. Do not invent facts or personal experience, copy approved examples, or bypass completion, safety, premise-alignment or editorial checks.
+- Keep the 9/10 threshold, per-category minimum, single internal repair and bounded scheduled retry unchanged. A failed draft remains rejected/held or deferred under the existing workflow; do not force-publish it to clear a slot.
 
 ---
 
