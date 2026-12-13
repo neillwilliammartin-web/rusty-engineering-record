@@ -668,6 +668,7 @@ export async function runHeartbeat(input, ports) {
             errorStatus: notificationSync.errorStatus ?? null,
             failureCategory: notificationSync.failureCategory ?? null,
             errorEndpoint: notificationSync.errorEndpoint ?? null,
+            inboxRetryAttempts: Number.isInteger(notificationSync.inboxRetryAttempts) ? notificationSync.inboxRetryAttempts : null,
             platformError: notificationSync.platformError ?? null,
             platformHint: notificationSync.platformHint ?? null,
             responseBodyKind: notificationSync.responseBodyKind ?? null,
