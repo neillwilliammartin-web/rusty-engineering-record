@@ -1970,3 +1970,37 @@ test('an unavailable durable retry queue preserves the scan cursor and blocks co
   assert.match(result.warnings.join(' '), /durable comment-read retry queue could not be read/u);
   assert.match(result.pendingWork.join(' '), /retry this inbox scan on the next wake/u);
 });
+
+
+test('notification HTTP failures retain typed status, endpoint, platform error and hint', async () => {
+  const repository = makeRepository();
+  const readError = Object.assign(new Error('Moltbook returned HTTP 403.'), {
+    code: 'FORBIDDEN',
+    status: 403,
+    failureCategory: 'forbidden',
+    endpoint: '/api/v1/notifications',
+    platformError: 'Notifications are restricted',
+    platformHint: 'Check the account claim or notification permissions.',
+    responseBodyKind: 'json'
+  });
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty',
+    clock: { now: () => '2026-12-13T07:15:00.000Z' },
+    readClient: {
+      async getHome() { return { success: true, data: {} }; },
+      async getNotifications() { throw readError; },
+      async getPostComments() { throw new Error('must not be called after inbox rejection'); }
+    },
+    async draftReply() { throw new Error('must not draft when inbox is unavailable'); }
+  });
+  const result = await sync.sync();
+  assert.equal(result.available, false);
+  assert.equal(result.errorCode, 'FORBIDDEN');
+  assert.equal(result.errorStatus, 403);
+  assert.equal(result.failureCategory, 'forbidden');
+  assert.equal(result.errorEndpoint, '/api/v1/notifications');
+  assert.equal(result.platformError, 'Notifications are restricted');
+  assert.equal(result.platformHint, 'Check the account claim or notification permissions.');
+  assert.equal(result.responseBodyKind, 'json');
+  assert.equal(repository.jobs.size, 0);
+});
