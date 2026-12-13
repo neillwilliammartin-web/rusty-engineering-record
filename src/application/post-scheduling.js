@@ -41,6 +41,8 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
           ? await repository.getPublicOutcome(jobId) : null;
         const alreadyConfirmedVisible = outcome?.resolution?.state === 'visible' ||
           outcome?.publicReadback === 'visible';
+        const confirmedRetryableNoSend = outcome?.transportOutcome === 'not-sent' &&
+          outcome?.resolution?.state === 'not-visible' && outcome?.resolution?.retryable === true;
         let protectedJob = existingJob;
         if (alreadyConfirmedVisible) {
           const queued = existingJob.state === 'held'
@@ -51,7 +53,12 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
           }), 'completed', {
             reason: 'scheduled-post-already-confirmed'
           });
-        } else if (['queued', 'deferred'].includes(existingJob.state)) {
+        } else if (confirmedRetryableNoSend && existingJob.state === 'held') {
+          protectedJob = transitionJob(existingJob, 'queued', {
+            reason: 'confirmed-no-send-retry',
+            nextAttemptAt: null
+          });
+        } else if (!confirmedRetryableNoSend && ['queued', 'deferred'].includes(existingJob.state)) {
           protectedJob = transitionJob(existingJob, 'held', {
             reason: 'public-action-intent-conflict',
             nextAttemptAt: null
@@ -61,13 +68,15 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
             (typeof repository.updateJob !== 'function' || await repository.updateJob(protectedJob) !== true)) {
           throw new Error('saved scheduled post intent could not be protected from resubmission');
         }
-        const protectedSlot = {
-          ...slot,
-          state: alreadyConfirmedVisible ? 'completed' : 'held'
-        };
-        if (typeof repository.updatePostSlot === 'function' &&
-            await repository.updatePostSlot(protectedSlot) !== true) {
-          throw new Error('scheduled post slot state could not be protected from resubmission');
+        if (!confirmedRetryableNoSend) {
+          const protectedSlot = {
+            ...slot,
+            state: alreadyConfirmedVisible ? 'completed' : 'held'
+          };
+          if (typeof repository.updatePostSlot === 'function' &&
+              await repository.updatePostSlot(protectedSlot) !== true) {
+            throw new Error('scheduled post slot state could not be protected from resubmission');
+          }
         }
       }
     }
