@@ -450,7 +450,9 @@ test('scheduled-post first pass gets a concrete five-category 9/10 writing metho
   const repairPrompt = prompts[1].messages[0].content;
   assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
-  assert.ok(/editorial-[a-z-]+/u.test(repairPrompt), 'repair must include failed editorial categories');
+  for (const category of ['personality', 'reader value', 'wit and edge', 'premise alignment']) {
+    assert.ok(repairPrompt.toLowerCase().includes(category), 'repair must retain failed category: ' + category);
+  }
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
