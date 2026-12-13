@@ -148,6 +148,10 @@ test('isolated scheduled runtime uses an empty offline inbox and never reaches e
     RUSTY_ISOLATED_NO_NETWORK: 'true',
     RUSTY_TEST_NOW: '2026-12-10T19:15:00.000Z'
   };
+  const initialAt = '2026-12-10T19:00:00.000Z';
+  await env.DB.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,created_at,updated_at,payload_json) VALUES (?,?,?,?,?)`)
+    .bind('operation_mode', 'singleton', initialAt, initialAt, JSON.stringify({ mode: 'normal', version: 0 })).run();
   await isolatedWorker.scheduled({
     cron: '15,45 * * * *',
     scheduledTime: Date.parse(env.RUSTY_TEST_NOW)
