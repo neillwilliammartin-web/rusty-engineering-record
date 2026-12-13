@@ -1279,17 +1279,21 @@ export async function runHeartbeat(input, ports) {
     }
   }
 
+  const holdCurrentJob = reason => {
+    const base = job.state === 'held' ? transitionJob(job, 'queued') : job;
+    return transitionJob(base, 'held', { reason });
+  };
   let intent = candidateIntent;
   if (savedIntent) {
     if (!savedIntentMatchesJob(savedIntent, candidateIntent)) {
-      const held = transitionJob(job, 'held', { reason: 'public-action-intent-conflict' });
+      const held = holdCurrentJob('public-action-intent-conflict');
       await replaceAndSave(input, ports, job, held);
       return finish(input, ports, now, 'held', { job: held, reason: held.reason });
     }
     try {
       intent = createPublicActionIntent(savedIntent);
     } catch {
-      const held = transitionJob(job, 'held', { reason: 'saved-public-action-intent-invalid' });
+      const held = holdCurrentJob('saved-public-action-intent-invalid');
       await replaceAndSave(input, ports, job, held);
       return finish(input, ports, now, 'held', { job: held, reason: held.reason });
     }
