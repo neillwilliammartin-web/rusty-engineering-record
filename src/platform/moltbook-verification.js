@@ -1351,7 +1351,16 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     !hasNearbyNonForceDimensionCue(challengeText, scalarEvidence) && !singleGroundedSpeedUnitSignature(challengeText) &&
     operationCueMatches(OPERATOR_INFERENCE_CUES['*'], rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
-  if (asksForce && forceOperands && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale) return fail('force-direction-ambiguous');
+  if (asksForce && forceOperands && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale) {
+    if (Array.isArray(diagnostics)) diagnostics.forceCheck = {
+      dimensionA, dimensionB, forceOperands, hasForceDirection,
+      explicitForceReduction, explicitForceIncrease, explicitForceScale,
+      oneForceOneScalar,
+      nearbyNonForceDimensionCue: hasNearbyNonForceDimensionCue(challengeText, scalarEvidence),
+      singleGroundedSpeedUnit: Boolean(singleGroundedSpeedUnitSignature(challengeText))
+    };
+    return fail('force-direction-ambiguous');
+  }
 
   const detectedOperations = Object.entries(OPERATION_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText)).map(([operator]) => operator);
@@ -1574,7 +1583,8 @@ function summarizeSolverOutput(value, pass, challengeText) {
       groundedSpeedUnit: singleGroundedSpeedUnitSignature(challengeText),
       operandA: unitSignature(item?.aE ?? item?.operandAEvidence),
       operandB: unitSignature(item?.bE ?? item?.operandBEvidence),
-      check: localCheckFailures.unitCheck ?? null
+      check: localCheckFailures.unitCheck ?? null,
+      forceCheck: localCheckFailures.forceCheck ?? null
     },
     evidence: item ? {
       operandA: cleanEvidenceText(item.aE ?? item.operandAEvidence, 100),
