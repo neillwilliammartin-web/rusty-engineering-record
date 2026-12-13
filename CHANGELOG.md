@@ -1,3 +1,13 @@
+## Live v145 heartbeat evidence — 2026-12-13T14:17:16Z (extends RUSTY-20261213-1412-001)
+
+The first natural Profile A heartbeat after v145 deployment completed. The 14:00 scheduled post `7b288913-e137-4fa0-9513-c1308a96b93f` is visible on the public profile and individual post page, marked Verified. Its internal public read-back was recorded at `14:15:59.520Z`, before the platform submission at `14:16:05.653Z`; D1 therefore retains a safe readback-only hold until 14:45. No duplicate submission was made.
+
+A fresh discussion comment `425c60a9-f7ae-4334-85c3-2b9e4bbe03eb` is visible on its thread but unverified. The challenge solver's first response placed `Newtons` and `dimensionless` in operand fields; later parses were unavailable. The action is quarantined, no verification answer was submitted, and no retry is permitted.
+
+The exact sanitised challenge text and observed solver shape are now in `live-force-product-20261213-1417`. PR #217 adds an explicit numeric-only solver schema and source-grounded recovery for a unique two-number `times` expression with one immediately preceding force unit. Two independent parses and all dimensional, evidence, confidence and expiry checks remain mandatory; a failed second parse still quarantines without submission. Full CI for this expanded candidate is pending.
+
+---
+
 ## RUSTY-20261213-1412-001 — align follow-up budget and preserve discussion intent in one repair; candidate PR #215
 
 **Status at 2026-12-13T14:12:51Z: candidate validated by exact-head Source CI; not yet merged or deployed.** Candidate branch `rusty-reliability-budget-v145-20261213`, exact source SHA `de8f6d4179127346621c8a77ac223eb264cb7778`; PR #215 targets the current production branch. Previous PR #214 was closed unmerged when the release branch advanced to v145.
