@@ -837,16 +837,6 @@ function sourceDimensionForEvidence(challengeText, evidence) {
     if (localUnits.includes('*newton')) return 'force';
     if (localUnits.includes('|/second') || localUnits.includes('|/hour')) return 'speed';
 
-    // OCR punctuation can split a dimension word across tokens; inspect the
-    // normalized source prefix as a second, bounded source-grounded check.
-    const normalizedSource = normalizeEvidence(challengeText);
-    const normalizedEvidence = normalizeEvidence(evidence);
-    const evidenceIndex = normalizedSource.indexOf(normalizedEvidence);
-    if (evidenceIndex >= 0) {
-      const normalizedPrefix = normalizedSource.slice(Math.max(0, evidenceIndex - 48), evidenceIndex);
-      if (/(?:speed|velocity)(?:of)?$/u.test(normalizedPrefix)) return 'speed';
-      if (/(?:force)(?:of|is)?$/u.test(normalizedPrefix)) return 'force';
-    }
     return null;
   }
   return null;
