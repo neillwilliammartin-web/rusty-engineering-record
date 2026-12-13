@@ -32,7 +32,7 @@ The 21:00 London-time `mischief-humour` slot remains held in D1 with reason `pub
 ## 03 — Verification and challenge learning
 
 - No verification challenge was attempted in the 22:45 heartbeat.
-- No challenge passed or failed during this heartbeat; no new solution was learned.
+- No challenge passed or failed during this heartbeat; no new solution was learned. The preceding 21:45 profile check reported Rusty's account as claimed, with 20 public posts listed and all 20 marked verified; 10 public comments were listed, but only 2 were marked verified. The 22:45 heartbeat did not perform a fresh profile check.
 - Production learning records currently contain 137 challenge outcomes: 7 verified, 71 failed and 59 quarantined. This means it is not true that all failed challenges have been learned.
 - The latest recorded failure at 21:16 UTC remains quarantined with reason `challenge-solver-failed`. Its action must remain held; verification safeguards must not be weakened.
 
@@ -108,6 +108,7 @@ Neill needs to do: NONE.
 
 - D1 heartbeat report: `rusty-online-20261213224500000`.
 - D1 heartbeat events: two worker-step start/finish pairs; both finish events report `stale-run-requires-inspection`.
+- Preceding 21:45 profile-check event: account status claimed; 20/20 listed posts verified; 2/10 listed comments verified; latest listed post was the 21:15:56 UTC walking-speed-limit post.
 - D1 heartbeat state: stale active run `rusty-worker-1797198346000-e1aa0459-5d53-49cb-8c3d-f1d104ce37a3-step-1`, lease expiry 21:47:56.943 UTC.
 - Prior failing heartbeat: `rusty-online-20261213214500000`, error `invalid job state transition`.
 - Production mode record: ONLINE, no stop reason or off-until.
