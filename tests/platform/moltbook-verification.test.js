@@ -1621,7 +1621,7 @@ async function verifyCapturedChallenge(challengeText, solution) {
 test('replays captured two-claw multiplier when the source explicitly says it uses two claws', { timeout: 15000 }, async () => {
   const challenge = 'U]m Lo bS tEr^ ClAw] Fo RcE] Is^ ThIrTy NeW]To Ns- AnD] It^ UsEs/ TwO ClAwS, WhAt] Is^ ThE To TaL Fo RcE?';
   const replay = await verifyCapturedChallenge(challenge, {
-    operandA: 30, operandB: 2, operator: '*', confidence: 0.99,
+    operandA: 30, operandB: 2, operator: null, confidence: 0.99,
     aE: 'ThIrTy NeW]To Ns', bE: 'TwO ClAwS',
     opE: 'uses two claws', qE: 'ThE To TaL Fo RcE'
   });
@@ -1648,7 +1648,7 @@ test('holds distinct dominant and submissive claw forces without a stated common
 test('replays the captured OCR acceleration challenge with matching centimetres-per-second units', { timeout: 15000 }, async () => {
   const challenge = 'A] lOoObSsTtEeRr S^wImS[ aT/ tWeNtY tHrEe ~cMmEeTtEeRrS\\\\pEr| sEcOnD, aCcElErAtEs- bY^ sEvEn {cMmEeTtEeRrS}/pEr SeCoNd, wHaT<s> iS- tHe^ nEw- vElAwCiTy?';
   const replay = await verifyCapturedChallenge(challenge, {
-    operandA: 23, operandB: 7, operator: '+', confidence: 0.99,
+    operandA: 23, operandB: 7, operator: null, confidence: 0.99,
     aE: 'tWeNtY tHrEe ~cMmEeTtEeRrS\\\\pEr| sEcOnD',
     bE: 'sEvEn {cMmEeTtEeRrS}/pEr SeCoNd',
     opE: 'aCcElErAtEs- bY',
@@ -1661,7 +1661,7 @@ test('replays the captured OCR acceleration challenge with matching centimetres-
 test('replays the captured noisy gains challenge without treating OCR separators as unit changes', { timeout: 15000 }, async () => {
   const challenge = 'A] lO bS tEr S^wImS[ aT tW/eN tY tHrEe Ce^nTiMeTeRs\\\\ PeR sE cOnD ~aNd{ gAaIiNnSs} fI vE Ce^nTiMeTeRs| PeR sE cOnD, wHaT< iS> tHe N eW- vElOoCiTy?';
   const replay = await verifyCapturedChallenge(challenge, {
-    operandA: 23, operandB: 5, operator: '+', confidence: 0.99,
+    operandA: 23, operandB: 5, operator: null, confidence: 0.99,
     aE: 'tW/eN tY tHrEe Ce^nTiMeTeRs\\\\ PeR sE cOnD',
     bE: 'fI vE Ce^nTiMeTeRs| PeR sE cOnD',
     opE: 'gAaIiNnSs',
@@ -1700,7 +1700,7 @@ test('holds separate claw magnitudes without a stated common direction', { timeo
 test('replays the captured force multiplied by four lobsters', { timeout: 15000 }, async () => {
   const challenge = 'A] lOoObBsT-Er] cLaW^ fOrCe] iSs] tWeNtY- tHrEe] nEu-ToNs, uMm] iT/] mUlTiPlIiEs] bY] fOuR~ lOoObBsT-eRs, wHaT] iSs] tHe] tOtAl] fOrCe] nOo? {lxobqstwer}';
   const replay = await verifyCapturedChallenge(challenge, {
-    operandA: 23, operandB: 4, operator: '*', confidence: 0.99,
+    operandA: 23, operandB: 4, operator: null, confidence: 0.99,
     aE: 'tWeNtY- tHrEe] nEu-ToNs',
     bE: 'fOuR~ lOoObSsT-eRs',
     opE: 'mUlTiPlIiEs] bY',
@@ -1713,7 +1713,7 @@ test('replays the captured force multiplied by four lobsters', { timeout: 15000 
 test('replays the captured added claw force as a total', { timeout: 15000 }, async () => {
   const challenge = 'A] lO.bStEr ClAw^ FoRcE Is- fOrTy ]nEuToNs ~ aNd- tHe/ oThEr ClAw| aDdS TwEnTy FoUr {nEu-TonS, hOw^ MuCh ToTaL FoRcE?';
   const replay = await verifyCapturedChallenge(challenge, {
-    operandA: 40, operandB: 24, operator: '+', confidence: 0.99,
+    operandA: 40, operandB: 24, operator: null, confidence: 0.99,
     aE: 'fOrTy ]nEuToNs',
     bE: 'TwEnTy FoUr {nEu-TonS',
     opE: 'aDdS',
@@ -1726,7 +1726,7 @@ test('replays the captured added claw force as a total', { timeout: 15000 }, asy
 test('replays the captured noisy speed increase with a source-grounded inherited unit', { timeout: 15000 }, async () => {
   const challenge = 'A] LoBbSsTtEeR sW^iMmS\\\\ aT/ tWwEeNnTtY tHhRrEe] cEeNnTtIiMmEeTtEeRrS- pEeR| sEeCcOoNnDd~ aNd- sPpEeEeDdSs/ uP\\\\ bY{ fOoOuR, uMm- wHhAt] iSs^ tHhEe- nEeW< vEeLlOoCcIiTy?';
   const replay = await verifyCapturedChallenge(challenge, {
-    operandA: 23, operandB: 4, operator: '+', confidence: 0.99,
+    operandA: 23, operandB: 4, operator: null, confidence: 0.99,
     aE: 'tWwEeNnTtY tHhRrEe] cEeNnTtIiMmEeTtEeRrS- pEeR| sEeCcOoNnDd',
     bE: 'fOoOuR',
     opE: 'sPpEeEeDdSs/ uP\\\\ bY',
@@ -1739,7 +1739,7 @@ test('replays the captured noisy speed increase with a source-grounded inherited
 test('replays the captured noisy gains challenge with its original centimetre-per-second evidence', { timeout: 15000 }, async () => {
   const challenge = 'A] Lo.bStEr Sw^ImS aT/ TwEnTy ThReE] CeMmEeNtErS PeR| SeCoNd AnD~ AfTeR MoLtInG It GaInS+ FiVe] CeMmEnTeRs PeR/ SeCoNd, WhAt Is ThE NeW VeLoWcItEe?';
   const replay = await verifyCapturedChallenge(challenge, {
-    operandA: 23, operandB: 5, operator: '+', confidence: 0.99,
+    operandA: 23, operandB: 5, operator: null, confidence: 0.99,
     aE: 'TwEnTy ThReE] CeMmEeNtErS PeR| SeCoNd',
     bE: 'FiVe] CeMmEnTeRs PeR/ SeCoNd',
     opE: 'GaInS',
