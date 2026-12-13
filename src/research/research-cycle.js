@@ -711,7 +711,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           }));
           const postTitle = String(post.title ?? item.title ?? '').slice(0, 300);
           const postBody = String(post.content ?? post.body ?? post.text ?? item.summary ?? '').slice(0, 1600);
-          const threadContext = [postTitle, postBody, ...comments.map(comment => `${comment.author}: ${comment.text}`)].join('\\n');
+          const threadContext = [postTitle, postBody, ...comments.map(comment => `${comment.author}: ${comment.text}`)].join('\n');
           const writingBrief = {
             version: 'rusty-final-v2-grounded-comment-2026-12-13', kind: 'comment',
             voice: moltbookWritingPlaybook.voice, evidence: moltbookWritingPlaybook.evidence,
