@@ -922,6 +922,52 @@ test('fresh discussion work gets the action slot before an older readback-only r
   }
 });
 
+test('readback reservations loaded by the final durable refresh still yield to fresh work', async () => {
+  const now = '2026-12-13T15:15:00.000Z';
+  const h = createHarness({ now, visibleIds: ['fresh-after-refresh'] });
+  const recoveryPayload = { text: 'Previously submitted exact text.', postId: 'old-parent' };
+  const intent = createPublicActionIntent({
+    id: 'late-loaded-readback', idempotencyKey: 'late-loaded-readback',
+    kind: 'ordinary-comment', sourceId: 'old-parent',
+    payload: recoveryPayload, createdAt: '2026-12-13T14:00:00.000Z'
+  });
+  h.storage.intents.push(intent);
+  h.storage.outcomes.push({
+    actionId: intent.id, idempotencyKey: intent.idempotencyKey,
+    transportOutcome: 'accepted', publicReadback: 'unavailable',
+    submissionEvidence: { remoteId: 'old-remote-comment' },
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' }
+  });
+  const recovery = createJob({
+    id: intent.id, idempotencyKey: intent.idempotencyKey, priority: 1,
+    state: 'held', reason: 'public-action-intent-conflict',
+    nextAttemptAt: null, kind: 'ordinary-comment',
+    sourceId: 'old-parent', payload: recoveryPayload,
+    createdAt: '2026-12-13T14:00:00.000Z'
+  });
+  const fresh = job('fresh-after-refresh', 'ordinary-comment', 4, now);
+  h.storage.listOpenJobs = async () => [recovery, fresh];
+  h.ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
+  const readbacks = [];
+  const originalReadPublic = h.ports.platform.readPublic;
+  h.ports.platform.readPublic = async (id, savedIntent, submission) => {
+    readbacks.push(id);
+    return originalReadPublic(id, savedIntent, submission);
+  };
+
+  const result = await engine.runHeartbeat({
+    runId: 'late-loaded-readback-fairness',
+    leaseMs: 60_000,
+    jobs: [],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.id, 'fresh-after-refresh');
+  assert.deepEqual(h.platform.writes.map(write => write.id), ['fresh-after-refresh']);
+  assert.deepEqual(readbacks, ['fresh-after-refresh']);
+});
+
 test('after its reserved notification reply, the same heartbeat can serve discussions before more notifications', async () => {
   const now = '2026-12-07T14:00:00.000Z';
   const h = createHarness({ now, visibleIds: ['discussion-second'] });
