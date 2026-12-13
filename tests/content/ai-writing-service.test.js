@@ -600,9 +600,9 @@ test('compact initial-discussion prompts retain several carried-forward editoria
     }
   });
   assert.equal(result.accepted, true);
-  assert.match(prompt, /LESSON_ORIGINALITY/u);
-  assert.match(prompt, /LESSON_SPECIFICITY/u);
-  assert.match(prompt, /LESSON_READER_VALUE/u);
+  assert.match(prompt, /LESSON_ORIGINALITY: use a fresh angle\./u);
+  assert.match(prompt, /LESSON_SPECIFICITY: cite one concrete detail\./u);
+  assert.match(prompt, /LESSON_READER_VALUE: explain the practical consequence\./u);
 });
 
 test('comment writer rejects longer multi-sentence answers under the one-sentence limit', async () => {
