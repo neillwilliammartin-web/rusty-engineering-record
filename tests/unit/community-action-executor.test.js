@@ -483,7 +483,7 @@ test('heartbeat and real Moltbook adapter contract complete a comment using only
     async getPostComments() { return { success: true, data: { comments: [{ id: 'comment-verified', content: 'A useful reply.', created_at: now, verification_status: 'verified', author: { id: 'rusty-id' } }] } }; },
     async getFollowingOverview() { return { complete: false, observedAgentNames: [] }; }
   };
-  const communityActions = createMoltbookCommunityActionClient({ apiKey: 'fake-key', readClient, fetchImpl: async (url, options) => { httpCalls.push({ url: new URL(url), options }); return { ok: true, status: 200, text: async () => JSON.stringify({ success: true, author: { id: 'agent-1', name: 'Agent_One' }, already_following: false, data: { comment: { id: 'comment-verified' } } }) }; } });
+  const communityActions = createMoltbookCommunityActionClient({ apiKey: 'fake-key', readClient, fetchImpl: async (url, options) => { httpCalls.push({ url: new URL(url), options }); return { ok: true, status: 200, text: async () => JSON.stringify({ success: true, author: { id: 'agent-1', name: 'Agent_One' }, already_following: false, data: { comment: { id: 'comment-verified', created_at: now } } }) }; } });
   const baseCommentJob = makeJob('thread-participation', 'adapter-comment');
   const commentJob = { ...baseCommentJob, payload: { ...baseCommentJob.payload, threadAuthorId: 'agent-1', threadAuthorName: 'Agent_One' } };
   const result = await runHeartbeat({ runId: 'adapter-comment-run', leaseMs: 60_000, jobs: [commentJob], heartbeatState: h.heartbeatState }, { ...h.ports, storage, communityActions });
