@@ -138,8 +138,8 @@ test('the solver prompt warns against repeating an answer from a recorded failur
   });
   assert.match(prompt, /Failure lesson: Force direction must be explicit/iu);
   assert.match(prompt, /Failure lesson: Use one complete operation cue; conflicts hold/iu);
-  assert.match(prompt, /Force direction explicit; scalar scaling needs none/iu);
-  assert.match(prompt, /Use explicit operation cues; ignore names\/OCR\/partial words; hold conflicts/iu);
+  assert.match(prompt, /Force vectors need explicit same/opposite direction; scalar scaling needs none/iu);
+  assert.match(prompt, /Use complete operation phrases/symbols only; ignore names\/OCR\/partial words; hold conflicts/iu);
   assert.equal(prompt.includes('99.00'), false);
 });
 
@@ -419,9 +419,9 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.equal(parsed.operandA,20);
  assert.match(prompt,/distractor/iu);
  assert.match(prompt,/same physical quantity and dimension/iu);
- assert.match(prompt,/speed change explicitly phrased as accelerates\/slows by X may inherit/iu);
- assert.match(prompt,/Force direction explicit; scalar scaling needs none/u);
- assert.match(prompt,/Use explicit operation cues; ignore names\/OCR\/partial words; hold conflicts/u);
+ assert.match(prompt,/A speed change explicitly phrased as accelerates\/slows by X may inherit one unambiguous speed unit/iu);
+ assert.match(prompt,/Force vectors need explicit same/opposite direction; scalar scaling needs none/u);
+ assert.match(prompt,/Use complete operation phrases/symbols only; ignore names\/OCR\/partial words; hold conflicts/u);
  assert.match(prompt,/Missing or conflicting cues/iu);
  assert.match(prompt,/Quote full number phrases and any explicit units exactly/iu);
  assert.match(prompt,/confidence below 0.95/iu);
@@ -452,8 +452,8 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.match(prompt, /Quote full number phrases and any explicit units exactly/iu);
  assert.match(prompt, /same physical quantity and dimension/iu);
  assert.ok(prompt.includes('Force direction explicit'));
- assert.ok(prompt.includes('Use explicit operation cues'));
- assert.ok(prompt.includes('Missing or conflicting cues: confidence below 0.95'));
+ assert.ok(prompt.includes('Use complete operation phrases/symbols only'));
+ assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95'));
  assert.match(prompt, /never guess or mix dimensions/iu);
  assert.ok(prompt.length <= 2_300, `verification prompt was ${prompt.length} characters`);
 });
