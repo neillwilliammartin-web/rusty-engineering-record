@@ -74,6 +74,37 @@ test('follow readback confirms a positive partial-feed match but never treats ab
   assert.equal(absent.authoritative, false);
 });
 
+test('comment readback falls back to public thread comments after an authenticated geo block', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() {
+      throw Object.assign(new Error('Moltbook returned HTTP 403.'), {
+        status: 403, failureCategory: 'geo_blocked', endpoint: '/api/v1/posts/post_123/comments'
+      });
+    },
+    async getPublicPostComments(postId, options) {
+      assert.equal(postId, 'post_123');
+      assert.equal(options.limit, 100);
+      return { success: true, data: { comments: [{
+        id: 'c-public', content: 'A useful contribution.', post_id: 'post_123',
+        parent_id: null, created_at: '2026-12-07T12:00:03.000Z',
+        author: { id: 'rusty-id', name: 'Rusty' }, verification_status: 'verified'
+      }] } };
+    }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.'
+  }), {
+    remoteId: 'c-public', submittedAt: '2026-12-07T12:00:00.000Z',
+    verificationRequired: true, verificationStatus: 'verified', verified: true
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.authoritative, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, true);
+  assert.equal(result.remoteId, 'c-public');
+  assert.equal(result.readbackSource, 'public-thread-comments');
+});
+
 test('comment readback requires matching text, own identity and recent timestamp', async () => {
   const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
     async getPostComments() { return { success: true, data: { comments: [{ id: 'c1', content: 'A useful contribution.', created_at: '2026-12-07T12:00:03.000Z', verification_status: 'verified', author: { id: 'rusty-id' } }] } }; }
