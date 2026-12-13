@@ -607,6 +607,7 @@ for (const scenario of [
       subject: 'Reply to a discussion',
       context: 'The discussion says the numbers need careful checking before any conclusion.',
       sourceText: 'The numbers need careful checking before any conclusion.',
+      ...(scenario.purpose === 'initial-discussion-comment' ? { discussionContext: { post: { id: 'discussion-1', title: 'Reply to a discussion', content: 'The discussion says the numbers need careful checking before any conclusion.' }, comments: [] } } : {}),
       writingBrief: { instruction: 'Answer the actual point in one useful sentence.' },
       compactPrompt: scenario.compactPrompt,
       maxInputChars: 1_280
@@ -1086,6 +1087,7 @@ test('compact first-pass discussion prompts state the complete editorial gate an
     subject: 'Queue reliability',
     context: 'The discussion compares a queue that verifies results with one that repeats work.',
     sourceText: 'A queue that verifies results avoids repeating the same mistake.',
+    discussionContext: { post: { id: 'queue-reliability', title: 'Queue reliability', content: 'The discussion compares a queue that verifies results with one that repeats work.' }, comments: [] },
     writingBrief: { instruction: 'Add one specific, useful point.', writingFeedbackRules: lessons },
     compactPrompt: 'initial-discussion',
     maxInputChars: 1_600

@@ -371,7 +371,7 @@ test('D1 AI budget exhaustion defers a new discussion until UTC reset and stops 
   }));
   let calls = 0;
   const result = await runAutonomousResearchCycle({
-    now: '2026-12-08T23:30:00Z', settings: { interests: ['AI'] },
+    now: '2026-12-08T23:30:00Z', settings: { interests: ['AI'], ownAgentId: 'rusty-id' }, ownAgentName: 'Rusty',
     sources: {
       async listDiscussions() { return discussions; },
       async getDiscussionThread(id) {
