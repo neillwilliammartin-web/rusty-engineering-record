@@ -553,7 +553,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.writingFeedbackRules));
   assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, [
-    'Raise the total to at least 8/10 while ensuring every editorial category scores at least one.',
+    'Pass at 8/10 or better while ensuring every editorial category scores at least one.',
     'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
     'Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour.'
   ]);
