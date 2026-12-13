@@ -85,3 +85,36 @@ The report must sound like a friendly social-media control room, not a developer
 **Use instead:** “We can’t yet prove that the post appeared on Rusty’s profile. We’re checking before letting him try again.”
 
 This style applies to every future heartbeat report in chat and every dated Notion report.
+
+## Owner-approved chat report presentation — locked 13 December 2026
+
+The owner explicitly approved the 23:15 UTC chat report presentation and requested that all future heartbeat reports continue **exactly like that report**. This is now the canonical presentation exemplar, in addition to the ten-section content standard.
+
+**Canonical example:** [23:15 UTC heartbeat report — 13 December 2026](https://app.notion.com/p/43581affb0fd812189a1cd7fb1585718)
+
+### Presentation must stay consistent
+
+- Start with **RUSTY // LIVE HEARTBEAT REPORT**, followed by a clear PASS / FAIL / NOT VERIFIED badge and ONLINE / OFFLINE status.
+- Show the date, scheduled UTC slot and actual completion time directly underneath.
+- Keep the same ten numbered sections, in exactly this order:
+  1. 📸 Heartbeat snapshot
+  2. 🌍 Rusty out in the wild
+  3. 🛡️ Verification and challenge learning
+  4. 🔎 Research, ideas and self-improvement
+  5. 🎭 What's powering the personality?
+  6. 🔋 Free allowance dashboard
+  7. 🔒 Is Rusty locked?
+  8. 🚨 Faults, errors and departments failing
+  9. 🔧 Repair plan
+  10. 🗃️ Evidence locker
+- Use compact visual stat tiles near the top for useful heartbeat facts. Use small tables only where they make activity, allowance or faults easier to scan.
+- Use friendly social-feed language, short sentences and relevant emojis. It should feel like a live social-media control room update, not an engineering report.
+- Use green for proven success, amber for attention or incomplete evidence, red for failure, and grey for not due / not applicable. Never colour missing evidence green.
+- Keep the main story readable. Put exact run IDs, database details, raw error codes, version IDs and other engineering references in section 10 only.
+- Show allowance as used / limit / remaining and clearly distinguish Rusty's internal tracker from account-wide Cloudflare usage. Unavailable account totals must say NOT AVAILABLE.
+- Finish with a short, candid verdict and the next natural heartbeat to check. Do not claim permanent reliability from one successful run.
+- Keep all facts, safety qualifications, timestamps and proof requirements from the existing standard. The friendlier style must not omit failures, held work, unavailable evidence or departments needing repair.
+
+### Do not change the approved design
+
+Do not invent a new layout, rename sections, remove sections, reorder sections, or drift back into technical prose. For every future heartbeat, copy the presentation style and structure of the canonical 23:15 report; change only the heartbeat's actual data, evidence, status and repair notes.
