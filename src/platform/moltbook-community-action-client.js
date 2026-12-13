@@ -418,6 +418,28 @@ export function createMoltbookCommunityActionClient({
         }
       }
 
+      if (inspected.mismatch === 'exact-comment-id-parent-mismatch' && inspected.comment) {
+        const actualParentId = inspected.comment.parent_id ?? inspected.comment.parentCommentId ?? inspected.comment.parentId ?? null;
+        const apiVerificationStatus = typeof inspected.comment.verification_status === 'string'
+          ? inspected.comment.verification_status : 'unknown';
+        return {
+          available: true,
+          authoritative: true,
+          found: true,
+          visible: true,
+          verified: false,
+          parentVerified: false,
+          parentMismatch: true,
+          remoteId: inspected.comment.id === undefined || inspected.comment.id === null ? null : String(inspected.comment.id),
+          commentId: inspected.comment.id ?? null,
+          expectedParentId,
+          actualParentId: actualParentId === null ? null : String(actualParentId),
+          verificationStatus: apiVerificationStatus,
+          readbackSource,
+          evidence: 'exact-public-comment-visible-but-parent-mismatch'
+        };
+      }
+
       if (inspected.mismatch) {
         return {
           available: true, authoritative: true, found: true, visible: false,
