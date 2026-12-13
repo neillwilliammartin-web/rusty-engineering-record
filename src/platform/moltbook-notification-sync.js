@@ -1127,7 +1127,7 @@ export function createMoltbookNotificationSynchronizer({
               failureKind: 'transient', failureReason: error?.code ?? error?.name ?? 'unknown',
               attemptAlreadyReserved: true
             });
-            summary.warnings.push(`Reply draft failed for notification ${notificationId}: ${error?.code ?? error?.name ?? 'unknown'}`);
+            summary.warnings.push(`Reply draft failed for notification ${notificationId}: ${error?.code ?? error?.message ?? error?.name ?? 'unknown'}`);
             summary.pendingWork.push(held.finalForDay
               ? `A reply to ${author} is held until the next UTC day after two failed drafts.`
               : `A reply to ${author} is held for one controlled retry after the one-hour cooldown.`);
