@@ -10,7 +10,7 @@ test('shared writing feedback carries editorial lessons into later writing promp
   ]);
   assert.equal(rules.length, 3);
   assert.match(rules[0], /fresh, specific twist/u);
-  assert.match(rules[1], /at least 9\/10/u);
+  assert.match(rules[1], /at least 8\/10/u);
   assert.match(rules[2], /concrete detail/u);
 });
 
