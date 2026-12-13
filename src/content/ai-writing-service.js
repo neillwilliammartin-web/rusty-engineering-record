@@ -675,7 +675,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     // budget between source text and context. A fixed percentage per field can
     // silently exceed the reservation once the system prompt grows.
     const availableUserChars = Math.max(0, inputLimit - systemPrompt.length - 64);
-    const subjectShare = compactNotificationPrompt || compactCommunityRepairPrompt ? 0.05 : compactScheduledPostPrompt ? 0.30 : 0.08;
+    const subjectShare = compactNotificationPrompt || compactCommunityRepairPrompt ? 0.05 : compactScheduledPostPrompt ? 0.35 : 0.08;
     const contextShare = compactCommunityRepairPrompt ? 0.86 : compactNotificationPrompt ? 0.10 : kind === 'comment' ? 0.40 : 0.18;
     let cleanSubject = safeContext(subject, Math.floor(availableUserChars * subjectShare));
     let cleanContext = safeContext(context, Math.floor(availableUserChars * contextShare));
