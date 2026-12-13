@@ -1009,11 +1009,13 @@ function deriveGroundedEvidence(value, challengeText) {
   }
   const groundedOperator = detectedOperations.length === 1
     ? detectedOperations[0] : ['+', '-', '*', '/'].includes(item.operator) ? item.operator : null;
+  // An operation alias (for example "add") is not verbatim source evidence
+  // when the challenge says "gains". Keep only a literal source phrase or an
+  // arithmetic symbol between the quoted operands; otherwise replace the alias
+  // with the unique operation wording actually present in the challenge.
   const existingOperationGrounded = Boolean(existing.opE &&
     (operatorSymbolBetweenEvidence(challengeText, existing.aE, existing.bE, existing.opE) ||
-      Object.entries(OPERATION_CUES).some(([, pattern]) =>
-        operationCueMatches(pattern, existing.opE) &&
-        operationCueMatches(pattern, challengeText))));
+      evidenceOccursInSource(challengeText, existing.opE)));
   const operationAlias = Boolean(groundedOperator && existing.opE &&
     OPERATOR_EVIDENCE_ALIASES[groundedOperator].includes(existing.opE.trim().toLocaleLowerCase('en-US')) ||
     groundedOperator && existing.opE &&
