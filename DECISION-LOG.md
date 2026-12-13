@@ -1,13 +1,14 @@
 # Decision 046 — A total-force request still requires explicit vector direction
 
-**Recorded:** 2026-12-13T16:02:37.603Z  
-**Evidence:** natural 15:45 UTC heartbeat; challenge quarantined after four repeated local-check failures; candidate PR #249.
+**Recorded:** 2026-12-13T16:05:11.379Z  
+**Evidence:** natural 15:45 UTC heartbeat; exact public challenge and four recorded local-check attempts; combined candidate PR #251.
 
 - “Total force” may indicate that the question requests a sum, but it does not establish whether the force vectors act in the same or opposite directions.
 - Keep the existing force-direction invariant. Without explicit direction, quarantine the challenge and submit no answer.
-- When two independent parses agree on the same operands, operator and source evidence and both fail the same force-direction check, further model corrections cannot create missing direction evidence. Stop after those two parses rather than spending two more calls on the same ambiguity.
-- Do not apply this short-circuit to correctable evidence failures. If the source contains an explicit operation cue or a correction can recover a grounded interpretation, retain the bounded correction path.
-- This guard is not a claim of a higher verification pass rate. Measure eligible natural challenge outcomes separately; the 99% objective remains unproven.
+- The candidate classifies this ambiguity before operation-cue validation. Two independent parses agreeing on the same operands/operator and failing the same non-correctable direction check stop after two calls; do not spend two additional corrections trying to invent missing direction evidence.
+- Source-grounded explicit force increase/reduction/scalar cues are considered independently of the model's guessed operator, preserving the bounded correction path when the model misreads a clear operation.
+- A force-by-velocity product must not inherit a force unit as if velocity were a dimensionless scalar.
+- This is a safety and budget repair, not a claim of a higher verification pass rate. Measure eligible natural challenge outcomes separately; the 99% objective remains unproven. PR #251 is not deployed.
 
 ---
 
