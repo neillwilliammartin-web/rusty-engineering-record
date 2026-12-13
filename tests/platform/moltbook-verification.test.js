@@ -355,6 +355,37 @@ test('controlled correction prompt includes the current local-check lesson and a
   assert.match(prompt, /return a complete fresh JSON solution/iu);
 });
 
+test('learned challenge failures never suppress the core evidence and ambiguity safeguards', async () => {
+  let prompt = '';
+  const solver = createWorkersAiChallengeSolver({
+    async run(_model, request) {
+      prompt = request.messages[0].content;
+      return { response: JSON.stringify(s) };
+    }
+  });
+  await solver(c.challenge_text, {
+    pass: 3,
+    previousFailures: [{
+      status: 'failed',
+      reason: 'challenge-solution-failed-local-checks',
+      solverAttempts: [{
+        localCheckFailures: [
+          'operand-or-question-evidence-not-grounded',
+          'force-direction-ambiguous',
+          'multiple-or-conflicting-operation-cues'
+        ]
+      }]
+    }]
+  });
+  assert.match(prompt, /Quote full number phrases and any explicit units exactly/iu);
+  assert.match(prompt, /Quote the complete operand phrases and the exact final question from the current challenge/iu);
+  assert.match(prompt, /speed change explicitly phrased as accelerates\\/slows by X may inherit/iu);
+  assert.match(prompt, /Missing or conflicting cues: confidence below 0\\.95; never guess or mix dimensions/iu);
+  assert.match(prompt, /Force vectors need explicit same\\/opposite direction; scalar scaling needs none/iu);
+  assert.match(prompt, /Use complete operation phrases\\/symbols only; ignore unrelated names, OCR fragments and partial words; conflicts mean hold/iu);
+  assert.ok(prompt.length <= 1_200, `verification prompt was ${prompt.length} characters`);
+});
+
 test('an explicit verification-required flag without a challenge is held and recorded', async () => {
   let saved = null;
   const handler = createMoltbookVerificationHandler({
