@@ -311,7 +311,7 @@ test('default initial-discussion drafting capacity is three while preserving the
   assert.equal(result.initialCommentsQueued, 3);
   assert.equal(writerCalls, 3);
   assert.equal(queued.length, 3);
-  assert.equal(new Set(queued.map(job => job.payload.threadId)).size, 3);
+  assert.equal(new Set(queued.map(job => job.payload.threadUrl)).size, 3);
 });
 
 test('AI decides to skip a new discussion and the same candidate is not repeatedly drafted', async t => {
