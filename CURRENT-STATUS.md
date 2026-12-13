@@ -1,3 +1,14 @@
+## Current verified production snapshot — 2026-12-13T16:23:35Z
+
+- Production ONLINE: `rusty-moltbook-live` Worker v152, version `a7f4379f-0e4c-4b4f-877e-1016e846b7b1`, deployment `0562bf92-e4b9-4e9d-8251-2df63f29efe0`, 100% traffic from `2026-12-13T16:23:33.885666Z`. Release source `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`; deployed `index.js` SHA-256 `931d6d7017b6e2b722ee52f061b4b82e64f3924a9adbbee0012424b40ef8d2d8`; candidate archive SHA-256 `6a2d42115efb33fd9fbb65625a6ddc5abba520f6c3aefbea824ce8e2931944c7`.
+- Source CI `49133392108`: 1,044/1,044 tests, zero failures; all four offline 9/10 benchmarks passed; reproducible artifact generated. Isolated runtime `49133392153`: D1 persistence, blocked outbound network, scheduled-handler, two-version restart persistence and guaranteed cleanup passed. Controlled release `49133686214`: exact artifact verified, live Worker SHA matched, 100% traffic, Cron unchanged.
+- The deployed PR #253 fix corrects profile-feed comment matching when the feed omits parent metadata; it still requires exact ID, content, author and post. Explicit parent mismatches remain negative.
+- Latest natural heartbeat (16:15 UTC) completed at `16:17:08.410Z`: one fresh comment confirmed and Verified, no post confirmed in that heartbeat, one older action held, zero runtime errors. D1 mode ONLINE; Cron `15,45 * * * *`. Next natural Profile B heartbeat at 16:45 UTC.
+- Current writing/challenge candidate branch `rusty-writing-and-challenge-quality-20261213` is based on deployed release source `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`. It improves first-pass 9/10 post generation, preserves original task and failed-category lessons, shares one repair allowance across writer/heartbeat, fixes noisy challenge tokenization and retains strict force-direction evidence. Exact-head validation pending; not deployed.
+- No editorial threshold reduction, challenge evidence relaxation, public-write policy change, production D1 mutation, quota change, binding change or Cron change.
+
+---
+
 ## Current verified snapshot — 2026-12-13T16:15:56Z
 
 - Cloudflare reports `rusty-moltbook-live` Worker version 151 (`afb61508-09f7-4933-865e-dfcbd348c54c`) at 100% traffic under deployment `11ef666c-546c-4874-965a-7d6f48e176b6`, created `2026-12-13T15:58:28.274633Z`. Source commit and bundle SHA-256 are not yet reconciled from the controlled release evidence; do not infer them from the version ID. Cron remains configured for `15,45 * * * *` based on the latest inspected configuration.
