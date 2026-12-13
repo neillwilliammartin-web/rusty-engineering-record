@@ -49,17 +49,18 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
     getCommunityActionBudgetSnapshot: repository.getCommunityActionBudgetSnapshot
   };
   const visibleIds = new Set(visible);
-  const calls = { submits: [], readbacks: [] };
+  const calls = { submits: [], readbacks: [], readbackSubmissions: [] };
   const communityActions = {
     async submit(intent) {
       events.push('community-submit');
       calls.submits.push(structuredClone(intent));
       return submit ? submit(intent) : { accepted: true, actionId: intent.id };
     },
-    async readback(intent) {
+    async readback(intent, submission) {
       events.push('community-readback');
       calls.readbacks.push(intent.id);
-      return readback ? readback(intent) : { available: true, authoritative: true, visible: visibleIds.has(intent.id), actionId: intent.id };
+      calls.readbackSubmissions.push(structuredClone(submission));
+      return readback ? readback(intent, submission) : { available: true, authoritative: true, visible: visibleIds.has(intent.id), actionId: intent.id };
     }
   };
   return { ports: { ...h.ports, storage, communityActions }, repository, calls, conversationRecords };
@@ -204,10 +205,29 @@ test('reused pending reservation is reconciled by authoritative readback and nev
   const base = makeJob('thread-participation', 'recover-1');
   const job = createJob({ ...base, payload: { ...base.payload, followUp: true, followUpCount: 2, pendingReplyJobId: base.id, lastCommentCount: 4, lastCommentIds: ['human-4'], newCommentsSinceJoin: 3 } });
   await repository.reserveCommunityAction({ idempotencyKey: `${job.idempotencyKey}:community:2026-12-07:first-attempt`, actionType: job.kind, now });
+  const savedSubmissionEvidence = {
+    accepted: true,
+    verificationRequired: false,
+    verificationStatus: 'not-required',
+    verified: true,
+    remoteId: 'comment-recovered',
+    submittedAt: '2026-12-07T12:00:03.000Z'
+  };
+  ports.storage.outcomes.push({
+    actionId: job.id,
+    idempotencyKey: job.idempotencyKey,
+    transportOutcome: 'accepted',
+    recordedAt: '2026-12-07T13:00:00.000Z',
+    submissionEvidence: savedSubmissionEvidence
+  });
+  ports.storage.getPublicOutcome = async actionId =>
+    [...ports.storage.outcomes].reverse().find(outcome => outcome.actionId === actionId) ?? null;
   const result = await runHeartbeat({ runId: 'recover-run', leaseMs: 60_000, jobs: [job], heartbeatState: h.heartbeatState }, ports);
   assert.equal(result.job.state, 'completed');
   assert.equal(result.reconciledExistingReservation, true);
   assert.equal(calls.submits.length, 0);
+  assert.deepEqual(calls.readbackSubmissions[0], savedSubmissionEvidence,
+    'recovery must pass original submission evidence, never the later outcome-recorded timestamp');
   assert.equal(conversationRecords.length, 1);
   assert.equal(conversationRecords[0].pendingReplyJobId, null);
   assert.equal(conversationRecords[0].followUpCount, 2);
@@ -483,7 +503,7 @@ test('heartbeat and real Moltbook adapter contract complete a comment using only
     async getPostComments() { return { success: true, data: { comments: [{ id: 'comment-verified', content: 'A useful reply.', created_at: now, verification_status: 'verified', author: { id: 'rusty-id' } }] } }; },
     async getFollowingOverview() { return { complete: false, observedAgentNames: [] }; }
   };
-  const communityActions = createMoltbookCommunityActionClient({ apiKey: 'fake-key', readClient, fetchImpl: async (url, options) => { httpCalls.push({ url: new URL(url), options }); return { ok: true, status: 200, text: async () => JSON.stringify({ success: true, author: { id: 'agent-1', name: 'Agent_One' }, already_following: false, data: { comment: { id: 'comment-verified' } } }) }; } });
+  const communityActions = createMoltbookCommunityActionClient({ apiKey: 'fake-key', readClient, fetchImpl: async (url, options) => { httpCalls.push({ url: new URL(url), options }); return { ok: true, status: 200, text: async () => JSON.stringify({ success: true, author: { id: 'agent-1', name: 'Agent_One' }, already_following: false, data: { comment: { id: 'comment-verified', created_at: now } } }) }; } });
   const baseCommentJob = makeJob('thread-participation', 'adapter-comment');
   const commentJob = { ...baseCommentJob, payload: { ...baseCommentJob.payload, threadAuthorId: 'agent-1', threadAuthorName: 'Agent_One' } };
   const result = await runHeartbeat({ runId: 'adapter-comment-run', leaseMs: 60_000, jobs: [commentJob], heartbeatState: h.heartbeatState }, { ...h.ports, storage, communityActions });
@@ -567,4 +587,75 @@ test('a saved conversation follow-up survives the daily comment cap and executes
   assert.equal(conversationRecords[0].newCommentsSinceJoin, 5);
   assert.equal(conversationRecords[0].pendingReplyJobId, null);
   assert.equal((await repository.getCommunityActionBudgetSnapshot(h.clock.now())).buckets.ordinary_comment.used, 1);
+});
+
+test('accepted comment submission time is persisted for later readback-only reconciliation', async () => {
+  const h = createHarness({ now });
+  const submittedAt = '2026-12-07T12:00:03.500Z';
+  const { ports, calls } = communityPorts(h, {
+    submit: async () => ({
+      accepted: true,
+      submittedAt,
+      verificationRequired: true,
+      verificationStatus: 'pending',
+      verified: false,
+      result: { data: { comment: { id: 'comment-time-persisted', created_at: submittedAt } } }
+    }),
+    readback: async () => ({ available: false, authoritative: false, visible: false })
+  });
+  const result = await runHeartbeat({
+    runId: 'persist-comment-submission-time',
+    leaseMs: 60_000,
+    jobs: [makeJob('thread-participation', 'persist-comment-time')],
+    heartbeatState: h.heartbeatState
+  }, ports);
+  assert.equal(result.job.state, 'held');
+  const outcome = ports.storage.outcomes.at(-1);
+  assert.equal(outcome.submissionEvidence.remoteId, 'comment-time-persisted');
+  assert.equal(outcome.submissionEvidence.submittedAt, submittedAt);
+  assert.equal(calls.readbackSubmissions[0].submittedAt, submittedAt);
+  assert.equal(calls.submits.length, 1);
+});
+
+test('reused accepted reservation passes saved submission evidence, not the later outcome time, and never resubmits', async () => {
+  const h = createHarness({ now });
+  const submittedAt = '2026-12-07T12:00:01.000Z';
+  const recordedAt = '2026-12-07T12:00:04.000Z';
+  const { ports, repository, calls } = communityPorts(h, {
+    readback: async (_intent, submission) => {
+      assert.equal(submission.remoteId, 'comment-from-prior-outcome');
+      assert.equal(submission.submittedAt, submittedAt);
+      assert.equal(submission.recordedAt, undefined, 'later outcome-recorded time must not masquerade as the submission time');
+      return { available: true, authoritative: true, visible: true, verified: false,
+        verificationStatus: 'pending', remoteId: 'comment-from-prior-outcome' };
+    }
+  });
+  const base = makeJob('thread-participation', 'readback-recorded-at');
+  const reservationKey = `${base.idempotencyKey}:community:${now.slice(0, 10)}:first-attempt`;
+  const job = createJob({ ...base, payload: { ...base.payload, communityReservationKey: reservationKey } });
+  await saveOriginalIntent(ports.storage, job);
+  await repository.reserveCommunityAction({ idempotencyKey: reservationKey, actionType: job.kind, now });
+  await repository.markCommunityActionUncertain(reservationKey, now);
+  const previousOutcome = {
+    actionId: job.id,
+    idempotencyKey: job.idempotencyKey,
+    transportOutcome: 'accepted',
+    recordedAt,
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' },
+    submissionEvidence: { accepted: true, remoteId: 'comment-from-prior-outcome', submittedAt }
+  };
+  ports.storage.outcomes.push(previousOutcome);
+  ports.storage.getPublicOutcome = async actionId =>
+    [...ports.storage.outcomes].reverse().find(outcome => outcome.actionId === actionId) ?? null;
+  const result = await runHeartbeat({
+    runId: 'readback-uses-recorded-at',
+    leaseMs: 60_000,
+    jobs: [job],
+    heartbeatState: h.heartbeatState
+  }, ports);
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(calls.readbackSubmissions[0].submittedAt, submittedAt);
+  assert.equal(calls.readbackSubmissions[0].recordedAt, undefined);
+  assert.equal(calls.submits.length, 0);
 });

@@ -12,7 +12,13 @@ export function extractMoltbookVerificationChallenge(response) {
     obj(root?.post)?.verification, obj(root?.comment)?.verification,
     obj(root?.data?.data)?.verification
   ];
-  const c = values.find(v => obj(v));
+  const nested = values.find(v => obj(v));
+  const direct = [data, root, obj(data?.post), obj(data?.comment), obj(root?.post), obj(root?.comment)]
+    .find(value => value && (
+      typeof (value.verification_code ?? value.verificationCode) === 'string' ||
+      typeof (value.challenge_text ?? value.challengeText) === 'string'
+    ));
+  const c = nested ?? direct;
   if (!c) return null;
   return {
     verificationCode: typeof (c.verification_code ?? c.verificationCode) === 'string'
@@ -1757,7 +1763,13 @@ export function createMoltbookVerificationHandler({
         challenge.challengeText.length < 12 || challenge.challengeText.length > 3000) {
       return finish({ status: 'quarantined', verified: false, reason: 'challenge-shape-invalid' });
     }
-    const expiry = Date.parse(challenge.expiresAt ?? '');
+    const explicitExpiry = Date.parse(challenge.expiresAt ?? '');
+    const submittedAt = Date.parse(context.submittedAt ?? context.createdAt ?? '');
+    const expiry = Number.isFinite(explicitExpiry)
+      ? explicitExpiry
+      : Number.isFinite(submittedAt)
+        ? submittedAt + 5 * 60_000
+        : Number.NaN;
     if (!Number.isFinite(expiry)) {
       return finish({ status: 'quarantined', verified: false, decision: 'must-remain-held', reason: 'challenge-expiry-unknown' });
     }
@@ -1876,7 +1888,7 @@ export function createMoltbookVerificationHandler({
       return finish({ status: 'quarantined', verified: false, decision: 'must-remain-held', reason: 'challenge-solutions-do-not-agree' });
     }
     const decision = classifyVerificationDecision({
-      solution: first, expiresAt: challenge.expiresAt, now: clock(),
+      solution: first, expiresAt: new Date(expiry).toISOString(), now: clock(),
       localChecksPassed: true, independentParsesAgree: true
     });
     if (!decision.submitAllowed) {

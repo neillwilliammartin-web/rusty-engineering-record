@@ -82,7 +82,7 @@ test('community executor passes submission verification into readback and persis
     jobs: [job]
   });
 
-  assert.equal(readbackSubmission, submitResponse, 'readback must receive the exact submission result');
+  assert.deepEqual(readbackSubmission, { ...submitResponse, submittedAt: now }, 'readback must receive the exact submission result plus its accepted timestamp');
   assert.equal(result.status, 'processed');
   assert.equal(result.publicReadback, 'visible');
   assert.equal(result.resolution.state, 'visible');
@@ -94,6 +94,7 @@ test('community executor passes submission verification into readback and persis
     verificationRequired: false,
     verificationStatus: 'not-required',
     verified: true,
+    submittedAt: now,
     remoteId: 'comment-123'
   });
   assert.equal(outcomes[0].publicReadbackEvidence.remoteId, 'comment-123');

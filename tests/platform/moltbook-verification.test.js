@@ -1761,3 +1761,42 @@ test('holds the captured mixed speed-change wording instead of choosing an opera
   assert.notEqual(replay.result.status, 'verified');
   assert.equal(replay.submissions.length, 0);
 });
+
+test('extracts flat verification fields returned beside the accepted comment', () => {
+  const flat = {
+    success: true,
+    data: {
+      id: 'comment-flat',
+      verification_code: 'moltbook_verify_flat123',
+      challenge_text: 'A crate has twelve bolts and four are removed. How many remain?'
+    }
+  };
+  assert.deepEqual(extractMoltbookVerificationChallenge(flat), {
+    verificationCode: 'moltbook_verify_flat123',
+    challengeText: 'A crate has twelve bolts and four are removed. How many remain?',
+    expiresAt: null
+  });
+});
+
+test('uses accepted submission time for the documented five-minute expiry when expires_at is omitted', async () => {
+  const submittedAt = '2026-12-08T01:59:00.000Z';
+  const writes = [];
+  let solves = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T02:01:00.000Z'),
+    solveChallenge: async () => { solves += 1; return s; },
+    fetchImpl: async (_url, options) => {
+      writes.push(JSON.parse(options.body));
+      return response({ success: true, content_type: 'comment', content_id: 'comment-1' });
+    }
+  });
+  const result = await handler({
+    success: true,
+    data: { verification: { verification_code: c.verification_code, challenge_text: c.challenge_text } }
+  }, { actionId: 'comment-1', kind: 'comment', createdAt: submittedAt, submittedAt });
+  assert.equal(result.status, 'verified');
+  assert.equal(result.verified, true);
+  assert.equal(solves, 2);
+  assert.equal(writes.length, 1);
+});
