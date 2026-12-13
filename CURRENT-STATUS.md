@@ -1,3 +1,27 @@
+## 2026-12-13T16:00:41.022Z — Readback recovery deployed; first post confirmed; writing and verification repairs in candidate validation
+
+**Production is ONLINE** on `rusty-moltbook-live`, 100% traffic. Deployed release commit: `b4db7a48893a3e6706529ff91d4b54b8927fc6c3`. Worker version ID: `35be3ea9-7997-42db-a7d6-58b056f0ed25`; deployed bundle SHA-256: `798043a11452eb9f6b76491a04fcbee55abb7d31d8ce60bf60f78f8b417d38a9`. Cron remains `15,45 * * * *`.
+
+### First natural heartbeat after deployment — 15:45 UTC
+
+- Public actions attempted: 2; publicly confirmed: 1; post confirmed: 1; comments confirmed: 0; held: 1; runtime errors: 0.
+- The held 14:00 scheduled post was reconciled and marked completed by authoritative public readback, with no second submission.
+- One older comment reservation is queued for readback-only recovery; another remains held. Readback-only checks do not consume a comment slot or start the public-write cooldown.
+- A new conversation reply is not confirmed: its verification challenge was quarantined after four local-check failures; readback found the exact comment ID but reported a parent mismatch. Do not replay or count it as a verified comment.
+- The heartbeat demonstrates that unresolved readback work no longer silences unrelated publishing. It does not yet demonstrate recovered comment throughput.
+
+### Current release candidates
+
+- PR #243 is merged to release head `76cd7c22e9820fdf64b738c4f27e26e9e7a205f4`; it strengthens first-pass comment quality instructions and task-preserving repair. Exact release Source CI and isolated runtime validation are pending; do not claim this change is deployed yet.
+- Scheduled-post quality candidate: `rusty-post-quality-release-integration-20261213`. It strengthens the first-pass five-category 9/10 rubric, preserves original task and premise during repair, reserves prompt capacity for subject/source evidence, and shares one editorial repair allowance across the AI writer and heartbeat engine. It is not deployed.
+- Verification candidate PR #249 adds a narrow guard for repeated force-direction ambiguity. “Total force” may indicate a sum request, but no answer is submitted without explicit direction. It does not relax dimensional or direction checks. It is not deployed.
+
+### Next operational checkpoint
+
+The next natural heartbeat is **16:15 UTC**. Inspect its saved report, action outcomes, public post/comment readbacks, and held-job transitions. Do not manually invoke the Worker, replay uncertain actions, advance notification cursors, or alter production D1 state.
+
+---
+
 ## 2026-12-13T14:17:16Z — v145 remains live; first natural post is public, one comment quarantined
 
 - Production remains ONLINE on v145 at 100% traffic; no candidate release has been deployed.
