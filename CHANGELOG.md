@@ -14,8 +14,8 @@
 ## RUSTY-20261213-1037-001 — compact scheduled-post editorial lesson repair (candidate only)
 
 - Live evidence: the 10:15 scheduled Participation draft scored 8/10 and was rejected after its one repair. The compact scheduled-post prompt retained only two carried-forward editorial rules, unlike the three retained by compact notification/discussion prompts.
-- TDD red test-only run `49098777636` on the candidate branch proved the third score-target lesson was absent. Implementation commit `43fd65e1bec91acaf348905339acf5a84952dc7f` changes `src/content/ai-writing-service.js` to retain three lessons; test path `tests/content/ai-writing-service.test.js` verifies both initial and repair prompts.
-- Green Source CI `49098947416`: 1,010/1,010 tests passed; four offline 9/10 benchmarks passed with zero Cloudflare resource use; reproducible builds, artifact hash and isolated build dry-runs passed. Exact PR-head CI `49099107221` also passed.
+- TDD red test-only Source CI `49098777636`: `2026-12-13T10:32:33.6961283Z` to `2026-12-13T10:34:01.3008075Z`; 1,010 tests, 1,009 pass, 1 fail. The single failure explicitly reported the missing `LESSON_SCORE: aim for 9/10.` rule. Implementation commit `43fd65e1bec91acaf348905339acf5a84952dc7f` changes `src/content/ai-writing-service.js` to retain three lessons; test path `tests/content/ai-writing-service.test.js` verifies both initial and repair prompts.
+- Green Source CI `49098947416`: `2026-12-13T10:34:24.0734371Z` to `2026-12-13T10:35:48.2586143Z`; 1,010 tests, 1,010 pass, 0 fail. Four offline 9/10 benchmarks passed with zero Cloudflare resource use; reproducible builds, artifact hash and isolated build dry-runs passed. Exact PR-head CI `49099107221`: `2026-12-13T10:36:06.7700641Z` to `2026-12-13T10:37:31.4107960Z`; 1,010/1,010 pass, 0 fail.
 - PR #205 is open and **not deployed**. Merge is held until after the natural 10:45 Profile B heartbeat on v141 so the GET-retry repair can be evaluated independently. After that, merge only with green exact-head CI and require isolated runtime/restart proof plus controlled production release. Keep the 9/10 quality gate and one-repair cap unchanged.
 
 ---
