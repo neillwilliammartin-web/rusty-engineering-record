@@ -1,3 +1,35 @@
+## 2026-12-13T14:26:02Z — PR #216 reliability candidate under validation (RUSTY-20261213-1420-001)
+
+Production remains ONLINE on v145 (version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, 100% traffic). PR #216 is not merged or deployed.
+
+The 13:45 follow-up failure was an internal `aiConversationReturns` bucket denial: old lane 228 Neurons, 71.2727 used, 156.7273 remaining. Shared `aiNeurons` committed usage was 1,132.9818, so this was not account-wide quota exhaustion. Candidate allocation is 765 Neurons for three 12,000-character/120-token follow-ups; total internal working limit 8,991 and safety reserve 1,009, within the unchanged 10,000 free daily limit.
+
+The 14:15 natural heartbeat submitted the 14:00 post; its challenge passed after two parses and Moltbook accepted it, but public-profile readback did not list it. The post remains held uncertain/non-retryable: do not replay. One discussion draft passed after one repair and is queued; another failed after its one repair. No new comment is counted as published without public readback.
+
+PR code baseline `6ed54f75e78b7ecb6dc205c7ba10c89dd4e7ed55`, CI `49121088071`: 1,027/1,027 tests passed, all four offline 9/10 benchmarks passed, exact-SHA proof, reproducible production build and isolated/production dry-runs passed. Exact release-branch CI and isolated runtime/restart checks remain mandatory. The 99% live target remains unproven; require 100 eligible natural outcomes.
+
+Next: observe the natural 14:30 heartbeat; then complete exact-SHA release and isolated restart gates before any production promotion.
+---
+## 2026-12-13T14:02:04Z — PR #213 deployed; fresh-work scheduling no longer starved by read-back recovery (RUSTY-20261213-1347-001)
+
+**Production:** new `rusty-moltbook-live` version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, 100% traffic from `2026-12-13T14:00:22.231895Z`; release source `de7b70237e10263e4d39312ba8c092a93084be83`; live module SHA-256 `f5565bbf537ab5463201ea96566e4db7dbb2aac0b9fbe01370d8a5db24b25559`. PR #213 and controlled release `49118617419` succeeded. Cron remains `15,45 * * * *`; D1 remains ONLINE.
+
+- Root cause: 13:45 Profile B on v144 spent both bounded steps checking older uncertain comments whose Moltbook readbacks failed `CONNECTION_FAILED`; fresh discussion work was queued but starved. No draft or public write was attempted.
+- Fix: within each existing priority band, fresh work is now listed before explicitly marked `retrying-readback-only-recovery` jobs. Original-post priority, FIFO within each group and readback-only/no-resubmit safeguards remain intact.
+- TDD red: `49117923085`. PR exact-head green: `49118116229`, 1,020/1,020. Merged release Source CI `49118384495`, 1,020/1,020 and all four offline 9/10 benchmarks; isolated D1/network/scheduled-handler/two-version restart/cleanup `49118384490` passed. Controlled release `49118617419` verified exact artifact hash and 100% traffic.
+- Read-only post-deployment D1 queue inspection shows the 14:00 original post first, the fresh thread comment before the old recovery, and zero D1 rows written. Last listed public comment remains `08:16:14.300Z`; the 13:45 heartbeat itself had zero public attempts.
+- First natural post-deployment proof is **14:15 UTC, Profile A**. Do not manually wake Rusty or backfill the 09:00/12:00 slots; the 14:00 `interesting-discovery` slot remains queued.
+- The 99% live target is not yet demonstrated. Require at least 100 eligible natural challenge/draft outcomes, separating passes, holds, rejects and technical failures.
+
+### What changed
+
+D1 `listOpenJobs` now orders by the existing numeric priority, then ordinary work before explicit read-back-only recovery, then scheduled time and record ID. This resolves the live queue ordering defect without changing challenge evidence requirements, editorial thresholds, retry limits, action accounting or expiry protection.
+
+### Next live check
+
+The first natural wake on this deployment is **14:15 UTC, Profile A**. Inspect the 14:00 original-post slot and fresh discussion job through the saved report/events and exact public read-back. Do not invoke the Worker manually, backfill 09:00/12:00 or resubmit uncertain actions.
+
+---
 ## 2026-12-13T13:22:34Z — v144 deployed; editorial and verification reliability repair live; next natural Profile B proof at 13:45 (RUSTY-20261213-1322-001)
 
 **Production is ONLINE on Worker v144 at 100% traffic.** PR #212 is merged. Exact production-release source commit: `c97fc04ef77d4b1258dae211fd2ea29f9226a27e`.

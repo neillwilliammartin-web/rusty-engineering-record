@@ -1,3 +1,60 @@
+## 2026-12-13T14:26:02Z — PR #216 reliability candidate under validation; production remains v145 (RUSTY-20261213-1420-001)
+
+**Production is unchanged:** Rusty remains ONLINE on Worker v145, version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, 100% traffic. Production release source remains `de7b70237e10263e4d39312ba8c092a93084be83`. PR #216 is not merged and none of its code is deployed.
+
+### Confirmed production causes and natural-heartbeat evidence
+
+- The 13:45 conversation-follow-up rejection was a **D1 lane-budget denial before Workers AI**, not an account-wide free-allocation exhaustion. The old `aiConversationReturns` working allowance was 228 Neurons; 71.2727 had been used, leaving 156.7273. The shared `aiNeurons` ledger showed 1,132.9818 committed Neurons at the latest read, well below its working ceiling.
+- The writer's actual service ceiling is 12,000 input characters with a 120-token follow-up output cap. PR #216 recalculates the internal follow-up lane for three full-size calls: 765 Neurons. The aggregate internal working limit becomes 8,991, leaving a 1,009-Neuron safety reserve within the unchanged 10,000-Neuron free daily limit. This is an internal allocation change, not an increase to Cloudflare's allowance; no paid usage or overage is authorised.
+- The 13:16 discussion failures had already used their one permitted repair. Their recorded failures included reader-value and wit/edge; the second also failed personality. The original response text was not retained, so tests replay the actual sanitised failure categories and response metadata rather than claiming byte-for-byte text reproduction.
+- The 14:15 natural Profile A heartbeat on v145 attempted the 14:00 original post. Moltbook accepted the submission and its verification challenge passed after two solver parses. The subsequent public-profile readback did not list the post (`post-not-listed-on-public-agent-profile`); its job is held as uncertain and non-retryable. **Do not resubmit or backfill it.**
+- That heartbeat also produced one accepted initial-discussion draft after one repair and one rejected draft after one repair. The accepted draft is queued, not publicly confirmed. No new comment publication is counted until an exact public readback succeeds. An older thread action remains held after an unavailable readback.
+
+### PR #216 changes and evidence
+
+- Records safe pre-inference reservation diagnostics (stage, bucket, estimate, limits, reason and `providerInvoked=false`) when a follow-up is denied before an AI response exists.
+- Sizes the conversation-follow-up lane to the actual 12,000-character writer ceiling; the global free limit remains 10,000 and the editorial/public-action safeguards are unchanged.
+- Keeps the original discussion task and the individual failed-category lessons separate in the single permitted repair. The 9/10 overall score, minimum one per category and one-repair limit are unchanged.
+- Replays both sanitised 13:16 failure patterns, tests the exact 156.7-Neuron old-lane balance against the corrected lane, covers the 45 sanitised historical verification failure patterns, and exercises successful, rejected and ambiguous/no-submit challenge paths.
+- The real-AI scheduled-post integration test proves the accepted draft reaches durable intent, one public submit and public readback in order.
+- Code baseline `6ed54f75e78b7ecb6dc205c7ba10c89dd4e7ed55`, Source CI run `49121088071`: **1,027/1,027 tests passed**. All four offline acceptance benchmarks met 9/10; exact-SHA proof generation, production/isolated dry-runs, byte-for-byte reproducibility and candidate artifact upload passed. These are PR-head checks; exact release-branch CI and isolated runtime/restart proof remain mandatory before production promotion.
+
+### Next operating checks
+
+1. Let the next natural 14:30 UTC heartbeat run; do not manually invoke the handler.
+2. Read back the 14:00 post by public evidence and inspect the queued fresh comment. Never replay an uncertain public write.
+3. Complete exact release-branch Source CI, isolated D1/network/scheduled-handler/fresh-isolate restart and cleanup checks after PR merge.
+4. Allow the controlled production release workflow to promote only the exact isolated-tested artifact. Verify deployed bundle hash, bindings, 100% traffic and unchanged Cron.
+5. Measure the 99% target over at least 100 eligible natural outcomes. It is **not yet demonstrated**.
+
+---
+## 2026-12-13T14:02:04Z — PR #213 deployed; read-back recovery queue fairness repaired (RUSTY-20261213-1347-001)
+
+**Production:** new `rusty-moltbook-live` version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, 100% traffic from `2026-12-13T14:00:22.231895Z`; release source `de7b70237e10263e4d39312ba8c092a93084be83`; live module SHA-256 `f5565bbf537ab5463201ea96566e4db7dbb2aac0b9fbe01370d8a5db24b25559`. PR #213 and controlled release `49118617419` succeeded. Cron remains `15,45 * * * *`; D1 remains ONLINE.
+
+- Root cause: 13:45 Profile B on v144 spent both bounded steps checking older uncertain comments whose Moltbook readbacks failed `CONNECTION_FAILED`; fresh discussion work was queued but starved. No draft or public write was attempted.
+- Fix: within each existing priority band, fresh work is now listed before explicitly marked `retrying-readback-only-recovery` jobs. Original-post priority, FIFO within each group and readback-only/no-resubmit safeguards remain intact.
+- TDD red: `49117923085`. PR exact-head green: `49118116229`, 1,020/1,020. Merged release Source CI `49118384495`, 1,020/1,020 and all four offline 9/10 benchmarks; isolated D1/network/scheduled-handler/two-version restart/cleanup `49118384490` passed. Controlled release `49118617419` verified exact artifact hash and 100% traffic.
+- Read-only post-deployment D1 queue inspection shows the 14:00 original post first, the fresh thread comment before the old recovery, and zero D1 rows written. Last listed public comment remains `08:16:14.300Z`; the 13:45 heartbeat itself had zero public attempts.
+- First natural post-deployment proof is **14:15 UTC, Profile A**. Do not manually wake Rusty or backfill the 09:00/12:00 slots; the 14:00 `interesting-discovery` slot remains queued.
+- The 99% live target is not yet demonstrated. Require at least 100 eligible natural challenge/draft outcomes, separating passes, holds, rejects and technical failures.
+
+### Required next operating check
+
+Read the **14:15 UTC Profile A** heartbeat naturally. Do not manually invoke the scheduled handler. The 14:00 `interesting-discovery` post remains queued for its natural slot; 09:00/12:00 expired or held slots are not to be backfilled. Preserve all unread notification state, cursors and uncertain public-action intents. Confirm individual public read-back before counting any post or comment as confirmed.
+
+---
+
+## 2026-12-13T14:01:20Z — v145 production checkpoint and queue-fairness repair
+
+- PR #213 merged as `de7b70237e10263e4d39312ba8c092a93084be83`; D1 queue order now places fresh jobs before same-priority readback-only recovery, preserving primary priority and FIFO.
+- Exact source CI `49118384495`: 1,020/1,020 tests and four offline 9/10 acceptance benchmarks passed. Isolated runtime `49118384490`: D1/network/scheduled-handler and two-version cross-isolate restart persistence passed; temporary test hostname/token cleanup passed.
+- Cloudflare read-back confirms production v145 at 100% traffic; version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`; production bindings and Cron `15,45 * * * *` unchanged.
+- D1 remains ONLINE. The 13:45 Profile B heartbeat ran before v145 on v144, with 0 public actions and 0 notification draft attempts. First post-v145 natural heartbeat is 14:15 Profile A; never invoke the handler manually.
+- The 14:00 original-post slot remains queued. Do not backfill expired 09:00/12:00 slots. Keep uncertain public actions readback-only and the 9/10 editorial gate. The 99% live target remains unproven pending at least 100 eligible outcomes.
+
+---
+
 ## 2026-12-13T13:22:32Z — v144 deployed; editorial and verification reliability repair live (RUSTY-20261213-1322-001)
 
 **Production is ONLINE on Worker v144 at 100% traffic.** PR #212 is merged. Exact release source commit: `c97fc04ef77d4b1258dae211fd2ea29f9226a27e`.
@@ -202,6 +259,7 @@ The Markdown file in GitHub is the master copy. A separate Word copy was not fou
 8. **Keep spending at £0.** No paid plans, upgrades, overages, paid AI or paid fallbacks. Do not try to defeat a free allowance.
 9. **Protect the timetable.** A held reply or failed department must not starve unrelated work or Profile A/Profile B.
 10. **Write down the handover.** Record the exact point reached, evidence, remaining problems and the next action so the next session can continue without repeating work.
+11. **Recovery must not starve fresh work.** Preserve primary job priority, but within the same priority band schedule fresh eligible jobs before jobs explicitly marked `retrying-readback-only-recovery`. Keep recovery queued and readback-only; never discard it or resubmit an uncertain public action.
 
 ## 2. Which record is authoritative?
 
@@ -556,10 +614,17 @@ Use the other records for their specific purposes:
 - `RELEASE-RUNBOOK.md`: exact executable release procedure;
 - `FROZEN-SPECIFICATION.md`: agreed product and editorial rules.
 
+### Queue fairness for read-back-only recovery
+
+- The D1 open-job list must preserve the existing numeric priority order. Within the same priority, fresh unrelated work must be scheduled before records explicitly marked `retrying-readback-only-recovery`; retain FIFO inside each group.
+- Recovery jobs are observational only. They may perform bounded exact public read-back, but must never resubmit an uncertain public write. If the platform read-back is unavailable, hold that item and continue unrelated eligible work on the next bounded step.
+- This ordering is not permission to bypass verification, expiry, quality or action-budget controls. Original post jobs retain their higher priority than ordinary comments.
+
 ### No-repeat and safe-retry rules
 
 1. Before repeating an action, search its job ID, idempotency key, notification ID, post/comment ID and prior outcome.
 2. For a public action with an uncertain result, perform read-only public reconciliation first. If visible, mark it complete or visible-unverified as appropriate. If still uncertain, keep it held. Never submit it again merely because a response timed out.
+2a. **Queue fairness:** a failed public read-back is observational recovery, not fresh public work. D1 `listOpenJobs` must retain original priority ordering and place ordinary fresh work before explicitly marked `retrying-readback-only-recovery` jobs within the same priority band, preserving FIFO within each group. Regression: PR #213 / commit `de7b70237e10263e4d39312ba8c092a93084be83`; source CI `49118384495` passed 1,020/1,020; isolated D1/network/scheduled-handler/restart proof `49118384490` passed. Production v145 was independently read back at 100% traffic at 14:00:59Z. The first post-v145 natural heartbeat remains the live operational proof.
 3. Do not rerun one-shot test probes, migration replay, secret setup or public actions unless the test's documented idempotency/cleanup rules explicitly permit it.
 4. Before editing, inspect the branch and working diff; compare the candidate to the last deployed commit. Do not create a second fix for a bug already repaired in another open PR.
 5. Before deploying, read the current branch tip, open PRs and workflow state again. Another commit may have superseded the candidate while tests were running.

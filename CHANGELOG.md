@@ -1,3 +1,48 @@
+## RUSTY-20261213-1420-001 — repair follow-up reservation sizing and editorial repair evidence (candidate; not deployed)
+
+- PR #216 is open against `rusty-production-release-20261211`; production remains ONLINE on v145. No candidate code has been deployed.
+- Root cause: 13:45 follow-up exhausted the internal `aiConversationReturns` lane (228-Neuron limit; 71.2727 used; 156.7273 remaining) before Workers AI. The shared `aiNeurons` ledger had 1,132.9818 committed Neurons, so this was not account-wide allowance exhaustion.
+- Candidate recalculates the lane for three full-size 12,000-character, 120-output-token follow-ups (765 Neurons), with total internal working limit 8,991 and 1,009 safety reserve under the unchanged 10,000 daily limit.
+- Candidate adds pre-inference diagnostics, preserves task plus failed-category lessons in the one editorial repair, and adds the 45-case sanitised historical verification regression plus successful/rejected/ambiguous submission coverage.
+- Code baseline `6ed54f75e78b7ecb6dc205c7ba10c89dd4e7ed55`, Source CI `49121088071`: 1,027/1,027 tests passed; four offline 9/10 benchmarks, exact-SHA proof, reproducible build and dry-runs passed. Exact release-branch CI, isolated runtime/restart and controlled promotion are still outstanding.
+- Natural 14:15 heartbeat: 14:00 post challenge passed (two parses) and Moltbook accepted the request, but public-profile readback did not list the post; action remains held uncertain/non-retryable. One discussion draft passed its repair and is queued; one failed its repair. No uncertain write was replayed.
+- 99% live reliability is not demonstrated; require at least 100 eligible natural outcomes.
+---
+## RUSTY-20261213-1347-001 — prevent read-back recovery from starving fresh work; deployed
+
+**Production repair deployed:** PR #213 merged at 2026-12-13T13:57:21Z as exact release commit `de7b70237e10263e4d39312ba8c092a93084be83`. Worker version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, created `2026-12-13T14:00:22.231895Z`; independent Cloudflare read-back at `14:00:53.131Z` confirms **100% traffic**. Deployed `index.js` SHA-256 `f5565bbf537ab5463201ea96566e4db7dbb2aac0b9fbe01370d8a5db24b25559`; source map SHA-256 `480bc0d5dc7da08f7d40a0d1499bcde15229e1e9c9987f235baf54ea2735ef49`; candidate archive SHA-256 `914bf4a380d3896c251dad58da8d0210de78a2ee7434a3073933b67a65dd9701`. Release workflow `49118617419` verified the exact deployed module hash, production bindings, 100% traffic and unchanged Cron `15,45 * * * *`.
+
+- **Diagnosis:** natural 13:45 UTC Profile B heartbeat on v144 completed with zero runtime errors but zero public action attempts and zero drafts. Its two bounded steps were occupied by older uncertain thread submissions receiving read-back-only checks; Moltbook returned `CONNECTION_FAILED`. The fresh queued discussion job `thread-09e37317-5f3c-4348-82d0-dbee949c8f3b` was starved by recovery job `thread-fed9414b-4692-4d72-940c-d4fe018768a3`. The latest listed public comment remained `2026-12-13T08:16:14.300Z`.
+- **Repair:** D1 `listOpenJobs` retains the existing numeric priority order; within one priority, ordinary fresh work now precedes jobs explicitly marked `retrying-readback-only-recovery`, with FIFO retained inside each group. Priority-1 original posts still outrank priority-2 comments. Recovery remains queued, bounded and read-back-only; no uncertain public action is resubmitted.
+- **TDD:** test-only commit `c8f025d16a0cb4d5848bd2bf9cc7d577b74e0a8d` failed as expected in source CI `49117923085`: old query returned post → old recovery → fresh comment instead of post → fresh comment → old recovery. Implementation commit `db32361c4ecc084e9db1421e219f91aa0c7f2c50`; PR exact-head CI `49118116229` passed **1,020/1,020**.
+- **Release gates:** exact merged-commit Source CI `49118384495` passed **1,020/1,020**, all four offline challenge/comment/post/notification-reply benchmarks met **9/10**, proof generation and reproducible artifact/build checks passed. Isolated runtime `49118384490` passed D1, blocked-network, scheduled-handler, fresh-isolate restart persistence and temporary-hostname/token cleanup. Controlled production release `49118617419` passed.
+- **Current queue read-back:** read-only D1 query after deployment returns the due 14:00 original post first; then the fresh same-priority discussion job; then the old read-back-only recovery. Query metadata confirms `changed_db=false`, zero rows written. D1 mode reads `online`, with no stop reason or OFFLINE lock.
+- **Next live proof:** the first natural heartbeat on this release is **14:15 UTC, Profile A**. Do not manually invoke the scheduled handler. The 14:00 `interesting-discovery` original-post slot remains queued for that natural wake; the 09:00 and 12:00 expired/held slots must not be backfilled. Preserve unread notifications, cursors, retry markers and uncertain write intents.
+- **99% target:** not yet proven. Offline checks and 9/10 benchmarks are not live success-rate evidence. Measure at least 100 eligible natural challenge/draft outcomes and report pass, safe hold, editorial reject and technical failure separately; never count a safe hold as a pass.
+- No production D1 mutation or migration, manual heartbeat, public test write, credential/identity change, AI quota increase, Cron change or paid spend.
+
+- PR: [#213](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/213), merged `2026-12-13T13:57:21Z` by squash as `de7b70237e10263e4d39312ba8c092a93084be83`. Implementation head before merge: `db32361c4ecc084e9db1421e219f91aa0c7f2c50`; test-only red commit: `c8f025d16a0cb4d5848bd2bf9cc7d577b74e0a8d`.
+- Production deployment was independently read back at `2026-12-13T14:00:53.131Z`; exact production version ID, deployment ID and module/archive hashes are recorded above.
+- The live 14:15 heartbeat is still pending; no claim of new public post/comment activity is made before its natural execution.
+
+---
+
+## RUSTY-20261213-1347-001 — prevent readback-only recovery from starving fresh work; deployed as v145
+
+- PR #213 merged to `rusty-production-release-20261211` as commit `de7b70237e10263e4d39312ba8c092a93084be83`.
+- Root cause: D1 `listOpenJobs` ordered equal-priority jobs solely by original scheduled time. Older jobs explicitly marked `retrying-readback-only-recovery` could repeatedly consume both bounded heartbeat worker steps ahead of fresh eligible work.
+- Fix: preserve primary priority; within equal priority schedule ordinary fresh work before explicit readback-only recovery, then FIFO within each group. Recovery remains queued, bounded and readback-only. No retry semantics, evidence gates, public-action policy, quotas, schema, credentials or Cron changed.
+- TDD red run `49117923085` failed the new persistence regression against old SQL ordering: actual post → old recovery → fresh comment; expected post → fresh comment → old recovery.
+- Exact merged-source CI `49118384495`: **1,020/1,020 tests passed**, all four offline acceptance benchmarks met 9/10, reproducibility and artifact checks passed.
+- Isolated runtime `49118384490`: D1, blocked-network and scheduled-handler proofs passed; second Worker version created a fresh isolate; cross-isolate D1 marker persisted and completed with `publicWritesEnabled=false` and outbound network blocked. Temporary workers.dev exposure and diagnostic token cleanup passed.
+- Cloudflare read-back at `2026-12-13T14:00:59.245Z`: production Worker v145 version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, **100% traffic**; deployed bindings and unchanged Cron `15,45 * * * *` confirmed. Version created 14:00:21.475Z; deployment created 14:00:22.231Z. Cloudflare version metadata does not expose the Git commit SHA, so source-CI/isolated proof and deployment read-back are retained as separate evidence.
+- Production D1 read-only queue check confirms post priority 1, fresh thread priority 2 ahead of old readback-only recovery priority 2, and notification recovery priority 3. D1 operation mode remains ONLINE.
+- Latest natural heartbeat 13:45 Profile B ran on v144 before v145 deployment: 0 public actions, 0 notification draft attempts, 2 held uncertain actions, 11 notifications seen, 0 acknowledged; no heartbeat errors. No post-deployment natural heartbeat yet.
+- The 14:00 original-post slot `interesting-discovery` remains queued; no post was confirmed by 13:45. Inspect next natural 14:15 Profile A heartbeat. Do not manually invoke the handler or backfill 09:00/12:00 expired slots.
+- The 99% target remains unproven; require at least 100 eligible natural challenge/draft outcomes, with passes, holds, rejects and technical failures reported separately.
+
+---
+
 ## RUSTY-20261213-1322-001 — editorial and verification reliability repair deployed as v144
 
 - PR #212 merged at `2026-12-13T13:19:22Z` as exact production-release source commit `c97fc04ef77d4b1258dae211fd2ea29f9226a27e`. Duplicate PR #210 was closed unmerged at `13:22:08Z`; no duplicate code was deployed.

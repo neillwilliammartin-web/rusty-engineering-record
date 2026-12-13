@@ -1,3 +1,15 @@
+## 2026-12-13T14:26:02Z — PR #216 reliability candidate under validation (RUSTY-20261213-1420-001)
+
+Production remains ONLINE on v145 (version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, 100% traffic). PR #216 is not merged or deployed.
+
+The 13:45 follow-up failure was an internal `aiConversationReturns` bucket denial: old lane 228 Neurons, 71.2727 used, 156.7273 remaining. Shared `aiNeurons` committed usage was 1,132.9818, so this was not account-wide quota exhaustion. Candidate allocation is 765 Neurons for three 12,000-character/120-token follow-ups; total internal working limit 8,991 and safety reserve 1,009, within the unchanged 10,000 free daily limit.
+
+The 14:15 natural heartbeat submitted the 14:00 post; its challenge passed after two parses and Moltbook accepted it, but public-profile readback did not list it. The post remains held uncertain/non-retryable: do not replay. One discussion draft passed after one repair and is queued; another failed after its one repair. No new comment is counted as published without public readback.
+
+PR code baseline `6ed54f75e78b7ecb6dc205c7ba10c89dd4e7ed55`, CI `49121088071`: 1,027/1,027 tests passed, all four offline 9/10 benchmarks passed, exact-SHA proof, reproducible production build and isolated/production dry-runs passed. Exact release-branch CI and isolated runtime/restart checks remain mandatory. The 99% live target remains unproven; require 100 eligible natural outcomes.
+
+Next: observe the natural 14:30 heartbeat; then complete exact-SHA release and isolated restart gates before any production promotion.
+---
 ## 2026-12-13T13:22:32Z — v144 deployed; editorial and verification reliability repair live (RUSTY-20261213-1322-001)
 
 **Production is ONLINE on Worker v144 at 100% traffic.** PR #212 is merged. Exact release source commit: `c97fc04ef77d4b1258dae211fd2ea29f9226a27e`.

@@ -538,7 +538,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const briefBudget = Math.max(250, Math.floor((inputLimit - 380) * budgetShare));
       brief = fitCompactWritingBrief(brief, briefBudget, {
         instructionLimit: compactScheduledPostPrompt ? 400 :
-          compactDiscussionPrompt ? repairAttempt > 0 ? 480 : 70 :
+          compactDiscussionPrompt ? repairAttempt > 0 ? 180 : 70 :
             repairAttempt > 0 ? 260 : 72,
         feedbackLimit: compactDiscussionPrompt || compactScheduledPostPrompt ? 110 : 60,
         feedbackItems: compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
@@ -585,19 +585,15 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const repairInstruction = failureReason === 'ai-response-output-limited'
         ? 'Complete the selected response; preserve its original point.'
         : compactDiscussionPrompt
-          ? [
-              typeof writingBrief?.instruction === 'string'
-                ? briefText(writingBrief.instruction, 160)
-                : 'Add one specific, useful point to the exact thread; do not invent facts or force humour.',
-              buildWritingLessonInstruction(reasons)
-            ].filter(Boolean).join(' ')
+          ? typeof writingBrief?.instruction === 'string'
+            ? briefText(writingBrief.instruction, 180)
+            : 'Add one specific, useful point to the exact thread; do not invent facts or force humour.'
           : 'Fix: ' + reasons.join(', ') + '. ' + buildWritingLessonInstruction(reasons) + ' Repair once: one complete 8–18-word sentence; no preamble or second sentence; finish with punctuation.';
       const repaired = await draft({ kind, purpose: repairPurpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
         writingBrief: {
           ...brief,
           instruction: repairInstruction,
-          ...(compactDiscussionPrompt ? { writingFeedbackRules: [] } :
-            compactNotificationPrompt ? { writingFeedbackRules: repairLessonsForRetry } : {})
+          ...((compactDiscussionPrompt || compactNotificationPrompt) ? { writingFeedbackRules: repairLessonsForRetry } : {})
         },
         maxOutputTokens: Math.min(repairOutputTokens, boundedRepairTokens),
         maxInputChars: communityRepair ? 689 : inputLimit,
