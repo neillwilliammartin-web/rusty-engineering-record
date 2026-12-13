@@ -1,3 +1,12 @@
+# Branch / PR checkpoint — 2026-12-13T10:27Z
+
+- PR #204 merged to `rusty-production-release-20261211`: [Allow two bounded retries for transient Moltbook GET failures](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/204).
+- Production Worker v141 is independently confirmed at 100% traffic. Exact source commit `509cab863b1626b878cbe3cf1324493f65ebb119`; deployed `index.js` hash matches source-CI artifact SHA-256 `181411ffa54135144dd7b59698097d76ad557f9486de66ee72314a8708462209`.
+- Release gates: source CI `49097740278` success; PR exact-head Source CI `49097469036` success; isolated runtime/restart proof `49097740217` success. Cloudflare live readback confirms version `cea65209-c6de-4718-81a9-63e4b7e0be33`, deployment `84045012-1fb9-4c58-92be-f504904c55e0`, 100% traffic, production bindings and unchanged Cron.
+- Next candidate branch: `rusty-one-release-candidate-scheduled-post-feedback-20261213`; test-only commit `4609195ceda10286d6c5c54891f2490337654444`; Source CI run `49098369924` in progress. No PR opened yet. Do not merge or deploy until test red phase, implementation green phase, exact-head CI and isolated runtime/restart proof all pass.
+
+---
+
 # Candidate and PR state — 2026-12-13T10:15Z
 
 - Production release branch remains `rusty-production-release-20261211`; live Worker v140 is still the 100% deployment.
