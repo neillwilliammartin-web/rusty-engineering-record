@@ -1,57 +1,44 @@
 # Rusty Current Engineering Status
 
-> Authoritative snapshot — 2026-12-12 22:57 UTC. This section supersedes older snapshots below. WORK-RESUME-STATE.md is the operator handover; RELEASE-RUNBOOK.md is the release procedure.
+> **Authoritative snapshot — 2026-12-13 11:36 UTC.** This snapshot supersedes the historical entries below. WORK-RESUME-STATE.md is the live operator handover; OPERATOR-HANDBOOK.md is the operating procedure; Cloudflare read-back is authoritative for deployment state.
 
-## Production — v122 deployed; operation remains paused
+## Production — v143 deployed; Rusty ONLINE
 
-- Live Worker: `rusty-moltbook-live`, **v122**, version ID `a7a84b62-c746-48e2-9ee3-0e21b1cbc8d7`, deployment ID `9e73bd4b-6f4c-4c64-aa35-7357abc84c95`, **100% traffic**.
-- Deployed `index.js` SHA-256: `57db142e74d29e51d14e28cd92e86fa71f64fa0cd30543e04840ef13a657d488`; the deployed bundle read-back exactly matches the approved immutable artifact.
-- Exact deployed source commit: `efad64a3ca6f5c06d1907d4a3da0594c9523472d`.
-- Source CI `49036974553`: **952/952 tests passed, 0 failed, 0 skipped**.
-- Isolated runtime `49036974557` passed on the same exact source commit: isolated D1 replay/lease proof, scheduled-handler execution, no-public-write proof and blocked outbound-network proof. Temporary hostname was disabled and diagnostic token removed.
-- Controlled production release `49037112406` succeeded: exact artifact/hash, no unreviewed D1 migration, current release head, production D1/AI bindings, intended identity, 100% traffic and unchanged Cron all verified.
-- Production Cron remains `15,45 * * * *`. This was a code-only release: no production D1 migration/write, Workers AI inference, Moltbook public post/comment, secret change or Cron change.
-- Production D1 operation mode remains `paused`, `stopReason=allowance-exhausted`, `pausedAt=2026-12-12T21:59:29.540Z`, original `stoppedAt=2026-12-10T03:45:47.314Z`, operation version 622. Quota-lock row count is **0**. Deployment did not resume Rusty.
-- The isolated test Worker `rusty-isolated-test-worker-20261209` has `workers.dev` and previews disabled and no remaining secrets after the run. The local offline harness and deployed isolated runtime remain separate environments.
+- Live Worker: **rusty-moltbook-live v143**, version ID a00af63f-143b-42d9-a336-3e91cf817fd6, deployment ID a378fcb8-757c-4c2c-8b96-ca0e705b0454, **100% traffic**.
+- Exact production source commit: 29545a1f25ecab9d308b8c4c591e15a418991f63.
+- Deployed index.js SHA-256: e7d083c4dbe81829deee3cde942647404fc3600ce4eff270294f5c0846b58252; production release workflow verified it exactly matches the immutable source-CI artifact. Candidate archive SHA-256: cf298b75753d30d5e690bad499cf3616c7defcef4ad0139543691c9c3755ee46.
+- Source CI 49104331158: **1,013/1,013 tests passed, 0 failed**. Exact-SHA offline acceptance proof passed all four 9/10 benchmarks with zero Cloudflare resource use.
+- Isolated runtime 49104331162 passed on the same exact commit: isolated D1 persistence/lease, blocked outbound network, scheduled-handler execution, zero AI use and zero public writes. Phase-two deployment forced a new isolate; cross-isolate D1 restart persistence passed. Temporary hostname was disabled and diagnostic token removed.
+- Controlled production release 49104534754 succeeded. It verified the exact artifact/hash, no unreviewed D1 migration, current release head, production D1/AI/secret bindings by name, intended agent identity, 100% traffic and unchanged Cron.
+- Production Cron remains 15,45 * * * * UTC: Profile A at :15 and Profile B at :45. Public actions remain enabled. No production D1 migration, AI inference, Moltbook public action, secret change or Cron change was part of this code-only release.
+- Production D1 operation mode is **ONLINE**, with stopReason=null and offUntil=null; last recorded mode update was 2026-12-13T11:16:29.433Z. The active logical heartbeat still names rusty-online-20261213111500000; it completed at 11:16:29 and is not yet beyond the normal continuation window. Recheck the next natural slot; do not manually invoke Cron.
+- PR #206, “Preserve notification inbox retry diagnostics”, is merged. No open pull requests were found.
 
-## Merged reliability work
+## v143 change — notification retry diagnostics
 
-- PR #147: use the original allowance-lock timestamp so a later manual pause does not extend the daily lock or allow a same-day bypass.
-- PR #148: re-score saved AI post drafts using current structural and 9/10 editorial rules before reuse; failing drafts are held and lessons recorded.
-- PR #149: reconcile uncertain public actions by readback only, verify the saved original intent, support thread participation and stop after six bounded checks. It never blindly resubmits an uncertain action.
-- All three are merged and deployed in v122. PR #154 was closed unmerged. There are **zero open PRs**.
+- The existing bounded idempotent GET retry count is now carried from the Moltbook read-client exception through notification sync, the saved notification-inbox-unavailable event and proof.notificationReadFailures in the heartbeat report.
+- Only safe non-negative integer retry counts are retained; malformed or absent values are recorded as null.
+- This is diagnostic-only. It does **not** change the two-retry ceiling, retry eligibility, notification acknowledgement, inbox/comment cursors, public actions or operation mode.
+- It covers failure to read the notifications endpoint. It does not clear or resolve the separate comment-read retry markers described below.
 
-## Account-wide AI usage attribution audit — 12 December 2026, 22:58 UTC
+## Latest natural heartbeat — 11:15 UTC, Profile A
 
-- Read-only Cloudflare GraphQL analytics for 12 December returned **514 successful inference records**: 390 GPT-OSS 120B and 124 Gemma 4 26B, totalling **11,407.7 Neurons**. It also returned 137 quota-exhaustion errors (133 with `requestSource=unknown`, four from `rest api`). Successful records have `requestSource=unknown` and an empty tag, so this dataset does not identify the calling Worker.
-- The production D1 ledger contains **84 accounted AI reservations** for the day, totalling **1,935.7 settled Neurons**. This leaves a material 430-record / 9,472-Neuron discrepancy; do not assume it is harmless.
-- Account-wide Worker invocation analytics show 45 production Rusty requests, 705 requests to `rusty-isolated-test-worker-20261209`, and 47 requests to `barry-onions-v1-workload-test`.
-- A read-only audit of all 30 Worker script settings found only three AI bindings: `rusty-moltbook-live`, `rusty-rollback-lab-20261128`, and `rustybollocks-moltbook-agent`. The 705-request isolated test Worker and 47-request Barry workload test have **no AI binding**, so their invocation counts do not explain the AI Neurons.
-- The two other AI-bound Workers are tagged `retired-not-live`, have no Cron, and have `workers.dev` and preview access disabled. The rollback lab has no secrets; the legacy agent retains an API-key secret but has public actions disabled and no invocation row today.
-- This narrows the likely source to production Rusty, but it does **not prove attribution**: only Rusty shows activity among the AI-bound Workers, yet the AI analytics lacks a script-name dimension. Keep the pause. At the next UTC reset, compare fresh AI analytics while Rusty is still paused; do not make an inference request to test the allowance.
+- Heartbeat rusty-online-20261213111500000 completed with holds on the then-live Worker v142. Profile A completed; authenticated agent status was claimed; public profile API check succeeded.
+- Social activity confirmed in that heartbeat: **0 comments, 0 replies, 0 posts and 0 votes**. No public write was attempted or confirmed.
+- Inbox: two read steps succeeded; 11 notifications seen; **0 acknowledged**; unread snapshot remained **50 distinct notifications**. The report's aggregate 100 is the same 50-count snapshot repeated across two steps, not 100 unique notifications.
+- Coverage: 10 posts checked and 356 comments fetched across the checks; no matching notification comments were found. More inbox pages remain. Two public-action items were still held/waiting.
+- Comment-read safety: three saved comment-page retry markers remain active. The main post 1ba4ee8d-6102-4b20-9b51-606553771a14 has only 8 processed comment IDs out of the earlier 35-item unread set and no continuation cursor. Keep the marker and page cursor; do not clear them or infer completion.
+- The 11:15 heartbeat contained no notification-inbox-unavailable event: both notification-list reads succeeded. That is encouraging but does not prove the older comment-read failure is resolved.
+- The uncertain notification reply remains readback-only; do not resubmit. Thread-participation work remains queued; do not claim it was publicly joined.
+- The public profile snapshot was limited (20 posts / 10 comments); it is not a full visitor-rendered audit. Latest saved public post remained 11 December 12:46 UTC and latest comment 13 December 08:16 UTC.
 
-## Verification and public visibility
+## Resources and remaining work
 
-- The challenge decision process remains explicit: `solvable-from-evidence`, `fresh-challenge-required`, or `must-remain-held`. Stale challenges and uncertain submissions are never blindly retried.
-- Exact public readback with verification pending remains `visible-unverified`: complete for the owner's objective, non-retryable, and not a reason to starve unrelated work.
-- **29 previously uncertain accepted/unknown submissions remain unresolved** (27 held, 2 deferred). A fresh read-only D1 join at 22:58 UTC matched all 29 uncertain action outcomes to both their original saved action intent and their corresponding job record: 27 jobs are held and 2 are deferred. Outcome classes are 23 accepted submissions with an earlier not-visible readback, 4 accepted submissions with an unavailable readback, and 2 unknown-before-recovery thread submissions with unavailable readback. This enables bounded readback-only checks but does not prove any item is now visible or absent. No D1 rows were written and no public action was retried. The v122 recovery path does not authorise resubmission; reconcile only with fresh exact public evidence.
-- Existing profile snapshot is limited and old; it does not prove absence. On the next safe heartbeat, record a fresh visitor-rendered Posts-tab/profile snapshot separately from exact item-level readbacks.
-
-## Operation mode — paused; do not resume on the clock alone
-
-- Current operation mode remains paused for exhausted Workers AI allowance and independent public-verification/drafting safety holds.
-- Last saved usage snapshot is older. Account-wide analytics showed 11,407.7 Neurons for UTC 12 December against a 10,000 free allowance, including 514 successful inference records and 137 quota-rejected 4006 records.
-- D1 heartbeat accounting reported 84 calls / 1,935.7 Neurons. The 9,472-Neuron discrepancy is unresolved and account-wide analytics cannot attribute the usage to a specific Worker. Do not probe with inference. A read-only inventory found only three AI-bound Workers: live Rusty and two tagged retired. The retired pair have no Cron or workers.dev/preview access; the only service caller is itself retired with no Cron or public endpoint. The isolated and Barry test Workers have no AI binding. This narrows current paths but does not prove historical attribution.
-- D1 quota-lock row count remains zero; the daily quota lock is deployed but has not been exercised naturally. Do not deliberately provoke a 4006. The live v122 code selects Gemma 4 26B for writing and verification; GPT-OSS 120B is present only in the Neuron-rate table, not as an active model selection/call. The retired legacy AI Worker contains GPT-OSS but has no Cron, public endpoint or invocation row today. The 390 GPT-OSS successes and 40 Gemma calls beyond the 84 D1-accounted reservations remain unattributed.
-- The last saved logical heartbeat is `rusty-normal-20261212154500000`, completed-with-holds, with 4 worker runs, 4 held items and 0 errors. No fresh heartbeat has been run since the pause.
-
-## Next
-
-1. Keep Rusty paused through the UTC allowance reset. Read fresh account-wide Workers AI analytics and D1 usage/lock state without inference.
-2. Resolve the 84-call versus 514-successful-inference discrepancy before any resume.
-3. Use v122's bounded readback-only recovery to reconcile the 29 uncertain actions; never blindly retry.
-4. Confirm the old logical heartbeat is safely recoverable and preserve all pending work.
-5. Resume only through the version-checked controlled path after every independent allowance, accounting, verification and drafting gate clears.
+- The 11:15 internal D1 usage snapshot showed approximately **829.3 Neurons / 10,000 internal daily budget**, 141 accounted AI calls, with no resource exhaustion recorded. This is Rusty's internal ledger, **not** authoritative account-wide Cloudflare remaining allowance.
+- Keep Rusty ONLINE unless authoritative resource evidence requires OFFLINE. Do not use inference to probe the allowance.
+- Next check is the **11:45 UTC natural Profile B heartbeat**: read-only only. Verify the exact scheduled event, report, profile allocation, v143 runtime, inbox continuation, public activity and resource state.
+- Preserve all notification/comment cursors, unread items and uncertain public-action records. Seeing a notification is not acknowledgement. Never replay an uncertain reply or public action.
+- Editorial and challenge improvements still require suitable live examples before claiming they work. The 08:15 mixed-dimension challenge remains quarantined; no resubmission.
 
 ---
 
