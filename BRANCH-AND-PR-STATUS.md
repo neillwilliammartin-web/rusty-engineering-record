@@ -2,7 +2,7 @@
 
 - Production remains v153 ONLINE at 100% traffic; no deployment of this candidate.
 - Incident: the natural 16:45 heartbeat completed with zero public actions and two held readback-recovery jobs. The queue's previous marker-only classifier failed to recognise their original `reused-reservation-readback-unavailable-or-not-authoritative` reason, and the scheduled `listDueJobs` query had no recovery-fairness sort at all.
-- Candidate branch: `rusty-readback-fairness-classification-20261213`, based on `3e73bc2d4f664c23c469c0f08b1a75b6cecd0057`. Final source `d4ebc9e3e7e79a631b79828ad30a2f649b654c00`; final regression test `62ebb5e9bf7288f3717ef14634c39bf9d3df7bfb`.
+- Candidate branch: `rusty-readback-fairness-classification-20261213`, based on `3e73bc2d4f664c23c469c0f08b1a75b6cecd0057`. Final source `d4ebc9e3e7e79a631b79828ad30a2f649b654c00`; final regression test `5ffe110a10922820a3679c7c4b83842d3b247015`.
 - Change: both `listOpenJobs` and scheduled `listDueJobs` now use durable saved `action_intent` records and the explicit recoverable-reason list to classify reconciliation work behind fresh jobs within the same priority band. The test uses the exact live reason and an uncertain timed-out action. Original post priority, FIFO, verification and no-resubmit protections remain.
 - PR creation and exact-head checks pending. Existing unrelated PR #235 remains open and must not be merged as part of this repair. No manual deployment or production data mutation.
 
