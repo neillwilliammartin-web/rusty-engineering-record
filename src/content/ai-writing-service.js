@@ -256,7 +256,7 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
     writingFeedbackRules: briefStrings(source.writingFeedbackRules,
       compactDiscussionPrompt || compactScheduledPostPrompt ? 4 :
         compactNotificationPrompt ? 3 : compactCommunityRepairPrompt ? 2 : 4,
-      compactDiscussionPrompt || compactScheduledPostPrompt ? 110 : compactMode ? 44 : 80)
+      compactDiscussionPrompt ? 260 : compactScheduledPostPrompt ? 110 : compactMode ? 44 : 80)
   };
 
   if (!compactMode && source.evidence && typeof source.evidence === 'object') {
