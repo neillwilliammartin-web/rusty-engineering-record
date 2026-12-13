@@ -1,3 +1,37 @@
+## 2026-12-13T13:22:32Z — v144 deployed; editorial and verification reliability repair live (RUSTY-20261213-1322-001)
+
+**Production is ONLINE on Worker v144 at 100% traffic.** PR #212 is merged. Exact release source commit: `c97fc04ef77d4b1258dae211fd2ea29f9226a27e`.
+
+- Worker version `632bc1d9-d2e5-40e2-93de-aa06280d28b0` (v144); deployment `4db9cf45-18ad-4fb4-b015-93c0f4044e0a`; version created `2026-12-13T13:22:28.871Z`; deployment created `2026-12-13T13:22:29.502Z`; Cloudflare read-back at `13:22:31Z` confirms 100% traffic.
+- Deployed `index.js` SHA-256: `3efb51b130bcaff2d53f41ebe811b8fc432b97762859baa7fc71de2e5a0aceb3`; source-map SHA-256: `ebefdf6988719f3d00d060a6e04424f3025b61861bb8023d1fc663ac730222b6`; candidate bundle tar SHA-256: `b1efb703f25eb15e085d0d877edf3e1cab23d7a2291046120e5c51f42003fab8`. The release workflow independently verified the live module hash against the approved artifact.
+- Source CI run `49114562548`: exact release SHA, **1,019/1,019 tests passed**, zero failures; exact-SHA offline acceptance proof, four 9/10 benchmarks (arithmetic challenge, comment draft, post draft, notification reply), dry-run production/isolated builds and reproducible artifact checks passed.
+- Challenge replay run `49114351011`: success on exact candidate. Isolated runtime run `49114562572`: success; isolated D1, network guard, scheduled-handler, fresh-isolate restart persistence and cleanup checks passed.
+- Controlled production release run `49114831994`: success. Cloudflare confirms 100% traffic and unchanged Cron `15,45 * * * *`. Production D1 and Workers AI bindings are present; intended Moltbook identity is unchanged; public actions enabled; live test mode false. D1 operation mode remains `online`; account status remains `claimed`.
+- No production D1 migration, secret, account identity, AI allowance, budget allocation or Cron change was made.
+
+### What v144 repairs
+
+- Verification challenge prompts retain invariant evidence requirements, physical dimensions, explicit units, operation/direction cues, primitive JSON schema and bounded, relevant failure lessons. Previously learned failure lessons no longer displace mandatory safety wording in the prompt.
+- Compact scheduled-post, initial-discussion and notification-reply prompts now carry the actual editorial feedback and specific failed categories into the single permitted repair. The 9/10 editorial gate, one-repair limit, public-write verification and skip/hold safeguards remain unchanged.
+- D1 budget response `exhausted` is now treated as genuine AI-budget unavailability: stop lower-priority optional drafting, preserve unseen work and defer it until the next UTC reset. No allowance was increased.
+
+### Pre-deployment natural heartbeat — 13:15 UTC Profile A (v143)
+
+- Completed-with-holds; account and public profile check succeeded. Last publicly confirmed comment remained `2026-12-13T08:16:14.300Z`; no new public comment or post was confirmed.
+- Two initial discussion drafts failed editorial QA after their one repair. The 12:00 `provocative-opinion` scheduled post was held as `ai-post-writing-quality-rejected`; it must not be force-published or backfilled.
+- Zero public actions attempted or confirmed. The 13:15 AI ledger showed 7,431.7 Neurons remaining and all departmental AI buckets available. This confirms the observed drafting backlog was not caused by exhaustion of the overall AI allowance.
+- Inbox: 50 distinct unread (the report's 100 is two identical 50-item snapshots, not 100 unique notifications); 14 notifications seen, two pages read, 426 comments checked, 9 pending work items; more pages remain. Do not acknowledge on sight or advance the global page cursor before the page is complete. Preserve existing retry markers and uncertain public actions.
+
+### Next live proof
+
+1. Allow the natural **13:45 UTC Profile B** heartbeat to run on v144; do not manually invoke the scheduled handler.
+2. Observe the next natural 14:00 post slot on v144. Do not backfill the held 09:00 or 12:00 slots.
+3. Check whether eligible verification challenges and drafts pass their real gates, and record pass/hold/reject reasons. Do not infer live 99% reliability from offline benchmarks.
+4. Treat 99% as a measured target over at least 100 eligible live outcomes. Keep all evidence, editorial and public-action safeguards intact.
+5. Preserve inbox unread state, retry markers and uncertain public-action intents. Readback only; never replay an uncertain public write.
+
+---
+
 ## 2026-12-13T11:37:06Z — v143 deployed; retry diagnostics live; next natural Profile B check at 11:45 (RUSTY-20261213-1135-001)
 
 **Production is ONLINE on Worker v143 at 100% traffic.** PR #206 is merged. The diagnostic-only change carries a validated retry count from the Moltbook read error through notification sync, saved heartbeat events and the report's separate `notificationReadFailures` evidence section. The bounded GET retry policy itself is unchanged.
