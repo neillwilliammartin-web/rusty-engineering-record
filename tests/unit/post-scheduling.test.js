@@ -214,3 +214,27 @@ test('a held calendar slot cannot leave a stale queued post job runnable', async
   assert.equal(repository.jobs.get(jobId).reason, 'post-slot-not-runnable');
   assert.equal(repository.jobs.get(jobId).nextAttemptAt, null);
 });
+
+
+test('a saved scheduled-post intent protects its calendar slot even if the job row is missing', async () => {
+  const localDate = '2026-12-13';
+  const slot = createDailyPostSlots(localDate).find(item => item.name === 'everyday-verdict');
+  const jobId = 'scheduled-post:' + slot.key;
+  const repository = createRepository({
+    existingSlots: [slot],
+    existingIntents: [{
+      id: jobId, idempotencyKey: 'post-slot:' + slot.key,
+      kind: 'post', sourceId: slot.key,
+      payload: { text: 'Previously submitted exact text.' },
+      createdAt: '2026-12-13T18:16:00.000Z'
+    }]
+  });
+  await ensureDailyPostJobs({
+    repository, at: '2026-12-13T19:00:00.000Z',
+    liveStartedAt: '2026-12-13T00:00:00.000Z'
+  });
+  assert.equal(repository.slots.get(slot.key).state, 'held');
+  assert.equal(repository.jobs.has(jobId), false,
+    'a durable submission intent must not be replaced by a newly queued scheduled post');
+  assert.equal(repository.jobs.size, 4);
+});
