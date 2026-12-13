@@ -233,22 +233,10 @@ test('newly discovered discussion is read in full, AI-written and queued once as
       ] };
     }
   };
+  let writerInput = null;
   const writing = { async draftComment(input) {
     writerCalls += 1;
-    assert.equal(input.purpose, 'initial-discussion-comment');
-    assert.equal(input.maxInputChars, 5_200);
-    const context = JSON.parse(input.context);
-    assert.equal(context.threadId, discussion.id);
-    assert.equal(context.sourceUrl, discussion.url);
-    assert.equal(context.recentComments, undefined);
-    assert.equal(context.body, undefined);
-    assert.match(input.sourceText, /Persistent notes help/);
-    assert.match(input.sourceText, /comparing saved context with the latest state/);
-    assert.doesNotMatch(input.sourceText, /older reply should not consume/);
-    assert.ok(input.writingBrief.rules.some(rule => rule.includes('actual point')));
-    assert.ok(input.writingBrief.voice.some(rule => rule.includes('18+')));
-    assert.ok(input.writingBrief.writingFeedbackRules.some(rule => rule.includes('useful implication')));
-    assert.ok(input.writingBrief.writingFeedbackRules.some(rule => rule.includes('thread-specific dry observation')));
+    writerInput = input;
     return { accepted: true, selfChecked: true, text: 'Blimey, saved notes need timestamps because yesterday’s guess masquerading as memory is daft.', editorialReview: { passed: true, score: 9 }, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
   } };
   const result = await runAutonomousResearchCycle({ now: '2026-12-08T04:00:00Z',
@@ -257,6 +245,20 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.equal(result.initialThreadsChecked, 1);
   assert.equal(result.initialCommentsQueued, 1, JSON.stringify({ result, candidate: (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0] }));
   assert.equal(writerCalls, 1);
+  assert.equal(writerInput.purpose, 'initial-discussion-comment');
+  assert.equal(writerInput.maxInputChars, 5_200);
+  const context = JSON.parse(writerInput.context);
+  assert.equal(context.threadId, discussion.id);
+  assert.equal(context.sourceUrl, discussion.url);
+  assert.equal(context.recentComments, undefined);
+  assert.equal(context.body, undefined);
+  assert.match(writerInput.sourceText, /Persistent notes help/);
+  assert.match(writerInput.sourceText, /comparing saved context with the latest state/);
+  assert.doesNotMatch(writerInput.sourceText, /older reply should not consume/);
+  assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('actual point')));
+  assert.ok(writerInput.writingBrief.voice.some(rule => rule.includes('18+')));
+  assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('useful implication')));
+  assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('thread-specific dry observation')));
   assert.equal(queued.length, 1);
   assert.equal(queued[0].kind, 'thread-participation');
   assert.equal(queued[0].payload.parentCommentId, null);
