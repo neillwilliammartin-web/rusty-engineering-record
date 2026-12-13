@@ -983,3 +983,54 @@ test('a rejected discussion draft does not end the heartbeat while relevant alte
   assert.equal(queued.length, 1);
   assert.equal(queued[0].sourceId, 'thread-second');
 });
+
+
+test('legacy rejected discussion drafts are quarantined instead of replayed into the next heartbeat', async t => {
+  const { repository } = await temporaryRepository(t);
+  let draftCalls = 0;
+  await repository.saveResearchRecord({
+    id: 'discussion-candidate:legacy-rejected',
+    kind: 'discussion-candidate',
+    lane: 'moltbook',
+    subjectId: 'legacy-rejected',
+    title: 'AI agents and reliable notes',
+    score: 10,
+    status: 'ai-deferred',
+    createdAt: '2026-12-13T08:00:00.000Z',
+    lastDraftAttemptAt: '2026-12-13T08:00:00.000Z',
+    nextAttemptAt: '2026-12-13T08:30:00.000Z',
+    draftQaAttemptCount: 1,
+    draftQaFeedback: { reasons: ['editorial-score-below-threshold'] },
+    summary: 'A discussion about AI agents and reliable notes.',
+    sourceAuthorId: 'human',
+    sourceAuthorName: 'Human',
+    sourceCreatedAt: '2026-12-13T07:50:00.000Z'
+  });
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-13T09:00:00.000Z',
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' },
+    sources: {
+      async listDiscussions() {
+        return [{
+          id: 'legacy-rejected',
+          title: 'AI agents and reliable notes',
+          summary: 'What makes notes useful for an AI agent over time?',
+          tags: ['AI', 'agents'],
+          createdAt: '2026-12-13T08:00:00.000Z',
+          commentCount: 1,
+          communityPrompt: true,
+          authorId: 'human',
+          authorName: 'Human'
+        }];
+      },
+      async getDiscussionThread() {
+        return { available: true, post: { title: 'AI agents and reliable notes', content: 'What makes notes useful for an AI agent over time?' }, comments: [] };
+      }
+    },
+    writing: { async draftComment() { draftCalls += 1; return { accepted: true, text: 'Mate, notes need evidence, not vibes.', aiWriting: { usageVerified: true } }; } },
+    repository
+  });
+  assert.equal(draftCalls, 0);
+  assert.equal(result.initialCommentsQueued, 0);
+  assert.equal(result.initialCommentsSkipped, 0);
+});
