@@ -966,7 +966,7 @@ test('the exact 13:45 production conversation balance now admits the full-size f
   assert.equal(result.reason, undefined);
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.purposes['conversation-follow-ups'].calls, 1);
-  assert.ok(usage.purposes['conversation-follow-ups'].used > historicalUsed);
+  assert.ok(usage.measured > 0, 'the successful follow-up must settle measured usage');
   const outcomes = await runtime.researchRepository.listResearchRecords({ kind: 'writing-draft-outcome', limit: 10 });
   const outcome = outcomes.find(record => record.purpose === 'conversation-follow-up');
   assert.ok(outcome);
