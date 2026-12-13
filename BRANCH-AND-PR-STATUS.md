@@ -6,7 +6,7 @@
 - Queue change: saved-intent uncertain actions classified as readback-only even when queued/deferred; any runnable fresh public action precedes readback-only recovery regardless of retained numeric priority.
 - Scheduled-post change: existing saved intent plus no outcome or accepted/timeout/unknown uncertain outcome parks a queued/deferred scheduled job as held for readback-only reconciliation. Explicitly retryable definitive not-visible outcomes remain eligible for retry.
 - Regression coverage: 8/10 passes with all categories at least 1; 7/10 fails and receives targeted repair guidance; fresh lower-priority comment outranks old higher-priority recovery; queued uncertain scheduled post is held and cannot be resubmitted.
-- 18:00 post remains readback-only: individual public page is accessible, profile-feed/internal verification remain unresolved.
+- 18:00 post remains readback-only: accepted transport, quarantined challenge after four failed local checks, profile-feed readback not-visible, uncertain/non-retryable outcome; live job held until 19:46:02Z while slot remains queued. PR #273 parks the slot and re-enables due held readback-only recovery; never resubmit.
 - Production live version `c756d48c-8636-46e6-80d1-5c3ef9ada13a` remains at 100%, deployed 17:13:22 UTC. No production mutation or manual heartbeat.
 - Release gates: exact-head Source CI, offline acceptance proof, reproducible artifact, post-merge Source CI, isolated runtime/restart proof, then separate owner-approved manual promotion with exact `DEPLOY-<SHA>`.
 
