@@ -847,3 +847,8 @@ The isolated Wrangler config explicitly enables observability, invocation logs, 
 ## Decision 026 — Instrument isolated scheduled phases before next CPU trial (2026-12-10)
 
 The candidate will record D1 preflight, runtime-construction and per-heartbeat-step durations in one structured scheduler log per invocation. This avoids one log write per phase while allowing the next exact-version CPU outlier to be attributed. The instrumentation is isolated-only and has a passing deterministic test. Current source head `328070e` passed 691 tests and both Wrangler dry-runs. It has not been deployed; existing isolated v86 still has a 19 ms outlier. Do not release live based on these offline tests.
+
+
+## Decision — Restore assistant-operated automatic production promotion (2026-12-13T20:33:51.764Z)
+
+The controlled production workflow's `workflow_run` path is restored as the normal release route. A successful `Rusty isolated runtime deployment` run may trigger production promotion only when it came from a push to `rusty-production-release-20261211` and the upstream actor is `neillwilliammartin-web`. This retains explicit owner authorization without requiring a separate manual dispatch for every release. The production workflow's exact-SHA source-CI artifact, embedded offline proof, isolated proof, provenance, migration, branch-freshness, bundle-hash, binding, traffic and Cron checks remain mandatory. The exact-SHA `workflow_dispatch` confirmation remains an owner-only emergency fallback. A failed or mismatched gate blocks deployment. This supersedes the deliberate hard-disable introduced by PR #261; it does not weaken the production validation gates.
