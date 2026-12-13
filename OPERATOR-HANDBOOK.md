@@ -1,3 +1,9 @@
+## Live speed-change challenge unit completion
+
+A speed-change puzzle may omit the time denominator from a delta amount while OCR preserves the distance numerator (for example, a source speed in centimetres per second followed by “accelerates by seven centimetres”). This is not a general unit-conversion permission. Complete the delta to the source speed unit only when all of the following are true: the exact operation cue explicitly says accelerates/slows by; the final question asks for new speed/velocity; exactly one source speed unit is established; the delta's distance-only unit exactly matches that speed unit's sole numerator; the speed operand is independently grounded; and two independent parses agree. Any extra dimension, competing unit, ambiguous phrase or disagreement must remain quarantined with no challenge submission.
+
+---
+
 ## Social publishing and verification reliability target
 
 - Measure draft-quality acceptance and verification success as separate rates. The operating floor is **at least 9 successful outcomes in 10 eligible attempts (90%)** for each lane; the earlier 99% figure remains a stretch goal.
