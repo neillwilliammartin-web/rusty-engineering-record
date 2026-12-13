@@ -138,8 +138,8 @@ test('the solver prompt warns against repeating an answer from a recorded failur
   });
   assert.match(prompt, /A previous challenge was held because its interpretation was not proven/iu);
   assert.match(prompt, /Failure lesson: A previous challenge was held because its interpretation was not proven/iu);
-  assert.match(prompt, /Multiplying one force magnitude by a dimensionless scalar is valid scaling/u);
-  assert.match(prompt, /Ignore unrelated names, OCR fragments and partial-word coincidences/u);
+  assert.match(prompt, /Force vectors need explicit same/opposite direction; scalar scaling needs none/u);
+  assert.match(prompt, /Use explicit operation cues; ignore unrelated names, OCR fragments and partial words; conflicts hold/u);
   assert.equal(prompt.includes('99.00'), false);
 });
 
@@ -377,12 +377,12 @@ test('learned challenge failures never suppress the core evidence and ambiguity 
       }]
     }]
   });
-  assert.match(prompt, /Quote full number phrases and any explicit units exactly/iu);
+  assert.match(prompt, /Quote full number phrases and explicit units exactly/iu);
   assert.match(prompt, /Quote the complete operand phrases and the exact final question from the current challenge/iu);
-  assert.match(prompt, /speed change explicitly phrased as accelerates\/slows by X may inherit/iu);
-  assert.match(prompt, /Missing or conflicting cues: confidence below 0\.95; never guess or mix dimensions/iu);
+  assert.match(prompt, /Speed changes inherit one clear speed unit only from explicit accelerates\/slows/iu);
+  assert.match(prompt, /Conflicting cues: hold; confidence below 0.95; never guess or mix dimensions/iu);
   assert.match(prompt, /Force vectors need explicit same\/opposite direction; scalar scaling needs none/iu);
-  assert.match(prompt, /Use complete operation phrases\/symbols only; ignore unrelated names, OCR fragments and partial words; conflicts mean hold/iu);
+  assert.match(prompt, /Use explicit operation cues; ignore unrelated names, OCR fragments and partial words; conflicts hold/iu);
   assert.ok(prompt.length <= 1_200, `verification prompt was ${prompt.length} characters`);
 });
 
@@ -448,12 +448,12 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  const parsed=await solver(c.challenge_text,{pass:1});
  assert.equal(parsed.operandA,20);
  assert.match(prompt,/distractor/iu);
- assert.match(prompt,/same physical quantity and dimension/iu);
- assert.match(prompt,/speed change explicitly phrased as accelerates\/slows by X may inherit/iu);
+ assert.match(prompt,/matching dimensions/iu);
+ assert.match(prompt,/Speed changes inherit one clear speed unit only from explicit accelerates\/slows/iu);
  assert.match(prompt,/Force vectors need explicit same\/opposite direction; scalar scaling needs none/u);
- assert.match(prompt,/Use complete operation phrases\/symbols only; ignore unrelated names, OCR fragments and partial words; conflicts mean hold/u);
- assert.match(prompt,/Missing or conflicting cues/iu);
- assert.match(prompt,/Quote full number phrases and any explicit units exactly/iu);
+ assert.match(prompt,/Use explicit operation cues; ignore unrelated names, OCR fragments and partial words; conflicts hold/u);
+ assert.match(prompt,/Conflicting cues/iu);
+ assert.match(prompt,/Quote full number phrases and explicit units exactly/iu);
  assert.match(prompt,/confidence below 0.95/iu);
  assert.ok(prompt.length <= 1_200, `verification prompt was ${prompt.length} characters`);
 });
