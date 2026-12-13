@@ -385,7 +385,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.equal(result.job.payload.text, aiCalls[0].response);
   assert.equal(aiCalls.length, 1);
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
-  assert.match(aiCalls[0].input.messages[0].content, /Make the useful point explicit: give a reason, distinction, consequence or genuine question\./);
+  assert.match(aiCalls[0].input.messages[0].content, /Make the useful point explicit: give a reason, distinction, consequence or genuine question that adds something\./);
   assert.match(aiCalls[0].input.messages[0].content, /Add a fresh, fair contrast or playful turn that fits the exact discussion/);
   assert.match(aiCalls[0].input.messages[0].content, /Raise the total to at least 9\/10 while ensuring every editorial category scores at least one/);
   assert.match(aiCalls[0].input.messages[1].content, /CockneyVocabulary|cockneyVocabulary/);
