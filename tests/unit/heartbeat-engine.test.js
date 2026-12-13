@@ -1801,6 +1801,7 @@ test('heartbeat persists typed Moltbook profile and notification access diagnost
         reason: 'moltbook-notifications-read-failed',
         errorCode: 'FORBIDDEN',
         errorStatus: 403,
+        retryAttempts: 2,
         failureCategory: 'forbidden',
         errorEndpoint: '/api/v1/notifications',
         platformError: 'Notifications forbidden',
@@ -1825,6 +1826,7 @@ test('heartbeat persists typed Moltbook profile and notification access diagnost
   assert.equal(profileEvent.details.platformHint, 'Check the agent status and endpoint permissions.');
   assert.equal(profileEvent.details.agentStatus.status, 'claimed');
   assert.equal(inboxEvent.details.errorStatus, 403);
+  assert.equal(inboxEvent.details.retryAttempts, 2);
   assert.equal(inboxEvent.details.failureCategory, 'forbidden');
   assert.equal(inboxEvent.details.errorEndpoint, '/api/v1/notifications');
   assert.equal(inboxEvent.details.platformHint, 'Check the inbox permission.');
