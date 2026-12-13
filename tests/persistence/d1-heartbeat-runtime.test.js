@@ -2446,6 +2446,7 @@ test('an official heartbeat without a publicly confirmed comment cannot be repor
     limits: limits(),
     clock,
     platform: createFakePlatform(),
+    communityActions: {},
     research: { async runCycle() { return { discussionsFound: 0, warnings: [] }; } }
   });
   const result = await runtime.run({
