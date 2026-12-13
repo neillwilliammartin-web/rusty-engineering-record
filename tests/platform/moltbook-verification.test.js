@@ -944,7 +944,7 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.model, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(captured.input.max_tokens, 192);
   assert.match(captured.input.messages[0].content, /operandA and operandB are finite numbers only/u);
-  assert.match(captured.input.messages[0].content, /no nested objects/u);
+  assert.match(captured.input.messages[0].content, /no nested objects/iu);
 });
 
 test('normalises unambiguous Workers AI scalar and evidence wrappers without weakening local checks', async () => {
@@ -1978,7 +1978,8 @@ test('recovers the live 14:17 force-product challenge from two explicit numeric 
   assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_fixture', answer: '396.00' }]);
   assert.equal(saved.at(-1).verifiedInterpretation.operandA, 33);
   assert.equal(saved.at(-1).verifiedInterpretation.operandB, 12);
-  assert.equal(saved.at(-1).answerSubmitted, '396.00');
+  assert.equal(Object.hasOwn(saved.at(-1), 'answerSubmitted'), false,
+    'verified answer evidence is stored in the verified interpretation, not the failed-answer field');
   assert.equal(saved.at(-1).verifiedInterpretation.evidence.operandA, 'thirty three');
   assert.equal(saved.at(-1).verifiedInterpretation.evidence.operandB, 'twelve');
   assert.equal(saved.at(-1).verifiedInterpretation.evidence.operation, 'times');
@@ -2008,8 +2009,8 @@ test('keeps the live 14:17 force-product challenge quarantined when the independ
   assert.equal(out.status, 'quarantined');
   assert.equal(out.reason, 'challenge-solver-failed');
   assert.equal(out.verificationAttemptCount, 3);
-  assert.equal(out.solverAttempts.length, 3);
-  assert.equal(out.solverAttempts[0].acceptedByLocalChecks, true,
+  assert.equal(out.verificationAttempts.length, 3);
+  assert.equal(out.verificationAttempts[0].acceptedByLocalChecks, true,
     'the first high-confidence parse is recovered only from the exact numeric phrases');
   assert.equal(submissions, 0, 'one failed independent parse must prevent the one-use challenge submission');
   assert.equal(out.learningRecordSaved, true);
