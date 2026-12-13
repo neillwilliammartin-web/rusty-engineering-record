@@ -393,9 +393,8 @@ export default {
         }
         const scheduledTime = scheduledSlot.getTime();
         await resetIsolatedRuntimeState(env);
-        // Exercise the scheduler and persistence paths without spending the
-        // real Workers AI daily budget. The separate /self-test route below
-        // still uses the bound AI service for genuine post/comment/reply drafts.
+        // Exercise scheduler and persistence paths with deterministic local
+        // AI stubs only. This isolated Worker never invokes a real Workers AI binding.
         const scheduledEnv = {
           ...env,
           RUSTY_TEST_NOW: scheduledSlot.toISOString()
