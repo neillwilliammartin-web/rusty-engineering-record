@@ -358,7 +358,7 @@ export function createRustyWorkerRuntime(env, {
         : {});
     const writingFeedbackRules = (Array.isArray(sharedCreativeContext.writingFeedbackRules)
       ? sharedCreativeContext.writingFeedbackRules
-      : buildWritingQualityFeedbackRules(sharedWritingLessons)).slice(0, 4);
+      : buildWritingQualityFeedbackRules(sharedWritingLessons)).slice(0, 6);
     const drafted = await aiWriting.draft({
       ...draftInput,
       kind,
