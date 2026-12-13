@@ -603,7 +603,7 @@ export async function runHeartbeat(input, ports) {
   if (typeof ports.storage.getPublicActionIntent === 'function') {
     for (const candidate of input.jobs) {
       if (candidate.state !== 'held' || candidate.reason !== 'public-action-intent-conflict' ||
-          !['post', 'ordinary-comment', 'notification-reply', 'thread-participation'].includes(candidate.kind) ||
+          !['post', 'ordinary-comment', 'notification-reply'].includes(candidate.kind) ||
           !isDue({ ...candidate, state: 'queued' }, nowMs)) continue;
       try {
         const savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
@@ -620,11 +620,14 @@ export async function runHeartbeat(input, ports) {
     }
   }
 
-  const isPublicJobRunnable = (candidate) =>
-    (isDue(candidate, nowMs) || heldReadbackRecoveryIds.has(candidate.id)) &&
-    !postDailyLimitReached(candidate) &&
-    !commentLimitReached(candidate) &&
-    !postCooldownActive(candidate);
+  const isReadbackRecoveryJob = candidate => heldReadbackRecoveryIds.has(candidate.id);
+  const isPublicJobRunnable = (candidate) => {
+    if (!isDue(candidate, nowMs) && !isReadbackRecoveryJob(candidate)) return false;
+    if (isReadbackRecoveryJob(candidate)) return true;
+    return !postDailyLimitReached(candidate) &&
+      !commentLimitReached(candidate) &&
+      !postCooldownActive(candidate);
+  };
 
   // A logical heartbeat has at most five community comments. Notification
   // replies use their own protected daily allowance and never consume these slots.
@@ -731,6 +734,7 @@ export async function runHeartbeat(input, ports) {
 
   const isRunnableNow = (candidate) => isPublicJobRunnable(candidate) &&
     !(candidate.kind === 'notification-reply' &&
+      !isReadbackRecoveryJob(candidate) &&
       typeof ports.notifications?.sync === 'function' &&
       input.notificationSyncSummary?.available === false);
   const selectRunnableJob = () => {
@@ -791,7 +795,7 @@ export async function runHeartbeat(input, ports) {
   }
 
   const utcDate = now.slice(0, 10);
-  if (job.kind === 'post') {
+  if (job.kind === 'post' && !isReadbackRecoveryJob(job)) {
     const count = input.heartbeatState.postCountByUtcDate?.[utcDate] ?? input.utcDateCount ?? 0;
     const allowed = canPublishPost({ utcDateCount: count, slotState: job.state });
     if (!allowed.allowed) {
@@ -818,7 +822,7 @@ export async function runHeartbeat(input, ports) {
     }
   }
 
-  if (job.kind === 'post') {
+  if (job.kind === 'post' && !isReadbackRecoveryJob(job)) {
     // A catch-up heartbeat can find several missed daily slots due at once.
     // Keep original posts at least 30 minutes apart, even after a rejection.
     const previousPostAttempt = input.heartbeatState.lastPostAttemptAt ?? null;
@@ -847,7 +851,7 @@ export async function runHeartbeat(input, ports) {
     }
   }
 
-  if (input.heartbeatState.lastPublicWriteAt) {
+  if (!isReadbackRecoveryJob(job) && input.heartbeatState.lastPublicWriteAt) {
     const last = Date.parse(input.heartbeatState.lastPublicWriteAt);
     if (!Number.isFinite(last)) {
       const held = transitionJob(job, 'held', { reason: 'last-public-write-time-unknown' });
