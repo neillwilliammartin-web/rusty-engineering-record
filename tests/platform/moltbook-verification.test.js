@@ -1597,12 +1597,12 @@ async function verifyCapturedChallenge(challengeText, solution) {
   let solverCalls = 0;
   const submissions = [];
   const handler = createMoltbookVerificationHandler({
-    apiKey: 'test-key',
+    apiKey: 'test-key-' + sequence,
     clock: () => Date.parse('2026-12-13T11:00:00.000Z'),
     solveChallenge: async () => { solverCalls += 1; return solution; },
     fetchImpl: async (_url, options) => {
       submissions.push(JSON.parse(options.body));
-      return response({ success: true, content_type: 'post', content_id: 'captured-post' });
+      return response({ success: true, content_type: 'post', content_id: 'captured-post-' + sequence });
     }
   });
   const result = await handler({
