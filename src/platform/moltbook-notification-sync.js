@@ -808,7 +808,15 @@ export function createMoltbookNotificationSynchronizer({
               ? { cursor: commentPageState.cursor } : {})
           });
         } catch (error) {
-          summary.warnings.push(`Could not read comments for post ${currentPostId}: ${error?.code ?? error?.name ?? 'unknown'}`);
+          const readFailure = [
+            error?.code ?? error?.name ?? 'unknown',
+            error?.endpoint ? 'endpoint=' + error.endpoint : null,
+            Number.isInteger(error?.status) ? 'http=' + error.status : null,
+            error?.platformError ? 'platformError=' + error.platformError : null,
+            error?.platformHint ? 'platformHint=' + error.platformHint : null,
+            Number.isInteger(error?.retryAttempts) ? 'retries=' + error.retryAttempts : null
+          ].filter(Boolean).join('; ');
+          summary.warnings.push(`Could not read comments for post ${currentPostId}: ${readFailure}`);
           summary.pendingWork.push(`New replies on post ${currentPostId} could not be checked; the post is marked for a safe round-robin retry.`);
           let retryMarkerSaved = false;
           if (typeof repository.setNotificationCommentPageState === 'function') {

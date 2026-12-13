@@ -201,7 +201,7 @@ function fitCompactWritingBrief(value, maxChars, { instructionLimit = 72 } = {})
     kind: source.kind === 'post' ? 'post' : 'comment',
     instruction: briefText(source.instruction, instructionLimit),
     rules: briefStrings(source.rules, 1, 34),
-    writingFeedbackRules: briefStrings(source.writingFeedbackRules, 1, 36),
+    writingFeedbackRules: briefStrings(source.writingFeedbackRules, 3, 36),
     inspiration: Array.isArray(source.inspiration) ? source.inspiration.slice(0, 1).map(item => ({
       kind: briefText(item?.kind, 18),
       guidance: briefText(item?.guidance, 24)
@@ -245,7 +245,7 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
     ...(compactMode ? {} : { themes: briefStrings(source.themes, 4, 40) }),
     rules: briefStrings(source.rules, compactNotificationPrompt ? 1 : compactDiscussionPrompt ? 2 : compactCommunityRepairPrompt ? 4 : compactScheduledPostPrompt ? 4 : 10, compactMode ? 48 : 70),
     instruction: briefText(source.instruction, (compactNotificationPrompt || compactDiscussionPrompt) && repairAttempt > 0 ? 480 : compactNotificationPrompt ? 72 : compactDiscussionPrompt ? 70 : compactCommunityRepairPrompt ? 160 : compactScheduledPostPrompt ? 180 : kind === 'post' ? 500 : 220),
-    writingFeedbackRules: briefStrings(source.writingFeedbackRules, compactNotificationPrompt ? 1 : compactDiscussionPrompt ? 1 : compactCommunityRepairPrompt ? 2 : compactScheduledPostPrompt ? 2 : 4, compactMode ? 44 : 80)
+    writingFeedbackRules: briefStrings(source.writingFeedbackRules, compactNotificationPrompt || compactDiscussionPrompt ? 3 : compactCommunityRepairPrompt ? 2 : compactScheduledPostPrompt ? 2 : 4, compactMode ? 44 : 80)
   };
 
   if (!compactMode && source.evidence && typeof source.evidence === 'object') {
@@ -483,7 +483,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         .map(item => ({ phrase: briefText(item.phrase, 24), meaning: briefText(item.meaning, 32) })),
       ideaPromptPool: (writingBrief?.ideaPromptPool ?? []).slice(0, 1)
         .map(item => ({ premise: briefText(item.premise, 70), category: briefText(item.category, 20) })),
-      writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 1)
+      writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 3)
         .map(item => briefText(item, 60)).filter(Boolean)
     } : writingBrief && typeof writingBrief === 'object' ? writingBrief : {
       version: 'moltbook-writing-playbook-2026-12-08',
@@ -513,6 +513,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? 'Write exactly one complete sentence of 4–25 words. End with punctuation; no preamble or extra sentence.'
         : ''
     };
+    const retainedWritingFeedbackRules = (compactNotificationPrompt || compactDiscussionPrompt) &&
+      Array.isArray(rawBrief.writingFeedbackRules)
+      ? rawBrief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 60)).filter(Boolean)
+      : [];
     let brief = compactWritingBrief(sanitizeWritingBriefValue(rawBrief), kind, {
       compactNotificationPrompt, compactDiscussionPrompt, compactCommunityRepairPrompt, compactScheduledPostPrompt, repairAttempt
     });
@@ -523,6 +527,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         // actionable lesson. Optional context is discarded before this text.
         instructionLimit: repairAttempt > 0 ? 480 : 72
       });
+      // Preserve the three most relevant learned editorial lessons as a
+      // protected prompt field; optional inspiration and history must yield.
+      if (retainedWritingFeedbackRules.length) {
+        brief.writingFeedbackRules = retainedWritingFeedbackRules;
+      }
     }
    const retryCommentOnce = async (diagnostics, failureReason, repairOutputTokens = Math.min(maxOutputTokens,
       purpose === 'community-comment' ? repairedCommunityCommentOutputLimit : repairedCommentOutputLimit)) => {

@@ -23,6 +23,12 @@ This process applies to one-use Moltbook verification challenges and public post
 3. **Check evidence and interpretation.** Solve only when both independent parses agree and the existing local checks confirm exact grounded operands, operation cue, question, matching physical dimensions/units, direction where applicable, arithmetic, and confidence. Otherwise classify as `must-remain-held`.
 4. **Submit once.** Only a current challenge with two agreeing, locally validated interpretations can be submitted. A transport timeout or unreadable response becomes uncertain and requires reconciliation; it never triggers an automatic retry.
 
+## Mixed-dimension preflight before model inference
+
+Before invoking either independent solver, Rusty now inspects the challenge's source-grounded unit signature. If the challenge contains an explicit arithmetic cue and the measured quantities span incompatible physical dimensions (for example, force plus speed in a requested sum), it is quarantined as `operand-dimensions-conflict` without spending a Workers AI call and without sending a verification request.
+
+This is a conservative early hold, not an answer generator. It must not treat every unrelated unit mention as a conflicting operand: a clear speed-targeted acceleration/deceleration question may include an unrelated force distractor. That case continues to the normal two-parse, exact-evidence, operand-dimension, unit, operation, direction and arithmetic checks. Any uncertainty remains held.
+
 ## Outcomes
 
 | Decision | Meaning | Permitted next action |

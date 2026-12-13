@@ -816,6 +816,43 @@ function physicalDimension(value) {
   return null;
 }
 
+function sourceUnitDimensionDiagnostics(challengeText) {
+  const signature = unitSignature(challengeText);
+  const components = signature.split('|').filter(Boolean);
+  const distanceUnits = new Set(['metre', 'centimetre', 'kilometre', 'mile', 'foot']);
+  const timeUnits = new Set(['second', 'minute', 'hour']);
+  const massUnits = new Set(['kilogram', 'gram']);
+  const hasDistanceNumerator = components.some(component =>
+    component.startsWith('*') && distanceUnits.has(component.slice(1)));
+  const hasTimeDenominator = components.some(component =>
+    component.startsWith('/') && timeUnits.has(component.slice(1)));
+  const dimensions = new Set();
+  for (const component of components) {
+    const unit = component.slice(1);
+    if (unit === 'newton') dimensions.add('force');
+    else if (massUnits.has(unit)) dimensions.add('mass');
+    else if (distanceUnits.has(unit)) dimensions.add(hasTimeDenominator ? 'speed' : 'distance');
+    else if (timeUnits.has(unit) && !hasDistanceNumerator) dimensions.add('time');
+  }
+  return { signature, dimensions: [...dimensions] };
+}
+
+function classifySourceUnitConflict(challengeText) {
+  const diagnostics = sourceUnitDimensionDiagnostics(challengeText);
+  if (diagnostics.dimensions.length < 2) return null;
+  const question = deriveQuestionEvidence(challengeText) ?? challengeText;
+  const questionDimension = physicalDimension(question);
+  const normalisedSource = normalizeEvidence(challengeText);
+  // A clear acceleration/deceleration question about velocity can contain an
+  // unrelated force distractor. Leave that case to the operand-level checks.
+  const explicitSpeedChange = /(?:acc?elerat\w*by|boost\w*by|slow\w*by|reduc\w*by|decreas\w*by|spe+ds?\w*by|speed\w*by|gain\w*by|lose\w*by|increase\w*by)/u.test(normalisedSource);
+  if (questionDimension === 'speed' && explicitSpeedChange) return null;
+  // Only short-circuit when the text also contains an explicit arithmetic cue.
+  // A contextual unit mention alone is not enough to reject a challenge.
+  const hasExplicitSumCue = operationCueMatches(/(?:sum|plus|add(?:s|ed|ing)?)/u, challengeText);
+  return hasExplicitSumCue ? diagnostics : null;
+}
+
 function finiteOperand(value) {
   if (Number.isFinite(value)) return value;
   if (typeof value !== 'string' || !/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(value.trim())) return null;
@@ -1191,7 +1228,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(questionAndSource);
   const explicitForceIncrease = value.operator === '+' &&
-    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
+    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
   const explicitForceScale = value.operator === '*' &&
     operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText) &&
@@ -1703,6 +1740,7 @@ export function createMoltbookVerificationHandler({
           decision: result.decision ?? null,
           reconciliationRequired: result.reconciliationRequired === true,
           reason: result.reason ?? null,
+          ...(result.sourceUnitDiagnostics ? { sourceUnitDiagnostics: result.sourceUnitDiagnostics } : {}),
           ...(result.status === 'failed' && answerSubmitted ? { answerSubmitted } : {}),
           challengeText: challenge?.challengeText?.slice(0, 1200) ?? null,
           solverAttempts: verificationAttempts.map(sanitiseLearningAttempt),
@@ -1781,6 +1819,16 @@ export function createMoltbookVerificationHandler({
         : Number.NaN;
     if (!Number.isFinite(expiry)) {
       return finish({ status: 'quarantined', verified: false, decision: 'must-remain-held', reason: 'challenge-expiry-unknown' });
+    }
+    const sourceUnitConflict = classifySourceUnitConflict(challenge.challengeText);
+    if (sourceUnitConflict) {
+      return finish({
+        status: 'quarantined',
+        verified: false,
+        decision: 'must-remain-held',
+        reason: 'operand-dimensions-conflict',
+        sourceUnitDiagnostics: sourceUnitConflict
+      });
     }
     // Keep stale challenge text available for evidence classification. Both
     // independent parses may recover the interpretation, but classify it as

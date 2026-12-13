@@ -210,9 +210,10 @@ test('response stream failures return a safe, specific read error', async () => 
 
 test('network errors do not leak credentials', async () => {
   const fake = fakeFetch([new Error('socket failed for secret-test-key')]);
-  const client = createMoltbookReadClient({ apiKey: 'secret-test-key', fetchImpl: fake.fetchImpl });
+  const client = createMoltbookReadClient({ apiKey: 'secret-test-key', fetchImpl: fake.fetchImpl, connectionRetries: 0 });
   await assert.rejects(client.getHome(), error => {
     assert.equal(error.code, 'CONNECTION_FAILED');
+    assert.equal(error.retryAttempts, 0);
     assert.doesNotMatch(error.message, /secret-test-key/u);
     return true;
   });
@@ -372,4 +373,82 @@ test('403 diagnostics distinguish account restrictions from endpoint permissions
       return true;
     });
   }
+});
+
+
+test('retries one transient connection failure for an idempotent GET', async () => {
+  let calls = 0;
+  const client = createMoltbookReadClient({
+    apiKey: 'secret',
+    retryDelayMs: 0,
+    fetchImpl: async (_url, options) => {
+      calls += 1;
+      assert.equal(options.method, 'GET');
+      if (calls === 1) throw new TypeError('temporary network failure');
+      return response({ success: true, data: { status: 'claimed' } });
+    }
+  });
+  const result = await client.getAgentStatus();
+  assert.equal(calls, 2);
+  assert.equal(result.data.status, 'claimed');
+});
+
+test('preserves endpoint and retry count when a read-only connection retry also fails', async () => {
+  let calls = 0;
+  const client = createMoltbookReadClient({
+    apiKey: 'secret',
+    retryDelayMs: 0,
+    fetchImpl: async () => {
+      calls += 1;
+      throw new TypeError('temporary network failure');
+    }
+  });
+  await assert.rejects(client.getNotifications(), error => {
+    assert.equal(error.code, 'CONNECTION_FAILED');
+    assert.equal(error.failureCategory, 'network');
+    assert.equal(error.endpoint, '/api/v1/notifications');
+    assert.equal(error.retryAttempts, 1);
+    assert.doesNotMatch(error.message, /secret/u);
+    return true;
+  });
+  assert.equal(calls, 2);
+});
+
+test('does not retry timeouts or HTTP authorization denials', async () => {
+  let timeoutCalls = 0;
+  const timeoutClient = createMoltbookReadClient({
+    apiKey: 'secret',
+    retryDelayMs: 0,
+    fetchImpl: async () => {
+      timeoutCalls += 1;
+      const error = new Error('timed out');
+      error.name = 'TimeoutError';
+      throw error;
+    }
+  });
+  await assert.rejects(timeoutClient.getHome(), error => {
+    assert.equal(error.code, 'TIMEOUT');
+    assert.equal(error.failureCategory, 'timeout');
+    assert.equal(error.endpoint, '/api/v1/home');
+    assert.equal(error.retryAttempts, 0);
+    return true;
+  });
+  assert.equal(timeoutCalls, 1);
+
+  let deniedCalls = 0;
+  const deniedClient = createMoltbookReadClient({
+    apiKey: 'secret',
+    retryDelayMs: 0,
+    fetchImpl: async () => {
+      deniedCalls += 1;
+      return response({ success: false, error: 'forbidden' }, { status: 403 });
+    }
+  });
+  await assert.rejects(deniedClient.getAgentStatus(), error => {
+    assert.equal(error.code, 'FORBIDDEN');
+    assert.equal(error.failureCategory, 'forbidden');
+    assert.equal(error.retryAttempts, 0);
+    return true;
+  });
+  assert.equal(deniedCalls, 1);
 });

@@ -98,7 +98,8 @@ export class MoltbookReadError extends Error {
     platformError = null,
     platformHint = null,
     responseBodyKind = null,
-    responsePreview = null
+    responsePreview = null,
+    retryAttempts = 0
   } = {}) {
     super(message);
     this.name = 'MoltbookReadError';
@@ -111,6 +112,7 @@ export class MoltbookReadError extends Error {
     this.platformHint = platformHint;
     this.responseBodyKind = responseBodyKind;
     this.responsePreview = responsePreview;
+    this.retryAttempts = retryAttempts;
   }
 }
 
@@ -118,7 +120,9 @@ export function createMoltbookReadClient({
   apiKey,
   fetchImpl = globalThis.fetch,
   timeoutMs = DEFAULT_TIMEOUT_MS,
-  maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES
+  maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES,
+  connectionRetries = 1,
+  retryDelayMs = 200
 } = {}) {
   const key = requiredText(apiKey, 'apiKey', 512);
   if (typeof fetchImpl !== 'function') throw new TypeError('fetchImpl must be a function');
@@ -127,6 +131,12 @@ export function createMoltbookReadClient({
   }
   if (!Number.isInteger(maxResponseBytes) || maxResponseBytes < 1_024 || maxResponseBytes > 5_000_000) {
     throw new TypeError('maxResponseBytes must be between 1024 and 5000000');
+  }
+  if (!Number.isInteger(connectionRetries) || connectionRetries < 0 || connectionRetries > 2) {
+    throw new TypeError('connectionRetries must be between 0 and 2');
+  }
+  if (!Number.isInteger(retryDelayMs) || retryDelayMs < 0 || retryDelayMs > 2_000) {
+    throw new TypeError('retryDelayMs must be between 0 and 2000');
   }
 
   async function get(path, params = {}) {
@@ -139,21 +149,42 @@ export function createMoltbookReadClient({
     }
 
     let response;
-    try {
-      response = await fetchMoltbookApi(fetchImpl, url, {
-        method: 'GET',
-        headers: {
-          Authorization: 'Bearer ' + key,
-          Accept: 'application/json'
-        },
-        signal: AbortSignal.timeout(timeoutMs)
-      });
-    } catch (error) {
-      if (error?.code === 'REDIRECT_REJECTED') throw new MoltbookReadError('Moltbook redirected to an unapproved address.', { code: 'REDIRECT_REJECTED' });
-      const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
-      throw new MoltbookReadError(timedOut ? 'Moltbook read timed out.' : 'Moltbook read could not connect.', {
-        code: timedOut ? 'TIMEOUT' : 'CONNECTION_FAILED'
-      });
+    let retryAttempts = 0;
+    for (;;) {
+      try {
+        response = await fetchMoltbookApi(fetchImpl, url, {
+          method: 'GET',
+          headers: {
+            Authorization: 'Bearer ' + key,
+            Accept: 'application/json'
+          },
+          signal: AbortSignal.timeout(timeoutMs)
+        });
+        break;
+      } catch (error) {
+        if (error?.code === 'REDIRECT_REJECTED') {
+          throw new MoltbookReadError('Moltbook redirected to an unapproved address.', {
+            code: 'REDIRECT_REJECTED',
+            failureCategory: 'redirect',
+            endpoint: url.pathname,
+            retryAttempts
+          });
+        }
+        const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+        // This client only performs idempotent GETs. Retry a transient
+        // connection failure once, but never retry timeouts or HTTP denials.
+        if (!timedOut && retryAttempts < connectionRetries) {
+          retryAttempts += 1;
+          if (retryDelayMs > 0) await new Promise(resolve => setTimeout(resolve, retryDelayMs));
+          continue;
+        }
+        throw new MoltbookReadError(timedOut ? 'Moltbook read timed out.' : 'Moltbook read could not connect.', {
+          code: timedOut ? 'TIMEOUT' : 'CONNECTION_FAILED',
+          failureCategory: timedOut ? 'timeout' : 'network',
+          endpoint: url.pathname,
+          retryAttempts
+        });
+      }
     }
 
     const retryHeader = response.headers?.get?.('retry-after');
