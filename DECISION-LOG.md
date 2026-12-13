@@ -1,3 +1,16 @@
+# Decision 048 — Ship the first-pass quality and deterministic challenge repair without lowering safeguards
+
+**Recorded:** 2026-12-13T16:33:49Z  
+**Release:** PR #254, commit `d6deed4f12bbed11be04049e05192d68f724a360`, Worker v153.
+
+- Keep the editorial score at 9/10 and every category at least one. Teach all five categories before generation and retain the original task, seed and failed-category lessons during the single repair.
+- Share one editorial repair allowance across the writer and heartbeat resume path. Do not allow a technical retry or resumed job to create another editorial rewrite.
+- Fix challenge tokenization and stop identical independent parses after two only when no source operation cue exists. “Total force” does not prove vector direction. Explicit cues retain bounded correction; direction, dimensions, confidence, evidence and expiry checks remain mandatory.
+- Keep public readback independent from fresh public work. Reconcile the exact uncertain action read-only; never replay it. A separate readback failure must not silence unrelated eligible actions.
+- Offline tests and challenge replay passing do not establish a 99% live pass rate. Measure eligible natural outcomes after deployment; report editorial and verification lanes separately.
+
+---
+
 # Decision 047 — First-pass post quality and bounded challenge recovery
 
 **Recorded:** 2026-12-13T16:23:03Z  
