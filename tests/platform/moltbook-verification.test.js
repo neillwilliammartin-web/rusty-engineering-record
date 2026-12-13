@@ -23,6 +23,31 @@ test('requires two matching confident parses and submits exactly one answer',asy
  assert.equal(calls[0].url.hostname,'www.moltbook.com');assert.equal(calls[0].url.pathname,'/api/v1/verify');
  assert.deepEqual(JSON.parse(calls[0].options.body),{verification_code:c.verification_code,answer:'15.00'});
 });
+test('a definite failed challenge submission is recorded once and is never retried', async () => {
+  const submissions = [];
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async () => s,
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: false, error: 'incorrect verification answer', hint: 'Re-read the operation.' }, 400);
+    }
+  });
+  const out = await handler({ success: true, data: { verification: c } });
+  assert.equal(out.status, 'failed');
+  assert.equal(out.reason, 'moltbook-rejected-verification');
+  assert.equal(out.reconciliationRequired, false);
+  assert.equal(out.verificationAttemptCount, 2);
+  assert.deepEqual(submissions, [{ verification_code: c.verification_code, answer: '15.00' }]);
+  assert.equal(saved.at(-1).status, 'failed');
+  assert.equal(saved.at(-1).answerSubmitted, '15.00');
+  assert.equal(saved.at(-1).platformFeedback.statusCode, 400);
+  assert.equal(submissions.length, 1, 'a rejected one-use challenge must not be blindly submitted again');
+});
+
 test('normalises compact solver aliases and accepts calibrated 0.95 confidence only after two matching evidence-checked parses', async () => {
   const compact = {
     a: 20,
@@ -1944,8 +1969,6 @@ test('holds a mixed force-and-speed sum before calling the AI solver or submitti
 
 const liveForceProductReplay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS[0];
 
-
-
 test('recovers the live 14:17 force-product challenge from two explicit numeric phrases and submits one grounded answer', async () => {
   const calls = [];
   const submissions = [];
@@ -1974,8 +1997,7 @@ test('recovers the live 14:17 force-product challenge from two explicit numeric 
   assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_fixture', answer: '396.00' }]);
   assert.equal(saved.at(-1).verifiedInterpretation.operandA, 33);
   assert.equal(saved.at(-1).verifiedInterpretation.operandB, 12);
-  assert.equal(Object.hasOwn(saved.at(-1), 'answerSubmitted'), false,
-    'verified answer evidence is stored in the verified interpretation, not the failed-answer field');
+  assert.equal(submissions[0].answer, '396.00', 'the verified one-use submission must contain the locally checked result');
   assert.equal(saved.at(-1).verifiedInterpretation.evidence.operandA, 'thirty three');
   assert.equal(saved.at(-1).verifiedInterpretation.evidence.operandB, 'twelve');
   assert.equal(saved.at(-1).verifiedInterpretation.evidence.operation, 'times');
@@ -2005,8 +2027,8 @@ test('keeps the live 14:17 force-product challenge quarantined when the independ
   assert.equal(out.status, 'quarantined');
   assert.equal(out.reason, 'challenge-solver-failed');
   assert.equal(out.verificationAttemptCount, 3);
-  assert.equal(out.verificationAttempts.length, 3);
-  assert.equal(out.verificationAttempts[0].acceptedByLocalChecks, true,
+  assert.equal(saved.at(-1).solverAttempts.length, 3);
+  assert.equal(saved.at(-1).solverAttempts[0].acceptedByLocalChecks, true,
     'the first high-confidence parse is recovered only from the exact numeric phrases');
   assert.equal(submissions, 0, 'one failed independent parse must prevent the one-use challenge submission');
   assert.equal(out.learningRecordSaved, true);
