@@ -1429,6 +1429,34 @@ test('scheduled post quality uses one shared repair allowance across the AI writ
   assert.equal(second.result.job.payload.postDraftAttemptCount, 1);
   assert.equal(second.records.find(record => record.kind === 'writing-draft-learning').attemptCount, 2);
   assert.equal(second.h.platform.writes.length, 0);
+
+  const technicalFailureAfterRepair = {
+    accepted: false,
+    reason: 'ai-request-failed',
+    repairAttempts: 1,
+    responseDiagnostics: { failureClass: 'provider-error', responseShape: 'error', completionState: 'failed', textCharacters: 0 }
+  };
+  const technicalFirst = await runPost(original, technicalFailureAfterRepair);
+  assert.equal(technicalFirst.result.status, 'deferred');
+  assert.equal(technicalFirst.result.job.payload.postDraftAttemptCount, 1,
+    'a technical retry must retain the editorial repair already spent inside the writer');
+
+  const technicalResumed = createJob({
+    ...original,
+    state: 'deferred',
+    reason: technicalFirst.result.job.reason,
+    nextAttemptAt: now,
+    payload: technicalFirst.result.job.payload
+  });
+  const technicalSecond = await runPost(technicalResumed, {
+    ...technicalFailureAfterRepair,
+    repairAttempts: 0
+  });
+  assert.equal(technicalSecond.calls[0].repairAttempt, 1,
+    'technical retry must not grant the writer another editorial repair');
+  assert.equal(technicalSecond.result.status, 'held');
+  assert.equal(technicalSecond.result.job.payload.postDraftAttemptCount, 1);
+  assert.equal(technicalSecond.h.platform.writes.length, 0);
 });
 
 test('a due deferred post can be retried and deferred again without an invalid state transition', async () => {
