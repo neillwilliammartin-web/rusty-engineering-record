@@ -45,6 +45,20 @@ function env(overrides = {}) {
   };
 }
 
+test('live public-action runtime requires a visible comment per heartbeat while isolated mode does not', () => {
+  const live = createRustyWorkerRuntime(env({
+    RUSTY_PUBLIC_ACTIONS_ENABLED: 'true',
+    RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT: 'true'
+  }));
+  assert.equal(live.ports.commentRequirementEnabled, true);
+  const isolated = createRustyWorkerRuntime(env({
+    RUSTY_PUBLIC_ACTIONS_ENABLED: 'true',
+    RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT: 'true',
+    RUSTY_ISOLATED_NO_NETWORK: 'true'
+  }));
+  assert.equal(isolated.ports.commentRequirementEnabled, false);
+});
+
 test('runtime builder requires a D1 binding before doing anything', () => {
   assert.throws(() => createRustyWorkerRuntime({}), /D1 binding DB is required/);
 });
