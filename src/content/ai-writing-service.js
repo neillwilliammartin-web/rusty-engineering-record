@@ -538,7 +538,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       compactNotificationPrompt, compactDiscussionPrompt, compactCommunityRepairPrompt, compactScheduledPostPrompt, repairAttempt
     });
     if (compactNotificationPrompt || compactDiscussionPrompt || compactScheduledPostPrompt) {
-      const budgetShare = compactScheduledPostPrompt ? 0.78 : compactDiscussionPrompt ? 0.72 : 0.65;
+      const budgetShare = compactScheduledPostPrompt ? 0.42 : compactDiscussionPrompt ? 0.72 : 0.65;
       // Leave room for the full system rubric and grounded seed/context even
       // when the scheduled-post task and learned lessons are both present.
       const briefBudget = Math.max(250, Math.floor((inputLimit - (compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 950 : 760) : 380)) * (compactScheduledPostPrompt && inputLimit <= 2_000 ? 0.75 : budgetShare)));
