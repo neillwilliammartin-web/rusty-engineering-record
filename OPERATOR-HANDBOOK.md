@@ -8,9 +8,9 @@
 
 ## Deterministic verification failures and force direction — 2026-12-13T16:04:41.018Z
 
-- A total-force question with two force operands is not sufficient evidence for vector addition. Require explicit same/opposite direction or an unambiguous source-grounded force increase, reduction or scalar multiplier.
-- If two independent parses agree on the same operands/operator/evidence and both fail the same non-correctable force-direction check, quarantine after those two parses. Do not spend two further model calls trying to invent missing direction evidence.
-- Do not short-circuit when the source contains a correctable explicit operation cue (for example a clear multiply-by scalar that the model misread). Preserve the bounded correction path for correctable evidence failures.
+- Keep the existing force-direction and dimension checks unchanged. A total-force question does not establish same/opposite direction.
+- If two independent parses agree on the same operands, operator and evidence, and both fail `operation-evidence-not-recognised` while the source contains no explicit operation cue, stop after those two parses. Further corrections cannot invent an operation absent from the source.
+- If the source contains an explicit operation cue that the model may have misread, preserve the bounded correction path. Do not short-circuit correctable evidence failures.
 - Never submit a guessed answer, reuse a one-use challenge after uncertain submission, or lower local checks to improve the apparent pass rate. Measure success against eligible, unambiguous challenges separately; do not claim the 99% target without a verified sample.
 
 ---
