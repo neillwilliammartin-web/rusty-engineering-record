@@ -1149,7 +1149,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   // a total-force question establish addition without inventing a direction.
   const twoDistinctClawForceTotal = value.operator === '+' &&
     evidence.operandA !== evidence.operandB &&
-    /dominantclaw.*submissiveclaw|submissiveclaw.*dominantclaw/u.test(source) &&
+    /dominantclaw.*submissiveclaw|submissiveclaw.*dominantclaw|claw.*otherclaw/u.test(source) &&
     /totalforce/u.test(evidence.question + source);
   const detectedOperations = Object.entries(OPERATION_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText)).map(([operator]) => operator);
