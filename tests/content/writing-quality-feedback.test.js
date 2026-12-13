@@ -8,13 +8,31 @@ test('shared writing feedback carries editorial lessons into later writing promp
     { diagnosticReasons: ['editorial-score-below-threshold'] },
     { diagnosticReasons: ['editorial-specificity-below-minimum'] }
   ]);
-  assert.equal(rules.length, 2);
+  assert.equal(rules.length, 3);
   assert.match(rules[0], /fresh, specific twist/u);
   assert.match(rules[1], /at least 9\/10/u);
+  assert.match(rules[2], /concrete detail/u);
 });
 
 test('unknown writing feedback reasons are ignored without weakening the quality gate', () => {
   assert.deepEqual(buildWritingQualityFeedbackRules([
     { diagnosticReasons: ['unknown-editorial-reason'] }
   ]), []);
+});
+
+
+test('shared writing feedback retains several category-specific improvement lessons', () => {
+  const rules = buildWritingQualityFeedbackRules([
+    { diagnosticReasons: [
+      'editorial-personality-needs-improvement',
+      'editorial-wit-and-edge-needs-improvement',
+      'editorial-specificity-needs-improvement',
+      'editorial-reader-value-needs-improvement'
+    ] }
+  ]);
+  assert.equal(rules.length, 4);
+  assert.match(rules[0], /natural dry, cheeky British voice/u);
+  assert.match(rules[1], /fresh, fair contrast/u);
+  assert.match(rules[2], /precise detail/u);
+  assert.match(rules[3], /useful implication/u);
 });
