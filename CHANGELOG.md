@@ -1,15 +1,16 @@
-## RUSTY-20261213-1701-001 — classify saved-intent recovery before fresh work (candidate; not deployed)
+## RUSTY-20261213-1717-002 — v154 readback fairness deployed and post-deploy heartbeat checked
 
-**Observed:** natural v153 heartbeat `rusty-online-20261213164500000`, scheduled `2026-12-13T16:45:00.000Z`, completed `2026-12-13T16:46:26.348Z`. It reported two worker steps, zero public actions, zero confirmed posts/comments, two held items and zero runtime errors.
+**Production:** Worker v154 is live at 100% traffic. Cloudflare version `c756d48c-8636-46e6-80d1-5c3ef9ada13a`, deployment `7db239f1-bc8a-42bc-b6f8-34b5dd199d68`, created `2026-12-13T17:13:22.993764Z`. Exact release commit: `9dd76efcbe288335dc0d0387b7084f9ff4ff6035`. Cron remains `15,45 * * * *`; production mode remains ONLINE; public actions remain enabled.
 
-**Diagnosis:** PR #213's fairness sort applied only to `listOpenJobs`, while scheduled heartbeats also load work through `listDueJobs`, whose ordering had no fresh-before-recovery classification. The existing marker-only sort also missed live jobs retaining `reused-reservation-readback-unavailable-or-not-authoritative`. The durable `action_intent` relation and explicit recoverable-reason set identify reconciliation work.
+**Change:** PR #258 merged. Both D1 queue-loading paths, `listOpenJobs` and scheduled `listDueJobs`, now rank saved-intent jobs and explicit readback-recovery reasons behind fresh jobs within the same numeric priority. Original-post priority, FIFO within groups, verification, quality, expiry, and no-resubmit safeguards remain unchanged.
 
-**Candidate:** branch `rusty-readback-fairness-classification-20261213`, based on release head `3e73bc2d4f664c23c469c0f08b1a75b6cecd0057`. Final source commit `d4ebc9e3e7e79a631b79828ad30a2f649b654c00`; final regression-test commit `5ffe110a10922820a3679c7c4b83842d3b247015`. Changed paths: `src/persistence/d1-heartbeat-repository.js`, `tests/persistence/d1-heartbeat-repository.test.js`.
+**Validation:** Source CI run `49138701024` passed on the exact release commit: 1,048/1,048 tests, all four offline 9/10 acceptance benchmarks, exact-SHA proof, reproducible production build, and isolated build dry-runs. Isolated runtime run `49138701029` passed D1, network-guard, scheduled-handler, two-version restart-persistence and cleanup checks. Controlled production release run `49138978085` passed exact-artifact, hash, binding, 100%-traffic and Cron checks.
 
-- Both `listOpenJobs` and scheduled `listDueJobs` now place any job with a saved public-action intent, and all recognised recovery reasons, behind fresh work within the same numeric priority. Original-post priority and FIFO ordering remain unchanged.
-- Regression fixtures exercise both query paths with the exact live reservation/readback reason plus a saved timed-out/uncertain action intent; they assert fresh same-priority comments are selected first.
-- No public action, production D1 mutation, secret, binding, Cron or mode change. No uncertain action is replayed.
-- Source CI, four offline acceptance benchmarks, workflow parity, isolated D1/network/scheduled-handler/two-version restart/cleanup, PR review/merge and controlled production promotion: **pending**. Do not deploy unless every exact-SHA gate passes.
+**First natural post-deploy heartbeat:** `rusty-online-20261213171500000`, scheduled 17:15 UTC, completed `17:16:31.808Z` with `completed-with-holds`. Two worker steps ran; Profile A completed and was verified; 11 notifications were seen, 184 notification comments checked, zero matched, zero reply drafts generated, and one research profile completed with zero research items saved. Two existing readback-recovery jobs were held because authoritative public readback remained unavailable. Public actions attempted/confirmed: zero; posts/comments confirmed: zero; runtime errors: zero. There was no fresh eligible comment or notification reply in this heartbeat to compete with the recovery jobs, so this is not evidence of starvation or a live contention pass. The new ordering is covered by both queue-path regression tests and the production queue snapshot showed priority-1 scheduled posts ahead of priority-2 recovery work.
+
+**Safety:** No production D1 mutation, manual heartbeat, public test write, or uncertain-action replay. The isolated diagnostic hostname and temporary token were successfully removed.
+
+**Next live evidence:** observe the natural 17:45 UTC heartbeat for any newly eligible comment work; the 18:15 UTC heartbeat is the first natural checkpoint for the 18:00 scheduled original post. Do not force a heartbeat or replay held actions.
 
 ---
 
