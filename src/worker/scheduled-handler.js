@@ -97,7 +97,7 @@ export function createScheduledHandler({
             maxStepsPerCron,
             action: last.action ?? 'stay-off',
             ran: false,
-            operationMode: last.operationMode ?? 'off',
+            operationMode: last.operationMode ?? 'offline',
             status: last.heartbeatStatus ?? last.status ?? 'stay-off',
             reason: last.reason ?? last.pauseReason ?? null,
             heartbeatId: null,

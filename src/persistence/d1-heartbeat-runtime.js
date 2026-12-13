@@ -9,11 +9,6 @@ import { createD1ResearchRepository } from '../research/d1-research-repository.j
 import { createDefaultResearchSettings } from '../research/default-feeds.js';
 import { saveHeartbeatProgress } from '../application/heartbeat-reporting.js';
 import { runScheduledHeartbeatStep } from '../application/heartbeat-scheduler.js';
-import {
-  startObservationMode as createObservationMode,
-  pauseOperationMode as createPausedMode,
-  resumeOperationMode as createResumedMode
-} from '../application/operation-mode.js';
 
 function publicActionDescription({ confirmed, actionName, publicWrites, job, resolution }) {
   const reason = job?.reason ?? resolution?.reason ?? null;
@@ -614,30 +609,8 @@ export function createD1HeartbeatRuntime({
         at: clock.now(),
         wakeAt: Number.isFinite(input.scheduledTime) ? new Date(input.scheduledTime).toISOString() : clock.now(),
         runId: input.runId ?? null,
-        observationEvidence: input.observationEvidence ?? null,
         runStep: (step) => this.run({ ...input, ...step })
       });
-    },
-    async startObservation({ intervalMs } = {}) {
-      const current = await repository.getOperationModeState();
-      const next = createObservationMode(current, clock.now(), intervalMs);
-      const saved = await repository.saveOperationModeState(next, current.version ?? 0);
-      if (saved?.saved !== true) throw new Error('observation mode start was not saved');
-      return saved.state;
-    },
-    async pause(reason) {
-      const current = await repository.getOperationModeState();
-      const next = createPausedMode(current, clock.now(), reason);
-      const saved = await repository.saveOperationModeState(next, current.version ?? 0);
-      if (saved?.saved !== true) throw new Error('operation pause was not saved');
-      return saved.state;
-    },
-    async resume() {
-      const current = await repository.getOperationModeState();
-      const next = createResumedMode(current, clock.now());
-      const saved = await repository.saveOperationModeState(next, current.version ?? 0);
-      if (saved?.saved !== true) throw new Error('operation resume was not saved');
-      return saved.state;
     },
     async getHeartbeatReport(heartbeatId) {
       const report = await repository.getHeartbeatReport(heartbeatId);
