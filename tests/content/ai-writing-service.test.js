@@ -630,7 +630,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Editorial target: at least 9\/10/iu);
     assert.match(firstPrompt, /every category must score at least one/iu);
     const repairPrompt = inputs[1].messages[0].content;
-    assert.ok(repairPrompt.includes('Sharpen the wit, mischievous angle or fair disagreement; do not settle for bland agreement.'));
+    assert.ok(repairPrompt.includes('Make the wit unmistakable with one fresh, fair contrast or playful turn tied to the thread; include but, yet, instead or a concise question when natural.'));
     assert.ok(repairPrompt.includes('Raise the total to at least 9/10 while ensuring every editorial category scores at least one.'));
     assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= 1_280);
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
@@ -1025,7 +1025,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Make the line sound naturally like Rusty: dry, cheeky British phrasing/u);
-  assert.match(prompts[1], /Add a fresh, fair contrast or playful turn/u);
+  assert.match(prompts[1], /Add one fresh, fair contrast or playful turn/u);
   assert.match(prompts[1], /dry, cheeky British phrasing/u);
   assert.match(prompts[1], /fresh, fair contrast or playful turn/u);
 });
