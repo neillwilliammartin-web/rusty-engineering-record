@@ -2,12 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ensureDailyPostJobs } from '../../src/application/post-scheduling.js';
 import { createJob } from '../../src/domain/jobs.js';
+import { createJob } from '../../src/domain/jobs.js';
 import { createDailyPostSlots } from '../../src/domain/post-slots.js';
 import { createJob } from '../../src/domain/jobs.js';
 
 function createRepository({ existingSlots = [], existingJobs = [], intents = [], outcomes = [] } = {}) {
   const slots = new Map(existingSlots.map(slot => [slot.key, structuredClone(slot)]));
   const jobs = new Map(existingJobs.map(job => [job.id, structuredClone(job)]));
+  const savedIntents = new Map(intents.map(item => [item.id, structuredClone(item)]));
+  const savedOutcomes = new Map(outcomes.map(item => [item.actionId, structuredClone(item)]));
   const intents = new Map(existingIntents.map(intent => [intent.id, structuredClone(intent)]));
   const outcomes = new Map(existingOutcomes.map(outcome => [outcome.actionId, structuredClone(outcome)]));
   const savedIntents = new Map(intents.map(item => [item.id, structuredClone(item)]));
@@ -22,6 +25,8 @@ function createRepository({ existingSlots = [], existingJobs = [], intents = [],
       return structuredClone(slot);
     },
     async getJob(id) { return jobs.has(id) ? structuredClone(jobs.get(id)) : null; },
+    async getPublicActionIntent(id) { return savedIntents.has(id) ? structuredClone(savedIntents.get(id)) : null; },
+    async getPublicOutcome(id) { return savedOutcomes.has(id) ? structuredClone(savedOutcomes.get(id)) : null; },
     async getPublicActionIntent(id) { return intents.has(id) ? structuredClone(intents.get(id)) : null; },
     async getPublicOutcome(id) { return outcomes.has(id) ? structuredClone(outcomes.get(id)) : null; },
     async getPublicActionIntent(id) { return savedIntents.has(id) ? structuredClone(savedIntents.get(id)) : null; },
@@ -156,4 +161,41 @@ test('an uncertain accepted scheduled post is held for readback and never requeu
   assert.equal(repository.jobs.get(jobId).state, 'held');
   assert.equal(repository.jobs.get(jobId).reason, 'public-action-intent-conflict');
   assert.equal(repository.jobs.size, 5, 'the existing uncertain job is not duplicated');
+});
+
+
+test('an accepted uncertain scheduled post is parked for readback and never requeued for submission', async () => {
+  const key = '2026-12-13:everyday-verdict';
+  const id = 'scheduled-post:' + key;
+  const slot = {
+    key, localDate: '2026-12-13', name: 'everyday-verdict',
+    localTime: '18:00', theme: 'everyday Rusty verdict',
+    scheduledAtUtc: '2026-12-13T18:00:00.000Z', state: 'queued'
+  };
+  const job = createJob({
+    id, idempotencyKey: 'post-slot:' + key, priority: 1,
+    state: 'queued', reason: 'scheduled-original-post', kind: 'post',
+    sourceId: key, payload: { postSlotName: slot.theme, postSlotKey: key },
+    scheduledAt: slot.scheduledAtUtc, createdAt: '2026-12-13T17:00:00.000Z'
+  });
+  const repository = createRepository({
+    existingSlots: [slot],
+    existingJobs: [job],
+    intents: [{ id, idempotencyKey: job.idempotencyKey, kind: 'post' }],
+    outcomes: [{
+      actionId: id, transportOutcome: 'accepted',
+      resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-not-confirmed' }
+    }]
+  });
+
+  const result = await ensureDailyPostJobs({
+    repository,
+    at: '2026-12-13T18:15:00.000Z',
+    liveStartedAt: '2026-12-13T18:00:00.000Z'
+  });
+
+  assert.equal(result.jobsCreated, 1, 'only the later 21:00 slot should be newly queued');
+  assert.equal(repository.jobs.get(id).state, 'held');
+  assert.equal(repository.jobs.get(id).reason, 'public-action-intent-conflict');
+  assert.equal(repository.jobs.get(id).nextAttemptAt, null);
 });
