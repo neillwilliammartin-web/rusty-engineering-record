@@ -20,7 +20,9 @@
 - Live changes: one retry for transient connection failures on idempotent GET only; no timeout/redirect/HTTP-denial/public-write retry. Mixed-dimension sums are held before AI inference. Three learned editorial lessons survive compact prompts; 9/10 threshold and one repair remain.
 - Production binding/identity read-back passed; Cron remains `15,45 * * * *`; D1 ONLINE; public actions enabled; live-test mode false. Temporary isolated hostname and token were removed by the successful workflow.
 - 08:15 reply remains visible but verification-pending: keep quarantined; never resubmit. Inbox page remains incomplete. Per-post cursor/retry markers persist; page cursor unchanged. Do not double-count the repeated 50-unread snapshot.
-- **Next:** check the natural 08:45 UTC Profile B heartbeat. Confirm read-only GET retry and cursor continuation; don't manually trigger or replay public actions. £0 spend only.
+- **08:45 result:** natural Profile B heartbeat completed-with-holds at 08:46:36.219Z, zero heartbeat errors. `/agents/status` returned claimed; public profile read succeeded. 22 notifications seen, 50 unread reported, 132 comments checked, three pending work items and 23 held reply jobs. Per-post cursor advanced; the global page cursor remains held until the page completes. No public action, reply, draft or acknowledgement was made. No connection failure occurred, so the new GET retry branch was not exercised. No new challenge or reply draft occurred; verification preflight and editorial prompt fixes remain awaiting fresh live cases. The 08:16 comment remains visible-unverified and quarantined.
+
+**Next:** allow the 09:00 Europe/London Participation post and 09:15 UTC Profile A heartbeat to run naturally. Continue saved cursors; no manual trigger, no replay, £0 spend only.
 
 ---
 
