@@ -192,7 +192,7 @@ test('due-job recovery excludes stale discussion comments and follow jobs', asyn
   }
   assert.deepEqual(
     (await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10)).map(item => item.id),
-    ['thread-fresh', 'follow-fresh']
+    ['follow-fresh', 'thread-fresh']
   );
 });
 
