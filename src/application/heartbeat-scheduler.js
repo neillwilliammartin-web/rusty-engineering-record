@@ -143,6 +143,7 @@ export async function runScheduledHeartbeatStep({
   let original = await repository.getOperationModeState();
   let active = original.activeLogicalHeartbeat ?? null;
   let logicalHeartbeatClosed = false;
+  let logicalHeartbeatCloseReason = null;
   if (active) {
     const observationDeadline = active.mode === 'observation'
       ? original.observationEndedAt ?? original.observationEndsAt
@@ -163,6 +164,7 @@ export async function runScheduledHeartbeatStep({
           ? logicalHeartbeatDeadlineReason(active.mode)
           : null;
     if (closeReason) {
+      logicalHeartbeatCloseReason = closeReason;
       original = await closeAgedLogicalHeartbeat(
         repository, original, active, now, closeReason, ageMs
       );
@@ -191,9 +193,22 @@ export async function runScheduledHeartbeatStep({
   const decisionAt = original.mode === 'normal' &&
     wakeLagMs >= 0 && wakeLagMs <= MAX_SCHEDULED_WAKE_LAG_MS
     ? wakeSlot : now;
-  const decision = decideWorkerSchedule(original, decisionAt, {
+  let decision = decideWorkerSchedule(original, decisionAt, {
     logicalHeartbeatActive: active !== null
   });
+  // A :15/:45 wake that closes the previous 30-minute window owns the new
+  // profile slot. Never let a stale queued :30 slot steal that wake.
+  if (logicalHeartbeatClosed &&
+      logicalHeartbeatCloseReason === 'logical-heartbeat-slot-window-ended' &&
+      original.mode === 'normal' && decisionAt === wakeSlot &&
+      (wakeMinute === 15 || wakeMinute === 45) &&
+      wakeSlot !== original.lastStartedSlot) {
+    decision = {
+      action: 'start-normal-heartbeat',
+      slot: wakeSlot,
+      state: { ...original, pendingNormalSlots: [], lastStartedSlot: wakeSlot }
+    };
+  }
   const observationClosed = active?.mode === 'observation' &&
     decision.state?.activeLogicalHeartbeat === null &&
     decision.state?.lastLogicalHeartbeat?.id === active.id &&
