@@ -631,24 +631,18 @@ export function createMoltbookNotificationSynchronizer({
           .filter(job => job.state === 'queued' || job.state === 'deferred').length;
         summary.outstandingNotificationReplyJobs = outstandingNotificationJobs.length;
         summary.notificationReplyQueueChecked = true;
-        summary.notificationReplyDraftBudget = pendingNotificationReadFailed ? 0 : Math.min(
-          maxDraftsPerSync,
-          Math.max(0, maxPendingReplyJobs - summary.pendingNotificationReplyJobs),
-          Math.max(0, maxOutstandingReplyJobs - summary.outstandingNotificationReplyJobs)
-        );
-        summary.draftingPausedByBacklog = summary.notificationReplyDraftBudget === 0;
-        if (summary.draftingPausedByBacklog) {
-          summary.pendingWork.push('The notification reply queue is at its safe capacity; existing replies will be actioned before more drafts are created.');
-        }
+        // Queue depth is diagnostic, not a veto on sociability. Draft throughput
+        // stays bounded per wake; the shared free-resource ledger is the only
+        // condition allowed to deny an AI draft.
+        summary.notificationReplyDraftBudget = Math.min(1, maxDraftsPerSync);
+        summary.draftingPausedByBacklog = false;
       } catch {
-        summary.notificationReplyDraftBudget = 0;
-        summary.draftingPausedByBacklog = true;
-        summary.pendingWork.push('The open notification reply queue could not be checked; new drafts are paused until queue capacity can be confirmed.');
-        summary.warnings.push('Notification reply drafting was paused because the open job queue could not be read safely.');
+        summary.notificationReplyDraftBudget = Math.min(1, maxDraftsPerSync);
+        summary.draftingPausedByBacklog = false;
+        summary.warnings.push('The open notification reply queue could not be checked; continuing with the one-draft per-wake limit.');
       }
       if (pendingNotificationReadFailed) {
-        summary.warnings.push('Previously saved pending notifications could not be read; new reply drafting is paused while inbox coverage continues.');
-        summary.pendingWork.push('Saved notification replies remain queued until the pending-notification store is readable.');
+        summary.warnings.push('Previously saved pending notifications could not be read; new inbox items will still be handled with idempotent persistence checks.');
       }
 
       // A bounded per-wake draft budget controls throughput. Durable pacing
