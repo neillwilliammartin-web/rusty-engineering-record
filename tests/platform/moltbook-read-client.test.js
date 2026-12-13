@@ -323,7 +323,11 @@ test('401, 403, 404 and 429 responses preserve safe typed diagnostics', async ()
 });
 
 test('malformed HTTP error bodies are bounded and credentials are redacted', async () => {
-  const fake = fakeFetch([response('proxy failure: Authorization: Bearer secret and moltbook_abcdefghijklmnop', { status: 403 })]);
+  const fake = fakeFetch([{
+    ok: false, status: 403,
+    headers: { get: () => null },
+    text: async () => 'proxy failure: Authorization: Bearer secret and moltbook_abcdefghijklmnop'
+  }]);
   const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl });
   await assert.rejects(client.getNotifications(), error => {
     assert.equal(error.status, 403);
