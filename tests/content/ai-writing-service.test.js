@@ -631,7 +631,8 @@ for (const scenario of [
     assert.match(firstPrompt, /every category must score at least one/iu);
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /fresh, fair contrast/u);
-    assert.ok(repairPrompt.includes('Raise the total to at least 9/10 while ensuring every editorial category scores at least one.'));
+    assert.match(repairPrompt, /at least 9\/10/iu);
+    assert.match(repairPrompt, /every category must score at least one/iu);
     assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= 1_280);
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
