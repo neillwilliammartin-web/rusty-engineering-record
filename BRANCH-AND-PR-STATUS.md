@@ -1,3 +1,12 @@
+# Branch / PR checkpoint — 2026-12-13T10:37Z
+
+- PR #204 merged and deployed as Worker v141; exact source commit `509cab863b1626b878cbe3cf1324493f65ebb119`; Cloudflare confirms 100% traffic and deployed `index.js` SHA-256 matches approved artifact.
+- PR #205 open: [Preserve all three editorial lessons in compact scheduled posts](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/205), head `43fd65e1bec91acaf348905339acf5a84952dc7f`.
+- TDD red: run `49098777636` failed on the missing third scheduled-post lesson. Green candidate Source CI `49098947416` passed 1,010/1,010 tests, offline quality benchmarks, reproducible build, artifact hash and isolated build dry-runs. Exact PR-head Source CI `49099107221` passed.
+- Merge hold: observe the 10:45 natural Profile B heartbeat on v141 first; then merge and require isolated runtime/restart proof plus controlled production release. No production change for PR #205 yet.
+
+---
+
 # Branch / PR checkpoint — 2026-12-13T10:27Z
 
 - PR #204 merged to `rusty-production-release-20261211`: [Allow two bounded retries for transient Moltbook GET failures](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/204).
