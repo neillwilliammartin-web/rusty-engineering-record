@@ -1245,12 +1245,12 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
 for (const historical of [
   {
     name: 'reader value and wit need improvement',
-    expectedRepairs: 0,
+    expectedRepairs: 1,
     productionEvidence: { textCharacters: 87, inputTokens: 379, outputTokens: 28 },
     first: 'Blimey, malloc hands arraylist memory!',
     reasons: [
       'editorial-reader-value-needs-improvement',
-      'editorial-wit-and-edge-needs-improvement',
+      'editorial-wit-and-edge-below-minimum',
       'editorial-score-below-threshold'
     ]
   },
@@ -1262,7 +1262,7 @@ for (const historical of [
     reasons: [
       'editorial-personality-needs-improvement',
       'editorial-reader-value-needs-improvement',
-      'editorial-wit-and-edge-needs-improvement',
+      'editorial-wit-and-edge-below-minimum',
       'editorial-score-below-threshold'
     ]
   }
@@ -1321,7 +1321,7 @@ for (const historical of [
   {
     name: '13:16 reader-value and wit rejection',
     expectedAccepted: true,
-    expectedRepairs: 0,
+    expectedRepairs: 1,
     productionEvidence: { textCharacters: 87, inputTokens: 379, outputTokens: 28 },
     first: 'Blimey, malloc hands arraylist memory!',
     reasons: [
@@ -1332,7 +1332,7 @@ for (const historical of [
   },
   {
     name: '13:16 personality, reader-value and wit rejection',
-    expectedAccepted: false,
+    expectedAccepted: true,
     expectedRepairs: 1,
     productionEvidence: { textCharacters: 95, inputTokens: 373, outputTokens: 22 },
     first: 'Malloc hands arraylist memory!',
@@ -1352,7 +1352,7 @@ for (const historical of [
     const prompts = [];
     const outputs = [
       { response: historical.first, usage: { neurons: 4, input_tokens: historical.productionEvidence.inputTokens, output_tokens: historical.productionEvidence.outputTokens } },
-      { response: historical.first, usage: { neurons: 4, input_tokens: historical.productionEvidence.inputTokens, output_tokens: historical.productionEvidence.outputTokens } }
+      { response: 'Blimey, trusting malloc blindly is like renting a flat from a wet biscuit; what would you check before handing over the keys?', usage: { neurons: 6 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -1400,7 +1400,7 @@ for (const historical of [
 for (const historical of [
   {
     name: '15:16 reader-value and wit failure',
-    expectedRepairs: 0,
+    expectedRepairs: 1,
     productionEvidence: { textCharacters: 95, inputTokens: 361, outputTokens: 30 },
     first: 'Blimey, malloc hands arraylist memory!'
   },
