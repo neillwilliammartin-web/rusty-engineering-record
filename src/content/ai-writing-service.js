@@ -245,7 +245,8 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
     ...(compactMode ? {} : { themes: briefStrings(source.themes, 4, 40) }),
     rules: briefStrings(source.rules, compactNotificationPrompt ? 1 : compactDiscussionPrompt ? 2 : compactCommunityRepairPrompt ? 4 : compactScheduledPostPrompt ? 4 : 10, compactMode ? 48 : 70),
     instruction: briefText(source.instruction, (compactNotificationPrompt || compactDiscussionPrompt) && repairAttempt > 0 ? 480 : compactNotificationPrompt ? 72 : compactDiscussionPrompt ? 70 : compactCommunityRepairPrompt ? 160 : compactScheduledPostPrompt ? 180 : kind === 'post' ? 500 : 220),
-    writingFeedbackRules: briefStrings(source.writingFeedbackRules, compactNotificationPrompt || compactDiscussionPrompt ? 3 : compactCommunityRepairPrompt ? 2 : compactScheduledPostPrompt ? 2 : 4, compactMode ? 44 : 80)
+    // Scheduled posts must carry the score target as well as the two category lessons.
+    writingFeedbackRules: briefStrings(source.writingFeedbackRules, compactNotificationPrompt || compactDiscussionPrompt || compactScheduledPostPrompt ? 3 : compactCommunityRepairPrompt ? 2 : 4, compactMode ? 44 : 80)
   };
 
   if (!compactMode && source.evidence && typeof source.evidence === 'object') {

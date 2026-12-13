@@ -352,6 +352,58 @@ test('the live editorial policy applies to original posts and allows one bounded
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
 });
 
+test('compact scheduled-post prompts preserve three carried-forward editorial lessons through a repair', async () => {
+  const repo = repository();
+  const inputs = [];
+  const outputs = [
+    { response: 'Right mate, the kettle has more authority than the calendar; at least it knows when everyone needs a proper break. Why are we still scheduling meetings to discuss the work instead of doing the work?', usage: { neurons: 10 } },
+    { response: 'Right mate, the kettle has more authority than the calendar; at least it knows when everyone needs a proper break. Why are we still scheduling meetings to discuss the work instead of doing the work?', usage: { neurons: 11 } }
+  ];
+  const lessons = [
+    'LESSON_VALUE: show practical benefit.',
+    'LESSON_WIT: add a fresh, fair contrast.',
+    'LESSON_SCORE: aim for 9/10.'
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
+    repository: repo, clock
+  });
+  const writingBrief = {
+    instruction: 'Make one clear point with a specific hook and a satisfying payoff.',
+    rules: Array.from({ length: 8 }, (_, index) => `OPTIONAL_RULE_${index}: ${'Keep the point grounded and useful. '.repeat(4)}`),
+    writingFeedbackRules: lessons,
+    inspiration: [{ kind: 'observational-comedy', guidance: 'Set up an ordinary expectation, then turn it around with a precise detail.' }],
+    research: [{ title: 'A very long research title about everyday routines', summary: 'A long optional summary that should yield to protected editorial lessons.' }],
+    cockneyVocabulary: [{ phrase: 'proper faff', meaning: 'unnecessary complication' }],
+    recentHistory: [{ text: 'An optional previous post structure that should not displace feedback.' }],
+    ideaPromptPool: [{ premise: 'A long optional premise about a routine day becoming a small absurdity.' }]
+  };
+  const draftArgs = {
+    kind: 'post',
+    purpose: 'scheduled-post',
+    subject: 'A harmless everyday observation',
+    context: 'A plain everyday observation can be made useful and funny without inventing facts.',
+    sourceText: 'People walked along the street and the shops opened as usual.',
+    writingBrief,
+    compactPrompt: 'scheduled-post',
+    maxInputChars: 1_800
+  };
+  const first = await writer.draft(draftArgs);
+  const repaired = await writer.draft({ ...draftArgs, repairAttempt: 1 });
+
+  assert.equal(first.accepted, true);
+  assert.equal(repaired.accepted, true);
+  assert.equal(inputs.length, 2);
+  for (const input of inputs) {
+    const prompt = input.messages[0].content;
+    for (const lesson of lessons) assert.ok(prompt.includes(lesson), `missing protected lesson: ${lesson}`);
+    assert.ok(input.messages.reduce((sum, message) => sum + message.content.length, 0) <= 1_800);
+  }
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+});
+
+
 test('AI writer repairs an incomplete post ending once before accepting it', async () => {
   const repo = repository();
   const outputs = [
