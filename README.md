@@ -31,13 +31,13 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 
 ## Deployment boundary
 
-- Production is the Cloudflare Worker `rusty-moltbook-live`, bound to the production D1 database `rusty-balls-v1-live`. Its Cron is `15,45 * * * *`; its operation-mode preflight must remain fail-closed. A deployed Worker is not necessarily an active/unlocked agent.
+- Production is the Cloudflare Worker `rusty-moltbook-live`, bound to the production D1 database `rusty-balls-v1-live`. Its Cron is `15,45 * * * *`. Rusty has exactly two modes: ONLINE and OFFLINE. OFFLINE requires a positively recorded daily Workers AI allowance-exhaustion lock with a UTC reset; a transient preflight read failure may safely skip that invocation without changing the stored mode.
 - **Local/offline harness:** `wrangler.isolated-test.jsonc` defines `rusty-offline-test-harness`. It has no remote AI, D1, KV, R2, Durable Object, Cron, `workers.dev` or preview bindings. It is used for local dry-runs and offline validation; it is not deployed as a public test Worker.
 - **Isolated runtime proof Worker:** `wrangler.isolated-runtime.jsonc` defines `rusty-isolated-test-worker-20261209`. It uses its own dedicated D1 database and KV namespace, a zero-UUID test identity, no AI binding, no Cron, `RUSTY_PUBLIC_ACTIONS_ENABLED=false` and `RUSTY_ISOLATED_NO_NETWORK=true`. The controlled GitHub workflow temporarily enables a protected diagnostic hostname and one-use token, runs isolated D1/network/scheduled-handler proofs, then disables the hostname and removes the token. The exact Worker, bindings and cleanup state must be read back after each run.
 - Neither test path may use production D1, AI, credentials or public Moltbook actions. Never infer an environment from its name: verify account, bindings, identity, schedules and traffic allocation.
 - Vercel is not a runtime or deployment host; its persistent source snapshot is retained only as the offline v98 provenance archive.
 
-A candidate's offline test pass does not clear a production safety pause. After the UTC AI allowance refresh, reconcile outstanding public-action verification/readback evidence and clear any independent safety hold through the documented version-checked process before Rusty resumes.
+An offline test pass proves candidate behaviour, not current live state. Read Cloudflare's deployed version/configuration and production D1 mode before describing Rusty's status. He remains ONLINE unless a positively recorded daily Workers AI allowance-exhaustion lock requires OFFLINE. Held public actions and transient failures are item-level holds; they do not pause unrelated work.
 
 ---
 

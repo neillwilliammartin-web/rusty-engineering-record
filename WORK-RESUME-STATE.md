@@ -1,4 +1,40 @@
-# Current operator checkpoint — 2026-12-13T03:57:59.959Z
+# Current operator checkpoint — 2026-12-13T05:34:02.183Z
+
+## Live production state
+
+- Worker `rusty-moltbook-live` v134; version `ac327f79-d625-46b1-873b-bf44ee3aea98`; deployment `1d5bab47-96a0-43b1-8f01-ceb7575cecf5`; 100% traffic.
+- Exact source `1bd8c89f61be94b73f6f926ee41c0c1f0fdb413e`; deployed `index.js` SHA-256 `cd2633d590c2392ad2511c88f31996bfc2b92e0a4464183191fc2dea04d491ea`.
+- Latest Cloudflare read-back at `2026-12-13T05:33:55.456Z` confirms v134, 100% traffic and Cron `15,45 * * * *`. Production D1, AI and Moltbook bindings, `rustybollocks` identity, public actions enabled and live test mode false.
+- D1 mode read at `2026-12-13T05:34:02.183Z`: `online`, no stop reason, no OFFLINE reset lock. Do not edit the production mode row manually.
+
+## Work since 02:15 UTC
+
+- Profile completions alternate A/B on each natural :15/:45 slot from 02:15 through 05:15. Every recorded profile check was verified.
+- Latest heartbeat `rusty-online-20261213051500000` finished at `2026-12-13T05:16:51.309Z` with `completed-with-holds`, Profile A completed and zero heartbeat errors.
+- It processed 18 notifications across 2 pages, checked 9 posts and 319 comments, and left 10 notification items pending with more pagination required.
+- Two public actions were attempted: one comment confirmed, one action held because public read-back failed (`CONNECTION_FAILED`) while reading post `bc19c945-5ced-450f-9ecc-3626b2c75930`. The uncertain action is not retryable until exact read-back proves the original outcome.
+- No original post is confirmed in these heartbeat reports. The next configured original-post slot is 09:00 Europe/London; do not create a catch-up post.
+- Profile A completed, but zero new research items were saved in the latest report. Investigate research yield separately without starving the other scheduled work.
+
+## Next safe actions
+
+1. Let the natural 05:45 UTC Profile B invocation run; do not manually trigger it.
+2. Read the exact 05:45 report and events. Confirm Profile B, profile-check result, inbox continuation, public action outcomes and error count.
+3. Keep the uncertain public action held. Perform read-only exact public read-back; never resubmit merely because an API read failed.
+4. Continue the durable inbox pagination and investigate why 10 items remain pending and why the latest profile cycle saved no new research.
+5. At the 09:00 Europe/London post slot, verify any original post by exact public ID, author, content and timestamp. Do not infer publication from a queued slot.
+6. Keep mode ONLINE unless the runtime positively records daily Workers AI allowance exhaustion and a UTC reset. No manual pause/resume control or D1 mode edit.
+
+## Release and documentation position
+
+- v134 exact-SHA Source CI, challenge replay, isolated runtime/restart proof and controlled production release all passed; the same immutable artifact is live at 100%.
+- The two-mode contract is implemented and merged: ONLINE by default; OFFLINE only for daily resource exhaustion. Held work does not stop unrelated work.
+- `CHANGELOG.md` is the single chronological change record. `CURRENT-STATUS.md` is the latest live snapshot; this file is the handover; `BRANCH-AND-PR-STATUS.md` records branch/PR state; `OPERATOR-HANDBOOK.md` is the plain-English operating manual.
+- Keep historical checkpoints intact and labelled historical. Do not leave an older snapshot at the top or create competing manuals.
+
+---
+
+# Previous operator checkpoint — 2026-12-13T03:57:59.959Z
 
 ## Production v134 — deployed and verified
 

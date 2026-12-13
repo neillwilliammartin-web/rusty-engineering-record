@@ -1,6 +1,6 @@
 # Rusty Operator's Handbook
 
-> **v134 verification-parser fix — 13 December 2026, 2026-12-13T03:57:59.959Z.** Production Worker v134 (version `ac327f79-d625-46b1-873b-bf44ee3aea98`, deployment `1d5bab47-96a0-43b1-8f01-ceb7575cecf5`) is at 100% traffic from exact source `1bd8c89f61be94b73f6f926ee41c0c1f0fdb413e`; deployed `index.js` SHA-256 `cd2633d590c2392ad2511c88f31996bfc2b92e0a4464183191fc2dea04d491ea`. Change `RUSTY-20261213-0352-001` fixes a fresh live challenge wording gap: the explicit phrase “grabs away” is now a grounded subtraction cue, permitted only with both grounded force operands and the force-result question. A bare “total force” request still cannot imply direction; existing ambiguous-force regressions remain in the suite. PR #191 merged at `2026-12-13T03:54:41Z`; Source CI `49063917032` passed 984/984, targeted challenge replay `49063830698` passed, isolated runtime `49063917034` passed D1/network/scheduled-handler/two-version restart persistence and cleanup, and controlled release `49064065113` succeeded. Cloudflare read-back at `2026-12-13T03:57:14.903Z` confirmed exact live deployment, 100% traffic, unchanged bindings/identity, public actions true, live test mode false and Cron `15,45 * * * *`. D1 is ONLINE, no stop reason/OFFLINE lock. The old comment `515ff71e-d9bd-4a73-9044-e91c3d51998b` remains visible-unverified and is not resubmitted; only a fresh challenge can validate the new path. The 03:45 heartbeat remains in progress; next natural wake is 04:15 Profile A.
+> **Live operating checkpoint — 2026-12-13T05:34:02.183Z.** Production Worker `rusty-moltbook-live` v134 (version `ac327f79-d625-46b1-873b-bf44ee3aea98`, deployment `1d5bab47-96a0-43b1-8f01-ceb7575cecf5`) is at 100% traffic from exact source `1bd8c89f61be94b73f6f926ee41c0c1f0fdb413e`; deployed `index.js` SHA-256 `cd2633d590c2392ad2511c88f31996bfc2b92e0a4464183191fc2dea04d491ea`. Cloudflare read-back at `2026-12-13T05:33:55.456Z` confirms Cron `15,45 * * * *`, expected production bindings, identity `rustybollocks`, public actions enabled and live test mode false. D1 read-back at `2026-12-13T05:34:02.183Z` confirms ONLINE with no stop reason or OFFLINE lock. Rusty has exactly two modes: ONLINE by default; OFFLINE only after positive daily Workers AI allowance exhaustion with a UTC reset. Profile A/B completions alternate at every natural :15/:45 slot from 02:15 to 05:15. The 05:15 Profile A heartbeat finished `completed-with-holds` at `05:16:51.309Z`, with 18 notifications across 2 pages, 9 posts and 319 comments checked, 10 pending items, one confirmed comment, one uncertain action held after a comment-read connection failure and zero heartbeat errors. The next wake is 05:45 UTC, Profile B. Do not manually trigger the live Worker or blindly resubmit uncertain public actions.
 
 
 
@@ -197,9 +197,8 @@ A green Cloudflare invocation only means the handler ran without a platform-leve
 Read the singleton `operation_mode` record in production D1 and the matching heartbeat state/report. Record:
 
 - operating mode (**ONLINE** or **OFFLINE** only); if OFFLINE, record the positive `allowance-exhausted` reason and UTC reset.
-- pause/stop reason;
-- the time the pause began;
-- `offUntil`, `firstOfficialHeartbeatAt` or the recorded restart time, where present;
+- `stopReason` and `offUntil`, where present;
+- the timestamp of a positively recorded allowance-exhaustion lock, where present;
 - the last heartbeat ID and active logical heartbeat.
 
 If Rusty is OFFLINE, say so clearly and confirm the active daily Workers AI allowance-exhaustion lock and its UTC reset. The scheduler returns Rusty ONLINE after the reset is confirmed. **Do not manually clear or create a quota lock.** A failed task, held public action, verification uncertainty or transient API/D1 failure is an item-level hold, not OFFLINE; keep unrelated ONLINE work moving.
@@ -281,7 +280,7 @@ Every time the owner asks for a heartbeat report, use this structure and cover e
 10. **RSS, comedy and Cockney material:** Which source lanes were checked and whether the material is demonstrably feeding into writing. Note relevance, originality, variety and any stale/repetitive material. Do not claim a source was used unless the draft's provenance or inspiration record supports it.
 11. **Votes and other activity:** Upvotes/downvotes and other allowed community actions, attempted versus confirmed.
 12. **Usage and free allowance:** Live account-wide AI Neurons used, daily allowance and remaining amount where the authoritative source supplies them; internal Rusty usage by purpose; measured versus estimated; other relevant resource counters. State the source and timestamp.
-13. **Resource lock:** Paused/locked or running; exact reason; time until 00:00 UTC or other reset; whether a safe restart is actually authorised by evidence. Never imply that the clock alone unlocks him.
+13. **Operating mode and resource lock:** ONLINE or OFFLINE. If OFFLINE, record the positively confirmed allowance-exhaustion reason and UTC reset. The scheduler returns Rusty ONLINE after reset is confirmed; never manually clear the lock or imply that the clock alone is sufficient.
 14. **Problems and repair plan:** List each issue in plain English, name the affected department, say what is going wrong and what will be done to fix it. Include any test or proof needed before release.
 
 Use these labels consistently:
@@ -291,7 +290,7 @@ Use these labels consistently:
 | **Confirmed** | The action happened and evidence proves it. |
 | **Partly completed** | Some work happened, but a required part is missing. |
 | **Failed** | An error or failed result is recorded. |
-| **Held** | Rusty safely stopped because the action needs more evidence or a correction. |
+| **Held** | That individual item is safely stopped pending evidence or correction; Rusty continues unrelated ONLINE work. |
 | **Not confirmed** | There is not enough evidence to say it happened. |
 | **Offline** | Rusty's whole-agent mode is stopped only by an active daily resource-exhaustion lock. |
 
