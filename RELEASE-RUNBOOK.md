@@ -296,7 +296,7 @@ Use one focused candidate PR and one guarded release pipeline. Source CI and iso
 6. **One independent live read-back.** Confirm Worker version/deployment, source SHA, deployed bundle SHA-256, 100% traffic, bindings by name, ONLINE/OFFLINE mode and unchanged Cron. Check the first scheduled heartbeat.
 7. **Record and continue.** Add release, tests, timings, exact SHAs, artifact hash, Worker IDs and read-back to `CHANGELOG.md`, `CURRENT-STATUS.md` and `WORK-RESUME-STATE.md`.
 
-The former PR-only `.github/workflows/isolated-restart-proof.yml` has been retired. Its two-version restart-persistence proof is now part of the single exact-SHA release-stage isolated runtime workflow and remains mandatory. The offline proof is attached to the candidate artifact by Source CI; normal production promotion validates that proof rather than rerunning the suite.
+The former PR-only `.github/workflows/isolated-restart-proof.yml` has been retired. Its two-version restart-persistence proof is now part of the single exact-SHA release-stage isolated runtime workflow and remains mandatory. The offline proof is attached to the candidate artifact by Source CI; manual production promotion validates that proof rather than rerunning the suite.
 
 If a gate fails, inspect the first failed step, record the failure timestamp and evidence, fix the cause on the same candidate branch, and allow the new SHA to run through the pipeline. Do not repeatedly rerun successful stages, create a parallel branch for each repair, or bypass a failed gate.
 
