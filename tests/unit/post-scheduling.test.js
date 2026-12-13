@@ -190,3 +190,27 @@ test('a saved outcome explicitly proving no submission may be queued for its saf
   assert.equal(repository.jobs.get(jobId).reason, 'confirmed-no-send-retry');
   assert.equal(repository.slots.get(slot.key).state, 'queued');
 });
+
+
+test('a held calendar slot cannot leave a stale queued post job runnable', async () => {
+  const localDate = '2026-12-13';
+  const slot = {
+    ...createDailyPostSlots(localDate).find(item => item.name === 'everyday-verdict'),
+    state: 'held'
+  };
+  const jobId = 'scheduled-post:' + slot.key;
+  const queuedJob = createJob({
+    id: jobId, idempotencyKey: 'post-slot:' + slot.key, priority: 1,
+    state: 'queued', reason: 'scheduled-original-post', kind: 'post',
+    sourceId: slot.key, payload: { postSlotKey: slot.key },
+    scheduledAt: slot.scheduledAtUtc, createdAt: '2026-12-13T18:16:00.000Z'
+  });
+  const repository = createRepository({ existingSlots: [slot], existingJobs: [queuedJob] });
+  await ensureDailyPostJobs({
+    repository, at: '2026-12-13T19:00:00.000Z',
+    liveStartedAt: '2026-12-13T00:00:00.000Z'
+  });
+  assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.jobs.get(jobId).reason, 'post-slot-not-runnable');
+  assert.equal(repository.jobs.get(jobId).nextAttemptAt, null);
+});
