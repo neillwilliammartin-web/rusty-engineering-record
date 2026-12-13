@@ -1607,7 +1607,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Missing or conflicting cues: confidence below 0.95; never guess or mix dimensions.',
       'Force vectors need explicit same/opposite direction; scalar scaling needs none. Multiplying one force magnitude by a dimensionless scalar is valid scaling.',
       'Use complete operation phrases/symbols only; ignore unrelated names, OCR fragments and partial words; conflicts mean hold.',
-      'JSON keys: operandA, operandB, operator, confidence, aE, bE, opE, qE; Primitive values only.',
+      'JSON keys: operandA, operandB, operator, confidence, aE, bE, opE, qE; Primitive values only; no nested objects.',
       correction,
       'Puzzle:', JSON.stringify(puzzle)
     ].filter(Boolean);
