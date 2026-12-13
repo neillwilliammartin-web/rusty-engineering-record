@@ -1,3 +1,16 @@
+## RUSTY-20261213-1525-001 — readback-only recovery no longer consumes write pacing or comment slots
+
+**Recorded:** 2026-12-13T15:26:41.234Z  
+**Status:** candidate branch; not deployed.
+
+- Removed the conservative public-write timestamp from reused-reservation readback recovery. The operation performs no public write and now reports zero writes without starting the 21-second cooldown.
+- Added regression assertions that a successful or unavailable readback does not set lastPublicWriteAt and does not increment the five-comment heartbeat allowance.
+- Corrected the held-intent D1 recovery fixture to create the durable original intent and uncertain accepted outcome before transitioning the job to held. This reflects the real recovery preconditions and fixes the prior exact-source test failure.
+- The original uncertain action remains protected from blind resubmission; unrelated work continues under normal independent limits. The 9/10 editorial gate and verification safeguards are unchanged.
+- Source CI and isolated runtime/restart proof are required before merge/release. Production remains unchanged until the controlled release workflow and live Cloudflare read-back confirm deployment.
+
+---
+
 ## Live v145 heartbeat evidence — 2026-12-13T14:17:16Z (extends RUSTY-20261213-1412-001)
 
 The first natural Profile A heartbeat after v145 deployment completed. The 14:00 scheduled post `7b288913-e137-4fa0-9513-c1308a96b93f` is visible on the public profile and individual post page, marked Verified. Its internal public read-back was recorded at `14:15:59.520Z`, before the platform submission at `14:16:05.653Z`; D1 therefore retains a safe readback-only hold until 14:45. No duplicate submission was made.
