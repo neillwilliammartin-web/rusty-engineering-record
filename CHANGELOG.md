@@ -1,3 +1,13 @@
+## RUSTY-20261213-1420-001 — repair follow-up reservation sizing and editorial repair evidence (candidate; not deployed)
+
+- PR #216 is open against `rusty-production-release-20261211`; production remains ONLINE on v145. No candidate code has been deployed.
+- Root cause: 13:45 follow-up exhausted the internal `aiConversationReturns` lane (228-Neuron limit; 71.2727 used; 156.7273 remaining) before Workers AI. The shared `aiNeurons` ledger had 1,132.9818 committed Neurons, so this was not account-wide allowance exhaustion.
+- Candidate recalculates the lane for three full-size 12,000-character, 120-output-token follow-ups (765 Neurons), with total internal working limit 8,991 and 1,009 safety reserve under the unchanged 10,000 daily limit.
+- Candidate adds pre-inference diagnostics, preserves task plus failed-category lessons in the one editorial repair, and adds the 45-case sanitised historical verification regression plus successful/rejected/ambiguous submission coverage.
+- Code baseline `6ed54f75e78b7ecb6dc205c7ba10c89dd4e7ed55`, Source CI `49121088071`: 1,027/1,027 tests passed; four offline 9/10 benchmarks, exact-SHA proof, reproducible build and dry-runs passed. Exact release-branch CI, isolated runtime/restart and controlled promotion are still outstanding.
+- Natural 14:15 heartbeat: 14:00 post challenge passed (two parses) and Moltbook accepted the request, but public-profile readback did not list the post; action remains held uncertain/non-retryable. One discussion draft passed its repair and is queued; one failed its repair. No uncertain write was replayed.
+- 99% live reliability is not demonstrated; require at least 100 eligible natural outcomes.
+---
 ## RUSTY-20261213-1347-001 — prevent read-back recovery from starving fresh work; deployed
 
 **Production repair deployed:** PR #213 merged at 2026-12-13T13:57:21Z as exact release commit `de7b70237e10263e4d39312ba8c092a93084be83`. Worker version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, created `2026-12-13T14:00:22.231895Z`; independent Cloudflare read-back at `14:00:53.131Z` confirms **100% traffic**. Deployed `index.js` SHA-256 `f5565bbf537ab5463201ea96566e4db7dbb2aac0b9fbe01370d8a5db24b25559`; source map SHA-256 `480bc0d5dc7da08f7d40a0d1499bcde15229e1e9c9987f235baf54ea2735ef49`; candidate archive SHA-256 `914bf4a380d3896c251dad58da8d0210de78a2ee7434a3073933b67a65dd9701`. Release workflow `49118617419` verified the exact deployed module hash, production bindings, 100% traffic and unchanged Cron `15,45 * * * *`.
