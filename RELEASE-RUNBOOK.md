@@ -1,3 +1,17 @@
+# Production release checkpoint — 2026-12-13T08:46:36Z
+
+**Rusty is ONLINE on production Worker v140 at 100% traffic.** PR #203 deployed successfully; exact source, artifact and production binding checks passed.
+
+- Worker version `c34ec669-c32c-4fa7-99f6-c127e831710a`; deployment `38a11070-b5d2-4f3d-8f7f-8f4a7def1717`; exact release commit `da5f15f7155b0b6f3cc900f1a3fd54404346ce36`; `index.js` SHA-256 `4f3221eb0a7440cca396802a075f248aa8bc7d3f611d020c491cbe45ab893e81`.
+- Source CI `49088174222` passed 1,009/1,009; isolated runtime/restart `49088174234` passed; controlled production release #260 `49088367790` verified exact bundle hash, production bindings, 100% traffic and Cron.
+- v140 includes idempotent GET transient-connection retry only, early hold for explicit mixed-dimension sums before AI inference, and preservation of up to three learned editorial lessons. No timeouts, redirects, HTTP denials or public writes are retried. Editorial 9/10 threshold and one-repair limit unchanged.
+- **First natural v140 heartbeat:** 08:45 Profile B, completed-with-holds at 08:46:36.219Z, zero errors. Profile check and `/agents/status` succeeded (`claimed`). Inbox: 22 seen, 50 unread, 1 page, 5 posts checked, 132 comments checked, 3 pending; more pages remain and global cursor is unchanged. No connection-failure warning occurred, but that does not prove a retry was actually needed.
+- No notification draft/reply, acknowledgement, or public action was attempted. Two discussion candidates skipped; one uncertain discussion remains held with `attempted=false`. Never replay it.
+- D1 ONLINE; Cron `15,45 * * * *`; expected bindings, identity, public-action enablement and live-test=false verified.
+- **Next natural check:** 09:15 UTC Profile A, with the 09:00 Europe/London Participation slot due. Continue saved cursors only. No manual trigger; no duplicate public action; £0 spend only.
+
+---
+
 # Production release checkpoint — 2026-12-13T08:41:20Z
 
 **Rusty is ONLINE on production Worker v140 at 100% traffic.**
