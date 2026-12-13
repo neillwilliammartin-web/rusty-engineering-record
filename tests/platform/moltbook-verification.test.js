@@ -352,8 +352,8 @@ test('controlled correction prompt includes the current local-check lesson and a
     }]
   });
   assert.match(prompt, /one controlled correction pass/iu);
-  assert.match(prompt, /Quote full number phrases and any explicit units exactly/iu);
-  assert.match(prompt, /exact final question from the current challenge/iu);
+  assert.match(prompt, /Quote the full number phrases exactly in aE/bE/iu);
+  assert.match(prompt, /exact final question from the current challenge in qE/iu);
   assert.match(prompt, /return a complete fresh JSON solution/iu);
 });
 
@@ -419,12 +419,12 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  const parsed=await solver(c.challenge_text,{pass:1});
  assert.equal(parsed.operandA,20);
  assert.match(prompt,/distractor/iu);
- assert.match(prompt,/same physical quantity and dimension/iu);
+ assert.match(prompt,/compatible dimensions, except an explicit scalar multiplier applied to one physical quantity/iu);
  assert.match(prompt,/A speed change explicitly phrased as accelerates\/slows by X may inherit one unambiguous speed unit/iu);
  assert.ok(prompt.includes('Force vectors need explicit same/opposite direction; scalar scaling needs none'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
  assert.match(prompt,/Missing or conflicting cues/iu);
- assert.match(prompt,/Quote full number phrases and any explicit units exactly/iu);
+ assert.match(prompt,/Quote the full number phrases exactly in aE/bE/iu);
  assert.match(prompt,/confidence below 0.95/iu);
  assert.ok(prompt.length <= 2_300, `verification prompt was ${prompt.length} characters`);
 });
@@ -450,8 +450,8 @@ test('learned verification failures never remove invariant evidence and ambiguit
      }]
    }]
  });
- assert.match(prompt, /Quote full number phrases and any explicit units exactly/iu);
- assert.match(prompt, /same physical quantity and dimension/iu);
+ assert.match(prompt, /Quote the full number phrases exactly in aE/bE/iu);
+ assert.match(prompt, /compatible dimensions, except an explicit scalar multiplier applied to one physical quantity/iu);
  assert.ok(prompt.includes('Force vectors need explicit same/opposite direction; scalar scaling needs none'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only'));
  assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95'));
@@ -459,7 +459,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.match(prompt, /Compounds stay whole \(twenty-five=25\)/u);
  assert.match(prompt, /Factor of N means multiply/u);
  assert.match(prompt, /A speed change explicitly phrased as accelerates\/slows by X may inherit one unambiguous speed unit/u);
- assert.match(prompt, /Primitive values only; no nested objects/u);
+ assert.match(prompt, /operandA and operandB are finite numbers only/u);
  assert.ok(prompt.length <= 2_300, `verification prompt was ${prompt.length} characters`);
 });
 
@@ -1970,9 +1970,9 @@ test('recovers the live 14:17 force-product challenge from two explicit numeric 
   assert.equal(out.verificationAttemptCount, 2);
   assert.equal(calls.length, 2);
   assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_fixture', answer: '396.00' }]);
-  assert.equal(saved.at(-1).verifiedInterpretation.a, 33);
-  assert.equal(saved.at(-1).verifiedInterpretation.b, 12);
-  assert.equal(saved.at(-1).verifiedInterpretation.answer, '396.00');
+  assert.equal(saved.at(-1).verifiedInterpretation.operandA, 33);
+  assert.equal(saved.at(-1).verifiedInterpretation.operandB, 12);
+  assert.equal(saved.at(-1).answerSubmitted, '396.00');
   assert.equal(saved.at(-1).verifiedInterpretation.evidence.operandA, 'thirty three');
   assert.equal(saved.at(-1).verifiedInterpretation.evidence.operandB, 'twelve');
   assert.equal(saved.at(-1).verifiedInterpretation.evidence.operation, 'times');
@@ -1988,7 +1988,7 @@ test('keeps the live 14:17 force-product challenge quarantined when the independ
     solveChallenge: async (_text, context) => {
       calls.push(context);
       if (context.pass === 1) return structuredClone(liveForceProductReplay.observedSolverShape);
-      if (context.pass === 2 && context.repairAttempt === 0) return null;
+      if (context.pass === 2 && context.repairAttempt == null) return null;
       throw new Error('synthetic-worker-ai-solver-unavailable');
     },
     saveAttempt: async record => { saved.push(record); return true; },
