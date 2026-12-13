@@ -761,7 +761,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           try { drafted = await writing.draftComment({
             purpose: 'initial-discussion-comment',
             maxOutputTokens: 192,
-            maxInputChars: 4_000,
+            maxInputChars: 4_800,
             compactPrompt: 'initial-discussion',
             subject: `Join discussion: ${postTitle}`,
             // Keep metadata compact; full post and latest replies are in sourceText.
