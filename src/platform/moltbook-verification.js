@@ -840,6 +840,13 @@ function sourceUnitDimensionDiagnostics(challengeText) {
 function classifySourceUnitConflict(challengeText) {
   const diagnostics = sourceUnitDimensionDiagnostics(challengeText);
   if (diagnostics.dimensions.length < 2) return null;
+  const question = deriveQuestionEvidence(challengeText) ?? challengeText;
+  const questionDimension = physicalDimension(question);
+  const normalisedSource = normalizeEvidence(challengeText);
+  // A clear acceleration/deceleration question about velocity can contain an
+  // unrelated force distractor. Leave that case to the operand-level checks.
+  const explicitSpeedChange = /(?:acc?elerat\\w*by|boost\\w*by|slow\\w*by|reduc\\w*by|decreas\\w*by|spe+ds?\\w*by|speed\\w*by|gain\\w*by|lose\\w*by|increase\\w*by)/u.test(normalisedSource);
+  if (questionDimension === 'speed' && explicitSpeedChange) return null;
   // Only short-circuit when the text also contains an explicit arithmetic cue.
   // A contextual unit mention alone is not enough to reject a challenge.
   const hasArithmeticCue = Object.values(OPERATION_CUES)
