@@ -729,8 +729,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             maxInputChars: 1_600,
             compactPrompt: 'initial-discussion',
             subject: `Join discussion: ${postTitle}`,
-            context: JSON.stringify({ threadId: item.id, title: postTitle, body: postBody, sourceUrl: item.url ?? null, matchedInterests: item.matchedInterests ?? [], communityPrompt: item.communityPrompt === true, recentComments: comments, researchContext: creativeContext.research }),
-            sourceText: [postTitle, postBody, ...comments.map(comment => `${comment.author}: ${comment.text}`)].join('\n'),
+            context: JSON.stringify({ threadId: item.id, title: postTitle, body: postBody, sourceUrl: item.url ?? null, communityPrompt: item.communityPrompt === true, recentComments: comments }),
+            sourceText: threadContext,
             writingBrief
           }); } catch { drafted = { accepted: false, reason: 'ai-request-failed' }; }
           if (drafted?.accepted !== true || !isAiWritingProof(drafted.aiWriting) || typeof drafted.text !== 'string') {
