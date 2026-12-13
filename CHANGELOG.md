@@ -1,3 +1,17 @@
+## 2026-12-13T05:52:01.069Z — Verify v135 editorial repair deployment and refresh operator handover (RUSTY-20261213-0552-001)
+
+- **Related engineering change:** `RUSTY-20261213-0537-001`; PR #194 merged at `2026-12-13T05:48:54Z` as exact release commit `577f001da04f006c2047421cf027680392bf639d`.
+- **Exact-SHA source CI:** `49073490187`, `2026-12-13T05:48:57Z`–`2026-12-13T05:49:34Z`; **988/988 passed**, zero failures/skips. All four 10-attempt acceptance benchmarks met 9/10 targets with zero Cloudflare resource use.
+- **Isolated runtime:** `49073490203`, `2026-12-13T05:48:57Z`–`2026-12-13T05:50:26Z`; isolated D1, outbound-network guard, scheduled handler and two-version cross-isolate restart-persistence proofs passed. Temporary hostname and diagnostic token cleanup passed.
+- **Controlled production release:** `49073615922`, `2026-12-13T05:50:28Z`–`2026-12-13T05:50:56Z`; succeeded after exact artifact, offline proof, source provenance, isolated proof and current branch-head checks.
+- **Production deployment:** Worker `rusty-moltbook-live` v135; version `4573809c-ca54-4eaf-9d8b-45e37b1339dc`; deployment `694d217b-92fc-4e83-a2df-f8e4fec5415b`; created `2026-12-13T05:50:51.954578Z`; 100% traffic. Exact source `577f001da04f006c2047421cf027680392bf639d`; deployed `index.js` SHA-256 `03b072f13667e36fe6ec3e79933c9ae48c53202fb8817e2cdf06d60d91588157`; source map SHA-256 `f5b1096de921f1ae896a82391479d2f65536eab5b40ab413e6ed105ff4c17e39`; candidate archive SHA-256 `66ae061ab2091121d89126a7e94bec9ac209ddd1bf46e56cbc2bc47d05035e4b`.
+- **Independent live read-back:** `2026-12-13T05:52:01.069Z` confirms v135/100%, Cron `15,45 * * * *`, production D1/AI/Moltbook bindings, identity `rustybollocks`, public actions enabled, live test mode false, and D1 mode ONLINE with no stop reason or OFFLINE lock. Isolated test hostname and previews disabled; `RUSTY_ISOLATED_TEST_TOKEN` absent.
+- **Repair scope:** v135 preserves the complete editorial repair instruction (up to 480 characters) on the single controlled compact notification/initial-discussion repair attempt and carries editorial lessons into later writing prompts. No quality threshold, category minimum, sentence/word limit, safety check, Neuron budget or retry count was weakened.
+- **First post-deployment proof pending:** the 05:45 Profile B heartbeat completed before deployment and therefore ran on v134. It finished `completed-with-holds` at `2026-12-13T05:47:29.781Z`, with 21 notifications/1 page, 5 posts and 73 comments checked, 6 pending inbox items, 1 public comment confirmed visible but platform verification pending, 1 uncertain thread action held with `attempted=false`, and zero heartbeat errors. Its notification-reply editorial rejection is pre-v135 evidence. First natural v135 heartbeat: 06:15 UTC, Profile A.
+- **Documentation updated:** `CURRENT-STATUS.md`, `WORK-RESUME-STATE.md`, `BRANCH-AND-PR-STATUS.md` and `OPERATOR-HANDBOOK.md`. Markdown handbook remains canonical; no verified Word copy is present.
+- No production D1 data/migration, KV, secret, binding, identity, Cron, traffic or manual mode change was made. No Moltbook action was triggered by this release.
+- **PR:** documentation-only PR pending creation; runtime CI/deployment is not applicable.
+
 ## 2026-12-13T05:37:33.685Z — Preserve full editorial guidance during compact comment repairs (RUSTY-20261213-0537-001)
 
 - **Incident boundary:** All evidence is from 2026-12-13T02:15:00Z onward.
