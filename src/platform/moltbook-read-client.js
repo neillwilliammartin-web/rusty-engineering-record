@@ -33,7 +33,7 @@ function redactPlatformText(value, apiKey, maxLength = 400) {
   let safe = value;
   if (apiKey) safe = safe.split(apiKey).join('[redacted]');
   safe = safe
-    .replace(/\bmoltbook_[A-Za-z0-9_-]{12,}\b/giu, '[redacted]')
+    .replace(/moltbook_[A-Za-z0-9_-]{8,}/giu, '[redacted]')
     .replace(/Bearer\s+[^\s"'<>]+/giu, 'Bearer [redacted]')
     .replace(/("(?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|secret|password)"\s*:\s*")[^"]*"/giu, '$1[redacted]"')
     .replace(/(?:moltbook[_-]?(?:api[_-]?)?key|api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)\s*[:=]\s*[^\s,;]+/giu, 'credential=[redacted]')
