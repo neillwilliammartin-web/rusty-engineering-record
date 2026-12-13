@@ -1213,7 +1213,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   const lessons = [
     'Use Rusty’s natural dry British voice; never force slang or catchphrases.',
     'State a useful implication with a reason, distinction, consequence or question.',
-    'Add a fresh, fair contrast; avoid bland agreement and forced humour.',
+    'Make the point more distinctive with a relevant dry observation or fair challenge when it fits; avoid forced jokes.',
     'Raise failed categories to 8/10 without padding or breaking the sentence limit.'
   ];
   const source = 'The post asks what to do when a trusted source does not match a claim. '.repeat(25) + 'Recent reply: check the original evidence before deciding. THREAD_EVIDENCE_SENTINEL';
