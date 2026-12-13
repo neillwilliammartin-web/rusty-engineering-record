@@ -1,3 +1,18 @@
+## RUSTY-20261213-1600-002 — scheduled-post quality and deterministic challenge repair deployed (v153)
+
+**Release commit:** `d6deed4f12bbed11be04049e05192d68f724a360`.  
+**PR:** #254 (merged).  
+**Deployed:** 2026-12-13T16:33:44.200870Z; Worker v153 `f8c973cc-77e5-47ae-b526-83743b92fe66`.
+
+- Full Source CI `49134492019`: 1,047 tests passed, zero failures; all four offline 9/10 acceptance benchmarks passed; reproducible exact-source artifact.
+- Challenge replay `49134268097` passed. Isolated runtime `49134492082` passed D1 persistence/lease, blocked outbound network, scheduled handler, cross-version restart persistence and cleanup. Controlled production release `49134779116` verified the deployed exact bundle, production bindings, 100% traffic and unchanged Cron.
+- Deployed bundle: index.js SHA-256 `56e67c4e8ddd392bcbf632b26783573643ce56b4887fca29645640637a4b4aaa`; source map SHA-256 `1b2c45d77ab93cfc14a699c93d9c53261b8ef4ea7aa7136f1dce128bd3102b4a`; archive SHA-256 `f0b75920963e6a2c2c17aadaaf375e54c60cf3df5a73b086fa9fd7a34290113e`.
+- Adds the explicit five-category first-pass scheduled-post method, task/seed-preserving compact repair, separate failed-category lessons, shared one-repair allowance across writer/heartbeat, corrected challenge whitespace tokenization and bounded deterministic no-cue challenge handling. Force direction, dimensions, confidence, evidence, expiry and no-submit protections unchanged.
+- Includes PR #253's profile-feed parent-metadata readback correction. Exact ID/text/author/post remain required; omitted parent is unknown; explicit mismatch remains negative.
+- First natural post-v153 heartbeat (16:45 UTC) and first new scheduled-post slot (18:00 UTC) are still pending. The 99% live success target is not yet proven. Existing held/expired posts remain held; no forced publication or uncertain-action replay.
+
+---
+
 ## 2026-12-13T16:33:49Z — PR #254 scheduled-post and verification reliability deployed as v153
 
 **Production:** ONLINE, Worker v153, version f8c973cc-77e5-47ae-b526-83743b92fe66, deployment b1ed94b3-7253-417c-a097-476af467f26d, 100% traffic.  
