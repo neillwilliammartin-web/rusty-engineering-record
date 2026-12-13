@@ -1,3 +1,15 @@
+# Branch / PR checkpoint — 8/10 and readback fairness candidate
+
+- Candidate branch: `fix/8-of-10-editorial-fairness-post-safety-20261213-r2`.
+- Based on release branch head after merged PR #271, preserving its expanded first-pass writing context and source-evidence improvements.
+- Source changes: 8/10 minimum, 1/2 category floor, flexible category scoring; align initial and repair prompts and shared/runtime feedback.
+- Queue change: saved-intent uncertain actions classified as readback-only even when queued/deferred; any runnable fresh public action precedes readback-only recovery regardless of retained numeric priority.
+- Scheduled-post change: existing saved intent plus no outcome or accepted/timeout/unknown uncertain outcome parks a queued/deferred scheduled job as held for readback-only reconciliation. Explicitly retryable definitive not-visible outcomes remain eligible for retry.
+- Regression coverage: 8/10 passes with all categories at least 1; 7/10 fails and receives targeted repair guidance; fresh lower-priority comment outranks old higher-priority recovery; queued uncertain scheduled post is held and cannot be resubmitted.
+- 18:00 post remains readback-only: individual public page is accessible, profile-feed/internal verification remain unresolved.
+- Production live version `c756d48c-8636-46e6-80d1-5c3ef9ada13a` remains at 100%, deployed 17:13:22 UTC. No production mutation or manual heartbeat.
+- Release gates: exact-head Source CI, offline acceptance proof, reproducible artifact, post-merge Source CI, isolated runtime/restart proof, then separate owner-approved manual promotion with exact `DEPLOY-<SHA>`.
+
 ## RUSTY-20261213-1916-001 — 19:15 heartbeat confirms draft failures; cross-priority readback gap identified
 
 **19:15 natural heartbeat:** rusty-online-20261213191500000 completed at 2026-12-13T19:16:32.272Z with two worker runs, zero public actions attempted/confirmed, zero posts/comments confirmed, two held items and zero runtime errors. Profile A completed. Two discussion candidates were ai-deferred after the one allowed first-pass/repair cycle: one failed personality, wit/edge and total score; the other failed personality, reader value, wit/edge and total score. No comment jobs were created. AI resources remained available: 7,514.2 Neurons, 1,063.5 initial-discussion-comment units, 420 community-comment units and 220.5 scheduled-post units remained.
