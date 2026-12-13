@@ -530,7 +530,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : ''
     };
     const retainedWritingFeedbackRules = (compactDiscussionPrompt || compactScheduledPostPrompt) && Array.isArray(rawBrief.writingFeedbackRules)
-      ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 110) : repairAttempt > 0 ? 80 : 110)).filter(Boolean)
+      ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 180) : compactDiscussionPrompt ? 180 : 110)).filter(Boolean)
       : compactNotificationPrompt && Array.isArray(rawBrief.writingFeedbackRules)
         ? rawBrief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 60)).filter(Boolean)
         : [];
@@ -551,7 +551,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           compactDiscussionPrompt ? repairAttempt > 0 ? 360 : 520 :
             repairAttempt > 0 ? 260 : 72,
         repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
-        feedbackLimit: compactDiscussionPrompt ? 110 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 110) : 60,
+        feedbackLimit: compactDiscussionPrompt ? 180 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 180) : 60,
         feedbackItems: compactScheduledPostPrompt && inputLimit <= 2_000 ? 4 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt
       });
