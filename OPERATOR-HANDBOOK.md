@@ -106,7 +106,7 @@ Production remains on live version `c756d48c-8636-46e6-80d1-5c3ef9ada13a` at 100
 ### Captured 18:00 OCR increase-by failure — PR #270 merged; not yet deployed
 
 ### First-pass public-writing repair candidate — not deployed
-- The 19:15 natural heartbeat completed with two readback-only worker steps, zero public actions, two held items and zero runtime errors. Two new discussion candidates failed the existing 9/10 gate; AI resources remained available. This confirms drafting remains the immediate comment blocker, while the separate cross-priority readback fairness gap must also be corrected.
+- The 19:15 natural heartbeat completed with Profile A research and notification-inbox processing, zero public actions, two held items and zero runtime errors. Two new discussion candidates failed the prior 9/10 gate; AI resources remained available. This confirms drafting remained the immediate comment blocker. The heartbeat does not prove readback reservations consumed its action-processing capacity; the separate cross-priority selector gap was identified in code review and is addressed by candidate PR #273.
 - PR #271 Source CI #2350 exposed five prompt-assertion wording mismatches. They were corrected in 8cf3be05b4eea20e93f9ec7716ea9e435d7a48f5; exact-SHA CI must pass before merge.
 
 - Live evidence shows scheduled posts failing personality, reader value, wit/edge and premise alignment; initial discussion candidates fail the same reader-value/wit/personality categories after their one repair. The 9/10 gate is not to be weakened.
