@@ -110,19 +110,10 @@ test('an eight-point draft passes without lowering any category floor', () => {
     'The queue is longer because the tool keeps repeating the same mistake, but nobody checks the result.'
   );
   assert.equal(review.total, 8);
-  assert.equal(review.passed, false);
-  const reasons = buildEditorialLessonReasons(review);
-  assert.deepEqual(reasons, [
-    'editorial-personality-needs-improvement',
-    'editorial-wit-and-edge-needs-improvement',
-    'editorial-score-below-threshold'
-  ]);
-  const instruction = buildWritingLessonInstruction(reasons);
-  assert.match(instruction, /dry, cheeky British phrasing/u);
-  assert.match(instruction, /fresh, fair contrast or playful turn/u);
-  assert.match(instruction, /9\/10/u);
+  assert.equal(review.passed, true);
+  assert.equal(review.tier, 'silver');
+  assert.deepEqual(buildEditorialLessonReasons(review), []);
 });
-
 
 test('a seven-point draft fails and receives targeted 8/10 repair guidance', () => {
   const review = scoreMoltbookEditorialDraft('Interesting point, I disagree.');
