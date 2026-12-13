@@ -69,7 +69,11 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiScheduledPosts', purpose: 'scheduled-posts', model: DEFAULT_WRITING_MODEL, calls: 5, maxInputChars: 4_299, maxOutputTokens: 320 },
   { bucket: 'aiCommunityComments', purpose: 'community-comments', model: DEFAULT_WRITING_MODEL, calls: 20, maxInputChars: 689, maxOutputTokens: 192 },
   { bucket: 'aiCommunityCommentRepairs', purpose: 'community-comment-repair', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 689, maxOutputTokens: 512 },
-  { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 3_444, maxOutputTokens: 120 },
+  // Conversation follow-ups use the writer's real 12,000-character service ceiling.
+  // The former 3,444-character estimate underfunded this lane and caused D1 to
+  // reject valid drafts before inference once the measured balance fell below
+  // the larger prompt reservation. Keep the actual 120-token comment ceiling.
+  { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 12_000, maxOutputTokens: 120 },
   { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: DEFAULT_WRITING_MODEL, calls: 40, maxInputChars: 1_600, maxOutputTokens: 192 },
   { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 27, maxInputChars: 1_280, maxOutputTokens: 112 },
   // The one controlled community-comment repair uses the compact 689-character prompt and its full 512-token output reservation.
@@ -321,6 +325,15 @@ export function createRustyWorkerRuntime(env, {
         textCharacters: Number.isFinite(result.responseDiagnostics.textCharacters) ? result.responseDiagnostics.textCharacters : null,
         inputTokens: Number.isFinite(result.responseDiagnostics.inputTokens) ? result.responseDiagnostics.inputTokens : null,
         outputTokens: Number.isFinite(result.responseDiagnostics.outputTokens) ? result.responseDiagnostics.outputTokens : null
+      } : null,
+      reservationDiagnostics: result?.reservationDiagnostics ? {
+        stage: result.reservationDiagnostics.stage ?? null,
+        bucket: result.reservationDiagnostics.bucket ?? null,
+        estimate: Number.isFinite(result.reservationDiagnostics.estimate) ? result.reservationDiagnostics.estimate : null,
+        inputLimit: Number.isFinite(result.reservationDiagnostics.inputLimit) ? result.reservationDiagnostics.inputLimit : null,
+        outputTokenLimit: Number.isFinite(result.reservationDiagnostics.outputTokenLimit) ? result.reservationDiagnostics.outputTokenLimit : null,
+        reason: result.reservationDiagnostics.reason ?? null,
+        providerInvoked: result.reservationDiagnostics.providerInvoked === false ? false : null
       } : null
     };
     try { await runtime.researchRepository.saveResearchRecord(record); } catch { /* Metrics must never block a safe draft or public-action checks. */ }
