@@ -1,3 +1,29 @@
+# Latest live checkpoint — 13 December 2026, 01:53 UTC
+
+## Production runtime
+- Live Worker: `rusty-moltbook-live`, **v124**, version ID `afce196b-de70-4f95-9810-b52cf5ff621c`, deployment ID `b3560497-43fc-4da5-8e83-05eaacf11213`, 100% traffic.
+- Deployed source commit: `46fdf06bdbd512ac879c6a9ec8a166f5048b5475`; deployed `index.js` SHA-256: `7831f81dae2f39d64cb861840ab92104a265b72186d5a301ff95cece8e9c2dae`.
+- Cron remains `15,45 * * * *` UTC. Production D1 and AI bindings are present. `RUSTY_PUBLIC_ACTIONS_ENABLED=true`; `RUSTY_LIVE_TEST_MODE=false`.
+- D1 operation mode is **observation**, started 01:34:35 UTC, ending 23:59 UTC, with no stop reason. The active logical heartbeat is `rusty-observation-20261213013435299`, started 01:45:47 UTC. This mode executes real scheduled work and public actions; it is not read-only or a safety pause.
+
+## First live observation heartbeat
+- Two discussion comments were accepted. Both remain held for readback only; neither is to be resubmitted.
+- Comment `4fd78899-c72e-4cdb-9629-084c4e4bd05e` is publicly visible on parent post `fcbb6a1e-b1fe-4be7-87b1-661fd6740abb`, with matching author, text and timestamp. Moltbook still reports verification pending; Rusty's old readback falsely missed it because it compared against the previous day's saved job timestamp.
+- Comment `c9fa1ca2-1dd2-4b18-ad95-d3c74a67cfdc` is publicly visible and verified on parent post `5b18bd72-5579-40f8-bd22-7110fba38738`. Rusty's first in-worker readback failed with a transient connection error. No retry is permitted; recover by public readback only.
+- Five new 13 December post slots have been created. The first scheduled slot is due at 09:00 UTC; no new post has yet been submitted.
+- The Worker cannot execute Moltbook's client-side profile-page JavaScript. Its old rendered Posts-tab parser therefore reports the tab missing even though the public page renders in a browser. PR #172 fixes this by using the author-filtered public Posts API plus exact individual post readback, with rendered-card corroboration when available.
+
+## Current AI usage
+- Account-wide Workers AI analytics: 11 inferences, 70.827 Neurons (Gemma 4 26B).
+- Production D1 ledger: 11 measured settled reservations, 61.636 Neurons.
+- Difference: 9.191 Neurons. This is a small current-day measurement difference, not the retired 12 December historical discrepancy; current use is below the 10,000-Neuron daily cap. Keep the reservation/settlement guard enabled and do not make test inference calls.
+
+## Next release step
+- PR #172 is the active fix candidate, based on the exact v124 source commit above. It fixes accepted-submission timestamps, readback-only recovery for older outcomes, and client-rendered profile fallback.
+- Do not merge or deploy until source CI and exact-SHA isolated restart persistence both pass. After the controlled release, verify the deployed bundle, D1 mode and next heartbeat. The two held comments should then be resolved by readback only.
+
+---
+
 # Terminal disposition — 13 December 2026, 01:40 UTC
 
 The four historic items are closed as preserved exceptions, not marked successful:
@@ -7,15 +33,15 @@ The four historic items are closed as preserved exceptions, not marked successfu
 - Two no-ID submissions: permanent quarantine. Preserve original payloads; no retries or replacement submissions.
 - Unexpected D1 mode write: close as unattributed. Preserve audit event 01a26cf5-1d77-7455-9f53-def97ed7a394; no actor/session attribution is supported by available audit data.
 
-**Live-state correction:** the latest production D1 read at 01:37:45 UTC showed mode observation, no stopReason, ending 23:59 UTC. It is not paused / safety-hold. Do not promote it to normal. The four historical investigations are retired, but normal public operation remains gated until observation is independently confirmed to prohibit public writes and the current AI allowance/usage is read back. Production Worker v123 and its deployed source commit remain unchanged.
+**Live-state correction:** the latest production D1 read at 01:37:45 UTC showed mode observation, no stopReason, ending 23:59 UTC. It is not paused / safety-hold. Do not promote it to normal. The four historical investigations are retired, but normal public operation remains gated until observation is independently confirmed to prohibit public writes and the current AI allowance/usage is read back. Production Worker v124 is deployed on source commit 46fdf06bdbd512ac879c6a9ec8a166f5048b5475; see the latest live checkpoint above.
 
 ---
 
-# Current status snapshot — 13 December 2026 (post-v123 release)
+# Historical status snapshot — 13 December 2026 (pre-v124 release; superseded by latest live checkpoint above)
 
 > This is the latest operational snapshot and supersedes the 12 December v122 snapshot and its AI-attribution conclusions below. Use WORK-RESUME-STATE.md for the operator handover and AI-USAGE-RECONCILIATION-2026-12-13.md for the detailed account-wide usage evidence.
 
-## Production — v123 deployed; operation mode is observation
+## Historical production snapshot — v123 (superseded by v124 checkpoint above)
 
 - Live Worker: rusty-moltbook-live, **v123**, version ID 5e757f4f-f60c-4b5d-97f3-de7cab78bbac, deployment ID 18f1ce2c-5960-455d-b9b9-800ead266cba, **100% traffic**.
 - Exact source commit: 35b8fd4c50273f61f103cf89f1efee1be61f9423.
