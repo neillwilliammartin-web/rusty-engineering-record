@@ -876,8 +876,8 @@ export function createMoltbookHeartbeatPlatform({
         ? (profileListed
           ? 'individual-post-and-public-profile-list-confirmed'
           : 'individual-post-confirmed-profile-list-lagging')
-        : (profileListed && verificationStatus === 'pending'
-          ? 'public-profile-post-visible-but-verification-pending'
+        : (verificationStatus === 'pending'
+          ? 'individual-post-visible-but-verification-pending'
           : (profileListed
             ? 'individual-post-visible-but-verification-not-confirmed'
             : 'individual-post-visible-profile-list-lagging-and-verification-not-confirmed'))
