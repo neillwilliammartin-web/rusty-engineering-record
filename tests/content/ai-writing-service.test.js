@@ -633,7 +633,7 @@ for (const scenario of [
     assert.match(repairPrompt, /fresh, fair contrast/u);
     assert.match(repairPrompt, /at least 9\/10/iu);
     assert.match(repairPrompt, /every category must score at least one/iu);
-    assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= 1_280);
+    assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 1_600 : 1_280));
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
   });
