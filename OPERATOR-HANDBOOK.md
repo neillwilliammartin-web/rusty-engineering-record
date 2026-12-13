@@ -1,3 +1,13 @@
+## Social publishing and verification reliability target
+
+- Measure draft-quality acceptance and verification success as separate rates. The operating floor is **at least 9 successful outcomes in 10 eligible attempts (90%)** for each lane; the earlier 99% figure remains a stretch goal.
+- Build the denominator from eligible natural attempts, not queued work or offline tests. Report attempts, first-pass passes, one-repair passes, final rejects, verification holds, provider/budget failures and public-readback outcomes separately. Do not count a generated draft, accepted API response, or visible-but-unverified comment as a confirmed public success.
+- A public post/comment counts as published only after authoritative public read-back confirms the exact content and identity. A challenge counts as passed only after local evidence checks and the platform's successful one-use verification response. A failed or disagreeing independent parse must quarantine and submit nothing.
+- Preserve the 9/10 editorial gate, at most one bounded repair, exact-thread context, source-grounded challenge evidence, dimensional/unit checks, and duplicate-write protection. Never lower quality thresholds or retry uncertain submissions to improve the metric.
+- A backlog reduction is evidence of improved throughput only when the natural heartbeat shows accepted drafts progressing through durable intent, one public submission, and exact public read-back.
+
+---
+
 ## Live OCR challenge recovery and post-write read-back invariants — 2026-12-13
 
 - Solver `operandA` and `operandB` fields are finite JSON numbers only. Unit names (for example Newtons), dimension labels (for example dimensionless), strings and nested objects are not numeric operands. Put exact numeric phrases in the evidence fields and units only where the source grounds them.
