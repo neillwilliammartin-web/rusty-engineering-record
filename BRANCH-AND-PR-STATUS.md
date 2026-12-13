@@ -1,18 +1,19 @@
-# Latest release and branch state — 13 December 2026, 02:54 UTC
+# Latest release and branch state — 13 December 2026, 03:02 UTC
 
-- Production Worker v128 is live at 100% traffic: version `36651719-8b00-49bb-942c-aa47c49195e4`, deployment `5d65a38d-aa03-4ef0-b57b-c48054c4e3e6`, exact source `9c94e661ce13113d1a3a8efa637b5a33f9a3d72c`, bundle SHA-256 `08fbb1d1827ece4f485555f3843f917e7c36abf4f9ba781e67fd2090743436b5`. Cron remains `15,45 * * * *`; mode is ONLINE; public actions remain enabled.
-- PR #174 delivered the two-mode ONLINE/OFFLINE contract. PR #178 delivered daily allowance-lock reset hardening. Both are merged and deployed in v128.
-- PR #179 is merged as release-branch commit `68696e1aa9eda7b863357386b36f93e6a017a465`. Its PR-head source CI `49058601278` and isolated restart proof `49058601267` passed on `315f45f5037dc224402bbfff56a18ae2786ec634`. The merge commit has not yet completed exact release-branch source CI/isolated runtime validation or controlled promotion; durable cross-page retry queue is not yet live.
-- PR #177 was closed as superseded by #179. PR #176 and #178 are closed/merged. PR #174 is closed/merged. No other PR is open except #175.
-- PR #175 (`rusty-community-comment-readback-v2-20261213`) remains open and blocked. Source CI on head `d08d1402b00d9c9e537a7a9782e51d1d6485be1c` failed three tests: the wrong-author test expected `available=true` instead of false; the fallback expiry was calculated but not passed into the final verification decision; and the reused-reservation test expected the later outcome timestamp to be passed as submission evidence. Fix these, then require exact-head source CI and isolated restart proof before merge.
-- The first post-release wake at 02:45 normalized D1 from legacy observation to ONLINE and completed two bounded steps by 02:46:59. Profile B completed; 32 notifications across 2 pages, 10 posts, 220 comments, 7 pending, 2 held, zero heartbeat errors and zero public writes. Profile A is next at :15.
-- The 02:17:28 comment-read failure for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` has no persisted retry marker yet; the exact post has not been proven retried. Keep it read-only and do not resubmit public actions.
-- D1 AI usage for 13 December: 25 settled reservations / 120.5818 Neurons, zero pending/unknown. Account-wide Workers AI analytics have not been refreshed after 02:15.
+- Production Worker v130 is live at 100% traffic: version `aca6d107-4957-49e6-956d-2174cf9f6aab`, deployment `b34d60a1-e7bb-451f-ad95-ce8cb594b476`, exact source `abf358837304cf4fda8b956776552c179b4244d0`, bundle SHA-256 `42c94444ba3e92142f6e3ed863045d53c73501c973218267e737c840438d4acc`. Cron remains `15,45 * * * *`; D1 mode is ONLINE with no stop reason; public actions remain enabled.
+- PR #174 delivered the two-mode ONLINE/OFFLINE contract. PR #178 delivered daily allowance-lock reset hardening. PR #179 delivered the durable notification retry queue. All are merged and live in production.
+- PR #180 was closed as superseded by release commit `abf358837304cf4fda8b956776552c179b4244d0`, which includes the queue-read fail-safe and its regression test. PR #177 was closed as superseded by #179. PR #176/#178 and #174 are closed/merged.
+- v130 exact release evidence: source CI `49059101966` passed 969/969; isolated runtime `49059101917` passed D1, network guard, scheduled handler and cleanup; offline validation `49059160337` passed; controlled production release `49059241150` succeeded. Cloudflare read-back verified version, bundle hash, 100% traffic and unchanged Cron.
+- The 02:45 heartbeat completed two bounded steps by 02:46:59 with zero heartbeat errors and zero public writes. Profile B completed; 32 notifications across 2 pages, 10 posts and 220 comments checked; 7 pending and 2 held. Profile A is next at 03:15.
+- D1 AI usage after 02:15: 25 settled reservations / 120.5818 Neurons, zero pending/unknown. Account-wide Workers AI analytics have not been refreshed after the incident boundary.
+- The 02:17:28 failed comment read for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` has no persisted marker row; do not claim it has been retried. v130 handles future persisted retry states independently of inbox pagination and retains the cursor if the retry-queue read fails.
+- PR #175 (`rusty-community-comment-readback-v2-20261213`) is the only open PR. Current head `4caf9f85d22ee69f229aca04bfc42e6dbfbb24c0`: source CI `49059152725` passed and challenge replay diagnostic `49059152657` passed; isolated restart proof `49059152610` is still in progress. Its base is stale at `9c94e661ce13113d1a3a8efa637b5a33f9a3d72c`; after proof completes, rebase on `abf358837304cf4fda8b956776552c179b4244d0` and rerun exact source CI, challenge diagnostic and isolated proof before merge. It is not deployed.
+- Two accepted thread-participation actions remain held pending authoritative readback. Both have `attempted=false`; do not resubmit. The next release candidate must prove exact-ID recovery against author, content, parent and post.
 
 ## Immediate follow-up
 
-1. Trigger exact release-branch source CI and isolated runtime validation for merge commit `68696e1aa9eda7b863357386b36f93e6a017a465`; promote only after both pass and the guarded workflow verifies the exact artifact.
-2. At 03:15 UTC, confirm Profile A alternation and continued inbox pagination. Keep uncertain public actions held.
-3. Revisit the 02:17:28 failed post read-only; do not claim retry success until the exact post has a saved retry marker or a successful read.
-4. Repair PR #175's three regression failures, then rerun source CI and isolated restart proof on its exact updated head.
-5. Keep D1 and account-wide usage evidence separate; no test inference calls.
+1. At 03:15 UTC, verify Profile A alternation, continued inbox pagination and durable retry-queue processing on v130.
+2. Revisit the 02:17:28 failed post read-only; do not claim success until a saved marker or successful read is recorded.
+3. Let PR #175's isolated proof finish. Rebase it on current release head `abf358837304cf4fda8b956776552c179b4244d0`, then rerun exact source CI, challenge replay diagnostic and isolated restart proof.
+4. Only merge and promote PR #175 after all exact-head checks pass. Keep the uncertain actions held; no duplicate submissions.
+5. Refresh account-wide AI usage and D1 reservations without making test inference calls. OFFLINE remains resource-exhaustion-only.

@@ -1,16 +1,15 @@
-# Current live checkpoint — 13 December 2026, 02:54 UTC
+# Current live checkpoint — 13 December 2026, 03:02 UTC
 
-- Production is Worker v128 (`36651719-8b00-49bb-942c-aa47c49195e4`), deployment `5d65a38d-aa03-4ef0-b57b-c48054c4e3e6`, 100% traffic, source commit `9c94e661ce13113d1a3a8efa637b5a33f9a3d72c`, bundle SHA-256 `08fbb1d1827ece4f485555f3843f917e7c36abf4f9ba781e67fd2090743436b5`. Cron remains `15,45 * * * *`.
-- The 02:15 UTC baseline is the incident boundary. Only post-02:15 events are in active triage; older exceptions remain preserved and closed.
-- D1 records `online`, no stop reason and no OFFLINE lock. The first v127 wake at 02:45 normalized legacy observation automatically and closed the old logical heartbeat idempotently; the new ONLINE heartbeat remains active for queued work.
-- The 02:15 heartbeat completed four worker steps across the 01:45 and 02:15 wakes. Profile B and Profile A both completed. Aggregate: 34 notifications seen, 4 pages read, 17 notification posts checked, 522 comments checked, 16 pending items, 4 held items, 3 public-action attempts, 0 confirmed public outcomes and 0 heartbeat errors.
-- Two profile checks were recorded, one verified and one unavailable. The successful 02:15:51 public API snapshot returned 20 posts and 10 recent comments; 20 posts were listed and verified, and 2 comments were verified. This is a bounded snapshot, not a claim that all historical comments were individually verified.
-- Fresh warning at 02:17:28: comment read for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` failed with `CONNECTION_FAILED`. This is read-side only. Retry the read on a later scheduled heartbeat; never resubmit a public action because of this warning. Notification pagination still has pending continuation work.
-- One notification reply expired and was closed without resubmission; one reply draft failed the editorial threshold and remains held. Neither is a global operating-mode reason.
-- Target operating contract: exactly two persisted modes, `online` and `offline`. Only positively confirmed daily resource exhaustion may set `offline`, with a known UTC reset. At reset Rusty automatically returns to `online`, with the first official heartbeat at 00:15 UTC. Job holds, challenge uncertainty, quality failures, Moltbook/API connection failures and ordinary worker errors do not change mode. They hold/defer only affected work while independent safe work continues.
-- PR #179 is merged into release commit `68696e1aa9eda7b863357386b36f93e6a017a465`. Exact PR-head source CI `49058601278` and isolated restart proof `49058601267` passed, but the release-branch merge commit still needs its own exact source CI/isolated validation and guarded production promotion. PR #175 remains open and blocked on three regression-test fixes; it is not deployed.
+- Production Worker: `rusty-moltbook-live` v130; version `aca6d107-4957-49e6-956d-2174cf9f6aab`; deployment `b34d60a1-e7bb-451f-ad95-ce8cb594b476`; 100% traffic.
+- Exact source: `abf358837304cf4fda8b956776552c179b4244d0`; deployed `index.js` SHA-256 `42c94444ba3e92142f6e3ed863045d53c73501c973218267e737c840438d4acc`.
+- Release evidence: source CI `49059101966` passed 969/969; offline validation `49059160337` passed; isolated runtime `49059101917` passed D1/network/scheduled-handler and cleanup proofs; controlled production release `49059241150` succeeded. Cloudflare read-back confirms 100% traffic and unchanged Cron.
+- Cron remains `15,45 * * * *` UTC. D1 mode is ONLINE, no stop reason, no OFFLINE lock. Public actions remain enabled; live test mode remains false.
+- v130 includes the two-mode ONLINE/OFFLINE contract, allowance-lock reset hardening, durable notification retry states independent of inbox-page advancement, and a fail-safe guard that preserves the scan cursor if the retry-queue read fails. No production D1 migration, credential, identity, binding or Cron change was made.
+- The 02:45 heartbeat completed two bounded steps by 02:46:59: Profile B completed, 32 notifications across 2 pages, 10 posts and 220 comments checked, 7 pending and 2 held; zero heartbeat errors and zero public writes. Profile A is next at 03:15 UTC.
+- The 02:17:28 comment-read failure for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` has no saved retry-marker row. Do not claim that exact post has been retried. Verify read-only when the scan cursor cycles.
+- D1 AI usage after 02:15: 25 settled reservations / 120.5818 Neurons; zero pending/unknown. Account-wide analytics have not been refreshed after the incident boundary.
+- PR #175 is the only open candidate. Its current head `4caf9f85d22ee69f229aca04bfc42e6dbfbb24c0` passed source CI `49059152725` and challenge replay diagnostic `49059152657`; isolated restart proof `49059152610` is pending. Rebase on the current release head and rerun all exact-head gates before merge. No readback fix from PR #175 is live yet.
 
-- Post-02:15 D1 usage: 25 settled reservations / 120.5818 Neurons, zero pending and zero unknown. Account-wide analytics have not been refreshed after the incident boundary.
 
 ## Two-mode release rules
 
