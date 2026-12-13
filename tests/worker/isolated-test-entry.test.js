@@ -92,9 +92,10 @@ test('isolated D1 replay executes a fresh proof for its supplied run id', async 
   assert.equal(payload.runId, runId);
   assert.equal(payload.status, 'completed');
   assert.equal(payload.checks.testJobCleanedUp, true);
-  assert.equal(await env.DB.prepare(
-    "SELECT record_id FROM rusty_runtime_records WHERE record_type='operation_mode' AND record_id='singleton'"
-  ).first(), null);
+  const operationMode = await env.DB.prepare(
+    "SELECT payload_json FROM rusty_runtime_records WHERE record_type='operation_mode' AND record_id='singleton'"
+  ).first();
+  assert.equal(JSON.parse(operationMode.payload_json).mode, 'normal');
   assert.equal(await env.DB.prepare(
     "SELECT record_id FROM rusty_runtime_records WHERE record_type='job' AND record_id='stale-deferred-job'"
   ).first(), null);
@@ -235,7 +236,7 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
   const response = await isolatedWorker.fetch(new Request(url, { method: 'POST', headers }), env);
   const result = await response.json();
 
-  assert.equal(response.status, 200);
+  assert.equal(response.status, 200, await response.clone().text());
   assert.equal(result.ok, true);
   assert.equal(result.mode, 'on-demand-isolated-scheduled-handler');
   assert.equal(result.eventType, 'fetch-triggered-scheduled-handler');
