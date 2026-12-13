@@ -196,14 +196,14 @@ function briefStrings(value, maxItems, maxChars) {
 }
 
 function fitCompactWritingBrief(value, maxChars, {
-  instructionLimit = 72, feedbackLimit = 60, feedbackItems = 3, preserveFeedback = false
+  instructionLimit = 72, repairInstructionLimit = 180, feedbackLimit = 60, feedbackItems = 3, preserveFeedback = false
 } = {}) {
   const source = value && typeof value === 'object' ? value : {};
   const compact = {
     kind: source.kind === 'post' ? 'post' : 'comment',
     instruction: briefText(source.instruction, instructionLimit),
     ...(typeof source.repairInstruction === 'string' && source.repairInstruction.trim()
-      ? { repairInstruction: briefText(source.repairInstruction, 180) } : {}),
+      ? { repairInstruction: briefText(source.repairInstruction, repairInstructionLimit) } : {}),
     rules: briefStrings(source.rules, 2, 48),
     writingFeedbackRules: briefStrings(source.writingFeedbackRules, feedbackItems, feedbackLimit),
     inspiration: Array.isArray(source.inspiration) ? source.inspiration.slice(0, 1).map(item => ({
@@ -245,7 +245,7 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
     ...(compactMode ? {} : { voice: briefStrings(source.voice, 3, 80) }),
     ...(compactMode ? {} : { themes: briefStrings(source.themes, 4, 40) }),
     rules: briefStrings(source.rules, compactNotificationPrompt ? 1 : compactDiscussionPrompt ? 2 : compactCommunityRepairPrompt ? 4 : compactScheduledPostPrompt ? 4 : 10, compactMode ? 48 : 70),
-    instruction: briefText(source.instruction, compactScheduledPostPrompt ? 220 :
+    instruction: briefText(source.instruction, compactScheduledPostPrompt ? 340 :
       compactDiscussionPrompt && repairAttempt > 0 ? 480 :
         compactNotificationPrompt && repairAttempt > 0 ? 260 :
           compactNotificationPrompt ? 72 : compactDiscussionPrompt ? 70 :
@@ -543,10 +543,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // when the scheduled-post task and learned lessons are both present.
       const briefBudget = Math.max(250, Math.floor((inputLimit - (compactScheduledPostPrompt ? 760 : 380)) * budgetShare));
       brief = fitCompactWritingBrief(brief, briefBudget, {
-        instructionLimit: compactScheduledPostPrompt ? 220 :
+        instructionLimit: compactScheduledPostPrompt ? 340 :
           compactDiscussionPrompt ? repairAttempt > 0 ? 480 : 70 :
             repairAttempt > 0 ? 260 : 72,
-        feedbackLimit: compactDiscussionPrompt || compactScheduledPostPrompt ? 80 : 60,
+        repairInstructionLimit: compactScheduledPostPrompt ? inputLimit >= 3_000 ? 320 : 120 : 180,
+        feedbackLimit: compactDiscussionPrompt ? 80 : compactScheduledPostPrompt ? inputLimit >= 3_000 ? 110 : 60 : 60,
         feedbackItems: compactDiscussionPrompt ? 4 : compactScheduledPostPrompt ? 3 : 3,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt
       });
