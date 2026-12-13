@@ -1341,6 +1341,124 @@ test('heartbeat performs exactly one controlled editorial rewrite and stores an 
   assert.ok(examples[0].text.length <= 220, 'approved examples stay bounded before reuse in later prompts');
 });
 
+test('scheduled post quality uses one shared repair allowance across the AI writer and heartbeat retry', async () => {
+  const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
+  const { createLimitTable } = await import('../../src/domain/limits.js');
+  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const { ideaCards } = await import('../../src/content/idea-cards.js');
+  const now = '2026-12-13T12:45:00.000Z';
+  const slot = createDailyPostSlots('2026-12-13')[0];
+  const errors = [
+    'editorial-personality-needs-improvement',
+    'editorial-reader-value-needs-improvement',
+    'editorial-wit-and-edge-needs-improvement',
+    'editorial-premise-alignment-below-minimum',
+    'editorial-score-below-threshold'
+  ];
+  const limits = createLimitTable({
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiCalls: { dailyLimit: null },
+    ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 45 }
+  });
+
+  async function runPost(job, generated) {
+    const h = createHarness({ now });
+    const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
+    const records = [];
+    const calls = [];
+    const writing = { async draftPost(input) { calls.push(input); return generated; } };
+    const researchRepository = {
+      async listResearchRecords() { return records; },
+      async saveResearchRecord(record) { records.push(record); return record; }
+    };
+    const result = await engine.runHeartbeat({
+      runId: 'run-shared-post-repair-' + job.id,
+      leaseMs: 60_000,
+      jobs: [job],
+      heartbeatState: h.heartbeatState,
+      utcDateCount: 0
+    }, { ...h.ports, ideaRepository, ideaCards, writing, researchRepository });
+    return { result, calls, records, h };
+  }
+
+  const original = createJob({
+    id: 'post-shared-repair-first-attempt',
+    idempotencyKey: 'moltbook:post-shared-repair-first-attempt',
+    priority: 1,
+    reason: 'scheduled original post',
+    kind: 'post',
+    sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key },
+    scheduledAt: now,
+    createdAt: now
+  });
+  const rejectedAfterInternalRepair = {
+    accepted: false,
+    reason: 'writing-quality-rejected',
+    repairAttempts: 1,
+    draftDiagnostics: { reasons: errors },
+    responseDiagnostics: { failureClass: 'content-candidate', responseShape: 'text', completionState: 'complete', textCharacters: 110 }
+  };
+  const first = await runPost(original, rejectedAfterInternalRepair);
+  assert.equal(first.calls.length, 1);
+  assert.equal(first.calls[0].repairAttempt, 0);
+  assert.equal(first.result.status, 'held', 'the writer has already used the single repair');
+  assert.equal(first.result.job.payload.postDraftAttemptCount, 1);
+  assert.equal(first.h.platform.writes.length, 0);
+  const firstLearning = first.records.find(record => record.kind === 'writing-draft-learning');
+  assert.equal(firstLearning.attemptCount, 2);
+  assert.equal(firstLearning.firstPass, false);
+
+  const resumed = createJob({
+    ...original,
+    state: 'deferred',
+    reason: 'ai-post-writing-quality-repair-retry',
+    nextAttemptAt: now,
+    payload: { ...original.payload, postDraftAttemptCount: 1, postDraftQaFeedback: { errors } }
+  });
+  const rejectedWithoutInternalRepair = {
+    ...rejectedAfterInternalRepair,
+    repairAttempts: 0
+  };
+  const second = await runPost(resumed, rejectedWithoutInternalRepair);
+  assert.equal(second.calls.length, 1);
+  assert.equal(second.calls[0].repairAttempt, 1, 'the resumed repair must not start another internal repair');
+  assert.equal(second.result.status, 'held');
+  assert.equal(second.result.job.payload.postDraftAttemptCount, 1);
+  assert.equal(second.records.find(record => record.kind === 'writing-draft-learning').attemptCount, 2);
+  assert.equal(second.h.platform.writes.length, 0);
+
+  const technicalFailureAfterRepair = {
+    accepted: false,
+    reason: 'ai-request-failed',
+    repairAttempts: 1,
+    responseDiagnostics: { failureClass: 'provider-error', responseShape: 'error', completionState: 'failed', textCharacters: 0 }
+  };
+  const technicalFirst = await runPost(original, technicalFailureAfterRepair);
+  assert.equal(technicalFirst.result.status, 'deferred');
+  assert.equal(technicalFirst.result.job.payload.postDraftAttemptCount, 1,
+    'a technical retry must retain the editorial repair already spent inside the writer');
+
+  const technicalResumed = createJob({
+    ...original,
+    state: 'deferred',
+    reason: technicalFirst.result.job.reason,
+    nextAttemptAt: now,
+    payload: technicalFirst.result.job.payload
+  });
+  const technicalSecond = await runPost(technicalResumed, {
+    ...technicalFailureAfterRepair,
+    repairAttempts: 0
+  });
+  assert.equal(technicalSecond.calls[0].repairAttempt, 1,
+    'technical retry must not grant the writer another editorial repair');
+  assert.equal(technicalSecond.result.status, 'held');
+  assert.equal(technicalSecond.result.job.payload.postDraftAttemptCount, 1);
+  assert.equal(technicalSecond.h.platform.writes.length, 0);
+});
+
 test('a due deferred post can be retried and deferred again without an invalid state transition', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
