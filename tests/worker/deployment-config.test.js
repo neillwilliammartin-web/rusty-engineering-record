@@ -264,6 +264,10 @@ test('isolated self-test proves runtime network and public actions remain blocke
 
 test('isolated scheduled heartbeat uses local offline adapters without network retries', async () => {
   const DB = createD1();
+  const initialAt = '2026-12-10T00:00:00.000Z';
+  await DB.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,created_at,updated_at,payload_json) VALUES (?,?,?,?,?)`)
+    .bind('operation_mode', 'singleton', initialAt, initialAt, JSON.stringify({ mode: 'normal', version: 0 })).run();
   const logs = [];
   const worker = createIsolatedScheduledWorker({
     logger: { info(event) { logs.push(event); } },
