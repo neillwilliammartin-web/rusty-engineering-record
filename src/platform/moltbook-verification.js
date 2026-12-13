@@ -2058,7 +2058,8 @@ export function createMoltbookVerificationHandler({
       .filter(failure => deterministicOperationFailures.has(failure)).sort();
     const secondOperationFailures = (attempts[1]?.localCheckFailures ?? [])
       .filter(failure => deterministicOperationFailures.has(failure)).sort();
-    const repeatedGroundedOperationFailure = firstOperationFailures.length > 0 &&
+    const explicitScalarMultiplierCue = operationCueMatches(OPERATOR_INFERENCE_CUES['*'], challenge.challengeText);
+    const repeatedGroundedOperationFailure = !explicitScalarMultiplierCue && firstOperationFailures.length > 0 &&
       firstOperationFailures.join('|') === secondOperationFailures.join('|') &&
       attempts[0].operandA === attempts[1].operandA &&
       attempts[0].operandB === attempts[1].operandB &&
