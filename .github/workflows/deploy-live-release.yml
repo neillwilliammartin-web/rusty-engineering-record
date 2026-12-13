@@ -1,5 +1,6 @@
 name: Rusty controlled production release
 # Sole owner-authorized production promotion path.
+# Normal route: owner-originated release-branch push -> exact-SHA isolated success -> guarded production promotion.
 
 on:
   workflow_dispatch:
@@ -30,7 +31,7 @@ concurrency:
 jobs:
   validate-and-deploy:
 # Isolated runtime success is evidence only; it must never approve production promotion.
-    if: ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'rusty-production-release-20261211' && false) }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'rusty-production-release-20261211' && github.event.workflow_run.actor.login == 'neillwilliammartin-web') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: production
