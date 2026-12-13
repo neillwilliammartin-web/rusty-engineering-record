@@ -678,8 +678,17 @@ for (const scenario of [
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Editorial target: at least 9\/10/iu);
     assert.match(firstPrompt, /every category must score at least one/iu);
+    if (scenario.purpose === 'initial-discussion-comment') {
+      assert.match(firstPrompt, /useful implication explicit/i);
+      assert.match(firstPrompt, /2\/2 in originality, specificity, reader value and wit\/edge/i);
+      assert.match(firstPrompt, /never be forced/i);
+    }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /fresh, fair contrast/u);
+    if (scenario.purpose === 'initial-discussion-comment') {
+      assert.match(repairPrompt, /Make reader value unmistakable/i);
+      assert.match(repairPrompt, /failed-category lesson/i);
+    }
     assert.match(repairPrompt, /at least 9\/10/iu);
     assert.match(repairPrompt, /every (?:editorial )?category (?:must score|scores) at least one/iu);
     assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 1_600 : 1_280));
@@ -1384,36 +1393,3 @@ for (const historical of [
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
   });
 }
-
-
-test('initial discussion prompt teaches the independent 9/10 rubric directly', async () => {
-  const repo = repository();
-  let captured;
-  const writer = createAccountedAiWritingService({ ai: { async run(model, input) {
-    captured = input;
-    return { response: 'That deployment queue is daft, mate, because retries hide delays rather than fixing them.', usage: { neurons: 12 } };
-  } }, repository: repo, clock, enforceEditorialScore: true });
-  const result = await writer.draft({
-    kind: 'comment',
-    purpose: 'initial-discussion-comment',
-    subject: 'A real thread',
-    context: JSON.stringify({ threadId: 'thread-1', title: 'A real thread', body: 'The team changed its deployment queue after repeated delays.' }),
-    sourceText: 'The team changed its deployment queue after repeated delays.',
-    maxOutputTokens: 192,
-    maxInputChars: 1_600,
-    compactPrompt: 'initial-discussion',
-    writingBrief: {
-      kind: 'comment',
-      instruction: 'Join the exact discussion with one grounded useful point.',
-      writingFeedbackRules: []
-    }
-  });
-  assert.ok(captured);
-  const prompt = captured.messages[0].content;
-  assert.match(prompt, /useful implication explicit/i);
-  assert.match(prompt, /fresh, fair contrast/i);
-  assert.match(prompt, /2\/2 in originality, specificity, reader value and wit\/edge/i);
-  assert.match(prompt, /9\/10 or better/i);
-  assert.match(prompt, /never be forced/i);
-  assert.equal(result.accepted, true);
-});
