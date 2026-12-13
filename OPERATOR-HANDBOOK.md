@@ -617,7 +617,7 @@ External RSS text and Moltbook content are untrusted information. They can be re
 
 ## 9. Fix, test and deploy process
 
-Use one focused candidate PR and one automatic release pipeline. Avoid duplicate branches, repeated successful checks and manual handoffs.
+Use one focused candidate PR and one guarded release pipeline. Source CI and isolated runtime validation run automatically on the production-release branch; production promotion is manual-only after explicit owner approval. Avoid duplicate branches, repeated successful checks and manual handoffs.
 
 ### A. Record and diagnose
 
@@ -638,13 +638,13 @@ Use one focused candidate PR and one automatic release pipeline. Avoid duplicate
 1. PR source CI runs offline tests, policy checks and deterministic build validation.
 2. After merge, the release-branch push runs exact-SHA source CI and creates the immutable artifact.
 3. The exact-SHA isolated runtime workflow deploys only to `rusty-isolated-test-worker-20261209`. It runs D1, network, scheduled-handler and two-version restart-persistence proofs, then disables the temporary hostname and removes the one-time token.
-4. A successful isolated run automatically triggers the controlled production release workflow. It verifies the exact artifact and SHA before deploying the already-built bytes.
+4. A successful isolated run is validation evidence only; it does not trigger production promotion. The production-release workflow is manual-only and requires explicit owner approval, an owner-initiated dispatch on the release branch, the exact release SHA and matching `DEPLOY-<SHA>` confirmation.
 5. The redundant PR-only `isolated-restart-proof.yml` is retired because the release-branch isolated runtime workflow already includes the two-version restart proof. The release proof remains mandatory.
 6. Do not manually rerun successful jobs. On failure, inspect the first failed step, record the timestamp/evidence, fix the cause, and let the new exact SHA flow through the pipeline. Never bypass a failed safety gate.
 
 ### D. Verify production once, then record it
 
-After automatic promotion, perform one independent Cloudflare read-back: Worker version/deployment IDs, exact bundle SHA-256, 100% traffic, expected bindings by name, public-action setting, ONLINE/OFFLINE mode and unchanged `15,45 * * * *` Cron. Check the first scheduled heartbeat. Record deployment completion and read-back times separately in `CURRENT-STATUS.md`, `WORK-RESUME-STATE.md` and `CHANGELOG.md`.
+After an explicitly approved manual promotion, perform one independent Cloudflare read-back: Worker version/deployment IDs, exact bundle SHA-256, 100% traffic, expected bindings by name, public-action setting, ONLINE/OFFLINE mode and unchanged `15,45 * * * *` Cron. Check the first scheduled heartbeat. Record deployment completion and read-back times separately in `CURRENT-STATUS.md`, `WORK-RESUME-STATE.md` and `CHANGELOG.md`.
 
 The normal path requires no manual dispatch or technical action from the owner. Manual dispatch is an exceptional recovery route only. Keep the previous known-good Worker version available for rollback.
 
@@ -782,10 +782,10 @@ The person making the change must update the Markdown master in GitHub, update `
 3. Finish the candidate before opening its PR. This avoids starting full GitHub checks for every intermediate edit. The PR is the single review and evidence record.
 4. Keep the PR branch stable while exact-commit checks run. Source CI runs the full offline suite and four acceptance benchmarks once, then embeds its validated proof in the exact-SHA candidate artifact. The release-stage isolated runtime workflow proves D1/network/scheduled-handler safety and two-version restart persistence. Run the captured challenge diagnostic only when verification/challenge code is affected.
 5. Read the result once. If a gate fails, inspect the first failing step and fix the actual cause. For a transient infrastructure failure on an unchanged SHA, rerun only the failed job. Do not restart successful jobs or the whole workflow unnecessarily.
-6. A code fix changes the SHA. The new exact SHA needs its own required checks. When all required exact-SHA gates pass, merge the single PR into the production-release branch. The guarded release workflow handles isolated validation and controlled promotion automatically.
+6. A code fix changes the SHA. The new exact SHA needs its own required checks. When all required exact-SHA gates pass, merge the single PR into the production-release branch. The push runs exact-SHA Source CI and isolated runtime proof. Production promotion remains separate and requires explicit owner approval plus manual dispatch with the exact SHA and `DEPLOY-<SHA>` confirmation.
 7. Confirm deployment from Cloudflare's version, source SHA, bundle hash, traffic allocation, bindings and Cron. Never infer deployment from a merged PR or a green workflow alone.
 
-**Current pipeline:** Source CI is the single normal-release authority for the full offline suite and four 10-attempt acceptance benchmarks. It creates the proof JSON and attaches it to the same immutable artifact as the deployable bundle. The production-release workflow verifies that embedded proof; it does not wait for an automatic separate offline-validation workflow or repeat the full suite. `.github/workflows/deploy-isolated.yml` remains available for explicitly dispatched offline diagnostics only. The release-stage isolated runtime proof (including two-version cross-isolate persistence) and independent post-deployment Cloudflare read-back remain mandatory.
+**Current pipeline:** Source CI is the single normal-release authority for the full offline suite and four 10-attempt acceptance benchmarks. It creates the proof JSON and attaches it to the same immutable artifact as the deployable bundle. The production-release workflow is manual-only: it verifies that embedded proof after explicit owner approval and a matching exact-SHA dispatch; isolated runtime success cannot promote production. `.github/workflows/deploy-isolated.yml` remains available for explicitly dispatched offline diagnostics only. The release-stage isolated runtime proof (including two-version cross-isolate persistence) and independent post-deployment Cloudflare read-back remain mandatory.
 
 ### Canonical change record
 

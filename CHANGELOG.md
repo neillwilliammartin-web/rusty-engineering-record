@@ -1,3 +1,9 @@
+## RUSTY-20261213-1831-004 — clarify manual-only production promotion in operator handbook
+
+The operator handbook's remaining automatic-promotion wording has been corrected to match the merged release workflow. Source CI and isolated runtime validation remain automatic on the production-release branch; isolated success is evidence only. Production promotion requires explicit owner approval and a manual owner dispatch with the exact release SHA and matching `DEPLOY-<SHA>` confirmation. The current release runbook and workflow guard already enforce this boundary. Documentation-only; no runtime deployment or production data change.
+
+---
+
 ## RUSTY-20261213-1831-003 — PR #260 merged; isolated runtime verified; production remains v154
 
 **Production read-back:** `rusty-moltbook-live` remains Worker **v154** at 100% traffic. Cloudflare version `c756d48c-8636-46e6-80d1-5c3ef9ada13a`, deployment `7db239f1-bc8a-42bc-b6f8-34b5dd199d68`, created `2026-12-13T17:13:22.993764Z`. Cron remains `15,45 * * * *`; production mode is ONLINE and public actions remain enabled. A fresh Cloudflare deployment-list read after the isolated run still showed v154 as the active deployment. No production Worker deployment or production D1 write occurred during this work.
