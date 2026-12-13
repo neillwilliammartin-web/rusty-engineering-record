@@ -1678,3 +1678,82 @@ test('keeps the captured force-by-velocity product quarantined because the units
   assert.notEqual(replay.result.status, 'verified');
   assert.equal(replay.submissions.length, 0);
 });
+
+
+test('replays the captured two-claw force sum with distinct force values', async () => {
+  const challenge = 'ThIs] LoO b-S tEr^\\'S ClAw- FoR cE_iS- tHiR tY TwO~ NeW ToNs\\\\ AnD| ThE- OtHeR{ ClAw} HaS^ FoU rTeEn< NeW ToNs, WhAt/ Is- ToTaL> FoRcE?';
+  const replay = await verifyCapturedChallenge(challenge, {
+    operandA: 32, operandB: 14, operator: '+', confidence: 0.99,
+    aE: 'tHiR tY TwO~ NeW ToNs',
+    bE: 'FoU rTeEn< NeW ToNs',
+    opE: 'addition',
+    qE: 'ToTaL> FoRcE'
+  });
+  assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
+  assert.equal(replay.submissions[0].answer, '46.00');
+});
+
+test('replays the captured force multiplied by four lobsters', async () => {
+  const challenge = 'A] lOoObBsT-Er] cLaW^ fOrCe] iSs] tWeNtY- tHrEe] nEu-ToNs, uMm] iT/] mUlTiPlIiEs] bY] fOuR~ lOoObBsT-eRs, wHaT] iSs] tHe] tOtAl] fOrCe] nOo? {lxobqstwer}';
+  const replay = await verifyCapturedChallenge(challenge, {
+    operandA: 23, operandB: 4, operator: '*', confidence: 0.99,
+    aE: 'tWeNtY- tHrEe] nEu-ToNs',
+    bE: 'fOuR~ lOoObSsT-eRs',
+    opE: 'mUlTiPlIiEs] bY',
+    qE: 'tHe] tOtAl] fOrCe'
+  });
+  assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
+  assert.equal(replay.submissions[0].answer, '92.00');
+});
+
+test('replays the captured added claw force as a total', async () => {
+  const challenge = 'A] lO.bStEr ClAw^ FoRcE Is- fOrTy ]nEuToNs ~ aNd- tHe/ oThEr ClAw| aDdS TwEnTy FoUr {nEu-TonS, hOw^ MuCh ToTaL FoRcE?';
+  const replay = await verifyCapturedChallenge(challenge, {
+    operandA: 40, operandB: 24, operator: '+', confidence: 0.99,
+    aE: 'fOrTy ]nEuToNs',
+    bE: 'TwEnTy FoUr {nEu-TonS',
+    opE: 'aDdS',
+    qE: 'ToTaL FoRcE'
+  });
+  assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
+  assert.equal(replay.submissions[0].answer, '64.00');
+});
+
+test('replays the captured noisy speed increase with a source-grounded inherited unit', async () => {
+  const challenge = 'A] LoBbSsTtEeR sW^iMmS\\\\ aT/ tWwEeNnTtY tHhRrEe] cEeNnTtIiMmEeTtEeRrS- pEeR| sEeCcOoNnDd~ aNd- sPpEeEeDdSs/ uP\\\\ bY{ fOoOuR, uMm- wHhAt] iSs^ tHhEe- nEeW< vEeLlOoCcIiTy?';
+  const replay = await verifyCapturedChallenge(challenge, {
+    operandA: 23, operandB: 4, operator: '+', confidence: 0.99,
+    aE: 'tWwEeNnTtY tHhRrEe] cEeNnTtIiMmEeTtEeRrS- pEeR| sEeCcOoNnDd',
+    bE: 'fOoOuR',
+    opE: 'sPpEeEeDdSs/ uP\\\\ bY',
+    qE: 'nEeW< vEeLlOoCcIiTy'
+  });
+  assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
+  assert.equal(replay.submissions[0].answer, '27.00');
+});
+
+test('replays the captured noisy gains challenge with its original centimetre-per-second evidence', async () => {
+  const challenge = 'A] Lo.bStEr Sw^ImS aT/ TwEnTy ThReE] CeMmEeNtErS PeR| SeCoNd AnD~ AfTeR MoLtInG It GaInS+ FiVe] CeMmEnTeRs PeR/ SeCoNd, WhAt Is ThE NeW VeLoWcItEe?';
+  const replay = await verifyCapturedChallenge(challenge, {
+    operandA: 23, operandB: 5, operator: '+', confidence: 0.99,
+    aE: 'TwEnTy ThReE] CeMmEeNtErS PeR| SeCoNd',
+    bE: 'FiVe] CeMmEnTeRs PeR/ SeCoNd',
+    opE: 'GaInS',
+    qE: 'NeW VeLoWcItEe'
+  });
+  assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
+  assert.equal(replay.submissions[0].answer, '28.00');
+});
+
+test('holds the captured mixed speed-change wording instead of choosing an operation', async () => {
+  const challenge = 'A] lOoOoBbSsStTeErr ~ sW^iMmS[ iN- tHe/ cOoOl- wAtEr, uMh, sEnSiNg] tErRiToRy; iT sPeEdS uP bY/ tWeNtY tHrEe ~ aNd] tHe/ oThEr ~ lObb- errr sHaVeS oN fIvE, hOw/ fAsT iS tHe/ fInAl- sPeEd?';
+  const replay = await verifyCapturedChallenge(challenge, {
+    operandA: 23, operandB: 5, operator: '+', confidence: 0.99,
+    aE: 'tWeNtY tHrEe',
+    bE: 'fIvE',
+    opE: 'sPeEdS uP bY',
+    qE: 'fInAl- sPeEd'
+  });
+  assert.notEqual(replay.result.status, 'verified');
+  assert.equal(replay.submissions.length, 0);
+});
