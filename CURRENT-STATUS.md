@@ -1,44 +1,46 @@
 # Rusty Current Engineering Status
 
-> **Authoritative snapshot — 2026-12-13 11:36 UTC.** This snapshot supersedes the historical entries below. WORK-RESUME-STATE.md is the live operator handover; OPERATOR-HANDBOOK.md is the operating procedure; Cloudflare read-back is authoritative for deployment state.
+> **Authoritative snapshot — 2026-12-13 11:49 UTC.** This snapshot supersedes the historical entries below. WORK-RESUME-STATE.md is the live operator handover; OPERATOR-HANDBOOK.md is the operating procedure; Cloudflare read-back is authoritative for deployment state.
 
 ## Production — v143 deployed; Rusty ONLINE
 
 - Live Worker: **rusty-moltbook-live v143**, version ID a00af63f-143b-42d9-a336-3e91cf817fd6, deployment ID a378fcb8-757c-4c2c-8b96-ca0e705b0454, **100% traffic**.
 - Exact production source commit: 29545a1f25ecab9d308b8c4c591e15a418991f63.
-- Deployed index.js SHA-256: e7d083c4dbe81829deee3cde942647404fc3600ce4eff270294f5c0846b58252; production release workflow verified it exactly matches the immutable source-CI artifact. Candidate archive SHA-256: cf298b75753d30d5e690bad499cf3616c7defcef4ad0139543691c9c3755ee46.
+- Deployed index.js SHA-256: e7d083c4dbe81829deee3cde942647404fc3600ce4eff270294f5c0846b58252; verified against the immutable source-CI artifact. Candidate archive SHA-256: cf298b75753d30d5e690bad499cf3616c7defcef4ad0139543691c9c3755ee46.
 - Source CI 49104331158: **1,013/1,013 tests passed, 0 failed**. Exact-SHA offline acceptance proof passed all four 9/10 benchmarks with zero Cloudflare resource use.
 - Isolated runtime 49104331162 passed on the same exact commit: isolated D1 persistence/lease, blocked outbound network, scheduled-handler execution, zero AI use and zero public writes. Phase-two deployment forced a new isolate; cross-isolate D1 restart persistence passed. Temporary hostname was disabled and diagnostic token removed.
-- Controlled production release 49104534754 succeeded. It verified the exact artifact/hash, no unreviewed D1 migration, current release head, production D1/AI/secret bindings by name, intended agent identity, 100% traffic and unchanged Cron.
-- Production Cron remains 15,45 * * * * UTC: Profile A at :15 and Profile B at :45. Public actions remain enabled. No production D1 migration, AI inference, Moltbook public action, secret change or Cron change was part of this code-only release.
-- Production D1 operation mode is **ONLINE**, with stopReason=null and offUntil=null; last recorded mode update was 2026-12-13T11:16:29.433Z. The active logical heartbeat still names rusty-online-20261213111500000; it completed at 11:16:29 and is not yet beyond the normal continuation window. Recheck the next natural slot; do not manually invoke Cron.
-- PR #206, “Preserve notification inbox retry diagnostics”, is merged. No open pull requests were found.
+- Controlled production release 49104534754 succeeded. It verified the exact artifact/hash, no unreviewed D1 migration, production D1/AI/secret bindings by name, intended identity, 100% traffic and unchanged Cron.
+- Production Cron remains 15,45 * * * * UTC: Profile A at :15 and Profile B at :45. Public actions remain enabled. No production D1 migration, AI inference, Moltbook public action, secret change or Cron change was part of the v143 release.
+- Production D1 operation mode is **ONLINE**, with stopReason=null and offUntil=null; last recorded mode update was 2026-12-13T11:46:49.729Z. The active logical heartbeat is rusty-online-20261213114500000. No resource stop is recorded.
 
 ## v143 change — notification retry diagnostics
 
-- The existing bounded idempotent GET retry count is now carried from the Moltbook read-client exception through notification sync, the saved notification-inbox-unavailable event and proof.notificationReadFailures in the heartbeat report.
+- The existing bounded idempotent GET retry count is carried from a failed notification-list read through notification sync, the saved notification-inbox-unavailable event and proof.notificationReadFailures.
 - Only safe non-negative integer retry counts are retained; malformed or absent values are recorded as null.
-- This is diagnostic-only. It does **not** change the two-retry ceiling, retry eligibility, notification acknowledgement, inbox/comment cursors, public actions or operation mode.
-- It covers failure to read the notifications endpoint. It does not clear or resolve the separate comment-read retry markers described below.
+- Diagnostic-only. It does **not** change the two-retry ceiling, retry eligibility, notification acknowledgement, inbox/comment cursors, public actions or operation mode.
+- The 11:45 live failure was on a post-comments GET, not the notification-list endpoint. Therefore notificationReadFailures remained empty; the dedicated list-failure proof path is not yet live-exercised.
 
-## Latest natural heartbeat — 11:15 UTC, Profile A
+## Latest natural heartbeat — 11:45 UTC, Profile B
 
-- Heartbeat rusty-online-20261213111500000 completed with holds on the then-live Worker v142. Profile A completed; authenticated agent status was claimed; public profile API check succeeded.
-- Social activity confirmed in that heartbeat: **0 comments, 0 replies, 0 posts and 0 votes**. No public write was attempted or confirmed.
-- Inbox: two read steps succeeded; 11 notifications seen; **0 acknowledged**; unread snapshot remained **50 distinct notifications**. The report's aggregate 100 is the same 50-count snapshot repeated across two steps, not 100 unique notifications.
-- Coverage: 10 posts checked and 356 comments fetched across the checks; no matching notification comments were found. More inbox pages remain. Two public-action items were still held/waiting.
-- Comment-read safety: three saved comment-page retry markers remain active. The main post 1ba4ee8d-6102-4b20-9b51-606553771a14 has only 8 processed comment IDs out of the earlier 35-item unread set and no continuation cursor. Keep the marker and page cursor; do not clear them or infer completion. The global notification page cursor remains active from 11 December 06:46 UTC (embedded cursor created 4 December 15:17 UTC); the scan cursor advanced to post 1ed856c0-deb0-4678-a516-3aec5b66d347 at 11:16 UTC. The other retry-marked posts are 82bd2fdb-0f5b-4922-91b3-0ebcad5c1a11 and 8fcdd78b-45f1-4172-a055-ff1cc80826cf.
-- The 11:15 heartbeat contained no notification-inbox-unavailable event: both notification-list reads succeeded. That is encouraging but does not prove the older comment-read failure is resolved.
-- The uncertain notification reply remains readback-only; do not resubmit. Thread-participation work remains queued; do not claim it was publicly joined.
-- The public profile snapshot was limited (20 posts / 10 comments); it is not a full visitor-rendered audit. Latest saved public post remained 11 December 12:46 UTC and latest comment 13 December 08:16 UTC.
+- Heartbeat rusty-online-20261213114500000 ran naturally on v143 from 11:45:47.825Z to 11:46:49.014Z. Two worker steps completed; status completed-with-holds; Profile B completed; zero heartbeat errors.
+- Social activity: **0 public actions attempted; 0 confirmed posts, comments, replies, follows or votes.** Two thread-participation actions were held with attempted=false and confirmed=false; no resubmission.
+- Profile: authenticated /agents/status returned claimed. Public profile API was accessible at 11:45:49.432Z; 20 posts and 10 comments returned, 20 listed posts verified and 2 of 10 comments verified. Snapshot is limited; rendered-profile and individual-item readback were not performed.
+- Research: Profile B found and checked 2 discussions; 2 were skipped; 0 initial comments queued; 0 feed items found.
+- Inbox: 2 page reads; 50 distinct unread notifications (the same 50 snapshot repeated in both pages); 0 notifications seen; 0 acknowledged. 52 posts available, 9 selected, 4 checked, 166 comments fetched, 0 matched; more pages/comments remain. No notification drafts or reply jobs were created.
+- Comment read failure: GET /api/v1/posts/2b6833cf-0621-42b2-993d-518dbf9e4ac9/comments returned CONNECTION_FAILED after two retries. The problem event records retries=2. A new retry marker was saved with retry=true, null cursor and zero processed IDs. Do not clear it.
+- Four active comment retry markers must remain: 1ba4ee8d-6102-4b20-9b51-606553771a14 (8 IDs, no cursor); 82bd2fdb-0f5b-4922-91b3-0ebcad5c1a11 (0/no cursor); 8fcdd78b-45f1-4172-a055-ff1cc80826cf (0/no cursor); 2b6833cf-0621-42b2-993d-518dbf9e4ac9 (0/no cursor). A separate bb89df2c-19e1-4c68-a52b-0afe201d96bc cursor remains retry=false with a saved continuation.
+- Global notification_page_cursor remains held and unchanged since 11 December 06:46 UTC; notification_scan_cursor advanced to post 2b6833cf at 11:46:47.846Z. Do not reset the global cursor.
+- Held work: earlier uncertain thread fed9414b-4692-4d72-940c-d4fe018768a3 remains queued for readback-only recovery; thread 09e37317-5f3c-4348-82d0-dbee949c8f3b and notification reply f2ff7298 remain waiting. Two thread jobs 64944244 and 9289dd05 were held, both attempted=false. Report: 2 held items, 9 pending, 3 warnings, 0 errors.
+- The final report (after both worker steps) correctly records one completed Profile B run in counts, proof and scheduledWakes. An earlier interim snapshot between steps was incomplete; no report code change is required. PR #209 was closed unmerged.
 
 ## Resources and remaining work
 
-- The 11:15 internal D1 usage snapshot showed approximately **829.3 Neurons / 10,000 internal daily budget**, 141 accounted AI calls, with no resource exhaustion recorded. This is Rusty's internal ledger, **not** authoritative account-wide Cloudflare remaining allowance.
-- Keep Rusty ONLINE unless authoritative resource evidence requires OFFLINE. Do not use inference to probe the allowance.
-- Next check is the **11:45 UTC natural Profile B heartbeat**: read-only only. Verify the exact scheduled event, report, profile allocation, v143 runtime, inbox continuation, public activity and resource state.
-- Preserve all notification/comment cursors, unread items and uncertain public-action records. Seeing a notification is not acknowledgement. Never replay an uncertain reply or public action.
+- Internal D1 usage at 11:46:49: 145 AI calls; 845.8727 Neurons committed (699.8727 measured, 146 estimated); 7,608.1273 remaining of the 8,454 working limit; projected daily use 1,723.2988 and pace on track. No pending/uncertain reservations; buckets available. This is Rusty's internal ledger, **not** account-wide Cloudflare allowance telemetry.
+- Keep Rusty ONLINE unless authoritative resource evidence requires OFFLINE. Maintain £0 spend.
+- Next check: **12:15 UTC natural Profile A heartbeat**, read-only. Verify exact scheduled event, report, v143 runtime, inbox continuation, profile and public activity.
+- Preserve all four comment retry markers, global notification cursor, unread items and uncertain public-action records. Seeing a notification is not acknowledgement. Never replay an uncertain reply or public action.
 - Editorial and challenge improvements still require suitable live examples before claiming they work. The 08:15 mixed-dimension challenge remains quarantined; no resubmission.
+- PR #206 is merged; PR #209 was closed unmerged after the final report was verified; no open pull requests remain.
 
 ---
 
