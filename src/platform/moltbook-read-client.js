@@ -191,8 +191,7 @@ export function createMoltbookReadClient({
       throw new MoltbookReadError('Moltbook returned an unexpected response shape.', { code: 'INVALID_RESPONSE' });
     }
     if (data.success === false) {
-      throw new MoltbookReadError('Moltbook reported that the read request failed.' +
-        (platformDetails.platformError ? ' ' + platformDetails.platformError : ''), {
+      throw new MoltbookReadError('Moltbook reported that the read request failed.', {
         status: response.status,
         retryAfterSeconds,
         code: 'API_REJECTED',
