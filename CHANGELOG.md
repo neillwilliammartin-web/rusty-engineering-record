@@ -1,6 +1,19 @@
+## 2026-12-13T15:11:04Z — final two learning-map assertions corrected; rerun required
+
+- Production remains v148 at 100% traffic; no candidate has been deployed.
+- Exact-head challenge replay passed 126/126 platform verification tests and 12/12 captured cases, including the 14:46 speed-delta recovery and disagreement/no-submit case.
+- Full Source CI `49125859193` ran 1,037 tests: 1,035 passed, 2 failed only because learning-map assertions expected `After rejection, re-parse` and `alone proves no operation`, while the compact prompt correctly says `After rejection, reparse from the start` and `total alone gives no operation`. Those two assertions were aligned in commit `efea5a777abd80c54017477902ce4d5c693cfdc7`; no production logic or safeguards changed.
+- Current PR #235 replaces closed PR #234. Exact-head full Source CI and offline proof generation must rerun on the corrected commit before merge.
+- v148's next natural heartbeat is due at 15:15 UTC. The 14:45 comment remains visible but unverified and must not be replayed.
+- Operating floor remains >=9/10 (90%) separately for draft-quality and verification success over >=100 eligible natural attempts per lane; 99% is stretch.
+
+**Release stop:** keep v148 live. PR #235 must pass the full exact-head suite, all four offline 9/10 benchmarks, workflow parity, exact-source artifact proof, isolated D1/network/scheduled-handler/two-version restart/cleanup and post-merge release checks. No manual heartbeat, production D1 mutation, public test write, uncertain-action replay, quota bypass or paid spend.
+
+---
+
 ## RUSTY-20261213-1508-001 — align compact solver prompt with invariant regression tests (candidate)
 
-- Candidate PR #234's focused verification suite passed 126/126 tests and 12/12 captured challenge replays.
+- Candidate PR #235's focused verification suite passed 126/126 tests and 12/12 captured challenge replays.
 - Full Source CI `49125458772` exposed three prompt/learning-map assertion mismatches: missing `twenty-five=25`, factor cue capitalisation, and exact dimension-guidance wording. The compact prompt and lesson text now retain these invariants explicitly.
 - This is a prompt/lesson correction only; the 14:46 speed-delta completion, two-parse agreement, no-submit-on-disagreement and force/speed guards remain unchanged. Full exact-head Source CI must rerun. Production remains v148.
 
@@ -11,7 +24,7 @@
 - Worker v148 is live at 100% traffic: version `12e66115-c383-4801-9c19-afd483c62f5e`, deployment `9b13c8d4-feee-4c74-a612-24cefba156c0`, source commit `088ae1fe48593800c43720b7f983c2b7d8c3886f`.
 - Exact deployed `index.js` SHA-256 `2dee8891902b792fadea9aba2ee58822800531f8b5f0ab8b4c0b9c69425fc248`; source map `5f0a70641888b23fcdcbd2de2ea67ddbde2a845520e1b1ef0430943d2287e169`; release archive `4a146218b247aad078d6c78ee2723c1ec905518a43f48edabfd58dbc44e5325e`.
 - Source CI `49124253113`, isolated runtime `49124253159`, controlled release `49124506568` passed for this exact release source/artifact. v148 includes writing and read-back fixes, not the 14:46 speed-delta candidate repair.
-- PR #234 remains unmerged; its exact-head challenge replay is failing. No further deployment is approved.
+- PR #235 remains unmerged; its exact-head challenge replay is failing. No further deployment is approved.
 
 ---
 
