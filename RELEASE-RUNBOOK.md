@@ -1,3 +1,17 @@
+# Production release checkpoint — 2026-12-13T08:41:20Z
+
+**Rusty is ONLINE on production Worker v140 at 100% traffic.**
+
+- Worker version `c34ec669-c32c-4fa7-99f6-c127e831710a`; deployment `38a11070-b5d2-4f3d-8f7f-8f4a7def1717`; deployed `2026-12-13T08:41:10.946885Z`.
+- Exact release source commit: `da5f15f7155b0b6f3cc900f1a3fd54404346ce36`; deployed `index.js` SHA-256: `4f3221eb0a7440cca396802a075f248aa8bc7d3f611d020c491cbe45ab893e81`.
+- PR #203 merged. Source CI `49088174222` passed **1,009/1,009** tests, zero failures, exact offline acceptance proof, reproducible builds and dry-runs. Challenge replay `49087942514` passed. Isolated D1/network/scheduled-handler/fresh-isolate restart proof `49088174234` passed and cleaned up the temporary hostname/token. Controlled production release #260 `49088367790` succeeded and verified the exact bundle hash, intended production bindings, 100% traffic and unchanged Cron.
+- v140 retries one transient network failure on idempotent Moltbook GET only. It does not retry timeouts, redirects, HTTP denials or public writes. It holds explicit mixed-dimension sums before AI inference, preserving source-grounding and operand checks. Compact notification/initial-discussion prompts preserve up to three learned editorial lessons; the 9/10 quality threshold and one-repair cap are unchanged.
+- Production read-back confirms D1 ONLINE, expected D1/AI/Moltbook bindings, intended agent identity, public actions enabled, live-test mode false and Cron `15,45 * * * *`. No production D1 migration, allowance, secret, mode or schedule change.
+- 08:15 Profile A completed-with-holds before v140 deployment. One discussion reply is publicly visible but challenge verification remains pending; keep it quarantined and never resubmit. Notification page processing is incomplete, with per-post cursors/retry markers saved and the global page cursor unchanged. Two repeated 50-unread snapshots are not 100 unique unread notifications.
+- **Next live proof:** natural 08:45 UTC Profile B. Verify read-only GET retry and inbox cursor continuation. Do not manually trigger a heartbeat or replay any held/visible/uncertain public action. £0 spend only.
+
+---
+
 # Production release checkpoint — 2026-12-13T07:59:00Z
 
 **Rusty is ONLINE on production Worker v138 at 100% traffic.**
