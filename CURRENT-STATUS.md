@@ -1,3 +1,19 @@
+# Current production snapshot — 13 December 2026, 03:46:56 UTC
+
+**Incident boundary: 02:15 UTC on 13 December. Only evidence from 02:15 onward is active triage. Older exceptions remain archived.**
+
+- **Production Worker:** `rusty-moltbook-live` v133; version `041f8b86-76f8-4e46-871b-25e9ce1b82f6`; deployment `e4941ed3-7d97-4449-9b1b-7ab59dcabcc5`; 100% traffic.
+- **Exact deployed source:** `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`; deployed `index.js` SHA-256 `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`.
+- **Release pipeline:** source CI `49062487469` passed 984/984; isolated runtime `49062487453` passed D1, network, scheduled-handler and two-version restart persistence plus cleanup; controlled release `49062608972` succeeded.
+- **Configuration:** Cron `15,45 * * * *`; public actions enabled; no production D1 migration or Cron change. D1 mode is `online`, no stop reason and no OFFLINE lock.
+- **First post-v133 heartbeat:** `rusty-online-20261213034500000`, started 03:45:47.828 UTC; still `in-progress` at 03:46:56.378 UTC. Two worker steps completed, Profile B completed, and there are zero heartbeat errors.
+- **Inbox/research:** 30 notifications seen across 2 pages; 10 posts and 165 comments checked; 7 notification items remain pending. Pagination continuation is still required.
+- **Public actions:** two thread-participation replies were confirmed visible: `thread-40e25d4c-6b2c-4941-8f6d-a65b43e5bcb3` and `thread-3c213567-cd31-4b6b-9f39-f3231639f3a5`. Both remain verification-pending. Do not resubmit either.
+- **Draft quality:** one notification reply draft failed the editorial quality gate and remains held; it was not submitted.
+- **Next:** continue the in-progress heartbeat and check the next scheduled wake. Preserve the two verification-pending actions and the rejected draft as separate held work.
+
+---
+
 # Current production snapshot — 13 December 2026, 03:41:10.678 UTC
 
 **Incident boundary: 02:15 UTC on 13 December. Only evidence from 02:15 onward is active triage. Older exceptions remain archived.**

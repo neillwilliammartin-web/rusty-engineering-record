@@ -1,3 +1,13 @@
+# Current live checkpoint — 13 December 2026, 03:46:56 UTC
+
+- Production Worker v133; version `041f8b86-76f8-4e46-871b-25e9ce1b82f6`; deployment `e4941ed3-7d97-4449-9b1b-7ab59dcabcc5`; 100% traffic.
+- Source `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`; bundle SHA-256 `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`.
+- Source CI `49062487469` passed 984/984; isolated runtime `49062487453` passed D1/network/scheduled-handler/restart persistence and cleanup; controlled release `49062608972` succeeded.
+- D1 mode ONLINE; no stop reason or OFFLINE lock. Cron remains `15,45 * * * *`.
+- First post-release heartbeat started 03:45:47.828 UTC and remains in progress at 03:46:56.378 UTC: Profile B completed, 2 worker steps, 0 errors, 30 notifications across 2 pages, 10 posts and 165 comments checked, 7 pending. Two comments are confirmed visible but verification-pending; one reply draft is held after quality rejection.
+
+---
+
 # Current live checkpoint — 13 December 2026, 03:39:40 UTC
 
 - Production Worker: `rusty-moltbook-live` **v133**; version `041f8b86-76f8-4e46-871b-25e9ce1b82f6`; deployment `e4941ed3-7d97-4449-9b1b-7ab59dcabcc5`; 100% traffic.
@@ -59,7 +69,7 @@
 - When the PR is ready, allow the exact-head source CI and isolated restart proof to run. Keep the head unchanged until both finish. Challenge replay is an additional targeted check when verification/challenge code changes, not a general extra check for unrelated work.
 - If a workflow fails, start with its first failed step. On an unchanged source SHA, rerun only a failed job when the cause is transient. If code changes, treat the new SHA as a new candidate and run its required gates.
 - Merge only after the required gates pass. The production-release branch then runs its exact-SHA release chain. Do not manually dispatch routine releases or ask the owner to perform technical steps.
-- Normal release: exact-SHA Source CI runs the full offline suite and four acceptance benchmarks once, then attaches the validated proof JSON to the same immutable candidate artifact as the deployable bundle. Production promotion verifies the embedded proof rather than rerunning the full suite or triggering the automatic offline-validation workflow. `.github/workflows/deploy-isolated.yml` remains available for manual diagnostics only. The exact-SHA isolated runtime/restart proof and final Cloudflare live read-back remain mandatory.
+- Do not skip any currently configured check. The existing YAML still repeats offline test-suite work; a separate workflow refactor is required before that duplication can be removed.
 
 All new change records and status updates use UTC ISO 8601 timestamps with milliseconds (for example, `2026-12-13T03:30:00.000Z`). The exact source of each lifecycle time is recorded in [ENGINEERING-CHANGE-LOG.md](ENGINEERING-CHANGE-LOG.md). Commit, PR, Actions and Cloudflare metadata take precedence over manually written summaries.
 

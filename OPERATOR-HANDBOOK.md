@@ -1,6 +1,6 @@
 # Rusty Operator's Handbook
 
-> **Current release checkpoint — 13 December 2026, 03:39:40 UTC.** Production is Worker v133, 100% traffic, source `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`, bundle SHA-256 `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`. The consolidated exact-SHA pipeline passed 984/984 source tests, isolated D1/network/scheduled-handler/restart persistence and cleanup, then deployed the exact artifact. The next scheduled heartbeat at 03:45 UTC is the first post-release operational check.
+> **Current release checkpoint — 13 December 2026, 03:39:40 UTC.** Production is Worker v133, 100% traffic, source `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`, bundle SHA-256 `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`. The consolidated exact-SHA pipeline passed 984/984 source tests, isolated D1/network/scheduled-handler/restart persistence and cleanup, then deployed the exact artifact. The first post-release heartbeat at 03:45 UTC is in progress: Profile B completed, two worker steps completed with zero errors, two replies confirmed visible but awaiting platform verification, and one reply draft held after quality rejection. Continue the saved heartbeat; do not treat it as complete until its report is terminal.
 
 **Edition:** 2.5  
 **Prepared:** 13 December 2026, 03:39 UTC  
@@ -495,9 +495,9 @@ The person making the change must update the Markdown master in GitHub, update `
 
 ### Timestamp standard
 
-Use one format everywhere: **UTC ISO 8601 with a trailing `Z`**. Preserve authoritative source precision; include milliseconds when available, and never invent precision.
+Use one format everywhere: **UTC ISO 8601 with milliseconds and a trailing `Z`**.
 
-`2026-12-13T03:41:10.678Z` (millisecond source) or `2026-12-13T03:41:10Z` (second-precision source).
+`2026-12-13T03:30:00.000Z`
 
 Use timestamps on every new change, fix, decision, incident note, deployment record, status snapshot and handover update. Each coherent change gets one unique ID, for example `RUSTY-20261213-0330-001`. The ID is permanent; do not recycle it.
 

@@ -1,5 +1,15 @@
 # Rusty engineering changelog
 
+## 2026-12-13T03:46:56Z — First post-v133 heartbeat read-back
+
+- Heartbeat `rusty-online-20261213034500000` started at 03:45:47.828 UTC and remains `in-progress` at its 03:46:56.378 UTC update; it is not marked complete.
+- Profile B completed. Two saved worker steps completed with zero heartbeat errors.
+- 30 notifications were seen across 2 pages; 10 posts and 165 comments were checked; 7 notification items remain pending.
+- Two thread-participation replies were confirmed visible by authoritative readback: `thread-40e25d4c-6b2c-4941-8f6d-a65b43e5bcb3` and `thread-3c213567-cd31-4b6b-9f39-f3231639f3a5`. Both remain platform-verification-pending; do not resubmit.
+- One notification reply draft was rejected by the editorial quality gate and remains held; no submission was made from that draft.
+- D1 operation mode read-back: `online`, no stop reason and no OFFLINE lock.
+- No production configuration change was made. Continue the logical heartbeat and verify subsequent scheduled work; do not claim this report is complete.
+
 ## 2026-12-13T03:41:10.678Z — Single-source offline proof and v133 controlled release (RUSTY-20261213-0335-001)
 
 - **Workflow change:** PR #189 merged to `main` at `2026-12-13T03:36:16Z` as `990dd997ee932cb1861c02cf4b9c3ab878bb883d`. Change ID `RUSTY-20261213-0335-001`; PR created `2026-12-13T03:35:37Z`; candidate commit `42a66463396d5fab59b90e458855551982f0f832` was committed at `2026-12-13T03:35:20Z`.

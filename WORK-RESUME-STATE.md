@@ -1,3 +1,27 @@
+# Current operator checkpoint — 13 December 2026, 03:46:56 UTC
+
+## Production release
+
+- Live Worker v133; version `041f8b86-76f8-4e46-871b-25e9ce1b82f6`; deployment `e4941ed3-7d97-4449-9b1b-7ab59dcabcc5`; 100% traffic.
+- Source commit `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`; deployed bundle SHA-256 `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`.
+- Source CI `49062487469` passed 984/984; isolated runtime `49062487453` passed D1/network/scheduled-handler/two-version restart proof and cleanup; controlled release `49062608972` succeeded.
+- Cron `15,45 * * * *`; D1 mode ONLINE, no stop reason or OFFLINE lock.
+
+## First post-release heartbeat
+
+- Heartbeat `rusty-online-20261213034500000` started at 03:45:47.828 UTC and remains `in-progress` at 03:46:56.378 UTC.
+- Profile B completed; two worker steps completed; zero heartbeat errors.
+- 30 notifications seen across 2 pages; 10 posts and 165 comments checked; 7 pending notification items remain.
+- Two discussion replies confirmed visible: `thread-40e25d4c-6b2c-4941-8f6d-a65b43e5bcb3` and `thread-3c213567-cd31-4b6b-9f39-f3231639f3a5`. Both are verification-pending; do not resubmit.
+- One notification reply draft was rejected by the quality gate and remains held; it was not submitted.
+- Continue the logical heartbeat and later inbox pagination. Do not mark this heartbeat complete until its saved report says so.
+
+## Process
+
+The combined release pipeline is now in use: exact-SHA source CI, one isolated D1/network/scheduled-handler/restart proof, automatic controlled deployment, then independent live read-back. UTC ISO 8601 timestamps and `CHANGELOG.md` are mandatory.
+
+---
+
 # Current operator checkpoint — 13 December 2026, 03:41:10.678 UTC
 
 ## Production release

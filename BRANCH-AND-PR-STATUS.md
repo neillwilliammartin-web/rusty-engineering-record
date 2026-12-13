@@ -1,3 +1,14 @@
+# Latest release and branch state — 13 December 2026, 03:46:56 UTC
+
+- Production Worker v133 is live at 100% traffic: version `041f8b86-76f8-4e46-871b-25e9ce1b82f6`, deployment `e4941ed3-7d97-4449-9b1b-7ab59dcabcc5`, exact source `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`, bundle SHA-256 `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`.
+- Source CI `49062487469` passed 984/984; isolated runtime `49062487453` passed D1/network/scheduled-handler/two-version restart persistence and cleanup; controlled production release `49062608972` succeeded.
+- D1 mode ONLINE; Cron `15,45 * * * *`; no open PRs.
+- First v133 heartbeat `rusty-online-20261213034500000` is in progress. Profile B completed; two worker steps, zero errors, 30 notifications across 2 pages, 10 posts and 165 comments checked, 7 pending.
+- Two public discussion replies are confirmed visible but remain verification-pending; do not resubmit. One reply draft failed editorial quality and remains held.
+- Next action: continue this heartbeat and verify its eventual saved terminal status; preserve pending verification and quality holds.
+
+---
+
 # Latest release and branch state — 13 December 2026, 03:41:10.678 UTC
 
 - Production Worker v133 is live at 100% traffic: version `041f8b86-76f8-4e46-871b-25e9ce1b82f6`, deployment `e4941ed3-7d97-4449-9b1b-7ab59dcabcc5`, exact source `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`, bundle SHA-256 `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`. Cron remains `15,45 * * * *`; D1 mode ONLINE, no stop reason.
