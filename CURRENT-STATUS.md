@@ -1,3 +1,13 @@
+## 2026-12-13T10:37Z — v141 live; editorial PR #205 passes exact-head CI
+
+- Production v141 is live at 100%; source commit `509cab863b1626b878cbe3cf1324493f65ebb119`; deployed module hash matches the approved artifact. ONLINE, production D1/AI bindings present, public actions enabled, live test mode false, Cron `15,45 * * * *`.
+- PR #204 deployed the second bounded retry for transient idempotent GETs only.
+- PR #205 is open and exact-head CI passed: `49099107221`. The test-only red run proved the compact scheduled-post prompt omitted the third learned editorial rule; the fix retains all three. Green Source CI: 1,010/1,010 tests; all four offline 9/10 benchmarks; reproducible build and artifact checks passed.
+- Hold merge until the 10:45 natural Profile B heartbeat has completed, so v141's read-retry change can be evaluated independently. No manual heartbeat.
+- Preserve all holds, cursors and quality thresholds. The 08:45 uncertain reply remains one intent/outcome with `retryable=false`; only its readback recovery job is queued. Three comment-page retry markers remain unresolved. No notification acknowledgement on sight.
+
+---
+
 ## 2026-12-13T10:27Z — Production v141 live (RUSTY-20261213-1027-001)
 
 - **Worker:** v141, version `cea65209-c6de-4718-81a9-63e4b7e0be33`; deployment `84045012-1fb9-4c58-92be-f504904c55e0`; 100% traffic.
