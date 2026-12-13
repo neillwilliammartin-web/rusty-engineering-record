@@ -864,7 +864,7 @@ function hasNearbyNonForceDimensionCue(challengeText, evidence) {
   const start = starts[0];
   const end = start + phraseTokens.length;
   const nearbyContext = [...tokens.slice(Math.max(0, start - 5), start), ...tokens.slice(end, Math.min(tokens.length, end + 2))].join(' ');
-  return containsNoisyTerm(nearbyContext, [
+  return containsNoisyTerm(normalizeEvidence(nearbyContext), [
     'speed', 'velocity', 'distance', 'length', 'mass', 'duration', 'elapsed',
     'meter', 'meters', 'metre', 'metres', 'second', 'seconds',
     'minute', 'minutes', 'hour', 'hours', 'kilogram', 'kilograms',
@@ -1252,7 +1252,6 @@ function deriveGroundedEvidence(value, challengeText) {
     /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(forceQuestion);
   const scalarEvidence = !candidateA?.units ? candidateA?.evidence : !candidateB?.units ? candidateB?.evidence : '';
   const explicitForceScale = forceDimension && groundedOperator === '*' &&
-    !/(?:speed|velocity)/u.test(normalizeEvidence(challengeText)) &&
     !hasNearbyNonForceDimensionCue(challengeText, scalarEvidence) && !singleGroundedSpeedUnitSignature(challengeText) &&
     operationCueMatches(OPERATOR_INFERENCE_CUES['*'], challengeText) && containsNoisyTerm(forceQuestion, ['force']);
   const inheritedForceUnit = Boolean(sourceUnits && (explicitForceIncrease || explicitForceReduction || explicitForceScale) &&
