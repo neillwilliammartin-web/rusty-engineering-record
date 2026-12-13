@@ -42,3 +42,8 @@ An offline test pass proves candidate behaviour, not current live state. Read Cl
 ---
 
 *Engineering documentation. The dated live state snapshot is maintained at the top of CURRENT-STATUS.md; WORK-RESUME-STATE.md is the authoritative continuity record.*
+
+
+## Heartbeat reporting
+
+Use the permanent [Rusty heartbeat reporting standard](HEARTBEAT-REPORTING-STANDARD.md) and the [first live 22:45 report](HEARTBEAT-REPORT-2026-12-13-2245.md). The visual template is the [Rusty Heartbeat Control Board](https://app.notion.com/p/43581affb0fd81cabaffd6faf5ac576f?pvs=204).
