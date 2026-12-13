@@ -1,3 +1,11 @@
+## Total-force evidence and vector direction — RUSTY-20261213-1613-001
+
+- “Total force” can be recognised as the source-grounded operation wording for a resultant when both operands are independently grounded force magnitudes. This recognition is not proof that vector addition is valid.
+- The force-direction check must still quarantine a total-force question unless the source explicitly establishes same/opposite direction or a valid scalar magnitude change. Keep operation evidence and physical direction as separate checks.
+- Do not restore a broad force-scaling exception. A dimensionless multiplier remains a separate, source-grounded case and must pass all independent parsing, evidence, unit and expiry checks.
+
+---
+
 ## Challenge evidence tokenization — RUSTY-20261213-1610-001
 
 - Noisy-text matching must tokenize on actual whitespace before applying the bounded OCR/noise normalizer. A literal backslash-plus-s pattern is not a whitespace separator and silently collapses a multi-word question into one token.
