@@ -1512,7 +1512,7 @@ export function buildVerificationLearningGuidance(records = []) {
         VERIFICATION_REASON_LESSON_GUIDANCE.unknown);
     if (!seenReasons.has(reason)) {
       seenReasons.add(reason);
-      failed.push(reasonAlias);
+      failed.push({ kind: 'reason', text: reasonAlias });
     }
     const checks = [...new Set((Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
       .flatMap(item => Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : [])
@@ -1520,7 +1520,7 @@ export function buildVerificationLearningGuidance(records = []) {
     for (const check of checks) {
       if (seenChecks.has(check)) continue;
       seenChecks.add(check);
-      failed.push('Previous evidence check failed: ' + VERIFICATION_LESSON_GUIDANCE[check]);
+      failed.push({ kind: 'check', text: VERIFICATION_LESSON_GUIDANCE[check] });
     }
     if (failed.length >= 8) break;
   }
@@ -1535,7 +1535,7 @@ export function buildVerificationLearningGuidance(records = []) {
   // Keep the generic reason and several distinct evidence failures, rather
   // than repeating records from the same solver attempt.
   const negative = failed.slice(0, positive.length ? 3 : 4)
-    .map(lesson => 'Failure lesson: ' + lesson);
+    .map(lesson => lesson.kind === 'reason' ? 'Failure lesson: ' + lesson.text : lesson.text);
   return [...negative, ...positive].join('\n').slice(0, 700);
 }
 function sanitiseLearningAttempt(item) {
