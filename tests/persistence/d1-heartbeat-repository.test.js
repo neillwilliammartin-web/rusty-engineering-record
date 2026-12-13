@@ -189,6 +189,54 @@ test('open jobs schedule fresh same-priority work before readback-only recovery'
   );
 });
 
+test('due jobs schedule fresh same-priority work before held readback recovery', async () => {
+  const { repository } = fixture();
+  const heldRecovery = createJob({
+    ...job('due-held-readback-recovery', 'thread-participation', 2),
+    state: 'held',
+    reason: 'reused-reservation-readback-unavailable-or-not-authoritative',
+    scheduledAt: '2026-12-07T09:00:00.000Z',
+    createdAt: '2026-12-07T09:00:00.000Z'
+  });
+  const freshComment = createJob({
+    ...job('due-fresh-thread-comment', 'thread-participation', 2),
+    reason: 'join a relevant discussion',
+    scheduledAt: '2026-12-07T11:00:00.000Z',
+    createdAt: '2026-12-07T11:00:00.000Z'
+  });
+  const duePost = createJob({
+    ...job('due-original-post-before-recovery', 'post', 1),
+    reason: 'scheduled-original-post',
+    scheduledAt: '2026-12-07T10:00:00.000Z',
+    createdAt: '2026-12-07T00:00:00.000Z'
+  });
+  for (const item of [heldRecovery, freshComment, duePost]) {
+    await repository.saveJob(item);
+  }
+
+  const intent = createPublicActionIntent({
+    id: heldRecovery.id,
+    idempotencyKey: heldRecovery.idempotencyKey,
+    kind: heldRecovery.kind,
+    sourceId: heldRecovery.sourceId,
+    payload: { text: 'The exact previously submitted comment.' },
+    createdAt: '2026-12-07T09:00:00.000Z'
+  });
+  assert.equal(await repository.saveIntent(intent), true);
+  await repository.recordOutcome({
+    actionId: intent.id,
+    idempotencyKey: intent.idempotencyKey,
+    transportOutcome: 'timeout',
+    publicReadback: 'unavailable',
+    resolution: { state: 'uncertain', retryable: false, reason: 'reused-reservation-readback-unavailable-or-not-authoritative' }
+  });
+
+  assert.deepEqual(
+    (await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10)).map(item => item.id),
+    [duePost.id, freshComment.id, heldRecovery.id]
+  );
+});
+
 test('open and due job lists include only held intent conflicts with a saved uncertain public action', async () => {
   const { repository } = fixture();
   const fresh = job('fresh-open-public-work', 'post', 1);
