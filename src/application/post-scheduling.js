@@ -38,8 +38,8 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
           ? await repository.getPublicOutcome(jobId) : null;
         const alreadyConfirmedVisible = outcome?.resolution?.state === 'visible' ||
           outcome?.publicReadback === 'visible';
-        const confirmedNotVisibleRetryable = outcome?.resolution?.state === 'not-visible' &&
-          outcome.resolution.retryable === true;
+        const confirmedNotVisibleRetryable = outcome?.transportOutcome === 'not-sent' &&
+          outcome.resolution?.state === 'not-visible' && outcome.resolution.retryable === true;
         let protectedJob = existingJob;
         if (alreadyConfirmedVisible && existingJob &&
             ['queued', 'deferred', 'held', 'running'].includes(existingJob.state)) {
@@ -58,7 +58,7 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
           // Only an authoritative, explicitly retryable not-visible result can
           // release a prior hold; missing/uncertain readback stays fail-closed.
           protectedJob = transitionJob(existingJob, 'queued', {
-            reason: 'scheduled-post-confirmed-not-visible-retryable',
+            reason: 'confirmed-no-send-retry',
             nextAttemptAt: null
           });
         } else if (!confirmedNotVisibleRetryable && existingJob &&
