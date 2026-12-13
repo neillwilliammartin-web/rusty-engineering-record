@@ -86,7 +86,7 @@ jobs:
           import yaml
 
           expected_events = {
-              ".github/workflows/deploy-isolated.yml": {"workflow_dispatch", "workflow_run"},
+              ".github/workflows/deploy-isolated.yml": {"workflow_dispatch"},
               ".github/workflows/deploy-live-release.yml": {"workflow_dispatch", "workflow_run"},
           }
           for filename, expected in expected_events.items():
@@ -136,28 +136,14 @@ jobs:
           if actual_sources != expected_sources:
               raise SystemExit(f"Offline validation allows unexpected source branches: {actual_sources}")
 
-          automatic = offline["on"]["workflow_run"]
-          if automatic.get("workflows") != ["Rusty source CI"]:
-              raise SystemExit(f"Unexpected offline workflow_run source: {automatic.get('workflows')}")
-          if automatic.get("types") != ["completed"]:
-              raise SystemExit(f"Unexpected offline workflow_run types: {automatic.get('types')}")
-          if automatic.get("branches") != ["rusty-production-release-20261211"]:
-              raise SystemExit(f"Unexpected offline workflow_run branches: {automatic.get('branches')}")
-
           job = offline["jobs"]["validate-offline"]
           job_condition = job.get("if", "")
-          for required in [
-              "github.event.workflow_run.conclusion == 'success'",
-              "github.event.workflow_run.event == 'push'",
-              "github.event.workflow_run.head_branch == 'rusty-production-release-20261211'",
-          ]:
-              if required not in job_condition:
-                  raise SystemExit(f"Offline automatic trigger is missing condition: {required}")
+          if "github.event_name == 'workflow_dispatch'" not in job_condition:
+              raise SystemExit("Manual offline validation must require an explicit workflow dispatch.")
 
           steps = job["steps"]
           step_names = [step.get("name", "") for step in steps]
           required_steps = [
-              "Reject superseded offline candidates before tests",
               "Run the full offline test suite",
               "Build production Worker locally without deployment",
               "Build offline test harness locally without deployment",
@@ -181,6 +167,14 @@ jobs:
               raise SystemExit("Source CI must validate the exact offline proof generator exactly once.")
           if source_step_names.index("Run full offline test suite") >= source_step_names.index(proof_step):
               raise SystemExit("Offline proof generation must follow the full offline test suite.")
+          attach_proof_step = "Attach exact-SHA offline proof to candidate artifact"
+          upload_candidate_step = "Upload exact production candidate and build manifest"
+          if source_step_names.count(attach_proof_step) != 1:
+              raise SystemExit("Source CI must attach its validated exact-SHA offline proof exactly once.")
+          if source_step_names.index(proof_step) >= source_step_names.index(attach_proof_step):
+              raise SystemExit("Offline proof must be generated before attaching it to the candidate artifact.")
+          if source_step_names.index(attach_proof_step) >= source_step_names.index(upload_candidate_step):
+              raise SystemExit("The exact-SHA offline proof must be included before candidate artifact upload.")
 
           offline_text = Path(".github/workflows/deploy-isolated.yml").read_text(encoding="utf-8")
           forbidden = [
@@ -224,6 +218,15 @@ jobs:
               raise SystemExit("Production promotion must require exactly one successful isolated runtime proof for the same SHA.")
           if release_step_names.index(isolated_step) >= release_step_names.index("Deploy the exact validated candidate artifact to the live Worker"):
               raise SystemExit("Isolated runtime proof must precede production deployment.")
+          if "Require successful offline validation for this exact release commit" in release_step_names:
+              raise SystemExit("Production promotion must not run a separate duplicate offline-validation workflow.")
+          if "Run the complete offline test suite" in release_step_names:
+              raise SystemExit("Production promotion must reuse source CI tests rather than rerun the complete suite.")
+          proof_artifact_step = "Verify exact-SHA offline proof embedded in the source-CI candidate artifact"
+          if release_step_names.count(proof_artifact_step) != 1:
+              raise SystemExit("Production promotion must validate the offline proof embedded in the exact source-CI artifact.")
+          if release_step_names.index(proof_artifact_step) >= release_step_names.index("Deploy the exact validated candidate artifact to the live Worker"):
+              raise SystemExit("The embedded exact-SHA offline proof must be verified before production deployment.")
           if release_step_names.count("Recheck current release head immediately before deployment") != 1:
               raise SystemExit("Production workflow must recheck release-branch head immediately before deployment.")
           if release_step_names.count("Deploy the exact validated candidate artifact to the live Worker") != 1:
@@ -247,16 +250,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git fetch --no-tags origin main --depth=1
-          for workflow in .github/workflows/rusty-source-ci.yml .github/workflows/deploy-isolated.yml .github/workflows/deploy-isolated-runtime.yml .github/workflows/deploy-live-release.yml; do
-            git show "origin/main:$workflow" > "$RUNNER_TEMP/default-branch-workflow.yml"
-            if ! cmp -s "$workflow" "$RUNNER_TEMP/default-branch-workflow.yml"; then
-              echo "::error::$workflow differs from the default-branch manual workflow. Synchronise it before release."
-              diff -u "$RUNNER_TEMP/default-branch-workflow.yml" "$workflow" || true
-              exit 1
-            fi
-          done
-          echo "Default-branch source and release workflow definitions exactly match the reviewed candidate workflows."
+          if [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" && "${GITHUB_BASE_REF:-}" == "main" ]]; then
+            echo "Workflow change PR targets the default branch; parity with main is checked after merge and on release-branch PRs."
+          else
+            git fetch --no-tags origin main --depth=1
+            for workflow in .github/workflows/rusty-source-ci.yml .github/workflows/deploy-isolated.yml .github/workflows/deploy-isolated-runtime.yml .github/workflows/deploy-live-release.yml; do
+              git show "origin/main:$workflow" > "$RUNNER_TEMP/default-branch-workflow.yml"
+              if ! cmp -s "$workflow" "$RUNNER_TEMP/default-branch-workflow.yml"; then
+                echo "::error::$workflow differs from the default-branch manual workflow. Synchronise it before release."
+                diff -u "$RUNNER_TEMP/default-branch-workflow.yml" "$workflow" || true
+                exit 1
+              fi
+            done
+            echo "Default-branch source and release workflow definitions exactly match the reviewed candidate workflows."
+          fi
 
       - name: Run full offline test suite
         if: hashFiles('package-lock.json') != ''
@@ -351,6 +358,16 @@ jobs:
       # The source test dry-run can update the script's latest upload content without
       # changing the active deployment. Active-version integrity is checked by the
       # controlled release workflow using the immutable deployment/version records.
+
+      - name: Attach exact-SHA offline proof to candidate artifact
+        if: hashFiles('package-lock.json') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          proof="$RUNNER_TEMP/rusty-offline-validation-proof.json"
+          test -s "$proof"
+          cp "$proof" artifacts/rusty-production-candidate/offline-validation-proof.json
+          echo "Attached the already-validated offline proof to the exact source-CI candidate artifact."
 
       - name: Upload exact production candidate and build manifest
         if: hashFiles('package-lock.json') != ''

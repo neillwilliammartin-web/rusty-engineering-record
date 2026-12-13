@@ -1,5 +1,8 @@
 # Engineering process update — 2026-12-13T03:24:00Z
 
+- PR #188 merged to `main` at 03:34:21 UTC as `17b06b198913ee3ab0ff581ee1a6613c3ef6016d`. It moves the two-version restart-persistence proof into the single release runtime workflow.
+- Source CI `49062073580` passed 984/984, zero failures/skips, plus workflow checks and dry-runs. The exact workflow files still need synchronising to the release branch before the next production candidate can be promoted.
+
 - PR #186 merged at 2026-12-13T03:30:26Z as `3bc0455e59e0de67e12aa5bdf530618ce82d5bd0`. This was a documentation/workflow-only change; no production release was triggered.
 - The first future source-code release will be the practical end-to-end exercise of the simplified pipeline. Record actual start/end timestamps and results in `CHANGELOG.md`.
 

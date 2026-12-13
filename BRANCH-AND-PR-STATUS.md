@@ -1,5 +1,8 @@
 # Engineering process update — 2026-12-13T03:24:00Z
 
+- PR #188 merged to `main` at 03:34:21 UTC (`17b06b198913ee3ab0ff581ee1a6613c3ef6016d`); source CI `49062073580` passed 984/984.
+- The two-version restart proof is integrated into the main-branch release runtime workflow. Release-branch sync is pending; hold candidate promotion until it is merged and validated.
+
 - Latest documented production checkpoint remains the 03:10 UTC v131 read-back; this process-only update does not claim a newer live state.
 - PR #174 is merged and the two-mode ONLINE/OFFLINE release is documented as live in that checkpoint.
 - This maintenance change retires the duplicate PR-only restart proof while preserving the exact release-branch isolated runtime/restart gate. It also introduces mandatory UTC ISO 8601 change records and `CHANGELOG.md`.

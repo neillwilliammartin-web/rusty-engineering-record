@@ -1,5 +1,8 @@
 ## Engineering process update — 2026-12-13T03:24:00Z
 
+- PR #188 merged to `main` at 03:34:21 UTC. It consolidates the two-version restart proof into the release runtime workflow. The release branch is being synchronised; do not promote a new candidate until the sync is merged and its exact-SHA gate passes.
+- Source CI run `49062073580` passed 984/984 tests and all workflow/build dry-runs for PR head `20dd1f4fe4bcd9b4bd895482bc164a6c7e5d7b1f`.
+
 The release workflow is being simplified to one focused candidate PR, automatic exact-SHA source CI, one isolated runtime proof (including restart persistence), and automatic controlled production promotion. The redundant PR-only restart proof is removed; the release-branch proof remains mandatory. No production runtime change was made by this process update.
 
 UTC ISO 8601 timestamps are now required for every material change, fix, test, release and operational record. See `CHANGELOG.md`. The last documented production read-back remains 03:10 UTC; this process update is not a new live verification.
