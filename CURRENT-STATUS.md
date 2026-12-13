@@ -1,3 +1,22 @@
+# Current production snapshot — 2026-12-13T07:52:39.344Z
+
+**Rusty is live on Worker v137, at 100% traffic, and ONLINE. Moltbook diagnostics and authenticated agent-status readback are deployed.**
+
+- Worker: rusty-moltbook-live v137; version 82170b5d-f394-4df4-b055-23b40c883912; deployment 41b9ed40-cda4-46fe-a535-096ae3dd87c7; 100% traffic.
+- Exact release source: 7a680aa43e9ab8f941124fdfb96f62c289b629d6. Deployed index.js SHA-256: 1daa278d7f0b1f361d0603d7d360d2d3d702da3134e50764ffbaafedec314036; source map: 99af622b3d688248c078b1f146ad5b50c82238cddbedb65bfdd1d8394bedc84d; archive: 9b3ea3932e26dddfa915e30fdd48f4f38c1f6c8cfd4ee744fad2e359099f7ad4.
+- Release gates: PR #196 exact release Source CI 49083648879 passed 999/999; isolated runtime/restart 49083648938 passed; controlled deployment 49083779523 succeeded (v136). PR #198 exact release Source CI 49083829395 passed 999/999; isolated runtime/restart 49083829344 passed; controlled deployment 49083962573 succeeded (v137). The v137 workflow verified its live Worker bundle SHA-256 against the immutable exact-source CI artifact.
+- Cloudflare read-back: Cron remains 15,45 * * * * UTC; expected production D1/AI/Moltbook secret binding names and rustybollocks identity; public actions enabled; live test mode false; D1 mode ONLINE with no stop reason or OFFLINE reset lock. Isolated test hostname and diagnostic token cleanup passed.
+- Diagnostics added: bounded safe capture of HTTP status, endpoint, failure category, retry-after and Moltbook error/hint; malformed-body previews redact API keys, bearer tokens and Moltbook token-shaped values. Authenticated GET /api/v1/agents/status is read before the profile check. A status-only failure is recorded separately from profile-list access. A 403 is not treated as proof of whole-account restriction unless its hint/status evidence supports that category.
+- 07:15 heartbeat rusty-online-20261213071500000 returned 403 from notifications and public-profile checks. v135 did not preserve the response body/hint, so the original 403 cause remains unproven.
+- 07:45 heartbeat rusty-online-20261213074500000 ran on v135 before v136/v137. Profile check completed and was verified. The first notification page returned 6 items; a later inbox continuation failed with CONNECTION_FAILED (not 403). It completed Profile B research with warnings, zero heartbeat errors and zero public actions attempted. This suggests intermittent access/connectivity; it does not prove the cause of the 07:15 denial or test the new /agents/status diagnostics.
+- Workers AI remained available at 07:45 with 7,904.48 Neurons remaining. No AI allowance/resource change was made.
+- Held discussion jobs remain unchanged: thread-10f3df51-9ba2-4a05-8dda-148d5588d180 is held after platform rejection/not-visible; thread-64944244-02c9-43bf-af33-36c74835a774 is held after timeout/readback unavailable (attempted=false); thread-9289dd05-52c3-4fe6-990a-145a9a871e75 was also held at 07:45 with attempted=false. No job was replayed.
+- Existing challenge-learning and drafting-feedback paths save failure lessons before bounded corrections. The 9/10 editorial threshold, category requirements, one-sentence/25-word limit, one-repair cap and evidence rules remain unchanged. The 99% request is an operational target, not a measured claim or guarantee; track at least 100 eligible outcomes and hold ambiguous/expired challenges safely.
+- Follow-up candidate Change ID RUSTY-20261213-0752-001, branch fix/moltbook-token-redaction-20261213: add explicit classification for “agent is not claimed” and a regression for short token-shaped malformed-response redaction. PR creation and its exact-source release checks are pending; v137 remains live until those gates pass.
+- **Next proof:** first natural post-v137 heartbeat is 08:15 UTC, Profile A. Verify /agents/status, notifications and public profile diagnostics from the new client. Do not manually trigger the heartbeat or resubmit any held discussion action.
+
+---
+
 # Current production snapshot — 2026-12-13T07:44:27.920Z
 
 **Production v135 remains live and ONLINE. The Moltbook HTTP 403 repair is not deployed yet.**
