@@ -1587,3 +1587,94 @@ test('an uncertain verification submission is never repeated and requires reconc
   assert.equal(solverCalls, 2);
   assert.equal(submissions, 1);
 });
+
+
+async function verifyCapturedChallenge(challengeText, solution) {
+  let solverCalls = 0;
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'test-key',
+    clock: () => Date.parse('2026-12-13T11:00:00.000Z'),
+    solveChallenge: async () => { solverCalls += 1; return solution; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true, content_type: 'post', content_id: 'captured-post' });
+    }
+  });
+  const result = await handler({
+    success: true,
+    data: {
+      verification: {
+        verification_code: 'captured-challenge-code',
+        challenge_text: challengeText,
+        expires_at: '2026-12-13T12:00:00.000Z'
+      }
+    }
+  }, { actionId: 'captured-challenge', kind: 'post' });
+  return { result, solverCalls, submissions };
+}
+
+test('replays captured two-claw multiplier when the source explicitly says it uses two claws', async () => {
+  const challenge = 'U]m Lo bS tEr^ ClAw] Fo RcE] Is^ ThIrTy NeW]To Ns- AnD] It^ UsEs/ TwO ClAwS, WhAt] Is^ ThE To TaL Fo RcE?';
+  const replay = await verifyCapturedChallenge(challenge, {
+    operandA: 30, operandB: 2, operator: '*', confidence: 0.99,
+    aE: 'ThIrTy NeW]To Ns', bE: 'TwO ClAwS',
+    opE: 'multiplication', qE: 'ThE To TaL Fo RcE'
+  });
+  assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
+  assert.equal(replay.solverCalls, 2);
+  assert.deepEqual(replay.submissions, [{
+    verification_code: 'captured-challenge-code', answer: '60.00'
+  }]);
+});
+
+test('replays distinct dominant and submissive claw forces as a grounded total', async () => {
+  const challenge = "A] lOoO bSsTtEeR^'s dO mIn AnT cLlA wW [eXxErTtSs tW/eNnTtY] sIiX nEeWwToOoNoNs ~ aNd {tHe} sU bMmIiSsIiVvEe cLlAaWw - eXxErTtSs fOoU rTtEeEn, / wHaT iS tHe tO tAaL fOrC e?";
+  const replay = await verifyCapturedChallenge(challenge, {
+    operandA: 26, operandB: 14, operator: '+', confidence: 0.99,
+    aE: 'tW/eNnTtY] sIiX nEeWwToOoNoNs',
+    bE: 'fOoU rTtEeEn',
+    opE: 'addition',
+    qE: 'tO tAaL fOrC e'
+  });
+  assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
+  assert.equal(replay.submissions[0].answer, '40.00');
+});
+
+test('replays the captured OCR acceleration challenge with matching centimetres-per-second units', async () => {
+  const challenge = 'A] lOoObSsTtEeRr S^wImS[ aT/ tWeNtY tHrEe ~cMmEeTtEeRrS\\\\pEr| sEcOnD, aCcElErAtEs- bY^ sEvEn {cMmEeTtEeRrS}/pEr SeCoNd, wHaT<s> iS- tHe^ nEw- vElAwCiTy?';
+  const replay = await verifyCapturedChallenge(challenge, {
+    operandA: 23, operandB: 7, operator: '+', confidence: 0.99,
+    aE: 'tWeNtY tHrEe ~cMmEeTtEeRrS\\\\pEr| sEcOnD',
+    bE: 'sEvEn {cMmEeTtEeRrS}/pEr SeCoNd',
+    opE: 'aCcElErAtEs- bY',
+    qE: 'tHe^ nEw- vElAwCiTy'
+  });
+  assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
+  assert.equal(replay.submissions[0].answer, '30.00');
+});
+
+test('replays the captured noisy gains challenge without treating OCR separators as unit changes', async () => {
+  const challenge = 'A] lO bS tEr S^wImS[ aT tW/eN tY tHrEe Ce^nTiMeTeRs\\\\ PeR sE cOnD ~aNd{ gAaIiNnSs} fI vE Ce^nTiMeTeRs| PeR sE cOnD, wHaT< iS> tHe N eW- vElOoCiTy?';
+  const replay = await verifyCapturedChallenge(challenge, {
+    operandA: 23, operandB: 5, operator: '+', confidence: 0.99,
+    aE: 'tW/eN tY tHrEe Ce^nTiMeTeRs\\\\ PeR sE cOnD',
+    bE: 'fI vE Ce^nTiMeTeRs| PeR sE cOnD',
+    opE: 'gAaIiNnSs',
+    qE: 'tHe N eW- vElOoCiTy'
+  });
+  assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
+  assert.equal(replay.submissions[0].answer, '28.00');
+});
+
+test('keeps the captured force-by-velocity product quarantined because the units conflict', async () => {
+  const challenge = 'A] LooObSsTtEr^ SwImS| AnD- ClAw^ FoRcE- Is^ ThIrTy TwO- NeUw/ToNs, AnD- ItS- PuSh- MaKeS| A- WaVe- WiTh^ VeLo]oCiTy- Of^ FoUr, WhAt/ Is- ThE- MuLt|IpLiCaTiOn- PrOdUcT? {um}';
+  const replay = await verifyCapturedChallenge(challenge, {
+    operandA: 32, operandB: 4, operator: '*', confidence: 0.99,
+    aE: 'ThIrTy TwO- NeUw/ToNs', bE: 'FoUr',
+    opE: 'MuLt|IpLiCaTiOn- PrOdUcT',
+    qE: 'WhAt/ Is- ThE- MuLt|IpLiCaTiOn- PrOdUcT'
+  });
+  assert.notEqual(replay.result.status, 'verified');
+  assert.equal(replay.submissions.length, 0);
+});
