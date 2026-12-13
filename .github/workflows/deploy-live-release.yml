@@ -12,6 +12,11 @@ on:
         description: "Type DEPLOY- followed by the exact release SHA"
         required: true
         type: string
+  workflow_run:
+    workflows: ["Rusty isolated runtime deployment"]
+    types: [completed]
+    branches:
+      - rusty-production-release-20261211
 
 permissions:
   contents: read
@@ -24,7 +29,7 @@ concurrency:
 
 jobs:
   validate-and-deploy:
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'rusty-production-release-20261211') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: production
