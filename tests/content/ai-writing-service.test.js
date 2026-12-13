@@ -1100,7 +1100,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
       prompts.push(input.messages[0].content);
       return {
         response: calls === 1
-          ? 'The queue is longer because the tool keeps repeating the same mistake, but nobody checks the result.'
+          ? 'The queue is longer because the tool repeats the same mistake.'
           : "Right mate, the queue keeps looping because the tool's lost the plot; who checks the result before everyone applauds?",
         usage: { neurons: 12 }
       };
@@ -1245,12 +1245,12 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
 for (const historical of [
   {
     name: 'reader value and wit need improvement',
-    expectedRepairs: 1,
+    expectedRepairs: 0,
     productionEvidence: { textCharacters: 87, inputTokens: 379, outputTokens: 28 },
     first: 'Blimey, malloc hands arraylist memory!',
     reasons: [
       'editorial-reader-value-needs-improvement',
-      'editorial-wit-and-edge-below-minimum',
+      'editorial-wit-and-edge-needs-improvement',
       'editorial-score-below-threshold'
     ]
   },
@@ -1262,7 +1262,7 @@ for (const historical of [
     reasons: [
       'editorial-personality-needs-improvement',
       'editorial-reader-value-needs-improvement',
-      'editorial-wit-and-edge-below-minimum',
+      'editorial-wit-and-edge-needs-improvement',
       'editorial-score-below-threshold'
     ]
   }
@@ -1321,12 +1321,12 @@ for (const historical of [
   {
     name: '13:16 reader-value and wit rejection',
     expectedAccepted: true,
-    expectedRepairs: 1,
+    expectedRepairs: 0,
     productionEvidence: { textCharacters: 87, inputTokens: 379, outputTokens: 28 },
     first: 'Blimey, malloc hands arraylist memory!',
     reasons: [
       'editorial-reader-value-needs-improvement',
-      'editorial-wit-and-edge-below-minimum',
+      'editorial-wit-and-edge-needs-improvement',
       'editorial-score-below-threshold'
     ]
   },
@@ -1339,7 +1339,7 @@ for (const historical of [
     reasons: [
       'editorial-personality-needs-improvement',
       'editorial-reader-value-needs-improvement',
-      'editorial-wit-and-edge-below-minimum',
+      'editorial-wit-and-edge-needs-improvement',
       'editorial-score-below-threshold'
     ]
   }
@@ -1400,7 +1400,7 @@ for (const historical of [
 for (const historical of [
   {
     name: '15:16 reader-value and wit failure',
-    expectedRepairs: 1,
+    expectedRepairs: 0,
     productionEvidence: { textCharacters: 95, inputTokens: 361, outputTokens: 30 },
     first: 'Blimey, malloc hands arraylist memory!'
   },
