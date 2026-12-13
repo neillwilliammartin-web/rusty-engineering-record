@@ -715,16 +715,18 @@ for (const scenario of [
     assert.match(firstPrompt, /Editorial target: at least 8\/10/iu);
     assert.match(firstPrompt, /every category must score at least one/iu);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /State why it matters with because/i);
-      assert.match(firstPrompt, /without forcing 2\/2 everywhere/i);
-      assert.match(firstPrompt, /never force slang/i);
+      assert.match(firstPrompt, /one precise detail from this thread/i);
+      assert.match(firstPrompt, /Use dry wit or a playful turn only when it naturally fits/i);
+      assert.match(firstPrompt, /never force a joke, contrast, question, slang or catchphrase/i);
+      assert.doesNotMatch(firstPrompt, /two concrete details/i);
+      assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
-    assert.match(repairPrompt, /fresh, fair contrast/u);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(repairPrompt, /State the useful implication with because/i);
-      assert.match(repairPrompt, /a question alone is not enough/i);
+      assert.match(repairPrompt, /Use one precise detail from the thread/i);
+      assert.match(repairPrompt, /do not bolt on a joke or formulaic contrast/i);
       assert.match(repairPrompt, /failed-category lesson/i);
+      assert.doesNotMatch(repairPrompt, /two concrete details/i);
     }
     assert.match(repairPrompt, /8\/10/iu);
     assert.match(repairPrompt, /every (?:editorial )?category (?:must score|scores) at least one/iu);
