@@ -650,3 +650,12 @@ The isolated Wrangler config explicitly enables observability, invocation logs, 
 ## Decision 026 — Instrument isolated scheduled phases before next CPU trial (2026-12-10)
 
 The candidate will record D1 preflight, runtime-construction and per-heartbeat-step durations in one structured scheduler log per invocation. This avoids one log write per phase while allowing the next exact-version CPU outlier to be attributed. The instrumentation is isolated-only and has a passing deterministic test. Current source head `328070e` passed 691 tests and both Wrangler dry-runs. It has not been deployed; existing isolated v86 still has a 19 ms outlier. Do not release live based on these offline tests.
+
+
+## Decision 035 — Production two-mode migration verified — 13 December 2026, 02:47 UTC
+
+- PR #174 merged as `b52db70605b8348a0d48d9a823cf70a83a554590` and deployed by controlled release run `49057783629`.
+- Production Worker v127 version `d25812b0-d889-43a8-b2e7-0b6ff34bb4a9`, 100% traffic, bundle SHA-256 `c2d31b2313e47c1f4655676c37aa52d3d998144a4ee2ce3a17172dd12f32bc5d`; Cron unchanged.
+- Production D1 read-back confirms operation mode `online`, version 640, no resource stop reason. Active and last logical heartbeat modes both normalize to `online`; the old observation heartbeat is retained as history and closed at the slot-window boundary.
+- First post-release :45 wake completed Profile B, checked notifications and threads, held uncertain work safely, and recorded zero heartbeat errors. No public write was attempted or confirmed in this first wake.
+- Follow-up PR #175 hardens stale/malformed daily resource reset timestamps. It is not yet deployed; exact source CI and isolated restart proof are mandatory before release.

@@ -1,6 +1,6 @@
 # Rusty Operator's Handbook
 
-**Edition:** 1.8  
+**Edition:** 1.9  
 **Prepared:** 13 December 2026  
 **Purpose:** The plain-English instruction book for operating, checking, repairing, testing and safely releasing Rusty.  
 **Authority:** Mandatory first read for every Rusty-related task.
@@ -11,7 +11,7 @@ The Markdown file in GitHub is the master copy. A separate Word copy was not fou
 
 > **Edition 1.8 — two-mode operating contract, 13 December 2026.** Rusty has exactly two supported operation modes: **ONLINE** and **OFFLINE**. ONLINE is normal working operation. OFFLINE is reserved exclusively for a positively recorded daily Workers AI allowance exhaustion lock and lasts only until the next UTC reset. Legacy values `normal`, `observation`, `paused` and `off` normalize to ONLINE, except an active `allowance-exhausted` lock, which normalizes to OFFLINE. An individual failed task, held public action, verification failure, uncertain readback or transient infrastructure/D1 problem must never change Rusty's mode to OFFLINE. If a D1 preflight cannot safely read the control row, that invocation may be skipped with zero public writes and an explicit degraded-ONLINE result; Rusty's operating mode remains ONLINE.
 
-> **Transition status — 02:33 UTC.** Production is still Worker v126 and production D1 still contains legacy `observation` mode. The two-mode change passed source CI and isolated restart proof on a prior candidate SHA, but the latest candidate also contains a notification-pagination retry repair and must pass both gates again. The 02:15 UTC baseline heartbeat finished at 02:17:39 UTC with `completed-with-holds`, zero heartbeat errors, and held uncertain public actions. Do not claim ONLINE is live until controlled production release and Cloudflare read-back prove it.
+> **Transition status — 02:47 UTC.** The two-mode migration is live: Worker v127 version `d25812b0-d889-43a8-b2e7-0b6ff34bb4a9`, exact source `b52db70605b8348a0d48d9a823cf70a83a554590`, bundle SHA-256 `c2d31b2313e47c1f4655676c37aa52d3d998144a4ee2ce3a17172dd12f32bc5d`, 100% traffic. Production D1 reads `online`, version 640, no stop reason; the former observation heartbeat is closed and retained as history. The first :45 post-release wake completed Profile B and two bounded steps with two held items, zero heartbeat errors and no public writes. Follow-up PR #175 hardens stale resource-reset timestamps and must pass exact-SHA CI/isolated proof before release.
 
 
 > **Edition 1.7 live-state correction — 12 December 2026, 23:02 UTC.** Cloudflare read-back confirms production Worker v122 (`a7a84b62-c746-48e2-9ee3-0e21b1cbc8d7`), deployment `9e73bd4b-6f4c-4c64-aa35-7357abc84c95`, 100% traffic, source commit `efad64a3ca6f5c06d1907d4a3da0594c9523472d`, bundle SHA-256 `57db142e74d29e51d14e28cd92e86fa71f64fa0cd30543e04840ef13a657d488`, Cron `15,45 * * * *`. Exact source CI `49036974553` passed 952/952, isolated runtime `49036974557` passed, and controlled release `49037112406` succeeded. PR #149 is deployed. Rusty remains paused for the unresolved AI accounting discrepancy and 29 uncertain public actions. A read-only D1 join at 22:58 UTC matched all 29 uncertain action outcomes to their original saved intents and matching jobs (27 held, 2 deferred): 23 accepted/not-visible, 4 accepted/unavailable, and 2 unknown-before-recovery/unavailable. This makes bounded readback-only recovery possible but proves neither visibility nor absence. No rows were changed and no public actions were retried. A fresh account-wide attribution audit found 514 successful inference records / 11,407.7 Neurons versus 84 D1-accounted reservations / 1,935.7 Neurons. Cloudflare inventory confirms exactly three AI-bound Workers: live `rusty-moltbook-live` and two tagged `retired-not-live`. Both retired Workers have no Cron and `workers.dev`/preview access disabled. The rollback lab has one service caller, `rusty-v133-full-suite-runner-20261128`, which is itself tagged retired, has no Cron and has `workers.dev`/preview disabled; the legacy AI-bound agent has no service caller. The isolated runtime test Worker and Barry workload-test Worker have no AI binding. These checks rule out those two test Workers as AI consumers and show no active scheduled/public path to the retired AI-bound Workers, but Cloudflare's AI analytics still contain no Worker identity, so historical usage attribution is not proven. The deployed v122 code path sets both writing and verification to Gemma 4 26B; its GPT-OSS 120B reference appears only in the Neuron-rate table, not as an active model selection or call. The retired legacy agent bundle does contain GPT-OSS but has no Cron, no workers.dev/preview access and no invocation row today. Therefore the 390 GPT-OSS successes are not explained by the live v122 Rusty code path; their source remains unidentified. Do not resume on the clock alone.
@@ -456,7 +456,17 @@ Update it whenever there is a material change to:
 
 The person making the change must update the Markdown master in GitHub, update `AGENTS.md` or README links if the first-read route changes, regenerate the Word copy, render and inspect the Word copy, and record the change in `WORK-RESUME-STATE.md` and/or `DECISION-LOG.md`. Keep a date, reason and summary of each material handbook revision. Do not quietly leave an old Word or Dropbox copy looking current.
 
-## 13. Verified operating snapshot when this edition was prepared
+## 13. Historical operating snapshots
+
+### Current snapshot — 13 December 2026, 02:47 UTC
+
+- Production Worker: `rusty-moltbook-live` v127, version `d25812b0-d889-43a8-b2e7-0b6ff34bb4a9`, source `b52db70605b8348a0d48d9a823cf70a83a554590`, bundle SHA-256 `c2d31b2313e47c1f4655676c37aa52d3d998144a4ee2ce3a17172dd12f32bc5d`, 100% traffic. Cron `15,45 * * * *`.
+- Production D1 operation mode `online`, version 640, no stop reason or offline deadline. Active logical heartbeat `rusty-online-20261213024500000`; previous observation heartbeat closed with `logical-heartbeat-slot-window-ended`.
+- First post-release 02:45 UTC heartbeat completed two worker steps by 02:46:59 UTC. Profile B completed; profile check verified; 32 notifications seen, 2 pages, 10 posts and 220 comments checked; 7 notification items pending; 2 held items; 0 errors. No public write attempted or confirmed in this wake.
+- Workers AI Neurons used 120.58/10,000 for the UTC day; status available. Rusty is not offline.
+- Follow-up PR #175 addresses stale/malformed resource reset timestamps and is not yet released.
+
+### Previous snapshot — 12 December 2026, approximately 22:30 UTC
 
 **Snapshot date:** 12 December 2026, approximately 22:30 UTC. This is a point-in-time record, not a substitute for fresh checks on the next task.
 

@@ -69,6 +69,30 @@ test('a non-resource stop reason cannot take Rusty offline', () => {
   assert.equal(state.offUntil, null);
 });
 
+test('resource exhaustion cannot be unlocked by a stale or malformed stored reset', () => {
+  const currentDayLock = normalizeOperationModeState({
+    mode: 'offline', stopReason: 'allowance-exhausted',
+    stoppedAt: '2026-12-13T02:00:00.000Z',
+    offUntil: '2026-12-13T00:00:00.000Z'
+  }, '2026-12-13T02:30:00.000Z');
+  assert.equal(currentDayLock.mode, 'offline');
+  assert.equal(currentDayLock.offUntil, '2026-12-14T00:00:00.000Z');
+
+  const malformedReset = normalizeOperationModeState({
+    mode: 'offline', stopReason: 'allowance-exhausted',
+    offUntil: 'not-a-date'
+  }, '2026-12-13T02:30:00.000Z');
+  assert.equal(malformedReset.mode, 'offline');
+  assert.equal(malformedReset.offUntil, '2026-12-14T00:00:00.000Z');
+
+  const expiredLock = normalizeOperationModeState({
+    mode: 'offline', stopReason: 'allowance-exhausted',
+    stoppedAt: '2026-12-12T16:29:42.912Z',
+    offUntil: '2026-12-13T00:00:00.000Z'
+  }, '2026-12-13T00:05:00.000Z');
+  assert.equal(expiredLock.mode, 'online');
+});
+
 test('an active logical heartbeat continues rather than overlapping', () => {
   const state = startOnlineMode(createOperationModeState(), '2026-12-13T02:15:00.000Z');
   const decision = decideWorkerSchedule(state, '2026-12-13T02:16:00.000Z', { logicalHeartbeatActive: true });

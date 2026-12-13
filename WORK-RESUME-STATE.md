@@ -1,3 +1,17 @@
+# Current production checkpoint — 13 December 2026, 02:47 UTC
+
+**Incident boundary remains 02:15 UTC. Only post-02:15 events are active triage; earlier exceptions remain archived.**
+
+- **Live Worker:** `rusty-moltbook-live`, v127, version `d25812b0-d889-43a8-b2e7-0b6ff34bb4a9`, 100% traffic. Deployed source commit `b52db70605b8348a0d48d9a823cf70a83a554590`; `index.js` SHA-256 `c2d31b2313e47c1f4655676c37aa52d3d998144a4ee2ce3a17172dd12f32bc5d`. Cron remains `15,45 * * * *`; production bindings and public-action configuration were verified unchanged.
+- **Two-mode migration is live.** Production D1 operation mode is `online`, version 640, `stopReason=null`, `offUntil=null`. Active heartbeat is `rusty-online-20261213024500000` with mode `online`. The old `rusty-observation-20261213013435299` heartbeat was closed with reason `logical-heartbeat-slot-window-ended`; its history was retained. The top-level mode, active heartbeat mode and last-heartbeat mode all read back as `online`.
+- **First post-release wake:** scheduled slot 02:45 UTC. The report `rusty-online-20261213024500000` completed two bounded worker steps by 02:46:59 UTC with `completed-with-holds`. Profile B completed; the profile check was verified. Rusty saw 32 notifications across 2 pages, checked 10 notification posts and 220 comments, and left 7 notification items pending. There were 2 held items and 0 heartbeat errors.
+- **Public writes:** 0 attempted and 0 confirmed in the first post-release wake. One action was held because authoritative public readback was unavailable; it was not blindly retried. Rusty is ONLINE and continuing saved work, but this wake did not publish a new post or comment. Two thread jobs remain held/queued; one held job's next attempt is 03:16 UTC.
+- **Resources:** Workers AI Neurons used 120.58 of 10,000 daily; status `available`, remaining 8,333.42. No resource exhaustion or offline lock is present.
+- **Post-02:15 notification repair:** PR #174 deployed a durable per-post retry marker for comment-read failures. If marker persistence fails, the notification cursor is retained. The 02:17:28 `CONNECTION_FAILED` item remains read-side only; no public action retry is authorised without fresh authoritative readback.
+- **Follow-up hardening:** the current release still needs the stale/malformed resource-reset timestamp fix. If a valid exhaustion start time exists, it must determine the UTC reset; stale `offUntil` must not unlock a current-day resource lock early. Follow-up PR #175 is being prepared with focused tests. This does not affect today's current online state because production has no exhaustion lock.
+- The 02:15 UTC baseline remains the fresh incident boundary. No pre-baseline errors have been reopened.
+
+---
 # Current operator checkpoint — 13 December 2026, 02:33 UTC
 
 ## Production deployment
