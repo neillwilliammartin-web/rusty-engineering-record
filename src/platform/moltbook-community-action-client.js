@@ -141,6 +141,8 @@ export class MoltbookCommunityActionError extends Error {
  */
 export function createMoltbookCommunityActionClient({
   apiKey,
+  agentId = null,
+  agentName = null,
   readClient,
   verificationHandler = null,
   fetchImpl = globalThis.fetch,
@@ -148,9 +150,18 @@ export function createMoltbookCommunityActionClient({
   maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES
 } = {}) {
   const key = requiredText(apiKey, 'apiKey', 512);
+  const configuredAgentId = typeof agentId === 'string' && agentId.trim()
+    ? requiredText(agentId, 'agentId', 128) : null;
+  if (configuredAgentId && !/^[A-Za-z0-9_-]{1,128}$/u.test(configuredAgentId)) {
+    throw new TypeError('agentId contains unsupported characters');
+  }
+  const configuredAgentName = typeof agentName === 'string' && agentName.trim()
+    ? requiredText(agentName, 'agentName', 80) : null;
+  const hasConfiguredIdentity = Boolean(configuredAgentId && configuredAgentName);
   if (!readClient || typeof readClient.getFollowingOverview !== 'function' ||
-      typeof readClient.getPostComments !== 'function' || typeof readClient.getOwnProfile !== 'function') {
-    throw new TypeError('A complete Moltbook read client is required for safe readback');
+      typeof readClient.getPostComments !== 'function' ||
+      (!hasConfiguredIdentity && typeof readClient.getOwnProfile !== 'function')) {
+    throw new TypeError('A complete Moltbook read client or configured agent identity is required for safe readback');
   }
   if (typeof fetchImpl !== 'function') throw new TypeError('fetchImpl must be a function');
   if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 60_000) throw new TypeError('timeoutMs must be between 100 and 60000');
@@ -345,12 +356,25 @@ export function createMoltbookCommunityActionClient({
 
       const postId = requiredText(intent.payload?.threadId, 'threadId', 128);
       const content = requiredText(intent.payload?.commentText, 'commentText', 10_000);
-      const profileResponse = await readClient.getOwnProfile();
-      const agent = ownAgent(profileResponse);
-      const ownId = typeof agent?.id === 'string' ? agent.id : null;
-      const ownName = typeof agent?.name === 'string' ? agent.name : null;
+      let ownId = configuredAgentId;
+      let ownName = configuredAgentName;
+      let profileReadbackError = null;
+      if ((!ownId || !ownName) && typeof readClient.getOwnProfile === 'function') {
+        try {
+          const profileResponse = await readClient.getOwnProfile();
+          const agent = ownAgent(profileResponse);
+          ownId ??= typeof agent?.id === 'string' ? agent.id : null;
+          ownName ??= typeof agent?.name === 'string' ? agent.name : null;
+        } catch (error) {
+          profileReadbackError = error;
+        }
+      }
       if (!ownId && !ownName) {
-        return { available: false, authoritative: false, visible: false, evidence: 'comment-readback-shape-or-identity-unavailable' };
+        return {
+          available: false, authoritative: false, visible: false,
+          evidence: 'comment-readback-shape-or-identity-unavailable',
+          ...(profileReadbackError ? { fallbackReadbackError: readbackErrorDetails(profileReadbackError) } : {})
+        };
       }
 
       const submittedResult = submission?.result?.data ?? submission?.result ?? {};
@@ -377,8 +401,6 @@ export function createMoltbookCommunityActionClient({
       let inspected = rows
         ? inspectCommentRows(rows, { expectedCommentId, content, postId, parentId: expectedParentId, ownId, ownName, submittedAt })
         : {};
-      let profileReadbackError = null;
-
       if (!inspected.match && !inspected.mismatch && ownName && typeof readClient.getAgentComments === 'function') {
         try {
           const profileCommentsResponse = await readClient.getAgentComments(ownName, { limit: 100 });
