@@ -113,6 +113,24 @@ test('intent-conflict holds are loaded for readback-only recovery, not public re
     nextAttemptAt: '2026-12-07T11:30:00.000Z',
     scheduledAt: '2026-12-07T09:00:00.000Z'
   });
+  await f.repository.saveJob({ ...held, state: 'queued', reason: 'fresh-scheduled-post' });
+  const intent = createPublicActionIntent({
+    id: held.id,
+    idempotencyKey: held.idempotencyKey,
+    kind: held.kind,
+    sourceId: held.sourceId,
+    payload: { text: 'The exact original scheduled post.' },
+    createdAt: held.createdAt
+  });
+  assert.equal(await f.repository.saveIntent(intent), true);
+  assert.equal(await f.repository.recordOutcome({
+    actionId: held.id,
+    idempotencyKey: held.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'unavailable',
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-not-confirmed' },
+    recordedAt: '2026-12-07T11:01:00.000Z'
+  }), true);
   await f.repository.saveJob(held);
 
   assert.ok(RECOVERABLE_HELD_JOB_REASONS.includes('public-action-intent-conflict'),
