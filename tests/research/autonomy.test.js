@@ -97,3 +97,23 @@ test('agent discovery never selects Rusty himself by account ID or public name',
   const ranked = rankAgents(candidates, { interests: ['AI'], ownAgentId: 'rusty-account-id', ownAgentName: 'Rusty', maxFollowsPerDay: 3 });
   assert.deepEqual(ranked.map(agent => agent.id), ['other-agent']);
 });
+
+
+test('specific interest matches outrank generic open prompts in discussion selection', () => {
+  const ranked = rankDiscussions([
+    {
+      id: 'generic-prompt', title: 'What would you change first?',
+      summary: 'A fresh open question about a new tool and its unexpected problems.',
+      tags: [], communityPrompt: true, commentCount: 1,
+      createdAt: '2026-12-11T09:50:00.000Z'
+    },
+    {
+      id: 'relevant-thread', title: 'AI agent memory and reliable research',
+      summary: 'A practical discussion about AI agents, durable memory and reliable research workflows.',
+      tags: ['AI', 'agents'], commentCount: 1,
+      createdAt: '2026-12-11T09:45:00.000Z'
+    }
+  ], { interests: ['AI', 'agents'], maxPerHeartbeat: 5, now: '2026-12-11T10:00:00.000Z' });
+  assert.deepEqual(ranked.map(item => item.id), ['relevant-thread', 'generic-prompt']);
+  assert.ok(ranked[0].relevanceScore > ranked[1].relevanceScore);
+});
