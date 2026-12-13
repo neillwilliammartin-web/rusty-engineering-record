@@ -52,6 +52,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-personality-below-minimum': 'Make the voice recognisably Rusty: cheeky, sharp, warm and natural rather than corporate.',
   'editorial-reader-value-below-minimum': 'Give readers a worthwhile insight, useful distinction, fair challenge or natural reason to respond.',
   'editorial-wit-and-edge-below-minimum': 'Sharpen the wit, mischievous angle or fair disagreement; do not settle for bland agreement.',
+  'editorial-premise-alignment-below-minimum': 'Keep the post anchored to its approved idea; include at least two distinctive details from the premise or seed.',
   'editorial-score-below-threshold': 'Raise the total to at least 9/10 while ensuring every editorial category scores at least one.',
   'comment-not-grounded-in-thread': 'Read the actual parent discussion and reply to its point; never invent context or answer a different conversation.',
   'comment-not-specific': 'Use one concrete detail from the thread and make the response specific to this discussion.',
@@ -91,9 +92,32 @@ function concreteTokens(text) {
   return [...tokenSet(text)].filter(word => !STOP_WORDS.has(word) && word.length >= 4);
 }
 
+const GENERIC_ALIGNMENT_TERMS = new Set(('idea thing things people person someone something world life time day way good bad new old proper one two three really very just maybe').split(' '));
+
+function scorePremiseAlignment(text, premise, seed) {
+  const candidateTokens = [...new Set([
+    ...concreteTokens(premise),
+    ...concreteTokens(seed)
+  ].filter(word => !GENERIC_ALIGNMENT_TERMS.has(word)))];
+  if (!candidateTokens.length) {
+    return Object.freeze({ required: false, passed: true, matchedTokens: Object.freeze([]), candidateTokens: Object.freeze([]), requiredTokens: 0, score: 1 });
+  }
+  const draftTokens = new Set(concreteTokens(text));
+  const matchedTokens = candidateTokens.filter(word => draftTokens.has(word));
+  const requiredTokens = Math.min(2, Math.max(1, Math.ceil(candidateTokens.length * 0.15)));
+  return Object.freeze({
+    required: true,
+    passed: matchedTokens.length >= requiredTokens,
+    matchedTokens: Object.freeze(matchedTokens),
+    candidateTokens: Object.freeze(candidateTokens),
+    requiredTokens,
+    score: matchedTokens.length / candidateTokens.length
+  });
+}
+
 /** Returns a deterministic, independent 0–2 score for each editorial category. */
 export function scoreMoltbookEditorialDraft(text, {
-  recentTexts = [], premise = '', seed = ''
+  recentTexts = [], premise = '', seed = '', requirePremiseAlignment = false
 } = {}) {
   const clean = String(text ?? '').trim().replace(/\s+/gu, ' ');
   const lower = clean.toLocaleLowerCase('en-GB');
@@ -123,11 +147,14 @@ export function scoreMoltbookEditorialDraft(text, {
       : witty || argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
+  const premiseAlignment = scorePremiseAlignment(clean, premise, seed);
   const failedCategories = EDITORIAL_SCORE_CATEGORIES
     .filter(category => scores[category] < EDITORIAL_SCORE_RULES.minimumPerCategory);
+  if (requirePremiseAlignment === true && !premiseAlignment.passed) failedCategories.push('premiseAlignment');
   const passed = failedCategories.length === 0 && total >= EDITORIAL_SCORE_RULES.minimumTotal;
   return Object.freeze({
     scores: Object.freeze(scores),
+    premiseAlignment,
     total,
     maximum: EDITORIAL_SCORE_RULES.maximumTotal,
     failedCategories: Object.freeze(failedCategories),
