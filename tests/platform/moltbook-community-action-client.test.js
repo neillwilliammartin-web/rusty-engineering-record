@@ -506,3 +506,24 @@ test('exact comment ID does not bypass author identity checks', async () => {
   assert.equal(result.available, true, 'a comment from another author is not authoritative evidence of Rusty\'s submission');
   assert.equal(result.visible, false);
 });
+
+test('an exact comment ID on a different post cannot confirm the intended action', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() { return { success: true, data: { comments: [{
+      id: 'comment-wrong-post', post_id: 'post_other', parent_id: null,
+      content: 'A useful contribution.', created_at: '2026-12-13T01:46:42.000Z',
+      verification_status: 'verified', author: { id: 'rusty-id' }
+    }] } }; }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.'
+  }), {
+    remoteId: 'comment-wrong-post',
+    verificationRequired: false,
+    verificationStatus: 'not-required',
+    verified: true
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, false);
+  assert.equal(result.evidence, 'exact-comment-id-post-mismatch');
+});
