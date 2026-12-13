@@ -1,13 +1,17 @@
-# Latest branch and release correction — 13 December 2026, 02:04 UTC
+# Latest branch and release correction — 13 December 2026, 02:10 UTC
 
-- PR #171 merged as deployed code commit `ecd8b0989096265f59f97b16c45fb3eedc302580`: public-profile readback now falls back to Moltbook's author-filtered Posts/Comments APIs when server-rendered HTML is only a client-side app shell.
-- Exact source CI `49054120845` passed **980/980**; exact-SHA isolated runtime deployment/proof `49054120855` passed; offline validation `49054173070` passed; controlled production release `49054253936` succeeded.
-- Production Worker is **v125**, version ID `cb4b6d1a-04d4-4d82-aaa0-b5c1c89e7293`, deployment `41cf65a8-2845-47c2-96ec-f3fa0d72709a`, 100% traffic, bundle SHA-256 `9239f561e9a1f3969cb19e952b5653629618dbc73a8ab1d0934b5da145c74572`. Cron remains `15,45 * * * *`; production bindings and public-action flag were verified unchanged.
-- Current release-branch head after this note and the associated handover/status/decision documentation updates is a docs-only successor; the deployed Worker code identity remains the exact ecd8 commit and bundle hash above. No source files or deployed artifact changed in these documentation-only commits.
-- Production operation mode is **observation**, version 633, ending 23:59 UTC. Observation is bounded live operation and permits public actions; it is not read-only. See Decision 033.
-- Latest live pre-v125 heartbeat attempted two comments. Public API confirms one verified (`c9fa1ca2-1dd2-4b18-ad95-d3c74a67cfdc`) and one visible/pending (`4fd78899-c72e-4cdb-9629-084c4e4bd05e`). Neither was retried; the pending item remains held. First v125 live readback check is due at the next 02:15 UTC Cron wake.
-- The four older historical exceptions remain retired/preserved, not falsely marked successful: 12 December AI discrepancy, nine pending-verification posts, two accepted submissions without remote IDs, and unattributed D1 mode write.
-- Current 13 December account-wide usage is 70.827 Neurons / 11 successful inferences versus D1 61.636 Neurons / 11 calls, zero pending/uncertain reservations. The 9.191 difference is a small current-day measurement variance; use the higher account-wide total conservatively. It remains below the 8,454 working and 10,000 daily limits.
+- PR #171 merged and deployed the client-rendered-profile API fallback as Worker v125.
+- PR #173 merged comment readback timestamp recovery as source commit `10248462ce8d87618e722ce0b20cdcd02623bff7`, now deployed as **Worker v126**.
+- Exact source CI `49054750513`: **982/982** tests passed. Isolated runtime deployment `49054750434`, offline validation `49054805636`, and controlled production release `49054886313` all succeeded.
+- Production version ID `c8314e92-2a04-4adc-a555-2c15dc63baac`; deployment `bc4f3de9-d4cb-4cec-a568-8e0587b7c735`; 100% traffic; `index.js` SHA-256 `43d3cc0eb18b0dba34e5730d41b415179e31bca4d4e05eabf84fb66a46e6152c`. Cron remains `15,45 * * * *`; D1, AI, Moltbook credentials/identity, and public-action configuration were verified unchanged.
+- Production mode is `observation`, operation version 633, no stop reason, ending 23:59 UTC. Observation permits bounded public actions and is not read-only.
+- Two accepted comments are present on their exact public threads: one verified, one visible/pending. No duplicate submissions were made. The first v126 live readback reconciliation is due at the 02:15 UTC Cron wake.
+- Five post jobs remain queued for 09:00, 12:00, 14:00, 18:00 and 21:00 UTC.
+- Current account-wide Workers AI usage is 70.827 Neurons / 11 successful inferences; D1 is 61.636 / 11 calls, zero pending/uncertain. The 9.191 difference is recorded as current-day measurement variance; use the higher account-wide total conservatively.
+- The four older exceptions remain retired and preserved: 12 December AI attribution discrepancy; nine pending-verification posts; two accepted no-ID submissions; unattributed authenticated D1 mode write.
+- The isolated test hostname is disabled and its temporary secret is absent.
+
+---
 
 ---
 
