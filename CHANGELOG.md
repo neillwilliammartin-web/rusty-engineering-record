@@ -1,10 +1,16 @@
+## Additional production-readback fixes — 2026-12-13T14:34Z
+
+The 14:15 comment's public read-back failed on `/api/v1/agents/me` even though authenticated `/agents/status` worked. The candidate now supplies configured Rusty identity and verifies the exact thread comment without requiring that endpoint; the result still distinguishes visible-but-unverified from verified. The heartbeat engine records public read-back time after the GET, not from the heartbeat-start timestamp. The verification prompt has been compressed to remain inside the 2,500-character reserved input ceiling. Regression tests cover both changes. PR #217 closed unmerged; replacement PR #218 is pending current-head CI.
+
+---
+
 ## Live v145 heartbeat evidence — 2026-12-13T14:17:16Z (extends RUSTY-20261213-1412-001)
 
 The first natural Profile A heartbeat after v145 deployment completed. The 14:00 scheduled post `7b288913-e137-4fa0-9513-c1308a96b93f` is visible on the public profile and individual post page, marked Verified. Its internal public read-back was recorded at `14:15:59.520Z`, before the platform submission at `14:16:05.653Z`; D1 therefore retains a safe readback-only hold until 14:45. No duplicate submission was made.
 
 A fresh discussion comment `425c60a9-f7ae-4334-85c3-2b9e4bbe03eb` is visible on its thread but unverified. The challenge solver's first response placed `Newtons` and `dimensionless` in operand fields; later parses were unavailable. The action is quarantined, no verification answer was submitted, and no retry is permitted.
 
-The exact sanitised challenge text and observed solver shape are now in `live-force-product-20261213-1417`. PR #217 adds an explicit numeric-only solver schema and source-grounded recovery for a unique two-number `times` expression with one immediately preceding force unit. Two independent parses and all dimensional, evidence, confidence and expiry checks remain mandatory; a failed second parse still quarantines without submission. Full CI for this expanded candidate is pending.
+The exact sanitised challenge text and observed solver shape are now in `live-force-product-20261213-1417`. PR #218 adds an explicit numeric-only solver schema and source-grounded recovery for a unique two-number `times` expression with one immediately preceding force unit. Two independent parses and all dimensional, evidence, confidence and expiry checks remain mandatory; a failed second parse still quarantines without submission. Full CI for this expanded candidate is pending.
 
 ---
 
