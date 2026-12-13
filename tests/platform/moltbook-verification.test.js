@@ -1778,6 +1778,8 @@ test('holds distinct dominant and submissive claw forces without a stated common
     qE: 'total force'
   });
   assert.notEqual(replay.result.status, 'verified');
+  assert.equal(replay.solverCalls, 2, 'identical force-direction ambiguity must not spend correction calls');
+  assert.equal(replay.result.verificationAttemptCount, 2);
   assert.equal(replay.submissions.length, 0);
 });
 
