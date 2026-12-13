@@ -1803,7 +1803,7 @@ test('heartbeat persists typed Moltbook profile and notification access diagnost
         errorStatus: 403,
         failureCategory: 'forbidden',
         errorEndpoint: '/api/v1/notifications',
-        retryAttempts: 2,
+        inboxRetryAttempts: 2,
         platformError: 'Notifications forbidden',
         platformHint: 'Check the inbox permission.'
       };
