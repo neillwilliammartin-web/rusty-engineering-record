@@ -37,7 +37,7 @@ function inspectPostCompletion(text) {
       ([...text.matchAll(/"/gu)].length % 2) !== 0) {
     reasons.push('unfinished-quotation');
   }
-  if (/(?:\\.{2,}|…)[”"']?$/u.test(text)) reasons.push('trailing-ellipsis');
+  if (/(?:\.{2,}|…)[”"']?$/u.test(text)) reasons.push('trailing-ellipsis');
   if (/[,;:—–-][”"']?$/u.test(text)) reasons.push('dangling-punctuation');
   return { valid: reasons.length === 0, reasons };
 }
