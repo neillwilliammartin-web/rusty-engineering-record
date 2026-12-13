@@ -1565,7 +1565,7 @@ test('quarantines a repeated total-force challenge with no direction after two i
   } });
 
   assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
-  assert.deepEqual(passes, [1, 2]);
+  assert.deepEqual(passes, [1, 2], JSON.stringify(result.verificationAttempts));
   assert.equal(result.verificationAttemptCount, 2);
   assert.equal(submissions, 0);
   assert.ok(result.verificationAttempts.every(attempt =>
