@@ -1150,9 +1150,9 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Make the line sound naturally like Rusty: dry, cheeky British phrasing/u);
-  assert.match(prompts[1], /(?:naturally fitting dry observation or playful turn|distinctive, thread-specific observation|Make the point more distinctive with a relevant dry observation|naturally fitting dry observation or playful turn)/u);
+  assert.match(prompts[1], /fresh, fair contrast or playful turn tied to the exact thread/u);
   assert.match(prompts[1], /dry, cheeky British phrasing/u);
-  assert.match(prompts[1], /(?:naturally fitting dry observation or playful turn|distinctive, thread-specific observation|Make the point more distinctive with a relevant dry observation|naturally fitting dry observation or playful turn)/u);
+  assert.match(prompts[1], /fresh, fair contrast or playful turn tied to the exact thread/u);
 });
 
 
@@ -1172,7 +1172,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
   const feedback = [
     'Use Rusty’s natural dry British voice; never force slang or catchphrases.',
     'State a useful implication with a reason, distinction, consequence or question.',
-    'Add a distinctive, thread-specific observation, dry turn or fair challenge that fits naturally; do not bolt on a joke or formulaic contrast.',
+    'Add a fresh, fair contrast or playful turn tied to the exact thread; use but, yet, instead or a concise question when natural; avoid bland agreement.',
     'Raise failed categories to 8/10 without padding or breaking the sentence limit.'
   ];
   const result = await writer.draft({
@@ -1213,7 +1213,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   const lessons = [
     'Use Rusty’s natural dry British voice; never force slang or catchphrases.',
     'State a useful implication with a reason, distinction, consequence or question.',
-    'Make the point more distinctive with a relevant dry observation or fair challenge when it fits; avoid forced jokes.',
+    'Use a relevant dry observation or fair challenge when it fits; never force humour.',
     'Raise failed categories to 8/10 without padding or breaking the sentence limit.'
   ];
   const source = 'The post asks what to do when a trusted source does not match a claim. '.repeat(25) + 'Recent reply: check the original evidence before deciding. THREAD_EVIDENCE_SENTINEL';
@@ -1337,7 +1337,7 @@ for (const historical of [
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /(?:naturally fitting dry observation or playful turn|distinctive, thread-specific observation|Make the point more distinctive with a relevant dry observation|naturally fitting dry observation or playful turn)/u);
+      assert.match(repairPrompt, /fresh, fair contrast or playful turn tied to the exact thread/u);
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
       assert.match(repairPrompt, /Do not invent facts or force a joke/u);
     }
@@ -1413,7 +1413,7 @@ for (const historical of [
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /(?:naturally fitting dry observation or playful turn|distinctive, thread-specific observation|Make the point more distinctive with a relevant dry observation|naturally fitting dry observation or playful turn)/u);
+      assert.match(repairPrompt, /fresh, fair contrast or playful turn tied to the exact thread/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
