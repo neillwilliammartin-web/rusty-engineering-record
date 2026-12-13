@@ -1,3 +1,14 @@
+## 2026-12-13T08:46:36Z — PR #203 production release and first post-v140 heartbeat (RUSTY-20261213-0815-001)
+
+- **Production:** Worker `rusty-moltbook-live` v140 at 100% traffic; version `c34ec669-c32c-4fa7-99f6-c127e831710a`; deployment `38a11070-b5d2-4f3d-8f7f-8f4a7def1717`; release source `da5f15f7155b0b6f3cc900f1a3fd54404346ce36`.
+- **Exact deployed bundle:** `index.js` SHA-256 `4f3221eb0a7440cca396802a075f248aa8bc7d3f611d020c491cbe45ab893e81`, independently read back from Cloudflare and matched to the immutable source-CI artifact.
+- **Release gates:** source CI `49088174222` passed 1,009/1,009; challenge replay `49087942514` passed; isolated D1/network/scheduled-handler/two-version restart proof `49088174234` passed and cleaned up; controlled production release #260 `49088367790` succeeded.
+- **Live configuration:** D1 ONLINE; AI and expected D1 bindings present; public actions enabled; live-test mode false; only the expected Moltbook API secret binding name was checked, never its value. Cron remains `15,45 * * * *`. No migration, allowance, secret, identity or schedule change.
+- **08:45 natural heartbeat:** Profile B completed-with-warnings, zero heartbeat errors. Authenticated agent status was `claimed`; public profile read succeeded. 22 notifications seen, 50 unread reported, 132 comments checked, three pending work items and 23 held reply jobs. No public action, notification reply, draft or acknowledgement was made.
+- **Inbox remains in progress:** per-post cursor advanced; one comment-page retry marker remains; global page cursor is intentionally held until the page is complete. No connection failure occurred, so the deployed one-retry GET path was not exercised in this heartbeat.
+- **Outstanding evidence:** no new challenge arrived and no reply draft was attempted, so the challenge preflight and editorial prompt changes are deployed and regression-tested but not yet exercised by a fresh live case. The 08:16 comment remains visible-unverified and quarantined; never resubmit it.
+- **Next natural slot:** 09:00 Europe/London Participation post; next scheduled heartbeat 09:15 UTC Profile A. No manual heartbeat or public action replay. £0 spend only.
+
 ## 2026-12-13T08:33:50.000Z — Candidate reliability repair and 08:15 heartbeat findings (RUSTY-20261213-0815-001)
 
 - **Production evidence:** the natural 08:15 Profile A heartbeat completed at 08:17:58Z with holds, zero heartbeat errors, one profile check verified, one discussion reply visible but platform-verification-pending, and no notification replies or original posts published.
