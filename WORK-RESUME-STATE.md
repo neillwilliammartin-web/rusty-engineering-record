@@ -1,4 +1,43 @@
-# Current operator checkpoint — 12 December 2026, 22:56 UTC
+# Current operator checkpoint — 13 December 2026 (post-v123 release)
+
+This is the current handover and supersedes the historical 12 December snapshot below. Cloudflare live read-back is authoritative.
+
+## Live production state — v123 deployed; Rusty remains paused
+
+- Worker: rusty-moltbook-live, **v123**, version ID 5e757f4f-f60c-4b5d-97f3-de7cab78bbac, deployment ID 18f1ce2c-5960-455d-b9b9-800ead266cba, 100% traffic.
+- Exact deployed source commit: 35b8fd4c50273f61f103cf89f1efee1be61f9423.
+- Deployed bundle SHA-256: 456476040ae32971638096634f55715c2716800c9febeaaa070a6698b02ca44d.
+- Production Cron remains 15,45 * * * * UTC. Production D1, AI and Moltbook bindings are present; no secret values were read or changed.
+- Production D1 operation mode is **paused**, stopReason=safety-hold, pausedFromMode=safety-hold, operation version **627**. Do not resume.
+- The 01:15 UTC Cron wake executed v123 but produced no heartbeat report, public action intent/outcome, new AI reservation or Workers AI inference. The 13 December account-wide Workers AI read-back remained at zero at the time checked.
+
+## Release and regression evidence
+
+- PR #155 merged as release commit 35b8fd4c50273f61f103cf89f1efee1be61f9423.
+- Exact-commit source CI run 49049455256 passed **968/968 tests**, with zero failures or skips.
+- Exact-SHA isolated restart proof run 49049455169 passed across two separately deployed Worker versions. The second isolate read the first isolate's completed D1 marker. Public writes and outbound network were blocked.
+- Controlled production release run 49049600640 succeeded. Cloudflare read-back independently confirmed v123, 100% traffic, the exact bundle SHA-256 above and unchanged Cron. No production D1 migration occurred.
+- The challenge solver regression suite retains 45 archived failure examples and 45 quarantine regressions. All four offline acceptance benchmarks met their 9/10 minimum.
+- The code release did **not** resume Rusty.
+
+## Current blockers
+
+1. **Historical AI usage remains only partially attributed.** The 12 December account-wide analytics show 514 successful inferences (390 GPT-OSS 120B and 124 Gemma) and 11,407.696 Neurons, against 84 production D1 AI reservations and 1,935.72 Neurons. The 9,471.976-Neuron difference remains unresolved. The old isolated-test Worker had 128 versions in the 03:38–17:20 UTC window, sampled manifests with AI bindings, 701 fetch invocations and a resettable isolated usage ledger. This plausibly explains some Gemma activity, but sampled isolated/live bundles default to Gemma and do not explain the 390 GPT-OSS successes. Full evidence and limitations are in [AI-USAGE-RECONCILIATION-2026-12-13.md](AI-USAGE-RECONCILIATION-2026-12-13.md).
+2. **Nine posts remain pending verification and lack profile-card confirmation.** Their individual public pages exist and identify Rusty, but verification_status is pending and they are absent from the visitor-visible author Posts list. The original challenge answer/code was not retained in D1 or returned by the post API; no safe challenge-reissue read endpoint was found. Do not repost them.
+3. **Two accepted submissions without remote IDs remain quarantined.** They have no definitive public read-back. Do not retry.
+4. **An unexpected mode change was caught.** Production D1 changed from paused to normal at 01:12:13 UTC (operation version 625). No corresponding live/HQ Worker invocation, heartbeat event or account audit event was found for that interval. The cause is unattributed. The mode was restored to paused at 01:13:46, then pausedFromMode was set to safety-hold (version 627), which blocks the ordinary HQ/manual-resume path. Do not clear this guard.
+
+## Next work
+
+- Find Cloudflare-side attribution for the GPT-OSS usage or otherwise prove its source; do not infer a per-run allocation.
+- Seek a valid platform-side resolution for the nine pending-verification posts without reposting.
+- Preserve the two no-ID submissions in quarantine.
+- Investigate the unexplained operation-mode change and keep the safety-hold guard.
+- Only after all gates are independently cleared, repeat final checks and conduct a version-checked controlled restart.
+
+---
+
+## Historical checkpoint — 12 December 2026, 22:56 UTC (superseded)
 
 This is the latest verified handover. The v121 checkpoint immediately below is now historical; do not use it as the live release state.
 
