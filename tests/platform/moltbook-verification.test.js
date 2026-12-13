@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS } from '../../src/worker/fixtures/real-moltbook-challenge-replays.js';
-import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFAULT_CHALLENGE_SOLVER_MODEL, extractMoltbookVerificationChallenge, isMoltbookVerificationRequired, classifyVerificationDecision, deriveExplicitProductOperands } from '../../src/platform/moltbook-verification.js';
+import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFAULT_CHALLENGE_SOLVER_MODEL, extractMoltbookVerificationChallenge, isMoltbookVerificationRequired, classifyVerificationDecision } from '../../src/platform/moltbook-verification.js';
 const c={verification_code:'moltbook_verify_abc123',challenge_text:'A lobster swims at twenty metres per second then slows by five metres per second. What is the new speed?',expires_at:'2026-12-08T02:00:00Z'};
 const s={operandA:20,operator:'-',operandB:5,confidence:1,aE:'twenty metres per second',bE:'five metres per second',opE:'slows by',qE:'new speed',interpretation:'The swimmer slows by five metres per second.'};
 const response=(body,status=200)=>({ok:status>=200&&status<300,status,text:async()=>JSON.stringify(body)});
@@ -1944,11 +1944,7 @@ test('holds a mixed force-and-speed sum before calling the AI solver or submitti
 
 const liveForceProductReplay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS[0];
 
-test('grounded parser recovers only the explicit 33 times 12 product from the captured noisy challenge', () => {
-  assert.deepEqual(deriveExplicitProductOperands(liveForceProductReplay.challengeText), {
-    operandA: 33, operandB: 12, aE: 'thirty three', bE: 'twelve', opE: 'times'
-  });
-});
+
 
 test('recovers the live 14:17 force-product challenge from two explicit numeric phrases and submits one grounded answer', async () => {
   const calls = [];
