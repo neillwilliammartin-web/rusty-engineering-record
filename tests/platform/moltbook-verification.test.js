@@ -424,7 +424,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Force vectors need explicit same/opposite direction; scalar scaling needs none'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
  assert.match(prompt,/Missing or conflicting cues/iu);
- assert.match(prompt,/Quote the full number phrases exactly in aE\\/bE/iu);
+ assert.ok(prompt.includes('Quote the full number phrases exactly in aE/bE'));
  assert.match(prompt,/confidence below 0.95/iu);
  assert.ok(prompt.length <= 2_300, `verification prompt was ${prompt.length} characters`);
 });
