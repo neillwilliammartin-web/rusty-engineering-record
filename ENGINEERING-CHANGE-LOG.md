@@ -19,15 +19,18 @@ If a value is not yet available, write `pending`. If a milestone does not apply,
 
 ### RUSTY-20261213-0331-001 — Streamline engineering workflow and standardise timestamps
 
-- **Status:** in progress; documentation/process change only.
+- **Status:** merged; documentation/process change only.
 - **Created at (UTC):** `2026-12-13T03:31:25.667Z`
 - **Last updated at (UTC):** `2026-12-13T03:32:24.322Z`
 - **Working branch:** `candidate/engineering-workflow-timestamps-20261213`
 - **Base release commit:** `265a81867fc3b4073d6347b60075c246d92a361a`
 - **Pull request:** [#187](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/187), created `2026-12-13T03:31:46Z`
 - **Implementation commit:** `654fabbaa29b2d0221b45e884a53ef1ace47a536` (committed `2026-12-13T03:32:37Z`)
-- **Tests:** documentation-only review; no runtime code, tests, production D1 or Worker configuration changed in this change.
-- **Deployment:** not applicable; this change does not deploy Rusty.
+- **Merge commit:** `b75261987a15f23cfebb7d23482fe149f3e79766`
+- **Merged at (UTC):** `2026-12-13T03:33:25Z`
+- **Verified at (UTC):** `2026-12-13T03:33:25Z` (GitHub confirms the PR merge)
+- **Tests:** no source/runtime suite was required by the docs-only PR path; no runtime code or configuration changed. PR diff and clean merge were verified.
+- **Deployment:** not applicable; documentation-only change, no Worker deployment.
 - **Scope:** one-PR repair workflow, exact-SHA retry rules, timestamp source standard, PR template and lifecycle log.
 - **Follow-up:** remove duplicated offline-suite execution only through a separate reviewed workflow refactor. Until then, all existing gates remain mandatory.
 
