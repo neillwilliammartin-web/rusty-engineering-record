@@ -73,6 +73,10 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   assert.equal(runtime.ports.communityActions ?? null, null);
   const researchBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', '2026-12-07T23:00:00.000Z');
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
+  const conversationBudget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', '2026-12-07T23:00:00.000Z');
+  const communityCommentBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', '2026-12-07T23:00:00.000Z');
+  assert.equal(conversationBudget.dailyLimit, 760, 'follow-up drafting must have enough protected capacity to prevent an early daily stop');
+  assert.equal(communityCommentBudget.dailyLimit, 105, 'the unclaimed generic comment reserve is reduced, not the shared AI ceiling');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, 528);
   assert.equal(researchBudget.workingLimit, 528);
