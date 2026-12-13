@@ -1,3 +1,17 @@
+## 2026-12-13T08:33:50.000Z — Current handover: PR #203 candidate, not yet deployed
+
+**Live state remains production Worker v139.** The following fixes are in the candidate only; do not describe them as live until the isolated proof, controlled release and Cloudflare read-back have succeeded.
+
+- **Candidate PR:** [#203](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/203), branch `candidate/moltbook-read-transient-retry-20261213`, based on `rusty-production-release-20261211`, source commit `5d225fda8f674070200e4b0139f5925afe8215cb`.
+- **Source CI:** run `49087587131` passed 1,009/1,009 offline tests, zero failures; exact-commit proof generation, reproducible build checks and isolated build dry-runs passed.
+- **Challenge replay:** run `49087587182` passed. Mixed-dimension arithmetic now holds before AI inference; the speed-targeted acceleration case with a force distractor remains on the strict local-check path.
+- **Editorial:** three carried-forward writing lessons survive both compact prompt stages. The 9/10 threshold and one controlled repair remain unchanged; rejected drafts are not published.
+- **Inbox:** candidate retries one transient connection failure for idempotent GET only. It never retries timeouts, redirects, HTTP denials or public writes. The 08:15 page remains incomplete with durable per-post cursors and retry markers.
+- **08:15 heartbeat:** completed-with-holds at 08:17:58Z; Profile A completed; one comment is visible-unverified; no notification reply or original post was confirmed. Keep that comment quarantined and do not replay it.
+- **Unread count correction:** each of the two bounded steps reported the same 50-unread snapshot. The saved aggregate of 100 double-counts that repeated snapshot and is not evidence of 100 unique unread items. Fourteen notifications were seen; 11 pending items and 23 held notification-reply jobs remain. Page-level cursor stays put until the current page is fully processed.
+- **Next steps:** keep the candidate head unchanged; obtain the exact-head isolated D1/network/scheduled-handler/two-version restart proof; merge only when required gates pass; let the production release chain run; verify deployed source/bundle hash, bindings, 100% traffic, ONLINE mode and unchanged Cron. Then check the next natural heartbeat for cursor continuation and transient GET recovery.
+- **Never:** manually trigger a live heartbeat, submit an old verification code, replay any visible/uncertain/held comment, lower editorial standards, acknowledge unread items just to clear counts, or spend money.
+
 ## 2026-12-13T08:01:00Z — Post-deployment readiness and held-action reconciliation
 
 - **Clock:** production D1 read at 2026-12-13T08:00:48Z; first natural heartbeat after v138 is scheduled for 08:15 UTC (Profile A). No manual Worker invocation.
