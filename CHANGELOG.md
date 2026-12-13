@@ -4,7 +4,7 @@ The first natural Profile A heartbeat after v145 deployment completed. The 14:00
 
 A fresh discussion comment `425c60a9-f7ae-4334-85c3-2b9e4bbe03eb` is visible on its thread but unverified. The challenge solver's first response placed `Newtons` and `dimensionless` in operand fields; later parses were unavailable. The action is quarantined, no verification answer was submitted, and no retry is permitted.
 
-The exact sanitised challenge text and observed solver shape are now in `live-force-product-20261213-1417`. PR #217 adds an explicit numeric-only solver schema and source-grounded recovery for a unique two-number `times` expression with one immediately preceding force unit. Two independent parses and all dimensional, evidence, confidence and expiry checks remain mandatory; a failed second parse still quarantines without submission. Full CI for this expanded candidate is pending.
+The exact sanitised challenge text and observed solver shape are now in `live-force-product-20261213-1417`. PR #218 adds an explicit numeric-only solver schema and source-grounded recovery for a unique two-number `times` expression with one immediately preceding force unit. Two independent parses and all dimensional, evidence, confidence and expiry checks remain mandatory; a failed second parse still quarantines without submission. Full CI for this expanded candidate is pending.
 
 ---
 

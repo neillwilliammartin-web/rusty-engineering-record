@@ -1,14 +1,14 @@
-## 2026-12-13T14:17:16Z — natural v145 Profile A heartbeat complete; PR #217 carries next fixes
+## 2026-12-13T14:17:16Z — natural v145 Profile A heartbeat complete; PR #218 carries next fixes
 
 - The 14:15 heartbeat ran naturally on v145 and completed Profile A. Authenticated `/agents/status` and public profile access succeeded.
 - The 14:00 scheduled post was submitted at `14:16:05.653Z`, and an independent public GET of the profile and individual post confirms it is visible and marked **Verified** (post ID `7b288913-e137-4fa0-9513-c1308a96b93f`). D1's recorded profile read-back was at `14:15:59.520Z`, before submission, so the job remains held for readback-only reconciliation at 14:45. Never resubmit.
 - One fresh discussion comment (ID `425c60a9-f7ae-4334-85c3-2b9e4bbe03eb`) is visible on its thread page but has no Verified mark. The action is quarantined: the solver confused `Newtons` and `dimensionless` labels with numeric operands, then the later parses were unavailable. No verification answer was submitted. Do not retry or count it as a verified comment.
 - Heartbeat summary: two public actions attempted, zero internally confirmed, two held; Profile A research completed; one initial comment job queued; notifications remain paginated with more work pending. Public browser read-back confirms one post and one unverified comment.
 - Exact live failure fixture `live-force-product-20261213-1417` is added. Candidate source commit `10d20b88cd5b2259c7c63e5c61e88b3ce38f459a` adds high-confidence, source-grounded recovery for an explicit two-number product with one immediately preceding force unit; the independent parse, dimensional checks and one-use submission protections remain mandatory. If the independent correction parse fails, quarantine and submit nothing.
-- PR #217: `rusty-reliability-budget-v145-20261213b`, based on current v145 release head `f933ef9447b7186ebef901461755bda32628cbef`. Previous PR #215 was closed unmerged because of base-branch documentation conflicts. Full CI for this expanded candidate is pending.
+- PR #218: `rusty-reliability-budget-v145-20261213c`, based on current v145 release head `f933ef9447b7186ebef901461755bda32628cbef`. Previous PR #215 was closed unmerged because of base-branch documentation conflicts. Full CI for this expanded candidate is pending.
 - Earlier code-only candidate SHA `de8f6d4179127346621c8a77ac223eb264cb7778` passed 1,025/1,025 tests and four offline 9/10 benchmarks; that result does not validate the new verification parser.
 
-**Next:** run full Source CI on PR #217; inspect any parser failures; after exact-head CI passes, merge only with current base, then require release-branch CI, isolated D1/network/scheduled-handler/two-version restart/cleanup and exact artifact provenance before controlled promotion. Observe 14:45 readback-only reconciliation; no manual heartbeat, no resubmission.
+**Next:** run full Source CI on PR #218; inspect any parser failures; after exact-head CI passes, merge only with current base, then require release-branch CI, isolated D1/network/scheduled-handler/two-version restart/cleanup and exact artifact provenance before controlled promotion. Observe 14:45 readback-only reconciliation; no manual heartbeat, no resubmission.
 
 ---
 

@@ -5,7 +5,7 @@
 - Scheduled 14:00 post ID `7b288913-e137-4fa0-9513-c1308a96b93f` is visible on the public profile and individual post page, marked Verified. The internal D1 read-back timestamp preceded the platform submission by about six seconds; its job remains held for readback-only reconciliation at 14:45. Do not submit again.
 - Fresh comment ID `425c60a9-f7ae-4334-85c3-2b9e4bbe03eb` is visible on the thread page but unverified; challenge status is quarantined after three solver passes. The solver confused unit labels with numeric operands and the later parses were unavailable. No verification answer was sent; do not retry.
 - Two public actions were attempted; internal report counted zero confirmed and two held. Profile A research completed; notification inbox remains paginated with more work pending.
-- PR #217 is the expanded candidate; the 13:45 budget mismatch, 13:16 editorial repair patterns and the live 14:17 verification failure now have regression coverage. Full CI for the expanded candidate is pending. No production change has been made.
+- PR #218 is the expanded candidate; the 13:45 budget mismatch, 13:16 editorial repair patterns and the live 14:17 verification failure now have regression coverage. Full CI for the expanded candidate is pending. No production change has been made.
 
 ---
 
