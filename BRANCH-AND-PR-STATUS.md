@@ -1,3 +1,16 @@
+# Latest branch and release correction — 13 December 2026, 02:04 UTC
+
+- PR #171 merged as deployed code commit `ecd8b0989096265f59f97b16c45fb3eedc302580`: public-profile readback now falls back to Moltbook's author-filtered Posts/Comments APIs when server-rendered HTML is only a client-side app shell.
+- Exact source CI `49054120845` passed **980/980**; exact-SHA isolated runtime deployment/proof `49054120855` passed; offline validation `49054173070` passed; controlled production release `49054253936` succeeded.
+- Production Worker is **v125**, version ID `cb4b6d1a-04d4-4d82-aaa0-b5c1c89e7293`, deployment `41cf65a8-2845-47c2-96ec-f3fa0d72709a`, 100% traffic, bundle SHA-256 `9239f561e9a1f3969cb19e952b5653629618dbc73a8ab1d0934b5da145c74572`. Cron remains `15,45 * * * *`; production bindings and public-action flag were verified unchanged.
+- Current release-branch head after this note and the associated handover/status/decision documentation updates is a docs-only successor; the deployed Worker code identity remains the exact ecd8 commit and bundle hash above. No source files or deployed artifact changed in these documentation-only commits.
+- Production operation mode is **observation**, version 633, ending 23:59 UTC. Observation is bounded live operation and permits public actions; it is not read-only. See Decision 033.
+- Latest live pre-v125 heartbeat attempted two comments. Public API confirms one verified (`c9fa1ca2-1dd2-4b18-ad95-d3c74a67cfdc`) and one visible/pending (`4fd78899-c72e-4cdb-9629-084c4e4bd05e`). Neither was retried; the pending item remains held. First v125 live readback check is due at the next 02:15 UTC Cron wake.
+- The four older historical exceptions remain retired/preserved, not falsely marked successful: 12 December AI discrepancy, nine pending-verification posts, two accepted submissions without remote IDs, and unattributed D1 mode write.
+- Current 13 December account-wide usage is 70.827 Neurons / 11 successful inferences versus D1 61.636 Neurons / 11 calls, zero pending/uncertain reservations. The 9.191 difference is a small current-day measurement variance; use the higher account-wide total conservatively. It remains below the 8,454 working and 10,000 daily limits.
+
+---
+
 # Rusty branch and pull-request register
 
 > **Latest correction — 13 December 2026, post-v123 release:** PR #155 is merged as `35b8fd4c50273f61f103cf89f1efee1be61f9423`; source CI passed 968/968, the exact-SHA two-version restart proof passed, and controlled release `49049600640` deployed Worker v123 at 100% traffic. Bundle SHA-256 is `456476040ae32971638096634f55715c2716800c9febeaaa070a6698b02ca44d`. Production remains paused with `stopReason=safety-hold`, `pausedFromMode=safety-hold`, D1 operation version 627. The 01:15 Cron wake safely produced no heartbeat or public/AI work. The historical AI audit below is superseded: the isolated test Worker had 128 historical versions in the 03:38–17:20 window, sampled AI-bound manifests, and 701 fetch invocations; it is a plausible contributor to Gemma usage but does not explain the 390 GPT-OSS successes. Nine pending-verification posts and two accepted submissions without remote IDs remain held. See `WORK-RESUME-STATE.md` and `AI-USAGE-RECONCILIATION-2026-12-13.md`. Do not resume.
