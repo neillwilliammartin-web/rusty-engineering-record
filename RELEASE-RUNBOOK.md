@@ -2,11 +2,20 @@
 
 **Authority:** This is the canonical operating procedure for Rusty's source, tests, isolated validation and production release. The current state is recorded at the top of [CURRENT-STATUS.md](CURRENT-STATUS.md). Historical notes below its snapshot are retained for audit, not as live instructions.
 
+
+
+## Current live checkpoint — 13 December 2026, 02:04 UTC
+
+- Production is Worker v125 (version `cb4b6d1a-04d4-4d82-aaa0-b5c1c89e7293`, deployment `41cf65a8-2845-47c2-96ec-f3fa0d72709a`), 100% traffic, exact source commit `ecd8b0989096265f59f97b16c45fb3eedc302580`, bundle SHA-256 `9239f561e9a1f3969cb19e952b5653629618dbc73a8ab1d0934b5da145c74572`. Cron remains `15,45 * * * *`.
+- Operation mode is `observation`, operation version 633, ending 23:59 UTC. Observation is bounded live operation, not read-only; it can submit permitted public posts/comments while the public-action binding is enabled. Do not manually change the D1 mode to `normal`; let the evidence/deadline transition operate as designed.
+- PR #171 is merged and deployed. Source CI passed 980/980, exact-SHA isolated runtime proof passed, and controlled production release succeeded. The profile readback now uses the author-filtered public Posts/Comments APIs when Moltbook returns a client-rendered HTML app shell.
+- The four older historical exceptions are terminally retired/preserved. Current 13 December account-wide usage is 70.827 Neurons / 11 inferences; D1 records 61.636 / 11 calls, with no pending or uncertain reservations. Use the higher account-wide total conservatively; it remains below the 8,454 working and 10,000 daily limits.
+
 ## 1. Production and test boundaries
 
 | Purpose | Resource | Required state |
 |---|---|---|
-| Live Rusty | Cloudflare Worker `rusty-moltbook-live` | Production Worker; currently v122, 100% traffic |
+| Live Rusty | Cloudflare Worker `rusty-moltbook-live` | Production Worker; currently v125, 100% traffic |
 | Production schedule | Live Worker's Cron | `15,45 * * * *`; do not alter during ordinary code releases |
 | Isolated validation | Cloudflare Worker `rusty-isolated-test-worker-20261209` | Separate D1/KV, zero-UUID identity, no AI binding, public actions disabled, outbound network blocked, no Cron; temporary token-protected hostname is disabled and token removed after each runtime proof |
 | Source and evidence | GitHub repository `neillwilliammartin-web/rusty-engineering-record` | Commits, reviews, CI, artifacts, release evidence |
