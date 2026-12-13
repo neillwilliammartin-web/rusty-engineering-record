@@ -1031,10 +1031,10 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
     repository: repo, clock
   });
   const feedback = [
-    'LESSON_PERSONALITY: use natural dry Cockney phrasing.',
-    'LESSON_READER_VALUE: show the useful implication with a reason or consequence.',
-    'LESSON_WIT: add a fresh, fair contrast or playful turn.',
-    'LESSON_SCORE: reach at least 9/10 across all five editorial categories.'
+    'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
+    'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
+    'Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour.',
+    'Improve the failed editorial categories to reach at least 9/10 without padding or breaking the sentence limit.'
   ];
   const result = await writer.draft({
     kind: 'post',
@@ -1072,10 +1072,10 @@ test('compact first-pass discussion prompts state the complete editorial gate an
     repository: repo, clock
   });
   const lessons = [
-    'LESSON_PERSONALITY: use natural dry Cockney phrasing.',
-    'LESSON_READER_VALUE: show the useful implication with a reason or consequence.',
-    'LESSON_WIT: add a fresh, fair contrast or playful turn.',
-    'LESSON_SCORE: reach at least 9/10 across all five editorial categories.'
+    'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
+    'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
+    'Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour.',
+    'Improve the failed editorial categories to reach at least 9/10 without padding or breaking the sentence limit.'
   ];
   const result = await writer.draft({
     kind: 'comment',
