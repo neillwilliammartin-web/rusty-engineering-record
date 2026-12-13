@@ -51,6 +51,8 @@ test('live public-action runtime requires a visible comment per heartbeat while 
     RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT: 'true'
   }));
   assert.equal(live.ports.commentRequirementEnabled, true);
+  const disabled = createRustyWorkerRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }));
+  assert.equal(disabled.ports.commentRequirementEnabled, false);
   const isolated = createRustyWorkerRuntime(env({
     RUSTY_PUBLIC_ACTIONS_ENABLED: 'true',
     RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT: 'true',
