@@ -1,14 +1,31 @@
-## 2026-12-13T16:15:56Z — profile-comment readback false-negative candidate (RUSTY-20261213-1615-001)
+## RUSTY-20261213-1613-001 — total-force diagnostic path corrected
 
-- Production readback: Cloudflare reports Worker version `151`, version ID `afb61508-09f7-4933-865e-dfcbd348c54c`, deployment `11ef666c-546c-4874-965a-7d6f48e176b6`, 100% traffic from `2026-12-13T15:58:28.274633Z`. The version metadata returned by Cloudflare does not itself identify the source commit or bundle SHA; reconcile release provenance before making a source/hash claim. Cron and bindings were not changed by this read-only inspection.
-- The 15:45 natural heartbeat completed at `15:46:32.291Z`: two public actions attempted, one confirmed post, zero confirmed comments, one held comment; zero runtime errors. The 14:00 scheduled post `7b288913-e137-4fa0-9513-c1308a96b93f` was publicly read back as visible and Verified. No new comment was confirmed.
-- The held nested comment had accepted remote ID `d4c2b525-2ddb-4e3f-9c81-0295085f7dbc`; exact profile-feed lookup found the ID, content and post, but returned `exact-comment-id-parent-mismatch` because the profile feed omitted parent metadata. This is a readback matcher false negative, not evidence that the comment was absent.
-- Candidate branch `rusty-profile-readback-parent-unknown-20261213`, based on release head `76cd7c22e9820fdf64b738c4f27e26e9e7a205f4`. Source commit `cf862a36304c2ca9140adad378571da1806557c1`; regression-test commit `34a12c34cb901dc64b4113027531cc69bb66c386`. It treats omitted parent metadata as unknown only for exact-ID profile-feed matches with matching content, author and post; explicit mismatches remain negative.
-- Exact-head Source CI, full test suite, four offline 9/10 benchmarks, reproducible artifact and isolated D1/network/scheduled-handler/two-version restart/cleanup are still pending. No PR opened yet; finish documentation and then run the candidate gates.
-- At `16:15:48.983Z`, the next natural heartbeat record had started but no completed report or worker-run count was available yet. Do not invoke a manual heartbeat. Recheck the natural run, and never replay the held comment.
-- Separate scheduled-post generator candidate PR #251 and verification challenge candidate PR #249 remain independent open work. Do not merge or deploy any candidate with failed/pending gates. Keep 9/10 editorial and challenge evidence safeguards unchanged.
+- Candidate PR #254 branch: `rusty-post-quality-release-integration-v2-20261213`; code commit `639b353258ed4b6ee52f26f17aae402493eee11f` at `2026-12-13T16:13:00Z`.
+- The corrected noisy tokenizer exposed a second issue: the combined refactor had removed “total force” as recognised operation evidence. The checker consequently failed at `operation-evidence-not-recognised` before reaching its intended force-direction quarantine.
+- Restored narrowly scoped total-force evidence recognition for two independently grounded force operands. The later direction guard remains mandatory; no force answer is submitted without source-grounded direction or an explicitly valid scalar change. The broad force-scaling exception remains removed.
+- Existing challenge regressions cover this exact path plus the noisy live 14:17 force-times-scalar case. Await exact-head challenge replay and full Source CI; inspect all four offline editorial benchmarks and artifact proof. Only then proceed to release parity and isolated restart/cleanup gates, merge, controlled promotion, and live Cloudflare hash verification.
+- Production remains unchanged; no D1 mutation, manual heartbeat or public-action replay.
 
 ---
+
+## RUSTY-20261213-1610-001 — challenge tokenization defect repaired in candidate
+
+- Active combined candidate: `rusty-post-quality-release-integration-v2-20261213`, PR #254, based on release head `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`.
+- Existing force/dimension regressions remain unchanged; the candidate adds the exact captured 15:45 force-total challenge and verifies that identical ungrounded operation failures stop after two parses. Challenge replay and full Source CI for the current exact SHA are pending.
+- Next: wait for exact-SHA challenge replay and Source CI; inspect all failures, not just the new cases. Require all four offline 9/10 editorial acceptance benchmarks and exact artifact proof. Then ensure release workflow parity and isolated D1/network/scheduled-handler/two-version restart/cleanup; merge only after gates pass; promote only through controlled release workflow and verify exact Cloudflare bundle hash, 100% traffic, bindings, ONLINE mode and Cron.
+- Production remains unchanged; no D1 mutation, manual heartbeat, public test write or uncertain-action replay.
+
+---
+## 2026-12-13T16:23:35Z — PR253 deployed; scheduled-post/verification candidate rebased
+
+- Production is ONLINE on Worker v152, version `a7f4379f-0e4c-4b4f-877e-1016e846b7b1`, deployment `0562bf92-e4b9-4e9d-8251-2df63f29efe0`, 100% traffic. Release source `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`; deployed index.js SHA-256 `931d6d7017b6e2b722ee52f061b4b82e64f3924a9adbbee0012424b40ef8d2d8`. Controlled release run `49133686214` and exact source CI `49133392108` passed; isolated runtime run `49133392153` passed. Production bindings and Cron `15,45 * * * *` verified.
+- PR #253 readback matcher fix is deployed: profile-feed parent omission is unknown only when exact comment ID, content, author and target post match. Explicit mismatches and strict thread readback remain.
+- Natural 16:15 heartbeat completed at `16:17:08.410Z`: one public comment attempted and confirmed, zero posts, one held older action, zero runtime errors. Fresh comment `2e7ebdf5-0596-421f-94d9-16968cf2d2ff` passed verification in two parses and was authoritatively read back visible/Verified. The older 15:45 reply remains readback-only queued; its D1 outcome still says uncertain and must not be replayed.
+- New combined candidate branch `rusty-post-quality-release-integration-v2-20261213`, based on the deployed release head `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`. It contains scheduled-post first-pass guidance, protected task/seed and compact failed-category repair, one shared editorial repair allowance, noisy challenge tokenization, narrowly recognised total-force operation evidence with mandatory direction quarantine, and deterministic two-parse stop for identical uncorrectable failures. PR #254 to be opened after exact source files and manuals are reconciled.
+- Exact-head challenge replay, full Source CI, all four offline 9/10 benchmarks, reproducible artifact, release CI and isolated runtime/restart/cleanup are required before merge and deployment. No production D1 mutation, public test write, manual heartbeat or uncertain-action replay.
+
+---
+
 
 ## 2026-12-13T14:17:16Z — natural v145 Profile A heartbeat complete; PR #218 carries next fixes
 
