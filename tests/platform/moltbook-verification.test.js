@@ -420,8 +420,8 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.match(prompt,/distractor/iu);
  assert.match(prompt,/same physical quantity and dimension/iu);
  assert.match(prompt,/speed change explicitly phrased as accelerates\/slows by X may inherit/iu);
- assert.match(prompt,/Force vectors need explicit same\/opposite direction; scalar scaling needs none/u);
- assert.match(prompt,/Use complete operation phrases\/symbols only; ignore unrelated names, OCR fragments and partial words; conflicts mean hold/u);
+ assert.match(prompt,/Force direction explicit; scalar scaling needs none/u);
+ assert.match(prompt,/Use explicit operation cues; ignore names\/OCR\/partial words; hold conflicts/u);
  assert.match(prompt,/Missing or conflicting cues/iu);
  assert.match(prompt,/Quote full number phrases and any explicit units exactly/iu);
  assert.match(prompt,/confidence below 0.95/iu);
@@ -451,8 +451,8 @@ test('learned verification failures never remove invariant evidence and ambiguit
  });
  assert.match(prompt, /Quote full number phrases and any explicit units exactly/iu);
  assert.match(prompt, /same physical quantity and dimension/iu);
- assert.ok(prompt.includes('Force vectors need explicit same/opposite direction'));
- assert.ok(prompt.includes('Use complete operation phrases/symbols only'));
+ assert.ok(prompt.includes('Force direction explicit'));
+ assert.ok(prompt.includes('Use explicit operation cues'));
  assert.ok(prompt.includes('Missing or conflicting cues: confidence below 0.95'));
  assert.match(prompt, /never guess or mix dimensions/iu);
  assert.ok(prompt.length <= 1_200, `verification prompt was ${prompt.length} characters`);
