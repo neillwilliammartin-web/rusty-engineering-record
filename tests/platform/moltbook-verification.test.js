@@ -23,6 +23,80 @@ test('requires two matching confident parses and submits exactly one answer',asy
  assert.equal(calls[0].url.hostname,'www.moltbook.com');assert.equal(calls[0].url.pathname,'/api/v1/verify');
  assert.deepEqual(JSON.parse(calls[0].options.body),{verification_code:c.verification_code,answer:'15.00'});
 });
+test('the live 14:46 OCR challenge with an explicit length-versus-speed mismatch is quarantined after two independent parses', async () => {
+  const challengeText = String.raw`A] lOoO b-StErRr S^wImS\\ aT tWeNtY tHrEe{ cEeNtIiMeTeRs} /pEr ~sEeCoNd, Um- aCcElErAtEs| bY sEvEn< cEeNtI meTeRs>, wHaT| iS tHe- nEw~ sPeEd?`;
+  const challenge = {
+    verification_code: 'moltbook_verify_live_dimension_conflict',
+    challenge_text: challengeText,
+    expires_at: '2026-12-13T15:00:00.000Z'
+  };
+  const parses = [];
+  const saved = [];
+  const submissions = [];
+  const interpretation = {
+    operandA: 23,
+    operandB: 7,
+    operator: '+',
+    confidence: 0.95,
+    aE: 'tWeNtY tHrEe{ cEeNtIiMeTeRs} /pEr ~sEeCoNd',
+    bE: 'sEvEn< cEeNtI meTeRs>',
+    opE: 'aCcElErAtEs| bY',
+    qE: 'wHaT| iS tHe- nEw~ sPeEd?'
+  };
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-13T14:46:10.000Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async (_text, context) => {
+      parses.push(context.pass);
+      return interpretation;
+    },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+
+  const out = await handler({ success: true, data: { verification: challenge } }, {
+    actionId: 'historical-14-46-dimension-conflict',
+    kind: 'thread-participation'
+  });
+
+  assert.equal(out.status, 'quarantined');
+  assert.equal(out.reason, 'challenge-solution-failed-local-checks');
+  assert.equal(out.verificationAttemptCount, 2);
+  assert.deepEqual(parses, [1, 2], 'identical grounded dimension conflicts do not trigger two futile repair parses');
+  assert.equal(submissions.length, 0, 'an incompatible length/speed pair must never be submitted');
+  assert.ok(saved.some(record => record.status === 'quarantined'));
+  assert.ok(saved.flatMap(record => record.solverAttempts ?? [])
+    .every(attempt => attempt.localCheckFailures.includes('operand-dimensions-conflict')));
+});
+
+test('a definite failed challenge submission is recorded once and is never retried', async () => {
+  const submissions = [];
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async () => s,
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: false, error: 'incorrect verification answer', hint: 'Re-read the operation.' }, 400);
+    }
+  });
+  const out = await handler({ success: true, data: { verification: c } });
+  assert.equal(out.status, 'failed');
+  assert.equal(out.reason, 'moltbook-rejected-verification');
+  assert.equal(out.reconciliationRequired, false);
+  assert.equal(out.verificationAttemptCount, 2);
+  assert.deepEqual(submissions, [{ verification_code: c.verification_code, answer: '15.00' }]);
+  assert.equal(saved.at(-1).status, 'failed');
+  assert.equal(saved.at(-1).answerSubmitted, '15.00');
+  assert.equal(saved.at(-1).platformFeedback.statusCode, 400);
+  assert.equal(submissions.length, 1, 'a rejected one-use challenge must not be blindly submitted again');
+});
+
 test('normalises compact solver aliases and accepts calibrated 0.95 confidence only after two matching evidence-checked parses', async () => {
   const compact = {
     a: 20,

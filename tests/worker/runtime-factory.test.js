@@ -345,6 +345,7 @@ test('runtime wires due conversation returns through live thread reads and the N
 });
 
 
+// End-to-end publishing proof: persist intent, submit once, then require public readback.
 test('real scheduled-post path uses Neuron-accounted AI, the creative library and saves inspiration only after public confirmation', async () => {
   const now = '2026-12-08T09:00:00.000Z';
   const aiCalls = [];
@@ -376,8 +377,27 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
     priority: 1, reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
     payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
   await runtime.repository.saveJob(job);
+  const pipelineEvents = [];
+  const saveIntent = runtime.repository.saveIntent.bind(runtime.repository);
+  const storage = {
+    ...runtime.repository,
+    async saveIntent(intent) {
+      pipelineEvents.push('save-intent');
+      return saveIntent(intent);
+    }
+  };
+  const submit = h.platform.submit.bind(h.platform);
+  h.platform.submit = async action => {
+    pipelineEvents.push('submit');
+    return submit(action);
+  };
+  const readPublic = h.platform.readPublic.bind(h.platform);
+  h.platform.readPublic = async (...args) => {
+    pipelineEvents.push('readback');
+    return readPublic(...args);
+  };
   const ports = { ...runtime.ports, clock: h.clock, platform: h.platform,
-    storage: runtime.repository, ideaRepository: runtime.repository,
+    storage, ideaRepository: runtime.repository,
     ideaCards: runtime.ports.ideaCards, writing: runtime.ports.writing,
     researchRepository: runtime.researchRepository, notifications: null, research: null };
   const result = await runHeartbeat({ runId: 'real-ai-post-run', leaseMs: 60_000,
@@ -385,8 +405,13 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
 
   assert.equal(result.status, 'processed');
   assert.equal(result.job.state, 'completed');
+  assert.equal(h.platform.writes.length, 1, 'the successful Neuron-accounted draft must reach the public submit adapter');
+  assert.equal(h.platform.writes[0].id, job.id);
   assert.equal(result.job.payload.text, aiCalls[0].response);
   assert.equal(aiCalls.length, 1);
+  assert.equal(h.platform.writes.length, 1, 'the accepted real AI draft must reach the public submit adapter exactly once');
+  assert.deepEqual(pipelineEvents, ['save-intent', 'submit', 'readback'],
+    'durable intent must precede one public write and its public readback');
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
   assert.match(aiCalls[0].input.messages[0].content, /Make the useful implication explicit with a reason, distinction, consequence or genuine question\./);
   assert.match(aiCalls[0].input.messages[0].content, /Add a fresh, fair contrast or playful turn that fits this discussion/);
@@ -918,6 +943,70 @@ test('runtime latches Workers AI quota exhaustion without globally pausing read-
 });
 
 
+
+test('the exact 13:45 production conversation balance now admits the full-size follow-up draft', async () => {
+  const now = '2026-12-13T13:45:55.000Z';
+  const historicalUsed = 71.2727222442627;
+  const database = createD1();
+  database.prepare(`INSERT INTO rusty_usage_reservations
+    (id, bucket, chain_json, estimate, actual, job_id, day_utc, status, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .bind(
+      'historical-13-45-conversation-usage',
+      'aiConversationReturns',
+      JSON.stringify(['aiConversationReturns', 'aiNeurons']),
+      historicalUsed, historicalUsed, 'historical-13-45-conversation-usage',
+      '2026-12-13', 'settled', now, now
+    ).run();
+  const aiCalls = [];
+  const runtime = createRustyWorkerRuntime(env({ DB: database, AI: { async run(model, input) {
+    aiCalls.push({ model, input });
+    return {
+      response: "Blimey, trusting a vendor's graph blindly is like handing the pub landlord your house keys; what would you verify first?",
+      usage: { neurons: 4 }
+    };
+  } } }), { fetchImpl: async () => { throw new Error('no network expected for an isolated draft'); }, clock: { now: () => now } });
+
+  const longThreadEvidence = 'The discussion asks how to verify a vendor claim before relying on an external service. Separate observed measurements from assumptions, and prefer checks another reader can independently repeat. ';
+  const result = await runtime.ports.writing.draftComment({
+    purpose: 'conversation-follow-up',
+    maxInputChars: 12_000,
+    maxOutputTokens: 120,
+    subject: 'A discussion worth continuing',
+    context: longThreadEvidence.repeat(48),
+    sourceText: longThreadEvidence.repeat(48),
+    writingBrief: {
+      version: 'historical-13-45-budget-regression',
+      kind: 'comment',
+      instruction: 'Add one useful follow-up to this exact discussion. Do not invent facts.'
+    }
+  });
+
+  assert.equal(aiCalls.length, 1, 'the production-sized reservation must reach Workers AI');
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics));
+  assert.equal(result.reason, undefined);
+  const reservations = await database.prepare(`SELECT estimate FROM rusty_usage_reservations
+    WHERE bucket = ? AND job_id LIKE ? ORDER BY created_at DESC`)
+    .bind('aiConversationReturns', 'ai-writing:conversation-follow-up:%').all();
+  assert.equal(reservations.results.length, 1);
+  const reservationEstimate = reservations.results[0].estimate;
+  const legacyRemaining = 228 - historicalUsed;
+  assert.ok(reservationEstimate > legacyRemaining,
+    'the exact draft must exceed the old 228-Neuron lane’s 156.7-Neuron remaining balance');
+  assert.ok(reservationEstimate <= 765 - historicalUsed,
+    'the same draft must fit the corrected 765-Neuron lane');
+  const budget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', now);
+  assert.equal(budget.workingLimit, 765);
+  assert.ok(budget.remaining >= 0);
+  const usage = await runtime.repository.getAiUsageReport(now);
+  assert.equal(usage.purposes['conversation-follow-ups'].calls, 1);
+  assert.ok(usage.measured > 0, 'the successful follow-up must settle measured usage');
+  const outcomes = await runtime.researchRepository.listResearchRecords({ kind: 'writing-draft-outcome', limit: 10 });
+  const outcome = outcomes.find(record => record.purpose === 'conversation-follow-up');
+  assert.ok(outcome);
+  assert.equal(outcome.status, 'accepted');
+  assert.equal(outcome.attemptCount, 1);
+});
 
 test('conversation follow-up budget denial is persisted as a pre-inference failure with no provider call', async () => {
   const now = '2026-12-08T02:00:00.000Z';

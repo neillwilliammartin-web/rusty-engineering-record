@@ -2026,13 +2026,29 @@ export function createMoltbookVerificationHandler({
     let secondPass = 2;
     attempts.push(settled[0].attempt, settled[1].attempt);
 
-    // Rusty gets one bounded correction opportunity for each independent parse
-    // that fails local checks. The failed checks are fed back as learning
-    // guidance; no answer is submitted unless both final parses pass and agree.
-    // Provider-call failures are not retried here, and this loop cannot repeat.
+    // If both independent parses return the same source-grounded operands and
+    // explicit but incompatible physical dimensions, another model pass cannot
+    // repair the source evidence. Keep the challenge quarantined without
+    // spending two more calls trying to infer a missing unit.
+    const firstUnitConflict = attempts[0]?.localCheckFailures?.includes('operand-dimensions-conflict') === true;
+    const secondUnitConflict = attempts[1]?.localCheckFailures?.includes('operand-dimensions-conflict') === true;
+    const repeatedGroundedUnitConflict = firstUnitConflict && secondUnitConflict &&
+      attempts[0].operandA === attempts[1].operandA &&
+      attempts[0].operandB === attempts[1].operandB &&
+      attempts[0].operator === attempts[1].operator &&
+      attempts[0].evidence?.operandA === attempts[1].evidence?.operandA &&
+      attempts[0].evidence?.operandB === attempts[1].evidence?.operandB &&
+      attempts[0].unitDiagnostics?.source === attempts[1].unitDiagnostics?.source &&
+      attempts[0].unitDiagnostics?.operandA === attempts[1].unitDiagnostics?.operandA &&
+      attempts[0].unitDiagnostics?.operandB === attempts[1].unitDiagnostics?.operandB;
+
+    // Rusty gets one bounded correction opportunity for correctable local
+    // failures. The failed checks are fed back as learning guidance; no answer
+    // is submitted unless both final parses pass and agree. Provider-call
+    // failures are not retried here, and this loop cannot repeat.
     for (const index of [0, 1]) {
       const current = index === 0 ? first : second;
-      if (current || settled[index].status !== 'fulfilled' || expiry <= clock() + 5000) continue;
+      if (repeatedGroundedUnitConflict || current || settled[index].status !== 'fulfilled' || expiry <= clock() + 5000) continue;
       const failedAttempt = attempts[index];
       const repairPass = index === 0 ? 3 : 4;
       const repairLearning = [{
