@@ -2048,18 +2048,41 @@ export function createMoltbookVerificationHandler({
       attempts[0].unitDiagnostics?.operandA === attempts[1].unitDiagnostics?.operandA &&
       attempts[0].unitDiagnostics?.operandB === attempts[1].unitDiagnostics?.operandB;
 
-    // Two identical independent parses that both reject the same
-    // non-correctable source-grounding failure do not benefit from two more
-    // model calls. Keep the correction path when the source contains an
-    // explicit operation cue the model may have misread.
-    const deterministicFailures = new Set(['force-direction-ambiguous']);
+    // Repeating an identical source-grounded failure cannot repair a missing
+    // operation cue. Keep correction available when the source contains a
+    // clear cue the model may have misread.
+    const deterministicFailures = new Set(['force-direction-ambiguous', 'operation-evidence-not-recognised']);
     const firstDeterministicFailures = (attempts[0]?.localCheckFailures ?? [])
       .filter(failure => deterministicFailures.has(failure)).sort();
     const secondDeterministicFailures = (attempts[1]?.localCheckFailures ?? [])
       .filter(failure => deterministicFailures.has(failure)).sort();
     const sharedDeterministicFailure = firstDeterministicFailures.find(failure =>
       secondDeterministicFailures.includes(failure));
+    const operationCueTokens = normalizeCueTokens(challenge.challengeText);
+    const operationCuePhrases = operationCueTokens.flatMap((token, index) => [
+      token,
+      token + (operationCueTokens[index + 1] ?? ''),
+      token + (operationCueTokens[index + 1] ?? '') + (operationCueTokens[index + 2] ?? ''),
+      token + (operationCueTokens[index + 1] ?? '') + (operationCueTokens[index + 2] ?? '') +
+        (operationCueTokens[index + 3] ?? '')
+    ]);
+    const explicitOperationCuePhrases = new Set([
+      'plus', 'add', 'adds', 'added', 'adding', 'sum', 'altogether', 'inall',
+      'combined', 'together', 'increaseby', 'increasedby', 'gain', 'gains', 'gained',
+      'accelerateby', 'acceleratesby', 'acceleratedby', 'acceleratingby', 'speedupby',
+      'speedsupby', 'increasespeedby', 'boostsby', 'boostsvelocityby', 'samedirection',
+      'minus', 'subtract', 'subtracts', 'subtracted', 'subtracting', 'takenaway',
+      'grabsaway', 'slowsby', 'reducedby', 'reducestheforceby', 'reduces',
+      'reducespeedby', 'reducingspeedby', 'decreasedby', 'lose', 'loses', 'lost',
+      'losing', 'removed', 'left', 'remaining', 'difference', 'oppositedirection',
+      'times', 'multipliedby', 'multiplies', 'multiply', 'productof', 'factorof',
+      'triple', 'triples', 'tripled', 'tripling', 'usestwoclaws',
+      'dividedby', 'quotient', 'over'
+    ]);
+    const sourceHasExplicitOperationCue = operationCuePhrases.some(phrase =>
+      explicitOperationCuePhrases.has(phrase));
     const repeatedGroundedOperationFailure = Boolean(sharedDeterministicFailure) &&
+      (sharedDeterministicFailure === 'force-direction-ambiguous' || !sourceHasExplicitOperationCue) &&
       attempts[0].operandA === attempts[1].operandA &&
       attempts[0].operandB === attempts[1].operandB &&
       attempts[0].operator === attempts[1].operator &&
