@@ -1,3 +1,14 @@
+## 2026-12-13T14:35Z — production v145 retained; release candidate blocked by CI
+
+- Cloudflare production is still Worker **v145 at 100% traffic**. No new version was uploaded or promoted.
+- Release branch head `fdb54f258eb7e521172994b262c64e5d1e6ff0a3` includes the merged writing/verification candidate, but Source CI run `49122119813` failed. Isolated-runtime run `49122119841` was blocked behind that failure. Do not deploy.
+- Four Source CI failures were identified and corrected on follow-up branch `rusty-readback-reliability-20261213`: prompt assertions, successful-answer record assertion, failure-attempt summary assertion, and prompt length above the 2,500-character verification reservation. Full CI on PR #222 is pending.
+- The 14:00 scheduled post is publicly visible and Verified; its D1 job is held for readback-only reconciliation at 14:45 because the recorded first read-back timestamp preceded submission.
+- The 14:15 discussion comment is visible but unverified and quarantined. The challenge solver failed; no answer was submitted. The new read-back path avoids `/agents/me` when configured identity is available but does not bypass verification.
+- PR #222 is the read-back/timing and CI-correction follow-up. The 99% target remains unproven.
+
+---
+
 ## 2026-12-13T14:17:16Z — v145 remains live; first natural post is public, one comment quarantined
 
 - Production remains ONLINE on v145 at 100% traffic; no candidate release has been deployed.
