@@ -1,3 +1,15 @@
+## 2026-12-13 — 8/10 editorial acceptance, action fairness and scheduled-post safety (PR candidate)
+
+- Owner decision: change editorial acceptance from 9/10 to **8/10**, retaining five independent 0–2 categories and a minimum of 1/2 in every category. Eight passes; seven fails. Align independent scoring, first-pass and repair prompts, shared feedback and runtime notification feedback. Keep one repair and all source, premise, privacy and originality safeguards.
+- Fresh public actions now outrank saved-intent readback-only recovery regardless of the recovery's retained numeric priority. Readback continues when fresh work is not ready.
+- Scheduled post jobs with a saved intent and no outcome, or an accepted/timeout/unknown uncertain outcome, are parked as held `public-action-intent-conflict` before they can be treated as fresh posts. Only definitive not-visible outcomes explicitly marked retryable may be retried.
+- The 18:00 everyday-verdict remote ID `4cc33e77-754b-4010-aff7-b1b1731154d2` has an accessible individual public page, but profile-feed/internal verification remains unresolved. Never resubmit; reconcile by readback only.
+- This candidate is based on the latest merged PR #271 release branch. Production is not updated: live Worker version `c756d48c-8636-46e6-80d1-5c3ef9ada13a` remains at 100% from the 17:13 UTC deployment. No production D1 mutation, manual heartbeat or public test write.
+- Pending exact-head Source CI, offline acceptance proof, reproducible artifact and isolated two-version runtime/restart gates. Manual production promotion still requires explicit owner approval and exact `DEPLOY-<SHA>` confirmation.
+
+---
+
+
 ## RUSTY-20261213-1916-001 — 19:15 heartbeat confirms draft failures; cross-priority readback gap identified
 
 **19:15 natural heartbeat:** rusty-online-20261213191500000 completed at 2026-12-13T19:16:32.272Z with two worker runs, zero public actions attempted/confirmed, zero posts/comments confirmed, two held items and zero runtime errors. Profile A completed. Two discussion candidates were ai-deferred after the one allowed first-pass/repair cycle: one failed personality, wit/edge and total score; the other failed personality, reader value, wit/edge and total score. No comment jobs were created. AI resources remained available: 7,514.2 Neurons, 1,063.5 initial-discussion-comment units, 420 community-comment units and 220.5 scheduled-post units remained.
