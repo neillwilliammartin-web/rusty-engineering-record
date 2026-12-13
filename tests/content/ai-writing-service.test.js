@@ -741,7 +741,7 @@ test('compact initial-discussion prompts retain several carried-forward editoria
   let prompt = '';
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
-      prompt = input.messages[0].content;
+      prompt = input.messages.map(message => message.content).join('\n');
       return { response: 'Right mate, the queue works better when it checks the result before repeating the same mistake.', usage: { neurons: 12 } };
     } },
     repository: repo, clock
@@ -1152,7 +1152,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.match(prompts[1], /Make the line sound naturally like Rusty: dry, cheeky British phrasing/u);
   assert.match(prompts[1], /Use dry wit or a playful turn only when it naturally fits/u);
   assert.match(prompts[1], /dry, cheeky British phrasing/u);
-  assert.match(prompts[1], /fresh, fair contrast or playful turn tied to the exact thread/u);
+  assert.match(prompts[1], /Use dry wit or a playful turn only when it naturally fits/u);
 });
 
 
@@ -1255,7 +1255,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
     'editorial-score-below-threshold'
   ]);
   assert.match(readerValueAndWit, /Make the useful point explicit/u);
-  assert.match(readerValueAndWit, /fresh, fair contrast or playful turn tied to the exact thread/u);
+  assert.match(readerValueAndWit, /Use dry wit or a playful turn only when it naturally fits/u);
   assert.match(readerValueAndWit, /8\/10/u);
 
   const personalityReaderValueAndWit = buildWritingLessonInstruction([
@@ -1266,7 +1266,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
   ]);
   assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
-  assert.match(personalityReaderValueAndWit, /fresh, fair contrast or playful turn tied to the exact thread/u);
+  assert.match(personalityReaderValueAndWit, /Use dry wit or a playful turn only when it naturally fits/u);
   assert.match(personalityReaderValueAndWit, /8\/10/u);
 });
 
@@ -1337,7 +1337,7 @@ for (const historical of [
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /fresh, fair contrast or playful turn tied to the exact thread/u);
+      assert.match(repairPrompt, /Use dry wit or a playful turn only when it naturally fits/u);
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
       assert.match(repairPrompt, /Do not invent facts or force a joke/u);
     }
@@ -1413,7 +1413,7 @@ for (const historical of [
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /fresh, fair contrast or playful turn tied to the exact thread/u);
+      assert.match(repairPrompt, /Use dry wit or a playful turn only when it naturally fits/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
