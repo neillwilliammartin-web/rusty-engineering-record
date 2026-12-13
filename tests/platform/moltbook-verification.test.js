@@ -1632,7 +1632,7 @@ test('replays captured two-claw multiplier when the source explicitly says it us
   }]);
 });
 
-test('replays distinct dominant and submissive claw forces as a grounded total', { timeout: 15000 }, async () => {
+test('holds distinct dominant and submissive claw forces without a stated common direction', { timeout: 15000 }, async () => {
   const challenge = 'A lobster\'s dominant claw exerts twenty six newtons and the submissive claw exerts fourteen newtons, what is the total force?';
   const replay = await verifyCapturedChallenge(challenge, {
     operandA: 26, operandB: 14, operator: '+', confidence: 0.99,
@@ -1641,8 +1641,8 @@ test('replays distinct dominant and submissive claw forces as a grounded total',
     opE: 'total force',
     qE: 'total force'
   });
-  assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
-  assert.equal(replay.submissions[0].answer, '40.00');
+  assert.notEqual(replay.result.status, 'verified');
+  assert.equal(replay.submissions.length, 0);
 });
 
 test('replays the captured OCR acceleration challenge with matching centimetres-per-second units', { timeout: 15000 }, async () => {
@@ -1684,7 +1684,7 @@ test('keeps the captured force-by-velocity product quarantined because the units
 });
 
 
-test('replays the captured two-claw force sum with distinct force values', { timeout: 15000 }, async () => {
+test('holds separate claw magnitudes without a stated common direction', { timeout: 15000 }, async () => {
   const challenge = "ThIs] LoO b-S tEr^'S ClAw- FoR cE_iS- tHiR tY TwO~ NeW ToNs\\\\ AnD| ThE- OtHeR{ ClAw} HaS^ FoU rTeEn< NeW ToNs, WhAt/ Is- ToTaL> FoRcE?";
   const replay = await verifyCapturedChallenge(challenge, {
     operandA: 32, operandB: 14, operator: '+', confidence: 0.99,
@@ -1693,8 +1693,8 @@ test('replays the captured two-claw force sum with distinct force values', { tim
     opE: 'ToTaL> FoRcE',
     qE: 'ToTaL> FoRcE'
   });
-  assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
-  assert.equal(replay.submissions[0].answer, '46.00');
+  assert.notEqual(replay.result.status, 'verified');
+  assert.equal(replay.submissions.length, 0);
 });
 
 test('replays the captured force multiplied by four lobsters', { timeout: 15000 }, async () => {
