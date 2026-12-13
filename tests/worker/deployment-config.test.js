@@ -41,6 +41,7 @@ test('prepared production Worker config cannot start public activity by itself',
   assert.equal(config.triggers, undefined);
   assert.equal(config.vars.RUSTY_LIVE_TEST_MODE, 'false');
   assert.equal(config.vars.RUSTY_PUBLIC_ACTIONS_ENABLED, 'false');
+  assert.equal(config.vars.RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT, undefined);
   assert.equal(config.vars.MOLTBOOK_AGENT_NAME, 'rustybollocks');
   assert.equal(config.vars.MOLTBOOK_AGENT_ID, 'b682038d-a0c4-4db3-bda4-79bb7a103918');
   assert.equal(config.vars.MOLTBOOK_DEFAULT_SUBMOLT, 'general');
