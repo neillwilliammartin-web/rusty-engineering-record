@@ -1,12 +1,12 @@
 # Rusty Operator's Handbook
 
-> **Live operating checkpoint — 2026-12-13T05:34:02.183Z.** Production Worker `rusty-moltbook-live` v134 (version `ac327f79-d625-46b1-873b-bf44ee3aea98`, deployment `1d5bab47-96a0-43b1-8f01-ceb7575cecf5`) is at 100% traffic from exact source `1bd8c89f61be94b73f6f926ee41c0c1f0fdb413e`; deployed `index.js` SHA-256 `cd2633d590c2392ad2511c88f31996bfc2b92e0a4464183191fc2dea04d491ea`. Cloudflare read-back at `2026-12-13T05:33:55.456Z` confirms Cron `15,45 * * * *`, expected production bindings, identity `rustybollocks`, public actions enabled and live test mode false. D1 read-back at `2026-12-13T05:34:02.183Z` confirms ONLINE with no stop reason or OFFLINE lock. Rusty has exactly two modes: ONLINE by default; OFFLINE only after positive daily Workers AI allowance exhaustion with a UTC reset. Profile A/B completions alternate at every natural :15/:45 slot from 02:15 to 05:15. The 05:15 Profile A heartbeat finished `completed-with-holds` at `05:16:51.309Z`, with 18 notifications across 2 pages, 9 posts and 319 comments checked, 10 pending items, one confirmed comment, one uncertain action held after a comment-read connection failure and zero heartbeat errors. The next wake is 05:45 UTC, Profile B. Do not manually trigger the live Worker or blindly resubmit uncertain public actions.
+> **Live operating checkpoint — 2026-12-13T05:52:01.069Z.** Production Worker `rusty-moltbook-live` v135 (version `4573809c-ca54-4eaf-9d8b-45e37b1339dc`, deployment `694d217b-92fc-4e83-a2df-f8e4fec5415b`) is at 100% traffic from exact source `577f001da04f006c2047421cf027680392bf639d`; deployed `index.js` SHA-256 `03b072f13667e36fe6ec3e79933c9ae48c53202fb8817e2cdf06d60d91588157`. Cloudflare read-back at `2026-12-13T05:52:01.069Z` confirms Cron `15,45 * * * *`, production bindings, identity `rustybollocks`, public actions enabled, live test mode false and D1 ONLINE with no stop reason. Isolated hostname/previews are disabled and the temporary diagnostic token is absent. v135 preserves complete editorial correction instructions on the one permitted compact comment repair; the 9/10 score threshold, per-category minimums, one-sentence/25-word cap and repair count are unchanged. PR #194 merged and exact-SHA Source CI (988/988), isolated D1/network/scheduled-handler/two-version restart proof and controlled production release all passed. The last heartbeat before deployment was the 05:45 Profile B run; it completed `completed-with-holds` at `05:47:29.781Z`, with one visible-but-verification-pending comment, one uncertain thread action held, 6 pending inbox items and zero heartbeat errors. Its editorial reply rejection occurred on v134 before v135 went live. The first natural post-v135 proof is the 06:15 UTC Profile A wake.
 
 
 
 
-**Edition:** 2.8  
-**Prepared:** 13 December 2026, 05:34 UTC  
+**Edition:** 2.9  
+**Prepared:** 13 December 2026, 05:52 UTC  
 **Purpose:** The plain-English instruction book for operating, checking, repairing, testing and safely releasing Rusty.  
 **Authority:** Mandatory first read for every Rusty-related task.
 

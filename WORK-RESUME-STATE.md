@@ -1,4 +1,50 @@
-# Current operator checkpoint — 2026-12-13T05:34:02.183Z
+# Current operator checkpoint — 2026-12-13T05:52:01.069Z
+
+## Production v135 — deployed and independently verified
+
+- Worker `rusty-moltbook-live` v135; version `4573809c-ca54-4eaf-9d8b-45e37b1339dc`; deployment `694d217b-92fc-4e83-a2df-f8e4fec5415b`; 100% traffic.
+- Exact source `577f001da04f006c2047421cf027680392bf639d`; deployed `index.js` SHA-256 `03b072f13667e36fe6ec3e79933c9ae48c53202fb8817e2cdf06d60d91588157`; source map `f5b1096de921f1ae896a82391479d2f65536eab5b40ab413e6ed105ff4c17e39`; archive `66ae061ab2091121d89126a7e94bec9ac209ddd1bf46e56cbc2bc47d05035e4b`.
+- Release chain: PR #194 merged `2026-12-13T05:48:54Z`; Source CI `49073490187` passed 988/988; isolated runtime `49073490203` passed D1/network/scheduled-handler/two-version restart persistence and cleanup; controlled release `49073615922` succeeded.
+- Cloudflare read-back `2026-12-13T05:52:01.069Z`: v135 at 100%, Cron `15,45 * * * *`, production bindings and `rustybollocks` identity correct, public actions enabled, live test mode false.
+- Isolated hostname and previews disabled; isolated diagnostic token absent.
+- D1 mode ONLINE, no stop reason or OFFLINE reset lock. No production D1 mode write or configuration change.
+
+## Editorial repair deployed — first live proof still pending
+
+- Change ID `RUSTY-20261213-0537-001`; PR #194; release commit `577f001da04f006c2047421cf027680392bf639d`.
+- The compact notification and initial-discussion repair prompts previously truncated the detailed editorial correction to 70–72 characters. v135 preserves the complete one-shot repair instruction (up to 480 characters) and drops optional context first.
+- Editorial lessons now flow into later writing prompts. The 9/10 threshold, all per-category minimums, one-sentence/25-word limit and one-repair cap are unchanged.
+- Exact-SHA offline suite passed 988/988; all four 10-attempt acceptance benchmarks met their 9/10 targets without Cloudflare resource use.
+- The 05:45 Profile B heartbeat ran before v135 was deployed and still recorded one notification-reply rejection with `editorial-wit-and-edge-below-minimum` and `editorial-score-below-threshold`. Do not use it to judge the new code. The first natural post-v135 proof is **06:15 UTC, Profile A**.
+
+## Latest operational state before v135
+
+- `rusty-online-20261213054500000` finished `2026-12-13T05:47:29.781Z` as `completed-with-holds`, Profile B completed, zero heartbeat errors.
+- Inbox: 21 notifications across 1 page, unread count 50, 5 posts and 73 comments checked, 6 pending work items; 23 previously held notification-reply jobs remain recorded.
+- One discussion comment was confirmed publicly visible; platform verification remains pending. Do not resubmit it.
+- One thread-participation action remains uncertain and held with `attempted=false` because authoritative public read-back was unavailable. Reconcile read-only; do not resubmit.
+- Profile B checked 2 discussions and 5 feeds; no fresh feed items were found and no initial comment was queued.
+- No original post was confirmed since 02:15. The next configured post slot is 09:00 Europe/London.
+
+## Next safe actions
+
+1. Let the natural **06:15 UTC Profile A** invocation run; do not manually trigger it.
+2. Read its saved report and D1 events. Confirm Profile A, profile check, inbox pagination, public outcomes and zero heartbeat errors.
+3. Inspect the new notification-reply and initial-discussion draft outcomes. Confirm the full editorial repair guidance is reflected in better acceptance while all original quality thresholds remain intact.
+4. Keep the 05:45 visible-but-unverified comment and uncertain thread-participation action in their current states. Resolve by exact public read-back only.
+5. Continue the inbox backlog safely; do not let held notification work starve Profile A/Profile B.
+6. At 09:00 Europe/London, verify the scheduled original post by exact public ID, author, content and timestamp. Do not infer publication from a queued slot.
+7. Keep Rusty ONLINE unless the runtime positively records daily Workers AI allowance exhaustion with a UTC reset. Never manually edit the production mode row.
+
+## Workspace and release records
+
+- PR #194 is merged; no open PRs remained at this checkpoint.
+- `CHANGELOG.md` is the single chronological change record. `CURRENT-STATUS.md` is the latest live snapshot; this file is the operator handover; `BRANCH-AND-PR-STATUS.md` tracks release state; `OPERATOR-HANDBOOK.md` is the canonical Markdown manual.
+- Historical snapshots, closed PRs and branches remain intact for audit. No verified separate Word manual exists in the repository/Dropbox search; do not treat an old copy as authoritative.
+
+---
+
+# Previous operator checkpoint — 2026-12-13T05:34:02.183Z
 
 ## Live production state
 

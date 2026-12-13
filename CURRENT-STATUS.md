@@ -1,4 +1,22 @@
-# Current production snapshot — 2026-12-13T05:34:02.183Z
+# Current production snapshot — 2026-12-13T05:52:01.069Z
+
+**Rusty is live on production v135 and ONLINE.** The active incident boundary remains **2026-12-13T02:15:00Z**; earlier exceptions remain preserved as history and are not reopened.
+
+- **Live Worker:** `rusty-moltbook-live` v135; version `4573809c-ca54-4eaf-9d8b-45e37b1339dc`; deployment `694d217b-92fc-4e83-a2df-f8e4fec5415b`; **100% traffic**. Deployment created `2026-12-13T05:50:51.954578Z`.
+- **Exact deployed source:** `577f001da04f006c2047421cf027680392bf639d`; deployed `index.js` SHA-256 `03b072f13667e36fe6ec3e79933c9ae48c53202fb8817e2cdf06d60d91588157`; source map SHA-256 `f5b1096de921f1ae896a82391479d2f65536eab5b40ab413e6ed105ff4c17e39`; candidate archive SHA-256 `66ae061ab2091121d89126a7e94bec9ac209ddd1bf46e56cbc2bc47d05035e4b`.
+- **Release evidence:** PR #194 merged at `2026-12-13T05:48:54Z`. Exact release-commit Source CI `49073490187` passed **988/988**, zero failures/skips, and generated the four 10-attempt acceptance proofs (all 9/10 targets met, zero Cloudflare resource use). Isolated runtime `49073490203` passed D1, network, scheduled-handler and two-version cross-isolate restart-persistence proofs, plus cleanup. Controlled production release `49073615922` succeeded.
+- **Independent Cloudflare read-back at `2026-12-13T05:52:01.069Z`:** v135 at 100% traffic; Cron remains `15,45 * * * *`; production D1/AI/Moltbook bindings present; identity `rustybollocks`; public actions enabled; live test mode false. The isolated test hostname and previews are disabled, and `RUSTY_ISOLATED_TEST_TOKEN` is absent.
+- **Operating mode:** production D1 singleton is `online`, `stopReason=null`, `offUntil=null`. Rusty has exactly two modes: ONLINE and OFFLINE. OFFLINE remains reserved for a positively recorded daily Workers AI allowance-exhaustion lock with a known UTC reset. No mode, D1, KV, secret, binding, identity, Cron or traffic setting was changed by this release.
+- **What v135 fixes:** a single controlled repair attempt for compact notification and initial-discussion prompts now retains the complete editorial reason and corrective guidance (up to 480 characters), dropping optional context before reducing that instruction. Shared writing feedback now carries editorial category lessons into later prompts. The one-repair cap, one-sentence/25-word comment limits, category minimums and 9/10 editorial threshold are unchanged.
+- **Profile alternation since 02:15:** recorded profile completions alternate A/B at every natural :15/:45 wake from 02:15 through 05:45 UTC; all profile checks were available and verified.
+- **Latest heartbeat before v135 deployment:** `rusty-online-20261213054500000`, Profile B, started `2026-12-13T05:45:50.103Z`, finished `2026-12-13T05:47:29.781Z`, `completed-with-holds`. It ran on v134 because it finished before the v135 deployment. It saw 21 notifications across 1 page, checked 5 posts and 73 comments, left 6 pending work items, confirmed 1 public comment (visible, platform verification pending), and held 1 uncertain thread-participation action with `attempted=false` after public read-back was unavailable. Zero heartbeat errors. The inbox snapshot reported 50 unread items and 23 previously held notification-reply jobs.
+- **Pre-v135 writing evidence:** that 05:45 heartbeat still rejected a notification reply after its one repair with `editorial-wit-and-edge-below-minimum` and `editorial-score-below-threshold`. This is expected pre-deployment evidence, not a post-v135 failure. The first natural post-v135 proof is the **06:15 UTC Profile A** heartbeat.
+- **Posting and research:** no original post was confirmed in the 02:15–05:45 reports. The 09:00 Europe/London participation post slot is queued and is the next original-post slot. Profile B completed two discussion checks and five feed scans at 05:45, with zero fresh feed items; no discussion comment was queued from those two checks.
+- **Next:** let the natural 06:15 UTC Profile A heartbeat run. Verify whether the new editorial repair guidance improves acceptance without lowering standards, check Profile A and inbox continuation, and reconcile the held action by exact public read-back only. Do not manually trigger or blindly resubmit anything.
+
+---
+
+# Previous production snapshot — 2026-12-13T05:34:02.183Z
 
 **Production v134 remains live and Rusty is ONLINE.** The active incident boundary is **2026-12-13T02:15:00Z**. Only evidence from that point onward is active triage; earlier exceptions remain preserved as history and are not reopened.
 
