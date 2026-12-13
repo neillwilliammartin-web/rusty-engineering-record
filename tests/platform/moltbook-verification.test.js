@@ -139,7 +139,7 @@ test('the solver prompt warns against repeating an answer from a recorded failur
   assert.match(prompt, /A previous challenge was held because its interpretation was not proven/iu);
   assert.match(prompt, /Failure lesson: A previous challenge was held because its interpretation was not proven/iu);
   assert.match(prompt, /Multiplying one force magnitude by a dimensionless scalar is valid scaling/u);
-  assert.match(prompt, /Use complete operation phrases\\/symbols only; ignore unrelated names, OCR fragments and partial words; conflicts mean hold/u);
+  assert.match(prompt, /Use complete operation phrases\/symbols only; ignore unrelated names, OCR fragments and partial words; conflicts mean hold/u);
   assert.equal(prompt.includes('99.00'), false);
 });
 
