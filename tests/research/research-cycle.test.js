@@ -329,7 +329,7 @@ test('AI Neuron exhaustion preserves unseen replies and stops lower-priority dis
     ] }; },
     async listDiscussions() { return [{ id: 'lower-priority-new-thread', title: 'Another AI agent discussion', summary: 'A detailed discussion about AI agents, memory and useful contributions across multiple conversations.', tags: ['AI'], activityScore: 9, createdAt: '2026-12-08T22:30:00Z', commentCount: 0, authorId: 'human', authorName: 'Human', url: 'https://www.moltbook.com/post/lower-priority-new-thread' }]; }
   };
-  const writing = { async draftComment() { calls += 1; return { accepted: false, reason: 'neuron-budget-reservation-denied' }; } };
+  const writing = { async draftComment() { calls += 1; return { accepted: false, reason: 'exhausted' }; } };
   const first = await runAutonomousResearchCycle({ now: '2026-12-08T23:30:00Z', settings: { interests: ['AI'] }, sources, writing,
     repository: { ...repository, async saveJob() { throw new Error('no public job after denied AI reservation'); } } });
   assert.equal(first.conversationRepliesAttempted, 1);
@@ -349,6 +349,41 @@ test('AI Neuron exhaustion preserves unseen replies and stops lower-priority dis
   assert.equal(calls, 2);
   assert.equal(saved.newCommentsSinceJoin, 1);
   assert.deepEqual(saved.deferredCommentIds, []);
+});
+
+test('D1 AI budget exhaustion defers a new discussion until UTC reset and stops lower-priority drafts', async t => {
+  const { repository } = await temporaryRepository(t);
+  const discussions = [1, 2].map(index => ({
+    id: `budget-discussion-${index}`,
+    title: `AI agent discussion ${index}`,
+    summary: 'A detailed discussion about AI agents, useful memory and practical contributions across conversations.',
+    tags: ['AI'], activityScore: 9, createdAt: '2026-12-08T22:30:00Z',
+    commentCount: 0, authorId: `human-${index}`, authorName: `Human ${index}`,
+    url: `https://www.moltbook.com/post/budget-discussion-${index}`
+  }));
+  let calls = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-08T23:30:00Z',
+    settings: { interests: ['AI'] },
+    sources: {
+      async listDiscussions() { return discussions; },
+      async getDiscussionThread(id) {
+        const item = discussions.find(value => value.id === id);
+        return { available: true, post: { title: item.title, content: item.summary }, comments: [] };
+      }
+    },
+    writing: { async draftComment() { calls += 1; return { accepted: false, reason: 'exhausted' }; } },
+    repository
+  });
+  assert.equal(result.initialThreadsChecked, 1);
+  assert.equal(result.initialCommentsSkipped, 1);
+  assert.equal(calls, 1, 'D1 exhaustion must stop further optional AI drafts');
+  const saved = await repository.listResearchRecords({ kind: 'discussion-candidate' });
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].status, 'ai-deferred');
+  assert.equal(saved[0].lastDraftReason, 'exhausted');
+  assert.equal(saved[0].nextAttemptAt, '2026-12-09T00:00:00.000Z');
+  assert.equal(saved[0].skipUntil, null);
 });
 
 test('conversation follow-up drafting is capped at three attempts per research cycle without losing later replies', async t => {
