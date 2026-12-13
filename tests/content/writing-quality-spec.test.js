@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   EDITORIAL_SCORE_CATEGORIES, EDITORIAL_SCORE_RULES,
-  WRITING_LESSON_GUIDANCE, buildWritingLessonInstruction,
+  WRITING_LESSON_GUIDANCE, buildEditorialLessonReasons, buildWritingLessonInstruction,
   scoreMoltbookEditorialDraft
 } from '../../src/content/writing-quality-spec.js';
 import {
@@ -102,4 +102,23 @@ test('comment and notification reply validators emit only mapped lesson categori
       assert.ok(WRITING_LESSON_GUIDANCE[reason], 'unmapped writing reason: ' + reason);
     }
   }
+});
+
+
+test('an eight-point draft teaches the exact one-point editorial categories before repair', () => {
+  const review = scoreMoltbookEditorialDraft(
+    'The queue is longer because the tool keeps repeating the same mistake, but nobody checks the result.'
+  );
+  assert.equal(review.total, 8);
+  assert.equal(review.passed, false);
+  const reasons = buildEditorialLessonReasons(review);
+  assert.deepEqual(reasons, [
+    'editorial-personality-needs-improvement',
+    'editorial-wit-and-edge-needs-improvement',
+    'editorial-score-below-threshold'
+  ]);
+  const instruction = buildWritingLessonInstruction(reasons);
+  assert.match(instruction, /natural dry, cheeky British voice/u);
+  assert.match(instruction, /fresh, fair contrast or playful turn/u);
+  assert.match(instruction, /9\/10/u);
 });
