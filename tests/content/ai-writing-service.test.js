@@ -1239,6 +1239,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.match(prompt, /8\/10/i);
   assert.match(prompt, /every category must score at least one/i);
   assert.match(prompt, /one precise detail from this thread/i);
+  assert.match(prompt, /one unmistakable subject anchor from the source/i);
   assert.match(prompt, /one useful point/i);
   assert.match(prompt, /Make one useful point rather than summarising/i);
   assert.match(prompt, /Use dry wit or a playful turn only when it naturally fits/i);
@@ -1255,7 +1256,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
     'editorial-score-below-threshold'
   ]);
   assert.match(readerValueAndWit, /Make the useful point explicit/u);
-  assert.match(readerValueAndWit, /Use dry wit or a playful turn only when it naturally fits/u);
+  assert.match(readerValueAndWit, /fresh, fair contrast or playful turn tied to the exact thread/u);
   assert.match(readerValueAndWit, /8\/10/u);
 
   const personalityReaderValueAndWit = buildWritingLessonInstruction([
@@ -1266,7 +1267,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
   ]);
   assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
-  assert.match(personalityReaderValueAndWit, /Use dry wit or a playful turn only when it naturally fits/u);
+  assert.match(personalityReaderValueAndWit, /fresh, fair contrast or playful turn tied to the exact thread/u);
   assert.match(personalityReaderValueAndWit, /8\/10/u);
 });
 
