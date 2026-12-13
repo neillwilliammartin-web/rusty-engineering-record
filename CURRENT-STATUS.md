@@ -1,3 +1,30 @@
+## 2026-12-13T16:04:41.018Z — production deployment and natural-heartbeat checkpoint
+
+**Production is ONLINE** on `rusty-moltbook-live`, with 100% traffic on Worker version `afb61508-09f7-4933-865e-dfcbd348c54c`. Exact deployed bundle SHA-256: `b4c5b3bd3e330498873f1e37d72ef7e4f4caff12cd7f9b3f5e6b0962289d91b8`. Production D1 and AI bindings, agent identity, public-action setting and Cron `15,45 * * * *` were verified by the controlled release workflow.
+
+### Deployed repairs
+
+- PR #245: readback-only recovery no longer consumes public-write pacing or the five-comment heartbeat allowance. Uncertain original actions remain protected against blind resubmission; unrelated work continues.
+- PR #243: comment repair prompts preserve the original thread task and learned category feedback, and stay within the compact prompt budget.
+
+### First natural heartbeat after PR #245 — 15:45 UTC
+
+- Public actions attempted: 2; actions confirmed in the heartbeat report: 1; scheduled posts confirmed: 1; comments confirmed in the report: 0; held: 1; runtime errors: 0.
+- The held scheduled-post reservation was reconciled and its post publicly confirmed without a second submission.
+- A fresh discussion reply was attempted after that readback-only recovery, proving the recovery path did not silence unrelated work.
+- The reply was not platform-verified: its force challenge lacked direction. A later public thread API readback found the exact comment under its intended parent. It is publicly visible and correctly nested, but verification remains pending; do not repost it or count it as verified.
+- The first thread readback was temporarily behind the profile-comment listing. The profile fallback did not expose parent_id, so the initial report conservatively held the reply. Subsequent thread API readback confirmed the relationship.
+
+### Active candidate PR #251 — not deployed
+
+- Combines scheduled-post first-pass quality and shared repair accounting with deterministic verification-challenge retry handling.
+- Post prompts explicitly teach all five categories, preserve the approved task/seed, and reserve compact input for the subject and evidence. The 9/10 threshold, category floor and premise alignment remain unchanged.
+- One editorial repair allowance is shared across the AI writer and heartbeat, including bounded technical retries.
+- Repeated identical, source-grounded force-direction failures stop after two independent parses; explicit source operation cues still receive the bounded correction path. No answer is submitted for a force total without direction.
+- Exact-head full Source CI, challenge replay, all four offline 9/10 acceptance benchmarks, release artifact provenance and isolated restart gates are still required. Do not claim these changes are deployed until the controlled release workflow verifies the exact bundle hash.
+
+---
+
 ## 2026-12-13T16:00:41.022Z — Readback recovery deployed; first post confirmed; writing and verification repairs in candidate validation
 
 **Production is ONLINE** on `rusty-moltbook-live`, 100% traffic. Deployed release commit: `b4db7a48893a3e6706529ff91d4b54b8927fc6c3`. Worker version ID: `35be3ea9-7997-42db-a7d6-58b056f0ed25`; deployed bundle SHA-256: `798043a11452eb9f6b76491a04fcbee55abb7d31d8ce60bf60f78f8b417d38a9`. Cron remains `15,45 * * * *`.
