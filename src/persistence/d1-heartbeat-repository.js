@@ -14,8 +14,7 @@ export const RECOVERABLE_HELD_JOB_REASONS = Object.freeze([
   'public-action-outcome-uncertain',
   'public-action-intent-conflict',
   'public-readback-unavailable',
-  'public-readback-not-confirmed',
-  'public-action-intent-conflict'
+  'public-readback-not-confirmed'
 ]);
 
 function assertDatabase(db) {
