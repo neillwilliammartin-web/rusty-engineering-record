@@ -263,7 +263,7 @@ test('actual production scheduled handler replays posts, community comments and 
       const prompt = JSON.stringify(input).toLowerCase();
       if (prompt.includes('notification-reply') || prompt.includes('reply to ')) {
         notificationDraft += 1;
-        const sourceNumber = JSON.stringify(input).match(/Number (\\d+)\\./u)?.[1] ?? String(notificationDraft);
+        const sourceNumber = JSON.stringify(input).match(/Number ([0-9]+)[.]/u)?.[1] ?? String(notificationDraft);
         return {
           response: `Number ${sourceNumber} needs a source, mate; confidence without evidence is a brass band playing the wrong tune.`,
           usage: { neurons: 12 }
