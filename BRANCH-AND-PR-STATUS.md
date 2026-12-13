@@ -1,9 +1,11 @@
-# Branch / PR checkpoint — assistant-operated release automation (2026-12-13T20:33:51.764Z)
+# Branch / PR checkpoint — automatic release pipeline proven (2026-12-13T20:44:25.236Z)
 
-- Candidate: `fix/assistant-operated-release-pipeline-20261213`, based on `rusty-production-release-20261211` at `e9cd2c4849681422251fc071fd7884b3aaf127b2`.
-- Purpose: restore the automatic `workflow_run` production route, previously hard-disabled by `&& false`.
-- Guard: successful isolated runtime workflow, push event, exact production-release branch, upstream actor `neillwilliammartin-web`. All existing exact-SHA artifact, offline proof, isolated proof, provenance, migration and Cloudflare verification gates remain. Manual dispatch is emergency-only.
-- Pending: exact-head Source CI, PR merge, post-merge Source CI and isolated runtime/restart proof, automatic production release, and independent Cloudflare read-back.
+- PR #275 merged to `main` as `27c0555c9b250b20e59becc93b72bf304d39c28b`; default-branch workflow baseline and handbook synchronised.
+- PR #274 merged to `rusty-production-release-20261211` as `0942eb4bd28a2eb1133468898b005ca20e4bf9a6`. It removes the hard-disabled `workflow_run` route and restores automatic production promotion after exact-SHA isolated success, requiring upstream actor `neillwilliammartin-web`.
+- Source CI `49161017561` success; isolated runtime/restart/cleanup `49161017656` success; automatic controlled production release `49161310195` success. No manual dispatch.
+- Cloudflare live readback: version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5`, deployment `2aa4b5c7-8fbc-43d8-b26c-920275791d16`, 100% traffic, deployed `index.js` SHA-256 `d733b40d229d3447e891c902af4d5e58740470b6508c0411c30313669ce3d5ed`, Cron unchanged.
+- Unrelated draft OCR recovery PR #235 remains open; it is not part of this pipeline repair.
+- Next: observe the next natural heartbeat for post-deployment operational proof.
 
 ---
 
