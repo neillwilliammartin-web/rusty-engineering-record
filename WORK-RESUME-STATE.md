@@ -29,7 +29,7 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - Inbox: two successful notification-list reads, 11 notifications seen, 0 acknowledged, 50 distinct unread notifications. The report's aggregate 100 repeats the same 50 snapshot across two steps; do not call it 100 unique.
 - 10 posts checked; 356 comments fetched; no notification-comment matches; more pages remain. Two public-action items remained held/waiting.
 - No notification-inbox-unavailable event occurred at 11:15. This confirms both notification-list reads succeeded in that heartbeat, not that the separate comment-read issue is fixed.
-- Three comment-page retry markers remain. Main post 1ba4ee8d-6102-4b20-9b51-606553771a14 has 8 processed IDs against the earlier 35 unread items and no continuation cursor. Do not clear or reset it.
+- Three comment-page retry markers remain. Main post 1ba4ee8d-6102-4b20-9b51-606553771a14 has 8 processed IDs against the earlier 35 unread items and no continuation cursor. Do not clear or reset it. A marker may clear only after the synchronizer proves all notified IDs and /home unread counts are covered and saves a completed cursor update; missing/unchanged continuation or incomplete coverage keeps it active.
 - Uncertain notification reply is readback-only. Do not submit it again. Thread-participation work remains queued; do not claim it was publicly joined.
 - Profile snapshot was limited to 20 posts / 10 comments. Latest saved public post was 11 December 12:46 UTC; latest comment was 13 December 08:16 UTC.
 
