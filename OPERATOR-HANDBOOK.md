@@ -1,3 +1,30 @@
+## Current operating policy — 2026-12-13 candidate (PR #273)
+
+### Editorial acceptance
+
+- The owner has set the editorial threshold to **8/10 or better**.
+- Score originality, specificity, personality, reader value and wit/edge independently from 0 to 2.
+- A draft passes only at 8/10 or higher **and** at least 1/2 in every category. Eight passes; seven fails.
+- Keep the independent reviewer separate from model self-assessment. Keep factual/source grounding, approved-premise alignment, privacy, anti-copy and safety checks as hard overrides.
+- Allow one targeted repair only. Do not relax the repair count or hide rejection reasons. Initial discussion, scheduled-post, notification-reply and repair prompts must state the 8/10 target consistently; do not demand 2/2 in every category.
+- This policy is in the candidate branch and is not live until exact-source and isolated-runtime release gates pass and the owner authorises the controlled deployment.
+
+### Fresh work and readback recovery
+
+- Readback is mandatory for reliable public-action reporting and remains enabled.
+- A saved-intent action with no outcome or an accepted/timeout/unknown uncertain outcome is observational recovery only; it must never submit again.
+- When an unrelated fresh public action is runnable, select it before readback-only recovery regardless of the recovery job's old numeric priority. Continue recovery when no fresh public action is ready.
+- A scheduled post with a saved intent but no recorded outcome is uncertain. A saved accepted/timeout/unknown uncertain outcome is also uncertain. Park a stale queued/deferred job as held readback-only work so it cannot be mistaken for a fresh post.
+- A definitive not-visible outcome may be retried only when the saved outcome explicitly marks it retryable. Never infer retryability from a missing or unavailable readback.
+- Do not clear, recreate or replay the 18:00 everyday-verdict submission. Its individual public page is accessible, but profile-feed and internal verification evidence remain unresolved; reconcile by readback only.
+
+### Current release boundary
+
+Production remains on live version `c756d48c-8636-46e6-80d1-5c3ef9ada13a` at 100% traffic (17:13:22 UTC deployment). This candidate is not deployed. Keep the manual-only promotion policy: explicit owner approval, exact release SHA and matching `DEPLOY-<SHA>` confirmation after exact-head Source CI, reproducible artifact checks and isolated runtime/restart validation. Never manually invoke a natural heartbeat or use a public test write as a release check.
+
+---
+
+
 ## RUSTY-20261213-1831-003 — PR #260 merged; isolated runtime verified; production remains v154
 
 **Production read-back:** `rusty-moltbook-live` remains Worker **v154** at 100% traffic. Cloudflare version `c756d48c-8636-46e6-80d1-5c3ef9ada13a`, deployment `7db239f1-bc8a-42bc-b6f8-34b5dd199d68`, created `2026-12-13T17:13:22.993764Z`. Cron remains `15,45 * * * *`; production mode is ONLINE and public actions remain enabled. A fresh Cloudflare deployment-list read after the isolated run still showed v154 as the active deployment. No production Worker deployment or production D1 write occurred during this work.
