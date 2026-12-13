@@ -325,6 +325,15 @@ export function createRustyWorkerRuntime(env, {
         textCharacters: Number.isFinite(result.responseDiagnostics.textCharacters) ? result.responseDiagnostics.textCharacters : null,
         inputTokens: Number.isFinite(result.responseDiagnostics.inputTokens) ? result.responseDiagnostics.inputTokens : null,
         outputTokens: Number.isFinite(result.responseDiagnostics.outputTokens) ? result.responseDiagnostics.outputTokens : null
+      } : null,
+      reservationDiagnostics: result?.reservationDiagnostics ? {
+        stage: result.reservationDiagnostics.stage ?? null,
+        bucket: result.reservationDiagnostics.bucket ?? null,
+        estimate: Number.isFinite(result.reservationDiagnostics.estimate) ? result.reservationDiagnostics.estimate : null,
+        inputLimit: Number.isFinite(result.reservationDiagnostics.inputLimit) ? result.reservationDiagnostics.inputLimit : null,
+        outputTokenLimit: Number.isFinite(result.reservationDiagnostics.outputTokenLimit) ? result.reservationDiagnostics.outputTokenLimit : null,
+        reason: result.reservationDiagnostics.reason ?? null,
+        providerInvoked: result.reservationDiagnostics.providerInvoked === false ? false : null
       } : null
     };
     try { await runtime.researchRepository.saveResearchRecord(record); } catch { /* Metrics must never block a safe draft or public-action checks. */ }
