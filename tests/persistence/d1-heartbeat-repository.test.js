@@ -103,6 +103,45 @@ test('due job listing includes held public-readback recovery jobs but not unrela
   assert.deepEqual(await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10), [dueHeld]);
 });
 
+test('due-job recovery never revives deferred or held posts after their scheduled UTC slot day', async () => {
+  const { repository } = fixture();
+  const yesterdayHeld = createJob({
+    ...job('post-yesterday-held', 'post'),
+    state: 'held',
+    reason: 'public-readback-not-confirmed',
+    scheduledAt: '2026-12-06T21:00:00.000Z',
+    createdAt: '2026-12-06T21:00:00.000Z'
+  });
+  const yesterdayDeferred = createJob({
+    ...job('post-yesterday-deferred', 'post'),
+    state: 'deferred',
+    reason: 'retry-after-temporary-readback-failure',
+    scheduledAt: '2026-12-06T14:00:00.000Z',
+    createdAt: '2026-12-06T14:00:00.000Z'
+  });
+  const todayHeld = createJob({
+    ...job('post-today-held', 'post'),
+    state: 'held',
+    reason: 'public-readback-not-confirmed',
+    scheduledAt: '2026-12-07T09:00:00.000Z',
+    createdAt: '2026-12-07T09:00:00.000Z'
+  });
+  const todayQueued = createJob({
+    ...job('post-today-queued', 'post'),
+    state: 'queued',
+    reason: 'new-post-slot',
+    scheduledAt: '2026-12-07T11:00:00.000Z',
+    createdAt: '2026-12-07T11:00:00.000Z'
+  });
+  for (const item of [yesterdayHeld, yesterdayDeferred, todayHeld, todayQueued]) {
+    await repository.saveJob(item);
+  }
+  assert.deepEqual(
+    (await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10)).map(item => item.id),
+    ['post-today-held', 'post-today-queued']
+  );
+});
+
 test('D1 outstanding job listing includes queued, deferred, running and held but excludes terminal jobs', async () => {
   const { repository } = fixture();
   for (const [id, state] of [
