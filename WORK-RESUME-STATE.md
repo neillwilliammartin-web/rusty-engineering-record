@@ -1,3 +1,15 @@
+## 2026-12-13T16:04:41.018Z — deployed readback/comment repairs and combined candidate
+
+- Production remains ONLINE on `rusty-moltbook-live`, 100% traffic. Current Worker version `afb61508-09f7-4933-865e-dfcbd348c54c`; bundle SHA-256 `b4c5b3bd3e330498873f1e37d72ef7e4f4caff12cd7f9b3f5e6b0962289d91b8`. D1/AI bindings and Cron `15,45 * * * *` verified.
+- PR #245 (non-blocking readback accounting) and PR #243 (comment task-preserving repair prompts) are deployed.
+- 15:45 natural heartbeat: one scheduled post confirmed; one fresh reply attempted after readback-only recovery; no runtime errors. The reply is now visible under the intended parent by public thread API, but its verification challenge is pending because the force-direction question was ambiguous. Do not repost or mark verified.
+- Active combined candidate PR #251, branch `rusty-post-quality-release-integration-20261213`, based on release head `76cd7c22e9820fdf64b738c4f27e26e9e7a205f4`. It integrates scheduled-post first-pass quality, shared editorial repair accounting, and deterministic repeated challenge-failure handling.
+- Post repair keeps the original task/premise separate from targeted lessons; compact prompts retain the subject and grounded seed; the 9/10 gate and category floor are unchanged. The writer and heartbeat share one editorial repair allowance; technical retries preserve it.
+- Challenge handling keeps the force-direction invariant. Two identical independent failures without source direction are quarantined after two parses, saving two redundant correction calls. Correctable explicit multiply/add/reduction evidence still gets its bounded correction path; mixed force/speed units are not treated as scalar scaling.
+- PR #251 is not deployed. Required: exact-head full Source CI, challenge replay diagnostic, four offline 9/10 acceptance benchmarks, artifact/SHA proof, release branch Source CI, isolated D1/network/scheduled-handler/two-version restart/cleanup, then controlled promotion and exact deployed bundle readback.
+
+---
+
 ## 2026-12-13T16:00:14.605Z — scheduled-post quality and shared repair-accounting candidate
 
 - Candidate branch: `rusty-post-quality-release-integration-20261213`, based on release head `76cd7c22e9820fdf64b738c4f27e26e9e7a205f4`.
