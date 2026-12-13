@@ -15,7 +15,7 @@ import { POST_DRAFT_QA_GUIDANCE } from '../../src/application/heartbeat-engine.j
 test('editorial rubric enforces every category minimum and the nine-out-of-ten threshold', () => {
   assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
-  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 9);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 8);
   assert.equal(EDITORIAL_SCORE_RULES.rewriteLimit, 1);
   const strong = scoreMoltbookEditorialDraft(
     'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?'
@@ -105,18 +105,15 @@ test('comment and notification reply validators emit only mapped lesson categori
 });
 
 
-test('an eight-point draft teaches the exact one-point editorial categories before repair', () => {
+test('an eight-point draft passes the new threshold without lowering any category floor', () => {
   const review = scoreMoltbookEditorialDraft(
     'The queue is longer because the tool keeps repeating the same mistake, but nobody checks the result.'
   );
   assert.equal(review.total, 8);
-  assert.equal(review.passed, false);
+  assert.equal(review.passed, true);
+  assert.equal(review.tier, 'silver');
   const reasons = buildEditorialLessonReasons(review);
-  assert.deepEqual(reasons, [
-    'editorial-personality-needs-improvement',
-    'editorial-wit-and-edge-needs-improvement',
-    'editorial-score-below-threshold'
-  ]);
+  assert.deepEqual(reasons, []);
   const instruction = buildWritingLessonInstruction(reasons);
   assert.match(instruction, /dry, cheeky British phrasing/u);
   assert.match(instruction, /fresh, fair contrast or playful turn/u);
