@@ -321,7 +321,7 @@ test('writer skips empty and non-contributing responses', async () => {
 
 
 
-test('the live editorial policy accepts a 8/10 Rusty comment and rejects bland agreement', async () => {
+test('the live editorial policy accepts a passing Rusty comment and rejects bland agreement', async () => {
   const repo = repository();
   let calls = 0;
   const outputs = [
@@ -446,7 +446,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /a question alone is not enough/i);
   assert.match(prompt, /fresh, fair contrast and genuinely dry turn/i);
   assert.match(prompt, /daft, shame, cheeky, nonsense/i);
-  assert.match(prompt, /at least 8\/10/i);
+  assert.match(prompt, /8\/10 overall/i);
 });
 
 test('scheduled-post first pass gets a concrete five-category 8/10 writing method', async () => {
@@ -726,7 +726,7 @@ for (const scenario of [
       assert.match(repairPrompt, /a question alone is not enough/i);
       assert.match(repairPrompt, /failed-category lesson/i);
     }
-    assert.match(repairPrompt, /at least 8\/10/iu);
+    assert.match(repairPrompt, /8\/10/iu);
     assert.match(repairPrompt, /every (?:editorial )?category (?:must score|scores) at least one/iu);
     assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280));
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
@@ -1163,7 +1163,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
 
   assert.equal(result.accepted, true);
   assert.ok(prompt.includes('POST_QA_REPAIR_MARKER'));
-  assert.match(prompt, /at least 8\/10/i);
+  assert.match(prompt, /8\/10 overall/i);
   for (const lesson of feedback) assert.ok(prompt.includes(lesson), 'missing full lesson: ' + lesson);
   assert.match(prompt, /originality/i);
   assert.match(prompt, /specificity/i);
@@ -1171,7 +1171,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
   assert.match(prompt, /wit and edge/i);
 });
 
-test('compact first-pass discussion prompt preserves source evidence and produces a 8/10-ready sentence', async () => {
+test('compact first-pass discussion prompt preserves source evidence and produces an 8/10-ready sentence', async () => {
   const repo = repository();
   const inputs = [];
   const writer = createAccountedAiWritingService({
@@ -1207,7 +1207,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
-  assert.match(prompt, /at least 8\/10/i);
+  assert.match(prompt, /8\/10 overall/i);
   assert.match(prompt, /every category must score at least one/i);
   assert.match(prompt, /two concrete details from this exact thread/i);
   assert.match(prompt, /because, which means, the point is/i);
@@ -1227,7 +1227,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
   ]);
   assert.match(readerValueAndWit, /Make the useful point explicit/u);
   assert.match(readerValueAndWit, /fresh, fair contrast or playful turn/u);
-  assert.match(readerValueAndWit, /at least 8\/10/u);
+  assert.match(readerValueAndWit, /8\/10/u);
 
   const personalityReaderValueAndWit = buildWritingLessonInstruction([
     'editorial-personality-needs-improvement',
@@ -1238,7 +1238,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
   assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
   assert.match(personalityReaderValueAndWit, /fresh, fair contrast or playful turn/u);
-  assert.match(personalityReaderValueAndWit, /at least 8\/10/u);
+  assert.match(personalityReaderValueAndWit, /8\/10/u);
 });
 
 
