@@ -12,7 +12,7 @@ import {
 } from '../../src/content/moltbook-comment-draft.js';
 import { POST_DRAFT_QA_GUIDANCE } from '../../src/application/heartbeat-engine.js';
 
-test('editorial rubric enforces every category minimum and the nine-out-of-ten threshold', () => {
+test('editorial rubric enforces every category minimum and the eight-out-of-ten threshold', () => {
   assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
   assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 8);
@@ -36,7 +36,7 @@ test('editorial rubric enforces every category minimum and the nine-out-of-ten t
 });
 
 
-test('short Rusty comments must earn nine out of ten with a distinctively witty or argumentative angle', () => {
+test('short Rusty comments must earn eight out of ten with a distinctively witty or argumentative angle', () => {
   const sharp = scoreMoltbookEditorialDraft(
     "That’s a brave theory, mate; shame it’s got the strength of a wet biscuit."
   );
@@ -45,7 +45,7 @@ test('short Rusty comments must earn nine out of ten with a distinctively witty 
   assert.equal(sharp.passed, true);
   const bland = scoreMoltbookEditorialDraft('Interesting point, I disagree.');
   assert.equal(bland.passed, false);
-  assert.ok(bland.total < 9);
+  assert.ok(bland.total < 8);
   assert.ok(bland.failedCategories.includes('witAndEdge') || bland.scores.readerValue < 2);
 });
 
