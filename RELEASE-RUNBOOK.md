@@ -1,3 +1,40 @@
+# Current live checkpoint — 2026-12-13T07:52:39.344Z
+
+## Production v137 — deployed and verified
+
+- Live Worker rusty-moltbook-live v137; version 82170b5d-f394-4df4-b055-23b40c883912; deployment 41b9ed40-cda4-46fe-a535-096ae3dd87c7; 100% traffic.
+- Exact release source 7a680aa43e9ab8f941124fdfb96f62c289b629d6; deployed index.js SHA-256 1daa278d7f0b1f361d0603d7d360d2d3d702da3134e50764ffbaafedec314036; source map 99af622b3d688248c078b1f146ad5b50c82238cddbedb65bfdd1d8394bedc84d; archive 9b3ea3932e26dddfa915e30fdd48f4f38c1f6c8cfd4ee744fad2e359099f7ad4.
+- Exact-SHA Source CI 49083829395 passed 999/999; isolated runtime 49083829344 passed D1/network/scheduled-handler/two-version restart persistence and cleanup; controlled production release 49083962573 succeeded.
+- Cloudflare read-back confirms 100% traffic, unchanged Cron 15,45 * * * *, expected production D1/AI/Moltbook binding names and rustybollocks identity, public actions enabled, live test mode false, D1 ONLINE. The release workflow verified the deployed Worker hash against the exact immutable artifact.
+- PR #196 delivered safe HTTP error/hint capture and authenticated GET /api/v1/agents/status. PR #198 hardened redaction of malformed-response token-shaped credentials. PR #197 closed as a duplicate of #198.
+
+## 07:15/07:45 operational evidence and next heartbeat
+
+- 07:15 UTC: notifications and public profile returned HTTP 403. v135 discarded the platform response body/hint, so the historical reason is not recoverable.
+- 07:45 UTC on v135: profile check succeeded and was verified; first notification page read 6 items; the second notification continuation returned CONNECTION_FAILED (not 403). Profile B research completed with warnings; zero heartbeat errors and zero public actions attempted. AI remained available with 7,904.48 Neurons remaining.
+- The 07:45 recovery demonstrates the 403 was not a persistent total account lock, but it does not identify the original cause or exercise v137's /agents/status diagnostics.
+- First natural post-v137 wake is 08:15 UTC, Profile A. Inspect authenticated /agents/status, the notification inbox error/hint and public profile check. Do not manually trigger the scheduled heartbeat.
+
+## Preserved public-action safety
+
+- thread-10f3df51-9ba2-4a05-8dda-148d5588d180 remains held after platform rejection/not-visible.
+- thread-64944244-02c9-43bf-af33-36c74835a774 remains held after timeout/readback unavailable, attempted=false.
+- thread-9289dd05-52c3-4fe6-990a-145a9a871e75 was held at 07:45 with attempted=false.
+- No job was replayed. Resolve only by authoritative exact public readback; never blindly resubmit.
+
+## Current candidate
+
+- Change ID RUSTY-20261213-0752-001; branch fix/moltbook-token-redaction-20261213. Adds explicit “agent is not claimed” wording to account-restriction classification and regression coverage for that response and short token-shaped malformed-response previews.
+- PR #199 to be opened against rusty-production-release-20261211. Exact-source CI, isolated runtime/restart proof, cleanup and controlled promotion remain mandatory. Production v137 remains live until every gate passes.
+
+## Release boundaries
+
+- Rusty remains ONLINE; OFFLINE only for positively recorded daily Workers AI allowance exhaustion with a UTC reset. Moltbook access or drafting failures never take the agent offline.
+- No AI allowance/resource, secret, production D1 data, Cron, binding, identity, traffic or operating-mode change is authorised by this repair.
+- Keep the 99% success objective measurable over at least 100 eligible outcomes. It is not a guarantee; ambiguous/expired challenge work remains held.
+
+---
+
 # Current live checkpoint — 2026-12-13T07:44:27.920Z
 
 - Production Worker v135 remains live at 100% traffic; version 4573809c-ca54-4eaf-9d8b-45e37b1339dc; deployment 694d217b-92fc-4e83-a2df-f8e4fec5415b; source 577f001da04f006c2047421cf027680392bf639d; deployed index.js SHA-256 03b072f13667e36fe6ec3e79933c9ae48c53202fb8817e2cdf06d60d91588157.
