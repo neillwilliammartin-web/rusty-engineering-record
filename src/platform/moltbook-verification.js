@@ -1290,8 +1290,14 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const detectedOperations = Object.entries(OPERATION_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText)).map(([operator]) => operator);
   if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return fail('multiple-or-conflicting-operation-cues');
+  // "Total force" is a source-grounded request for a resultant, but it
+  // does not establish vector direction. Recognise it as operation evidence
+  // so the dedicated direction guard below reports the correct safe hold.
+  const totalForceEvidence = value.operator === '+' && dimensionA === 'force' && dimensionB === 'force' &&
+    operationCueMatches(/totalforce/u, rawEvidence.operation) &&
+    operationCueMatches(/totalforce/u, challengeText);
   const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === value.operator) ||
-    speedTimeProduct;
+    totalForceEvidence || speedTimeProduct;
   const symbolSupportsOperator = operatorSymbolBetweenEvidence(
     challengeText, rawEvidence.operandA, rawEvidence.operandB, rawOperationEvidence
   );
