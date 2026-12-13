@@ -677,8 +677,8 @@ for (const scenario of [
     assert.equal(result.repairAttempts, 1);
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
-    assert.match(firstPrompt, /Editorial target: 8\/10/iu);
-    assert.match(firstPrompt, /at least 1\\/2 in every category/iu);
+    assert.match(firstPrompt, /Editorial target: at least 8\/10/iu);
+    assert.match(firstPrompt, /at least 1\/2 in every category/iu);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /useful implication explicit/i);
       assert.match(firstPrompt, /without forcing 2\/2 everywhere/i);
