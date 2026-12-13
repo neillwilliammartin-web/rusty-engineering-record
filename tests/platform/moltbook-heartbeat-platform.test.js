@@ -358,7 +358,7 @@ test('post readback only confirms exact content, Rusty author and matching time'
     available: true, visible: true, verified: true, remoteId: 'post-99', verificationStatus: 'verified',
     profileVerificationStatus: 'verified', apiVerificationStatus: 'verified',
     renderedVerificationStatus: 'verified',
-    evidence: 'rendered-public-profile-and-individual-challenge-badge-confirmed'
+    evidence: 'public-profile-api-rendered-card-and-individual-challenge-badge-confirmed'
   });
 });
 
