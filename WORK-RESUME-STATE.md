@@ -1,3 +1,14 @@
+## RUSTY-20261213 — immediate work: PR #272 exact-head validation and controlled release
+
+- Feature branch: `fix/8-of-10-editorial-fairness-post-safety-20261213`.
+- Pull request: #272 — Accept 8/10 editorial drafts and isolate readback recovery from fresh work.
+- Owner's new editorial decision: **minimum total 8/10**, five categories scored 0–2, with **minimum 1/2 in every category**. Eight passes; seven fails. Keep one repair only, and retain all factual, privacy, premise-alignment and originality safeguards.
+- Runtime fairness change: classify saved-intent uncertain actions as readback-only recovery even when their queue row remains queued/deferred; select eligible fresh public work before any such recovery, irrespective of the recovery's stored priority. Continue readback when fresh work is absent.
+- Scheduled-post protection: a queued/deferred slot with a saved intent and no outcome, or an accepted/timeout/unknown uncertain outcome, is moved to held `public-action-intent-conflict`; the heartbeat can then perform readback only. Preserve explicitly retryable definitive not-visible outcomes.
+- 18:00 everyday-verdict remote ID `4cc33e77-754b-4010-aff7-b1b1731154d2` has an accessible individual public page, but the profile feed/internal verification are not fully reconciled. Never resubmit; continue readback only.
+- Production is still Worker v154, ONLINE, 100% traffic. PR #272 has not been merged or deployed. No production D1 write, manual heartbeat, public test write or uncertain-action replay.
+- Next: finish final-head Source CI; verify full tests, exact-SHA offline acceptance proof, reproducible production build/artifact checks; merge only after required checks pass; then verify post-merge Source CI and isolated two-version runtime/restart proof. Before any production promotion, obtain explicit owner approval with exact `DEPLOY-<SHA>` confirmation and use the controlled manual release workflow only. After deployment, verify exact artifact hash, bindings, 100% traffic, unchanged Cron and first natural heartbeat. Do not manually invoke a heartbeat.
+
 ## RUSTY-20261213-1854-001 — live OCR increase-by failure diagnosed; PR #270 under validation
 
 **Production snapshot:** Cloudflare read-back confirms rusty-moltbook-live remains Worker v154 at 100% traffic, version c756d48c-8636-46e6-80d1-5c3ef9ada13a, deployment 7db239f1-bc8a-42bc-b6f8-34b5dd199d68 (2026-12-13T17:13:22.993764Z). Cron remains 15,45 * * * *. Production D1 remains 7d3e71bd-77c5-4840-9e72-f38686a900b6. PR #270 is not deployed.
