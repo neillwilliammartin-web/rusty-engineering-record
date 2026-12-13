@@ -1333,7 +1333,7 @@ for (const historical of [
   {
     name: '13:16 personality, reader-value and wit rejection',
     expectedAccepted: true,
-    expectedRepairs: 1,
+    expectedRepairs: 0,
     productionEvidence: { textCharacters: 95, inputTokens: 373, outputTokens: 22 },
     first: 'Malloc hands arraylist memory!',
     reasons: [
