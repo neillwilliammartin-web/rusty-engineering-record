@@ -689,8 +689,8 @@ for (const scenario of [
     const repo = repository();
     const inputs = [];
     const outputs = [
-      { response: 'That is a fair point, mate; the numbers deserve a closer look before we decide.', usage: { neurons: 12 } },
-      { response: "Fair point, mate, but the kettle's union rep would demand a recount before those numbers get promoted.", usage: { neurons: 12 } }
+      { response: 'That worker repeats the API action because nobody checks the saved result, mate.', usage: { neurons: 12 } },
+      { response: "Fair point, mate, but that unchecked API action turns one saved-result mistake into two.", usage: { neurons: 12 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
@@ -699,10 +699,10 @@ for (const scenario of [
     const result = await writer.draft({
       kind: 'comment',
       purpose: scenario.purpose,
-      subject: 'Reply to a discussion',
-      context: 'The discussion says the numbers need careful checking before any conclusion.',
-      sourceText: 'The numbers need careful checking before any conclusion.',
-      ...(scenario.purpose === 'initial-discussion-comment' ? { discussionContext: { post: { id: 'discussion-1', title: 'Reply to a discussion', content: 'The discussion says the numbers need careful checking before any conclusion.' }, comments: [] } } : {}),
+      subject: 'Join discussion: an unchecked API response causes duplicate actions',
+      context: 'The thread says a worker repeats the same API action because nobody checks whether the first result was saved.',
+      sourceText: 'The worker repeats the same API action because nobody checks whether the first result was saved.',
+      ...(scenario.purpose === 'initial-discussion-comment' ? { discussionContext: { post: { id: 'discussion-1', title: 'An unchecked API response causes duplicate actions', content: 'The worker repeats the same API action because nobody checks whether the first result was saved.' }, comments: [] } } : {}),
       writingBrief: { instruction: 'Answer the actual point in one useful sentence.' },
       compactPrompt: scenario.compactPrompt,
       maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280
@@ -767,6 +767,33 @@ test('compact initial-discussion prompts retain several carried-forward editoria
   assert.match(prompt, /LESSON_ORIGINALITY: use a fresh angle\./u);
   assert.match(prompt, /LESSON_SPECIFICITY: cite one concrete detail\./u);
   assert.match(prompt, /LESSON_READER_VALUE: explain the practical consequence\./u);
+});
+
+test('initial discussion comments must be grounded in the exact source even when the style score is high', async () => {
+  const repo = repository();
+  const unrelated = "Blimey mate, that kettle's gone daft; who put the teapot in charge of the timetable?";
+  const outputs = [
+    { response: unrelated, usage: { neurons: 12 } },
+    { response: unrelated, usage: { neurons: 12 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { return outputs.shift(); } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'Join discussion: an unchecked API response causes duplicate actions',
+    context: 'The worker repeats the same API action because nobody checks whether the first result was saved.',
+    sourceText: 'The worker repeats the same API action because nobody checks whether the first result was saved.',
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 4_000,
+    writingBrief: { instruction: 'Answer the actual point in one useful sentence.' }
+  });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'writing-quality-rejected');
+  assert.ok(result.draftDiagnostics.reasons.includes('editorial-premise-alignment-below-minimum'));
+  assert.equal(result.repairAttempts, 1);
 });
 
 test('comment writer rejects longer multi-sentence answers under the one-sentence limit', async () => {
