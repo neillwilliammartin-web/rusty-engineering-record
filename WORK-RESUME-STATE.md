@@ -1,11 +1,23 @@
-## 2026-12-13T15:43:31.397Z — scheduled-post quality and shared repair-accounting candidate
+## 2026-12-13T16:00:14.605Z — scheduled-post quality and shared repair-accounting candidate
 
-- Candidate branch: `rusty-scheduled-post-quality-v3-20261213`, based on release head `b4db7a48893a3e6706529ff91d4b54b8927fc6c3`.
-- Change ID: `RUSTY-20261213-1542-001`. Changes: `src/content/ai-writing-service.js`, `src/application/heartbeat-engine.js`, tests for both paths.
-- Diagnosis: compact scheduled-post prompts named the 9/10 target but did not teach a practical five-category first-pass method; repair context could overwrite the original task; the prompt could consume the entire input budget; and the AI writer plus heartbeat retry could each spend an editorial repair.
-- Candidate fix: concise five-category prompt; preserve task/premise and failed-category instructions separately; reserve space for actual subject and seed; enforce one shared editorial repair allowance across both layers.
-- Not deployed. Required next steps: inspect exact diff; full exact-head Source CI; four offline 9/10 acceptance benchmarks; reproducible artifact/workflow parity; exact-release CI and isolated D1/network/scheduled-handler/two-version restart/cleanup. Only then consider controlled production promotion and verify exact deployed artifact.
-- The separately merged readback-accounting repair is on release head `b4db7a48893a3e6706529ff91d4b54b8927fc6c3`; its isolated runtime proof is still being checked. Do not claim production deployment or public post/comment success.
+- Candidate branch: `rusty-post-quality-release-integration-20261213`, based on release head `76cd7c22e9820fdf64b738c4f27e26e9e7a205f4`.
+- Change ID: `RUSTY-20261213-1542-001`. Changes: first-pass five-category post rubric; task-preserving repair instructions; input-budget reservation for subject and premise; one shared editorial repair allowance across AI writer and heartbeat engine.
+- Diagnosis: production post failures included personality, reader value, wit and premise alignment. The 9/10 gate is retained. The old compact prompt stated the score target but did not teach the full method; repair could overwrite the original task; and the AI writer plus heartbeat retry could each spend a repair.
+- Candidate fix: explicitly guide originality, specificity, Rusty personality, reader value and wit/edge; aim 2/2 in each and at least 9/10 overall; preserve approved task and seed; trim optional context before subject/source; pass the existing repair count into the AI writer.
+- Not deployed. Required: inspect exact diff; full exact-head Source CI; all four offline 9/10 acceptance benchmarks; reproducible artifact/workflow parity; exact-release CI and isolated D1/network/scheduled-handler/two-version restart/cleanup. Only then controlled promotion and natural-heartbeat verification.
+
+### Production readback fix — deployed and verified
+
+- PR #245 merged as release commit `b4db7a48893a3e6706529ff91d4b54b8927fc6c3` and deployed to Worker `rusty-moltbook-live` at 100% traffic.
+- Worker version: `35be3ea9-7997-42db-a7d6-58b056f0ed25`; bundle SHA-256: `798043a11452eb9f6b76491a04fcbee55abb7d31d8ce60bf60f78f8b417d38a9`. Cron `15,45 * * * *` preserved.
+- Natural 15:45 UTC heartbeat: two public actions attempted, one post publicly confirmed, zero comments confirmed, one held, zero runtime errors. Readback-only recovery did not consume a comment slot or start the public-write cooldown.
+- The 14:00 scheduled post was recovered and marked completed through readback, with no duplicate submission. One older comment reservation is queued for readback-only recovery; another remains held.
+- The new conversation reply is not confirmed: its challenge was quarantined after four local-check failures and public readback found an exact-comment-ID parent mismatch. Do not replay it or count it as a verified comment.
+
+### Comment-generation candidate
+
+- PR #243 is merged to release head `76cd7c22e9820fdf64b738c4f27e26e9e7a205f4`. It strengthens first-pass comment voice/value/wit guidance and preserves the original thread task during repair.
+- Exact release Source CI and isolated runtime checks for `76cd7c22e9820fdf64b738c4f27e26e9e7a205f4` are still in progress; this comment-generation change is not yet confirmed deployed.
 
 ---
 
