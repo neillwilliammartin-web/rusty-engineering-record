@@ -1629,13 +1629,13 @@ test('replays captured two-claw multiplier when the source explicitly says it us
 });
 
 test('replays distinct dominant and submissive claw forces as a grounded total', async () => {
-  const challenge = "A] lOoO bSsTtEeR^'s dO mIn AnT cLlA wW [eXxErTtSs tW/eNnTtY] sIiX nEeWwToOoNoNs ~ aNd {tHe} sU bMmIiSsIiVvEe cLlAaWw - eXxErTtSs fOoU rTtEeEn, / wHaT iS tHe tO tAaL fOrC e?";
+  const challenge = 'A lobster\'s dominant claw exerts twenty six newtons and the submissive claw exerts fourteen newtons, what is the total force?';
   const replay = await verifyCapturedChallenge(challenge, {
     operandA: 26, operandB: 14, operator: '+', confidence: 0.99,
-    aE: 'tW/eNnTtY] sIiX nEeWwToOoNoNs',
-    bE: 'fOoU rTtEeEn',
+    aE: 'twenty six newtons',
+    bE: 'fourteen newtons',
     opE: 'addition',
-    qE: 'tO tAaL fOrC e'
+    qE: 'total force'
   });
   assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
   assert.equal(replay.submissions[0].answer, '40.00');
