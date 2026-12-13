@@ -1166,12 +1166,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const symbolSupportsOperator = operatorSymbolBetweenEvidence(
     challengeText, rawEvidence.operandA, rawEvidence.operandB, rawOperationEvidence
   );
-  // A model's label (for example "multiplication") need not be a verbatim
-  // quote when the challenge itself contains one unambiguous, grounded cue.
-  // Never accept an ungrounded label on its own.
-  if (evidence.operation.length >= 2 &&
-      !evidenceOccursInSource(challengeText, rawEvidence.operation) &&
-      !sourceCueSupportsOperator) {
+  if (evidence.operation.length >= 2 && !evidenceOccursInSource(challengeText, rawEvidence.operation)) {
     return fail('operation-evidence-not-grounded');
   }
   if (!operationCueMatches(OPERATION_CUES[value.operator], rawEvidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-evidence-not-recognised');
