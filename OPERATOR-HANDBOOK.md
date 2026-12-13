@@ -1,3 +1,20 @@
+## Latest operational checkpoint — 2026-12-13T10:54Z (Worker v142 live)
+
+**Production:** v142 (`7686d86d-709e-409d-8b9c-a01f3c1dfbe0`), deployment `ed93313a-8565-4e6f-ba2f-f53880ac780a`, 100% traffic. Exact source commit `a6af12891e8128893b7239f52e4af6170a921e8a`; live module SHA-256 matches approved artifact `506c15ab108b64763ae9dceb3f6004942b7b9af0c128cc57af00a82344e913f4`. Production D1/AI bindings present; public actions enabled; live test mode false; Cron `15,45 * * * *`; D1 mode ONLINE.
+
+### Editorial prompt change
+
+- PR #205 is deployed. Compact scheduled-post prompts now retain three learned editorial rules, including the score target. Keep the 9/10 gate and one-repair limit unchanged. Rejected drafts remain held and are not backfilled.
+- The 10:45 heartbeat ran on v141 before this deployment; the first suitable natural scheduled-post example after v142 is the live proof. Do not manufacture a test post.
+
+### Notification read retry and diagnostic gap
+
+- v141/v142 client policy: up to two retries for transient connection failures on idempotent GETs only. No retry for timeouts, redirects, HTTP denials, response parsing failures or public writes.
+- 10:45 Profile B second notifications GET still failed `CONNECTION_FAILED`. The event did not record `retryAttempts`; the client error class exposes it, but the notification sync and heartbeat event/report drop it. This is an observability gap, not proof that the retry policy failed or succeeded. Add a separate regression-tested diagnostic change; do not increase retries without evidence.
+- Keep the three active comment-page markers intact and the global page cursor held until the full page and its comment checks are complete. Seeing a notification is not acknowledgement.
+- The uncertain reply remains one intent/outcome, `uncertain`, `retryable=false`; readback-only recovery, never resubmit. Other held threads remain unattempted.
+
+---
 ### Active comment-page retry markers (10:17Z D1 snapshot)
 
 - `1ba4ee8d-6102-4b20-9b51-606553771a14`: `retry=true`, 8 processed IDs, no cursor; `/home` reported 35 unread for the post.
