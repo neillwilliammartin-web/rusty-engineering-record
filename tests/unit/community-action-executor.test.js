@@ -617,12 +617,13 @@ test('accepted comment submission time is persisted for later readback-only reco
   assert.equal(calls.submits.length, 1);
 });
 
-test('reused accepted reservation passes the saved outcome timestamp to readback and never resubmits', async () => {
+test('reused accepted reservation passes saved submission evidence, not the later outcome time, and never resubmits', async () => {
   const h = createHarness({ now });
   const recordedAt = '2026-12-07T12:00:04.000Z';
   const { ports, repository, calls } = communityPorts(h, {
     readback: async (_intent, submission) => {
-      assert.equal(submission.recordedAt, recordedAt);
+      assert.equal(submission.remoteId, 'comment-from-prior-outcome');
+      assert.equal(submission.recordedAt, undefined, 'later outcome-recorded time must not masquerade as the submission time');
       return { available: true, authoritative: true, visible: true, verified: false,
         verificationStatus: 'pending', remoteId: 'comment-from-prior-outcome' };
     }
