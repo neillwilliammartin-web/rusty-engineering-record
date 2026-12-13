@@ -687,3 +687,66 @@ test('persists unfinished inbox pagination flags for the next bounded worker ste
   assert.equal(continuation.commentPagesRemaining, true);
   assert.equal(continuation.notificationPagesRemaining, true);
 });
+
+test('scheduled heartbeat requires a comment and carries public confirmation across continuation steps', async () => {
+  const store = repository();
+  const slot = '2026-12-11T03:15:00.000Z';
+  let firstInput;
+  const first = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T03:15:10.000Z',
+    wakeAt: slot,
+    runId: 'comment-required-first-step',
+    runStep: async input => {
+      firstInput = input;
+      return {
+        job: { kind: 'thread-participation', id: 'visible-comment-1' },
+        resolution: { state: 'visible' },
+        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:15:20.000Z' }
+      };
+    }
+  });
+  assert.equal(firstInput.workProfile, 'a');
+  assert.equal(firstInput.requireCommentPerHeartbeat, true);
+  assert.equal(firstInput.commentConfirmedThisWake, false);
+  assert.equal(first.operationMode, 'online');
+  assert.deepEqual(store.state.activeLogicalHeartbeat.commentConfirmedWakeSlots, [slot]);
+
+  let secondInput;
+  await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T03:16:00.000Z',
+    wakeAt: slot,
+    runId: 'comment-required-second-step',
+    runStep: async input => {
+      secondInput = input;
+      return { heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:16:05.000Z' } };
+    }
+  });
+  assert.equal(secondInput.isContinuation, true);
+  assert.equal(secondInput.requireCommentPerHeartbeat, true);
+  assert.equal(secondInput.commentConfirmedThisWake, true);
+});
+
+test('both official research slots require a publicly confirmed comment before passing', async () => {
+  for (const [slot, profile] of [
+    ['2026-12-11T03:15:00.000Z', 'a'],
+    ['2026-12-11T03:45:00.000Z', 'b']
+  ]) {
+    const store = repository();
+    let seen;
+    await runScheduledHeartbeatStep({
+      repository: store,
+      at: new Date(Date.parse(slot) + 5_000).toISOString(),
+      wakeAt: slot,
+      runId: 'comment-policy-' + profile,
+      runStep: async input => {
+        seen = input;
+        return { heartbeatReport: { status: 'in-progress', finishedAt: new Date(Date.parse(slot) + 10_000).toISOString() } };
+      }
+    });
+    assert.equal(seen.workProfile, profile);
+    assert.equal(seen.requireCommentPerHeartbeat, true);
+    assert.equal(seen.commentConfirmedThisWake, false);
+  }
+});
