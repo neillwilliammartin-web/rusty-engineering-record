@@ -822,6 +822,20 @@ function unitSignatureBeforeEvidence(challengeText, evidence) {
   return sourceUnits;
 }
 
+function sourceDimensionForEvidence(challengeText, evidence) {
+  const tokens = normalizeCueTokens(challengeText);
+  const phraseTokens = normalizeCueTokens(evidence);
+  if (!tokens.length || !phraseTokens.length) return null;
+  for (let start = 0; start <= tokens.length - phraseTokens.length; start += 1) {
+    if (!phraseTokens.every((token, offset) => tokens[start + offset] === token)) continue;
+    const prefix = tokens.slice(Math.max(0, start - 3), start).join('');
+    if (/(?:speed|velocity)(?:of)?$/u.test(prefix)) return 'speed';
+    if (/(?:force)(?:of)?$/u.test(prefix)) return 'force';
+    return null;
+  }
+  return null;
+}
+
 function physicalDimension(value) {
   const phrase = normalizeEvidence(value);
   const units = unitSignature(String(value ?? ''));
@@ -1267,8 +1281,10 @@ function checkedSolution(value, challengeText, diagnostics = null) {
       evidence.question.length < 3 || !evidenceOccursInSource(challengeText, rawEvidence.operandA) ||
       !evidenceOccursInSource(challengeText, rawEvidence.operandB) || !evidenceOccursInSource(challengeText, rawEvidence.question)) return fail('operand-or-question-evidence-not-grounded');
   const rawOperationEvidence = rawEvidence.operation;
-  const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence);
-  const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence);
+  const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence) ??
+    sourceDimensionForEvidence(challengeText, rawEvidence.operandA);
+  const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence) ??
+    sourceDimensionForEvidence(challengeText, rawEvidence.operandB);
   const speedChangeText = normalizeEvidence(evidence.operation + source);
   const speedQuestionText = normalizeEvidence(evidence.question + source).replace(/n+e+w+/gu, 'new');
   const speedMagnitudeChange = (physicalDimension(challengeText) === 'speed' ||
