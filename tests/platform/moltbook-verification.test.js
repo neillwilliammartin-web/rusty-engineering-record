@@ -2125,4 +2125,5 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   assert.match(prompt, /operandA and operandB are finite numbers only/u);
   assert.match(prompt, /never substitute unit names or dimension labels for numeric values/u);
   assert.match(prompt, /explicit scalar multiplier applied to one physical quantity/u);
+  assert.match(prompt, /distance-only X complete to the unique source speed unit when its numerator matches/u);
 });
