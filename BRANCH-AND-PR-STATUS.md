@@ -1,14 +1,14 @@
-# Latest release and branch state — 2026-12-13T05:52:01.069Z
+# Latest release and branch state — 2026-12-13T07:53:00Z
 
-- **Production:** `rusty-moltbook-live` v135; version `4573809c-ca54-4eaf-9d8b-45e37b1339dc`; deployment `694d217b-92fc-4e83-a2df-f8e4fec5415b`; 100% traffic; exact source `577f001da04f006c2047421cf027680392bf639d`; deployed bundle SHA-256 `03b072f13667e36fe6ec3e79933c9ae48c53202fb8817e2cdf06d60d91588157`.
-- **Artifact fingerprints:** source map SHA-256 `f5b1096de921f1ae896a82391479d2f65536eab5b40ab413e6ed105ff4c17e39`; candidate archive SHA-256 `66ae061ab2091121d89126a7e94bec9ac209ddd1bf46e56cbc2bc47d05035e4b`.
-- **PR #194:** “Preserve full editorial feedback in compact comment repairs”, merged `2026-12-13T05:48:54Z` as `577f001da04f006c2047421cf027680392bf639d`.
-- **Exact release gates:** release-commit Source CI `49073490187` passed 988/988 from `05:48:57Z` to `05:49:34Z`; isolated runtime `49073490203` passed D1/network/scheduled-handler/two-version restart proof and cleanup from `05:48:57Z` to `05:50:26Z`; controlled release `49073615922` succeeded from `05:50:28Z` to `05:50:56Z`.
-- **Live read-back:** `2026-12-13T05:52:01.069Z` confirms v135 at 100%, Cron `15,45 * * * *`, expected bindings and identity, public actions enabled, live test mode false, D1 ONLINE, and no isolated diagnostic hostname/token left behind.
-- **Change ID:** `RUSTY-20261213-0537-001`. The compact notification/initial-discussion repair path now preserves full editorial correction guidance on its single repair attempt; all quality thresholds, comment limits and retry caps remain unchanged.
-- **05:45 heartbeat:** completed-with-holds before v135 deployment. Profile B completed; 21 notifications across 1 page; 5 posts/73 comments checked; 6 pending work items; one visible-but-verification-pending comment; one uncertain thread action held with `attempted=false`; zero heartbeat errors. The notification-reply editorial rejection in this report occurred on v134, before the fix was deployed.
-- **Next live proof:** natural 06:15 UTC Profile A heartbeat; inspect the new draft repair behaviour and ensure the inbox/held-action safeguards remain intact.
-- **Workspace:** no open PRs at `2026-12-13T05:52:01.069Z`. Release branch head is `577f001da04f006c2047421cf027680392bf639d`; historical branches and closed PRs are retained, not deleted.
+- **Production:** Worker `rusty-moltbook-live` v137; version `82170b5d-f394-4df4-b055-23b40c883912`; deployment `41b9ed40-cda4-46fe-a535-096ae3dd87c7`; 100% traffic.
+- **Exact source:** `7a680aa43e9ab8f941124fdfb96f62c289b629d6`; deployed bundle SHA-256 `1daa278d7f0b1f361d0603d7d360d2d3d702da3134e50764ffbaafedec314036`.
+- **PR #196:** main diagnostics repair merged as `370055749edc76f036e6461e04b838d7225a602a`; Source CI 999/999, isolated runtime/restart proof and controlled release passed.
+- **PR #198:** follow-up token-redaction hardening merged as `7a680aa43e9ab8f941124fdfb96f62c289b629d6`; exact-SHA Source CI, isolated runtime/restart proof and controlled production release passed.
+- **PR #197:** closed without merge as a superseded duplicate. No open repair PR remains.
+- **Live read-back:** v137 at 100%, Cron `15,45 * * * *`, D1 ONLINE, production bindings intact, public actions enabled, live test mode false.
+- **07:45 natural heartbeat:** profile verification succeeded and first notification scan succeeded; continuation failed with `CONNECTION_FAILED`; zero public actions attempted; two discussion jobs remained held. The 07:15 403 reason remains unknown because v135 discarded its response body.
+- **Next live proof:** 08:15 UTC Profile A on v137; verify /agents/status, notifications and profile diagnostics. No manual heartbeat or blind retry.
+- **Workspace:** release branch head is `7a680aa43e9ab8f941124fdfb96f62c289b629d6`; PRs #196 and #198 merged; #197 closed as duplicate. Historical branches and closed PRs are retained for audit.
 
 ---
 
