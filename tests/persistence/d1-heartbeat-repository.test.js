@@ -123,11 +123,20 @@ test('intent-conflict holds are loaded for readback-only recovery, not public re
     transportOutcome: 'accepted', publicReadback: 'not-visible',
     resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-not-confirmed' }
   });
+  const missingIntent = createJob({
+    ...job('held-post-conflict-without-intent', 'post', 1),
+    state: 'held',
+    reason: 'public-action-intent-conflict',
+    nextAttemptAt: '2026-12-07T11:30:00.000Z',
+    scheduledAt: '2026-12-07T10:00:00.000Z'
+  });
+  await f.repository.saveJob(missingIntent);
+
   assert.ok(RECOVERABLE_HELD_JOB_REASONS.includes('public-action-intent-conflict'),
     'the scheduled runtime must recognise this held reason as eligible for its saved-intent safety gate');
-  assert.deepEqual(await f.repository.listHeldJobs(10), [held]);
-  assert.deepEqual(await f.repository.listRecoverableHeldJobs(10), [held],
-    'the held conflict must reach heartbeat-engine, where the saved-intent gate controls readback-only recovery');
+  assert.deepEqual(await f.repository.listHeldJobs(10), [held, missingIntent]);
+  assert.deepEqual(await f.repository.listRecoverableHeldJobs(10), [held, missingIntent],
+    'held-job diagnostics remain broad; the heartbeat engine must enforce the saved-intent and uncertain-outcome gate before readback or submission');
 });
 
 test('open jobs schedule fresh same-priority work before readback-only recovery', async () => {
