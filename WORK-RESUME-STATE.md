@@ -8,7 +8,7 @@ The 14:15 natural heartbeat submitted the 14:00 post; its challenge passed after
 
 PR code baseline `6ed54f75e78b7ecb6dc205c7ba10c89dd4e7ed55`, CI `49121088071`: 1,027/1,027 tests passed, all four offline 9/10 benchmarks passed, exact-SHA proof, reproducible production build and isolated/production dry-runs passed. Exact release-branch CI and isolated runtime/restart checks remain mandatory. The 99% live target remains unproven; require 100 eligible natural outcomes.
 
-Next: observe the natural 14:30 heartbeat; then complete exact-SHA release and isolated restart gates before any production promotion.
+Next: observe the natural 14:45 heartbeat; then complete exact-SHA release and isolated restart gates before any production promotion.
 ---
 ## 2026-12-13T14:02:04Z — read-back recovery fairness repair deployed; first natural proof due 14:15 UTC (RUSTY-20261213-1347-001)
 
