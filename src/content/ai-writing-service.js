@@ -252,7 +252,7 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
     writingFeedbackRules: briefStrings(source.writingFeedbackRules,
       compactDiscussionPrompt || compactScheduledPostPrompt ? 4 :
         compactNotificationPrompt ? 3 : compactCommunityRepairPrompt ? 2 : 4,
-      compactDiscussionPrompt || compactScheduledPostPrompt ? 110 : compactMode ? 44 : 80)
+      compactDiscussionPrompt && repairAttempt > 0 ? 180 : compactDiscussionPrompt || compactScheduledPostPrompt ? 110 : compactMode ? 44 : 80)
   };
 
   if (!compactMode && source.evidence && typeof source.evidence === 'object') {
@@ -523,7 +523,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : ''
     };
     const retainedWritingFeedbackRules = compactDiscussionPrompt && repairAttempt > 0
-      ? []
+      ? [briefText(writingBrief?.instruction, 180)].filter(Boolean)
       : (compactDiscussionPrompt || compactScheduledPostPrompt) && Array.isArray(rawBrief.writingFeedbackRules)
         ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 110)).filter(Boolean)
         : compactNotificationPrompt && Array.isArray(rawBrief.writingFeedbackRules)
@@ -539,7 +539,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         instructionLimit: compactScheduledPostPrompt ? 400 :
           compactDiscussionPrompt ? repairAttempt > 0 ? 480 : 70 :
             repairAttempt > 0 ? 260 : 72,
-        feedbackLimit: compactDiscussionPrompt || compactScheduledPostPrompt ? 110 : 60,
+        feedbackLimit: compactDiscussionPrompt && repairAttempt > 0 ? 180 :
+          compactDiscussionPrompt || compactScheduledPostPrompt ? 110 : 60,
         feedbackItems: compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt
       });
@@ -573,12 +574,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const repairInstruction = failureReason === 'ai-response-output-limited'
         ? 'Complete the selected response; preserve its original point.'
         : compactDiscussionPrompt
-          ? [
-              'Fix only the failed editorial categories: ' + buildWritingLessonInstruction(reasons),
-              typeof writingBrief?.instruction === 'string'
-                ? 'Preserve the original discussion task: ' + briefText(writingBrief.instruction, 180)
-                : ''
-            ].filter(Boolean).join(' ')
+          ? 'Fix only the failed editorial categories: ' + buildWritingLessonInstruction(reasons)
           : 'Fix: ' + reasons.join(', ') + '. ' + buildWritingLessonInstruction(reasons) + ' Repair once: one complete 8–18-word sentence; no preamble or second sentence; finish with punctuation.';
       const repaired = await draft({ kind, purpose: repairPurpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
         writingBrief: { ...brief, instruction: repairInstruction },
