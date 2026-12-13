@@ -1596,11 +1596,6 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const lessons = buildVerificationLearningGuidance(previousFailures);
     const puzzle = String(challengeText ?? '');
     if (!puzzle.trim() || puzzle.length > 400) return null;
-    const failureKeys = previousFailures.flatMap(record =>
-      (Array.isArray(record?.solverAttempts) ? record.solverAttempts : [])
-        .flatMap(item => Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : [])
-    );
-    const hasFailureLesson = key => failureKeys.includes(key);
     const hasLearning = lessons.length > 0;
     const promptParts = [
       independent,
