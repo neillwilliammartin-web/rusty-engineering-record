@@ -1633,8 +1633,22 @@ function sanitiseLearningAttempt(item) {
 function findStructuredSolverPayload(value, depth = 0) {
   const record = obj(value);
   if (!record || depth >= 4) return null;
-  const solverKeys = ['operandA', 'operandB', 'operator', 'confidence', 'a', 'b', 'op', 'aE', 'bE', 'opE', 'qE'];
-  if (solverKeys.some(key => Object.hasOwn(record, key))) return record;
+  const operandKeys = [
+    'value', 'number', 'numericValue', 'numeric_value', 'number_value', 'amount',
+    'magnitude', 'operand', 'scalar', 'result', 'answer', 'rawValue', 'raw_value'
+  ];
+  const hasOperandA = ['operandA', 'a'].some(key =>
+    Object.hasOwn(record, key) && strictModelScalar(record[key], operandKeys) !== null
+  );
+  const hasOperandB = ['operandB', 'b'].some(key =>
+    Object.hasOwn(record, key) && strictModelScalar(record[key], operandKeys) !== null
+  );
+  const hasOperator = ['operator', 'op'].some(key =>
+    typeof record[key] === 'string' && Boolean(record[key].trim())
+  );
+  // Skip wrapper objects with placeholder operand keys; stop only at a
+  // payload with two unambiguous operands and an explicit operation.
+  if (hasOperandA && hasOperandB && hasOperator) return record;
   const envelopeKeys = ['response', 'result', 'data', 'output', 'content', 'parsed', 'json'];
   const candidates = envelopeKeys
     .filter(key => Object.hasOwn(record, key))
