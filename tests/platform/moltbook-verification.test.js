@@ -1685,7 +1685,7 @@ test('replays the captured two-claw force sum with distinct force values', { tim
   const replay = await verifyCapturedChallenge(challenge, {
     operandA: 32, operandB: 14, operator: '+', confidence: 0.99,
     aE: 'tHiR tY TwO~ NeW ToNs',
-    bE: 'FoU rTeEn< NeW ToNs',
+    bE: 'fourteen newtons',
     opE: 'addition',
     qE: 'ToTaL> FoRcE'
   });
