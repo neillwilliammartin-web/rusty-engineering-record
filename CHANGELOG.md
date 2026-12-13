@@ -1,3 +1,17 @@
+## 2026-12-13T07:44:27.920Z — Preserve Moltbook access diagnostics and verify account claim state (RUSTY-20261213-0744-001)
+
+- **Incident boundary:** This investigation concerns the 07:15 UTC 13 December 2026 heartbeat; the earlier active boundary remains 02:15 UTC.
+- **Production evidence:** rusty-online-20261213071500000 completed with holds and zero heartbeat errors. Notifications returned HTTP 403; public profile verification also returned HTTP 403. The AI budget remained available (95 calls, 529.16 Neurons used, 7,924.84 remaining of the 10,000 daily allowance). No AI limits or resources were changed.
+- **Held action protection:** Rejected thread reply thread-10f3df51-9ba2-4a05-8dda-148d5588d180 and timed-out/unreadable thread reply thread-64944244-02c9-43bf-af33-36c74835a774 remain held with their original intent/outcome records. Neither is eligible for blind resubmission.
+- **Root diagnostic defect:** src/platform/moltbook-read-client.js previously threw on non-2xx before reading the bounded response body, discarding Moltbook's error and hint; profile checks also omitted authenticated GET /agents/status.
+- **Candidate repair:** Read errors now capture typed HTTP status/category, exact endpoint, safe error/hint, bounded malformed-body preview and retry delay. Known credentials, bearer tokens and Moltbook keys are redacted. Added authenticated getAgentStatus(); profile checks record claimed/pending_claim separately, and a status-only failure does not mark an otherwise healthy public profile unavailable.
+- **Operational continuity:** Profile and inbox diagnostics are propagated to durable heartbeat events. An inbox failure continues to hold only notification replies; other scheduled work and research remain independent. No public actions or production D1 rows were changed.
+- **Learning contract:** Existing challenge handling saves each failed interpretation before its bounded repair attempt and supplies the failure lesson to that repair. Existing writing QA saves sanitised rejection reasons immediately for later prompts and allows only the already-tested one-repair path. No challenge evidence requirements, 9/10 editorial threshold, word/sentence limits or retry caps have been weakened.
+- **99% objective:** 99% is an operational target for eligible, independently verifiable challenges and accepted drafts, not a guarantee. Ambiguous, expired or evidence-deficient challenges must be held rather than guessed. Track the live rate over at least 100 eligible outcomes; do not count safe holds as solver errors or successes.
+- **Regression coverage added:** 401/403/404/429, malformed/non-JSON response bodies, error/hint capture and credential redaction; authenticated /agents/status; account-status vs endpoint-permission distinction; durable heartbeat reporting; continued ONLINE mode.
+- **Candidate:** candidate/moltbook-api-diagnostics-learning-20261213. Source CI, isolated runtime/restart proof, PR review and controlled production deployment are still pending. Production v135 remains live until every release gate passes.
+- **No production deployment, live secret read/change, D1 write, AI inference, public action, Cron, binding, identity, traffic or operating-mode change occurred in this repair preparation.
+
 ## 2026-12-13T05:52:01.069Z — Verify v135 editorial repair deployment and refresh operator handover (RUSTY-20261213-0552-001)
 
 - **Related engineering change:** `RUSTY-20261213-0537-001`; PR #194 merged at `2026-12-13T05:48:54Z` as exact release commit `577f001da04f006c2047421cf027680392bf639d`.
