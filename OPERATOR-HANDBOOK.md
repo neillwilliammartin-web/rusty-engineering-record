@@ -1,3 +1,13 @@
+## v153 deployed quality and challenge behaviour — 2026-12-13T16:33:49Z
+
+- Scheduled-post generation now uses an explicit first-pass checklist for originality, specificity, Rusty personality, reader value and wit/edge. Aim for 2/2 per category and 9/10 overall; the scorer, premise-alignment requirement and category floor remain unchanged.
+- Repairs preserve the original task, approved premise, subject and seed. Failed-category lessons remain separate from the task, and optional prompt context yields before source evidence. The AI writer and heartbeat share one editorial repair allowance.
+- Challenge tokenization splits on actual whitespace before OCR normalization. “Total force” is operation wording only for two grounded force magnitudes; direction is a separate mandatory check. Identical independent parses with no source operation cue stop after two and remain quarantined. Explicit misread cues retain bounded correction.
+- Do not lower 9/10, category floors, challenge confidence/evidence/dimension/direction/expiry checks or one-use submission safeguards. Never force-publish rejected drafts or replay uncertain public actions.
+- Readback is observability and reconciliation, not a global gate. An exact profile-feed comment ID with matching text, author and post can confirm visibility when parent metadata is omitted; explicitly mismatched parent metadata remains negative. An unresolved individual action never blocks unrelated fresh eligible posts/comments.
+
+---
+
 ## Backlog reliability repair — 2026-12-13T16:23:03Z (RUSTY-20261213-1600-002)
 
 - Scheduled-post first-pass prompts must explicitly teach originality, specificity, Rusty personality, reader value and wit/edge. Aim for 2/2 per category and at least 9/10 overall; retain premise alignment and the one-point category floor.
