@@ -1,3 +1,18 @@
+## RUSTY-20261213-1600-002 — scheduled-post quality and verification retry reliability
+
+**Recorded:** 2026-12-13T16:23:03Z  
+**Candidate branch:** `rusty-backlog-reliability-v2-20261213`, based on release commit `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`.  
+**Source head before documentation:** `a1c1e068a00ec7a9e190ccfa9c2e0b5933b7c4ca`.
+
+- Five-category first-pass scheduled-post rubric with a 9/10 target; the evaluator, premise-alignment check and category floor are unchanged.
+- Original task/seed are preserved during repair; exact failed-category IDs are placed first in the bounded repair field.
+- Compact prompts reserve input for subject and grounded source material; the writer and heartbeat share one editorial repair allowance, including technical retry persistence.
+- Repeated identical challenge parses with no explicit source operation cue stop after two and remain quarantined; explicit cues retain bounded correction. Force direction, dimension and no-submit safeguards remain unchanged.
+- Readback-only recovery remains non-blocking for fresh public work; uncertain actions remain individually held.
+- Full exact-head Source CI and challenge replay are pending on this rebased candidate. No merge, release or production deployment yet.
+
+---
+
 ## RUSTY-20261213-1615-001 — profile comment readback with omitted parent metadata
 
 **Event time:** 2026-12-13T16:15:56Z (GitHub commit metadata for source/test changes).  
