@@ -18,6 +18,11 @@ function makeRepository() {
     async getNotificationScanCursor() { return scanCursor; },
     async setNotificationScanCursor(value) { scanCursor = value; return true; },
     async getNotificationCommentPageState(postId) { return structuredClone(commentPageStates.get(postId) ?? null); },
+    async listPendingNotificationCommentPageStates() {
+      return [...commentPageStates.entries()]
+        .filter(([, value]) => value?.retry === true)
+        .map(([postId, value]) => ({ postId, ...structuredClone(value) }));
+    },
     async setNotificationCommentPageState(postId, value) {
       if (value === null) commentPageStates.delete(postId);
       else commentPageStates.set(postId, structuredClone(value));
@@ -1190,6 +1195,36 @@ test('comments on one busy post continue through durable pages while saved repli
   assert.equal(third.replyJobsCreated, 1);
   assert.equal(repository.jobs.size, 3);
   assert.deepEqual(requests, [null, 'comments-page-2', null]);
+});
+
+test('durable comment-read retries are scanned even after their notification page has advanced', async () => {
+  const repository = makeRepository();
+  repository.commentPageStates.set('post-retry-after-page-advance', {
+    cursor: null,
+    processedCommentIds: [],
+    retry: true,
+    updatedAt: '2026-12-07T12:00:00.000Z'
+  });
+  const readPosts = [];
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    readClient: {
+      async getNotifications() { return { notifications: [], has_more: false }; },
+      async getHomeActivity() { return { posts: [] }; },
+      async getPostComments(postId) {
+        readPosts.push(postId);
+        return { comments: [], has_more: false };
+      }
+    },
+    agentName: 'rustybollocks',
+    draftReply: async () => { throw new Error('no draft expected'); },
+    clock: { now: () => '2026-12-07T12:05:00.000Z' }
+  });
+  const result = await sync.sync();
+  assert.deepEqual(readPosts, ['post-retry-after-page-advance']);
+  assert.equal(result.postsChecked, 1);
+  assert.equal(result.commentPagesRemaining, false);
+  assert.equal(await repository.getNotificationCommentPageState('post-retry-after-page-advance'), null);
 });
 
 test('a held notification retry that becomes due during inbox reads is eligible in the same wake', async () => {

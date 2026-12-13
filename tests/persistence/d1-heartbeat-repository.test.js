@@ -722,9 +722,11 @@ test('notification comment-page cursors survive repository recreation and clear 
   const first = fixture();
   await first.repository.setNotificationCommentPageState('post-comment-pages', {
     cursor: 'comments-page-2',
-    processedCommentIds: ['comment-1', 'comment-2']
+    processedCommentIds: ['comment-1', 'comment-2'],
+    retry: true
   });
   assert.equal((await first.repository.getNotificationCommentPageState('post-comment-pages')).cursor, 'comments-page-2');
+  assert.equal((await first.repository.getNotificationCommentPageState('post-comment-pages')).retry, true);
   const reopened = createD1HeartbeatRepository(first.db, {
     limits: first.limits,
     clock: () => '2026-12-07T12:01:00.000Z'

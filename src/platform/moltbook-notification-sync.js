@@ -489,6 +489,22 @@ export function createMoltbookNotificationSynchronizer({
         !expiredPendingNotificationIds.has(item?.id) && !item?.expiredAt
       );
 
+      // Durable retry markers must be loaded independently of the current
+      // notification page; otherwise a failed post can disappear after its
+      // inbox page cursor advances.
+      let persistedRetryStates = [];
+      if (typeof repository.listPendingNotificationCommentPageStates === 'function') {
+        try {
+          persistedRetryStates = await repository.listPendingNotificationCommentPageStates(100);
+          if (!Array.isArray(persistedRetryStates)) throw new Error('invalid-comment-page-retry-list');
+        } catch {
+          summary.warnings.push('The durable comment-read retry queue could not be read; the notification page cursor was retained.');
+          summary.pendingWork.push('Comment-read retry queue is unavailable; retry this inbox scan on the next wake.');
+          summary.postScanBlocked = true;
+          return summary;
+        }
+      }
+
       // Never turn private-message notifications into public comment work.
       // Only the post/comment notification route is supported by this synchronizer.
       const publicNotifications = notifications.filter((item) => !isPrivateMessageNotification(item));
@@ -497,7 +513,8 @@ export function createMoltbookNotificationSynchronizer({
       const postIds = [...new Set([
         ...publicNotifications.map((item) => item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null),
         ...pendingNotificationRecords.filter(item => !item?.replyJobId && !item?.acknowledgedAt).map((item) => item?.postId ?? null),
-        ...homeActivityPostIds
+        ...homeActivityPostIds,
+        ...persistedRetryStates.map((item) => item?.postId ?? null)
       ].filter((id) => typeof id === 'string' && id.trim()).map((id) => id.trim()))];
       const homePriority = new Set(homeActivityPostIds);
       const orderedPostIds = postIds.slice().sort((a, b) =>
