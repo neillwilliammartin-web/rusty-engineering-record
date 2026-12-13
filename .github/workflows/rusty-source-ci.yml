@@ -199,11 +199,14 @@ jobs:
               raise SystemExit("Automatic production promotion must be limited to completed isolated runs on the release branch.")
           release_job = release_workflow["jobs"]["validate-and-deploy"]
           release_condition = release_job.get("if", "")
+          if "&& false" in release_condition:
+              raise SystemExit("Automatic production promotion must not be hard-disabled.")
           for required in [
               "github.event_name == 'workflow_dispatch'",
               "github.event.workflow_run.conclusion == 'success'",
               "github.event.workflow_run.event == 'push'",
               "github.event.workflow_run.head_branch == 'rusty-production-release-20261211'",
+              "github.event.workflow_run.actor.login == 'neillwilliammartin-web'",
           ]:
               if required not in release_condition:
                   raise SystemExit(f"Production promotion is missing event/branch guard: {required}")

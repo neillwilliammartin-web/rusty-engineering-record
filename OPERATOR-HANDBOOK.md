@@ -1,5 +1,8 @@
 # Rusty Operator's Handbook
 
+> **Release automation correction — 2026-12-13T20:35:40.026Z.** Routine deployment is assistant-operated: one focused PR to `rusty-production-release-20261211`, exact-SHA Source CI, merge, automatic isolated runtime/restart proof, then automatic controlled production promotion after that proof succeeds. The production workflow accepts only a successful isolated run from an owner-originated push (`neillwilliammartin-web`) and retains exact-artifact, provenance, migration, current-head, bundle-hash, bindings, traffic and Cron checks. No routine manual dispatch is required. Exact-SHA `workflow_dispatch` with `DEPLOY-<SHA>` remains an owner-only emergency fallback. This correction supersedes the older manual-only promotion notes below; those notes are historical.
+
+
 **Edition:** 1.8  
 **Prepared:** 13 December 2026  
 **Purpose:** The plain-English instruction book for operating, checking, repairing, testing and safely releasing Rusty.  
