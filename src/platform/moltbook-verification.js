@@ -1593,7 +1593,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
   return async (challengeText, { pass = 1, previousFailures = [], repairAttempt = 0 } = {}) => {
     const independent = pass === 1 ? 'Solve the final question.' : 'Independently solve the final question; do not copy the first answer.';
     const correction = repairAttempt === 1
-      ? 'Correction: use source evidence; return a complete fresh JSON solution.'
+      ? 'One controlled correction pass: use source evidence; return fresh complete JSON.'
       : null;
     const lessons = buildVerificationLearningGuidance(previousFailures);
     const puzzle = String(challengeText ?? '');
@@ -1605,12 +1605,12 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Select two operands of the same physical quantity and dimension.',
       // Historical lessons add detail; they never remove evidence or ambiguity safeguards.
       'Quote full number phrases and any explicit units exactly; quote the final question; hold unclear OCR.',
-      'Factor N means multiply; total alone proves no operation; re-read the challenge.',
-      'Inherit speed units only from explicit accelerates/slows wording and one clear speed unit; never cross dimensions.',
-      'Missing/conflicting cues: hold; confidence below 0.95; never guess or mix dimensions.',
+      'Factor N means multiply; total alone proves no operation; re-read.',
+      'Inherit one clear speed unit only from explicit accelerates/slows wording; never cross dimensions.',
+      'Missing/conflicting cues: hold; confidence below 0.95; never guess/mix dimensions.',
       'Force vectors need explicit same/opposite direction; scalar scaling needs none.',
-      'Use complete operation phrases/symbols; ignore distractors/partial words; hold conflicts.',
-      'JSON keys: operandA, operandB, operator, confidence, aE, bE, opE, qE; primitive values only.',
+      'Use complete operation phrases/symbols; ignore unrelated names, OCR fragments and partial-word coincidences; hold conflicts.',
+      'JSON: operandA, operandB, operator, confidence, aE, bE, opE, qE.',
       correction,
       'Puzzle:', JSON.stringify(puzzle)
     ].filter(Boolean);
