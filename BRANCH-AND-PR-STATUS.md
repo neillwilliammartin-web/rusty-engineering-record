@@ -1,6 +1,18 @@
 # Branch / PR checkpoint — 8/10 and readback fairness candidate
 
 - Candidate branch: `fix/8-of-10-editorial-fairness-post-safety-20261213-r2`.
+- Based on release branch head after merged PR #271, preserving expanded first-pass writing context and source-evidence improvements.
+- Source changes: 8/10 minimum, 1/2 category floor, flexible category scoring; align initial and repair prompts and shared/runtime feedback.
+- Queue change: saved-intent uncertain actions classified as readback-only even when queued/deferred; any runnable fresh public action precedes readback-only recovery regardless of retained numeric priority.
+- Scheduled-post change: saved intent is authoritative even if a job row is missing; uncertain jobs are held/readback-only; held/completed slots cannot leave stale queued jobs runnable; visible outcomes complete the job and slot.
+- Regression coverage: 8/10 passes with all categories at least 1; 7/10 fails and receives targeted repair guidance; fresh work outranks readback-only recovery; uncertain scheduled posts cannot be resubmitted from queued, held or missing-job states.
+- 18:00 post visitor readback confirms exact title, full text and author `rustybollocks`. At 19:42:45.718 UTC, production D1 outcome reconciled to visible/public-readback-confirmed; job and calendar slot completed; subsequent SELECT verified all three. No resubmission. Challenge-verification remains quarantined after four local checks.
+- Production Worker remains `c756d48c-8636-46e6-80d1-5c3ef9ada13a` at 100%; PR #273 is not deployed. One explicit D1 reconciliation only; no public write/manual heartbeat.
+- Release gates: exact-head Source CI, offline acceptance proof, reproducible artifact, post-merge Source CI, isolated runtime/restart proof, then separate owner-approved manual Worker promotion with exact `DEPLOY-<SHA>`.
+
+# Branch / PR checkpoint — 8/10 and readback fairness candidate
+
+- Candidate branch: `fix/8-of-10-editorial-fairness-post-safety-20261213-r2`.
 - Based on release branch head after merged PR #271, preserving its expanded first-pass writing context and source-evidence improvements.
 - Source changes: 8/10 minimum, 1/2 category floor, flexible category scoring; align initial and repair prompts and shared/runtime feedback.
 - Queue change: saved-intent uncertain actions classified as readback-only even when queued/deferred; any runnable fresh public action precedes readback-only recovery regardless of retained numeric priority.
