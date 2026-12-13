@@ -944,7 +944,7 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.model, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(captured.input.max_tokens, 192);
   assert.match(captured.input.messages[0].content, /operandA and operandB are finite numbers only/u);
-  assert.match(captured.input.messages[0].content, /no nested objects/u);
+  assert.match(captured.input.messages[0].content, /no nested objects/iu);
 });
 
 test('normalises unambiguous Workers AI scalar and evidence wrappers without weakening local checks', async () => {
