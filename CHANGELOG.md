@@ -1,9 +1,17 @@
+## RUSTY-20261213-1508-001 — align compact solver prompt with invariant regression tests (candidate)
+
+- Candidate PR #234's focused verification suite passed 126/126 tests and 12/12 captured challenge replays.
+- Full Source CI `49125458772` exposed three prompt/learning-map assertion mismatches: missing `twenty-five=25`, factor cue capitalisation, and exact dimension-guidance wording. The compact prompt and lesson text now retain these invariants explicitly.
+- This is a prompt/lesson correction only; the 14:46 speed-delta completion, two-parse agreement, no-submit-on-disagreement and force/speed guards remain unchanged. Full exact-head Source CI must rerun. Production remains v148.
+
+---
+
 ## RUSTY-20261213-1457-001 — v148 controlled release provenance
 
 - Worker v148 is live at 100% traffic: version `12e66115-c383-4801-9c19-afd483c62f5e`, deployment `9b13c8d4-feee-4c74-a612-24cefba156c0`, source commit `088ae1fe48593800c43720b7f983c2b7d8c3886f`.
 - Exact deployed `index.js` SHA-256 `2dee8891902b792fadea9aba2ee58822800531f8b5f0ab8b4c0b9c69425fc248`; source map `5f0a70641888b23fcdcbd2de2ea67ddbde2a845520e1b1ef0430943d2287e169`; release archive `4a146218b247aad078d6c78ee2723c1ec905518a43f48edabfd58dbc44e5325e`.
 - Source CI `49124253113`, isolated runtime `49124253159`, controlled release `49124506568` passed for this exact release source/artifact. v148 includes writing and read-back fixes, not the 14:46 speed-delta candidate repair.
-- PR #229 remains unmerged; its exact-head challenge replay is failing. No further deployment is approved.
+- PR #234 remains unmerged; its exact-head challenge replay is failing. No further deployment is approved.
 
 ---
 
