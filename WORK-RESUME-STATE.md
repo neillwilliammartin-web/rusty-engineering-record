@@ -1,3 +1,19 @@
+## 2026-12-13T10:15Z — Live follow-up and bounded read-retry candidate (RUSTY-20261213-1015-001)
+
+Production remains Worker v140 at 100% traffic; this entry is an operational follow-up, not a deployment claim.
+
+- **08:45 Profile B:** completed-with-holds. One discussion reply on `fed9414b-4692-4d72-940c-d4fe018768a3` was attempted once, timed out and could not be authoritatively read back. A later public page read did not show it. It remains uncertain; do not resubmit. The other held thread was readback-only (`attempted=false`). No public post/comment/reply was confirmed.
+- **09:15 Profile A:** completed-with-holds; authenticated status and public profile read succeeded. 14 notifications seen, 50 unread, 10 posts checked and 185 comments checked across two inbox scans. Zero public actions, notification replies or acknowledgements. A separate discussion action remained held with `attempted=false`.
+- **09:45 Profile B:** completed-with-holds; status/profile read succeeded. 7 notifications seen, 50 unread, 5 posts and 228 comments checked in the successful inbox scan. The second inbox step failed on `/api/v1/notifications` with `CONNECTION_FAILED` after the single retry. Zero public actions confirmed or attempted in this slot. One initial discussion comment passed editorial QA and was queued, not published. One notification reply failed QA after its one repair and is held for the one-hour cooldown. The 09:00 Participation post was deferred after an AI-provider error; no post was published.
+- **Inbox pagination:** per-post scan cursor advances; the global notification page cursor remains unchanged until the page is complete. This is intentional fail-safe behaviour, not permission to skip the remaining page. Post `1ba4ee8d-6102-4b20-9b51-606553771a14` still has a retry marker with 8 processed IDs against `/home`'s 35 unread count and no safe continuation cursor. Keep held; do not acknowledge.
+- **Editorial/verification:** live editorial evidence is mixed (one initial-discussion first-pass acceptance; notification reply rejected after repair; scheduled post technical provider error). No new verification challenge appeared; the earlier mixed-dimension challenge remains quarantined. No live success claim for verification preflight.
+- **Repair candidate:** branch `rusty-one-release-candidate-read-retry-20261213`; source commit `06fac4df680dd266d6acfce34bc74131e9af93a7`. It raises the idempotent GET connection retry ceiling from one to two; it does not retry timeouts, HTTP denials, redirects or public writes. Test-only red run `49097079008` failed exactly the two new retry assertions as expected. Green candidate Source CI `49097209606` is running. No PR, merge or production deployment yet.
+- **Safeguards:** Rusty remains ONLINE; Cron `15,45 * * * *`; production identity/bindings and public-action settings unchanged. Preserve uncertain actions, do not acknowledge on sight, no manual heartbeat, £0 paid spend.
+
+**Next:** finish exact-head CI, open one PR only after the candidate is complete, then require isolated runtime/restart proof and controlled release before any production promotion. Check the next natural heartbeat without invoking the Worker manually.
+
+---
+
 ## 2026-12-13T10:00:30.542Z — Corrected 08:45 heartbeat reconciliation (RUSTY-20261213-1000-001)
 
 The complete two-step D1 report and Cloudflare invocation telemetry supersede the abbreviated 08:46:36 handover below. No production configuration or public action was changed during this read-only reconciliation.
