@@ -620,6 +620,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const instruction = 'This post is worth publishing, but it failed the independent completion and quality checks. Fix: ' +
         (reasons.join(', ') || failureReason) + '. ' + buildWritingLessonInstruction(reasons) +
         ' Make one fresh, complete rewrite in Rusty’s voice; keep it grounded, specific, funny or sharply observant, and finish the point.';
+      // Human-readable category names survive the 1,800-character compact
+      // scheduled-post budget; long reason IDs and lesson prose do not.
       const failedEditorialCategories = reasons
         .filter(reason => reason.startsWith('editorial-') && reason !== 'editorial-score-below-threshold')
         .map(reason => reason.replace(/^editorial-/u, '')
