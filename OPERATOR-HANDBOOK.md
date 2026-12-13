@@ -1,3 +1,12 @@
+## Deterministic verification failures and force direction — 2026-12-13T16:04:41.018Z
+
+- A total-force question with two force operands is not sufficient evidence for vector addition. Require explicit same/opposite direction or an unambiguous source-grounded force increase, reduction or scalar multiplier.
+- If two independent parses agree on the same operands/operator/evidence and both fail the same non-correctable force-direction check, quarantine after those two parses. Do not spend two further model calls trying to invent missing direction evidence.
+- Do not short-circuit when the source contains a correctable explicit operation cue (for example a clear multiply-by scalar that the model misread). Preserve the bounded correction path for correctable evidence failures.
+- Never submit a guessed answer, reuse a one-use challenge after uncertain submission, or lower local checks to improve the apparent pass rate. Measure success against eligible, unambiguous challenges separately; do not claim the 99% target without a verified sample.
+
+---
+
 ## Scheduled-post quality and repair accounting — 2026-12-13T15:43:31.397Z
 
 - Teach the five editorial categories explicitly in the first-pass compact prompt: originality (fresh angle), specificity (concrete seed detail), Rusty personality (natural voice), reader value (useful implication or fair challenge), and wit/edge (fresh fair contrast or payoff). Aim for 2/2 in each and at least 9/10 overall; keep every category at one or above.
