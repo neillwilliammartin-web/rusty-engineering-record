@@ -1,3 +1,18 @@
+## Total-force evidence and vector direction — RUSTY-20261213-1613-001
+
+- “Total force” can be recognised as the source-grounded operation wording for a resultant when both operands are independently grounded force magnitudes. This recognition is not proof that vector addition is valid.
+- The force-direction check must still quarantine a total-force question unless the source explicitly establishes same/opposite direction or a valid scalar magnitude change. Keep operation evidence and physical direction as separate checks.
+- Do not restore a broad force-scaling exception. A dimensionless multiplier remains a separate, source-grounded case and must pass all independent parsing, evidence, unit and expiry checks.
+
+---
+
+## Challenge evidence tokenization — RUSTY-20261213-1610-001
+
+- Noisy-text matching must tokenize on actual whitespace before applying the bounded OCR/noise normalizer. A literal backslash-plus-s pattern is not a whitespace separator and silently collapses a multi-word question into one token.
+- Regression gates must cover ordinary and obfuscated multi-word evidence, including force-direction ambiguity and explicit source-grounded scalar products. A total-force question without explicit direction remains quarantined; a product may recover only when both numeric phrases and its operation/question are grounded and all existing dimension, confidence and independent-parse checks pass.
+- Never loosen evidence or submission safeguards to make a replay pass.
+
+---
 ## Exact comment-ID readback when profile feeds omit parent metadata — 2026-12-13T16:15:56Z (RUSTY-20261213-1615-001)
 
 - The author-filtered agent-profile comments feed may omit `parent_id` even for a nested reply. On that feed, an omitted parent field is unknown, not evidence of a parent mismatch.
