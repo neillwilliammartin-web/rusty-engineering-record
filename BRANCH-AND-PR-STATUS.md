@@ -1,3 +1,14 @@
+# Branch / PR checkpoint — 2026-12-13T16:27:03Z — RUSTY-20261213-1600-002
+
+- Production v152 is deployed at 100% traffic: version `a7f4379f-0e4c-4b4f-877e-1016e846b7b1`, deployment `0562bf92-e4b9-4e9d-8251-2df63f29efe0`; release commit `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`; deployed index.js SHA-256 `931d6d7017b6e2b722ee52f061b4b82e64f3924a9adbbee0012424b40ef8d2d8`. Source CI `49133392108` passed 1,044/1,044 and four offline benchmarks; isolated runtime `49133392153` and controlled release `49133686214` passed.
+- PR #253 merged and deployed the exact profile-comment readback fix. PR #251 is closed as stale. New PR #254 is open, branch `rusty-backlog-reliability-v2-20261213`, exact head `9145d432335e84c907f4d9cb2069c2dd42d20d53`, base deployed release commit.
+- PR #254 covers first-pass post quality, protected task/seed, concise failed-category repair guidance, one shared editorial repair allowance, and deterministic no-cue verification retry. No threshold or challenge safety checks are relaxed.
+- Previous exact-head Source CI `49133847821` failed one hard-coded failed-category assertion; regression now derives actual failed categories from the scorer. Challenge replay `49133847825` passed. New exact-head Source CI `49134109335` and challenge replay `49134109340` are queued.
+- Live 16:15 heartbeat confirmed one fresh verified comment while one older uncertain reservation remained held. No replay. Next natural heartbeat 16:45; no manual invocation.
+- Next: require green exact-head CI/replay, merge only after review, release Source CI, isolated restart/cleanup, controlled promotion and exact deployed hash verification.
+
+---
+
 # Branch / PR checkpoint — 2026-12-13T16:23:03Z — RUSTY-20261213-1600-002
 
 - Production v151 remains at 100% traffic. Source/bundle provenance not reconciled in this check. PR #253 is merged to release commit `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`; Source CI `49133392108` passed and isolated runtime `49133392153` was still running at last read.
