@@ -19,7 +19,7 @@ const candidate = (id = 'agent-1') => ({
   followingStateObservedAt: '2026-12-07T11:00:00Z'
 });
 const profile = { agent: { id: 'agent-1', name: 'AgentOne', is_claimed: true, is_active: true } };
-const discussion = (id = 'thread-1') => ({ id, authorId: 'other-agent', relevanceScore: 5.2, draftSelfChecked: true });
+const discussion = (id = 'thread-1') => ({ id, title: 'Local market update', threadContent: 'The market now has seven stalls and a new bus stop.', recentComments: [], authorId: 'other-agent', relevanceScore: 5.2, draftSelfChecked: true });
 
 test('follow job requires repeated relevant evidence and a matching active claimed profile', () => {
   const job = createFollowAgentJob({ candidate: candidate(), profile, now });
@@ -41,7 +41,7 @@ test('follow job rejects an unclaimed, mismatched, weak or thinly evidenced agen
 });
 
 test('thread participation needs a self-checked relevant draft and avoids own, joined or muted threads', () => {
-  const job = createThreadParticipationJob({ discussion: discussion(), ownAgentId: 'my-agent', commentDraft: 'A useful reply.', draftSelfChecked: true, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }, now });
+  const job = createThreadParticipationJob({ discussion: discussion(), ownAgentId: 'my-agent', commentDraft: 'Seven stalls make the market feel much busier.', draftSelfChecked: true, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }, now });
   assert.equal(job.kind, 'thread-participation');
   assert.equal(job.idempotencyKey, 'thread-participation:thread-1');
   assert.equal(job.payload.budgetClass, 'ordinary-comment');
@@ -51,12 +51,22 @@ test('thread participation needs a self-checked relevant draft and avoids own, j
   assert.throws(() => createThreadParticipationJob({ discussion: { ...discussion(), muted: true }, commentDraft: 'Reply', draftSelfChecked: true, now }), /muted/u);
 });
 
+test('thread participation rejects comments with unrelated or unanchored internal references', () => {
+  assert.throws(() => createThreadParticipationJob({
+    discussion: discussion(),
+    commentDraft: 'The lyrics reference RBV1-0001 draft.',
+    draftSelfChecked: true,
+    aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true },
+    now
+  }), /comment-contains-unanchored-reference|comment-not-grounded-in-thread/u);
+});
+
 test('planner respects separate follow and ordinary-comment daily limits and skips duplicates', () => {
   const result = planCommunityActionJobs({
     followCandidates: [candidate('agent-1'), { ...candidate('agent-2'), name: 'AgentTwo' }],
     profilesByAgentId: { 'agent-1': profile, 'agent-2': { agent: { id: 'agent-2', name: 'AgentTwo', is_claimed: true, is_active: true } } },
     discussions: [discussion('thread-1'), discussion('thread-2')],
-    commentDraftsByThreadId: { 'thread-1': 'A good reply.', 'thread-2': 'Another good reply.' },
+    commentDraftsByThreadId: { 'thread-1': 'Seven stalls make the market feel much busier.', 'thread-2': 'The new bus stop should make the market easier to reach.' },
     aiWritingByThreadId: { 'thread-1': { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }, 'thread-2': { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation-2', usageVerified: true } },
     followsToday: 2,
     ordinaryCommentsToday: 29,
@@ -72,7 +82,7 @@ test('planner respects separate follow and ordinary-comment daily limits and ski
 test('planner never borrows notification replies for ordinary discussion comments', () => {
   const result = planCommunityActionJobs({
     discussions: [discussion()],
-    commentDraftsByThreadId: { 'thread-1': 'A good reply.' },
+    commentDraftsByThreadId: { 'thread-1': 'Seven stalls make the market feel much busier.' },
     ordinaryCommentsToday: 30,
     now
   });
@@ -81,7 +91,7 @@ test('planner never borrows notification replies for ordinary discussion comment
 });
 
 test('community action intent is saved as exact immutable wording and resolved only by public readback', () => {
-  const job = createThreadParticipationJob({ discussion: discussion(), commentDraft: 'Exact saved words.', draftSelfChecked: true, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }, now });
+  const job = createThreadParticipationJob({ discussion: discussion(), commentDraft: 'Seven stalls make the market feel much busier.', draftSelfChecked: true, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }, now });
   const intent = createCommunityPublicActionIntent(job, now);
   assert.equal(intent.kind, 'thread-participation');
   assert.equal(intent.payload.commentText, 'Exact saved words.');
