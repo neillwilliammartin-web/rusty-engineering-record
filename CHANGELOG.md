@@ -1,3 +1,20 @@
+## 2026-12-13T16:33:49Z — PR #254 scheduled-post and verification reliability deployed as v153
+
+**Production:** ONLINE, Worker v153, version f8c973cc-77e5-47ae-b526-83743b92fe66, deployment b1ed94b3-7253-417c-a097-476af467f26d, 100% traffic.  
+**Release commit:** d6deed4f12bbed11be04049e05192d68f724a360.  
+**Deployed index.js SHA-256:** 56e67c4e8ddd392bcbf632b26783573643ce56b4887fca29645640637a4b4aaa.  
+**Source-map SHA-256:** 1b2c45d77ab93cfc14a699c93d9c53261b8ef4ea7aa7136f1dce128bd3102b4a.  
+**Candidate archive SHA-256:** f0b75920963e6a2c2c17aadaaf375e54c60cf3df5a73b086fa9fd7a34290113e.
+
+- PR #254 merged; its exact release commit passed Source CI 49134492019 with 1,047 tests and zero failures, all four 9/10 offline benchmarks, exact artifact generation and reproducibility.
+- Exact challenge replay 49134268097 passed on the PR head. Isolated runtime 49134492082 passed D1 persistence, outbound network guard, scheduled handler, two-version restart persistence and guaranteed diagnostic-token/hostname cleanup.
+- Controlled release 49134779116 verified the exact artifact and deployed bundle hash, intended production bindings, 100% traffic and unchanged Cron 15,45 * * * *.
+- Scheduled-post first-pass guidance now explicitly covers originality, specificity, Rusty personality, reader value and wit/edge. The original task/seed survive compact repair; failed categories remain separately targeted; writer and heartbeat share one editorial repair allowance.
+- Verification tokenization and total-force operation diagnostics are corrected. Identical uncorrectable parses stop after two only when no source operation cue exists. Ambiguous vector direction remains quarantined; no evidence, confidence, dimension, expiry or one-use safeguards were relaxed.
+- No production D1 migration, quota change, manual heartbeat, public test write or uncertain-action replay.
+
+---
+
 ## RUSTY-20261213-1600-002 — exact-head repair test correction and v152 readback release
 
 **Updated:** 2026-12-13T16:27:03Z. Candidate branch `rusty-backlog-reliability-v2-20261213`; PR #254.  
@@ -21,7 +38,7 @@
 - Compact prompts reserve input for subject and grounded source material; the writer and heartbeat share one editorial repair allowance, including technical retry persistence.
 - Repeated identical challenge parses with no explicit source operation cue stop after two and remain quarantined; explicit cues retain bounded correction. Force direction, dimension and no-submit safeguards remain unchanged.
 - Readback-only recovery remains non-blocking for fresh public work; uncertain actions remain individually held.
-- Full exact-head Source CI and challenge replay are pending on this rebased candidate. No merge, release or production deployment yet.
+- PR #254 passed exact-head Source CI and challenge replay, merged as d6deed4f12bbed11be04049e05192d68f724a360, and was deployed as Worker v153 through controlled release 49134779116.
 
 ---
 
