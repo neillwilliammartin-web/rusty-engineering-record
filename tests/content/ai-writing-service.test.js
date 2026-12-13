@@ -1150,7 +1150,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Make the line sound naturally like Rusty: dry, cheeky British phrasing/u);
-  assert.match(prompts[1], /naturally fitting dry observation or playful turn/u);
+  assert.match(prompts[1], /Use dry wit or a playful turn only when it naturally fits/u);
   assert.match(prompts[1], /dry, cheeky British phrasing/u);
   assert.match(prompts[1], /Use dry wit or a playful turn only when it naturally fits/u);
 });
@@ -1267,7 +1267,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
   ]);
   assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
-  assert.match(personalityReaderValueAndWit, /fresh, fair contrast or playful turn tied to the exact thread/u);
+  assert.match(personalityReaderValueAndWit, /thread-specific dry observation or fair challenge when it fits/u);
   assert.match(personalityReaderValueAndWit, /8\/10/u);
 });
 
