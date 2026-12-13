@@ -1862,3 +1862,35 @@ test('recovers grounded Newton and force evidence from live Moltbook OCR spellin
     assert.equal(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks), true, item.name);
   }
 });
+
+
+
+test('holds a mixed force-and-speed sum before calling the AI solver or submitting verification', async () => {
+  let solveCalls = 0;
+  let fetchCalls = 0;
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-13T08:16:00Z'),
+    solveChallenge: async () => { solveCalls += 1; return null; },
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async () => { fetchCalls += 1; throw new Error('public verification must not be called'); }
+  });
+  const result = await handler({
+    success: true,
+    data: { verification: {
+      verification_code: 'moltbook_verify_mixedunits123',
+      challenge_text: 'A lobster claw force is twenty four newtons and its swimming speed is fifty six meters per second. What is the sum?',
+      expires_at: '2026-12-13T08:30:00Z'
+    } }
+  }, { actionId: 'mixed-unit-sum', kind: 'comment' });
+
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.decision, 'must-remain-held');
+  assert.equal(result.reason, 'operand-dimensions-conflict');
+  assert.equal(result.verificationAttemptCount, 0);
+  assert.equal(solveCalls, 0);
+  assert.equal(fetchCalls, 0);
+  assert.equal(saved.length, 1);
+  assert.deepEqual(saved[0].sourceUnitDiagnostics.dimensions, ['force', 'speed']);
+});
