@@ -141,8 +141,77 @@ const NOTIFICATION_DRAFT_RETRYABLE_REASON = 'notification-draft-rejected-retryab
 const NOTIFICATION_DRAFT_DAILY_CAP_REASON = 'notification-draft-rejected-daily-cap';
 const NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON = 'notification-draft-content-rejected';
 const NOTIFICATION_DRAFT_RESOURCE_EXHAUSTED_REASON = 'notification-draft-resource-exhausted';
+const MAX_NOTIFICATION_REPLY_AGE_MS = 72 * 60 * 60 * 1000;
+const READBACK_ONLY_NOTIFICATION_JOB_REASONS = new Set([
+  'public-readback-not-confirmed',
+  'public-readback-unavailable',
+  'public-readback-not-found',
+  'retrying-readback-only-recovery'
+]);
 
-function inspectRejectedDraftRetry(job, checkedAt) {
+function isNotificationReplyExpired(receivedAt, checkedAt) {
+  const receivedMs = Date.parse(receivedAt ?? '');
+  const checkedMs = Date.parse(checkedAt ?? '');
+  return Number.isFinite(receivedMs) && Number.isFinite(checkedMs) &&
+    checkedMs - receivedMs > MAX_NOTIFICATION_REPLY_AGE_MS;
+}
+
+async function expireNotificationReplyWork(repository, notification, checkedAt) {
+  if (!notification || notification.acknowledgedAt || notification.expiredAt) {
+    return { expired: false, replyJobExpired: false };
+  }
+  let replyJob = null;
+  const candidateJobIds = [
+    notification.replyJobId,
+    notification.commentId ? deterministicId('notification-reply', notification.commentId) : null,
+    notification.commentId ? deterministicId('notification-reply-short-v1', notification.commentId) : null,
+    notification.commentId ? deterministicId('notification-reply-short-v2', notification.commentId) : null
+  ].filter((id, index, values) => typeof id === 'string' && id && values.indexOf(id) === index);
+  for (const jobId of candidateJobIds) {
+    if (typeof repository.getJob !== 'function') break;
+    replyJob = await repository.getJob(jobId);
+    if (replyJob) break;
+  }
+  let replyJobExpired = false;
+  if (replyJob?.kind === 'notification-reply' &&
+      ['queued', 'deferred', 'held'].includes(replyJob.state) &&
+      !READBACK_ONLY_NOTIFICATION_JOB_REASONS.has(replyJob.reason)) {
+    const failed = transitionJob(replyJob, 'failed', {
+      reason: 'notification-reply-expired',
+      nextAttemptAt: null
+    });
+    await repository.updateJob({
+      ...failed,
+      payload: {
+        ...(replyJob.payload ?? {}),
+        expiredAt: checkedAt,
+        expiryReason: 'notification-older-than-72-hours'
+      }
+    });
+    replyJobExpired = true;
+  }
+  if (typeof repository.expireNotification !== 'function') {
+    throw new Error('notification-expiry-repository-method-unavailable');
+  }
+  const saved = await repository.expireNotification(
+    notification.id,
+    checkedAt,
+    'notification-older-than-72-hours'
+  );
+  return { expired: Boolean(saved?.expiredAt), replyJobExpired };
+}
+
+function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null) {
+  if (isNotificationReplyExpired(
+    notificationReceivedAt ?? job?.payload?.notificationReceivedAt,
+    checkedAt
+  )) {
+    return {
+      allowed: false,
+      reason: 'notification-reply-expired',
+      attemptsToday: Number(job?.payload?.draftAttemptCount ?? 0)
+    };
+  }
   if (job?.state !== 'held') return null;
   // Older releases mislabelled resource exhaustion and output truncation as
   // content rejection. These failures were pre-publication and can be retried
@@ -400,6 +469,26 @@ export function createMoltbookNotificationSynchronizer({
         } catch { pendingNotificationReadFailed = true; }
       }
 
+      let expiredNotifications = 0;
+      let expiredReplyJobs = 0;
+      const expiryWarnings = [];
+      const expiredPendingNotificationIds = new Set();
+      for (const pendingNotification of pendingNotificationRecords) {
+        if (!isNotificationReplyExpired(pendingNotification?.receivedAt, checkedAt)) continue;
+        try {
+          const expiry = await expireNotificationReplyWork(repository, pendingNotification, checkedAt);
+          if (expiry.expired) expiredNotifications += 1;
+          if (expiry.replyJobExpired) expiredReplyJobs += 1;
+          expiredPendingNotificationIds.add(pendingNotification.id);
+        } catch {
+          expiryWarnings.push('An old pending notification could not be durably expired; it remains held and will not be drafted in this run.');
+          expiredPendingNotificationIds.add(pendingNotification.id);
+        }
+      }
+      pendingNotificationRecords = pendingNotificationRecords.filter((item) =>
+        !expiredPendingNotificationIds.has(item?.id) && !item?.expiredAt
+      );
+
       // Never turn private-message notifications into public comment work.
       // Only the post/comment notification route is supported by this synchronizer.
       const publicNotifications = notifications.filter((item) => !isPrivateMessageNotification(item));
@@ -444,6 +533,8 @@ export function createMoltbookNotificationSynchronizer({
         homeActivityCommentsReported: homeActivityRows.reduce((total, row) => total + row.newNotificationCount, 0),
         commentsRecoveredFromHomeActivity: 0,
         draftAttempts: 0,
+        expiredNotifications,
+        expiredReplyJobs,
         draftLimitReached: false,
         postsRemainingInPage: false,
         postScanBlocked: false,
@@ -466,7 +557,7 @@ export function createMoltbookNotificationSynchronizer({
         notificationIds: [],
         replyJobIds: [],
         pendingWork: [],
-        warnings: [],
+        warnings: expiryWarnings,
         pendingNotificationReplyJobs: 0,
         maxPendingNotificationReplyJobs: maxPendingReplyJobs,
         outstandingNotificationReplyJobs: 0,
@@ -767,6 +858,20 @@ export function createMoltbookNotificationSynchronizer({
           summary.notificationsSeen += 1;
           summary.notificationIds.push(notificationId);
 
+          if (notification.expiredAt || isNotificationReplyExpired(notification.receivedAt ?? receivedAt, checkedAt)) {
+            if (!notification.expiredAt) {
+              try {
+                const expiry = await expireNotificationReplyWork(repository, notification, checkedAt);
+                if (expiry.expired) summary.expiredNotifications += 1;
+                if (expiry.replyJobExpired) summary.expiredReplyJobs += 1;
+              } catch {
+                summary.warnings.push('An old notification could not be durably expired; no reply was drafted.');
+              }
+            }
+            summary.alreadyHandled += 1;
+            continue;
+          }
+
           if (notification.acknowledgedAt) {
             summary.alreadyHandled += 1;
             continue;
@@ -785,9 +890,20 @@ export function createMoltbookNotificationSynchronizer({
           const replacementReasons = ['replaced-by-short-comment-draft', 'replaced-by-incomplete-short-comment-draft'];
           if (existingJob) {
             const retryCheckedAt = iso(clock.now()) ?? checkedAt;
-            const rejectedRetry = inspectRejectedDraftRetry(existingJob, retryCheckedAt);
+            const rejectedRetry = inspectRejectedDraftRetry(existingJob, retryCheckedAt, notification.receivedAt ?? receivedAt);
             if (rejectedRetry) {
               if (!rejectedRetry.allowed) {
+                if (rejectedRetry.reason === 'notification-reply-expired') {
+                  try {
+                    const expiry = await expireNotificationReplyWork(repository, notification, retryCheckedAt);
+                    if (expiry.expired) summary.expiredNotifications += 1;
+                    if (expiry.replyJobExpired) summary.expiredReplyJobs += 1;
+                  } catch {
+                    summary.warnings.push('An expired reply could not be durably closed; it remains held without a new draft.');
+                  }
+                  summary.alreadyHandled += 1;
+                  continue;
+                }
                 if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== existingJob.id) {
                   await repository.linkNotificationReplyJob(notificationId, existingJob.id);
                 }
