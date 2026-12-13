@@ -1,3 +1,16 @@
+## Decision 049 — Assistant-operated owner-gated automatic production release
+
+**Recorded:** 2026-12-13T20:44:25Z. **Proven source:** `0942eb4bd28a2eb1133468898b005ca20e4bf9a6`.
+
+- Normal release is exact-head Source CI → merge to `rusty-production-release-20261211` → automatic exact-SHA isolated runtime/restart/cleanup proof → automatic owner-gated `workflow_run` production promotion → independent Cloudflare read-back.
+- Automatic promotion requires a successful isolated runtime workflow from a push to the release branch by `neillwilliammartin-web`. The previous hard-disabled `&& false` condition is removed. Exact-SHA `workflow_dispatch` with matching `DEPLOY-<SHA>` remains owner-only emergency fallback.
+- Isolated proof covers D1, blocked network, scheduled handler, fresh-isolate restart, persistence across restart and diagnostic hostname/token cleanup. Production deploys the immutable artifact from the exact Source-CI SHA without re-bundling and verifies its hash, bindings, 100% traffic and unchanged Cron.
+- Evidence: PR #275 merged to `main`; PR #274 merged to the release branch; Source CI `49161017561`, isolated runtime `49161017656`, automatic controlled release `49161310195` all succeeded. No manual dispatch.
+- Cloudflare: deployment `2aa4b5c7-8fbc-43d8-b26c-920275791d16`, version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5`, 100% traffic, bundle SHA-256 `d733b40d229d3447e891c902af4d5e58740470b6508c0411c30313669ce3d5ed`, Cron `15,45 * * * *`.
+- Natural heartbeat verification remains separate; do not manually trigger it or replay uncertain public actions.
+
+---
+
 # Decision Log
 
 This log records important decisions, the reasons for them, and open questions. It distinguishes between agreed design and verified implementation.
