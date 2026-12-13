@@ -461,7 +461,7 @@ test('controlled correction prompt includes the current local-check lesson and a
     }]
   });
   assert.match(prompt, /one controlled correction pass/iu);
-  assert.ok(prompt.includes('Quote the full number phrases exactly in aE/bE'));
+  assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE'));
   assert.match(prompt, /exact final question in qE/iu);
   assert.match(prompt, /return a complete fresh JSON solution/iu);
 });
@@ -528,12 +528,12 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  const parsed=await solver(c.challenge_text,{pass:1});
  assert.equal(parsed.operandA,20);
  assert.match(prompt,/distractor/iu);
- assert.match(prompt,/compatible dimensions, except an explicit scalar multiplier applied to one physical quantity/iu);
+ assert.match(prompt,/compatible dimensions. An explicit scalar count may multiply one physical quantity/iu);
  assert.match(prompt,/A speed change explicitly phrased as accelerates\/slows by X may inherit one unambiguous speed unit/iu);
  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
  assert.match(prompt,/Missing or conflicting cues/iu);
- assert.ok(prompt.includes('Quote the full number phrases exactly in aE/bE'));
+ assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE'));
  assert.match(prompt,/confidence below 0.95/iu);
  assert.ok(prompt.length <= 2_300, `verification prompt was ${prompt.length} characters`);
 });
@@ -559,8 +559,8 @@ test('learned verification failures never remove invariant evidence and ambiguit
      }]
    }]
  });
- assert.ok(prompt.includes('Quote the full number phrases exactly in aE/bE'));
- assert.match(prompt, /compatible dimensions, except an explicit scalar multiplier applied to one physical quantity/iu);
+ assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE'));
+ assert.match(prompt, /compatible dimensions. An explicit scalar count may multiply one physical quantity/iu);
  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only'));
  assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95'));
@@ -568,7 +568,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.match(prompt, /Compounds stay whole \(twenty-five=25\)/u);
  assert.match(prompt, /Factor of N means multiply/u);
  assert.match(prompt, /A speed change explicitly phrased as accelerates\/slows by X may inherit one unambiguous speed unit/u);
- assert.match(prompt, /operandA and operandB are finite numbers only/u);
+ assert.match(prompt, /finite numeric operands/u);
  assert.ok(prompt.length <= 2_300, `verification prompt was ${prompt.length} characters`);
 });
 
@@ -1052,7 +1052,7 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
   assert.equal(captured.model, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(captured.input.max_tokens, 192);
-  assert.match(captured.input.messages[0].content, /operandA and operandB are finite numbers only/u);
+  assert.match(captured.input.messages[0].content, /finite numeric operands/u);
   assert.match(captured.input.messages[0].content, /no nested objects/iu);
 });
 
@@ -2199,7 +2199,7 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
     }
   });
   await solver(liveForceProductReplay.challengeText);
-  assert.match(prompt, /operandA and operandB are finite numbers only/u);
+  assert.match(prompt, /finite numeric operands/u);
   assert.match(prompt, /never substitute unit names or dimension labels for numeric values/u);
   assert.match(prompt, /explicit scalar multiplier applied to one physical quantity/u);
 });
