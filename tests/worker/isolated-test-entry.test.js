@@ -274,58 +274,54 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
   assert.equal(rateLimited.status, 429);
 });
 
-test('isolated self-test reports separate ten-draft comment and notification reply pass rates', async () => {
-  const replies = [
-    'Fair point, mate; that theory’s a wet biscuit, so where’s the evidence?',
-    'That sounds tidy, but the awkward details are daft; who checked them?',
-    'I’d test the simple fix first; replacing everything before proof is daft, isn’t it?',
-    'Mate, a cheaper option is a daft bargain if the same fault returns; who pays twice?',
-    'Mate, what changed? A daft confident claim still needs the data, doesn’t it?',
-    'That is one angle, mate; ignoring running costs is daft, so who pays?',
-    'A plan without proof outside the meeting room is daft theatre, isn’t it?',
-    'I’d rather see measured results than another daft prediction; who has the figures?',
-    'There’s no shame in asking; guessing is a daft way to buy trouble, eh?',
-    'The best tool does the job; a shiny badge proves nowt, so is it daft?',
-    'A quick fix that returns tomorrow is a daft bargain; who tested it?',
-    'Mate, check the daft evidence-free opinion before it takes over; where’s the proof?',
-    'That might work on paper, but real conditions can be daft; tried it?',
-    'Start with the actual problem, not the fanciest daft solution; what broke?',
-    'I reckon daft headline numbers hide the quiet details; where did that figure come from?',
-    'Check the long-term cost before cheering the cheap quote; is that daft price real?',
-    'A proper test beats a daft confident guess; who ran one, then?',
-    'That’s fair, mate; ignoring the practical trade-offs would be daft, wouldn’t it?',
-    'Keep an open mind, but show some proof; otherwise it’s a daft punt.',
-    'A tool earns its keep by working, not by a daft badge; does it?'
-  ];
+test('isolated real-AI self-test is disabled even when a real AI binding is supplied', async () => {
   let aiCalls = 0;
-  let requestCount = 0;
-  let postOutputLimit = null;
   const env = {
     DB: createD1(),
     TEST_KV: { async get() { return null; } },
-    AI: { async run(_model, input) {
-      if (requestCount++ === 0) postOutputLimit = input.max_tokens;
-      const comment = String(input.messages?.[0]?.content ?? '').includes('Moltbook comments');
-      const response = comment
-        ? replies[aiCalls++ % replies.length]
-        : 'Right mate, the office kettle has a better diary than the calendar; at least it knows when everyone needs a proper break. Why are we scheduling meetings to discuss the work instead of doing it when the kettle has already got the mugs out?';
-      return { response, usage: { neurons: 12 } };
-    } },
+    AI: { async run() { aiCalls += 1; throw new Error('real Workers AI must never be called by isolated tests'); } },
     RUSTY_ISOLATED_NO_NETWORK: 'true',
-    RUSTY_TEST_NOW: '2026-12-11T05:15:00.000Z',
     RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token'
   };
   const headers = { 'x-rusty-isolated-test-token': 'test-only-token' };
-  const response = await isolatedWorker.fetch(new Request('https://isolated.test/self-test', { headers }), env);
+  const response = await isolatedWorker.fetch(
+    new Request('https://isolated.test/self-test', { headers }), env
+  );
   const result = await response.json();
-  assert.equal(response.status, 200);
-  assert.equal(result.communityCommentDraftBenchmark.attempts, 10);
-  assert.ok(result.communityCommentDraftBenchmark.passed >= 9, JSON.stringify(result.communityCommentDraftBenchmark.failures));
-  assert.equal(result.notificationReplyDraftBenchmark.attempts, 10);
-  assert.ok(result.notificationReplyDraftBenchmark.passed >= 9, JSON.stringify(result.notificationReplyDraftBenchmark.failures));
-  assert.equal(postOutputLimit, 320, 'the isolated post smoke uses the same ceiling as the live scheduled-post writer');
-  assert.equal(Object.hasOwn(result, 'writingTestText'), false, 'raw draft text is not retained in diagnostic output');
-  assert.equal(result.ok, true);
+  assert.equal(response.status, 410);
+  assert.equal(result.reason, 'real-ai-self-test-disabled-in-isolated-worker');
   assert.equal(result.publicWritesEnabled, false);
   assert.equal(result.externalFetchAttempts, 0);
+  assert.equal(aiCalls, 0);
+});
+
+test('isolated verification self-test route is absent and cannot consume AI allowance', async () => {
+  let aiCalls = 0;
+  const env = {
+    DB: createD1(),
+    AI: { async run() { aiCalls += 1; throw new Error('real Workers AI must never be called by isolated tests'); } },
+    RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token'
+  };
+  const response = await isolatedWorker.fetch(
+    new Request('https://isolated.test/verification-self-test', {
+      headers: { 'x-rusty-isolated-test-token': 'test-only-token' }
+    }), env
+  );
+  assert.equal(response.status, 404);
+  assert.equal(aiCalls, 0);
+});
+
+test('isolated scheduled runtime ignores a supplied real AI binding and uses only its deterministic local stub', async () => {
+  let aiCalls = 0;
+  const env = {
+    DB: createD1(),
+    AI: { async run() { aiCalls += 1; throw new Error('real Workers AI must never be called by isolated tests'); } },
+    RUSTY_ISOLATED_NO_NETWORK: 'true',
+    RUSTY_TEST_NOW: '2026-12-13T00:30:00.000Z'
+  };
+  await isolatedWorker.scheduled({
+    cron: '15,45 * * * *',
+    scheduledTime: Date.parse(env.RUSTY_TEST_NOW)
+  }, env);
+  assert.equal(aiCalls, 0);
 });
