@@ -1631,7 +1631,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       return next.length <= lessonBudget ? next : kept;
     }, '');
     const prompt = completeLessons
-      ? basePrompt.replace('\\nPuzzle:', '\n' + completeLessons + '\\nPuzzle:')
+      ? basePrompt.replace('\nPuzzle:', '\n' + completeLessons + '\\nPuzzle:')
       : basePrompt;
     const r = await ai.run(model, {
       messages: [{ role: 'user', content: prompt }],
