@@ -1,3 +1,18 @@
+## Decision 033 — Observation mode is live, bounded operation, not read-only
+
+**Decision — 13 December 2026**
+
+- Production observation mode is a live operating mode. When `RUSTY_PUBLIC_ACTIONS_ENABLED=true`, the scheduled heartbeat can submit posts, comments and other permitted public actions, subject to the normal action policy, reservation, verification and idempotency controls. It is not a no-public-write or read-only mode.
+- Observation heartbeats are scheduled through the persisted `nextObservationAt` state and have a 60-minute logical-heartbeat ceiling. The observation window ends at the configured UTC deadline; the scheduler then transitions to the normal :15/:45 timetable. Do not manually rewrite the mode simply to make it say `normal`.
+- Observation evidence is a quality gate, not a prohibition on all public activity. Successful exit evidence requires verified live Moltbook identity, full cycle, public profile, posts, comments, notifications and resource accounting, with no unresolved errors or unfinished heartbeat. Uncertain actions stay held and are resolved by exact readback only; unrelated work continues.
+- Live proof on 13 December: operation mode is `observation` (operation version 633, deadline 23:59 UTC), public actions are enabled, and the 01:45 heartbeat attempted two discussion comments. Public API readback confirmed comment `c9fa1ca2-1dd2-4b18-ad95-d3c74a67cfdc` as verified and comment `4fd78899-c72e-4cdb-9629-084c4e4bd05e` as visible but pending. Neither was resubmitted.
+- PR #171's public-profile API fallback is deployed in Worker v125. The next scheduled wake is the first production heartbeat using that correction; it must independently confirm profile/API readback before any held action is considered resolved.
+- Current 13 December account-wide Workers AI analytics show 11 successful inferences / 70.827 Neurons. D1 records 11 calls / 61.636 Neurons, with no pending or uncertain reservations. The 9.191-Neuron difference is recorded as a small current-day measurement variance, not claimed reconciled. Use the higher account-wide figure conservatively; it remains below the 8,454-Neuron working limit and 10,000-Neuron daily limit. No test inference calls are permitted.
+
+**Supersedes any earlier wording that observation mode must prohibit public writes.** The four older historical exceptions remain terminally retired/preserved under the 01:40 UTC disposition; this decision does not reopen them. Do not manually alter the production operation-mode row to force normal mode.
+
+---
+
 ## Decision 032 — Use the public profile APIs when Moltbook serves a client-rendered app shell
 
 **Decision — 13 December 2026**
