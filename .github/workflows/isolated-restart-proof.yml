@@ -170,7 +170,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          phase_two_worker="rusty-isolated-test-worker-20261209-p2-$GITHUB_RUN_ID"
+          phase_two_worker="rusty-isolated-test-worker-20261209-p2-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           echo "RUSTY_ISOLATED_PHASE_TWO_WORKER_NAME=$phase_two_worker" >> "$GITHUB_ENV"
           npx wrangler deploy --config wrangler.isolated-runtime.jsonc --name "$phase_two_worker" --var RUSTY_ISOLATED_DEPLOYMENT_MARKER:phase-two
         env:
