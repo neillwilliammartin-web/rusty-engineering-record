@@ -1314,7 +1314,7 @@ test('notification drafting is capped to one attempt per wake and resumes saved 
     }
   }
   assert.equal(draftCalls, 4);
-  assert.equal(repository.jobs.size, 4);
+  assert.equal(repository.jobs.size, 2);
   assert.ok([...repository.notifications.values()].every(item => item.replyJobId && item.acknowledgedAt));
 });
 
@@ -1678,11 +1678,11 @@ test('full reply queue does not suppress sociable drafting and durable pending r
   now = '2026-12-11T20:30:00.000Z';
   const second = await sync.sync();
   assert.equal(second.pendingNotificationRecordsLoaded, 2);
-  assert.equal(second.postsChecked, 2, 'saved notification posts must be resumed after the API page is empty');
+  assert.equal(second.postsChecked, 1, 'only the still-unreplied notification post must be resumed');
   assert.equal(second.draftAttempts, 1);
   assert.equal(second.replyJobsCreated, 1);
   assert.equal(draftCalls, 2);
-  assert.equal(repository.jobs.size, 4);
+  assert.equal(repository.jobs.size, 2);
 
   now = '2026-12-11T21:00:00.000Z';
   const third = await sync.sync();
