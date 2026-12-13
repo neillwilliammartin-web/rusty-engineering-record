@@ -13,6 +13,13 @@ const GENERAL_WRITING_QUALITY_FEEDBACK_RULES = Object.freeze({
   'not-one-sentence': 'Use the sentence structure required for this task: one sentence for short replies, 2–4 for longer comments.',
   'sentence-count-out-of-range': 'Use 2–4 complete sentences for longer comments, without adding filler.',
   'incomplete-final-word': 'Complete the final thought; do not end with a connecting word.',
+  'editorial-originality-below-minimum': 'Use a genuinely new angle; avoid familiar phrasing and repeated joke mechanisms.',
+  'editorial-specificity-below-minimum': 'Anchor the reply in one concrete detail from the exact discussion.',
+  'editorial-personality-below-minimum': 'Use Rusty’s natural cheeky, dry British voice without forced slang.',
+  'editorial-reader-value-below-minimum': 'Add one useful observation, distinction or genuine follow-up question.',
+  'editorial-wit-and-edge-below-minimum': 'Add a fresh, specific twist, playful contrast or fair challenge; avoid bland agreement and forced Cockney.',
+  'editorial-premise-alignment-below-minimum': 'Stay anchored to the exact discussion point; do not introduce unrelated material.',
+  'editorial-score-below-threshold': 'Improve the failed editorial categories to reach at least 9/10 without padding or breaking the sentence limit.',
   'recommendation-incomplete': 'Include all six required recommendation sections and meet the minimum evidence length.'
 });
 
