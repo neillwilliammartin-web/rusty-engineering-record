@@ -31,6 +31,28 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
 
     const jobId = 'scheduled-post:' + slot.key;
     const existingJob = jobsById.get(jobId) ?? null;
+    if (existingJob && ['queued', 'deferred'].includes(existingJob.state) &&
+        typeof repository.getPublicActionIntent === 'function') {
+      // A saved accepted/unknown submission is not a fresh scheduled post.
+      // Park it for readback-only reconciliation before it can reach submit.
+      const savedIntent = await repository.getPublicActionIntent(jobId);
+      if (savedIntent) {
+        const outcome = typeof repository.getPublicOutcome === 'function'
+          ? await repository.getPublicOutcome(jobId) : null;
+        const uncertainSubmission = !outcome ||
+          (outcome.resolution?.state === 'uncertain' &&
+            ['accepted', 'timeout', 'unknown-before-recovery'].includes(outcome.transportOutcome));
+        if (uncertainSubmission) {
+          const held = transitionJob(existingJob, 'held', {
+            reason: 'public-action-intent-conflict',
+            nextAttemptAt: null
+          });
+          if (typeof repository.updateJob !== 'function' || await repository.updateJob(held) !== true) {
+            throw new Error('uncertain scheduled post could not be protected from resubmission');
+          }
+        }
+      }
+    }
     if (Date.parse(slot.scheduledAtUtc) < launchInstant) {
       // Slots that had already passed before this V1 launch are not backlog.
       // Missed slots occurring after launch remain retryable as normal.
