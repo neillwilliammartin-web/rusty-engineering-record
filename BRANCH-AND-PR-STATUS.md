@@ -1,3 +1,13 @@
+# Candidate and PR state — 2026-12-13T10:15Z
+
+- Production release branch remains `rusty-production-release-20261211`; live Worker v140 is still the 100% deployment.
+- Candidate branch: `rusty-one-release-candidate-read-retry-20261213`; latest source commit `06fac4df680dd266d6acfce34bc74131e9af93a7`.
+- Change: default retry ceiling for transient network failures on idempotent Moltbook GETs increases from one to two. Timeouts, HTTP denials, redirects and all public write operations remain non-retryable.
+- TDD evidence: test-only commit `bdc6d45d45e6d64cf7619f734ea4c05530dfa369` ran Source CI `49097079008`; exactly the two new retry assertions failed against the old one-retry implementation. Source CI `49097209606` for the implementation commit is running.
+- No PR opened yet; wait for exact candidate CI before opening one. Isolated runtime/restart proof and controlled production promotion remain mandatory after merge. Production remains v140 until Cloudflare live read-back confirms a new release.
+
+---
+
 # Release and PR state — 2026-12-13T08:46:36Z
 
 - Production release branch head: `da5f15f7155b0b6f3cc900f1a3fd54404346ce36`; PR #203 merged.
