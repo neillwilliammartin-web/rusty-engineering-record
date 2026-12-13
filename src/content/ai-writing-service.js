@@ -1,7 +1,7 @@
 import { createAiWritingProof } from './ai-writing-proof.js';
 import { countMoltbookCommentWords, inspectMoltbookCommentDraft, inspectMoltbookNotificationReplyDraft, inspectMoltbookWritingQuality, containsMoltbookSecret } from './moltbook-comment-draft.js';
 import { moltbookWritingPlaybook } from './moltbook-performance-guidance.js';
-import { buildWritingLessonInstruction, scoreMoltbookEditorialDraft } from './writing-quality-spec.js';
+import { buildEditorialLessonReasons, buildWritingLessonInstruction, scoreMoltbookEditorialDraft } from './writing-quality-spec.js';
 
 export const DEFAULT_WRITING_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const DEFAULT_VERIFICATION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
@@ -741,11 +741,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     if (enforceEditorialScore && (kind === 'post' || kind === 'comment')) {
       const editorialReview = scoreMoltbookEditorialDraft(text, { recentTexts, premise: cleanSubject, seed: cleanSource, requirePremiseAlignment: kind === 'post' });
       if (!editorialReview.passed) {
-        const editorialReasons = [
-          ...editorialReview.failedCategories.map(category =>
-            'editorial-' + category.replace(/[A-Z]/gu, letter => '-' + letter.toLowerCase()) + '-below-minimum'),
-          ...(editorialReview.total < 9 ? ['editorial-score-below-threshold'] : [])
-        ];
+        const editorialReasons = buildEditorialLessonReasons(editorialReview);
         const diagnostics = { ...qualityDiagnostics, reasons: editorialReasons, editorialReview };
         const repaired = kind === 'comment'
           ? await retryCommentOnce(diagnostics, 'writing-quality-rejected')
