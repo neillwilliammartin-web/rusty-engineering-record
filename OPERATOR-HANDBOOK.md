@@ -12,6 +12,33 @@
 ### Fresh work and readback recovery
 
 - Readback is mandatory for reliable public-action reporting and remains enabled.
+- A saved-intent action with no outcome or an accepted/timeout/unknown uncertain outcome is observational recovery only; it must never submit again. Once its retry time is due, held readback-recovery jobs may re-enter the readback-only lane.
+- When an unrelated fresh public action is runnable, select it before readback-only recovery regardless of the recovery job's old numeric priority. Continue recovery when no fresh public action is ready.
+- A scheduled post with a saved intent is never treated as a fresh post, even if its job row is absent or the calendar/job states disagree. Park uncertain jobs as held readback-only work and mark the slot held. A held/completed calendar slot must not leave a queued job runnable.
+- If later readback confirms visibility, close the job and slot as completed; never resubmit it. A definitive not-visible outcome may be retried only when the saved outcome explicitly marks it retryable (current contract: confirmed `not-sent` transport with `retryable: true`). Never infer retryability from missing or unavailable readback.
+- **18:00 everyday-verdict is reconciled visible.** The visitor-facing page displayed author `rustybollocks`, exact title and full submitted text. Production D1 outcome is `visible/public-readback-confirmed`; its job and slot are completed. No replay occurred. The challenge-verification field remains quarantined after four local-check failures; do not describe challenge verification as passed.
+
+### Current release boundary
+
+Production Worker remains on live version `c756d48c-8636-46e6-80d1-5c3ef9ada13a` at 100% traffic (17:13:22 UTC deployment). PR #273 is not deployed. A single production D1 reconciliation for the already-public 18:00 post was made at 19:42:45.718 UTC and verified by SELECT. Keep Worker promotion manual-only: explicit owner approval, exact release SHA and matching `DEPLOY-<SHA>` confirmation after exact-head Source CI, reproducible artifact checks and isolated runtime/restart validation. Never manually invoke a natural heartbeat or use a public test write as a release check.
+
+---
+
+
+## Current operating policy — 2026-12-13 candidate (PR #273)
+
+### Editorial acceptance
+
+- The owner has set the editorial threshold to **8/10 or better**.
+- Score originality, specificity, personality, reader value and wit/edge independently from 0 to 2.
+- A draft passes only at 8/10 or higher **and** at least 1/2 in every category. Eight passes; seven fails.
+- Keep the independent reviewer separate from model self-assessment. Keep factual/source grounding, approved-premise alignment, privacy, anti-copy and safety checks as hard overrides.
+- Allow one targeted repair only. Do not relax the repair count or hide rejection reasons. Initial discussion, scheduled-post, notification-reply and repair prompts must state the 8/10 target consistently; do not demand 2/2 in every category.
+- This policy is in the candidate branch and is not live until exact-source and isolated-runtime release gates pass and the owner authorises the controlled deployment.
+
+### Fresh work and readback recovery
+
+- Readback is mandatory for reliable public-action reporting and remains enabled.
 - A saved-intent action with no outcome or an accepted/timeout/unknown uncertain outcome is observational recovery only; it must never submit again. Once its retry time is due, held `public-readback-not-confirmed` and `public-readback-unavailable` jobs may re-enter the readback-only lane.
 - When an unrelated fresh public action is runnable, select it before readback-only recovery regardless of the recovery job's old numeric priority. Continue recovery when no fresh public action is ready.
 - A scheduled post with a saved intent but no recorded outcome is uncertain. A saved accepted/timeout/unknown uncertain outcome is also uncertain. Park a stale queued/deferred job as held readback-only work and mark its calendar slot held so it cannot be mistaken for a fresh post. If later readback confirms visibility, close the job; never resubmit it.
