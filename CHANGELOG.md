@@ -1,3 +1,15 @@
+## RUSTY-20261213-1618-001 — distinguish visible but misnested comments from absent comments
+
+**Recorded:** 2026-12-13T16:18:52Z  
+**Status:** candidate branch; not deployed.
+
+- Exact comment-ID, content, author and post matches with a mismatched parent now report the comment as publicly listed but incorrectly nested. Readback evidence carries the expected and actual parent IDs separately.
+- A visible-but-misnested reply remains uncertain and non-retryable. It does not complete the intended reply, settle the reservation as a successful comment, or permit a duplicate submission.
+- Readback-only reconciliation remains a zero-write operation and does not consume comment slots or the public-write cooldown; unrelated work remains eligible.
+- Regression coverage exercises profile-feed fallback, pending platform verification, parent mismatch, and held/no-replay recovery.
+
+---
+
 ## RUSTY-20261213-1525-002 — readback-only recovery no longer consumes write pacing or comment slots
 
 **Recorded:** 2026-12-13T15:33:22.169Z  
