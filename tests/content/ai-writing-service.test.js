@@ -547,7 +547,7 @@ for (const scenario of [
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
-      repository: repo, clock
+      repository: repo, clock, enforceEditorialScore: true
     });
     const result = await writer.draft({
       kind: 'comment',
