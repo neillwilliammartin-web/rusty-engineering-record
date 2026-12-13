@@ -201,7 +201,7 @@ export function createMoltbookCommunityActionClient({
     if (response.verificationRequired) {
       const verification = typeof verificationHandler === 'function'
         ? await verificationHandler(response.result, {
-            actionId: intent.id, kind: intent.kind, createdAt: intent.createdAt ?? null
+            actionId: intent.id, kind: intent.kind, createdAt: submittedAt, submittedAt
           })
         : {
             status: 'unresolved', verified: false, verificationRequired: true,
