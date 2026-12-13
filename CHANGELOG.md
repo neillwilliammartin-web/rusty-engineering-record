@@ -1,3 +1,11 @@
+## 2026-12-13T14:35Z — stop promotion after release-head CI failure
+
+The v145 production Worker remains at 100%. Release branch head `fdb54f258eb7e521172994b262c64e5d1e6ff0a3` includes the merged writing/verification candidate, but Source CI `49122119813` failed and isolated-runtime gate `49122119841` was blocked. No production deployment occurred.
+
+The follow-up branch `rusty-readback-reliability-20261213` fixes the four test failures (prompt assertions, answer-record assertion, failure-attempt assertion, prompt size above the reserved ceiling) and adds two production-readback repairs: configured identity for exact comment-thread reads without `/agents/me`, and post-GET timestamps for public post read-back. PR #222 full Source CI is pending.
+
+---
+
 ## Live v145 heartbeat evidence — 2026-12-13T14:17:16Z (extends RUSTY-20261213-1412-001)
 
 The first natural Profile A heartbeat after v145 deployment completed. The 14:00 scheduled post `7b288913-e137-4fa0-9513-c1308a96b93f` is visible on the public profile and individual post page, marked Verified. Its internal public read-back was recorded at `14:15:59.520Z`, before the platform submission at `14:16:05.653Z`; D1 therefore retains a safe readback-only hold until 14:45. No duplicate submission was made.
