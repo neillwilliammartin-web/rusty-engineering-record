@@ -1301,7 +1301,7 @@ for (const historical of [
     const prompts = [];
     const outputs = [
       { response: historical.first, usage: { neurons: 4 } },
-      { response: 'Blimey, arraylist memory from malloc needs checking; what proves the block won't vanish?', usage: { neurons: 6 } }
+      { response: 'Blimey, arraylist memory from malloc needs checking; what proves the block will not vanish?', usage: { neurons: 6 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -1445,7 +1445,7 @@ for (const historical of [
     const repo = repository();
     const outputs = [
       { response: historical.first, usage: { neurons: 4, input_tokens: historical.productionEvidence.inputTokens, output_tokens: historical.productionEvidence.outputTokens } },
-      { response: "Blimey, arraylist memory from malloc needs checking; what proves the block won't vanish?", usage: { neurons: 5 } }
+      { response: "Blimey, arraylist memory from malloc needs checking; what proves the block will not vanish?", usage: { neurons: 5 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
