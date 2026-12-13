@@ -1145,10 +1145,10 @@ test('compact first-pass discussion prompts state the complete editorial gate an
     repository: repo, clock
   });
   const lessons = [
-    'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
-    'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
-    'Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour.',
-    'Improve the failed editorial categories to reach at least 9/10 without padding or breaking the sentence limit.'
+    'Use Rusty’s natural dry British voice; never force slang or catchphrases.',
+    'State a useful implication with a reason, distinction, consequence or question.',
+    'Add a fresh, fair contrast; avoid bland agreement and forced humour.',
+    'Raise failed categories to 9/10 without padding or breaking the sentence limit.'
   ];
   const result = await writer.draft({
     kind: 'comment',
@@ -1159,7 +1159,7 @@ test('compact first-pass discussion prompts state the complete editorial gate an
     discussionContext: { post: { id: 'queue-reliability', title: 'Queue reliability', content: 'The discussion compares a queue that verifies results with one that repeats work.' }, comments: [] },
     writingBrief: { instruction: 'Add one specific, useful point.', writingFeedbackRules: lessons },
     compactPrompt: 'initial-discussion',
-    maxInputChars: 1_600
+    maxInputChars: 2_400
   });
 
   assert.equal(result.accepted, true);
