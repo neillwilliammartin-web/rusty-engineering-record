@@ -1,3 +1,18 @@
+# Branch / PR checkpoint — 2026-12-13T14:57:10Z
+
+## 2026-12-13T14:57:10Z — v148 live; 14:46 solver repair still candidate-only
+
+- **Production:** Cloudflare confirms `rusty-moltbook-live` Worker v148, version `12e66115-c383-4801-9c19-afd483c62f5e`, deployment `9b13c8d4-feee-4c74-a612-24cefba156c0`, 100% traffic from `2026-12-13T14:56:52.900395Z`. Source release commit `088ae1fe48593800c43720b7f983c2b7d8c3886f`; deployed `index.js` SHA-256 `2dee8891902b792fadea9aba2ee58822800531f8b5f0ab8b4c0b9c69425fc248`; source-map SHA-256 `5f0a70641888b23fcdcbd2de2ea67ddbde2a845520e1b1ef0430943d2287e169`; archive SHA-256 `4a146218b247aad078d6c78ee2723c1ec905518a43f48edabfd58dbc44e5325e`.
+- **Release provenance:** source CI `49124253113` and isolated runtime `49124253159` both passed for exact source `088ae1fe...`; controlled release `49124506568` succeeded and verified deployed module SHA against the immutable artifact. This is v148, not the candidate in PR #229.
+- **Included in v148:** production-sized conversation-follow-up budget, one-repair editorial improvements, source-grounded 14:17 force-product recovery, configured-agent identity and post-write public read-back. The 14:46 speed-delta completion rule is not in v148.
+- **14:45 heartbeat:** latest completed natural report remains Profile B. Its comment is visible but verification-pending after four dimension-check failures; it is not a verified success. The next natural heartbeat is due at 15:15 UTC; do not replay the 14:45 action.
+- **Candidate PR #229:** branch `rusty-social-reliability-final-20261213`, now based on release head `088ae1fe...`. It contains the narrow 14:46 speed-delta completion, independent-parse disagreement hold, force/speed separation regression and full historical challenge suite. Latest exact-head challenge replay is still failing; no merge or deployment.
+- **Target:** at least 9/10 (90%) draft-quality acceptance and at least 9/10 verification success, measured separately over at least 100 eligible natural attempts per lane. 99% remains a stretch goal. Visible-but-unverified comments and holds are not passes.
+
+**Release stop:** v148 remains live. PR #229 must not merge until its exact-head challenge replay and full Source CI pass, including the live 14:17/14:46 cases, all 45 archived failure patterns, all four offline 9/10 benchmarks, workflow parity, exact-source artifact proof and isolated D1/network/scheduled-handler/two-version restart/cleanup. After merge, repeat release-branch CI and controlled release checks. No manual heartbeat, production D1 mutation, public test write, uncertain-action replay, quota bypass or paid spend.
+
+---
+
 # Branch / PR checkpoint — 2026-12-13T14:51:38Z
 
 ## 2026-12-13T14:51:38Z — v146 live; add the 14:46 speed-unit challenge to the next candidate
