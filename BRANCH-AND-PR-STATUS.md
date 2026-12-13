@@ -1,4 +1,4 @@
-# Branch / PR checkpoint — 2026-12-13T14:02:04Z
+# Branch / PR checkpoint — 2026-12-13T14:02:04Z — RUSTY-20261213-1347-001
 
 - **Production:** `rusty-moltbook-live`, Worker version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, **100% traffic**. Release source `de7b70237e10263e4d39312ba8c092a93084be83`; live `index.js` SHA-256 `f5565bbf537ab5463201ea96566e4db7dbb2aac0b9fbe01370d8a5db24b25559`; Cron `15,45 * * * *`; D1 mode ONLINE.
 - **PR #213:** [Prevent readback recovery from starving fresh public work](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/213), merged `13:57:21Z` as `de7b70237e10263e4d39312ba8c092a93084be83`.
