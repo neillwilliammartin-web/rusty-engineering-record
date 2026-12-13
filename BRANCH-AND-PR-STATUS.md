@@ -10,18 +10,6 @@
 - Production Worker remains `c756d48c-8636-46e6-80d1-5c3ef9ada13a` at 100%; PR #273 is not deployed. One explicit D1 reconciliation only; no public write/manual heartbeat.
 - Release gates: exact-head Source CI, offline acceptance proof, reproducible artifact, post-merge Source CI, isolated runtime/restart proof, then separate owner-approved manual Worker promotion with exact `DEPLOY-<SHA>`.
 
-# Branch / PR checkpoint — 8/10 and readback fairness candidate
-
-- Candidate branch: `fix/8-of-10-editorial-fairness-post-safety-20261213-r2`.
-- Based on release branch head after merged PR #271, preserving its expanded first-pass writing context and source-evidence improvements.
-- Source changes: 8/10 minimum, 1/2 category floor, flexible category scoring; align initial and repair prompts and shared/runtime feedback.
-- Queue change: saved-intent uncertain actions classified as readback-only even when queued/deferred; any runnable fresh public action precedes readback-only recovery regardless of retained numeric priority.
-- Scheduled-post change: existing saved intent plus no outcome or accepted/timeout/unknown uncertain outcome parks a queued/deferred scheduled job as held for readback-only reconciliation. Explicitly retryable definitive not-visible outcomes remain eligible for retry.
-- Regression coverage: 8/10 passes with all categories at least 1; 7/10 fails and receives targeted repair guidance; fresh lower-priority comment outranks old higher-priority recovery; queued uncertain scheduled post is held and cannot be resubmitted.
-- 18:00 post remains readback-only: accepted transport, quarantined challenge after four failed local checks, profile-feed readback not-visible, uncertain/non-retryable outcome; live job held until 19:46:02Z while slot remains queued. PR #273 parks the slot and re-enables due held readback-only recovery; never resubmit.
-- Production live version `c756d48c-8636-46e6-80d1-5c3ef9ada13a` remains at 100%, deployed 17:13:22 UTC. No production mutation or manual heartbeat.
-- Release gates: exact-head Source CI, offline acceptance proof, reproducible artifact, post-merge Source CI, isolated runtime/restart proof, then separate owner-approved manual promotion with exact `DEPLOY-<SHA>`.
-
 ## RUSTY-20261213-1916-001 — 19:15 heartbeat confirms draft failures; cross-priority readback gap identified
 
 **19:15 natural heartbeat:** rusty-online-20261213191500000 completed at 2026-12-13T19:16:32.272Z with two worker runs, zero public actions attempted/confirmed, zero posts/comments confirmed, two held items and zero runtime errors. Profile A completed. Two discussion candidates were ai-deferred after the one allowed first-pass/repair cycle: one failed personality, wit/edge and total score; the other failed personality, reader value, wit/edge and total score. No comment jobs were created. AI resources remained available: 7,514.2 Neurons, 1,063.5 initial-discussion-comment units, 420 community-comment units and 220.5 scheduled-post units remained.
@@ -124,7 +112,6 @@
 - No production D1 mutation, public test write, manual heartbeat, mode change, quota change or Cron change was made.
 
 ---
-
 
 # Branch / PR checkpoint — 2026-12-13T16:23:03Z — RUSTY-20261213-1600-002
 
@@ -377,7 +364,6 @@
 - First v133 heartbeat `rusty-online-20261213034500000` remains in progress at `03:46:56.378Z`. Profile B completed; two worker steps completed; zero heartbeat errors; 30 notifications across 2 pages; 10 posts and 165 comments checked; 7 pending and further pagination required.
 - Two discussion replies are visible-unverified: comment IDs `6d0c1baf-2f07-4f80-a490-a27a2e8e5f08` and `515ff71e-d9bd-4a73-9044-e91c3d51998b`. Jobs completed; no retry. One notification reply draft failed editorial quality and remains held without submission.
 - Next: read the terminal heartbeat report and confirm the next natural Profile A :15 allocation.
-
 
 ---
 
