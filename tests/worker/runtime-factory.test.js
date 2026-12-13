@@ -352,6 +352,16 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now } });
   const h = createHarness({ now, visibleIds: ['ai-scheduled-post-1'] });
   await runtime.researchRepository.saveResearchRecord({
+    id: 'writing-draft-learning:scheduled-post-feedback',
+    kind: 'writing-draft-learning', lane: 'writing-quality', status: 'rejected',
+    contentType: 'post', purpose: 'scheduled-post', createdAt: now,
+    diagnosticReasons: [
+      'editorial-reader-value-needs-improvement',
+      'editorial-wit-and-edge-needs-improvement',
+      'editorial-score-below-threshold'
+    ]
+  });
+  await runtime.researchRepository.saveResearchRecord({
     id: 'rss-scheduled-post-research', kind: 'rss-item', lane: 'rusty_self',
     title: 'Fresh scheduled post research signal',
     summary: 'A practical new technology finding gives this scheduled post current source material.',
@@ -375,6 +385,9 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.equal(result.job.payload.text, aiCalls[0].response);
   assert.equal(aiCalls.length, 1);
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
+  assert.match(aiCalls[0].input.messages[0].content, /Make the useful implication explicit with a reason, distinction, consequence or genuine question\./);
+  assert.match(aiCalls[0].input.messages[0].content, /Add a fresh, fair contrast or playful turn that fits this discussion/);
+  assert.match(aiCalls[0].input.messages[0].content, /Improve the failed editorial categories to reach at least 9\/10/);
   assert.match(aiCalls[0].input.messages[1].content, /CockneyVocabulary|cockneyVocabulary/);
   assert.match(aiCalls[0].input.messages[1].content, /Fresh scheduled post research signal/);
   assert.match(aiCalls[0].input.messages[1].content, /comedy-technique/);
