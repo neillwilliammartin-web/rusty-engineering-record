@@ -1,5 +1,5 @@
 const transports = new Set(['accepted', 'rejected', 'timeout', 'unknown-before-recovery', 'not-sent', 'disabled']);
-const readbacks = new Set(['visible', 'visible-unverified', 'not-visible', 'unavailable']);
+const readbacks = new Set(['visible', 'visible-unverified', 'visible-parent-mismatch', 'not-visible', 'unavailable']);
 
 function required(value, name) {
   if (typeof value !== 'string' || !value.trim()) throw new TypeError(`${name} must be non-empty`);
@@ -37,6 +37,12 @@ export function resolvePublicAction(intent, transportOutcome, publicReadback) {
   if (!transports.has(transportOutcome)) throw new TypeError('unknown transport outcome');
   if (!readbacks.has(publicReadback)) throw new TypeError('unknown public readback');
 
+  if (publicReadback === 'visible-parent-mismatch') {
+    // The exact comment is publicly listed, but it is attached to the wrong
+    // parent. Never resubmit it: report visibility, retain uncertainty and
+    // keep the original reservation protected.
+    return { state: 'uncertain', retryable: false, reason: 'public-comment-visible-but-parent-mismatch' };
+  }
   if (publicReadback === 'visible-unverified') {
     // Owner-visible public content is complete for the user-facing objective.
     // Keep platform challenge verification as separate evidence; it must not
