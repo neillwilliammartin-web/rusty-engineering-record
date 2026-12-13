@@ -847,7 +847,12 @@ export function createMoltbookHeartbeatPlatform({
     const renderedVerificationStatus = renderedCard?.verificationStatus ?? 'unknown';
     const corroboratingStatuses = [profileVerificationStatus, renderedVerificationStatus]
       .filter(status => status !== 'unknown');
-    const conflictingStatus = corroboratingStatuses.find(status => status !== 'verified');
+    const statusEvidence = [...corroboratingStatuses, apiVerificationStatus];
+    const explicitNegativeStatus = statusEvidence.find(status => ['rejected', 'failed', 'invalid', 'blocked'].includes(status));
+    // Pending is more informative than a profile-list item's generic unverified flag.
+    const pendingStatus = statusEvidence.includes('pending') ? 'pending' : null;
+    const conflictingStatus = explicitNegativeStatus ?? pendingStatus ??
+      corroboratingStatuses.find(status => status !== 'verified');
     const challengeNotRequired = submission?.verificationRequired === false &&
       submission?.verificationStatus === 'not-required';
     // A green individual endpoint must not override a pending/negative status
@@ -855,7 +860,7 @@ export function createMoltbookHeartbeatPlatform({
     const verified = challengeNotRequired ||
       (apiVerificationStatus === 'verified' && !conflictingStatus);
     const verificationStatus = challengeNotRequired ? 'not-required'
-      : conflictingStatus ?? apiVerificationStatus;
+      : explicitNegativeStatus ?? pendingStatus ?? conflictingStatus ?? apiVerificationStatus;
     return {
       available: true,
       visible: true,
