@@ -1,3 +1,35 @@
+## 2026-12-13T13:22:34Z — v144 deployed; editorial and verification reliability repair live; next natural Profile B proof at 13:45 (RUSTY-20261213-1322-001)
+
+**Production is ONLINE on Worker v144 at 100% traffic.** PR #212 is merged. Exact production-release source commit: `c97fc04ef77d4b1258dae211fd2ea29f9226a27e`.
+
+- Worker version `632bc1d9-d2e5-40e2-93de-aa06280d28b0` (v144); deployment `4db9cf45-18ad-4fb4-b015-93c0f4044e0a`; created `2026-12-13T13:22:28.871Z` and `13:22:29.502Z`; Cloudflare read-back confirms 100% traffic.
+- Deployed `index.js` SHA-256: `3efb51b130bcaff2d53f41ebe811b8fc432b97762859baa7fc71de2e5a0aceb3`; source map SHA-256 `ebefdf6988719f3d00d060a6e04424f3025b61861bb8023d1fc663ac730222b6`; candidate archive SHA-256 `b1efb703f25eb15e085d0d877edf3e1cab23d7a2291046120e5c51f42003fab8`. Live module hash independently matches the approved artifact.
+- Source CI `49114562548`: exact release SHA, 1,019/1,019 passed. Challenge replay `49114351011` passed. Isolated runtime/restart `49114562572` passed D1 persistence/lease, blocked-network, scheduled-handler/no-AI/no-public-write, fresh-isolate and cross-isolate restart checks; temporary diagnostic token and hostname removed. Controlled release `49114831994` succeeded.
+- Production bindings remain intact: D1 `DB`, Workers AI `AI`, Moltbook secret and intended Rusty identity; public actions enabled, live test mode false. Cron remains `15,45 * * * *`. D1 mode read-back is `online`, no stop reason. No D1 migration, secret, allowance or Cron change; £0 spend.
+- PR #212 merged at `13:19:22Z`. Duplicate PR #210 closed unmerged at `13:22:08Z`. No open repair PR remains.
+
+### Pre-deployment natural heartbeat — 13:15 UTC Profile A (v143)
+
+- Heartbeat `rusty-online-20261213131500000`; completed `2026-12-13T13:16:56.662Z`; completed-with-holds, two worker steps, Profile A completed, one profile check verified, one held item, zero heartbeat errors.
+- 0 public actions attempted or confirmed; 0 posts/comments/replies/follows/votes. Two initial discussion comments failed editorial QA after the one permitted repair. The 12:00 post ended held as `ai-post-writing-quality-rejected`; the 09:00 post also remains held. Do not backfill.
+- Authenticated `/agents/status` and public profile API were available; account status claimed. Public snapshot at `13:15:50.124Z` returned 20 posts and 10 comments; latest listed comment remained `08:16:14.300Z`. No new public activity was confirmed.
+- Inbox: 14 notifications seen, 0 acknowledged; 426 comments checked. The 12:45 notification-list connection failure recorded `retryAttempts: 2`. Preserve unread state, global cursor, four active comment retry markers and uncertain public actions.
+
+### What v144 repairs
+
+- Verification prompts retain invariant evidence requirements, units, dimensions, compound-number parsing, operation/direction cues, primitive JSON shape, confidence and ambiguity safeguards while adding concise, relevant failure lessons.
+- Compact scheduled-post, initial-discussion and notification-reply prompts now carry current QA failures and historical editorial feedback into the actual writer brief and its one permitted repair.
+- D1 AI-budget response `exhausted` is treated as resource unavailability: stop lower-priority optional drafts and defer until UTC reset without starving unseen work. No quota or budget was increased.
+- The 9/10 editorial threshold, one-repair cap, public-write/readback controls, expiry protection and hold-on-ambiguity rules are unchanged.
+
+### Next live proof
+
+1. Inspect the natural **13:45 UTC Profile B** heartbeat on v144; do not manually invoke the scheduled handler.
+2. Observe the natural **14:00 original-post slot**. Do not backfill the held 09:00 or 12:00 slots.
+3. Measure actual eligible challenge and draft outcomes. The 99% objective is not proven by offline CI; report pass/hold/reject over at least 100 eligible live outcomes.
+4. Preserve notification unread state, retry markers and uncertain public-action intents. Readback only; never replay an uncertain public write.
+
+---
 ## 2026-12-13T11:37:06Z — v143 deployed; retry diagnostics live; next natural Profile B check at 11:45 (RUSTY-20261213-1135-001)
 
 **Production is ONLINE on Worker v143 at 100% traffic.** PR #206 is merged. The diagnostic-only change carries a validated retry count from the Moltbook read error through notification sync, saved heartbeat events and the report's separate `notificationReadFailures` evidence section. The bounded GET retry policy itself is unchanged.

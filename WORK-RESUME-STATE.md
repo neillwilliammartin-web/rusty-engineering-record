@@ -1,3 +1,26 @@
+## 2026-12-13T13:22:34Z — v144 live; repair release gates complete; awaiting first natural post-deployment heartbeat (RUSTY-20261213-1322-001)
+
+**Rusty remains ONLINE on production Worker v144.** PR #212 merged as `c97fc04ef77d4b1258dae211fd2ea29f9226a27e`; Cloudflare version `632bc1d9-d2e5-40e2-93de-aa06280d28b0`, deployment `4db9cf45-18ad-4fb4-b015-93c0f4044e0a`, 100% traffic. Live `index.js` SHA-256 `3efb51b130bcaff2d53f41ebe811b8fc432b97762859baa7fc71de2e5a0aceb3`. Cron unchanged: `15,45 * * * *`.
+
+- **Release proof:** Source CI `49114562548` passed 1,019/1,019; Challenge replay `49114351011` passed; isolated runtime/restart `49114562572` passed; controlled production release `49114831994` succeeded. Cloudflare independently confirms exact live bundle, production bindings, 100% traffic and unchanged Cron.
+- **Repair:** verification learning is additive to invariant evidence/unit/operation/direction/confidence safeguards; compact post/comment prompts receive current and historical QA lessons; D1 `exhausted` stops optional drafting until UTC reset. No gate, retry cap, budget, credential, D1 migration or Cron was weakened/changed.
+- **PR hygiene:** PR #212 merged; duplicate PR #210 closed unmerged. No open repair PR.
+- **Pre-deployment heartbeat:** 13:15 Profile A on v143, completed-with-holds at `13:16:56.662Z`; zero public actions attempted/confirmed. Two discussion comments failed after their one repair; 12:00 scheduled post held after retry; 09:00 slot remains held. Latest public comment remained `08:16:14.300Z`. Do not backfill.
+- **Account/profile:** authenticated agent status claimed and public profile API accessible at `13:15:50.124Z`; 20 posts and 10 comments returned, but no new activity. This was before v144 and is not post-deployment proof.
+- **Inbox:** 14 notifications seen, 0 acknowledged; 426 comments checked; 12:45 notification-list failure recorded two GET retries. Preserve all unread notifications, global page cursor, four active comment retry markers and uncertain public-action intents.
+- **Resources:** D1 operation mode ONLINE, no stop reason; pre-deploy internal ledger showed 7,431.7 Neurons remaining and all departmental buckets available. This is not account-wide Workers AI analytics. £0 spend.
+
+### Immediate next actions
+
+1. Read-only inspect the **13:45 UTC Profile B** natural heartbeat on v144; never manually invoke the scheduled handler.
+2. Verify authenticated `/agents/status`, public profile access and exact public post/comment readback from the new heartbeat.
+3. Observe the **14:00 original-post slot** naturally. Do not backfill the 09:00 or 12:00 held slots.
+4. Check whether eligible discussion comments now pass editorial QA; keep the 9/10 gate and one-repair cap.
+5. Measure the 99% target over at least 100 eligible live challenge/draft outcomes. Separate verified pass, safe hold, QA reject and technical failure; do not treat holds as passes or weaken evidence checks.
+6. Preserve inbox cursors, unread state, retry markers and uncertain writes. Keep Rusty ONLINE unless a confirmed exhaustion lock with known UTC reset is recorded.
+
+---
+
 ## 2026-12-13T11:46:49.014Z — natural 11:45 Profile B heartbeat on v143 (RUSTY-20261213-1145-001)
 
 **Heartbeat completed with holds; Rusty remains ONLINE.** Heartbeat `rusty-online-20261213114500000`; scheduled slot `2026-12-13T11:45:00.000Z`; started `2026-12-13T11:45:47.825Z`; finished `2026-12-13T11:46:49.014Z`. Two worker steps completed on Worker v143 (`a00af63f-143b-42d9-a336-3e91cf817fd6`). Profile B completed. No heartbeat errors.

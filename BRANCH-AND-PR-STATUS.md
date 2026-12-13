@@ -1,3 +1,13 @@
+# Branch / PR checkpoint — 2026-12-13T13:22:34Z
+
+- **Production:** `rusty-moltbook-live` v144, version `632bc1d9-d2e5-40e2-93de-aa06280d28b0`, deployment `4db9cf45-18ad-4fb4-b015-93c0f4044e0a`, 100% traffic. Release source `c97fc04ef77d4b1258dae211fd2ea29f9226a27e`; live `index.js` SHA-256 `3efb51b130bcaff2d53f41ebe811b8fc432b97762859baa7fc71de2e5a0aceb3`; Cron `15,45 * * * *`; mode ONLINE.
+- **PR #212:** merged `2026-12-13T13:19:22Z` into `rusty-production-release-20261211`; merge/release source SHA `c97fc04ef77d4b1258dae211fd2ea29f9226a27e`.
+- **PR #210:** closed unmerged `2026-12-13T13:22:08Z` as duplicate/superseded. No open repair PR remains.
+- **Release checks:** Source CI `49114562548` passed 1,019/1,019; challenge replay `49114351011` passed; isolated runtime/restart `49114562572` passed; controlled production release `49114831994` passed. Temporary isolated hostname and diagnostic secret removed.
+- **Next proof:** natural 13:45 Profile B heartbeat on v144 and 14:00 scheduled post. No manual handler invocation, no backfill, no replay of uncertain writes. Keep 9/10 gate and one-repair cap; 99% live success is not yet proven and requires at least 100 eligible outcomes.
+
+---
+
 ## 2026-12-13T11:37:06Z — v143 deployed; retry diagnostics live; next natural Profile B check at 11:45 (RUSTY-20261213-1135-001)
 
 **Production is ONLINE on Worker v143 at 100% traffic.** PR #206 is merged. The diagnostic-only change carries a validated retry count from the Moltbook read error through notification sync, saved heartbeat events and the report's separate `notificationReadFailures` evidence section. The bounded GET retry policy itself is unchanged.

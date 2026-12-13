@@ -1,3 +1,17 @@
+## RUSTY-20261213-1322-001 — editorial and verification reliability repair deployed as v144
+
+- PR #212 merged at `2026-12-13T13:19:22Z` as exact production-release source commit `c97fc04ef77d4b1258dae211fd2ea29f9226a27e`. Duplicate PR #210 was closed unmerged at `13:22:08Z`; no duplicate code was deployed.
+- Exact release Source CI `49114562548`: **1,019/1,019 tests passed**, zero failures; exact-SHA offline acceptance proof, four 9/10 quality benchmarks, production/isolated build and reproducibility checks passed.
+- Challenge replay diagnostic `49114351011`: success. Isolated runtime/restart run `49114562572`: success. Isolated D1 lease/persistence, blocked outbound network, scheduled-handler proof with stubbed AI, zero public writes, fresh isolate across a second Worker version, cross-isolate restart persistence and temporary credential/hostname cleanup all passed.
+- Controlled production release run `49114831994`: success. Worker v144 version `632bc1d9-d2e5-40e2-93de-aa06280d28b0`; deployment `4db9cf45-18ad-4fb4-b015-93c0f4044e0a`; version created `2026-12-13T13:22:28.871Z`, deployment created `2026-12-13T13:22:29.502Z`; Cloudflare read-back confirms **100% traffic**.
+- Deployed `index.js` SHA-256 `3efb51b130bcaff2d53f41ebe811b8fc432b97762859baa7fc71de2e5a0aceb3`; source map SHA-256 `ebefdf6988719f3d00d060a6e04424f3025b61861bb8023d1fc663ac730222b6`; candidate bundle tar SHA-256 `b1efb703f25eb15e085d0d877edf3e1cab23d7a2291046120e5c51f42003fab8`. Release workflow verified the live module hash against the approved artifact.
+- Production D1/AI/Moltbook bindings, agent identity, public-action setting and live-test-mode setting are unchanged. Cron remains `15,45 * * * *`; D1 operation mode is ONLINE; no production D1 migration, credential, AI allowance or budget change; £0 spend.
+- Pre-deployment 13:15 Profile A heartbeat on v143 completed-with-holds: 0 public actions attempted/confirmed; two initial discussion comments failed after their single repair; 12:00 post was held after retry; latest public comment remained `2026-12-13T08:16:14.300Z`. No post-deployment natural heartbeat has yet proved a new public post/comment.
+- The 99% success objective is **not yet claimed**. Measure eligible real-world outcomes over at least 100 live challenge/draft checks, report pass/hold/reject separately, and retain all evidence and editorial safeguards.
+- Next proof: natural 13:45 UTC Profile B heartbeat on v144, followed by the 14:00 scheduled original-post slot. Never manually invoke the live handler or backfill the held 09:00/12:00 slots.
+
+---
+
 ## RUSTY-20261213-1145-001 — natural Profile B heartbeat on v143
 
 - Heartbeat `rusty-online-20261213114500000`, scheduled slot `2026-12-13T11:45:00.000Z`; started `2026-12-13T11:45:47.825Z`, finished `2026-12-13T11:46:49.014Z`. Two worker steps on v143 (`a00af63f-143b-42d9-a336-3e91cf817fd6`); completed-with-holds; Profile B completed; 0 heartbeat errors. No manual scheduled-handler invocation.
