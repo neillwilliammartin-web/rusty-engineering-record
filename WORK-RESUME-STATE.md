@@ -1,3 +1,14 @@
+# Current handover — participation restoration incident (2026-12-13T20:55:05Z)
+
+- Production source 0942eb4bd28a2eb1133468898b005ca20e4bf9a6 is live at 100% traffic. It includes PR #273 (base/release commit e9cd2c4849681422251fc071fd7884b3aaf127b2): owner-approved 8/10 editorial threshold with every category >=1/2, fresh-public-work-before-readback selection across priorities, and scheduled-post saved-intent/no-resubmit protection. The 20:45 heartbeat did not exercise the new draft threshold because it found no eligible discussions.
+- 20:45 natural heartbeat rusty-online-20261213204500000 completed 2026-12-13T20:46:29.616Z: Profile B found 0 feed items/discussions, queued 0 initial comments, 4 warnings; inbox GET failed before reading any page. /api/v1/agents/me, /api/v1/agents/status, /api/v1/notifications returned 403 geo_blocked (JSON, no hint). This is not a 401 and does not prove account restriction. Client uses correct www.moltbook.com API origin.
+- Earlier historical evidence: 07:15 403 was followed at 07:45 by successful profile and first inbox reads, then an inbox continuation connection failure. Treat as potentially intermittent platform/edge reachability, not an established permanently blocked account.
+- Two saved-intent readback-only thread reservations occupied the two action steps at 20:45; neither was resubmitted. The deployed PR #273 selector prioritises any runnable fresh public action over recovery regardless of numeric priority. No fresh discussion candidate existed, so no proven eligible comment was starved at this wake.
+- 21:00 UTC mischief-humour post remains queued. Next natural checkpoint: 21:15 Profile A. Check profile/status/inbox API reachability, feed discovery, eligible candidate count, draft first-pass/repair scores, scheduled-post/challenge outcome and exact public readback. Do not manually invoke heartbeat or replay uncertain actions.
+- Resolution of geo_blocked requires Moltbook to confirm whether the Worker egress is region-restricted or misclassified and provide the supported access path. Official help contact listed on Moltbook: help@moltbook.com. Send only credential-free timestamps/endpoints/error codes. Do not evade a genuine geo restriction with proxies, open relays or unapproved VPNs.
+- No code, production D1, secrets, Worker configuration, Cron or public action changed during this incident check.
+
+---
 # Current handover — 20:45 natural heartbeat checked (2026-12-13T20:48:25Z)
 
 - Natural heartbeat `rusty-online-20261213204500000` started `2026-12-13T20:45:49.863Z` and completed `2026-12-13T20:46:29.616Z`, status `completed-with-holds`; two worker steps, zero runtime errors, zero public actions attempted/confirmed.
