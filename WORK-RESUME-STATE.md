@@ -1,3 +1,36 @@
+## 2026-12-13T12:15:50.724Z — natural Profile A heartbeat confirms editorial backlog bottleneck (RUSTY-20261213-1215-001)
+
+**Rusty remains ONLINE on v143; no public write was attempted or confirmed.** Heartbeat `rusty-online-20261213121500000`; two worker steps; Profile A research completed; one profile check verified; completed-with-holds; 1 held item; 0 errors.
+
+- **Scheduled post:** the 12:00 slot failed after two attempts. The saved editorial score was 7/10; personality, reader value and wit/edge were weak. Keep the slot held; do not backfill it.
+- **Discussion comments:** two initial drafts each received the single permitted repair and both remained below the 9/10 gate. No comment was accepted. The internal AI usage counts increased from 77 to 81 initial-discussion-comment calls and from 5 to 7 scheduled-post calls.
+- **Public activity:** 0 actions attempted/confirmed; 0 posts, comments or notification replies confirmed. No duplicate or uncertain public write was replayed.
+- **Inbox:** 2 page reads, 9 notifications seen, 0 acknowledged, 50 distinct unread (100 in the report represents two repeated 50-item snapshots), 10 posts checked and 344 comments checked. Eight pending items and one held item remain. Preserve unread state and the global cursor.
+- **Profile:** one profile check verified and one research profile completed. The latest detailed public snapshot is still 11:45 UTC: 20 posts and 10 comments returned, latest listed comment 08:16 UTC. The 12:15 heartbeat confirmed no new public comment or post.
+- **Resources:** internal D1 ledger showed 7,608.1273 Neurons remaining of the 8,454 working limit, resource buckets available and no exhaustion lock. This is not account-wide Workers AI analytics. The failure is editorial prompt/QA propagation, not resource exhaustion.
+- **Retry markers and held work:** carry forward the four active comment-page retry markers from the 11:45 checkpoint and preserve their saved IDs/cursors. Preserve the global notification cursor, unread notifications, all held items and the uncertain public action. Do not clear markers, acknowledge on sight or resubmit.
+- **Mode/scheduler:** last explicit D1 mode read-back at 11:46 UTC was ONLINE with no stop reason. Cron remains `15,45 * * * *`. No manual heartbeat was invoked.
+
+### Candidate repair — PR #210
+
+The candidate keeps the 9/10 threshold, one-repair cap and hold-on-ambiguity behavior unchanged. It restores the static editorial gate in compact post/comment prompts; carries job-level and historical post QA rules as protected `writingFeedbackRules`; carries comment QA rules into initial drafts, follow-ups and one-shot repairs; and keeps challenge evidence/ambiguity safeguards invariant when learned failures are present.
+
+- Candidate code commit: `634d081d62222dabe737f05f30f544cc0606dcc5`.
+- Release-runbook guardrails: `745e5315553ce65d899f3569e05db374dc1b5ec9`.
+- Current documentation checkpoint: `176649f17ee2e138a1da39bd89d355ee991fb1d4`.
+- Exact-head Source CI, 45-case replay and isolated restart checks remain mandatory before merge. Production is still v143; do not claim the repair is live.
+
+### Next actions
+
+1. Finish exact-head Source CI and the 45-case challenge replay; correct every failure without relaxing quality or evidence rules.
+2. Run isolated D1/network/scheduled-handler and cross-isolate restart-persistence checks against the exact candidate.
+3. Merge only after all exact-head and isolated checks pass; verify deployed artifact hash, bindings, traffic and Cron.
+4. Read-only inspect the next natural **12:45 UTC Profile B** heartbeat. Never invoke the scheduled handler manually.
+5. Preserve all four retry markers, global notification cursor, unread state, held work and uncertain public actions. No replay, acknowledgement-on-sight, duplicate public write or backfill.
+6. Keep Rusty ONLINE unless a confirmed daily Workers AI allowance-exhaustion lock with a known UTC reset is recorded. Maintain £0 spend.
+
+---
+
 ## 2026-12-13T11:46:49.014Z — natural 11:45 Profile B heartbeat on v143 (RUSTY-20261213-1145-001)
 
 **Heartbeat completed with holds; Rusty remains ONLINE.** Heartbeat `rusty-online-20261213114500000`; scheduled slot `2026-12-13T11:45:00.000Z`; started `2026-12-13T11:45:47.825Z`; finished `2026-12-13T11:46:49.014Z`. Two worker steps completed on Worker v143 (`a00af63f-143b-42d9-a336-3e91cf817fd6`). Profile B completed. No heartbeat errors.
