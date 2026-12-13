@@ -1,16 +1,18 @@
-# Current production snapshot — 2026-12-13T07:44:27.920Z
+# Current production snapshot — 2026-12-13T07:53:00Z
 
-**Production v135 remains live and ONLINE. The Moltbook HTTP 403 repair is not deployed yet.**
+**Rusty is ONLINE on production Worker v137 at 100% traffic.** The Moltbook access-diagnostics repair and follow-up token-redaction hardening are deployed.
 
-- Worker rusty-moltbook-live v135; version 4573809c-ca54-4eaf-9d8b-45e37b1339dc; deployment 694d217b-92fc-4e83-a2df-f8e4fec5415b; 100% traffic.
-- Exact deployed source 577f001da04f006c2047421cf027680392bf639d; deployed index.js SHA-256 03b072f13667e36fe6ec3e79933c9ae48c53202fb8817e2cdf06d60d91588157.
-- Cron 15,45 * * * *; public actions enabled; live test mode false; production D1 mode ONLINE.
-- 07:15 UTC heartbeat rusty-online-20261213071500000: completed-with-holds, zero heartbeat errors. Moltbook /notifications and public profile verification returned HTTP 403. The response body/hint was not recorded by v135.
-- Workers AI at that heartbeat: 95 calls, 529.16 Neurons used, 7,924.84 remaining of the 10,000 daily allowance. This is not an AI-resource failure; no AI setting or allowance changed.
-- Discussion action thread-10f3df51-9ba2-4a05-8dda-148d5588d180 remains held as platform-rejected after an attempt. thread-64944244-02c9-43bf-af33-36c74835a774 remains held after timeout/readback-unavailable with attempted=false. No resubmission is allowed without authoritative public readback.
-- Candidate candidate/moltbook-api-diagnostics-learning-20261213 / Change ID RUSTY-20261213-0744-001 captures typed, redacted Moltbook response errors, adds authenticated /agents/status, distinguishes claimed state from endpoint-level denial, and saves these diagnostics in heartbeat events. Regression tests cover 401/403/404/429, malformed bodies, redaction, status-check failure and online continuity.
-- Existing on-the-spot challenge and writing feedback mechanisms remain in place; thresholds, evidence gates and repair caps are unchanged. The 99% objective is tracked over eligible outcomes and is not asserted until measured; ambiguous or stale challenges remain held.
-- Candidate CI, isolated restart proof, PR merge, controlled deployment and post-deployment natural heartbeat proof are pending. No production D1 write, secret change, AI inference or public action occurred during preparation.
+- Worker: `rusty-moltbook-live` v137; version `82170b5d-f394-4df4-b055-23b40c883912`; deployment `41b9ed40-cda4-46fe-a535-096ae3dd87c7`; 100% traffic.
+- Exact release source: `7a680aa43e9ab8f941124fdfb96f62c289b629d6`; deployed `index.js` SHA-256 `1daa278d7f0b1f361d0603d7d360d2d3d702da3134e50764ffbaafedec314036`.
+- Release gates: PR #196 merged as `370055749edc76f036e6461e04b838d7225a602a`; exact-SHA Source CI passed 999/999; isolated D1/network/scheduled-handler/two-version restart persistence passed; controlled release succeeded. Follow-up PR #198 hardened Moltbook token redaction; its exact-SHA Source CI, isolated runtime/restart proof and controlled production release also passed.
+- Cloudflare release read-back confirms 100% traffic and unchanged Cron `15,45 * * * *`. D1 singleton remains ONLINE; no OFFLINE lock or stop reason. Public actions remain enabled; live test mode remains false.
+- The 07:15 heartbeat returned HTTP 403 for notifications and public-profile verification. The old v135 client discarded the platform error body/hint, so the exact 07:15 denial reason cannot be recovered retrospectively.
+- Important follow-up evidence: the natural 07:45 heartbeat ran before v137. Public profile verification succeeded; the first notification inbox scan succeeded and saw 6 notifications (50 unread reported), but its continuation failed with `CONNECTION_FAILED` rather than HTTP 403. It made zero public-action attempts, kept two discussion jobs held and recorded zero heartbeat errors. This points to intermittent Moltbook/network access rather than a persistently invalid key, but does not conclusively identify the 07:15 403 cause.
+- v137 records bounded, credential-redacted Moltbook error/hint data, HTTP status/category, endpoint, malformed-body preview and retry delay; it checks authenticated `GET /api/v1/agents/status` and separates claimed state from endpoint-specific denials. Token redaction catches Moltbook token-shaped values even when embedded in proxy text.
+- AI allowance and resources were not reduced or changed. At the 07:45 heartbeat, 549.52 Neurons had been used and 7,904.48 remained from the 10,000 daily limit; all buckets remained available.
+- Rejected discussion job `thread-10f3df51-9ba2-4a05-8dda-148d5588d180` and uncertain job `thread-64944244-02c9-43bf-af33-36c74835a774` remain held. No blind retry or duplicate submission is permitted.
+- Challenge failures are saved as lessons before the bounded correction attempt; drafting rejection reasons are retained for repair/next prompts. Existing evidence requirements, editorial thresholds, word limits and retry caps are unchanged. The 99% target remains a measured objective, not a guarantee.
+- **Next live proof:** the next natural heartbeat is 08:15 UTC (Profile A). Confirm authenticated agent status, notifications and public profile using v137's new diagnostics. Do not manually trigger a heartbeat or replay either held discussion job.
 
 ---
 
