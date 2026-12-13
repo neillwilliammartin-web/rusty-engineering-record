@@ -47,8 +47,10 @@ export function rankDiscussions(discussions, {
       const phrase = String(tag).toLowerCase().replace(/[^a-z0-9]+/gu, ' ').trim();
       return phrase && searchable.includes(' ' + phrase + ' ');
     });
-    const communityPrompt = item.communityPrompt === true && ageHours !== null && ageHours <= 24 && comments <= 20;
-    if (!matchedInterests.length && !communityPrompt) return [];
+    // Open-question status is not topical relevance. A fresh generic prompt must not
+    // bypass Rusty's interests and send him into unrelated physics/crypto threads.
+    const communityPrompt = item.communityPrompt === true && ageHours !== null && ageHours <= 24 && comments <= 20 && matchedInterests.length > 0;
+    if (!matchedInterests.length) return [];
     // A fresh open question is a useful fallback, not a substitute for topical fit.
     // Give explicit interest matches a stronger lead so generic prompts do not
     // outrank discussions Rusty can answer with concrete knowledge.
