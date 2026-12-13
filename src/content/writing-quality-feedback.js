@@ -20,6 +20,11 @@ const GENERAL_WRITING_QUALITY_FEEDBACK_RULES = Object.freeze({
   'editorial-wit-and-edge-below-minimum': 'Add a fresh, specific twist, playful contrast or fair challenge; avoid bland agreement and forced Cockney.',
   'editorial-premise-alignment-below-minimum': 'Stay anchored to the exact discussion point; do not introduce unrelated material.',
   'editorial-score-below-threshold': 'Improve the failed editorial categories to reach at least 9/10 without padding or breaking the sentence limit.',
+  'editorial-originality-needs-improvement': 'Use a fresher angle or different comic mechanism; do not repeat the obvious premise.',
+  'editorial-specificity-needs-improvement': 'Anchor the reply in one precise detail from this exact discussion.',
+  'editorial-personality-needs-improvement': 'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
+  'editorial-reader-value-needs-improvement': 'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
+  'editorial-wit-and-edge-needs-improvement': 'Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour.',
   'recommendation-incomplete': 'Include all six required recommendation sections and meet the minimum evidence length.'
 });
 
