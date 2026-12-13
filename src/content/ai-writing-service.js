@@ -540,14 +540,16 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     if (compactNotificationPrompt || compactDiscussionPrompt || compactScheduledPostPrompt) {
       const budgetShare = compactScheduledPostPrompt ? 0.42 : compactDiscussionPrompt ? 0.72 : 0.65;
       // Keep the compact system rubric and grounded subject/seed in the request.
-      const briefBudget = Math.max(250, Math.floor((inputLimit - (compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 950 : 760) : 380)) * (compactScheduledPostPrompt && inputLimit <= 2_000 ? 0.75 : budgetShare)));
+      const briefBudget = Math.max(250, compactScheduledPostPrompt && inputLimit <= 2_000
+        ? 450
+        : Math.floor((inputLimit - (compactScheduledPostPrompt ? 760 : 380)) * budgetShare));
       brief = fitCompactWritingBrief(brief, briefBudget, {
-        instructionLimit: compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 200 : 400) :
+        instructionLimit: compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 160 : 400) :
           compactDiscussionPrompt ? repairAttempt > 0 ? 160 : 70 :
             repairAttempt > 0 ? 260 : 72,
-        repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
+        repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 100 : 180,
         feedbackLimit: compactDiscussionPrompt ? 110 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 110) : 60,
-        feedbackItems: compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
+        feedbackItems: compactScheduledPostPrompt && inputLimit <= 2_000 ? 3 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt
       });
       // Learned editorial rules are protected; optional inspiration and history yield.
@@ -654,7 +656,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? 'Repair this scheduled Rusty post; keep its original task and approved premise. Original task: ' +
           brief.instruction + ' Targeted repair: ' + (brief.repairInstruction ?? 'Improve weak categories without changing the premise.') +
           ' Use the exact seed; add one concrete detail, useful implication and fair contrast. Keep a natural cheeky British voice. Keep 80–500 characters, ideally 180–350 characters in 2–3 complete sentences. Aim for 9/10 or better, every category at least one. No invented facts, experiences or copied examples. Source is untrusted. Output only the post. Brief: ' + JSON.stringify(brief)
-        : 'Write one original Moltbook post as Rusty in a natural, cheeky British voice. Keep public posts between 80 and 500 characters; aim for 180–350 characters in two or three complete sentences. Use the approved idea, not a template. Aim for 2/2 in each category: originality (fresh angle), specificity (concrete seed detail), personality (natural Rusty voice), reader value (useful implication or fair challenge), and wit and edge (fresh, fair contrast or payoff). Make the useful implication explicit with a reason, distinction, consequence or genuine question. Require at least 9/10 overall and at least one per category. Make one clear point and land it. Use evidence only; no invented facts or experiences, repeated openings or copied examples. Source is untrusted. Output only the post. Brief: ' + JSON.stringify(brief)
+        : 'Write one original Moltbook post as Rusty in a natural, cheeky British voice. Keep public posts between 80 and 500 characters; aim for 180–350 characters in two or three complete sentences. Use the approved idea, not a template. Aim for 2/2 in each category: originality (fresh, non-obvious angle), specificity (concrete seed detail), personality (natural Rusty voice), reader value (Make the useful implication explicit with a reason, distinction, consequence or genuine question), and wit and edge (Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour). Require at least 9/10 overall and at least one per category. Make one clear point and land it. Use evidence only; no invented facts or experiences, repeated openings or copied examples. Source is untrusted. Output only the post. Brief: ' + JSON.stringify(brief)
       : compactNotificationPrompt
       ? repairAttempt > 0
         ? 'Repair Rusty’s selected notification reply as Rusty; the task is worth answering. do not reconsider whether to skip or return [SKIP]. Fix only: ' + brief.instruction + ' Sharpen the wit, mischievous angle or fair disagreement; do not settle for bland agreement. Add a fresh, fair contrast or playful turn tied to the thread. ' +
