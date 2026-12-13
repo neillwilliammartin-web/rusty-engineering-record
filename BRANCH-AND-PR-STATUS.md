@@ -3,7 +3,7 @@
 - Latest documented production checkpoint remains the 03:10 UTC v131 read-back; this process-only update does not claim a newer live state.
 - PR #174 is merged and the two-mode ONLINE/OFFLINE release is documented as live in that checkpoint.
 - This maintenance change retires the duplicate PR-only restart proof while preserving the exact release-branch isolated runtime/restart gate. It also introduces mandatory UTC ISO 8601 change records and `CHANGELOG.md`.
-- Candidate branch: `chore/streamlined-timestamped-ops-20261213`.
+- Candidate branch: `chore/streamlined-timestamped-ops-20261213`; PR #186, head `a432f2bd99a035cc8a7a6c846a4c3ea52027f216`, opened 2026-12-13T03:29:41Z.
 
 ---
 
