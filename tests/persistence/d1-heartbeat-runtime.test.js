@@ -1547,6 +1547,77 @@ test('uncertain community reply is rechecked after restart without a second publ
   assert.deepEqual(creativeUse[0].inspirationIds, ['inspiration-follow-up']);
 });
 
+test('held scheduled post intent conflict is loaded after restart and reconciled by readback only', async () => {
+  const db = createD1();
+  const clock = createFakeClock('2026-12-13T15:45:00.000Z');
+  const platform = createFakePlatform();
+  const id = 'scheduled-post:2026-12-13:interesting-discovery';
+  const idempotencyKey = 'post-slot:2026-12-13:interesting-discovery';
+  const originalPayload = {
+    text: 'The sat-nav insists the shortcut crosses a private garden and a moat.',
+    ideaPremise: 'A sat-nav insists on a shortcut that appears to involve a private garden and a moat',
+    ideaRepetitionScore: 0.17
+  };
+  platform.readbacks.push(id);
+  let readbackCalls = 0;
+  const readPublic = platform.readPublic.bind(platform);
+  platform.readPublic = async (...args) => {
+    readbackCalls += 1;
+    return readPublic(...args);
+  };
+  const runtime = createD1HeartbeatRuntime({
+    db, limits: limits(), clock, platform, notifications: null, research: null
+  });
+  const job = createJob({
+    id, idempotencyKey, priority: 1, state: 'held',
+    reason: 'public-action-intent-conflict',
+    nextAttemptAt: '2026-12-13T14:45:59.520Z',
+    kind: 'post', sourceId: '2026-12-13:interesting-discovery',
+    payload: { ...originalPayload, ideaRepetitionScore: 0 },
+    scheduledAt: '2026-12-13T14:00:00.000Z',
+    createdAt: '2026-12-13T01:45:47.334Z'
+  });
+  await runtime.repository.saveJob(job);
+  await runtime.repository.saveIntent({
+    id, idempotencyKey, kind: 'post', sourceId: job.sourceId,
+    payload: originalPayload, createdAt: '2026-12-13T14:15:59.520Z',
+    state: 'intent-saved'
+  });
+  await runtime.repository.recordOutcome({
+    actionId: id, idempotencyKey, transportOutcome: 'accepted',
+    publicReadback: 'not-visible',
+    publicReadbackEvidence: {
+      available: true, visible: false, verificationStatus: 'unknown',
+      evidence: 'initial profile readback was early'
+    },
+    submissionEvidence: {
+      remoteId: '7b288913-e137-4fa0-9513-c1308a96b93f',
+      submittedAt: '2026-12-13T14:16:05.653Z',
+      verificationRequired: true, verificationStatus: 'verified', verified: true
+    },
+    resolution: {
+      state: 'uncertain', retryable: false, reason: 'public-readback-not-confirmed'
+    }
+  });
+
+  const restarted = createD1HeartbeatRuntime({
+    db, limits: limits(), clock, platform, notifications: null, research: null
+  });
+  const result = await restarted.run({ runId: 'recover-held-post-after-restart', leaseMs: 60_000 });
+
+  assert.equal(result.job.state, 'completed', JSON.stringify({
+    status: result.status, reason: result.reason, job: result.job, resolution: result.resolution
+  }));
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(readbackCalls, 1);
+  assert.equal(platform.writes.length, 0, 'a previously accepted post must never be submitted again');
+  const saved = await restarted.repository.getPublicOutcome(id);
+  assert.equal(saved.resolution.state, 'visible');
+  assert.equal(saved.publicReadback, 'visible');
+  assert.equal((await restarted.repository.getJob(id)).state, 'completed');
+});
+
 test('stale interrupted conversation reply saves its joined-conversation record after public confirmation', async () => {
   const clock = createFakeClock('2026-12-08T06:00:00.000Z');
   const communityActions = {

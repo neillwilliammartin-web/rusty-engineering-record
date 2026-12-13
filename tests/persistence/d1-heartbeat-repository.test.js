@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
-import { createD1HeartbeatRepository, assertD1HeartbeatRepository } from '../../src/persistence/d1-heartbeat-repository.js';
+import { createD1HeartbeatRepository, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_REASONS } from '../../src/persistence/d1-heartbeat-repository.js';
 import { createLimitTable } from '../../src/domain/limits.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createPublicActionIntent } from '../../src/domain/public-actions.js';
@@ -102,6 +102,23 @@ test('due job listing includes held public-readback recovery jobs but not unrela
     await repository.saveJob(item);
   }
   assert.deepEqual(await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10), [dueHeld]);
+});
+
+test('intent-conflict holds are loaded for readback-only recovery, not public resubmission', async () => {
+  const f = fixture();
+  const held = createJob({
+    ...job('held-post-intent-conflict', 'post', 1),
+    state: 'held',
+    reason: 'public-action-intent-conflict',
+    nextAttemptAt: '2026-12-07T11:30:00.000Z',
+    scheduledAt: '2026-12-07T09:00:00.000Z'
+  });
+  await f.repository.saveJob(held);
+
+  assert.ok(RECOVERABLE_HELD_JOB_REASONS.includes('public-action-intent-conflict'),
+    'the scheduled runtime must recognise this held reason as eligible for its saved-intent safety gate');
+  assert.deepEqual(await f.repository.listHeldJobs(10), [held]);
+  assert.deepEqual(await f.repository.listRecoverableHeldJobs(10), [held]);
 });
 
 test('open jobs schedule fresh same-priority work before readback-only recovery', async () => {
