@@ -564,6 +564,10 @@ export function createD1HeartbeatRuntime({
         .filter(([, item]) => item?.status === 'exhausted')
         .map(([bucket]) => bucket);
       let reportStatus = 'in-progress';
+      const commentConfirmedThisWake = input.commentConfirmedThisWake === true || Boolean(
+        result.job && ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(result.job.kind) &&
+        result.resolution?.state === 'visible'
+      );
       const publicActionUnconfirmed = result.publicWrites > 0 && result.resolution?.state !== 'visible';
       if (result.status === 'failed') reportStatus = 'failed';
       else if (result.status === 'held' || publicActionUnconfirmed || result.job?.state === 'held') reportStatus = 'completed-with-holds';
@@ -571,11 +575,17 @@ export function createD1HeartbeatRuntime({
       else if (['deferred', 'safe-work-pending'].includes(result.status)) {
         reportStatus = 'completed-with-holds';
       } else if (remainingJobs.length === 0 && ['processed', 'idle'].includes(result.status)) {
-        reportStatus = 'completed';
+        reportStatus = input.requireCommentPerHeartbeat === true && !commentConfirmedThisWake
+          ? 'completed-with-holds' : 'completed';
       } else if (input.logicalHeartbeatComplete === true && remainingJobs.length === 0) {
-        reportStatus = 'completed';
+        reportStatus = input.requireCommentPerHeartbeat === true && !commentConfirmedThisWake
+          ? 'completed-with-holds' : 'completed';
       }
       const problems = [...(notificationSync?.warnings ?? [])];
+      if (input.requireCommentPerHeartbeat === true && !commentConfirmedThisWake &&
+          !['failed', 'allowance-exhausted'].includes(result.status)) {
+        problems.push('comment-required-not-publicly-confirmed');
+      }
       if (exhaustedBuckets.length) {
         problems.push(
           `Daily working limit reached for ${exhaustedBuckets.join(', ')}; only work requiring those resources is held until the UTC reset. Other work remains eligible.`
