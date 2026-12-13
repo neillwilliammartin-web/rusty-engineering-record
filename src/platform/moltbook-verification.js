@@ -819,19 +819,19 @@ function finiteOperand(value) {
 
 const OPERATION_CUES = Object.freeze({
   '+': /(?:receiv\w*more|plus|ad(?:s|ed|ing)?|sum|altogether|inall|combined|together|increaseby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby|samedirection)/u,
-  '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|reduces(?:the)?forceby|reduces|reducespeedby|reducesspeedby|reducesspedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
+  '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|grabs?away|slowsby|reducedby|reduces(?:the)?forceby|reduces|reducespeedby|reducesspeedby|reducesspedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
   '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|product(?:of)?|factorof|triple|triples|tripled|tripling|uses?twoclaw(?:s)?)/u,
   '/': /(?:dividedby|quotient|over)/u
 });
 const OPERATOR_INFERENCE_CUES = Object.freeze({
   '+': /(?:receiv\w*more|plus|ad(?:s|ed|ing)?|sum|gained|gains|gain|increasedby|increaseby|acceleratesby|acceleratedby|acceleratingby|accelerateby|boostsby|samedirection)/u,
-  '-': /(?:minus|subtracts|subtracted|subtracting|subtract|takenaway|slowsby|reducedby|reduces(?:the)?forceby|reduces|decreasedby|losing|loses|lost|lose|removed|oppositedirection)/u,
+  '-': /(?:minus|subtracts|subtracted|subtracting|subtract|takenaway|grabs?away|slowsby|reducedby|reduces(?:the)?forceby|reduces|decreasedby|losing|loses|lost|lose|removed|oppositedirection)/u,
   '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|productof|factorof|triples|tripled|tripling|triple|uses?twoclaw(?:s)?)/u,
   '/': /(?:dividedby|divides|divided|divide|quotient)/u
 });
 const OPERATOR_EVIDENCE_ALIASES = Object.freeze({
   '+': ['add', 'adds', 'added', 'adding', 'ad', 'ads', 'aded', 'ading', 'addition', 'plus', 'sum', 'gain', 'gains', 'gained', 'increase', 'increases', 'increased', 'accelerate', 'accelerates', 'accelerated', 'boost', 'boosts', 'boosted', 'same direction', '+'],
-  '-': ['subtract', 'subtraction', 'minus', 'difference', 'lose', 'loses', 'lost', 'slow', 'slows', 'reduced', 'reduces', 'decreased', 'decreases', 'removed', '-'],
+  '-': ['subtract', 'subtraction', 'minus', 'difference', 'lose', 'loses', 'lost', 'slow', 'slows', 'reduced', 'reduces', 'decreased', 'decreases', 'removed', 'grab away', 'grabs away', 'grabbed away', '-'],
   '*': ['multiply', 'multiplies', 'multiplied', 'multiplication', 'times', 'triple', 'triples', 'tripled', 'product', '*'],
   '/': ['divide', 'divides', 'divided', 'division', 'quotient', 'over', '/']
 });
@@ -1087,9 +1087,12 @@ function deriveGroundedEvidence(value, challengeText) {
   const explicitForceIncrease = forceDimension && groundedOperator === '+' &&
     operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|add(?:s|ed|ing)?|adds?\d+more|adds?\w+more|ads?\w+more)/u, forceChangeEvidence) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(forceQuestion);
+  // "grabs away" is a bounded, source-grounded reduction cue from a live
+  // challenge. It is accepted only with both grounded operands and a force
+  // question; a bare request for a total still does not establish direction.
   const explicitForceReduction = forceDimension && groundedOperator === '-' &&
-    operationCueMatches(/(?:lose|loses|lost|losing|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, forceChangeEvidence) &&
-    /(?:remaining|left|reduced|decreased|newforce|newtotal)/u.test(forceQuestion);
+    operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, forceChangeEvidence) &&
+    /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(forceQuestion);
   const inheritedForceUnit = Boolean(sourceUnits && (explicitForceIncrease || explicitForceReduction) &&
     ((!candidateA?.units && candidateB?.units === sourceUnits) ||
       (!candidateB?.units && candidateA?.units === sourceUnits)));
@@ -1179,8 +1182,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const asksForce = physicalDimension(challengeText) === 'force' || containsNoisyTerm(challengeText, ['force']);
   const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(dimension);
   const explicitForceReduction = value.operator === '-' &&
-    operationCueMatches(/(?:lose|loses|lost|losing|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
-    /(?:remaining|left|reduced|decreased|newforce|newtotal)/u.test(questionAndSource);
+    operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
+    /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(questionAndSource);
   const explicitForceIncrease = value.operator === '+' &&
     operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
