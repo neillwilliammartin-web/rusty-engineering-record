@@ -346,7 +346,7 @@ test('due-job recovery never revives deferred or held posts after their schedule
   }
   assert.deepEqual(
     (await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10)).map(item => item.id),
-    ['post-today-held', 'post-today-queued']
+    ['post-today-queued', 'post-today-held']
   );
 });
 
