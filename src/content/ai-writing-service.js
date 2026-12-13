@@ -483,7 +483,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         .map(item => ({ phrase: briefText(item.phrase, 24), meaning: briefText(item.meaning, 32) })),
       ideaPromptPool: (writingBrief?.ideaPromptPool ?? []).slice(0, 1)
         .map(item => ({ premise: briefText(item.premise, 70), category: briefText(item.category, 20) })),
-      writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 1)
+      writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 3)
         .map(item => briefText(item, 60)).filter(Boolean)
     } : writingBrief && typeof writingBrief === 'object' ? writingBrief : {
       version: 'moltbook-writing-playbook-2026-12-08',
