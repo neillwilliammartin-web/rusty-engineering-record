@@ -8,6 +8,10 @@ import {
   createWorkersAiChallengeSolver
 } from '../../src/platform/moltbook-verification.js';
 
+const historicalFailures = JSON.parse(readFileSync(
+  new URL('../fixtures/verification-retired-failure-patterns.sanitized.json', import.meta.url), 'utf8'
+));
+
 test('every verification local-check failure maps to a prompt instruction', () => {
   const source = readFileSync(new URL('../../src/platform/moltbook-verification.js', import.meta.url), 'utf8');
   const emitted = new Set([...source.matchAll(/fail\('([^']+)'\)/gu)].map(match => match[1]));
