@@ -1,3 +1,9 @@
+## Deployment stop — 2026-12-13T14:47:10Z
+
+Production remains ONLINE on v145 at 100%. The consolidated candidate branch `rusty-social-reliability-final-20261213` is not approved for deployment. Its exact-head source, challenge replay, offline quality benchmarks, artifact provenance, isolated runtime/restart/cleanup and post-merge release checks must all pass before controlled promotion. The 14:45 natural heartbeat is still in progress with one discussion comment confirmed at 14:47:00.906Z; do not manually invoke the handler or replay uncertain work.
+
+---
+
 ## 2026-12-13T14:00:53Z — v145 deployed; read-back recovery fairness repair live (RUSTY-20261213-1347-001)
 
 **Production is ONLINE on Worker v145 at 100% traffic.** PR #213 merged as `de7b70237e10263e4d39312ba8c092a93084be83`.
