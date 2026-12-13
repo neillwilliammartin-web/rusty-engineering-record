@@ -872,6 +872,48 @@ function operationCueMatches(pattern, value) {
   return false;
 }
 
+function hasDistinctSubjectBetweenOperands(challengeText, operandAEvidence, operandBEvidence) {
+  const sourceTokens = normalizeCueTokens(challengeText);
+  const operandATokens = normalizeCueTokens(operandAEvidence);
+  const operandBTokens = normalizeCueTokens(operandBEvidence);
+  if (!sourceTokens.length || !operandATokens.length || !operandBTokens.length) return false;
+
+  const findSequence = (needle, startAt = 0) => {
+    for (let start = startAt; start <= sourceTokens.length - needle.length; start += 1) {
+      if (needle.every((token, offset) => sourceTokens[start + offset] === token)) return start;
+    }
+    return -1;
+  };
+
+  const operandAStart = findSequence(operandATokens);
+  if (operandAStart < 0) return false;
+  const operandBStart = findSequence(operandBTokens, operandAStart + operandATokens.length);
+  if (operandBStart < 0) return false;
+
+  const subjectMarkers = new Set(['other', 'another', 'different', 'second', 'separate']);
+  const distinctSubjects = [
+    'lobster', 'crab', 'animal', 'person', 'human', 'worker', 'driver', 'vehicle',
+    'car', 'truck', 'ship', 'boat', 'fish', 'dog', 'cat', 'horse', 'team', 'player',
+    'robot', 'machine', 'creature', 'bird', 'scientist', 'athlete', 'runner', 'pilot',
+    'cyclist', 'rider', 'captain', 'soldier', 'teacher', 'student', 'farmer',
+    'customer', 'neighbour', 'neighbor'
+  ];
+
+  // A noisy OCR word can be split across adjacent tokens (for example
+  // "lObb- errr"). Join a short span and use the same bounded edit-distance
+  // tolerance as the numeric OCR parser, without treating parts such as
+  // "other claw" as a different actor.
+  for (let index = operandAStart + operandATokens.length; index < operandBStart; index += 1) {
+    if (!subjectMarkers.has(sourceTokens[index])) continue;
+    let candidate = '';
+    for (let size = 1; size <= 3 && index + size < operandBStart; size += 1) {
+      candidate += collapseRepeatedLetters(sourceTokens[index + size]);
+      if (distinctSubjects.some(noun => editDistance(candidate, noun) <= 2)) return true;
+    }
+  }
+  return false;
+}
+
 function deriveExplicitScalarMultiplier(challengeText) {
   const tokens = normalizeCueTokens(challengeText);
   for (let index = 0; index < tokens.length - 2; index += 1) {
@@ -1140,6 +1182,10 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     /(?:acc?elerat\w*by|boost\w*by|slow\w*by|reduc\w*by|decreas\w*by|spe+ds?\w*by|speed\w*by|gain\w*by|lose\w*by|increase\w*by)/u.test(speedChangeText) &&
     (/(?:new|total)(?:speed|velocity)/u.test(speedQuestionText) ||
       containsNoisyTerm(rawEvidence.question + ' ' + challengeText, ['speed', 'velocity']));
+  if (speedMagnitudeChange &&
+      hasDistinctSubjectBetweenOperands(challengeText, rawEvidence.operandA, rawEvidence.operandB)) {
+    return fail('speed-change-operand-belongs-to-distinct-subject');
+  }
   const speedTimeProduct = value.operator === '*' &&
     ((dimensionA === 'speed' && dimensionB === 'time') || (dimensionA === 'time' && dimensionB === 'speed')) &&
     /for/u.test(evidence.operation) &&
