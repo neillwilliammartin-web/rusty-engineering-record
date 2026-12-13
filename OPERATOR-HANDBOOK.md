@@ -225,6 +225,8 @@ API success, a draft, a queued job or a D1 record by itself is not proof that an
 
 For notifications, report pages read, items seen, unread backlog reported, acknowledged items, pending records, reply jobs created, confirmed replies and held/deferred/failed work. Check pagination cursors and continuation indicators. “Seen” is not the same as “acknowledged”; “acknowledged” is not the same as “replied”.
 
+For a comment-page retry marker, preserve it until the synchronizer proves that the saved notified comment IDs and the /home unread count are covered, no further page is required (or a valid next-page cursor is saved), and the repository confirms the cursor update. A missing/unchanged continuation cursor or incomplete coverage means the marker stays active. Never clear a retry marker manually to make the backlog appear smaller.
+
 For research, check:
 
 - `feed-scan-result` records and whether each feed was checked or unavailable;
