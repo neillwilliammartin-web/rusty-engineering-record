@@ -447,6 +447,28 @@ test('inbox endpoint or response shape failure is reported as unavailable', asyn
   assert.equal(repository.jobs.size, 0);
 });
 
+test('notification inbox read failure preserves the bounded retry count', async () => {
+  const repository = makeRepository();
+  const failure = Object.assign(new Error('temporary network failure'), {
+    code: 'CONNECTION_FAILED', failureCategory: 'network',
+    endpoint: '/api/v1/notifications', retryAttempts: 2
+  });
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty',
+    clock: { now: () => '2026-12-13T11:05:00.000Z' },
+    readClient: {
+      async getNotifications() { throw failure; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    async draftReply() { return null; }
+  });
+  const result = await sync.sync();
+  assert.equal(result.available, false);
+  assert.equal(result.retryAttempts, 2);
+  assert.equal(result.errorEndpoint, '/api/v1/notifications');
+  assert.equal(repository.jobs.size, 0);
+});
+
 test('new inbox notifications without a reply draft remain visible as pending work', async () => {
   const repository = makeRepository();
   const sync = createMoltbookNotificationSynchronizer({
