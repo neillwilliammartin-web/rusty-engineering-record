@@ -86,14 +86,9 @@ async function saveJob(job, storage, jobs) {
 }
 
 async function reconcileReusedReservation({ job, intent, reservation, previousOutcome, now, storage, communityActions, jobs }) {
-  // Prefer exact submittedAt/comment.created_at evidence when available. The
-  // durable outcome timestamp is a conservative fallback for legacy accepted
-  // outcomes that stored a remote ID but omitted the original submit time.
-  const readbackSubmission = previousOutcome?.submissionEvidence
-    ? { ...previousOutcome.submissionEvidence, recordedAt: previousOutcome.recordedAt ?? null }
-    : previousOutcome?.recordedAt
-      ? { recordedAt: previousOutcome.recordedAt }
-      : null;
+  // recordedAt is when the outcome was saved, not when Moltbook accepted the comment.
+  // Only pass durable submission evidence; otherwise the client falls back to the original intent time.
+  const readbackSubmission = previousOutcome?.submissionEvidence ?? null;
   let readback;
   try { readback = await communityActions.readback(intent, readbackSubmission); } catch { readback = null; }
   const state = publicReadbackState(readback);

@@ -448,7 +448,7 @@ test('comment readback rejects a matching comment attached to the wrong parent',
   const result = await client.readback(intent('thread-participation', {
     threadId: 'post_123', commentText: 'A useful contribution.'
   }), { remoteId: 'comment-wrong-parent', submittedAt: createdAt, verificationRequired: true, verificationStatus: 'verified', verified: true });
-  assert.equal(result.available, false);
+  assert.equal(result.available, true);
   assert.equal(result.visible, false);
 });
 

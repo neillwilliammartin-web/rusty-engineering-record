@@ -290,7 +290,7 @@ export function createMoltbookCommunityActionClient({
       const submittedResult = submission?.result?.data ?? submission?.result ?? {};
       const submittedComment = submittedResult?.comment ?? submittedResult?.data?.comment ?? null;
       const timestampReference = submission?.submittedAt ??
-        submittedComment?.created_at ?? submittedComment?.createdAt ?? submission?.recordedAt ?? intent.createdAt;
+        submittedComment?.created_at ?? submittedComment?.createdAt ?? intent.createdAt;
       const submittedAt = Date.parse(timestampReference);
       const submittedId = submission?.remoteId ?? submission?.submissionEvidence?.remoteId ??
         submittedComment?.id ?? submittedResult?.comment_id ?? null;
