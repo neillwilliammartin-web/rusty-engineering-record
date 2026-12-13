@@ -1310,7 +1310,8 @@ test('heartbeat performs exactly one controlled editorial rewrite and stores an 
   assert.equal(examples.length, 1);
   assert.equal(examples[0].status, 'approved');
   assert.ok(['gold', 'silver'].includes(examples[0].tier));
-  assert.equal(examples[0].text, approvedText);
+  assert.equal(examples[0].text, approvedText.slice(0, 220));
+  assert.ok(examples[0].text.length <= 220, 'approved examples stay bounded before reuse in later prompts');
 });
 
 test('a due deferred post can be retried and deferred again without an invalid state transition', async () => {
