@@ -72,7 +72,7 @@ test('AI post editorial gate rejects text that has drifted away from its approve
 
 test('short discussion comments need one precise topic anchor while posts retain two', () => {
   const premise = 'A buffer asks malloc for a block of memory. An arraylist stores its header at the front and data behind it.';
-  const draft = 'Blimey, malloc hands arraylist memory!';
+  const draft = 'Blimey, arraylist is a nuisance!';
   const strict = scoreMoltbookEditorialDraft(draft, { premise, requirePremiseAlignment: true, minimumPremiseTokens: 2 });
   const comment = scoreMoltbookEditorialDraft(draft, {
     premise, requirePremiseAlignment: true, minimumPremiseTokens: 1
