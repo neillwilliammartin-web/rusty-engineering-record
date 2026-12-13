@@ -25,7 +25,11 @@ async function resetIsolatedRuntimeState(env) {
 let blockedFetchCalls = 0;
 let lastD1ReplayAt = 0;
 let lastScheduledDiagnosticAt = 0;
-const ISOLATE_INSTANCE_ID = crypto.randomUUID();
+let isolateInstanceId = null;
+function getIsolateInstanceId() {
+  if (!isolateInstanceId) isolateInstanceId = crypto.randomUUID();
+  return isolateInstanceId;
+}
 const blockedFetch = async () => {
   blockedFetchCalls += 1;
   throw new Error('ISOLATED_TEST_BLOCK: outbound requests are disabled');
@@ -179,7 +183,7 @@ async function runD1Replay(env, diagnosticRunId = null) {
   const markerId = 'd1-replay-' + (diagnosticRunId || day);
   const markerPayload = {
     day, runId: diagnosticRunId, startedAt: now, status: 'running',
-    isolateInstanceId: ISOLATE_INSTANCE_ID,
+    isolateInstanceId: getIsolateInstanceId(),
     deploymentMarker: env.RUSTY_ISOLATED_DEPLOYMENT_MARKER ?? null
   };
   const marker = await env.DB.prepare(`INSERT INTO rusty_runtime_records
@@ -463,7 +467,7 @@ export default {
         scheduled: false,
         diagnosticTokenConfigured: typeof diagnosticToken === 'string' && diagnosticToken.length > 0,
         suppliedTokenMatches: Boolean(diagnosticToken && request.headers.get('x-rusty-isolated-test-token') === diagnosticToken),
-        isolateInstanceId: ISOLATE_INSTANCE_ID,
+        isolateInstanceId: getIsolateInstanceId(),
         deploymentMarker: env.RUSTY_ISOLATED_DEPLOYMENT_MARKER ?? null
       });
     }
@@ -485,7 +489,7 @@ export default {
       const checksPassed = Object.keys(checks).length > 0 && Object.values(checks).every(value => value === true);
       const persisted = marker?.status === 'completed' && checksPassed;
       const writerInstanceId = typeof marker?.isolateInstanceId === 'string' ? marker.isolateInstanceId : null;
-      const instanceChanged = Boolean(writerInstanceId && writerInstanceId !== ISOLATE_INSTANCE_ID);
+      const instanceChanged = Boolean(writerInstanceId && writerInstanceId !== getIsolateInstanceId());
       const markerFromPhaseOne = marker?.deploymentMarker === 'phase-one';
       const runningPhaseTwo = env.RUSTY_ISOLATED_DEPLOYMENT_MARKER === 'phase-two';
       const publicWritesEnabled = env.RUSTY_PUBLIC_ACTIONS_ENABLED === 'true';
@@ -501,7 +505,7 @@ export default {
         runningPhaseTwo,
         instanceChanged,
         writerInstanceId,
-        isolateInstanceId: ISOLATE_INSTANCE_ID,
+        isolateInstanceId: getIsolateInstanceId(),
         publicWritesEnabled,
         outboundNetwork
       });
