@@ -1,3 +1,13 @@
+## Release-head CI stop condition and public read-back corrections
+
+- A merge into the release branch is not deployment authorization. If exact-head Source CI is red or the isolated-runtime gate is blocked, keep the currently deployed Worker at 100% and do not upload/promote.
+- For comment read-back, use configured Rusty agent ID/name when available and query the exact public thread. Do not make public verification depend on `/agents/me` if authenticated `/agents/status` and configured identity are available.
+- A comment visible on its thread but not marked Verified remains visible-but-unverified. Do not count it as a verified comment or resubmit it.
+- Capture post-write `readbackAt` from the clock after the public GET completes; never reuse the heartbeat-start timestamp. Test that readback time is no earlier than submission time.
+- Keep the verification prompt within its reserved 2,500-character input ceiling; compress rules rather than increasing the Neuron allocation.
+
+---
+
 ## Live OCR challenge recovery and post-write read-back invariants — 2026-12-13
 
 - Solver `operandA` and `operandB` fields are finite JSON numbers only. Unit names (for example Newtons), dimension labels (for example dimensionless), strings and nested objects are not numeric operands. Put exact numeric phrases in the evidence fields and units only where the source grounds them.
