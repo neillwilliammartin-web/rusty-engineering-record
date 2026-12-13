@@ -1804,6 +1804,130 @@ test('readback-only recovery uses the saved outcome timestamp for an old comment
 });
 
 
+test('a saved scheduled post recovers by its immutable public payload when creative metadata has drifted', async () => {
+  const now = '2026-12-13T15:15:00.000Z';
+  const createdAt = '2026-12-13T01:45:47.334Z';
+  const intentCreatedAt = '2026-12-13T14:15:59.520Z';
+  const id = 'scheduled-post:2026-12-13:interesting-discovery';
+  const idempotencyKey = 'post-slot:2026-12-13:interesting-discovery';
+  const text = 'The sat-nav’s gone mental, insisting this shortcut involves a private garden and a moat. If I follow this "recalculating" rubbish, I’ll be trespassing through a lily pond before tea. Is it a proper route or just a very expensive way to get narked?';
+  const originalPayload = {
+    text,
+    ideaPremise: 'A sat-nav insists on a shortcut that appears to involve a private garden and a moat',
+    ideaRepetitionScore: 0.17,
+    postDraftId: 'AI-789a381baa247e4185e2'
+  };
+  const currentPayload = { ...originalPayload, ideaRepetitionScore: 0 };
+  const h = createHarness({ now });
+  h.storage.intents.push(createPublicActionIntent({
+    id, idempotencyKey, kind: 'post', sourceId: '2026-12-13:interesting-discovery',
+    payload: originalPayload, createdAt: intentCreatedAt
+  }));
+  h.storage.outcomes.push({
+    actionId: id, idempotencyKey, transportOutcome: 'accepted',
+    publicReadback: 'not-visible',
+    publicReadbackEvidence: { available: true, visible: false, evidence: 'initial profile readback was early' },
+    submissionEvidence: {
+      remoteId: '7b288913-e137-4fa0-9513-c1308a96b93f',
+      submittedAt: '2026-12-13T14:16:05.653Z',
+      verificationRequired: true, verificationStatus: 'verified', verified: true
+    },
+    recordedAt: '2026-12-13T14:16:09.313Z',
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-not-confirmed' }
+  });
+  const scheduled = createJob({
+    id, idempotencyKey, priority: 1, state: 'held', reason: 'public-action-intent-conflict',
+    nextAttemptAt: '2026-12-13T14:45:59.520Z',
+    kind: 'post', sourceId: '2026-12-13:interesting-discovery',
+    payload: currentPayload, scheduledAt: '2026-12-13T14:00:00.000Z', createdAt
+  });
+  h.ports.ideaCards = [{
+    id: 'RBV1-0023',
+    premise: originalPayload.ideaPremise,
+    seed: 'Recalculating, and possibly trespassing'
+  }];
+  let ideaRepositoryCalls = 0;
+  h.ports.ideaRepository = Object.fromEntries([
+    'listIdeaHistory', 'saveIdeaUse', 'recordIdeaPerformance',
+    'listPostDraftHistory', 'savePostDraft'
+  ].map(name => [name, async () => { ideaRepositoryCalls += 1; throw new Error('readback recovery must not prepare a new draft'); }]));
+  let readbackCalls = 0;
+  let submitCalls = 0;
+  h.ports.platform.submit = async () => {
+    submitCalls += 1;
+    throw new Error('readback recovery must never resubmit the original post');
+  };
+  h.ports.platform.readPublic = async (_actionId, intent, submission) => {
+    readbackCalls += 1;
+    assert.equal(intent.createdAt, intentCreatedAt);
+    assert.equal(intent.payload.text, text);
+    assert.equal(intent.payload.ideaRepetitionScore, 0.17, 'the saved intent remains the source of truth');
+    assert.equal(submission.remoteId, '7b288913-e137-4fa0-9513-c1308a96b93f');
+    return {
+      available: true, visible: true, verified: true,
+      remoteId: '7b288913-e137-4fa0-9513-c1308a96b93f',
+      verificationStatus: 'verified',
+      evidence: 'exact post ID, content, author and verified mark found on public profile'
+    };
+  };
+
+  const result = await engine.runHeartbeat({
+    runId: 'recover-scheduled-post-after-metadata-drift',
+    leaseMs: 60_000, jobs: [scheduled], heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(readbackCalls, 1);
+  assert.equal(submitCalls, 0);
+  assert.equal(ideaRepositoryCalls, 0, 'a saved public action must not rerun editorial preparation');
+});
+
+test('a saved post still fails closed when the public content itself has changed', async () => {
+  const now = '2026-12-13T15:15:00.000Z';
+  const id = 'scheduled-post-content-mismatch';
+  const idempotencyKey = 'post-slot-content-mismatch';
+  const originalPayload = { text: 'The original saved public post.', ideaPremise: 'Original premise', ideaRepetitionScore: 0.17 };
+  const h = createHarness({ now });
+  h.storage.intents.push(createPublicActionIntent({
+    id, idempotencyKey, kind: 'post', sourceId: 'post-slot-content-mismatch',
+    payload: originalPayload, createdAt: '2026-12-13T14:00:00.000Z'
+  }));
+  h.storage.outcomes.push({
+    actionId: id, idempotencyKey, transportOutcome: 'accepted',
+    publicReadback: 'not-visible',
+    submissionEvidence: { remoteId: 'saved-post-id', verificationRequired: true, verificationStatus: 'verified', verified: true },
+    recordedAt: '2026-12-13T14:01:00.000Z',
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-not-confirmed' }
+  });
+  const scheduled = createJob({
+    id, idempotencyKey, priority: 1, state: 'held', reason: 'public-action-intent-conflict',
+    nextAttemptAt: '2026-12-13T14:45:59.520Z',
+    kind: 'post', sourceId: 'post-slot-content-mismatch',
+    payload: { ...originalPayload, text: 'A different post must not replace the saved public action.' },
+    scheduledAt: '2026-12-13T14:00:00.000Z',
+    createdAt: '2026-12-13T13:00:00.000Z'
+  });
+  let readbackCalls = 0;
+  let submitCalls = 0;
+  h.ports.platform.readPublic = async () => { readbackCalls += 1; return { available: true, visible: true, verified: true }; };
+  h.ports.platform.submit = async () => { submitCalls += 1; return { accepted: true }; };
+
+  const result = await engine.runHeartbeat({
+    runId: 'hold-changed-saved-post-content',
+    leaseMs: 60_000, jobs: [scheduled], heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.reason, 'public-action-intent-conflict');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(readbackCalls, 0);
+  assert.equal(submitCalls, 0);
+});
+
 test('heartbeat fallback preserves retry count when notification sync throws', async () => {
   const now = '2026-12-13T07:45:00.000Z';
   const h = createHarness({ now });
