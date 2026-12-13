@@ -491,3 +491,18 @@ test('readback ignores later outcome-recorded time when no exact comment ID exis
   assert.equal(result.visible, true);
   assert.equal(result.remoteId, 'comment-by-time');
 });
+
+test('exact comment ID does not bypass author identity checks', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() { return { success: true, data: { comments: [{
+      id: 'comment-exact-wrong-author', post_id: 'post_123', parent_id: null,
+      content: 'A useful contribution.', created_at: '2026-12-13T01:46:42.000Z',
+      verification_status: 'verified', author: { id: 'someone-else' }
+    }] } }; }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.'
+  }), { remoteId: 'comment-exact-wrong-author' });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, false);
+});
