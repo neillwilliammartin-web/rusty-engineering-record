@@ -4,7 +4,8 @@ import {
   isObservationEvidenceSuccess,
   lockOperationModeUntilMidnight,
   pauseOperationMode,
-  stopObservationMode
+  stopObservationMode,
+  normalizeOperationModeState
 } from './operation-mode.js';
 
 function iso(value, label) {
@@ -26,16 +27,12 @@ async function persist(repository, previous, next) {
 const MAX_NORMAL_LOGICAL_HEARTBEAT_AGE_MS = 30 * 60_000;
 const MAX_OBSERVATION_LOGICAL_HEARTBEAT_AGE_MS = 60 * 60_000;
 
-function logicalHeartbeatAgeLimit(mode) {
-  return mode === 'normal'
-    ? MAX_NORMAL_LOGICAL_HEARTBEAT_AGE_MS
-    : MAX_OBSERVATION_LOGICAL_HEARTBEAT_AGE_MS;
+function logicalHeartbeatAgeLimit() {
+  return MAX_NORMAL_LOGICAL_HEARTBEAT_AGE_MS;
 }
 
-function logicalHeartbeatDeadlineReason(mode) {
-  return mode === 'normal'
-    ? 'logical-heartbeat-slot-window-ended'
-    : 'logical-heartbeat-time-limit-reached';
+function logicalHeartbeatDeadlineReason() {
+  return 'logical-heartbeat-slot-window-ended';
 }
 const MAX_SCHEDULED_WAKE_LAG_MS = 5 * 60_000;
 
@@ -140,7 +137,7 @@ export async function runScheduledHeartbeatStep({
   const wakeSlot = new Date(Math.floor(Date.parse(wakeTime) / 60_000) * 60_000).toISOString();
   const wakeMinute = new Date(wakeSlot).getUTCMinutes();
   const workProfile = wakeMinute === 15 ? 'a' : wakeMinute === 45 ? 'b' : 'all';
-  let original = await repository.getOperationModeState();
+  let original = normalizeOperationModeState(await repository.getOperationModeState());
   let active = original.activeLogicalHeartbeat ?? null;
   let logicalHeartbeatClosed = false;
   let logicalHeartbeatCloseReason = null;
@@ -190,7 +187,7 @@ export async function runScheduledHeartbeatStep({
   // Worker starts a little late. Honour it for normal mode within a short
   // delivery window; never replay a stale wake several minutes later.
   const wakeLagMs = Date.parse(now) - Date.parse(wakeSlot);
-  const decisionAt = original.mode === 'normal' &&
+  const decisionAt = original.mode === 'online' &&
     wakeLagMs >= 0 && wakeLagMs <= MAX_SCHEDULED_WAKE_LAG_MS
     ? wakeSlot : now;
   let decision = decideWorkerSchedule(original, decisionAt, {
@@ -200,7 +197,7 @@ export async function runScheduledHeartbeatStep({
   // profile slot. Never let a stale queued :30 slot steal that wake.
   if (logicalHeartbeatClosed &&
       logicalHeartbeatCloseReason === 'logical-heartbeat-slot-window-ended' &&
-      original.mode === 'normal' && decisionAt === wakeSlot &&
+      original.mode === 'online' && decisionAt === wakeSlot &&
       (wakeMinute === 15 || wakeMinute === 45) &&
       wakeSlot !== original.lastStartedSlot) {
     decision = {
@@ -227,10 +224,10 @@ export async function runScheduledHeartbeatStep({
   let heartbeat = active;
   if (decision.action !== 'continue-logical-heartbeat') {
     heartbeat = {
-      id: logicalId(decision.action === 'start-observation-heartbeat' ? 'observation' : 'normal', decision.slot),
+      id: logicalId('online', decision.slot),
       scheduledSlot: decision.slot,
       startedAt: now,
-      mode: decision.action === 'start-observation-heartbeat' ? 'observation' : 'normal'
+      mode: 'online'
     };
     nextState = { ...nextState, activeLogicalHeartbeat: heartbeat };
   }
@@ -319,7 +316,7 @@ export async function runScheduledHeartbeatStep({
           heartbeatId: heartbeat.id,
           at: now,
           type: 'worker-step-failed',
-          description: 'Rusty paused safely after an unexpected heartbeat step error: ' + reason,
+          description: 'Rusty recorded a heartbeat-step error and remains online: ' + reason,
           details: {
             workerRunId, wakeSlot, scheduledSlot: heartbeat.scheduledSlot,
             errorName, reason, operationMode: heartbeat.mode
@@ -328,7 +325,7 @@ export async function runScheduledHeartbeatStep({
       } catch { /* Error telemetry must not hide the original failure. */ }
     }
     return {
-      action: 'paused-after-error',
+      action: 'step-error-kept-online',
       ran: false,
       logicalHeartbeatId: heartbeat.id,
       reason,
@@ -433,7 +430,7 @@ export async function runScheduledHeartbeatStep({
   }
   let finalState = latest;
 
-  if (stepStatus === 'held' && heartbeat.mode === 'normal') {
+  if (stepStatus === 'held' && heartbeat.mode === 'online') {
     finalState = {
       ...latest,
       activeLogicalHeartbeat: null,
