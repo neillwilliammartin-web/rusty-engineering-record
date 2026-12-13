@@ -899,13 +899,13 @@ function finiteOperand(value) {
 const OPERATION_CUES = Object.freeze({
   '+': /(?:receiv\w*more|plus|ad(?:s|ed|ing)?|sum|altogether|inall|combined|together|increaseby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby|samedirection)/u,
   '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|grabs?away|slowsby|reducedby|reduces(?:the)?forceby|reduces|reducespeedby|reducesspeedby|reducesspedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
-  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|product(?:of)?|factorof|triple|triples|tripled|tripling|uses?twoclaw(?:s)?)/u,
+  '*': /(?:times|multipliedby|multiplies(?:by)?|multiplyby|multiply|product(?:of)?|factorof|triple|triples|tripled|tripling|uses?twoclaw(?:s)?)/u,
   '/': /(?:dividedby|quotient|over)/u
 });
 const OPERATOR_INFERENCE_CUES = Object.freeze({
   '+': /(?:receiv\w*more|plus|ad(?:s|ed|ing)?|sum|gained|gains|gain|increasedby|increaseby|acceleratesby|acceleratedby|acceleratingby|accelerateby|boostsby|samedirection)/u,
   '-': /(?:minus|subtracts|subtracted|subtracting|subtract|takenaway|grabs?away|slowsby|reducedby|reduces(?:the)?forceby|reduces|decreasedby|losing|loses|lost|lose|removed|oppositedirection)/u,
-  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|productof|factorof|triples|tripled|tripling|triple|uses?twoclaw(?:s)?)/u,
+  '*': /(?:times|multipliedby|multiplies(?:by)?|multiplyby|multiply|productof|factorof|triples|tripled|tripling|triple|uses?twoclaw(?:s)?)/u,
   '/': /(?:dividedby|divides|divided|divide|quotient)/u
 });
 const OPERATOR_EVIDENCE_ALIASES = Object.freeze({
@@ -1306,8 +1306,11 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   }
   const questionAndSource = evidence.question + source;
   const asksForce = physicalDimension(rawEvidence.question) === 'force' || containsNoisyTerm(rawEvidence.question, ['force']);
+  const sourceDimensionA = sourceDimensionForEvidence(challengeText, rawEvidence.operandA);
+  const sourceDimensionB = sourceDimensionForEvidence(challengeText, rawEvidence.operandB);
   const forceOperands = [dimensionA, dimensionB].every(dimension => !dimension || dimension === 'force') &&
-    (dimensionA === 'force' || dimensionB === 'force');
+    (dimensionA === 'force' || dimensionB === 'force') &&
+    sourceDimensionA !== 'speed' && sourceDimensionB !== 'speed';
   const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source);
   const explicitForceReduction =
     operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
@@ -1316,7 +1319,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
   const explicitForceScale =
-    !containsNoisyTerm(challengeText, ['velocity', 'speed']) && !singleGroundedSpeedUnitSignature(challengeText) &&
+    !singleGroundedSpeedUnitSignature(challengeText) && sourceDimensionB !== 'speed' &&
     operationCueMatches(OPERATION_CUES['*'], rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
   if (asksForce && forceOperands && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale) return fail('force-direction-ambiguous');
@@ -2076,7 +2079,8 @@ export function createMoltbookVerificationHandler({
       .filter(failure => deterministicOperationFailures.has(failure)).sort();
     const secondOperationFailures = (attempts[1]?.localCheckFailures ?? [])
       .filter(failure => deterministicOperationFailures.has(failure)).sort();
-    const explicitScalarMultiplierCue = operationCueMatches(OPERATOR_INFERENCE_CUES['*'], challenge.challengeText);
+    const explicitScalarMultiplierCue = Boolean(deriveExplicitScalarMultiplier(challenge.challengeText)) ||
+      operationCueMatches(OPERATOR_INFERENCE_CUES['*'], challenge.challengeText);
     const repeatedGroundedOperationFailure = !explicitScalarMultiplierCue && firstOperationFailures.length > 0 &&
       firstOperationFailures.join('|') === secondOperationFailures.join('|') &&
       attempts[0].operandA === attempts[1].operandA &&
