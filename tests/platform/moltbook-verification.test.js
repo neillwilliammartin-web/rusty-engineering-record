@@ -246,8 +246,8 @@ test('challenge solver distinguishes an identical-force-source count from vector
   assert.equal(prompts.length, 2);
   for (const prompt of prompts) {
     assert.match(prompt, /shortest exact source phrase that proves the operation/u);
-    assert.match(prompt, /count of those units .*dimensionless scalar multiplier/u);
-    assert.match(prompt, /two separately specified force vectors as a scalar count/u);
+    assert.match(prompt, /count of identical force sources .*dimensionless multiplier/u);
+    assert.match(prompt, /not a vector sum/u);
     assert.match(prompt, /Scalar multiplication by an explicit count of identical force-producing units does not require direction/u);
     assert.doesNotMatch(prompt, /total force still requires explicit direction/u);
   }
