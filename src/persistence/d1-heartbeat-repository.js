@@ -551,7 +551,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         throw new Error('post slot identity conflict');
       }
       return await replace('post_slot',key,slot,{
-        dayUtc:slot.localDate,scheduledAt:slot.scheduledAtUtc,createdAt:slot.scheduledAtUtc
+        dayUtc:slot.localDate,scheduledAt:slot.scheduledAtUtc,state:slot.state??null,createdAt:slot.scheduledAtUtc
       }) === 1;
     },
     async listPostSlots(localDate) {
