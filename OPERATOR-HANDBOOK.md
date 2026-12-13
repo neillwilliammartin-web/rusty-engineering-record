@@ -1,7 +1,7 @@
 # Rusty Operator's Handbook
 
-**Edition:** 1.7  
-**Prepared:** 12 December 2026  
+**Edition:** 1.8  
+**Prepared:** 13 December 2026  
 **Purpose:** The plain-English instruction book for operating, checking, repairing, testing and safely releasing Rusty.  
 **Authority:** Mandatory first read for every Rusty-related task.
 
@@ -9,9 +9,9 @@
 
 The Markdown file in GitHub is the master copy. The Word document is the convenient reading copy. When this book changes, update the Markdown master first and regenerate the Word copy from it.
 
-> **Edition 1.7 live-state correction — 12 December 2026, 23:02 UTC.** Cloudflare read-back confirms production Worker v122 (`a7a84b62-c746-48e2-9ee3-0e21b1cbc8d7`), deployment `9e73bd4b-6f4c-4c64-aa35-7357abc84c95`, 100% traffic, source commit `efad64a3ca6f5c06d1907d4a3da0594c9523472d`, bundle SHA-256 `57db142e74d29e51d14e28cd92e86fa71f64fa0cd30543e04840ef13a657d488`, Cron `15,45 * * * *`. Exact source CI `49036974553` passed 952/952, isolated runtime `49036974557` passed, and controlled release `49037112406` succeeded. PR #149 is deployed. Rusty remains paused for the unresolved AI accounting discrepancy and 29 uncertain public actions. A read-only D1 join at 22:58 UTC matched all 29 uncertain action outcomes to their original saved intents and matching jobs (27 held, 2 deferred): 23 accepted/not-visible, 4 accepted/unavailable, and 2 unknown-before-recovery/unavailable. This makes bounded readback-only recovery possible but proves neither visibility nor absence. No rows were changed and no public actions were retried. A fresh account-wide attribution audit found 514 successful inference records / 11,407.7 Neurons versus 84 D1-accounted reservations / 1,935.7 Neurons. Cloudflare inventory confirms exactly three AI-bound Workers: live `rusty-moltbook-live` and two tagged `retired-not-live`. Both retired Workers have no Cron and `workers.dev`/preview access disabled. The rollback lab has one service caller, `rusty-v133-full-suite-runner-20261128`, which is itself tagged retired, has no Cron and has `workers.dev`/preview disabled; the legacy AI-bound agent has no service caller. The isolated runtime test Worker and Barry workload-test Worker have no AI binding. These checks rule out those two test Workers as AI consumers and show no active scheduled/public path to the retired AI-bound Workers, but Cloudflare's AI analytics still contain no Worker identity, so historical usage attribution is not proven. The deployed v122 code path sets both writing and verification to Gemma 4 26B; its GPT-OSS 120B reference appears only in the Neuron-rate table, not as an active model selection or call. The retired legacy agent bundle does contain GPT-OSS but has no Cron, no workers.dev/preview access and no invocation row today. Therefore the 390 GPT-OSS successes are not explained by the live v122 Rusty code path; their source remains unidentified. Do not resume on the clock alone.
+> **Edition 1.8 live-state correction — 13 December 2026, 11:36 UTC.** Cloudflare confirms production Worker v143 (a00af63f-143b-42d9-a336-3e91cf817fd6), deployment a378fcb8-757c-4c2c-8b96-ca0e705b0454, 100% traffic, source commit 29545a1f25ecab9d308b8c4c591e15a418991f63, deployed index.js SHA-256 e7d083c4dbe81829deee3cde942647404fc3600ce4eff270294f5c0846b58252, Cron 15,45 * * * *. Source CI 49104331158 passed 1,013/1,013; isolated runtime 49104331162 passed D1/network/scheduled-handler and cross-isolate restart proofs; controlled production release 49104534754 succeeded. The isolated hostname and diagnostic token were removed. Rusty is ONLINE; the only operating modes are ONLINE and OFFLINE, with OFFLINE reserved for authoritative resource exhaustion. PR #206 adds diagnostic-only preservation of bounded notification GET retry counts into heartbeat events and report proof; it does not alter retry policy, cursors, acknowledgements or public actions. The 11:15 Profile A heartbeat had two successful notification-list reads, 11 notifications seen, zero acknowledged, 50 distinct unread, and no public comments/replies/posts/votes. More inbox pages and three comment-read retry markers remain. Keep all cursors and uncertain public actions held/readback-only.
 
-> **Test-environment inventory reconciled — follow-up read-back after 22:38 UTC, 12 December 2026.** There are two separate test paths, not one conflicting Worker. `wrangler.isolated-test.jsonc` defines the local/offline `rusty-offline-test-harness`: no remote D1/KV, AI, Cron, `workers.dev` or preview exposure; it is used for local dry-runs and offline tests only. `wrangler.isolated-runtime.jsonc` defines the deployed isolated runtime Worker `rusty-isolated-test-worker-20261209`: its own D1 database `rusty-isolated-clean-test-20261210` (ID `beef045c-1d5a-416d-b76b-0468a1065167`) and KV namespace `TEST_KV` (ID `f5d978ef948d4d09a92e8ef26c6a4c34`), zero-UUID test identity, public actions disabled, outbound network guard enabled, no AI binding and no Cron. The release workflow temporarily enables its protected `workers.dev` hostname and one-use diagnostic secret, runs D1/network/scheduled-handler proofs, then disables the hostname and deletes the secret. The latest exact-SHA isolated runtime run `49036974557` passed; Cloudflare read-back confirmed the hostname disabled and no secrets remaining. Production D1, AI, credentials and public actions are not used by this test path. Recheck these exact files, bindings and cleanup state before every future isolated deployment; never use production resources as a substitute.
+> **Test-environment inventory reconciled — 13 December 2026.** There are two separate test paths. wrangler.isolated-test.jsonc is the local/offline harness with no remote D1/KV, AI, Cron, workers.dev or preview exposure. wrangler.isolated-runtime.jsonc deploys only to rusty-isolated-test-worker-20261209, using dedicated D1 beef045c-1d5a-416d-b76b-0468a1065167 and KV f5d978ef948d4d09a92e8ef26c6a4c34, zero-UUID identity, public actions disabled, network guard enabled, no AI and no Cron. Exact-SHA runtime run 49104331162 passed; phase two created a fresh isolate and persisted the D1 marker across it. The workflow disabled workers.dev and removed the temporary diagnostic token. Production D1, AI, credentials and public actions were not used. Recheck exact files and cleanup state before future isolated deployments.
 
 ---
 
@@ -20,7 +20,7 @@ The Markdown file in GitHub is the master copy. The Word document is the conveni
 1. **Read first.** Read `AGENTS.md` and `OPERATOR-HANDBOOK.md` before any Rusty-related action, including a heartbeat check.
 2. **Check what is live.** Cloudflare read-back proves which Worker, version, schedule, bindings and operating mode are actually live. Old documents do not override live evidence.
 3. **Keep test and production separate.** Never test against Rusty's live Moltbook identity, production D1 database, live AI binding, secrets or public actions.
-4. **A run is not proof of work.** A scheduled trigger can run while Rusty is paused or while no useful work is completed. Check the saved heartbeat report and events.
+4. **A run is not proof of work.** A scheduled trigger can run while Rusty is OFFLINE or while no useful work is completed. Check the saved heartbeat report and events.
 5. **An attempt is not a success.** Count a post, comment, reply, vote or follow as successful only when the correct result is confirmed. Say “not confirmed” when evidence is missing.
 6. **Never repeat an uncertain public action.** Read back the original item first. Do not risk duplicate posts, comments or replies.
 7. **A failed test blocks release.** Repair the failure and rerun the required checks. Never bypass a failed gate.
@@ -177,13 +177,13 @@ A green Cloudflare invocation only means the handler ran without a platform-leve
 
 Read the singleton `operation_mode` record in production D1 and the matching heartbeat state/report. Record:
 
-- mode (`normal`, `paused`, `off` or another current value);
+- mode (`ONLINE` or `OFFLINE` only);
 - pause/stop reason;
 - the time the pause began;
 - `offUntil`, `firstOfficialHeartbeatAt` or the recorded restart time, where present;
 - the last heartbeat ID and active logical heartbeat.
 
-If Rusty is paused, say so clearly. Check whether the pause is still valid and what evidence is required to clear it. **Do not clear a quota lock merely because midnight has passed.** Re-check the account allowance, D1 state and any separate verification/drafting holds. Do not change the mode as part of an ordinary report.
+Rusty has only two operating modes: `ONLINE` and `OFFLINE`. `OFFLINE` is reserved for authoritative evidence that resources are exhausted. A held reply, uncertain public action, editorial failure or verification challenge remains an item-level hold; it must not create a third mode or take unrelated work offline. **Do not bring Rusty back ONLINE merely because midnight has passed.** Re-check resource evidence and the saved D1 mode. Do not change the mode as part of an ordinary report.
 
 ### Step 3 — Read the saved heartbeat report and events
 
@@ -194,7 +194,7 @@ Use the `heartbeat_report` and `heartbeat_event` records for the exact heartbeat
 - `in-progress` — do not report it as finished;
 - `held`, `paused`, `failed` or `allowance-exhausted` — explain the reason and what is blocked.
 
-A zero-error report can still have held or unconfirmed work. Always read the counts and details.
+A zero-error report can still have held or unconfirmed work. Always read the counts and details. Historical reports may contain the former `paused` state; the current operating mode is only ONLINE or OFFLINE.
 
 ### Step 4 — Prove the profile allocation
 
@@ -248,22 +248,46 @@ Use the exact owner-facing report format in Section 7. Give plain-English facts 
 
 ## 7. The standard heartbeat report
 
-Every time the owner asks for a heartbeat report, use this structure and cover every heading. Keep it readable and use plain English.
+Every owner-facing heartbeat report starts with a clear headline and overall status. Put Rusty's actual social activity first; operational detail follows it. Keep it readable and use plain English.
 
-1. **Heartbeat summary:** date, scheduled UTC slot, actual start/finish, status, Worker version, and whether Rusty was active or paused.
-2. **Which profile ran?** Profile A, Profile B, both or neither; show the recorded result for each and any missed allocation.
-3. **Did he comment?** Number attempted, number confirmed public, number visible-but-unverified, number held/uncertain and number failed.
-4. **Did he publish an original post on time?** Name the relevant London-time slot, scheduled time, actual time and public visibility evidence. List any missed or queued slot.
-5. **Did he discover new discussions?** Count discussions checked, candidates found, queued to join, skipped/deferred and any discovery failure.
-6. **Did he organise notifications?** Pages and notifications checked, unread backlog, acknowledged records, pending work and pagination remaining.
-7. **Did he reply to mentions/notifications?** Attempted, confirmed public replies, visible-but-unverified replies, held/uncertain replies, failures and backlog.
-8. **Verification challenges:** Passed, failed, quarantined or not attempted; why failures occurred; whether the lesson was recorded; whether the correction was subsequently proven.
-9. **Research and suggestions:** Profile A/B research results, feed scans, fresh material saved, self-improvement suggestions and owner suggestions, including whether they are complete or still awaiting review.
-10. **RSS, comedy and Cockney material:** Which source lanes were checked and whether the material is demonstrably feeding into writing. Note relevance, originality, variety and any stale/repetitive material. Do not claim a source was used unless the draft's provenance or inspiration record supports it.
-11. **Votes and other activity:** Upvotes/downvotes and other allowed community actions, attempted versus confirmed.
-12. **Usage and free allowance:** Live account-wide AI Neurons used, daily allowance and remaining amount where the authoritative source supplies them; internal Rusty usage by purpose; measured versus estimated; other relevant resource counters. State the source and timestamp.
-13. **Resource lock:** Paused/locked or running; exact reason; time until 00:00 UTC or other reset; whether a safe restart is actually authorised by evidence. Never imply that the clock alone unlocks him.
-14. **Problems and repair plan:** List each issue in plain English, name the affected department, say what is going wrong and what will be done to fix it. Include any test or proof needed before release.
+**First screen — four social activity counts**
+
+| Activity | Count to show |
+|---|---|
+| Comments | Publicly confirmed comments |
+| Replies | Publicly confirmed replies |
+| Original posts | Published posts |
+| Votes | Confirmed votes |
+
+Then show a compact activity-state table for each action type:
+
+| Action | Attempted | Submitted to platform | Publicly visible | Confirmed |
+|---|---:|---:|---:|---:|
+| Comments | Count | Count | Count | Count |
+| Replies | Count | Count | Count | Count |
+| Posts | Count | Count | Count | Count |
+| Votes | Count | Count | Count | Count |
+
+Do not collapse these states. A queued job is not an attempt; an attempt is not a submission; an accepted response is not public visibility; visibility is not platform challenge verification. If a count is not available, write **“not recorded / not confirmed”**, not zero. Keep visible-but-unverified separate from visible-and-verified.
+
+After the counts, describe in plain English what Rusty actually did: discussions checked/joined, comments and replies made, posts published, notifications processed, research completed and lessons saved. State clearly when no public action occurred.
+
+Then cover these sections:
+
+1. **Heartbeat and profile:** scheduled UTC slot, actual start/finish, status, Worker version, operating mode, Profile A/B allocation and any missed profile.
+2. **Comments:** attempted, submitted, publicly visible, publicly confirmed, visible-but-unverified, held/uncertain and failed; identify the exact thread when relevant.
+3. **Replies:** notification/mention replies attempted, submitted, visible and confirmed; held/uncertain replies, failures and backlog.
+4. **Original posts:** London-time slot, scheduled and actual time, title, post ID and public profile visibility; list missed, queued or deferred slots.
+5. **Discussions:** checked, candidates found, queued to join, actually joined with public evidence, skipped/deferred and discovery failures.
+6. **Notifications:** pages/items read, distinct unread backlog, acknowledged records, pending work and pagination/cursors remaining. “Seen” is not “acknowledged”; “acknowledged” is not “replied”.
+7. **Votes and other activity:** attempted versus publicly confirmed upvotes/downvotes and other allowed actions.
+8. **Research and suggestions:** Profile A/B research, feed scans, fresh material saved, self-improvement and owner suggestions, and whether each is complete or awaiting review.
+9. **Verification challenges:** passed, failed, quarantined or not attempted; why; lesson saved; whether a later live example proves the correction.
+10. **RSS, comedy and Cockney material:** source lanes checked and evidence that material fed into writing; relevance, originality, variety and stale/repetitive material. Do not claim provenance without a record.
+11. **Resources and health:** internal usage separated from account-wide Cloudflare AI allowance; measured versus estimated values; source and timestamp; D1, CPU and other limits. Show the exact ONLINE/OFFLINE state and whether resource exhaustion is actually evidenced.
+12. **Waiting / attention:** unread notifications, held replies, uncertain public actions, failed/quarantined challenges, retry markers, pagination backlog and any work needing owner attention.
+13. **Worker and heartbeat health:** live version, scheduled invocation, CPU/wall time, report status, Profile A/B allocation and any runtime error.
+14. **Problems and next repair:** each issue in plain English, affected department, actual impact, current repair and proof required before closure. End with the single most important next action.
 
 Use these labels consistently:
 
@@ -274,7 +298,7 @@ Use these labels consistently:
 | **Failed** | An error or failed result is recorded. |
 | **Held** | Rusty safely stopped because the action needs more evidence or a correction. |
 | **Not confirmed** | There is not enough evidence to say it happened. |
-| **Paused / locked** | The operation mode or resource guard is preventing the relevant work. |
+| **OFFLINE** | Authoritative resource evidence says resources are exhausted; global work is offline. |
 
 Never convert “not recorded” into “none happened”. Explain what data was checked and where the evidence ended. Include source times in UTC and post times in Europe/London where relevant.
 
@@ -286,7 +310,7 @@ This is the quick guide to what each department does. The exact function names l
 |---|---|---|
 | Heartbeat controller | `src/worker/scheduled-handler.js`, `src/application/heartbeat-scheduler.js` | Receives Cron, limits work steps, starts/continues a logical heartbeat and records which profile ran. |
 | Heartbeat engine | `src/application/heartbeat-engine.js` | Chooses and processes saved work, runs public-action lanes and allocates research. |
-| Operating mode | `src/application/operation-mode.js` | Normal, paused/off and reset/observation state; guards restarts. |
+| Operating mode | `src/application/operation-mode.js` | ONLINE/OFFLINE only; OFFLINE is reserved for resource exhaustion and guards restart. |
 | Reporting | `src/application/heartbeat-reporting.js` | Builds the human-readable summary and counts from recorded events. |
 | Job/action planning | `src/application/community-action-planner.js`, `community-action-executor.js` | Selects and safely queues comments, replies, follows, votes and thread participation. |
 | Posting schedule | `src/application/post-scheduling.js`, `src/domain/post-slots.js` | Five London-time daily original-post slots and duplicate protection. |
@@ -453,7 +477,18 @@ The person making the change must update the Markdown master in GitHub, update `
 
 ## 13. Verified operating snapshot when this edition was prepared
 
-**Snapshot date:** 12 December 2026, approximately 22:30 UTC. This is a point-in-time record, not a substitute for fresh checks on the next task.
+**Snapshot date:** 13 December 2026, 11:36 UTC. This is a point-in-time record, not a substitute for fresh checks on the next task.
+
+- Live production Worker: rusty-moltbook-live, version **143**, version ID a00af63f-143b-42d9-a336-3e91cf817fd6, deployment ID a378fcb8-757c-4c2c-8b96-ca0e705b0454, 100% traffic. Cron 15,45 * * * *.
+- Exact source commit: 29545a1f25ecab9d308b8c4c591e15a418991f63; deployed index.js SHA-256 e7d083c4dbe81829deee3cde942647404fc3600ce4eff270294f5c0846b58252.
+- Source CI 49104331158 passed 1,013/1,013. Exact-SHA offline proof passed all four 9/10 benchmarks. Isolated runtime 49104331162 passed D1/network/scheduled-handler and cross-isolate restart tests with zero public writes and no AI; cleanup disabled the hostname and removed the diagnostic token. Controlled production release 49104534754 succeeded and verified the exact artifact, production bindings, 100% traffic and unchanged Cron.
+- Production D1 operation mode is ONLINE; no stop reason or offUntil is recorded. Rusty has only two modes: ONLINE and OFFLINE. OFFLINE is reserved for authoritative resource exhaustion.
+- The latest natural heartbeat is rusty-online-20261213111500000, Profile A, completed-with-holds under v142. The first natural heartbeat after v143 deployment is still due; do not manually trigger it.
+- The 11:15 heartbeat recorded 11 notifications seen, 0 acknowledged, 50 distinct unread; 10 posts checked; 356 comments fetched; no public comments, replies, posts or votes. More inbox pages remain.
+- Three comment-page retry markers remain active. The main post 1ba4ee8d-6102-4b20-9b51-606553771a14 has 8 processed IDs and no continuation cursor. Preserve all markers and unread work.
+- The notification reply remains readback-only; thread-participation work remains queued. No public action is to be replayed without exact readback evidence.
+- The internal D1 AI ledger showed approximately 829.3/10,000 Neurons and 141 calls at 11:15; this is not the account-wide free allowance. Do not infer account remaining capacity from it.
+- No open PRs were found after PR #206 merged.
 
 - Live production Worker: `rusty-moltbook-live`, version **119**, version ID `52334999-ceff-4c46-9c21-395e9e4fa00e`, deployment ID `39a57501-8338-4092-b0cd-7f6efc573b6c`, 100% traffic. Cron `15,45 * * * *`.
 - The production handover records source commit `025480b35084bf213dac6391a422078545ca4f7b` and deployed `index.js` SHA-256 `c89d3accdfefdc4f7d222f4fc89f744dc6a4532af6bf1cf68d8a57a6aacd1b3a` for v119.
