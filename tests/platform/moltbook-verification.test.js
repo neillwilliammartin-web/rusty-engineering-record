@@ -136,10 +136,10 @@ test('the solver prompt warns against repeating an answer from a recorded failur
       platformFeedback: { hint: 'The candidate answer failed the local evidence check.' }
     }]
   });
-  assert.match(prompt, /A previous challenge was held because its interpretation was not proven/iu);
-  assert.match(prompt, /Failure lesson: A previous challenge was held because its interpretation was not proven/iu);
-  assert.match(prompt, /Multiplying one force magnitude by a dimensionless scalar is valid scaling/u);
-  assert.match(prompt, /ignore unrelated names, OCR fragments and partial words/iu);
+  assert.match(prompt, /Failure lesson: Force direction must be explicit/iu);
+  assert.match(prompt, /Failure lesson: Use one complete operation cue; conflicts hold/iu);
+  assert.match(prompt, /Force direction explicit; scalar scaling needs none/iu);
+  assert.match(prompt, /Use explicit operation cues; ignore names\/OCR\/partial words; hold conflicts/iu);
   assert.equal(prompt.includes('99.00'), false);
 });
 

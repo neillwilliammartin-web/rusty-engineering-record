@@ -1648,7 +1648,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
   return async (challengeText, { pass = 1, previousFailures = [], repairAttempt = 0 } = {}) => {
     const independent = 'Solve the final arithmetic question; do not copy.';
     const correction = repairAttempt === 1
-      ? 'One controlled correction: fix evidence; fresh JSON.'
+      ? 'One controlled correction pass: use source evidence; return a complete fresh JSON solution.'
       : null;
     const lessons = buildCompactVerificationLearningGuidance(previousFailures);
     const puzzle = String(challengeText ?? '');
