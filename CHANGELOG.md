@@ -1,3 +1,18 @@
+## RUSTY-20261213-1701-001 — classify saved-intent recovery before fresh work (candidate; not deployed)
+
+**Observed:** natural v153 heartbeat `rusty-online-20261213164500000`, scheduled `2026-12-13T16:45:00.000Z`, completed `2026-12-13T16:46:26.348Z`. It reported two worker steps, zero public actions, zero confirmed posts/comments, two held items and zero runtime errors.
+
+**Diagnosis:** PR #213's fairness sort applied only to `listOpenJobs`, while scheduled heartbeats also load work through `listDueJobs`, whose ordering had no fresh-before-recovery classification. The existing marker-only sort also missed live jobs retaining `reused-reservation-readback-unavailable-or-not-authoritative`. The durable `action_intent` relation and explicit recoverable-reason set identify reconciliation work.
+
+**Candidate:** branch `rusty-readback-fairness-classification-20261213`, based on release head `3e73bc2d4f664c23c469c0f08b1a75b6cecd0057`. Final source commit `d4ebc9e3e7e79a631b79828ad30a2f649b654c00`; final regression-test commit `5ffe110a10922820a3679c7c4b83842d3b247015`. Changed paths: `src/persistence/d1-heartbeat-repository.js`, `tests/persistence/d1-heartbeat-repository.test.js`.
+
+- Both `listOpenJobs` and scheduled `listDueJobs` now place any job with a saved public-action intent, and all recognised recovery reasons, behind fresh work within the same numeric priority. Original-post priority and FIFO ordering remain unchanged.
+- Regression fixtures exercise both query paths with the exact live reservation/readback reason plus a saved timed-out/uncertain action intent; they assert fresh same-priority comments are selected first.
+- No public action, production D1 mutation, secret, binding, Cron or mode change. No uncertain action is replayed.
+- Source CI, four offline acceptance benchmarks, workflow parity, isolated D1/network/scheduled-handler/two-version restart/cleanup, PR review/merge and controlled production promotion: **pending**. Do not deploy unless every exact-SHA gate passes.
+
+---
+
 ## RUSTY-20261213-1600-002 — scheduled-post quality and deterministic challenge repair deployed (v153)
 
 **Release commit:** `d6deed4f12bbed11be04049e05192d68f724a360`.  

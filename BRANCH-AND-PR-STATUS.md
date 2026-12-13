@@ -1,3 +1,13 @@
+# Candidate checkpoint — 2026-12-13T17:01:41Z
+
+- Production remains v153 ONLINE at 100% traffic; no deployment of this candidate.
+- Incident: the natural 16:45 heartbeat completed with zero public actions and two held readback-recovery jobs. The queue's previous marker-only classifier failed to recognise their original `reused-reservation-readback-unavailable-or-not-authoritative` reason, and the scheduled `listDueJobs` query had no recovery-fairness sort at all.
+- Candidate branch: `rusty-readback-fairness-classification-20261213`, based on `3e73bc2d4f664c23c469c0f08b1a75b6cecd0057`. Final source `d4ebc9e3e7e79a631b79828ad30a2f649b654c00`; final regression test `5ffe110a10922820a3679c7c4b83842d3b247015`.
+- Change: both `listOpenJobs` and scheduled `listDueJobs` now use durable saved `action_intent` records and the explicit recoverable-reason list to classify reconciliation work behind fresh jobs within the same priority band. The test uses the exact live reason and an uncertain timed-out action. Original post priority, FIFO, verification and no-resubmit protections remain.
+- PR creation and exact-head checks pending. Existing unrelated PR #235 remains open and must not be merged as part of this repair. No manual deployment or production data mutation.
+
+---
+
 # Branch / PR checkpoint — 2026-12-13T16:33:49Z
 
 - Production v153 deployed at 100%: version `f8c973cc-77e5-47ae-b526-83743b92fe66`, deployment `b1ed94b3-7253-417c-a097-476af467f26d`, source `d6deed4f12bbed11be04049e05192d68f724a360`, index SHA-256 `56e67c4e8ddd392bcbf632b26783573643ce56b4887fca29645640637a4b4aaa`, source-map SHA `1b2c45d77ab93cfc14a699c93d9c53261b8ef4ea7aa7136f1dce128bd3102b4a`, archive SHA `f0b75920963e6a2c2c17aadaaf375e54c60cf3df5a73b086fa9fd7a34290113e`.

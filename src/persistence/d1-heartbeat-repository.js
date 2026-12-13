@@ -232,11 +232,20 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         -- Keep held recovery behind unrelated jobs in the same priority band.
         ORDER BY job.priority ASC,
           CASE
-            WHEN job.state='held' THEN 2
+            -- Any saved public-action intent means this job is reconciliation,
+            -- not fresh work. Do not depend on a single mutable reason string:
+            -- real incidents can retain their original reservation/readback reason.
+            WHEN EXISTS (
+              SELECT 1 FROM rusty_runtime_records AS intent
+              WHERE intent.record_type='action_intent'
+                AND intent.parent_id=job.record_id
+            ) THEN 1
             WHEN json_extract(job.payload_json,'$.reason')='retrying-readback-only-recovery' THEN 1
+            WHEN json_extract(job.payload_json,'$.reason') IN (?,?,?,?,?,?,?,?,?,?) THEN 1
             ELSE 0
           END ASC,
-          COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`,bounded);
+          COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`,
+      ...RECOVERABLE_HELD_JOB_REASONS, bounded);
       return result.map(parse);
     },
     async listOutstandingJobs(limit=500) {
@@ -394,19 +403,19 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async listDueJobs(at,limit=100) {
       const timestamp=iso(at,'now'), bounded=positive(limit,'limit',500);
-      const result=await all(`SELECT payload_json FROM rusty_runtime_records
-        WHERE record_type='job'
-        AND (state IN ('queued','deferred') OR
-          (state='held' AND (
-            json_extract(payload_json,'$.reason') IN
+      const result=await all(`SELECT job.payload_json FROM rusty_runtime_records AS job
+        WHERE job.record_type='job'
+        AND (job.state IN ('queued','deferred') OR
+          (job.state='held' AND (
+            json_extract(job.payload_json,'$.reason') IN
               ('public-readback-not-confirmed','public-readback-unavailable','reused-reservation-readback-unavailable-or-not-authoritative')
             OR (
-              json_extract(payload_json,'$.reason')='public-action-intent-conflict'
-              AND json_extract(payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply')
+              json_extract(job.payload_json,'$.reason')='public-action-intent-conflict'
+              AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply')
               AND EXISTS (
                 SELECT 1 FROM rusty_runtime_records AS intent
                 WHERE intent.record_type='action_intent'
-                  AND intent.parent_id=rusty_runtime_records.record_id
+                  AND intent.parent_id=job.record_id
                   AND (
                     NOT EXISTS (
                       SELECT 1 FROM rusty_runtime_records AS outcome
@@ -424,22 +433,35 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
               )
             )
           )))
-        AND (scheduled_at IS NULL OR scheduled_at<=?) AND (next_attempt_at IS NULL OR next_attempt_at<=?)
+        AND (job.scheduled_at IS NULL OR job.scheduled_at<=?) AND (job.next_attempt_at IS NULL OR job.next_attempt_at<=?)
         -- A post is tied to its scheduled UTC slot day. Neither a deferred job nor
         -- a held readback-recovery job may revive yesterday's missed post slot.
-        AND (COALESCE(json_extract(payload_json,'$.kind'),'')<>'post' OR
-          date(COALESCE(scheduled_at,created_at))=date(?))
+        AND (COALESCE(json_extract(job.payload_json,'$.kind'),'')<>'post' OR
+          date(COALESCE(job.scheduled_at,job.created_at))=date(?))
         -- Notification replies expire 72 hours after the original notification;
         -- a held readback-recovery job must not bypass that expiry.
-        AND (COALESCE(json_extract(payload_json,'$.kind'),'')<>'notification-reply' OR
-          datetime(COALESCE(json_extract(payload_json,'$.payload.notificationReceivedAt'),scheduled_at,created_at),'+72 hours')>=datetime(?))
+        AND (COALESCE(json_extract(job.payload_json,'$.kind'),'')<>'notification-reply' OR
+          datetime(COALESCE(json_extract(job.payload_json,'$.payload.notificationReceivedAt'),job.scheduled_at,job.created_at),'+72 hours')>=datetime(?))
         -- Initial discussion comments have a 24-hour freshness window; following
         -- actions use the same six-hour evidence freshness enforced by the executor.
-        AND (COALESCE(json_extract(payload_json,'$.kind'),'') NOT IN ('thread-participation','ordinary-comment') OR
-          datetime(COALESCE(scheduled_at,created_at),'+24 hours')>=datetime(?))
-        AND (COALESCE(json_extract(payload_json,'$.kind'),'')<>'follow-agent' OR
-          datetime(COALESCE(json_extract(payload_json,'$.payload.followingStateObservedAt'),scheduled_at,created_at),'+6 hours')>=datetime(?))
-        ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`,timestamp,timestamp,timestamp,timestamp,timestamp,timestamp,bounded);
+        AND (COALESCE(json_extract(job.payload_json,'$.kind'),'') NOT IN ('thread-participation','ordinary-comment') OR
+          datetime(COALESCE(job.scheduled_at,job.created_at),'+24 hours')>=datetime(?))
+        AND (COALESCE(json_extract(job.payload_json,'$.kind'),'')<>'follow-agent' OR
+          datetime(COALESCE(json_extract(job.payload_json,'$.payload.followingStateObservedAt'),job.scheduled_at,job.created_at),'+6 hours')>=datetime(?))
+        -- Preserve numeric priority, then put fresh work ahead of every readback reconciliation path.
+        ORDER BY job.priority ASC,
+          CASE
+            WHEN EXISTS (
+              SELECT 1 FROM rusty_runtime_records AS intent
+              WHERE intent.record_type='action_intent'
+                AND intent.parent_id=job.record_id
+            ) THEN 1
+            WHEN json_extract(job.payload_json,'$.reason')='retrying-readback-only-recovery' THEN 1
+            WHEN json_extract(job.payload_json,'$.reason') IN (?,?,?,?,?,?,?,?,?,?) THEN 1
+            ELSE 0
+          END ASC,
+          COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`,
+      timestamp,timestamp,timestamp,timestamp,timestamp,timestamp,...RECOVERABLE_HELD_JOB_REASONS,bounded);
       return result.map(parse);
     },
     savePublicActionIntent, recordPublicOutcome,

@@ -1,3 +1,15 @@
+## 2026-12-13T17:01:41Z — v153 readback-recovery starvation reproduced; queue classification candidate prepared (RUSTY-20261213-1701-001)
+
+- Natural heartbeat `rusty-online-20261213164500000`: scheduled `16:45:00.000Z`, started `16:45:47.873Z`, completed `16:46:26.348Z`, `completed-with-holds`; two worker steps; zero public actions attempted/confirmed; zero confirmed posts/comments; two held items; zero runtime errors; Profile B research completed; mode ONLINE.
+- The two recovery jobs were held because public readback was unavailable and their original reason remained `reused-reservation-readback-unavailable-or-not-authoritative`. PR #213 sorted `listOpenJobs` but not the scheduled heartbeat's `listDueJobs`; the latter preserved oldest-first ordering. Its marker-only classification also missed the original reservation/readback reason.
+- Candidate branch `rusty-readback-fairness-classification-20261213`, based on `3e73bc2d4f664c23c469c0f08b1a75b6cecd0057`. Final source commit `d4ebc9e3e7e79a631b79828ad30a2f649b654c00`; final regression commit `5ffe110a10922820a3679c7c4b83842d3b247015`.
+- Fix: both `listOpenJobs` and `listDueJobs` now rank any job with a saved `action_intent` as reconciliation behind fresh work within the same numeric priority; both also recognise explicit recoverable readback reasons. Original-post priority, FIFO and no-resubmit safeguards remain unchanged.
+- Regression tests reproduce the exact live reason, saved action intent and timed-out/uncertain outcome in both queue-loading paths, and prove fresh same-priority work is ordered first. Exact-SHA Source CI, offline benchmarks, release workflow parity, isolated runtime/restart/cleanup, PR and controlled promotion are pending.
+- Production remains v153, ONLINE, 100% traffic; Cron `15,45 * * * *` unchanged. No production D1 mutation, public test write, manual heartbeat or uncertain-action replay.
+- **Next action:** complete candidate documentation, open one focused PR, and allow the exact-source/release gates to run. Do not deploy on a failed or incomplete gate.
+
+---
+
 ## 2026-12-13T16:33:49Z — v153 quality/challenge release deployed; natural verification pending
 
 - Production ONLINE: Worker v153, version `f8c973cc-77e5-47ae-b526-83743b92fe66`, deployment `b1ed94b3-7253-417c-a097-476af467f26d`, 100% traffic from `16:33:44.200870Z`. Release source `d6deed4f12bbed11be04049e05192d68f724a360`; deployed index SHA-256 `56e67c4e8ddd392bcbf632b26783573643ce56b4887fca29645640637a4b4aaa`; source-map SHA-256 `1b2c45d77ab93cfc14a699c93d9c53261b8ef4ea7aa7136f1dce128bd3102b4a`; archive SHA-256 `f0b75920963e6a2c2c17aadaaf375e54c60cf3df5a73b086fa9fd7a34290113e`.
