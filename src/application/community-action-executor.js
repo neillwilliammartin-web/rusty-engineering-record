@@ -27,6 +27,7 @@ function publicReadbackState(readback) {
   // Visibility and verification are separate facts: a visible comment can
   // still be awaiting its challenge. Keep that state distinct from a failed
   // or unavailable readback so recovery never treats it as absent.
+  if (readback.visible && readback.parentMismatch === true) return 'visible-parent-mismatch';
   if (readback.visible && readback.verified === false) return 'visible-unverified';
   return readback.visible ? 'visible' : 'not-visible';
 }
@@ -103,6 +104,9 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
       ? { state: 'visible', retryable: false, reason: 'public-readback-confirmed-verification-pending' }
       : { state: 'visible', retryable: false, reason: 'reused-reservation-publicly-visible' };
     await storage.settleCommunityAction(reservation.idempotencyKey, { now, verifiedVisible: true });
+  } else if (state === 'visible-parent-mismatch') {
+    resolution = { state: 'uncertain', retryable: false, reason: 'public-comment-visible-but-parent-mismatch' };
+    await storage.markCommunityActionUncertain(reservation.idempotencyKey, now);
   } else if (state === 'not-visible' && safeToRetry) {
     resolution = { state: 'not-visible', retryable: true, reason: 'reused-reservation-publicly-not-visible-after-confirmed-unsent-or-rejected-transport' };
     await storage.releaseCommunityAction(reservation.idempotencyKey, { now, verifiedNotVisible: true });
@@ -117,7 +121,9 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
         ? 'reused-reservation-not-visible-after-accepted-or-unknown-transport'
         : state === 'visible-unverified'
           ? 'reused-reservation-comment-visible-verification-pending'
-          : 'reused-reservation-readback-unavailable-or-not-authoritative'
+          : state === 'visible-parent-mismatch'
+            ? 'reused-reservation-comment-visible-under-wrong-parent'
+            : 'reused-reservation-readback-unavailable-or-not-authoritative'
     };
     await storage.markCommunityActionUncertain(reservation.idempotencyKey, now);
   }
