@@ -387,6 +387,9 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.equal(result.job.state, 'completed');
   assert.equal(result.job.payload.text, aiCalls[0].response);
   assert.equal(aiCalls.length, 1);
+  assert.equal(h.platform.writes.length, 1, 'the accepted real AI draft must reach the public submit adapter exactly once');
+  assert.equal(h.events.includes('save-intent'), true, 'durable intent must be saved before the public write');
+  assert.equal(result.job.payload.remoteId, h.platform.writes[0].id, 'the completed job must retain the public submission identity');
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
   assert.match(aiCalls[0].input.messages[0].content, /Make the useful implication explicit with a reason, distinction, consequence or genuine question\./);
   assert.match(aiCalls[0].input.messages[0].content, /Add a fresh, fair contrast or playful turn that fits this discussion/);
