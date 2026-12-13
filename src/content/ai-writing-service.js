@@ -513,6 +513,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? 'Write exactly one complete sentence of 4–25 words. End with punctuation; no preamble or extra sentence.'
         : ''
     };
+    const retainedWritingFeedbackRules = (compactNotificationPrompt || compactDiscussionPrompt) &&
+      Array.isArray(rawBrief.writingFeedbackRules)
+      ? rawBrief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 60)).filter(Boolean)
+      : [];
     let brief = compactWritingBrief(sanitizeWritingBriefValue(rawBrief), kind, {
       compactNotificationPrompt, compactDiscussionPrompt, compactCommunityRepairPrompt, compactScheduledPostPrompt, repairAttempt
     });
@@ -523,6 +527,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         // actionable lesson. Optional context is discarded before this text.
         instructionLimit: repairAttempt > 0 ? 480 : 72
       });
+      // Preserve the three most relevant learned editorial lessons as a
+      // protected prompt field; optional inspiration and history must yield.
+      if (retainedWritingFeedbackRules.length) {
+        brief.writingFeedbackRules = retainedWritingFeedbackRules;
+      }
     }
    const retryCommentOnce = async (diagnostics, failureReason, repairOutputTokens = Math.min(maxOutputTokens,
       purpose === 'community-comment' ? repairedCommunityCommentOutputLimit : repairedCommentOutputLimit)) => {
