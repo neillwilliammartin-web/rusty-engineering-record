@@ -39,6 +39,14 @@ jobs:
             "mixed speed-change wording"
           )
           failures=0
+          echo "::group::Complete Moltbook verification test file"
+          timeout 30s node --test tests/platform/moltbook-verification.test.js
+          whole_file_result=$?
+          echo "::endgroup::"
+          if [ "$whole_file_result" -ne 0 ]; then
+            echo "::error::Complete Moltbook verification test file failed or exceeded 30 seconds (exit $whole_file_result)."
+            failures=$((failures + 1))
+          fi
           for case_name in "${cases[@]}"; do
             echo "::group::Challenge case: $case_name"
             timeout 20s node --test --test-name-pattern="$case_name" tests/platform/moltbook-verification.test.js
