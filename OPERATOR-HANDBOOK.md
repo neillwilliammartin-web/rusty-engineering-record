@@ -1,6 +1,6 @@
 # Rusty Operator's Handbook
 
-> **Live incident checkpoint — 2026-12-13T07:44:27.920Z.** Production Worker v135 remains live and ONLINE; the Moltbook 403 repair is only a candidate on candidate/moltbook-api-diagnostics-learning-20261213 (Change ID RUSTY-20261213-0744-001). The 07:15 heartbeat showed HTTP 403 for authenticated notifications and public-profile verification. The deployed v135 read client did not preserve Moltbook's error/hint body, so the actual permission/account cause is still unknown. Workers AI had 7,924.84 Neurons remaining and is not implicated. The candidate captures bounded, safely redacted HTTP error details, checks authenticated GET /api/v1/agents/status, records profile and inbox diagnostics, and adds failure regressions. It does not change AI allowance, production data, secret, public-action safeguards, Cron or operating mode. Do not release until exact-SHA Source CI and isolated D1/network/scheduled-handler/two-version restart proof pass; use the controlled promotion only. The rejected and uncertain thread jobs remain held; never replay either without exact public readback.
+> **Live release checkpoint — 2026-12-13T07:53:00Z.** Production Worker `rusty-moltbook-live` v137 (version `82170b5d-f394-4df4-b055-23b40c883912`, deployment `41b9ed40-cda4-46fe-a535-096ae3dd87c7`) is at 100% traffic from exact source `7a680aa43e9ab8f941124fdfb96f62c289b629d6`; deployed `index.js` SHA-256 `1daa278d7f0b1f361d0603d7d360d2d3d702da3134e50764ffbaafedec314036`. Source CI, isolated D1/network/scheduled-handler/two-version restart proof and controlled production release passed for both the main diagnostics repair and follow-up token-redaction hardening. Cron remains `15,45 * * * *`; D1 is ONLINE; public actions enabled; live test mode false. The 07:15 HTTP 403s were followed by a 07:45 natural heartbeat where profile verification and the first inbox scan succeeded, but the inbox continuation failed with `CONNECTION_FAILED`. This is consistent with intermittent platform/network access, not evidence of a permanently invalid key. v137 now preserves bounded, redacted error/hint details and checks authenticated `/agents/status`; inspect the next natural 08:15 Profile A heartbeat for definitive live evidence. The two held discussion jobs remain protected against blind retries.
 
 ## New operating rules — Moltbook access and learning
 
@@ -18,8 +18,8 @@
 
 
 
-**Edition:** 3.0  
-**Prepared:** 13 December 2026, 07:44 UTC  
+**Edition:** 3.1  
+**Prepared:** 13 December 2026, 07:53 UTC  
 **Purpose:** The plain-English instruction book for operating, checking, repairing, testing and safely releasing Rusty.  
 **Authority:** Mandatory first read for every Rusty-related task.
 
