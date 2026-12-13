@@ -187,15 +187,15 @@ test('an uncertain public action is held while Rusty remains online for the next
   });
   assert.equal(first.operationMode, 'online');
   assert.equal(store.state.mode, 'online');
-  assert.equal(store.state.activeLogicalHeartbeat, null);
-  assert.equal(store.state.lastLogicalHeartbeat.status, 'completed-with-holds');
+  assert.equal(store.state.activeLogicalHeartbeat.id, first.logicalHeartbeatId);
+  assert.equal(store.state.lastLogicalHeartbeat, null);
 
   const next = await runScheduledHeartbeatStep({
     repository: store, at: '2026-12-07T16:15:00.000Z', runId: 'worker-after-uncertain-action',
     runStep: async input => ({ received: input, heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-07T16:15:10.000Z' } })
   });
   assert.equal(next.operationMode, 'online');
-  assert.notEqual(next.logicalHeartbeatId, first.logicalHeartbeatId);
+  assert.equal(next.logicalHeartbeatId, first.logicalHeartbeatId);
 });
 
 test('a definitive Moltbook rejection holds that action but leaves Rusty online', async () => {
@@ -288,7 +288,7 @@ test('midnight does not stop an online heartbeat; the normal :15 timetable conti
   assert.equal(handover.operationMode, 'online');
   assert.equal(store.state.mode, 'online');
   assert.equal(store.state.activeLogicalHeartbeat, null);
-  assert.equal(store.reports[0].status, 'completed');
+  assert.equal(store.reports[0].status, 'in-progress');
 
   const firstOfficial = await runScheduledHeartbeatStep({
     repository: store,

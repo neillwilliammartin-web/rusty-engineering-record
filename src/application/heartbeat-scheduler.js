@@ -157,7 +157,7 @@ export async function runScheduledHeartbeatStep({
   }
   if (!['start-normal-heartbeat', 'continue-logical-heartbeat'].includes(decision.action)) {
     if (decision.state !== original) await persist(repository, original, decision.state);
-    return { ...decision, ran: false, logicalHeartbeatClosed };
+    return { ...decision, ran: false, operationMode: decision.state?.mode ?? original.mode, logicalHeartbeatClosed };
   }
 
   let nextState = decision.state;
@@ -265,6 +265,7 @@ export async function runScheduledHeartbeatStep({
       action: 'step-error-kept-online',
       ran: false,
       logicalHeartbeatId: heartbeat.id,
+      operationMode: 'online',
       reason,
       errorName,
       error

@@ -33,6 +33,20 @@ function activeDailyAllowanceLock(state, nowMs) {
  * run. A stale pause, malformed row, or transient D1 read failure must not
  * manufacture an OFFLINE state.
  */
+function unavailablePreflight(reason) {
+  return {
+    skip: true,
+    result: {
+      ran: false,
+      action: 'wait-for-operation-mode',
+      operationMode: 'online',
+      heartbeatStatus: 'preflight-unavailable',
+      publicWrites: 0,
+      reason
+    }
+  };
+}
+
 export async function readOperationModePreflight({ env, now = Date.now() } = {}) {
   const nowMs = typeof now === 'number' ? now : Date.parse(now);
   if (!Number.isFinite(nowMs)) return null;
