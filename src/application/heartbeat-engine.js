@@ -786,11 +786,13 @@ export async function runHeartbeat(input, ports) {
     // deferred job may have crossed its due time while the cycle was running.
     await refreshOpenJobs();
     now = refreshClock();
+    await refreshReadbackRecoveryIds();
     job = selectRunnableJob();
   }
   if (!job && input.pendingNotificationWork?.length) {
     await refreshOpenJobs();
     now = refreshClock();
+    await refreshReadbackRecoveryIds();
     job = selectRunnableJob();
   }
   if (!job && input.pendingNotificationWork?.length) {
