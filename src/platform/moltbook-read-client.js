@@ -100,8 +100,6 @@ export class MoltbookReadError extends Error {
   }
 }
 
-export function createMoltbookReadClient}
-
 export function createMoltbookReadClient({
   apiKey,
   fetchImpl = globalThis.fetch,
@@ -183,7 +181,7 @@ export function createMoltbookReadClient({
       );
     }
 
-    let data;    let data;
+    let data;
     try {
       data = JSON.parse(body);
     } catch {
