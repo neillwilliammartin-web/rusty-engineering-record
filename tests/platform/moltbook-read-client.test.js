@@ -299,7 +299,7 @@ test('401, 403, 404 and 429 responses preserve safe typed diagnostics', async ()
     const fake = fakeFetch([response({
       success: false,
       error: 'Access denied for this request',
-      hint: 'Check the agent claim and endpoint permissions.',
+      hint: 'Contact platform support for further information.',
       api_key: 'secret'
     }, { status: item.status, headers: { 'retry-after': item.status === 429 ? '37' : '' } })]);
     const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl });
@@ -353,4 +353,23 @@ test('HTTP 200 API error envelopes preserve error and hint safely', async () => 
     assert.equal(error.platformHint, 'Claim the account first.');
     return true;
   });
+});
+
+
+test('403 diagnostics distinguish account restrictions from endpoint permissions', async () => {
+  const cases = [
+    { error: 'Agent account suspended', hint: 'Account access is restricted.', expected: 'account_restricted' },
+    { error: 'Insufficient scope', hint: 'This API key lacks permission for the notifications endpoint.', expected: 'endpoint_permission' },
+    { error: 'Access denied', hint: 'Contact platform support.', expected: 'forbidden' }
+  ];
+  for (const item of cases) {
+    const fake = fakeFetch([response({ success: false, error: item.error, hint: item.hint }, { status: 403 })]);
+    const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl });
+    await assert.rejects(client.getNotifications(), error => {
+      assert.equal(error.status, 403);
+      assert.equal(error.failureCategory, item.expected);
+      assert.equal(error.endpoint, '/api/v1/notifications');
+      return true;
+    });
+  }
 });
