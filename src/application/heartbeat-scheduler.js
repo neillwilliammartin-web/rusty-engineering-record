@@ -302,7 +302,7 @@ export async function runScheduledHeartbeatStep({
 
   const completedAt = iso(result?.heartbeatReport?.finishedAt ?? now, 'heartbeat step time');
   const status = result?.heartbeatReport?.status ?? 'in-progress';
-  const stepStatus = result?.heartbeatStatus ?? result?.status;
+  const stepStatus = result?.heartbeatStatus ?? result?.status ?? result?.heartbeatReport?.status;
   let latest = await repository.getOperationModeState();
   // Persist the inbox result and its scheduled wake key. Repeated steps in one
   // Cron delivery reuse it, while a later :15/:45 wake must check the inbox again.
@@ -368,18 +368,7 @@ export async function runScheduledHeartbeatStep({
   }
   let finalState = latest;
 
-  if (stepStatus === 'held' && heartbeat.mode === 'online') {
-    finalState = {
-      ...latest,
-      activeLogicalHeartbeat: null,
-      lastLogicalHeartbeat: {
-        ...(latest.activeLogicalHeartbeat?.id === heartbeat.id ? latest.activeLogicalHeartbeat : heartbeat),
-        status: 'completed-with-holds',
-        finishedAt: completedAt,
-        reason: result?.reason ?? result?.heartbeatReport?.problems?.[0] ?? stepStatus
-      }
-    };
-  } else if (result?.reason === 'three-comment-per-heartbeat-limit-reached' ||
+  if (result?.reason === 'three-comment-per-heartbeat-limit-reached' ||
       result?.result?.reason === 'three-comment-per-heartbeat-limit-reached') {
     // The three-comment cap is per logical heartbeat. The remaining comments
     // have been safely deferred to the next :15/:45 wake, so close this logical
