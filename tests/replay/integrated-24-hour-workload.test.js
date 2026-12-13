@@ -119,8 +119,10 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
     repository: runtime.repository,
     clock,
     purpose: 'verification',
-    maxInputChars: 1_200,
-    maxOutputTokens: 128
+    // The live solver emits a bounded prompt up to 2,300 characters and asks
+    // for 192 tokens; align the replay runner with the production service lane.
+    maxInputChars: 2_500,
+    maxOutputTokens: 192
   });
   const solveChallenge = createWorkersAiChallengeSolver(challengeAi);
 
