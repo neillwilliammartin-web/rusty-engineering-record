@@ -1972,6 +1972,8 @@ test('recovers the live 14:17 force-product challenge from two explicit numeric 
   assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_fixture', answer: '396.00' }]);
   assert.equal(saved.at(-1).verifiedInterpretation.operandA, 33);
   assert.equal(saved.at(-1).verifiedInterpretation.operandB, 12);
+  assert.equal(Object.hasOwn(saved.at(-1), 'answerSubmitted'), false,
+    'successful verified records must not persist the failed-attempt answer field');
   assert.equal(submissions[0].answer, '396.00');
   assert.equal(saved.at(-1).verifiedInterpretation.evidence.operandA, 'thirty three');
   assert.equal(saved.at(-1).verifiedInterpretation.evidence.operandB, 'twelve');
