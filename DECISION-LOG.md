@@ -1,3 +1,14 @@
+# Decision 037 — Seed the 02:17 notification comment-read retry; 13 December 2026, 03:02 UTC
+
+- The 02:17:28 warning is a notification comment-read `CONNECTION_FAILED` for post `b69608f7-48de-4203-9d84-1d4f7c995cb4`.
+- The original failure occurred before durable retry markers were implemented, so no marker existed after PR #179/v129/v130 rollout.
+- A single idempotent D1 state record was inserted at 02:57:24 UTC using the existing `notification_comment_page_cursor` shape: `retry=true`, `cursor=null`, `processedCommentIds=[]`. A read-only query confirmed it appears in the exact pending-retry query used by v130.
+- This is read-only comment recovery only; it does not authorize or attempt any public post, comment or reply.
+- At the 03:15 wake, confirm the exact post is read through the durable retry queue. The marker must clear only after successful read; on failure it must remain retryable.
+- Production remains ONLINE. Keep the 02:15 incident boundary and do not reopen older exceptions.
+
+---
+
 # Decision 035 — Production ONLINE/OFFLINE release and first-wake verification; 13 December 2026, 02:46 UTC
 
 - PR #174 was merged into `rusty-production-release-20261211` as `b52db70605b8348a0d48d9a823cf70a83a554590`.
