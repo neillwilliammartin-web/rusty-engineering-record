@@ -706,3 +706,93 @@ test('agent discovery is profile A only and conversations are profile B only', a
   assert.equal(agentReads, 1);
   assert.equal(threadReads, 1);
 });
+
+
+test('editorial failures are taught on the spot and the same discussion gets one bounded scheduled repair', async t => {
+  const { repository } = await temporaryRepository(t);
+  const queued = [];
+  const inputs = [];
+  let writerCalls = 0;
+  const sources = {
+    async listDiscussions() {
+      return [{
+        id: 'editorial-repair-thread',
+        title: 'A discussion about queue reliability',
+        summary: 'The thread compares a queue that repeats work with one that verifies the result before moving on.',
+        tags: ['AI'], activityScore: 9, createdAt: '2026-12-13T07:50:00Z',
+        commentCount: 0, authorId: 'human', authorName: 'Human',
+        url: 'https://www.moltbook.com/post/editorial-repair-thread'
+      }];
+    },
+    async getDiscussionThread() {
+      return {
+        available: true,
+        post: {
+          title: 'A discussion about queue reliability',
+          content: 'The thread compares a queue that repeats work with one that verifies the result before moving on.'
+        },
+        comments: []
+      };
+    }
+  };
+  const writing = {
+    async draftComment(input) {
+      writerCalls += 1;
+      inputs.push(input);
+      if (writerCalls === 1) {
+        return {
+          accepted: false,
+          reason: 'writing-quality-rejected',
+          draftDiagnostics: { reasons: [
+            'editorial-personality-needs-improvement',
+            'editorial-wit-and-edge-needs-improvement',
+            'editorial-score-below-threshold'
+          ] }
+        };
+      }
+      return {
+        accepted: true,
+        text: 'Right mate, a queue that checks its work beats one that merely repeats it.',
+        aiWriting: {
+          provider: 'cloudflare-workers-ai',
+          model: '@cf/google/gemma-4-26b-a4b-it',
+          neurons: 12,
+          reservationId: 'editorial-repair-test',
+          usageVerified: true
+        }
+      };
+    }
+  };
+  const first = await runAutonomousResearchCycle({
+    now: '2026-12-13T08:00:00Z',
+    settings: { interests: ['AI'] },
+    sources, writing,
+    repository: { ...repository, async saveJob(job) { queued.push(job); } }
+  });
+  assert.equal(first.initialCommentsSkipped, 1);
+  let candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
+  assert.equal(candidate.status, 'ai-deferred');
+  assert.equal(candidate.draftQaAttemptCount, 1);
+  assert.deepEqual(candidate.draftQaFeedback.reasons, [
+    'editorial-personality-needs-improvement',
+    'editorial-wit-and-edge-needs-improvement',
+    'editorial-score-below-threshold'
+  ]);
+  assert.equal(candidate.nextAttemptAt, '2026-12-13T08:30:00.000Z');
+
+  const second = await runAutonomousResearchCycle({
+    now: '2026-12-13T08:30:00Z',
+    settings: { interests: ['AI'] },
+    sources, writing,
+    repository: { ...repository, async saveJob(job) { queued.push(job); } }
+  });
+  candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
+  assert.equal(writerCalls, 2);
+  assert.equal(second.initialCommentsQueued, 1);
+  assert.equal(queued.length, 1);
+  assert.match(inputs[1].writingBrief.instruction, /natural dry, cheeky British voice/u);
+  assert.match(inputs[1].writingBrief.instruction, /fresh, fair contrast or playful turn/u);
+  assert.equal(candidate.status, 'join-queued');
+  assert.equal(candidate.draftQaAttemptCount, 0);
+  assert.equal(candidate.draftQaFeedback, null);
+});

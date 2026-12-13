@@ -893,3 +893,40 @@ test('notification replies repair one output-limited response with a larger boun
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
+
+
+test('one-shot comment repair receives specific lessons for every below-target editorial category', async () => {
+  const repo = repository();
+  const prompts = [];
+  let calls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model, input) {
+      calls += 1;
+      prompts.push(input.messages[0].content);
+      return {
+        response: calls === 1
+          ? 'The queue is longer because the tool keeps repeating the same mistake, but nobody checks the result.'
+          : "Right mate, the queue keeps looping because the tool's lost the plot; who checks the result before everyone applauds?",
+        usage: { neurons: 12 }
+      };
+    } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'Queue delays',
+    sourceText: 'A discussion about the queue, tool and repeated mistake.',
+    context: 'The thread is discussing a queue and a tool that keeps repeating a mistake.',
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 1_600,
+    maxOutputTokens: 192
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.accepted, true);
+  assert.equal(result.repairAttempts, 1);
+  assert.match(prompts[1], /editorial-personality-needs-improvement/u);
+  assert.match(prompts[1], /editorial-wit-and-edge-needs-improvement/u);
+  assert.match(prompts[1], /dry, cheeky British phrasing/u);
+  assert.match(prompts[1], /fresh, fair contrast or playful turn/u);
+});

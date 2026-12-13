@@ -19,6 +19,36 @@ export const EDITORIAL_SCORE_RULES = Object.freeze({
   rewriteLimit: 1
 });
 
+const EDITORIAL_CATEGORY_SLUGS = Object.freeze({
+  originality: 'originality',
+  specificity: 'specificity',
+  personality: 'personality',
+  readerValue: 'reader-value',
+  witAndEdge: 'wit-and-edge'
+});
+
+export function buildEditorialLessonReasons(review) {
+  if (!review || typeof review !== 'object' || !review.scores || typeof review.scores !== 'object') return [];
+  const reasons = [];
+  for (const category of EDITORIAL_SCORE_CATEGORIES) {
+    const score = review.scores[category];
+    if (!Number.isFinite(score)) continue;
+    const slug = EDITORIAL_CATEGORY_SLUGS[category];
+    if (score < EDITORIAL_SCORE_RULES.minimumPerCategory) {
+      reasons.push('editorial-' + slug + '-below-minimum');
+    } else if (score < 2 && Number.isFinite(review.total) && review.total < EDITORIAL_SCORE_RULES.minimumTotal) {
+      reasons.push('editorial-' + slug + '-needs-improvement');
+    }
+  }
+  if (Array.isArray(review.failedCategories) && review.failedCategories.includes('premiseAlignment')) {
+    reasons.push('editorial-premise-alignment-below-minimum');
+  }
+  if (Number.isFinite(review.total) && review.total < EDITORIAL_SCORE_RULES.minimumTotal) {
+    reasons.push('editorial-score-below-threshold');
+  }
+  return [...new Set(reasons)];
+}
+
 export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'draft must be an object': 'Rebuild the draft object from trusted application data before asking the model to write.',
   'card ID is missing': 'Use the approved idea card identity; never fabricate or omit provenance.',
@@ -54,6 +84,11 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-wit-and-edge-below-minimum': 'Sharpen the wit, mischievous angle or fair disagreement; do not settle for bland agreement.',
   'editorial-premise-alignment-below-minimum': 'Keep the post anchored to its approved idea; include at least two distinctive details from the premise or seed.',
   'editorial-score-below-threshold': 'Raise the total to at least 9/10 while ensuring every editorial category scores at least one.',
+  'editorial-originality-needs-improvement': 'Push the angle beyond the obvious premise; use a fresh observation or different comic mechanism without changing the facts.',
+  'editorial-specificity-needs-improvement': 'Anchor the sentence in one precise detail from this exact discussion; replace generic wording with the concrete subject or action.',
+  'editorial-personality-needs-improvement': 'Make the line sound naturally like Rusty: dry, cheeky British phrasing, not forced slang or a stock catchphrase.',
+  'editorial-reader-value-needs-improvement': 'Make the useful point explicit: give a reason, distinction, consequence or genuine question that adds something.',
+  'editorial-wit-and-edge-needs-improvement': 'Add a fresh, fair contrast or playful turn that fits the exact discussion; avoid bland agreement and forced humour.',
   'comment-not-grounded-in-thread': 'Read the actual parent discussion and reply to its point; never invent context or answer a different conversation.',
   'comment-not-specific': 'Use one concrete detail from the thread and make the response specific to this discussion.',
   'comment-not-useful': 'Add a worthwhile observation, distinction, question or counterpoint; do not post empty agreement.',
