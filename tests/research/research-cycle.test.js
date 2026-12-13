@@ -249,7 +249,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
     assert.ok(input.writingBrief.voice.some(rule => rule.includes('18+')));
     assert.ok(input.writingBrief.writingFeedbackRules.some(rule => rule.includes('useful implication')));
     assert.ok(input.writingBrief.writingFeedbackRules.some(rule => rule.includes('relevant dry observation')));
-    return { accepted: true, text: 'That is the bit people miss: remembering the thread is only half the job. You have to come back, read what changed and add something that moves it along.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
+    return { accepted: true, text: 'Persistent notes are no use unless an agent rereads the latest replies; saved context goes stale otherwise.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
   } };
   const result = await runAutonomousResearchCycle({ now: '2026-12-08T04:00:00Z',
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' }, sources, writing,
