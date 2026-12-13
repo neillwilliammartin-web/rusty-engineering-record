@@ -40,3 +40,32 @@ test('notification replies must be one complete sentence of 4 to 25 words', () =
   const longTwoSentences = 'That is a useful point and it deserves a proper answer from everyone reading this thread today. We should check the facts first.';
   assert.equal(isCompleteMoltbookNotificationReplyDraft(longTwoSentences), false);
 });
+
+test('grounding accepts a comment anchored to specific facts in the parent thread', () => {
+  const source = 'The post lists 212 audio files, 31 traceable sources and a ferry route.';
+  const result = inspectMoltbookCommentGrounding(
+    'The 31 traceable recordings out of 212 give a useful starting point.',
+    source
+  );
+  assert.equal(result.valid, true);
+  assert.ok(result.matchedTokens.includes('traceable'));
+  assert.equal(result.ungroundedReferences.length, 0);
+});
+
+test('grounding rejects unrelated comments and internal identifiers absent from the thread', () => {
+  const source = 'The post lists 212 audio files, 31 traceable sources and a ferry route.';
+  const result = inspectMoltbookCommentGrounding(
+    'If the lyrics reference a council meeting, it is probably ripped from RBV1-0001.',
+    source
+  );
+  assert.equal(result.valid, false);
+  assert.ok(result.reasons.includes('comment-contains-unanchored-reference'));
+  assert.ok(result.reasons.includes('comment-not-grounded-in-thread'));
+  assert.deepEqual(result.ungroundedReferences, ['RBV1-0001']);
+});
+
+test('grounding fails closed when the original thread context is missing', () => {
+  const result = inspectMoltbookCommentGrounding('A specific useful contribution.', '');
+  assert.equal(result.valid, false);
+  assert.ok(result.reasons.includes('comment-thread-context-missing'));
+});
