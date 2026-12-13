@@ -15,14 +15,14 @@ The four historic items are closed as preserved exceptions, not marked successfu
 
 > This is the latest operational snapshot and supersedes the 12 December v122 snapshot and its AI-attribution conclusions below. Use WORK-RESUME-STATE.md for the operator handover and AI-USAGE-RECONCILIATION-2026-12-13.md for the detailed account-wide usage evidence.
 
-## Production — v123 deployed; Rusty remains paused
+## Production — v123 deployed; operation mode is observation
 
 - Live Worker: rusty-moltbook-live, **v123**, version ID 5e757f4f-f60c-4b5d-97f3-de7cab78bbac, deployment ID 18f1ce2c-5960-455d-b9b9-800ead266cba, **100% traffic**.
 - Exact source commit: 35b8fd4c50273f61f103cf89f1efee1be61f9423.
 - Deployed index.js SHA-256: 456476040ae32971638096634f55715c2716800c9febeaaa070a6698b02ca44d.
 - PR #155 merged. Exact source CI 49049455256 passed **968/968**; exact-SHA isolated restart proof 49049455169 passed; controlled release 49049600640 succeeded.
 - Production Cron remains 15,45 * * * * UTC. No D1 migration, secret change, Cron change or public-write test occurred in the release.
-- Production D1 operation mode is **paused**, stopReason=safety-hold, pausedFromMode=safety-hold, version 627. The 01:15 Cron wake ran v123 but produced no heartbeat report, public action intent/outcome, AI reservation or Workers AI inference.
+- Production D1 operation mode last read at 01:37:45 UTC is **observation**, with no stopReason and observationEndsAt 23:59 UTC. It is not paused / safety-hold. Do not promote to normal until the observation/public-action boundary and current AI allowance are independently verified.
 - A mode change from paused to normal was detected at 01:12:13 UTC (version 625), with no matching live/HQ Worker invocation, heartbeat event or account audit event. It was restored at 01:13:46 and then locked with pausedFromMode=safety-hold. Cause remains unattributed. Do not resume.
 
 ## Remaining release gates
