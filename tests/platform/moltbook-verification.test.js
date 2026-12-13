@@ -1924,6 +1924,16 @@ test('replays the live OCR speed increase with a doubled-e increases-by cue', { 
   assert.equal(replay.result.verificationAttemptCount, 2);
   assert.equal(replay.solverCalls, 2);
   assert.deepEqual(replay.submissions, [{ verification_code: replay.verificationCode, answer: '31.00' }]);
+
+  const inferred = await verifyCapturedChallenge(challenge, {
+    operandA: 24, operandB: 7, operator: null, confidence: 0.99,
+    aE: 'TwEnTy- FoUr ] CeNtiMeTeRs\\\\\\\\ PeR {SeCoNd}',
+    bE: 'SeVeN',
+    opE: 'InCrEeAsEs< By',
+    qE: 'WhAtS- ThE^ NeW/ SpEeD?'
+  });
+  assert.equal(inferred.result.status, 'verified', JSON.stringify(inferred.result.verificationAttempts));
+  assert.equal(inferred.submissions[0].answer, '31.00');
 });
 
 test('replays the captured noisy gains challenge with its original centimetre-per-second evidence', { timeout: 15000 }, async () => {
