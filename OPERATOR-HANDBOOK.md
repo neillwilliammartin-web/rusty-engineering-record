@@ -18,6 +18,7 @@
 - Replays both sanitised 13:16 failure patterns, tests the exact 156.7-Neuron old-lane balance against the corrected lane, covers the 45 sanitised historical verification failure patterns, and exercises successful, rejected and ambiguous/no-submit challenge paths.
 - The real-AI scheduled-post integration test proves the accepted draft reaches durable intent, one public submit and public readback in order.
 - Code baseline `6ed54f75e78b7ecb6dc205c7ba10c89dd4e7ed55`, Source CI run `49121088071`: **1,027/1,027 tests passed**. All four offline acceptance benchmarks met 9/10; exact-SHA proof generation, production/isolated dry-runs, byte-for-byte reproducibility and candidate artifact upload passed. These are PR-head checks; exact release-branch CI and isolated runtime/restart proof remain mandatory before production promotion.
+- Follow-up repair-prompt refinement `ad90981630e0cec7be62664e430c7dfede59ebe8` keeps the original task instruction and all failed-category lessons together in the bounded compact brief; its exact-head CI run `49121283319` also passed **1,027/1,027** with the four 9/10 offline benchmarks and reproducible build checks. The subsequent documentation/source-restoration commit still requires its own exact-head CI before PR merge.
 
 ### Next operating checks
 
