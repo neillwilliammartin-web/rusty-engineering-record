@@ -1445,7 +1445,7 @@ for (const historical of [
     assert.equal(result.firstAttemptFailure ?? null, historical.expectedRepairs ? 'writing-quality-rejected' : null);
     assert.equal(prompts.length, historical.expectedRepairs + 1);
     if (historical.expectedRepairs === 0) {
-      assert.match(prompts[0].messages[0].content, /8\\/10/u);
+      assert.match(prompts[0].messages[0].content, /8\/10/u);
     } else {
     const repairPrompt = prompts[1].messages[0].content;
     assert.match(repairPrompt, /one grounded useful insight or genuine question/u);
