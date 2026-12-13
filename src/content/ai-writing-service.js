@@ -573,7 +573,12 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const repairInstruction = failureReason === 'ai-response-output-limited'
         ? 'Complete the selected response; preserve its original point.'
         : compactDiscussionPrompt
-          ? buildWritingLessonInstruction(reasons)
+          ? [
+              'Fix only the failed editorial categories: ' + buildWritingLessonInstruction(reasons),
+              typeof writingBrief?.instruction === 'string'
+                ? 'Preserve the original discussion task: ' + briefText(writingBrief.instruction, 180)
+                : ''
+            ].filter(Boolean).join(' ')
           : 'Fix: ' + reasons.join(', ') + '. ' + buildWritingLessonInstruction(reasons) + ' Repair once: one complete 8–18-word sentence; no preamble or second sentence; finish with punctuation.';
       const repaired = await draft({ kind, purpose: repairPurpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
         writingBrief: { ...brief, instruction: repairInstruction },
