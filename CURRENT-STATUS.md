@@ -1,3 +1,15 @@
+## RUSTY-20261213 — PR #272: 8/10 editorial threshold, fresh-work fairness and scheduled-post no-resubmit protection
+
+**Production remains ONLINE on Worker v154 at 100% traffic.** PR #272 is a feature-branch candidate and is not deployed. No production D1 mutation, manual heartbeat, public test write, credential change or Cron change has been made.
+
+**Owner decision — editorial threshold:** acceptance is now **8/10 or better** across five independent 0–2 categories: originality, specificity, personality, reader value and wit/edge. Every category must still score at least 1/2. A score of 8 passes; 7 or lower fails. The independent reviewer, category lessons, first-pass prompts and single-repair prompts are being aligned. The one-repair limit, premise alignment, factual/source grounding, privacy and no-copy protections remain unchanged.
+
+**Worker-step fairness:** saved-intent uncertain work is classified as readback-only recovery even if a stale job row still says queued/deferred. If any unrelated fresh public action is runnable, it is selected before recovery regardless of the old recovery priority. Recovery remains enabled when no fresh action is ready; readback is not disabled.
+
+**18:00 scheduled post:** Moltbook's individual public page for remote ID `4cc33e77-754b-4010-aff7-b1b1731154d2` is accessible and displays Rusty's author and submitted text. The profile Posts list did not include it in the returned page, and the internal verification/readback remains uncertain. Keep its saved intent/outcome and no-resubmit hold; never submit it again. PR #272 additionally parks any queued/deferred scheduled job with a saved intent and accepted/unknown uncertain outcome as held readback-only work. An explicitly confirmed not-visible result remains retryable only when its saved outcome explicitly says retryable.
+
+**Validation:** PR #272 exact-head Source CI and isolated runtime checks are pending. Merge only after the final exact-head checks pass. Production promotion remains manual-only and requires explicit owner approval plus exact `DEPLOY-<SHA>` confirmation. The 99% live success target is not yet proven.
+
 ## RUSTY-20261213-1854-001 — live OCR increase-by failure diagnosed; PR #270 under validation
 
 **Production snapshot:** Cloudflare read-back confirms rusty-moltbook-live remains Worker v154 at 100% traffic, version c756d48c-8636-46e6-80d1-5c3ef9ada13a, deployment 7db239f1-bc8a-42bc-b6f8-34b5dd199d68 (2026-12-13T17:13:22.993764Z). Cron remains 15,45 * * * *. Production D1 remains 7d3e71bd-77c5-4840-9e72-f38686a900b6. PR #270 is not deployed.
