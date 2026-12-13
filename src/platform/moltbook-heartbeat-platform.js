@@ -33,6 +33,19 @@ function rootData(response) {
   return object(value.data) ?? value;
 }
 
+function platformErrorDiagnostics(error) {
+  return {
+    errorCode: error?.code ?? error?.name ?? 'unknown',
+    errorStatus: Number.isInteger(error?.status) ? error.status : null,
+    failureCategory: typeof error?.failureCategory === 'string' ? error.failureCategory : null,
+    errorEndpoint: typeof error?.endpoint === 'string' ? error.endpoint : null,
+    platformError: typeof error?.platformError === 'string' ? error.platformError : null,
+    platformHint: typeof error?.platformHint === 'string' ? error.platformHint : null,
+    responseBodyKind: typeof error?.responseBodyKind === 'string' ? error.responseBodyKind : null,
+    responsePreview: typeof error?.responsePreview === 'string' ? error.responsePreview : null
+  };
+}
+
 function ownAgent(response) {
   const root = rootData(response);
   return object(root?.agent) ?? object(root?.data?.agent) ?? root;
@@ -537,6 +550,24 @@ export function createMoltbookHeartbeatPlatform({
   }
 
   async function checkPublicProfile() {
+    let agentStatus = null;
+    let agentStatusError = null;
+    // The authenticated status endpoint distinguishes an unclaimed account
+    // from a key failure or a permission-limited endpoint. Its failure is
+    // recorded independently so a status-only problem cannot starve profile work.
+    if (typeof readClient.getAgentStatus === 'function') {
+      try {
+        const statusResponse = await readClient.getAgentStatus();
+        const statusRoot = rootData(statusResponse);
+        const rawStatus = statusRoot?.status ?? statusRoot?.agent?.status ?? null;
+        agentStatus = {
+          status: typeof rawStatus === 'string' ? rawStatus.slice(0, 48).toLowerCase() : null,
+          claimed: rawStatus === 'claimed' ? true : rawStatus === 'pending_claim' ? false : null
+        };
+      } catch (error) {
+        agentStatusError = platformErrorDiagnostics(error);
+      }
+    }
     try {
       const ownResponse = await readClient.getOwnProfile();
       const own = ownAgent(ownResponse);
@@ -680,13 +711,21 @@ export function createMoltbookHeartbeatPlatform({
           latestCommentId: latestComment?.id ?? null,
           latestCommentAt: latestComment?.at ?? null
         },
-        verified: true
+        verified: true,
+        agentStatus,
+        agentStatusError,
+        accountState: agentStatus?.status === 'pending_claim' ? 'unclaimed' :
+          agentStatus?.status === 'claimed' ? 'claimed' : 'unknown'
       };
     } catch (error) {
       return {
         available: false,
         reason: error?.code === 'RATE_LIMITED' ? 'profile-check-rate-limited' : 'public-profile-check-failed',
-        errorCode: error?.code ?? error?.name ?? 'unknown'
+        ...platformErrorDiagnostics(error),
+        agentStatus,
+        agentStatusError,
+        accountState: agentStatus?.status === 'pending_claim' ? 'unclaimed' :
+          agentStatus?.status === 'claimed' ? 'claimed' : 'unknown'
       };
     }
   }
