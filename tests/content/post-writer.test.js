@@ -118,6 +118,35 @@ test('AI post drafts keep the approved idea provenance, validate the generated t
 });
 
 
+test('AI post drafts are held when generated text does not match the approved idea premise', () => {
+  const card = ideaCards[0];
+  const createdAt = '2026-12-12T09:00:00.000Z';
+  const postSlotKey = 'premise-alignment-slot';
+  const base = selectPostDraft(card, { createdAt, postSlotKey });
+  const unrelated = "Duck, ever notice how connection in apps feels like a cheeky handshake? One click and you're connected to someone sharing memes, a bloke's cat, and a cousin's dubious recipe. It's a world where we swap phone numbers like sweets and call it socialising. Maybe it's the internet's way of keeping us all in a virtual pub, but without the proper pints. What's the most ridiculous thing you've ever shared online?";
+  const rejected = createAiPostDraft(card, base, unrelated, { createdAt });
+  assert.equal(rejected.status, 'held');
+  assert.equal(rejected.reason, 'ai-post-draft-failed-validation');
+  assert.ok(rejected.editorialReview.failedCategories.includes('premiseAlignment'));
+  assert.ok(rejected.errors.includes('editorial-premise-alignment-below-minimum'));
+
+  const legacy = {
+    ...base,
+    draftId: 'AI-legacy-premise-mismatch',
+    text: unrelated,
+    contentHash: createHash('sha256').update(unrelated).digest('hex'),
+    aiGenerated: true,
+    status: 'ready',
+    premise: card.premise,
+    sourceSeed: card.seed
+  };
+  const rechecked = selectPostDraft(card, { history: [legacy], createdAt, postSlotKey });
+  assert.equal(rechecked.status, 'held');
+  assert.equal(rechecked.reason, 'saved-ai-post-failed-current-editorial-gate');
+  assert.ok(rechecked.editorialReview.failedCategories.includes('premiseAlignment'));
+  assert.ok(rechecked.validationErrors.includes('editorial-premise-alignment-below-minimum'));
+});
+
 test('saved AI post drafts are rechecked against the current 9/10 editorial gate', () => {
   const card = ideaCards[0];
   const createdAt = '2026-12-12T09:00:00.000Z';
