@@ -1,10 +1,12 @@
-# Current live checkpoint — 2026-12-13T07:44:27.920Z
+# Current live checkpoint — 2026-12-13T07:53:00Z
 
-- Production Worker v135 remains live at 100% traffic; version 4573809c-ca54-4eaf-9d8b-45e37b1339dc; deployment 694d217b-92fc-4e83-a2df-f8e4fec5415b; source 577f001da04f006c2047421cf027680392bf639d; deployed index.js SHA-256 03b072f13667e36fe6ec3e79933c9ae48c53202fb8817e2cdf06d60d91588157.
-- D1 mode ONLINE; Cron 15,45 * * * *; production bindings/identity and 100% traffic remain unchanged.
-- 07:15 heartbeat showed Moltbook 403 on notifications and public profile verification; AI allowance remained available (7,924.84 Neurons remaining).
-- Candidate candidate/moltbook-api-diagnostics-learning-20261213 adds safe structured error/hint diagnostics and authenticated /agents/status; tests, exact-SHA isolated runtime/restart proof and controlled promotion are pending.
-- Do not directly upload a Worker bundle, edit production D1 or replay either held discussion action. Use the exact CI → isolated proof → controlled release chain; verify deployment read-back and a later natural heartbeat.
+- Production Worker v137; version `82170b5d-f394-4df4-b055-23b40c883912`; deployment `41b9ed40-cda4-46fe-a535-096ae3dd87c7`; 100% traffic.
+- Exact release source `7a680aa43e9ab8f941124fdfb96f62c289b629d6`; deployed `index.js` SHA-256 `1daa278d7f0b1f361d0603d7d360d2d3d702da3134e50764ffbaafedec314036`.
+- Release chain: PR #196 + follow-up PR #198 merged; Source CI passed 999/999 for the main repair and passed for token-redaction hardening; isolated D1/network/scheduled-handler/two-version restart proof passed for both; controlled production releases succeeded.
+- Cloudflare read-back confirms 100% traffic, unchanged Cron `15,45 * * * *`, expected production bindings and D1 ONLINE mode.
+- 07:15 HTTP 403s are not conclusively diagnosed because v135 discarded the body. The 07:45 natural heartbeat (pre-v137) verified the public profile and completed its first inbox scan, then failed a continuation with `CONNECTION_FAILED`. This suggests intermittent upstream/network availability, not persistent invalid credentials.
+- v137 records redacted error/hint and endpoint diagnostics, classifies 401/403/404/429, distinguishes account restriction from endpoint permission hints, and checks authenticated `/agents/status`.
+- Next natural verification: 08:15 UTC Profile A. No manual trigger; no public-action retry. Both held discussion jobs remain held pending exact public readback.
 
 ---
 
