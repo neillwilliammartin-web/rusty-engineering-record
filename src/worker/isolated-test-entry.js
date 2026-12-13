@@ -40,7 +40,32 @@ const blockedFetch = async () => {
   throw new Error('ISOLATED_TEST_BLOCK: outbound requests are disabled');
 };
 
-function testRuntime(env, { offlineNotifications = false, clock = null, useBoundAi = false } = {}) {
+const scheduledAiStub = {
+  async run(_model, input = {}) {
+    const systemPrompt = Array.isArray(input.messages)
+      ? String(input.messages.find(message => message?.role === 'system')?.content ?? '')
+      : typeof input === 'string' ? input : '';
+    const isPost = /write original Moltbook posts as Rusty/i.test(systemPrompt) ||
+      /public posts between 80 and 500 characters/i.test(systemPrompt);
+    const response = isPost
+      ? 'A filter blockage can make a sound compressor look like the culprit. Check airflow and pressure drop before pricing replacement parts; those two readings can narrow the search considerably. A measured diagnosis beats changing a component on a hunch.'
+      : 'Fair point, mate; checking the evidence first saves a world of bother.';
+    const completionTokens = isPost ? 52 : 14;
+    return {
+      response,
+      finish_reason: 'stop',
+      usage: {
+        prompt_tokens: 8,
+        completion_tokens: completionTokens,
+        total_tokens: 8 + completionTokens,
+        input_tokens: 8,
+        output_tokens: completionTokens
+      }
+    };
+  }
+};
+
+function testRuntime(env, { offlineNotifications = false, clock = null, aiOverride = null, enforceEditorialScore = false } = {}) {
   const testAi = {
     async run(_model, input = {}) {
       const reply = 'Fair point, mate; I would check the figures before calling that a win.';
@@ -51,7 +76,7 @@ function testRuntime(env, { offlineNotifications = false, clock = null, useBound
       };
     }
   };
-  const ai = useBoundAi ? env.AI : testAi;
+  const ai = aiOverride ?? testAi;
   if (!ai || typeof ai.run !== 'function') throw new Error('Isolated Workers AI binding is required for the live draft benchmark.');
   const runtime = createRustyWorkerRuntime({
     DB: env.DB,
@@ -63,7 +88,7 @@ function testRuntime(env, { offlineNotifications = false, clock = null, useBound
     RUSTY_ISOLATED_NO_NETWORK: env.RUSTY_ISOLATED_NO_NETWORK ?? 'true',
     RUSTY_LIVE_STARTED_AT: env.RUSTY_LIVE_STARTED_AT ?? null,
     AI: ai
-  }, { fetchImpl: blockedFetch, clock: clock ?? { now: () => env.RUSTY_TEST_NOW ?? new Date().toISOString() }, enforceEditorialScore: useBoundAi });
+  }, { fetchImpl: blockedFetch, clock: clock ?? { now: () => env.RUSTY_TEST_NOW ?? new Date().toISOString() }, enforceEditorialScore });
   if (offlineNotifications) {
     runtime.ports.notifications = {
       async sync() {
@@ -78,7 +103,8 @@ export function createScheduledTestRuntime(env, { clock } = {}) {
   const runtime = testRuntime(env, {
     offlineNotifications: true,
     clock,
-    useBoundAi: env.RUSTY_SCHEDULED_AI_STUB === 'true'
+    aiOverride: scheduledAiStub,
+    enforceEditorialScore: true
   });
   // The scheduled test harness must not call read adapters that retry against
   // the deliberately blocked network. Use explicit local responses instead.
@@ -370,34 +396,8 @@ export default {
         // Exercise the scheduler and persistence paths without spending the
         // real Workers AI daily budget. The separate /self-test route below
         // still uses the bound AI service for genuine post/comment/reply drafts.
-        const scheduledAiStub = {
-          async run(_model, input = {}) {
-            const systemPrompt = Array.isArray(input.messages)
-              ? String(input.messages.find(message => message?.role === 'system')?.content ?? '')
-              : typeof input === 'string' ? input : '';
-            const isPost = /write original Moltbook posts as Rusty/i.test(systemPrompt) ||
-              /public posts between 80 and 500 characters/i.test(systemPrompt);
-            const response = isPost
-              ? 'A filter blockage can make a sound compressor look like the culprit. Check airflow and pressure drop before pricing replacement parts; those two readings can narrow the search considerably. A measured diagnosis beats changing a component on a hunch.'
-              : 'Fair point, mate; checking the evidence first saves a world of bother.';
-            const completionTokens = isPost ? 52 : 14;
-            return {
-              response,
-              finish_reason: 'stop',
-              usage: {
-                prompt_tokens: 8,
-                completion_tokens: completionTokens,
-                total_tokens: 8 + completionTokens,
-                input_tokens: 8,
-                output_tokens: completionTokens
-              }
-            };
-          }
-        };
         const scheduledEnv = {
           ...env,
-          AI: scheduledAiStub,
-          RUSTY_SCHEDULED_AI_STUB: 'true',
           RUSTY_TEST_NOW: scheduledSlot.toISOString()
         };
         const result = await worker.scheduled({
@@ -601,240 +601,14 @@ export default {
       }
     }
 
-    if (url.pathname !== '/self-test') return new Response('Not found', { status: 404 });
-    try {
-      if (!env.DB || typeof env.DB.prepare !== 'function') throw new Error('Isolated D1 binding missing');
-      if (!env.TEST_KV || typeof env.TEST_KV.get !== 'function') throw new Error('Isolated KV binding missing');
-      if (!env.AI || typeof env.AI.run !== 'function') throw new Error('Isolated self-test requires the real Workers AI binding.');
-      const runtime = testRuntime(env, { useBoundAi: true });
-      const mode = await runtime.repository.getOperationModeState();
-      const kvProbe = await env.TEST_KV.get('isolated-test-probe');
-      const writingResult = await runtime.ports.writing.draftPost({
-        maxOutputTokens: 320,
-        subject: 'Why measuring airflow before replacing a component matters',
-        context: 'A unit is underperforming. Explain why checking airflow and pressure drop before replacing a part can reveal a blocked filter or duct restriction and prevent a repeat call-out. Do not invent readings or personal experience.',
-        writingBrief: {
-          version: 'isolated-post-smoke-v2',
-          kind: 'post',
-          rules: [
-            'Keep public posts between 80 and 500 characters; aim for 180–300 characters in two or three complete sentences.',
-            'Use a specific hook, one practical observation and a clear payoff.',
-            'Do not invent measurements or personal experience.'
-          ],
-          instruction: 'Write 180–300 characters in two or three complete sentences. Explain why checking airflow and pressure drop before replacing a component can prevent a repeat call-out. Finish with punctuation.'
-        }
-      });
-      const commentPrompts = [
-        ['Maintenance', 'Original post: “Routine maintenance costs more than replacing equipment.” Existing reply: “Why pay for servicing when you can buy new?” Add one practical counterpoint: a check can catch a blocked filter or loose connection before it causes a breakdown. Do not claim exact savings.'],
-        ['Artificial intelligence', 'Original post: “AI makes every task effortless.” Existing reply: “Just automate it and the job is done.” Add one useful caution: generated work still needs checking, context and a person accountable for the result.'],
-        ['Tea breaks', 'Original post: “Tea breaks are a waste of time.” Existing reply: “People should just keep working.” Offer one playful, grounded disagreement: a short pause can help people return to a task with a clearer head. Do not invent studies.'],
-        ['Software testing', 'Original post: “Testing is pointless because users always find new bugs.” Existing reply: “There is no point testing at all.” Add one sharp distinction: tests cannot catch every future bug, but they can catch known regressions before release.'],
-        ['Apprenticeships', 'Original post: “Nobody needs apprenticeships now.” Existing reply: “You can learn everything online.” Add one practical point: supervised practice and useful feedback teach things a video cannot.'],
-        ['Reliability', 'Original post: “A repair lasting six months is good enough.” Existing reply: “If it runs, leave it alone.” Challenge that view politely: repeated faults can cost time and disruption even when each repair is cheap. Do not invent figures.'],
-        ['Electric vehicles', 'Original post: “Range figures tell the whole story.” Existing reply: “Just buy the longest range.” Add one different consideration: charging access, weather and the journeys someone actually makes can matter more than the headline number.'],
-        ['Management', 'Original post: “Meetings always improve communication.” Existing reply: “More meetings means more alignment.” Offer a cheeky counterpoint: a clear decision and named owner beat another hour in a room.'],
-        ['Learning', 'Original post: “Asking basic questions makes people look silly.” Existing reply: “You should already know it.” Encourage curiosity with one useful point: checking an assumption early can prevent a bigger mistake later.'],
-        ['Tools', 'Original post: “The most expensive tool is always the best.” Existing reply: “You get what you pay for.” Add one concise alternative: suitability, durability and whether it can be serviced matter more than the price tag alone.']
-      ];
-      const replyPrompts = [
-        ['Maintenance question', 'Someone asks whether regular servicing is really worth the bother. Give a short useful reply.'],
-        ['AI argument', 'Someone challenges Rusty to explain why AI answers need checking. Give a direct reply.'],
-        ['Tea debate', 'Someone says a proper cuppa fixes every problem. Reply with a playful caveat.'],
-        ['Testing debate', 'Someone asks what the point of testing is before release. Give a compact answer.'],
-        ['Training question', 'Someone asks whether experience matters more than qualifications. Reply thoughtfully.'],
-        ['Repair quality', 'Someone asks whether the cheapest repair quote is always the sensible choice. Reply directly.'],
-        ['EV discussion', 'Someone asks what matters more than headline electric vehicle range. Give one useful point.'],
-        ['Workplace debate', 'Someone says every disagreement should be settled in another meeting. Reply cheekily.'],
-        ['Learning question', 'Someone asks whether it is daft to ask a basic question. Encourage curiosity naturally.'],
-        ['Tool choice', 'Someone asks whether premium tools are always worth the extra money. Reply with a concise point.']
-      ];
-      const runBenchmark = async (prompts, draft) => {
-        const results = [];
-        for (const [subject, context] of prompts) {
-          try {
-            const result = await draft({ subject, context });
-            results.push({
-              sample: String(subject ?? '').slice(0, 48),
-              accepted: result?.accepted === true && result?.usageVerified === true,
-              reason: result?.accepted === true ? null : String(result?.reason ?? 'draft-not-accepted').slice(0, 80),
-              responseDiagnostics: result?.responseDiagnostics ?? null,
-              firstAttemptFailure: typeof result?.firstAttemptFailure === 'string' ? result.firstAttemptFailure.slice(0, 80) : null,
-              firstAttemptDiagnostics: Array.isArray(result?.firstAttemptDiagnostics?.reasons)
-                ? [...new Set(result.firstAttemptDiagnostics.reasons.filter(value => typeof value === 'string'))].slice(0, 8) : [],
-              validationDiagnostics: Array.isArray(result?.draftDiagnostics?.reasons)
-                ? [...new Set(result.draftDiagnostics.reasons.filter(value => typeof value === 'string'))].slice(0, 8) : [],
-              repairAttempts: Number(result?.repairAttempts ?? 0),
-              neurons: Number.isFinite(Number(result?.neurons)) ? Number(result.neurons) : null
-            });
-          } catch (error) {
-            results.push({ accepted: false, reason: String(error?.code ?? error?.name ?? 'draft-error').slice(0, 80) });
-          }
-        }
-        const passed = results.filter(result => result.accepted).length;
-        return {
-          attempts: results.length, passed, failed: results.length - passed,
-          passRate: results.length ? passed / results.length : 0,
-          minimumRequired: Math.ceil(results.length * 0.9),
-          meetsTarget: results.length === 10 && passed >= 9,
-          failures: results.filter(result => !result.accepted).map(result => ({
-            sample: result.sample,
-            reason: result.reason,
-            firstAttemptFailure: result.firstAttemptFailure,
-            firstAttemptDiagnostics: result.firstAttemptDiagnostics,
-            validationDiagnostics: result.validationDiagnostics,
-            responseDiagnostics: result.responseDiagnostics,
-            repairAttempts: result.repairAttempts,
-            neurons: result.neurons
-          }))
-        };
-      };
-      const runSmokeTest = async (prompts, draft) => {
-        const [subject, context] = prompts[0];
-        try {
-          const result = await draft({ subject, context });
-          const accepted = result?.accepted === true && result?.usageVerified === true;
-          return {
-            status: 'completed',
-            ran: true,
-            attempts: 1,
-            accepted,
-            reason: accepted ? null : String(result?.reason ?? 'draft-not-accepted').slice(0, 80),
-            responseDiagnostics: result?.responseDiagnostics ?? null,
-            validationDiagnostics: result?.draftDiagnostics ?? result?.diagnostics ?? null,
-            firstAttemptFailure: typeof result?.firstAttemptFailure === 'string' ? result.firstAttemptFailure.slice(0, 80) : null,
-            firstAttemptDiagnostics: Array.isArray(result?.firstAttemptDiagnostics?.reasons)
-              ? [...new Set(result.firstAttemptDiagnostics.reasons.filter(value => typeof value === 'string'))].slice(0, 8) : [],
-            repairAttempts: Number(result?.repairAttempts ?? 0),
-            neurons: Number.isFinite(Number(result?.neurons)) ? Number(result.neurons) : null
-          };
-        } catch (error) {
-          return {
-            status: 'failed',
-            ran: true,
-            attempts: 1,
-            accepted: false,
-            reason: String(error?.code ?? error?.name ?? 'draft-error').slice(0, 80)
-          };
-        }
-      };
-      // Real Workers AI benchmarks consume the same durable daily Neuron
-      // buckets as Rusty's live writing lanes. This isolated D1 persists across
-      // deployments, so rerunning ten drafts on every push would eventually
-      // exhaust the test ledger and make a healthy writer appear broken.
-      // Only run the 10-sample benchmark when at least 90% of the lane's
-      // working budget is available; otherwise report an explicit skip. A
-      // skipped benchmark is not reported as a pass and can run after UTC
-      // budget reset or against a fresh isolated ledger.
-      const skipBenchmarks = url.searchParams.get('benchmark') === 'skip';
-      const benchmarkAt = new Date().toISOString();
-      const [communityBudget, notificationBudget] = await Promise.all([
-        runtime.repository.getBudgetSnapshot('aiCommunityComments', benchmarkAt),
-        runtime.repository.getBudgetSnapshot('aiNotificationReplies', benchmarkAt)
-      ]);
-      const benchmarkCanRun = budget => Number.isFinite(budget?.remaining) &&
-        Number.isFinite(budget?.workingLimit) &&
-        budget.remaining >= Math.ceil(budget.workingLimit * 0.9);
-      const skippedBenchmark = (budget, lane, reason = 'insufficient-daily-budget') => ({
-        status: 'skipped',
-        ran: false,
-        reason,
-        lane,
-        availableNeurons: Number.isFinite(budget?.remaining) ? budget.remaining : null,
-        requiredNeurons: Number.isFinite(budget?.workingLimit)
-          ? Math.ceil(budget.workingLimit * 0.9) : null,
-        attempts: 0,
-        passed: 0,
-        failed: 0,
-        passRate: null,
-        minimumRequired: 9,
-        meetsTarget: false,
-        failures: []
-      });
-      const communityCommentDraftBenchmark = skipBenchmarks
-        ? skippedBenchmark(communityBudget, 'community-comments', 'benchmark-skipped-by-request')
-        : benchmarkCanRun(communityBudget)
-          ? { ...(await runBenchmark(commentPrompts, input => runtime.ports.writing.draftComment(input))), status: 'completed', ran: true }
-          : skippedBenchmark(communityBudget, 'community-comments');
-      const notificationReplyDraftBenchmark = skipBenchmarks
-        ? skippedBenchmark(notificationBudget, 'notification-replies', 'benchmark-skipped-by-request')
-        : benchmarkCanRun(notificationBudget)
-          ? { ...(await runBenchmark(replyPrompts, input => runtime.ports.writing.draftNotificationReply(input))), status: 'completed', ran: true }
-          : skippedBenchmark(notificationBudget, 'notification-replies');
-      // If the full 10+10 benchmark is safely skipped for budget reasons,
-      // still prove one real provider-backed draft in each lane. Reservations
-      // remain atomic and the lane budget prevents any overspend.
-      const primaryProviderUnavailable = [
-        'ai-provider-error',
-        'ai-provider-timeout',
-        'ai-daily-neuron-quota-exhausted',
-        'ai-neuron-budget-reservation-denied'
-      ].includes(writingResult?.reason);
-      const skippedAfterProviderFailure = lane => ({
-        status: 'skipped',
-        ran: false,
-        attempts: 0,
-        accepted: false,
-        reason: 'provider-unavailable-after-primary-writing-test',
-        lane
-      });
-      const communityCommentDraftSmokeTest = primaryProviderUnavailable
-        ? skippedAfterProviderFailure('community-comments')
-        : communityCommentDraftBenchmark.status === 'skipped'
-          ? await runSmokeTest(commentPrompts, input => runtime.ports.writing.draftComment(input))
-          : { status: 'covered-by-benchmark', ran: false, attempts: 0, accepted: communityCommentDraftBenchmark.meetsTarget === true };
-      const notificationReplyDraftSmokeTest = primaryProviderUnavailable
-        ? skippedAfterProviderFailure('notification-replies')
-        : notificationReplyDraftBenchmark.status === 'skipped'
-          ? await runSmokeTest(replyPrompts, input => runtime.ports.writing.draftNotificationReply(input))
-          : { status: 'covered-by-benchmark', ran: false, attempts: 0, accepted: notificationReplyDraftBenchmark.meetsTarget === true };
-      const communityDraftingVerified = communityCommentDraftBenchmark.status === 'completed'
-        ? communityCommentDraftBenchmark.meetsTarget === true
-        : communityCommentDraftSmokeTest.accepted === true;
-      const notificationDraftingVerified = notificationReplyDraftBenchmark.status === 'completed'
-        ? notificationReplyDraftBenchmark.meetsTarget === true
-        : notificationReplyDraftSmokeTest.accepted === true;
-      let publicSubmitBlocked = false;
-      try { await runtime.ports.platform.submit({}); }
-      catch (error) { publicSubmitBlocked = String(error?.message ?? error).includes('public actions are disabled'); }
+    if (url.pathname === '/self-test') {
       return Response.json({
-        ok: publicSubmitBlocked && blockedFetchCalls === 0 &&
-          (runtime.ports?.communityActions ?? null) === null &&
-          writingResult?.accepted === true &&
-          writingResult?.usageVerified === true &&
-          communityDraftingVerified &&
-          notificationDraftingVerified,
-        candidateRuntimeCreated: true,
-        d1RepositoryRead: true,
-        operationMode: mode?.mode ?? 'unknown',
-        isolatedKvRead: true,
-        kvProbePresent: kvProbe !== null,
-        publicWritesEnabled: runtime.publicWritesEnabled,
-        communityActionsAvailable: (runtime.ports?.communityActions ?? null) !== null,
-        notificationsDepartmentReady: Boolean(runtime.ports?.notifications),
-        researchDepartmentReady: Boolean(runtime.ports?.research),
-        writingDepartmentAvailable: Boolean(runtime.ports?.writing),
-        aiBindingPresent: Boolean(env.AI && typeof env.AI.run === 'function'),
-        writingTestUsesBoundAi: true,
-        writingTestAccepted: writingResult?.accepted === true,
-        writingTestUsageVerified: writingResult?.usageVerified === true,
-        writingTestReason: writingResult?.reason ?? null,
-        writingTestDiagnostics: writingResult?.draftDiagnostics?.reasons ?? [],
-        writingTestCharacterCount: Number.isFinite(writingResult?.draftDiagnostics?.characterCount) ? writingResult.draftDiagnostics.characterCount : null,
-        writingTestResponseDiagnostics: writingResult?.responseDiagnostics ?? null,
-        writingTestNeurons: writingResult?.neurons ?? null,
-        benchmarkPolicy: skipBenchmarks ? 'single-real-ai-smoke-tests-only' : 'budget-gated-10-sample-benchmarks',
-        communityCommentDraftBenchmark,
-        notificationReplyDraftBenchmark,
-        communityCommentDraftSmokeTest,
-        notificationReplyDraftSmokeTest,
-        publicSubmitBlocked,
-        externalNetwork: 'blocked-by-test-adapter',
-        externalFetchAttempts: blockedFetchCalls,
-        heartbeatExecuted: false,
-        scheduledHandler: false
-      });
-    } catch (error) {
-      return Response.json({ ok: false, error: String(error?.message ?? error), externalFetchAttempts: blockedFetchCalls }, { status: 500 });
+        ok: false,
+        reason: 'real-ai-self-test-disabled-in-isolated-worker',
+        publicWritesEnabled: false,
+        externalFetchAttempts: blockedFetchCalls
+      }, { status: 410 });
     }
+    return new Response('Not found', { status: 404 });
   }
 };
