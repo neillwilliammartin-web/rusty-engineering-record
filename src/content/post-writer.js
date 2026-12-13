@@ -228,10 +228,6 @@ export function createAiPostDraft(card, baseDraft, generatedText, {
   if (!text) return { status: 'held', reason: 'ai-post-text-empty' };
   const timestamp = requiredText(createdAt ?? baseDraft.createdAt, 'createdAt');
   if (!Number.isFinite(Date.parse(timestamp))) throw new TypeError('createdAt must be a valid date');
-  const duplicate = history.slice(-40).some(entry =>
-    typeof entry?.text === 'string' && overlap(entry.text, text) >= 0.55
-  );
-  if (duplicate) return { status: 'held', reason: 'ai-post-too-similar-to-recent-history' };
   const opening = text.split(/[.!?]/u)[0].slice(0, 100);
   const openingKey = `ai-opening-${hash(normalise(opening)).slice(0, 12)}`;
   const openingPattern = inferAiOpening(text);
@@ -243,6 +239,10 @@ export function createAiPostDraft(card, baseDraft, generatedText, {
     openingPattern, structure: structureKey
   }, history);
   if (creativeRepetitionScore >= 0.62) return { status: 'held', reason: 'ai-post-repeats-recent-creative-pattern', creativeRepetitionScore };
+  const duplicate = history.slice(-40).some(entry =>
+    typeof entry?.text === 'string' && overlap(entry.text, text) >= 0.55
+  );
+  if (duplicate) return { status: 'held', reason: 'ai-post-too-similar-to-recent-history' };
   const draft = Object.freeze({
     ...baseDraft,
     draftId: `AI-${hash(`${card.id}|${baseDraft.postSlotKey ?? ''}|${normalise(text)}`).slice(0, 20)}`,
