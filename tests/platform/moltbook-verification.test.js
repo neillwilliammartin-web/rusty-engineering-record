@@ -139,7 +139,7 @@ test('the solver prompt warns against repeating an answer from a recorded failur
   assert.match(prompt, /Failure lesson: Force direction must be explicit/iu);
   assert.match(prompt, /Failure lesson: Use one complete operation cue; conflicts hold/iu);
   assert.ok(prompt.includes('Force vectors need explicit same/opposite direction; scalar scaling needs none'));
-  assert.match(prompt, /Use complete operation phrases/symbols only; ignore names\/OCR\/partial words; hold conflicts/iu);
+  assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
   assert.equal(prompt.includes('99.00'), false);
 });
 
