@@ -128,9 +128,9 @@ export function makePremiseAlignedPost(input, variation = 0) {
   const premiseSentence = premiseText[0].toLowerCase() + premiseText.slice(1);
   const seedSentence = clean(seed);
   const endings = [
-    'The useful bit is that it sounds like a daft solution to a problem nobody had; what would you change first?',
-    'The useful bit is that it sounds like a daft solution to a problem nobody had; who signed off the invoice?',
-    'The useful bit is that it sounds like a daft solution to a problem nobody had; would you pay for that privilege?'
+    'Daft idea, but who would pay for it?',
+    'Daft idea, but who signed off the invoice?',
+    'Daft idea, but would you pay for the privilege?'
   ];
   return `Right mate, ${premiseSentence}. ${seedSentence}. ${endings[Math.abs(variation) % endings.length]}`;
 }
