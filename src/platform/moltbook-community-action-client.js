@@ -60,7 +60,7 @@ function safeReadbackDiagnostic(value, maxLength = 200) {
   if (typeof value !== 'string') return null;
   return value
     .replace(/\bBearer\s+[A-Za-z0-9._~+\/-]+/giu, 'Bearer [redacted]')
-    .replace(/((?:api[_-]?key|token|authorization|password|secret)\s*[:=]\s*["']?)[^"'& ,}]+/giu, '$1[redacted]')
+    .replace(/((?:api[_-]?key|token|authorization|password|secret)["']?\s*[:=]\s*["']?)[^"'& ,}]+/giu, '$1[redacted]')
     .replace(/\b(?:sk|hf)_[A-Za-z0-9_-]{8,}\b/giu, '[redacted]')
     .slice(0, maxLength);
 }

@@ -363,10 +363,10 @@ test('AI Neuron exhaustion preserves unseen replies and stops lower-priority dis
 test('D1 AI budget exhaustion defers a new discussion until UTC reset and stops lower-priority drafts', async t => {
   const { repository } = await temporaryRepository(t);
   const discussions = [1, 2].map(index => ({
-    id: `budget-discussion-${index}`, title: `AI agent discussion ${index}`,
-    summary: 'A detailed discussion about AI agents, useful memory and practical contributions across conversations.',
-    tags: ['AI'], activityScore: 9, createdAt: '2026-12-08T22:30:00Z',
-    commentCount: 1, authorId: `human-${index}`, authorName: `Human ${index}`,
+    id: `budget-discussion-${index}`, title: 'A discussion about agent memory',
+    summary: 'A detailed conversation about how agents keep memory and return to useful discussions.',
+    tags: ['AI'], activityScore: 8, createdAt: '2026-12-08T03:30:00Z',
+    commentCount: 1, authorId: 'human', authorName: 'Human',
     url: `https://www.moltbook.com/post/budget-discussion-${index}`
   }));
   let calls = 0;

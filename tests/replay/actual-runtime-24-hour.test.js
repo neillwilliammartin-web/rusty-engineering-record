@@ -264,7 +264,7 @@ test('actual production scheduled handler replays posts, community comments and 
       if (prompt.includes('notification-reply') || prompt.includes('reply to ')) {
         notificationDraft += 1;
         return {
-          response: `Fair point, mate, but that claim has the evidential strength of a wet biscuit.`,
+          response: `Number ${notificationDraft} needs a source, mate; confidence without evidence is a brass band playing the wrong tune.`,
           usage: { neurons: 12 }
         };
       }
