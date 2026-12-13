@@ -1943,6 +1943,7 @@ test('holds a mixed force-and-speed sum before calling the AI solver or submitti
 
 
 const liveForceProductReplay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS[0];
+const liveSpeedDimensionMismatchReplay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS[1];
 
 test('recovers the live 14:17 force-product challenge from two explicit numeric phrases and submits one grounded answer', async () => {
   const calls = [];
@@ -2009,6 +2010,39 @@ test('keeps the live 14:17 force-product challenge quarantined when the independ
   assert.equal(out.learningRecordSaved, true);
   assert.equal(saved.at(-1).challengeText, liveForceProductReplay.challengeText);
   assert.equal(Object.hasOwn(saved.at(-1), 'verificationCode'), false);
+});
+
+test('keeps the live 14:46 speed challenge quarantined when the operands have incompatible dimensions', async () => {
+  const calls = [];
+  const saved = [];
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-13T14:46:30Z'),
+    solveChallenge: async (_text, context) => {
+      calls.push(context);
+      return structuredClone(liveSpeedDimensionMismatchReplay.observedSolverShape);
+    },
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true, content_type: 'comment', content_id: 'must-not-submit' });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_speed_fixture',
+    challenge_text: liveSpeedDimensionMismatchReplay.challengeText,
+    expires_at: '2026-12-13T14:55:00Z'
+  } } }, { actionId: liveSpeedDimensionMismatchReplay.id, kind: 'comment' });
+  assert.equal(out.status, 'quarantined');
+  assert.equal(out.reason, 'challenge-solution-failed-local-checks');
+  assert.equal(out.verificationAttemptCount, 4);
+  assert.equal(calls.length, 4);
+  assert.equal(saved.at(-1).solverAttempts.length, 4);
+  assert.ok(saved.at(-1).solverAttempts.every(attempt =>
+    attempt.localCheckFailures.includes('operand-dimensions-conflict')
+  ));
+  assert.deepEqual(submissions, [], 'dimensionally incompatible operands must never be submitted');
 });
 
 test('challenge solver prompt distinguishes numeric operands from units and permits only explicit scalar scaling', async () => {
