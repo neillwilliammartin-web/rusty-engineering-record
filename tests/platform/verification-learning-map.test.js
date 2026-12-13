@@ -125,7 +125,8 @@ test('all 45 sanitised historical failure patterns remain mapped to explicit no-
     'operation-not-recognised': 'operation-not-recognised',
     'server-rejected-answer': 'moltbook-rejected-verification',
     'preflight-conflicting-operation-wording': 'operation-evidence-not-grounded',
-    'verification-regression-failed': 'unknown'
+    'verification-regression-failed': 'unknown',
+    'diagnostic-not-recorded': 'unknown'
   };
   for (const record of historicalFailures.records) {
     assert.equal(record.safeExpectedAction, 'hold-no-submit', record.caseId);
