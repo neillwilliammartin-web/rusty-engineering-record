@@ -114,6 +114,39 @@ test('comment readback can confirm an exact public profile comment when thread r
   assert.equal(result.verified, true);
 });
 
+test('comment readback falls back to the public thread endpoint when authenticated readback cannot connect', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() {
+      throw Object.assign(new Error('connection failed'), {
+        code: 'CONNECTION_FAILED', endpoint: '/api/v1/posts/post_123/comments', retryAttempts: 2
+      });
+    },
+    async getPublicPostComments(postId, options) {
+      assert.equal(postId, 'post_123');
+      assert.equal(options.limit, 100);
+      return { success: true, post_id: postId, comments: [{
+        id: 'c-public', post_id: postId, content: 'A useful contribution.',
+        created_at: '2026-12-07T12:00:03.000Z',
+        verification_status: 'pending',
+        author: { id: 'rusty-id', name: 'Rusty' }
+      }] };
+    }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.',
+    aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }
+  }), {
+    remoteId: 'c-public', submittedAt: '2026-12-07T12:00:00.000Z',
+    verificationRequired: true, verificationStatus: 'pending', verified: false
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.authoritative, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, false);
+  assert.equal(result.readbackSource, 'public-thread-comments');
+  assert.equal(result.remoteId, 'c-public');
+});
+
 test('exact profile-feed comment confirms visibility when the feed omits parent metadata', async () => {
   const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
     async getPostComments() {
