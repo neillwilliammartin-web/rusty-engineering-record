@@ -1,3 +1,30 @@
+## Live v145 heartbeat evidence — 2026-12-13T14:17:16Z (extends RUSTY-20261213-1412-001)
+
+The first natural Profile A heartbeat after v145 deployment completed. The 14:00 scheduled post `7b288913-e137-4fa0-9513-c1308a96b93f` is visible on the public profile and individual post page, marked Verified. Its internal public read-back was recorded at `14:15:59.520Z`, before the platform submission at `14:16:05.653Z`; D1 therefore retains a safe readback-only hold until 14:45. No duplicate submission was made.
+
+A fresh discussion comment `425c60a9-f7ae-4334-85c3-2b9e4bbe03eb` is visible on its thread but unverified. The challenge solver's first response placed `Newtons` and `dimensionless` in operand fields; later parses were unavailable. The action is quarantined, no verification answer was submitted, and no retry is permitted.
+
+The exact sanitised challenge text and observed solver shape are now in `live-force-product-20261213-1417`. PR #218 adds an explicit numeric-only solver schema and source-grounded recovery for a unique two-number `times` expression with one immediately preceding force unit. Two independent parses and all dimensional, evidence, confidence and expiry checks remain mandatory; a failed second parse still quarantines without submission. Full CI for this expanded candidate is pending.
+
+---
+
+## RUSTY-20261213-1412-001 — align follow-up budget and preserve discussion intent in one repair; candidate PR #215
+
+**Status at 2026-12-13T14:12:51Z: candidate validated by exact-head Source CI; not yet merged or deployed.** Candidate branch `rusty-reliability-budget-v145-20261213`, exact source SHA `de8f6d4179127346621c8a77ac223eb264cb7778`; PR #215 targets the current production branch. Previous PR #214 was closed unmerged when the release branch advanced to v145.
+
+- **13:45 diagnosis:** production D1 had 156.727 Neurons left in `aiConversationReturns`. The lane was budgeted for a 3,444-character input, but the accounted writer's real ceiling was 12,000 characters. The next reservation exceeded the remaining lane balance and was rejected before Workers AI ran; `exhausted` was a pre-inference reservation failure, not a provider quota error or editorial rejection.
+- **13:16 patterns:** the two persisted comment outcomes record reader-value/wit failures and personality/reader-value/wit failures after the one permitted repair. The sanitised outcome records do not retain original generated text; regression tests reproduce the exact recorded category patterns through the production scoring and repair code without claiming to replay unavailable text.
+- **Fix:** align the follow-up lane to 12,000 input characters and 120 output tokens: lane allocation 765; total working allowance 8,991 of 10,000; protected reserve 1,009. No paid fallback or quota bypass.
+- **Diagnostics:** pre-inference reservation denials now return and persist safe bucket/estimate/limit/reason fields with `providerInvoked=false`; no prompt, draft, credential or raw provider message is retained.
+- **Repair:** compact discussion repair keeps the original task instruction alongside all failed-category lessons in the bounded repair instruction, without allowing lesson text to crowd out the source/thread context. The 9/10 threshold, every-category minimum and single-repair cap are unchanged.
+- **Regression:** both 13:16 editorial patterns replayed; D1-backed 13:45 exhaustion outcome tested; all 45 sanitised historical verification patterns mapped to safe no-submit lessons; successful and rejected challenge submissions, AI draft-to-publishing path and queue/publishing safeguards remain covered.
+- **Exact-head CI:** run `49119797972`, SHA `de8f6d4179127346621c8a77ac223eb264cb7778`: **1,025/1,025 tests passed**; all four offline 9/10 benchmarks passed with zero Cloudflare resource use; exact-SHA proof generated; production and isolated Wrangler dry-runs and reproducible build passed. Candidate bundle SHA-256 `b57f1bf8bbc5e25a8b499c9274040661d48a8322fa3db4ab347d3ced1e855bea`; artifact ID `16678811659`.
+- **Not yet proven:** current production remains v145; this candidate has not passed release-branch isolated runtime/restart checks and has not been deployed. The 14:00 post remains queued for the 14:15 natural Profile A heartbeat. No manual heartbeat, backfill, public test write or uncertain-action replay.
+
+Next: observe the 14:15 natural v145 heartbeat first; then complete the docs-updated exact-head CI, merge PR #215 only if green, and require release-branch isolated D1/network/scheduled-handler/two-version restart/cleanup and exact artifact provenance before controlled production promotion.
+
+---
+
 ## RUSTY-20261213-1347-001 — prevent read-back recovery from starving fresh work; deployed
 
 **Production repair deployed:** PR #213 merged at 2026-12-13T13:57:21Z as exact release commit `de7b70237e10263e4d39312ba8c092a93084be83`. Worker version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, created `2026-12-13T14:00:22.231895Z`; independent Cloudflare read-back at `14:00:53.131Z` confirms **100% traffic**. Deployed `index.js` SHA-256 `f5565bbf537ab5463201ea96566e4db7dbb2aac0b9fbe01370d8a5db24b25559`; source map SHA-256 `480bc0d5dc7da08f7d40a0d1499bcde15229e1e9c9987f235baf54ea2735ef49`; candidate archive SHA-256 `914bf4a380d3896c251dad58da8d0210de78a2ee7434a3073933b67a65dd9701`. Release workflow `49118617419` verified the exact deployed module hash, production bindings, 100% traffic and unchanged Cron `15,45 * * * *`.

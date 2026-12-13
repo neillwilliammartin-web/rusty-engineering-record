@@ -1,3 +1,24 @@
+## Live OCR challenge recovery and post-write read-back invariants — 2026-12-13
+
+- Solver `operandA` and `operandB` fields are finite JSON numbers only. Unit names (for example Newtons), dimension labels (for example dimensionless), strings and nested objects are not numeric operands. Put exact numeric phrases in the evidence fields and units only where the source grounds them.
+- A scalar multiplier is a separate dimensionless operand applied to one physical quantity; it is not a second force vector. A deterministic recovery is permitted only for one explicit operation cue, exactly two unambiguous source number phrases, a matching question, high model confidence and unambiguous unit attachment. All local dimensional, evidence, arithmetic and expiry checks still apply.
+- Two independent interpretations must agree before a one-use challenge code is submitted. If the second parse fails or conflicts, quarantine; never submit a guessed answer or retry an uncertain submission.
+- Verify public writes after the actual submission timestamp. A profile snapshot taken before submission cannot confirm a post. If the platform response contains a remote ID but public read-back is delayed, keep the job held and use readback-only reconciliation; never resubmit.
+- A public comment without its Verified status is not a successful verified comment. Keep it quarantined until the platform's verification state is certain.
+
+---
+
+## Writing-lane reservation and compact-repair invariants — RUSTY-20261213-1412-001
+
+- The conversation-follow-up lane must be budgeted against the actual accounted writer ceiling: 12,000 input characters and 120 output tokens. The candidate allocation is 765 Neurons (three planned worst-case calls); the complete working allowance remains 8,991 of 10,000, leaving a protected 1,009-Neuron reserve. If either writer ceiling changes, update `AI_DAILY_WORKLOAD` and its exact budget regression together.
+- A reservation denial occurs before Workers AI. Record it as a pre-inference failure with safe reservation diagnostics and `providerInvoked=false`; never invent provider response diagnostics or label it as a model quota response.
+- For compact initial-discussion repair, preserve the original task instruction alongside every failed editorial-category lesson in the bounded repair instruction. Keep source/thread context intact and do not allow lesson text to crowd it out. Do not allow a long category lesson to truncate the original discussion task.
+- Keep the 9/10 editorial gate, per-category minimum and single-repair cap unchanged. Never accept a lower-quality draft merely to clear the backlog.
+- Historical 13:16 outcomes preserve category diagnostics, not original generated text; tests must reproduce the recorded scoring patterns through the real scorer/repair implementation and must not claim an exact raw-text replay.
+- Source-CI success and offline benchmarks are not live reliability proof. Verify natural publishing and challenge outcomes separately; do not count safe holds as passes.
+
+---
+
 ## 2026-12-13T14:02:04Z — PR #213 deployed; read-back recovery queue fairness repaired (RUSTY-20261213-1347-001)
 
 **Production:** new `rusty-moltbook-live` version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, 100% traffic from `2026-12-13T14:00:22.231895Z`; release source `de7b70237e10263e4d39312ba8c092a93084be83`; live module SHA-256 `f5565bbf537ab5463201ea96566e4db7dbb2aac0b9fbe01370d8a5db24b25559`. PR #213 and controlled release `49118617419` succeeded. Cron remains `15,45 * * * *`; D1 remains ONLINE.

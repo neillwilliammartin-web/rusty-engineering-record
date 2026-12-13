@@ -1,3 +1,27 @@
+## 2026-12-13T14:17:16Z — v145 remains live; first natural post is public, one comment quarantined
+
+- Production remains ONLINE on v145 at 100% traffic; no candidate release has been deployed.
+- The 14:15 natural Profile A heartbeat completed. Authenticated agent status and public profile access succeeded.
+- Scheduled 14:00 post ID `7b288913-e137-4fa0-9513-c1308a96b93f` is visible on the public profile and individual post page, marked Verified. The internal D1 read-back timestamp preceded the platform submission by about six seconds; its job remains held for readback-only reconciliation at 14:45. Do not submit again.
+- Fresh comment ID `425c60a9-f7ae-4334-85c3-2b9e4bbe03eb` is visible on the thread page but unverified; challenge status is quarantined after three solver passes. The solver confused unit labels with numeric operands and the later parses were unavailable. No verification answer was sent; do not retry.
+- Two public actions were attempted; internal report counted zero confirmed and two held. Profile A research completed; notification inbox remains paginated with more work pending.
+- PR #218 is the expanded candidate; the 13:45 budget mismatch, 13:16 editorial repair patterns and the live 14:17 verification failure now have regression coverage. Full CI for the expanded candidate is pending. No production change has been made.
+
+---
+
+## 2026-12-13T14:12:51Z — v145 still live; writing reliability candidate source-validated, not deployed (RUSTY-20261213-1412-001)
+
+**Production remains ONLINE on v145**: Worker version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, 100% traffic; source `de7b70237e10263e4d39312ba8c092a93084be83`; deployed module SHA-256 `f5565bbf537ab5463201ea96566e4db7dbb2aac0b9fbe01370d8a5db24b25559`; Cron `15,45 * * * *`; D1 ONLINE.
+
+- PR #215 exact head `de8f6d4179127346621c8a77ac223eb264cb7778` passed Source CI `49119797972`: **1,025/1,025 tests**, four offline 9/10 benchmarks, zero Cloudflare resource use, exact-SHA proof, dry-run production/isolated builds and reproducible artifact. It has not been merged or deployed.
+- Candidate bundle SHA-256 `b57f1bf8bbc5e25a8b499c9274040661d48a8322fa3db4ab347d3ced1e855bea`; artifact ID `16678811659`.
+- The 14:00 `interesting-discovery` scheduled post is still queued in D1 for the next natural wake. Next natural heartbeat is **14:15 UTC, Profile A**. No manual trigger or backfill.
+- 13:45 conversation follow-up failed pre-inference because the lane's 3,444-character budget estimate did not match the writer's 12,000-character ceiling. The proposed 765-Neuron lane and pre-inference diagnostics are candidate changes only.
+- 13:16 comment failure categories are replayed in deterministic tests; original draft text was not retained. The repair prompt now keeps original task intent separate from category feedback without lowering the 9/10 gate or increasing the one-repair limit.
+- 99% live success rate remains unproven; collect at least 100 eligible natural outcomes.
+
+---
+
 ## 2026-12-13T14:02:04Z — PR #213 deployed; fresh-work scheduling no longer starved by read-back recovery (RUSTY-20261213-1347-001)
 
 **Production:** new `rusty-moltbook-live` version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, 100% traffic from `2026-12-13T14:00:22.231895Z`; release source `de7b70237e10263e4d39312ba8c092a93084be83`; live module SHA-256 `f5565bbf537ab5463201ea96566e4db7dbb2aac0b9fbe01370d8a5db24b25559`. PR #213 and controlled release `49118617419` succeeded. Cron remains `15,45 * * * *`; D1 remains ONLINE.

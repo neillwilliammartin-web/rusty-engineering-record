@@ -72,14 +72,17 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   assert.equal(typeof runtime.ports.notifications.sync, 'function');
   assert.equal(runtime.ports.communityActions ?? null, null);
   const researchBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', '2026-12-07T23:00:00.000Z');
+  const conversationBudget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', '2026-12-07T23:00:00.000Z');
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
   assert.equal(researchBudget.dailyLimit, 528);
   assert.equal(researchBudget.workingLimit, 528);
+  assert.equal(conversationBudget.dailyLimit, 765);
+  assert.equal(conversationBudget.workingLimit, 765);
   // All 170 core calls plus two separately reserved private recommendations
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 8454);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 1546);
+  assert.equal(totalAiBudget.workingLimit, 8991);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 1009);
   assert.equal(requests, 0);
 });
 
@@ -870,7 +873,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 8454);
+  assert.equal(total.committed, 8991);
   assert.equal(total.remaining, 0);
 });
 
@@ -914,3 +917,56 @@ test('runtime latches Workers AI quota exhaustion without globally pausing read-
   assert.equal(aiCalls, 1, 'subsequent tasks do not send another inference request');
 });
 
+
+
+test('conversation follow-up budget denial is persisted as a pre-inference failure with no provider call', async () => {
+  const now = '2026-12-08T02:00:00.000Z';
+  const aiCalls = [];
+  const fakeFetch = async url => {
+    const value = String(url);
+    if (value.includes('/posts/runtime-thread/comments')) return new Response(JSON.stringify({ comments: [
+      { id: 'old-comment', author_name: 'Rusty', content: 'My earlier point.' },
+      { id: 'new-comment', author_name: 'AnotherAgent', content: 'I disagree because the evidence suggests a different conclusion.' }
+    ] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (value.includes('/posts/runtime-thread')) return new Response(JSON.stringify({ post: {
+      id: 'runtime-thread', title: 'A discussion worth continuing', content: 'The original question is about agent behaviour.'
+    } }), { status: 200, headers: { 'content-type': 'application/json' } });
+    throw new Error(`unexpected fake read: ${value}`);
+  };
+  const database = createD1();
+  database.prepare(`INSERT INTO rusty_usage_reservations
+    (id, bucket, chain_json, estimate, actual, job_id, day_utc, status, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .bind(
+      'historical-conversation-budget-exhaustion',
+      'aiConversationReturns',
+      JSON.stringify(['aiConversationReturns', 'aiNeurons']),
+      765, 765, 'historical-conversation-budget-exhaustion',
+      '2026-12-08', 'settled', now, now
+    ).run();
+  const runtime = createRustyWorkerRuntime(env({ DB: database, AI: { async run(model, input) {
+    aiCalls.push({ model, input });
+    return { response: 'A useful private recommendation.', usage: { neurons: 4 } };
+  } } }), { fetchImpl: fakeFetch, clock: { now: () => now } });
+  for (const lane of ['agents', 'discussions', 'feeds']) await runtime.researchRepository.setSchedule(lane, '2026-12-09T00:00:00.000Z');
+  await runtime.researchRepository.saveResearchRecord({
+    id: 'conversation:runtime-thread', kind: 'joined-conversation', lane: 'moltbook',
+    subjectId: 'runtime-thread', threadId: 'runtime-thread', title: 'A discussion worth continuing',
+    joinedAt: '2026-12-08T00:00:00.000Z', createdAt: '2026-12-08T00:00:00.000Z',
+    lastCommentCount: 1, lastCommentIds: ['old-comment'], followUpCount: 0,
+    nextCheckAt: '2026-12-08T01:00:00.000Z', status: 'active'
+  });
+  const summary = await runtime.ports.research.runCycle({ now });
+  assert.equal(summary.conversationsChecked, 1);
+  assert.equal(summary.conversationRepliesQueued, 0);
+  assert.equal(aiCalls.some(call => call.input.messages[0].content.includes('return exactly [SKIP]')), false,
+    'the denied follow-up reservation must stop before Workers AI');
+  const outcomes = await runtime.researchRepository.listResearchRecords({ kind: 'writing-draft-outcome', limit: 10 });
+  const outcome = outcomes.find(record => record.purpose === 'conversation-follow-up');
+  assert.ok(outcome, 'the failed draft outcome must be recorded');
+  assert.equal(outcome.rejection, 'exhausted');
+  assert.equal(outcome.responseDiagnostics, null, 'no provider response exists for a pre-inference failure');
+  assert.equal(outcome.reservationDiagnostics.stage, 'pre-inference-reservation');
+  assert.equal(outcome.reservationDiagnostics.bucket, 'aiConversationReturns');
+  assert.equal(outcome.reservationDiagnostics.providerInvoked, false);
+});

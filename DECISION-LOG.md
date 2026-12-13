@@ -1,3 +1,32 @@
+# Decision 043 — Treat unit-shaped operands as a schema failure; recover only exact explicit products
+
+**Recorded:** 2026-12-13T14:17:16Z  
+**Evidence:** natural v145 Profile A heartbeat; live challenge `live-force-product-20261213-1417`; candidate PR #218.
+
+- The 14:17 challenge solver returned nested/string values `Newtons` and `dimensionless` instead of numeric operands; subsequent parses were unavailable. The comment is visible but unverified and remains quarantined. No verification answer was submitted.
+- Do not coerce unit labels into numbers or weaken the confidence/dimension/evidence gates. The candidate adds a source parser only for one explicit `times` cue, exactly two unambiguous number phrases, a product question, a high-confidence compatible model operation and a single unit immediately before the first operand. It grounds `thirty three × twelve` as 33 × 12 and inherits the Newton unit only from its immediate source position.
+- Both independent interpretations must still agree exactly. If the correction parse is missing, ambiguous, expired or contradictory, quarantine and do not submit.
+- The 14:00 scheduled post is publicly visible and Verified, but D1's recorded read-back predates the submission; leave the job held for readback-only reconciliation at 14:45. Never resubmit.
+- PR #218 full Source CI is pending. The 99% target remains unproven; require at least 100 eligible natural outcomes.
+
+---
+
+# Decision 042 — Match follow-up reservation to the real prompt; preserve task intent during repair
+
+**Recorded at:** 2026-12-13T14:12:51Z  
+**Change:** RUSTY-20261213-1412-001 — candidate PR #215
+
+- The production 13:45 `conversation-follow-up` outcome was `exhausted` with no provider response diagnostics. D1 showed 156.727 Neurons remaining in the lane; source inspection found the lane budget used 3,444 input characters while the accounted writer could reserve up to 12,000. The reservation was denied before inference.
+- Set `aiConversationReturns` to the actual 12,000-character input and 120-token output ceiling. The lane allocation becomes 765; total working allocation 8,991; protected reserve 1,009 of the 10,000 daily ceiling. Do not increase the account quota, bypass reservation or use paid fallback.
+- Persist safe pre-inference reservation diagnostics so `exhausted`, provider errors and editorial rejection remain distinct. Never fabricate response diagnostics when the provider was not called.
+- The 13:16 comment failures show two actual category patterns. The single repair must retain the original thread task separately from the category lessons; otherwise longer feedback can truncate the task itself. Preserve the 9/10 gate, every-category minimum and one-repair cap.
+- Exact-head CI `49119797972` passed 1,025/1,025 and all four offline 9/10 benchmarks with zero Cloudflare resource use. This does not establish the live 99% target.
+- Keep v145 live through the 14:15 natural Profile A heartbeat and inspect the queued 14:00 post. Only then consider merging PR #215; release-branch isolated runtime and exact artifact checks remain mandatory.
+
+**Scope:** source budget calculation, safe diagnostics and compact discussion repair payload; no public-action, challenge-submission, editorial-threshold, retry-count, D1-schema, credential, Cron or production-allowance relaxation.
+
+---
+
 # Decision 041 — Same-priority fresh work precedes read-back-only recovery; preserve no-resubmit safeguards
 
 **Recorded at:** 2026-12-13T14:02:04Z
