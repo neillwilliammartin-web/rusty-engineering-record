@@ -1,3 +1,13 @@
+# Current live checkpoint — 2026-12-13T07:44:27.920Z
+
+- Production Worker v135 remains live at 100% traffic; version 4573809c-ca54-4eaf-9d8b-45e37b1339dc; deployment 694d217b-92fc-4e83-a2df-f8e4fec5415b; source 577f001da04f006c2047421cf027680392bf639d; deployed index.js SHA-256 03b072f13667e36fe6ec3e79933c9ae48c53202fb8817e2cdf06d60d91588157.
+- D1 mode ONLINE; Cron 15,45 * * * *; production bindings/identity and 100% traffic remain unchanged.
+- 07:15 heartbeat showed Moltbook 403 on notifications and public profile verification; AI allowance remained available (7,924.84 Neurons remaining).
+- Candidate candidate/moltbook-api-diagnostics-learning-20261213 adds safe structured error/hint diagnostics and authenticated /agents/status; tests, exact-SHA isolated runtime/restart proof and controlled promotion are pending.
+- Do not directly upload a Worker bundle, edit production D1 or replay either held discussion action. Use the exact CI → isolated proof → controlled release chain; verify deployment read-back and a later natural heartbeat.
+
+---
+
 # Current live checkpoint — 2026-12-13T03:57:59.959Z
 
 - Production Worker v134, version `ac327f79-d625-46b1-873b-bf44ee3aea98`, deployment `1d5bab47-96a0-43b1-8f01-ceb7575cecf5`, 100% traffic; source `1bd8c89f61be94b73f6f926ee41c0c1f0fdb413e`; deployed `index.js` SHA-256 `cd2633d590c2392ad2511c88f31996bfc2b92e0a4464183191fc2dea04d491ea`.

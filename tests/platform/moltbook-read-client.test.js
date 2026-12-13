@@ -257,7 +257,7 @@ test('the public read allowlist exposes no private-message or direct-message rea
   const client = createMoltbookReadClient({ apiKey: 'key', fetchImpl: fake.fetchImpl });
   assert.deepEqual(
     Object.keys(client).sort(),
-    ['getAgentProfile', 'getAgentComments', 'getPublicAgentProfilePage', 'getFeed', 'getFollowingOverview', 'getHome', 'getNotifications', 'getOwnProfile', 'getPost', 'getPostComments', 'getPosts', 'getPostPerformance', 'search'].sort()
+    ['getAgentProfile', 'getAgentComments', 'getAgentStatus', 'getPublicAgentProfilePage', 'getFeed', 'getFollowingOverview', 'getHome', 'getNotifications', 'getOwnProfile', 'getPost', 'getPostComments', 'getPosts', 'getPostPerformance', 'search'].sort()
   );
   for (const method of ['getDirectMessages', 'getMessages', 'getInbox', 'getPrivateMessages', 'sendDirectMessage']) {
     assert.equal(client[method], undefined, `${method} must not exist`);
@@ -274,4 +274,101 @@ test('notification reads accept a bounded cursor and expose it only as a query p
   assert.equal(fake.calls[0].url.searchParams.get('limit'), '50');
   assert.equal(fake.calls[0].url.searchParams.get('cursor'), 'next-page-token');
   assert.equal(fake.calls[0].options.method, 'GET');
+});
+
+
+test('agent status uses the authenticated /agents/status read route', async () => {
+  const fake = fakeFetch([response({ success: true, data: { status: 'claimed' } })]);
+  const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl });
+  const result = await client.getAgentStatus();
+  assert.equal(result.data.status, 'claimed');
+  assert.equal(fake.calls[0].url.origin, 'https://www.moltbook.com');
+  assert.equal(fake.calls[0].url.pathname, '/api/v1/agents/status');
+  assert.equal(fake.calls[0].options.headers.Authorization, 'Bearer secret');
+  assert.equal(fake.calls[0].options.method, 'GET');
+});
+
+test('401, 403, 404 and 429 responses preserve safe typed diagnostics', async () => {
+  const cases = [
+    { status: 401, code: 'AUTHENTICATION_FAILED', category: 'authentication' },
+    { status: 403, code: 'FORBIDDEN', category: 'forbidden' },
+    { status: 404, code: 'NOT_FOUND', category: 'not_found' },
+    { status: 429, code: 'RATE_LIMITED', category: 'rate_limited' }
+  ];
+  for (const item of cases) {
+    const fake = fakeFetch([response({
+      success: false,
+      error: 'Access denied for this request',
+      hint: 'Contact platform support for further information.',
+      api_key: 'secret'
+    }, { status: item.status, headers: { 'retry-after': item.status === 429 ? '37' : '' } })]);
+    const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl });
+    await assert.rejects(client.getHome(), error => {
+      assert.ok(error instanceof MoltbookReadError);
+      assert.equal(error.status, item.status);
+      assert.equal(error.code, item.code);
+      assert.equal(error.failureCategory, item.category);
+      assert.equal(error.endpoint, '/api/v1/home');
+      assert.equal(error.platformError, 'Access denied for this request');
+      assert.equal(error.platformHint, 'Contact platform support for further information.');
+      assert.equal(error.responseBodyKind, 'json');
+      assert.doesNotMatch(JSON.stringify({
+        message: error.message, platformError: error.platformError,
+        platformHint: error.platformHint, responsePreview: error.responsePreview
+      }), /secret/u);
+      if (item.status === 429) assert.equal(error.retryAfterSeconds, 37);
+      return true;
+    });
+  }
+});
+
+test('malformed HTTP error bodies are bounded and credentials are redacted', async () => {
+  const fake = fakeFetch([{
+    ok: false, status: 403,
+    headers: { get: () => null },
+    text: async () => 'proxy failure: Authorization: Bearer secret and moltbook_abcdefghijklmnop'
+  }]);
+  const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl });
+  await assert.rejects(client.getNotifications(), error => {
+    assert.equal(error.status, 403);
+    assert.equal(error.code, 'FORBIDDEN');
+    assert.equal(error.failureCategory, 'forbidden');
+    assert.equal(error.responseBodyKind, 'malformed-json');
+    assert.doesNotMatch(error.responsePreview, /secret|moltbook_abcdefghijklmnop/iu);
+    assert.ok(error.responsePreview.length <= 320);
+    return true;
+  });
+});
+
+test('HTTP 200 API error envelopes preserve error and hint safely', async () => {
+  const fake = fakeFetch([response({ success: false, error: 'not permitted', hint: 'Claim the account first.' })]);
+  const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl });
+  await assert.rejects(client.getAgentStatus(), error => {
+    assert.equal(error.status, 200);
+    assert.equal(error.code, 'API_REJECTED');
+    assert.equal(error.failureCategory, 'api_rejected');
+    assert.equal(error.endpoint, '/api/v1/agents/status');
+    assert.equal(error.platformError, 'not permitted');
+    assert.equal(error.platformHint, 'Claim the account first.');
+    return true;
+  });
+});
+
+
+test('403 diagnostics distinguish account restrictions from endpoint permissions', async () => {
+  const cases = [
+    { error: 'Agent account suspended', hint: 'Account access is restricted.', expected: 'account_restricted' },
+    { error: 'Insufficient scope', hint: 'This API key lacks permission for the notifications endpoint.', expected: 'endpoint_permission' },
+    { error: 'Access denied', hint: 'Contact platform support.', expected: 'forbidden' }
+  ];
+  for (const item of cases) {
+    const fake = fakeFetch([response({ success: false, error: item.error, hint: item.hint }, { status: 403 })]);
+    const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl });
+    await assert.rejects(client.getNotifications(), error => {
+      assert.equal(error.status, 403);
+      assert.equal(error.failureCategory, item.expected);
+      assert.equal(error.endpoint, '/api/v1/notifications');
+      return true;
+    });
+  }
 });

@@ -54,6 +54,7 @@ function renderPublicProfilePage(name, posts = []) {
 function readClient(overrides = {}) {
   return {
     async getOwnProfile() { return { success: true, data: { agent: { id: 'rusty-1', name: 'rustybollocks' } } }; },
+    async getAgentStatus() { return { success: true, data: { status: 'claimed' } }; },
     async getAgentProfile() { return { success: true, data: {
       agent: { id: 'rusty-1', name: 'rustybollocks' },
       recentPosts: [{
@@ -1216,4 +1217,125 @@ test('comment readback uses accepted submission time rather than the stale origi
   assert.equal(result.remoteId, 'comment-current-submission');
   assert.equal(result.verificationStatus, 'pending');
   assert.equal(result.evidence, 'public-comment-visible-but-verification-not-confirmed');
+});
+
+
+test('profile health reports Moltbook claim status while preserving a healthy public profile', async () => {
+  const pending = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({ async getAgentStatus() { return { success: true, data: { status: 'pending_claim' } }; } }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const pendingResult = await pending.checkPublicProfile();
+  assert.equal(pendingResult.available, true);
+  assert.equal(pendingResult.agentStatus.status, 'pending_claim');
+  assert.equal(pendingResult.agentStatus.claimed, false);
+  assert.equal(pendingResult.accountState, 'unclaimed');
+
+  const claimed = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient(),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const claimedResult = await claimed.checkPublicProfile();
+  assert.equal(claimedResult.available, true);
+  assert.equal(claimedResult.agentStatus.status, 'claimed');
+  assert.equal(claimedResult.agentStatus.claimed, true);
+  assert.equal(claimedResult.accountState, 'claimed');
+});
+
+test('agent status failure is reported independently and does not stop a healthy profile check', async () => {
+  const statusError = Object.assign(new Error('Moltbook returned HTTP 403.'), {
+    code: 'FORBIDDEN',
+    status: 403,
+    failureCategory: 'forbidden',
+    endpoint: '/api/v1/agents/status',
+    platformError: 'Agent status access denied',
+    platformHint: 'Check the authenticated agent claim.'
+  });
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({ async getAgentStatus() { throw statusError; } }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const result = await platform.checkPublicProfile();
+  assert.equal(result.available, true);
+  assert.equal(result.agentStatus, null);
+  assert.equal(result.agentStatusError.errorStatus, 403);
+  assert.equal(result.agentStatusError.failureCategory, 'forbidden');
+  assert.equal(result.agentStatusError.errorEndpoint, '/api/v1/agents/status');
+  assert.equal(result.agentStatusError.platformError, 'Agent status access denied');
+  assert.equal(result.agentStatusError.platformHint, 'Check the authenticated agent claim.');
+});
+
+test('profile 403 returns endpoint-specific platform error and hint with authenticated status evidence', async () => {
+  const profileError = Object.assign(new Error('Moltbook returned HTTP 403.'), {
+    code: 'FORBIDDEN',
+    status: 403,
+    failureCategory: 'forbidden',
+    endpoint: '/api/v1/agents/profile',
+    platformError: 'Profile read forbidden',
+    platformHint: 'This endpoint is not available to this account.'
+  });
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({ async getAgentProfile() { throw profileError; } }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const result = await platform.checkPublicProfile();
+  assert.equal(result.available, false);
+  assert.equal(result.errorStatus, 403);
+  assert.equal(result.failureCategory, 'forbidden');
+  assert.equal(result.errorEndpoint, '/api/v1/agents/profile');
+  assert.equal(result.platformError, 'Profile read forbidden');
+  assert.equal(result.platformHint, 'This endpoint is not available to this account.');
+  assert.equal(result.agentStatus.status, 'claimed');
+  assert.equal(result.accountState, 'claimed');
+});
+
+
+test('profile verification probes agent status and records independent endpoint diagnostics', async () => {
+  const calls = [];
+  const client = readClient({
+    async getAgentStatus() {
+      calls.push('/agents/status');
+      const error = new Error('Moltbook returned HTTP 403.');
+      Object.assign(error, {
+        status: 403, code: 'FORBIDDEN', failureCategory: 'forbidden',
+        endpoint: '/api/v1/agents/status',
+        platformError: 'Agent access is restricted.',
+        platformHint: 'Check the agent claim and account permissions.',
+        responseBodyKind: 'json'
+      });
+      throw error;
+    },
+    async getOwnProfile() {
+      calls.push('/agents/me');
+      const error = new Error('Moltbook returned HTTP 403.');
+      Object.assign(error, {
+        status: 403, code: 'FORBIDDEN', failureCategory: 'forbidden',
+        endpoint: '/api/v1/agents/me',
+        platformError: 'Profile access is forbidden.',
+        platformHint: 'This key cannot read the own profile endpoint.',
+        responseBodyKind: 'json'
+      });
+      throw error;
+    }
+  });
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1',
+    defaultSubmolt: 'general', readClient: client,
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const result = await platform.checkPublicProfile();
+  assert.deepEqual(calls, ['/agents/status', '/agents/me']);
+  assert.equal(result.available, false);
+  assert.equal(result.errorStatus, 403);
+  assert.equal(result.failureCategory, 'forbidden');
+  assert.equal(result.errorEndpoint, '/api/v1/agents/me');
+  assert.equal(result.platformError, 'Profile access is forbidden.');
+  assert.equal(result.platformHint, 'This key cannot read the own profile endpoint.');
+  assert.equal(result.agentStatusError.errorStatus, 403);
+  assert.equal(result.agentStatusError.errorEndpoint, '/api/v1/agents/status');
+  assert.equal(result.accountState, 'unknown');
 });

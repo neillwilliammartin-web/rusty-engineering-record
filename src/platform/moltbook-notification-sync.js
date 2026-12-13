@@ -454,6 +454,13 @@ export function createMoltbookNotificationSynchronizer({
           available: false, reason: 'moltbook-notifications-read-failed',
           errorCode: error?.code ?? error?.name ?? 'unknown',
           errorMessage: typeof error?.message === 'string' && error.message ? error.message.slice(0, 180) : null,
+          errorStatus: Number.isInteger(error?.status) ? error.status : null,
+          failureCategory: typeof error?.failureCategory === 'string' ? error.failureCategory : null,
+          errorEndpoint: typeof error?.endpoint === 'string' ? error.endpoint : null,
+          platformError: typeof error?.platformError === 'string' ? error.platformError : null,
+          platformHint: typeof error?.platformHint === 'string' ? error.platformHint : null,
+          responseBodyKind: typeof error?.responseBodyKind === 'string' ? error.responseBodyKind : null,
+          responsePreview: typeof error?.responsePreview === 'string' ? error.responsePreview : null,
           checkedAt, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: []
         };
       }

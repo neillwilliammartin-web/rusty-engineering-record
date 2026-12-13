@@ -484,6 +484,16 @@ export async function runHeartbeat(input, ports) {
       available: profileCheck?.available === true,
       reason: profileCheck?.available === true ? null : profileCheck?.reason ?? 'public-profile-unavailable',
       errorCode: profileCheck?.available === true ? null : profileCheck?.errorCode ?? null,
+      errorStatus: profileCheck?.errorStatus ?? null,
+      failureCategory: profileCheck?.failureCategory ?? null,
+      errorEndpoint: profileCheck?.errorEndpoint ?? null,
+      platformError: profileCheck?.platformError ?? null,
+      platformHint: profileCheck?.platformHint ?? null,
+      responseBodyKind: profileCheck?.responseBodyKind ?? null,
+      responsePreview: profileCheck?.responsePreview ?? null,
+      agentStatus: profileCheck?.agentStatus ?? null,
+      agentStatusError: profileCheck?.agentStatusError ?? null,
+      accountState: profileCheck?.accountState ?? 'unknown',
       profileName: profileCheck?.profile?.name ?? null,
       publicRecentPostsCount: Number.isInteger(profileCheck?.publicFeed?.recentPosts) ? profileCheck.publicFeed.recentPosts : null,
       publicRecentCommentsCount: Number.isInteger(profileCheck?.publicFeed?.recentComments) ? profileCheck.publicFeed.recentComments : null,
@@ -510,6 +520,16 @@ export async function runHeartbeat(input, ports) {
           workerRunId: input.runId, wakeSlot: input.wakeSlot ?? null, profileName: input.profileCheckSummary.profileName,
           available: verified, reason: input.profileCheckSummary.reason,
           errorCode: input.profileCheckSummary.errorCode,
+          errorStatus: input.profileCheckSummary.errorStatus,
+          failureCategory: input.profileCheckSummary.failureCategory,
+          errorEndpoint: input.profileCheckSummary.errorEndpoint,
+          platformError: input.profileCheckSummary.platformError,
+          platformHint: input.profileCheckSummary.platformHint,
+          responseBodyKind: input.profileCheckSummary.responseBodyKind,
+          responsePreview: input.profileCheckSummary.responsePreview,
+          agentStatus: input.profileCheckSummary.agentStatus,
+          agentStatusError: input.profileCheckSummary.agentStatusError,
+          accountState: input.profileCheckSummary.accountState,
           publicRecentPostsCount: input.profileCheckSummary.publicRecentPostsCount,
           publicRecentCommentsCount: input.profileCheckSummary.publicRecentCommentsCount,
           publicListedPostsCount: input.profileCheckSummary.publicListedPostsCount,
@@ -604,6 +624,13 @@ export async function runHeartbeat(input, ports) {
         reason: 'notification-inbox-check-failed',
         errorCode,
         errorMessage,
+        errorStatus: Number.isInteger(error?.status) ? error.status : null,
+        failureCategory: typeof error?.failureCategory === 'string' ? error.failureCategory : null,
+        errorEndpoint: typeof error?.endpoint === 'string' ? error.endpoint : null,
+        platformError: typeof error?.platformError === 'string' ? error.platformError : null,
+        platformHint: typeof error?.platformHint === 'string' ? error.platformHint : null,
+        responseBodyKind: typeof error?.responseBodyKind === 'string' ? error.responseBodyKind : null,
+        responsePreview: typeof error?.responsePreview === 'string' ? error.responsePreview : null,
         warnings: [`notification-inbox-check-failed:${errorCode}${errorMessage ? `:${errorMessage}` : ''}`]
       };
     }
@@ -632,7 +659,20 @@ export async function runHeartbeat(input, ports) {
           at: now,
           type: 'notification-inbox-unavailable',
           description: 'Rusty could not read notifications, so notification replies are waiting. Scheduled posts and comments may still continue.',
-          details: { workerRunId: input.runId, wakeSlot: input.wakeSlot ?? null, reason: notificationSync.reason ?? 'unknown', errorCode: notificationSync.errorCode ?? null, errorMessage: notificationSync.errorMessage ?? null }
+          details: {
+            workerRunId: input.runId,
+            wakeSlot: input.wakeSlot ?? null,
+            reason: notificationSync.reason ?? 'unknown',
+            errorCode: notificationSync.errorCode ?? null,
+            errorMessage: notificationSync.errorMessage ?? null,
+            errorStatus: notificationSync.errorStatus ?? null,
+            failureCategory: notificationSync.failureCategory ?? null,
+            errorEndpoint: notificationSync.errorEndpoint ?? null,
+            platformError: notificationSync.platformError ?? null,
+            platformHint: notificationSync.platformHint ?? null,
+            responseBodyKind: notificationSync.responseBodyKind ?? null,
+            responsePreview: notificationSync.responsePreview ?? null
+          }
         });
       }
     }
