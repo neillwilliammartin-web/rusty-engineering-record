@@ -351,7 +351,8 @@ test('controlled correction prompt includes the current local-check lesson and a
     }]
   });
   assert.match(prompt, /one controlled correction pass/iu);
-  assert.match(prompt, /Quote full number phrases and any explicit units exactly; quote the final question/iu);
+  assert.match(prompt, /Quote full number phrases and any explicit units exactly/iu);
+  assert.match(prompt, /quote the final question/iu);
   assert.match(prompt, /return a complete fresh JSON solution/iu);
 });
 
