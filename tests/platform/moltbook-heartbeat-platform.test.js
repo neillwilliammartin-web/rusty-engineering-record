@@ -1247,7 +1247,7 @@ test('pending public post is owner-visible when the rendered profile and individ
   assert.equal(result.available, true);
   assert.equal(result.visible, true);
   assert.equal(result.verified, false);
-  assert.equal(result.verificationStatus, 'unverified');
+  assert.equal(result.verificationStatus, 'pending');
   assert.equal(result.evidence, 'individual-post-visible-but-verification-pending');
 });
 
