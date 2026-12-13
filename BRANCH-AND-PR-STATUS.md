@@ -1,6 +1,17 @@
+# Latest release and PR correction — 13 December 2026, 01:53 UTC
+
+- Production Worker v124 is live at 100% traffic: version `afce196b-de70-4f95-9810-b52cf5ff621c`, deployment `b3560497-43fc-4da5-8e83-05eaacf11213`, source commit `46fdf06bdbd512ac879c6a9ec8a166f5048b5475`, bundle SHA-256 `7831f81dae2f39d64cb861840ab92104a265b72186d5a301ff95cece8e9c2dae`.
+- Cron remains `15,45 * * * *`; live D1 mode is observation, with an active logical heartbeat. Observation performs real public work.
+- PR #172 (`rusty-public-readback-recovery-v2-20261213`) is the consolidated active candidate for the timestamp and client-rendered profile readback fixes. It is based on v124's exact source commit and must pass source CI plus exact-SHA isolated restart proof before merge.
+- PR #170 is closed unmerged as superseded. PR #171 is a duplicate profile-only candidate; once PR #172's exact-SHA checks pass, close #171 in favour of the consolidated fix.
+- Two observation comments are publicly visible: one pending Moltbook verification, one verified. Both remain held for readback-only recovery; no resubmission. Five new post slots are queued for 13 December; first due at 09:00 UTC.
+- Current account-wide AI usage is 70.827 Neurons across 11 inferences; production D1 measured ledger is 61.636 Neurons across 11 reservations. Difference 9.191 Neurons, within the 10,000 daily cap; preserve budget guards.
+
+---
+
 # Rusty branch and pull-request register
 
-> **Latest correction — 13 December 2026, post-v123 release:** PR #155 is merged as `35b8fd4c50273f61f103cf89f1efee1be61f9423`; source CI passed 968/968, the exact-SHA two-version restart proof passed, and controlled release `49049600640` deployed Worker v123 at 100% traffic. Bundle SHA-256 is `456476040ae32971638096634f55715c2716800c9febeaaa070a6698b02ca44d`. Production remains paused with `stopReason=safety-hold`, `pausedFromMode=safety-hold`, D1 operation version 627. The 01:15 Cron wake safely produced no heartbeat or public/AI work. The historical AI audit below is superseded: the isolated test Worker had 128 historical versions in the 03:38–17:20 window, sampled AI-bound manifests, and 701 fetch invocations; it is a plausible contributor to Gemma usage but does not explain the 390 GPT-OSS successes. Nine pending-verification posts and two accepted submissions without remote IDs remain held. See `WORK-RESUME-STATE.md` and `AI-USAGE-RECONCILIATION-2026-12-13.md`. Do not resume.
+**Historical v123 correction — superseded by the latest v124 checkpoint above:** PR #155 deployed v123, then PR #? challenge-solver release commit `46fdf06bdbd512ac879c6a9ec8a166f5048b5475` deployed v124. Current mode is observation, not paused. See the latest checkpoint and handover for live state.
 
 
 **Snapshot:** 2026-12-13 (post-v123 release). This is an inventory, not a deployment instruction. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) is the authoritative post-deployment handover; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the release procedure.
