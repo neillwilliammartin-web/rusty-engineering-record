@@ -371,7 +371,13 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         -- a held readback-recovery job must not bypass that expiry.
         AND (COALESCE(json_extract(payload_json,'$.kind'),'')<>'notification-reply' OR
           datetime(COALESCE(json_extract(payload_json,'$.payload.notificationReceivedAt'),scheduled_at,created_at),'+72 hours')>=datetime(?))
-        ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`,timestamp,timestamp,timestamp,timestamp,bounded);
+        -- Initial discussion comments have a 24-hour freshness window; following
+        -- actions use the same six-hour evidence freshness enforced by the executor.
+        AND (COALESCE(json_extract(payload_json,'$.kind'),'') NOT IN ('thread-participation','ordinary-comment') OR
+          datetime(COALESCE(scheduled_at,created_at),'+24 hours')>=datetime(?))
+        AND (COALESCE(json_extract(payload_json,'$.kind'),'')<>'follow-agent' OR
+          datetime(COALESCE(json_extract(payload_json,'$.payload.followingStateObservedAt'),scheduled_at,created_at),'+6 hours')>=datetime(?))
+        ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`,timestamp,timestamp,timestamp,timestamp,timestamp,timestamp,bounded);
       return result.map(parse);
     },
     savePublicActionIntent, recordPublicOutcome,
