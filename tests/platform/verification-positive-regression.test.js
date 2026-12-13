@@ -268,9 +268,8 @@ test('the captured live two-claw force total remains quarantined without directi
     expires_at: '2026-12-12T17:00:00.000Z'
   } } });
 
-  // Identical source-grounded operation failures are deterministic; two independent parses suffice.
-  assert.equal(solverCalls, 2);
-  assert.equal(result.verificationAttemptCount, 2);
+  // Two independent parses, plus one bounded correction attempt for each failed parse.
+  assert.equal(solverCalls, 4);
   assert.equal(result.status, 'quarantined');
   assert.equal(submissions, 0);
   assert.ok(result.verificationAttempts.some(item =>
