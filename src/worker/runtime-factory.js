@@ -67,9 +67,9 @@ const AI_FREE_DAILY_LIMIT = 10_000;
 // expected daily call count and output-token ceiling for that work lane.
 const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiScheduledPosts', purpose: 'scheduled-posts', model: DEFAULT_WRITING_MODEL, calls: 5, maxInputChars: 4_299, maxOutputTokens: 320 },
-  { bucket: 'aiCommunityComments', purpose: 'community-comments', model: DEFAULT_WRITING_MODEL, calls: 20, maxInputChars: 689, maxOutputTokens: 192 },
+  { bucket: 'aiCommunityComments', purpose: 'community-comments', model: DEFAULT_WRITING_MODEL, calls: 5, maxInputChars: 689, maxOutputTokens: 192 },
   { bucket: 'aiCommunityCommentRepairs', purpose: 'community-comment-repair', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 689, maxOutputTokens: 512 },
-  { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 3_444, maxOutputTokens: 120 },
+  { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 10, maxInputChars: 3_444, maxOutputTokens: 120 },
   { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: DEFAULT_WRITING_MODEL, calls: 40, maxInputChars: 1_600, maxOutputTokens: 192 },
   { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 27, maxInputChars: 1_280, maxOutputTokens: 112 },
   // The one controlled community-comment repair uses the compact 689-character prompt and its full 512-token output reservation.
@@ -77,7 +77,7 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 72, maxInputChars: 2_500, maxOutputTokens: 192 },
   // Reserve two low-priority private recommendations separately so they cannot
   // consume capacity already allocated to the scheduled public work lanes.
-  { bucket: 'aiResearchRecommendations', purpose: 'research-recommendation', model: DEFAULT_WRITING_MODEL, calls: 2, maxInputChars: 12_000, maxOutputTokens: 400 }
+  { bucket: 'aiResearchRecommendations', purpose: 'research-recommendation', model: DEFAULT_WRITING_MODEL, calls: 1, maxInputChars: 12_000, maxOutputTokens: 400 }
 ]);
 
 function calculateAiDailyBudget() {
