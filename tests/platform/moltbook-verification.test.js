@@ -138,7 +138,7 @@ test('the solver prompt warns against repeating an answer from a recorded failur
   });
   assert.match(prompt, /Failure lesson: Force direction must be explicit/iu);
   assert.match(prompt, /Failure lesson: Use one complete operation cue; conflicts hold/iu);
-  assert.match(prompt, /Force vectors need explicit same/opposite direction; scalar scaling needs none/iu);
+  assert.ok(prompt.includes('Force vectors need explicit same/opposite direction; scalar scaling needs none'));
   assert.match(prompt, /Use complete operation phrases/symbols only; ignore names\/OCR\/partial words; hold conflicts/iu);
   assert.equal(prompt.includes('99.00'), false);
 });
@@ -420,7 +420,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.match(prompt,/distractor/iu);
  assert.match(prompt,/same physical quantity and dimension/iu);
  assert.match(prompt,/A speed change explicitly phrased as accelerates\/slows by X may inherit one unambiguous speed unit/iu);
- assert.match(prompt,/Force vectors need explicit same/opposite direction; scalar scaling needs none/u);
+ assert.ok(prompt.includes('Force vectors need explicit same/opposite direction; scalar scaling needs none'));
  assert.match(prompt,/Use complete operation phrases/symbols only; ignore names\/OCR\/partial words; hold conflicts/u);
  assert.match(prompt,/Missing or conflicting cues/iu);
  assert.match(prompt,/Quote full number phrases and any explicit units exactly/iu);
