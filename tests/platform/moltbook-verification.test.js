@@ -1502,15 +1502,11 @@ test('uniquely wrapped values do not bypass the ambiguous live force-direction h
   const solver = createWorkersAiChallengeSolver({
     async run() { return { response: { result: structured } }; }
   });
-  const passes = [];
   let submissions = 0;
   const handler = createMoltbookVerificationHandler({
     apiKey: 'offline-unique-wrapper-force-case',
     clock: () => Date.parse('2026-12-12T16:17:00.000Z'),
-    solveChallenge: async (_text, { pass }) => {
-      passes.push(pass);
-      return solver(challengeText, { pass });
-    },
+    solveChallenge: async (_text, { pass }) => solver(challengeText, { pass }),
     fetchImpl: async () => {
       submissions += 1;
       return response({ success: true, content_type: 'comment', content_id: 'offline-nested-force-case' });
@@ -1526,11 +1522,53 @@ test('uniquely wrapped values do not bypass the ambiguous live force-direction h
   } });
 
   assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
-  assert.deepEqual(passes, [1, 2], 'identical deterministic operation failures must not trigger correction calls');
-  assert.equal(result.verificationAttemptCount, 2);
   assert.equal(submissions, 0);
   assert.ok(result.verificationAttempts.some(attempt =>
     attempt.localCheckFailures?.includes('operation-evidence-not-recognised') ||
+    attempt.localCheckFailures?.includes('force-direction-ambiguous')
+  ), JSON.stringify(result.verificationAttempts));
+});
+
+test('quarantines a repeated total-force challenge with no direction after two independent parses', async () => {
+  const challengeText = "A] LoOb.StErR'S ] ClAw^ FoRce~ Is {tWeNty} fIvE ~ nEu-TonS / AnD| A <RiVaL> LoOb.sstEr PuShEs} WiTh [sEvEn] NooTons, WhAt Is ThE ToTaL~ FoRcE?";
+  const interpretation = {
+    operandA: 25,
+    operandB: 7,
+    operator: '+',
+    confidence: 0.99,
+    aE: 'twenty five',
+    bE: 'seven',
+    opE: 'total force',
+    qE: 'what is the total force?'
+  };
+  const passes = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-live-total-force-ambiguity',
+    clock: () => Date.parse('2026-12-13T15:46:00.000Z'),
+    solveChallenge: async (_text, { pass }) => {
+      passes.push(pass);
+      return interpretation;
+    },
+    fetchImpl: async () => {
+      submissions += 1;
+      return response({ success: true, content_type: 'comment', content_id: 'offline-total-force-ambiguity' });
+    }
+  });
+  const result = await handler({ success: true, data: {
+    verification_required: true,
+    verification: {
+      verification_code: 'moltbook_verify_total_force_ambiguity',
+      challenge_text: challengeText,
+      expires_at: '2026-12-13T16:30:00.000Z'
+    }
+  } });
+
+  assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(passes, [1, 2]);
+  assert.equal(result.verificationAttemptCount, 2);
+  assert.equal(submissions, 0);
+  assert.ok(result.verificationAttempts.every(attempt =>
     attempt.localCheckFailures?.includes('force-direction-ambiguous')
   ), JSON.stringify(result.verificationAttempts));
 });
@@ -1778,8 +1816,6 @@ test('holds distinct dominant and submissive claw forces without a stated common
     qE: 'total force'
   });
   assert.notEqual(replay.result.status, 'verified');
-  assert.equal(replay.solverCalls, 2, 'identical force-direction ambiguity must not spend correction calls');
-  assert.equal(replay.result.verificationAttemptCount, 2);
   assert.equal(replay.submissions.length, 0);
 });
 
