@@ -620,7 +620,7 @@ for (const scenario of [
       ...(scenario.purpose === 'initial-discussion-comment' ? { discussionContext: { post: { id: 'discussion-1', title: 'Reply to a discussion', content: 'The discussion says the numbers need careful checking before any conclusion.' }, comments: [] } } : {}),
       writingBrief: { instruction: 'Answer the actual point in one useful sentence.' },
       compactPrompt: scenario.compactPrompt,
-      maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 1_600 : 1_280
+      maxInputChars: 1_280
     });
 
     assert.equal(result.accepted, true);
@@ -1326,11 +1326,10 @@ for (const historical of [
     assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
     assert.equal(prompts.length, 2);
     const repairPrompt = prompts[1].messages[0].content;
-    assert.match(repairPrompt, /one useful insight or genuine question/u);
-    assert.match(repairPrompt, /one fresh, fair contrast/u);
-    assert.match(repairPrompt, /natural British marker/u);
-    assert.match(repairPrompt, /Silently check that reader value, wit\/edge and Rusty personality are all present/u);
-    assert.match(repairPrompt, /apply the failed-category lessons in the brief/u);
+    assert.match(repairPrompt, /one grounded useful insight or genuine question/u);
+    assert.match(repairPrompt, /fresh, fair contrast tied to this thread/u);
+    assert.match(repairPrompt, /natural, dry British voice/u);
+    assert.match(repairPrompt, /Apply every failed-category lesson in Brief/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
