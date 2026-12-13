@@ -1677,8 +1677,8 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Compounds: twenty-five=25.',
       'A speed change explicitly phrased as accelerates/slows by X may inherit speed units; never cross dimensions.',
       'Missing or conflicting cues: confidence below 0.95; never guess or mix dimensions.',
-      'Force direction explicit; scalar scaling needs none.',
-      'Use explicit operation cues; ignore names/OCR/partial words; hold conflicts.',
+      'Force vectors need explicit same/opposite direction; scalar scaling needs none.',
+      'Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts.',
       'JSON: operandA, operandB, operator, confidence, aE, bE, opE, qE; Primitive values only; no nested objects.',
       correction,
       'Puzzle:', JSON.stringify(puzzle)
