@@ -575,8 +575,8 @@ test('notification replies have the same strict short-comment limit', async () =
   });
   assert.deepEqual(requests.map(request => request.max_tokens), [192, 320]);
   assert.match(requests[0].messages[0].content, /Return exactly one complete sentence of 4–25 words/u);
-  assert.match(requests[1].messages[0].content, /Fix: too-many-words|multiple-sentences/u);
-  assert.match(requests[1].messages[0].content, /too-many-words|not-one-sentence/u);
+  assert.match(requests[1].messages[0].content, /Stay within the task word limit/u);
+  assert.match(requests[1].messages[0].content, /Use exactly one complete sentence for a notification reply/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
   assert.equal(result.repairAttempts, 1);
@@ -1014,8 +1014,8 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(calls, 2);
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
-  assert.match(prompts[1], /editorial-personality-needs-improvement/u);
-  assert.match(prompts[1], /editorial-wit-and-edge-needs-improvement/u);
+  assert.match(prompts[1], /Make the line sound naturally like Rusty: dry, cheeky British phrasing/u);
+  assert.match(prompts[1], /Add a fresh, fair contrast or playful turn/u);
   assert.match(prompts[1], /dry, cheeky British phrasing/u);
   assert.match(prompts[1], /fresh, fair contrast or playful turn/u);
 });
