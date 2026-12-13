@@ -147,3 +147,25 @@ test('all 45 sanitised historical failure patterns remain mapped to explicit no-
     assert.ok(prompt.includes(instruction), record.caseId + ': lesson not injected');
   }
 });
+
+test('production lobster OCR failure prompt separates number words from unit labels', async () => {
+  let capturedPrompt = '';
+  const solver = createWorkersAiChallengeSolver({
+    run: async (_model, request) => {
+      capturedPrompt = request.messages[0].content;
+      return { response: JSON.stringify({
+        operandA: 33, operandB: 12, operator: '*', confidence: 0.99,
+        aE: 'ThIrTy] ThReE', bE: 'TwElVe',
+        opE: '^TiMeS<', qE: 'WhAtS\\\\ tHe~ PrOdUcT?'
+      }) };
+    }
+  });
+  const challenge = 'LoB]sT-eR ]sWiMmS~ aT^ vElOocItyyy, Um] ClAw F/oRCe Is Lo.bS tE rr ed As Noo-ToNs, ThIrTy] ThReE ^TiMeS< TwElVe, WhAtS\\\\ tHe~ PrOdUcT?';
+  const result = await solver(challenge, { pass: 1 });
+  assert.equal(result.operandA, 33);
+  assert.equal(result.operandB, 12);
+  assert.match(capturedPrompt, /unit names .* labels, never numbers/u);
+  assert.match(capturedPrompt, /ThIrTy\] ThReE=33 and TwElVe=12/u);
+  assert.match(capturedPrompt, /return JSON numeric values, not quoted unit labels/u);
+  assert.match(capturedPrompt, /Never borrow a unit across different physical quantities/u);
+});
