@@ -149,9 +149,11 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
   if (!conversationSaved) {
     return { status: 'partial', job: updated, resolution, publicReadback: state, publicWrites: 0, ordinaryCommentsSent: 0, reconciledExistingReservation: true };
   }
+  // Readback is observation only: it must not consume a public-write gap
+  // or a comment-attempt slot. The uncertain original reservation remains
+  // protected from resubmission, while unrelated work stays eligible.
   return { status: 'processed', job: updated, resolution, publicReadback: state,
-    publicWrites: 0, ordinaryCommentsSent: 0, reconciledExistingReservation: true,
-    conservativeWriteGapStartedAt: now };
+    publicWrites: 0, ordinaryCommentsSent: 0, reconciledExistingReservation: true };
 }
 
 export async function executeCommunityActionJob({ job, now, storage, communityActions, jobs }) {
