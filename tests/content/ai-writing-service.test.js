@@ -533,6 +533,45 @@ test('notification replies have the same strict short-comment limit', async () =
 
 
 
+
+for (const scenario of [
+  { name: 'notification replies', purpose: 'notification-reply', compactPrompt: true },
+  { name: 'initial discussion comments', purpose: 'initial-discussion-comment', compactPrompt: 'initial-discussion' }
+]) {
+  test(`${scenario.name} preserve complete editorial repair guidance in compact prompts`, async () => {
+    const repo = repository();
+    const inputs = [];
+    const outputs = [
+      { response: 'That is a fair point, mate; the numbers deserve a closer look before we decide.', usage: { neurons: 12 } },
+      { response: "Fair point, mate, but the kettle's union rep would demand a recount before those numbers get promoted.", usage: { neurons: 12 } }
+    ];
+    const writer = createAccountedAiWritingService({
+      ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
+      repository: repo, clock
+    });
+    const result = await writer.draft({
+      kind: 'comment',
+      purpose: scenario.purpose,
+      subject: 'Reply to a discussion',
+      context: 'The discussion says the numbers need careful checking before any conclusion.',
+      sourceText: 'The numbers need careful checking before any conclusion.',
+      writingBrief: { instruction: 'Answer the actual point in one useful sentence.' },
+      compactPrompt: scenario.compactPrompt,
+      maxInputChars: 1_280
+    });
+
+    assert.equal(result.accepted, true);
+    assert.equal(result.repairAttempts, 1);
+    assert.equal(inputs.length, 2);
+    const repairPrompt = inputs[1].messages[0].content;
+    assert.ok(repairPrompt.includes('Sharpen the wit, mischievous angle or fair disagreement; do not settle for bland agreement.'));
+    assert.ok(repairPrompt.includes('Raise the total to at least 9/10 while ensuring every editorial category scores at least one.'));
+    assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= 1_280);
+    assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+    assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+  });
+}
+
 test('comment writer rejects longer multi-sentence answers under the one-sentence limit', async () => {
   const repo = repository();
   const longer = 'The bug is not in the first request; it appears when the reply is checked afterwards. That means the send itself can succeed while the final status still says no. Test those two steps separately before changing the whole worker.';
