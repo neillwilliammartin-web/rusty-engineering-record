@@ -134,7 +134,9 @@ function nextOfficialCronWake(nowMs) {
   return next.toISOString();
 }
 
-const PUBLIC_READBACK_RECOVERY_INTERVAL_MS = 30 * 60_000;
+// Accepted writes can appear in the author-filtered profile feed after a short indexing delay.
+// Retry only the public readback promptly; the uncertain action is never resubmitted.
+const PUBLIC_READBACK_RECOVERY_INTERVAL_MS = 5 * 60_000;
 
 function publicProfileListCounts(publicFeed) {
   const posts = Array.isArray(publicFeed?.posts) ? publicFeed.posts
