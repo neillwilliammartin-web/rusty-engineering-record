@@ -1,5 +1,6 @@
 name: Rusty controlled production release
-# Sole owner-authorized production promotion path.\n# Normal route: owner-originated release-branch push -> exact-SHA isolated success -> guarded production promotion.
+# Sole owner-authorized production promotion path.
+# Normal route: owner-originated release-branch push -> exact-SHA isolated success -> guarded production promotion.
 
 on:
   workflow_dispatch:
