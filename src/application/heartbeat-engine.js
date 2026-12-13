@@ -623,8 +623,8 @@ export async function runHeartbeat(input, ports) {
         const outcome = typeof ports.storage.getPublicOutcome === 'function'
           ? await ports.storage.getPublicOutcome(candidate.id) : null;
         const outcomeAllowsReadback = !outcome ||
-          (outcome.resolution?.state === 'uncertain' &&
-            ['accepted', 'timeout', 'unknown-before-recovery'].includes(outcome.transportOutcome));
+          (['accepted', 'timeout', 'unknown-before-recovery'].includes(outcome.transportOutcome) &&
+            !['visible', 'not-visible'].includes(outcome.resolution?.state));
         if (outcomeAllowsReadback) heldReadbackRecoveryIds.add(candidate.id);
       } catch {
         // An unreadable intent/outcome remains held; never guess and never submit.
