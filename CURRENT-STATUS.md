@@ -1,3 +1,14 @@
+## 2026-12-13T10:15Z — Current production and candidate state (RUSTY-20261213-1015-001)
+
+- **Production:** Worker v140 (`c34ec669-c32c-4fa7-99f6-c127e831710a`) remains at 100%; D1 ONLINE; Cron `15,45 * * * *`; public actions enabled; live test mode false.
+- **Latest natural slots:** 08:45 Profile B, 09:15 Profile A and 09:45 Profile B all completed-with-holds. The 08:45 timed-out discussion reply remains uncertain and must not be resubmitted. No public post, comment or notification reply was confirmed in these three slots.
+- **Social activity:** 09:45 queued one initial discussion comment after first-pass editorial acceptance, but did not publish it. The notification reply was rejected after one repair. The 09:00 Participation post was deferred on an AI-provider error. No challenge was available to prove the new verification preflight.
+- **Inbox:** 50 unread; per-post scanning is advancing, but the global page cursor remains held until the page is complete. A comment retry marker remains because only 8 IDs are stored against `/home` reporting 35 unread and no continuation cursor. The second 09:45 inbox read failed after the existing one retry. Do not force cursors or acknowledge notifications merely because seen.
+- **Candidate:** `rusty-one-release-candidate-read-retry-20261213`, commit `06fac4df680dd266d6acfce34bc74131e9af93a7`; raises transient idempotent GET retries from one to two. Test-only red run `49097079008` failed the two new assertions as expected; Source CI `49097209606` is running. Not yet a PR or production release.
+- **No production D1 writes, public submissions, credentials, AI limits, bindings, Cron or operating-mode changes were made by this investigation.**
+
+---
+
 ## 2026-12-13T10:00:30.542Z — Corrected 08:45 heartbeat reconciliation (RUSTY-20261213-1000-001)
 
 The complete two-step D1 report and Cloudflare invocation telemetry supersede the abbreviated 08:46:36 handover below. No production configuration or public action was changed during this read-only reconciliation.

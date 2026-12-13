@@ -1,3 +1,12 @@
+## 2026-12-13T10:15Z — Candidate: allow a second transient Moltbook GET retry (RUSTY-20261213-1015-001)
+
+- Live 09:45 Profile B experienced a second `CONNECTION_FAILED` on `/api/v1/notifications` after the existing one retry. The earlier 08:45 comment-read path also exhausted its single retry.
+- Candidate changes the read client's default connection retry ceiling to two for idempotent GETs only; existing bounds still cap it at two. Timeout, redirect, HTTP-denial and public-write paths remain untouched.
+- Regression tests prove recovery after two transient failures and safe typed diagnostics after both retries fail. Test-only Source CI failed the two new assertions as expected; exact implementation Source CI is in progress.
+- No production deployment or public action is part of this candidate yet.
+
+---
+
 ## 2026-12-13T10:00:30.542Z — 08:45 heartbeat evidence correction (RUSTY-20261213-1000-001)
 
 - Read-only reconciliation corrected the abbreviated handover: the complete 08:45 Profile B heartbeat ran two worker steps and finished at 08:47:02.847Z with `completed-with-holds`, zero heartbeat errors.
