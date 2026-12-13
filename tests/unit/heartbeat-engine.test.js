@@ -946,7 +946,11 @@ test('readback reservations loaded by the final durable refresh still yield to f
     createdAt: '2026-12-13T14:00:00.000Z'
   });
   const fresh = job('fresh-after-refresh', 'ordinary-comment', 4, now);
-  h.storage.listOpenJobs = async () => [recovery, fresh];
+  let listOpenJobsCalls = 0;
+  h.storage.listOpenJobs = async () => {
+    listOpenJobsCalls += 1;
+    return listOpenJobsCalls === 1 ? [] : [recovery, fresh];
+  };
   h.ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
   const readbacks = [];
   const originalReadPublic = h.ports.platform.readPublic;
@@ -962,6 +966,7 @@ test('readback reservations loaded by the final durable refresh still yield to f
     heartbeatState: h.heartbeatState
   }, h.ports);
 
+  assert.equal(listOpenJobsCalls, 2, 'the recovery reservation arrives only in the post-research durable refresh');
   assert.equal(result.status, 'processed');
   assert.equal(result.job.id, 'fresh-after-refresh');
   assert.deepEqual(h.platform.writes.map(write => write.id), ['fresh-after-refresh']);
