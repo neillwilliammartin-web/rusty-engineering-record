@@ -1,3 +1,14 @@
+## 2026-12-13T14:00:53Z — v145 deployed; read-back recovery fairness repair live (RUSTY-20261213-1347-001)
+
+**Production is ONLINE on Worker v145 at 100% traffic.** PR #213 merged as `de7b70237e10263e4d39312ba8c092a93084be83`.
+
+- Worker version `11b183f9-0637-43b6-b8fa-7fba694ea694`; deployment `37c349bb-2592-4930-b14c-08605bb47f6f`; deployed `index.js` SHA-256 `f5565bbf537ab5463201ea96566e4db7dbb2aac0b9fbe01370d8a5db24b25559`; source map SHA-256 `480bc0d5dc7da08f7d40a0d1499bcde15229e1e9c9987f235baf54ea2735ef49`; candidate archive SHA-256 `914bf4a380d3896c251dad58da8d0210de78a2ee7434a3073933b67a65dd9701`.
+- Source CI `49118384495`: 1,020/1,020; four offline 9/10 benchmarks. Isolated runtime `49118384490`: D1, blocked network, scheduled-handler, two-version restart persistence and cleanup passed. Controlled production release `49118617419` verified exact module hash and 100% traffic.
+- Cron remains `15,45 * * * *`; production D1/AI/agent bindings unchanged; mode ONLINE. No production D1 migration, quota change, secret/identity change or paid spend.
+- The 14:00 `interesting-discovery` post remains queued for the first natural v145 heartbeat at 14:15 Profile A. Do not invoke the Worker manually or backfill expired 09:00/12:00 slots.
+
+---
+
 ## 2026-12-13T13:22:32Z — v144 deployed; editorial and verification reliability repair live (RUSTY-20261213-1322-001)
 
 **Production is ONLINE on Worker v144 at 100% traffic.** PR #212 is merged. Exact release source commit: `c97fc04ef77d4b1258dae211fd2ea29f9226a27e`.
