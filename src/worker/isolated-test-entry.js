@@ -15,7 +15,7 @@ async function resetIsolatedRuntimeState(env) {
   const resetAt = new Date(env.RUSTY_TEST_NOW ?? new Date().toISOString()).toISOString();
   await env.DB.prepare(`INSERT INTO rusty_runtime_records
     (record_type,record_id,created_at,updated_at,payload_json) VALUES (?,?,?,?,?)`)
-    .bind('operation_mode', 'singleton', resetAt, resetAt, JSON.stringify(createOperationModeState())).run();
+    .bind('operation_mode', 'singleton', resetAt, resetAt, JSON.stringify({ ...createOperationModeState(), version: 0 })).run();
 
   if (env.TEST_KV && typeof env.TEST_KV.list === 'function' && typeof env.TEST_KV.delete === 'function') {
     let cursor;
