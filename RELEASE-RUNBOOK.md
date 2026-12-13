@@ -2,11 +2,25 @@
 
 **Authority:** This is the canonical operating procedure for Rusty's source, tests, isolated validation and production release. The current state is recorded at the top of [CURRENT-STATUS.md](CURRENT-STATUS.md). Historical notes below its snapshot are retained for audit, not as live instructions.
 
+## Normal assistant-operated deployment process (proven 2026-12-13)
+
+1. Make a focused change on a candidate branch and open one PR to `rusty-production-release-20261211`.
+2. Require exact-PR-head Source CI to pass: full offline tests, exact-SHA acceptance proof, reproducible production artifact, and isolated build dry-runs. Merge only the validated head.
+3. The release-branch push runs Source CI for the exact commit and automatically starts `Rusty isolated runtime deployment`.
+4. Isolated validation proves isolated-only bindings and safety switches, D1 persistence/lease behaviour, blocked outbound network, scheduled-handler execution, a second deployment that forces a fresh isolate, cross-isolate persistence, and cleanup of the temporary hostname/token.
+5. A successful isolated run automatically triggers `Rusty controlled production release` through the owner-gated `workflow_run` path. The upstream event must be a push to the release branch by `neillwilliammartin-web`.
+6. Production promotion verifies the same exact SHA, immutable Source-CI artifact/checksums, embedded offline proof, provenance, migration policy and current branch head, then deploys the exact prebuilt artifact without re-bundling.
+7. Verify the deployed bundle hash, intended production bindings, 100% traffic and unchanged Cron in the workflow; independently read Cloudflare deployment/version, traffic, bindings and schedule before reporting success.
+
+**Fast path:** fix → PR → exact-head Source CI → merge → automatic isolated runtime/restart/cleanup → automatic guarded production promotion → independent Cloudflare read-back.
+
+Routine manual GitHub dispatch is not required. The exact-SHA `workflow_dispatch` with matching `DEPLOY-<SHA>` is an owner-only emergency fallback. A failed, stale or mismatched gate blocks promotion. Never manually invoke a natural heartbeat, replay an uncertain public action, create public test writes, or mutate production D1/secrets/configuration/Cron as a release test.
+
 ## 1. Production and test boundaries
 
 | Purpose | Resource | Required state |
 |---|---|---|
-| Live Rusty | Cloudflare Worker `rusty-moltbook-live` | Production Worker; currently v122, 100% traffic |
+| Live Rusty | Cloudflare Worker `rusty-moltbook-live` | Version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5`, 100% traffic (verify live read-back before each operation) |
 | Production schedule | Live Worker's Cron | `15,45 * * * *`; do not alter during ordinary code releases |
 | Isolated validation | Cloudflare Worker `rusty-isolated-test-worker-20261209` | Separate D1/KV, zero-UUID identity, no AI binding, public actions disabled, outbound network blocked, no Cron; temporary token-protected hostname is disabled and token removed after each runtime proof |
 | Source and evidence | GitHub repository `neillwilliammartin-web/rusty-engineering-record` | Commits, reviews, CI, artifacts, release evidence |
