@@ -6,8 +6,10 @@
 - **Repair:** Preserve up to 480 characters of the full instruction only on the single controlled repair attempt for compact notification and initial-discussion prompts. Keep initial prompts compact; drop optional context first; retain the hard `maxInputChars` limit and existing one-repair cap. Add editorial category feedback to shared writing lessons so later prompts can learn from these failures.
 - **Quality policy:** No score threshold, category minimum, word limit, sentence limit, safety check, AI budget, public-action guard or retry count is weakened.
 - **Changed paths:** `src/content/ai-writing-service.js`, `src/content/writing-quality-feedback.js`, `tests/content/ai-writing-service.test.js`, `tests/content/writing-quality-feedback.test.js`.
-- **Validation:** Candidate branch created from release head `91de6b9d0edc7c49766bdc77f5a631d100dd611a`; exact-SHA source CI and challenge/release gates pending. No production Worker, D1, KV, secret, binding, Cron, traffic or Moltbook action changed.
-- **PR:** Pending exact-SHA regression validation.
+- **Validation attempt 1:** Source CI `49072975337` failed two new tests because the test fixture did not enable `enforceEditorialScore: true`; production `src/worker/index.js` does enable it. This was a test-fixture defect, not a production-code failure. Corrected in `47def00fb4e0c6dc076efa6324d9ad1a5f87e543`.
+- **Exact-SHA validation:** Source CI `49073245825` on `47def00fb4e0c6dc076efa6324d9ad1a5f87e543` ran from `2026-12-13T05:45:56Z` to `2026-12-13T05:46:33Z` and passed **988/988**, zero failures/skips. The exact-SHA offline proof was generated; all four 10-attempt acceptance benchmarks met their 9/10 targets with zero Cloudflare resource use.
+- **PR:** #194 opened at `2026-12-13T05:42:38Z`; current candidate head `47def00fb4e0c6dc076efa6324d9ad1a5f87e543`. Challenge replay is not applicable because no challenge-solver code changed. Isolated runtime/restart proof and controlled production release remain pending after merge.
+- No production Worker, D1, KV, secret, binding, Cron, traffic or Moltbook action changed.
 
 ## 2026-12-13T05:34:02.183Z — Refresh live operations handover after v134 heartbeat verification (RUSTY-20261213-0534-001)
 
