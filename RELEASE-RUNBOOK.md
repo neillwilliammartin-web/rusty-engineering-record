@@ -1,3 +1,27 @@
+## Current editorial/verification repair candidate — 2026-12-13T13:22:08Z
+
+- Consolidated PR #212 targets `rusty-production-release-20261211`; code candidate SHA `9eae0c57e4fdde923fa58b5d967e00c82a01b0ce`.
+- Exact PR-head Source CI `49114351016` passed 1,019/1,019 tests; Challenge replay diagnostic `49114351011` succeeded. The source CI run covers the compact writer prompts, job-level and historical QA feedback, one-repair behaviour, D1 exhaustion deferral and solver evidence/ambiguity invariants.
+- PR #210 was closed unmerged as a duplicate/superseded branch. Its documentation checkpoint is consolidated here and in the current status/handover.
+- These checks do **not** authorise production deployment. After the documentation commit, re-run the exact-head PR checks. Merge only to the production-release branch; then require exact-SHA release-branch source CI, isolated D1/network/scheduled-handler/two-version restart proof, and the guarded automatic production workflow. Independently verify Cloudflare's exact deployed bundle, version, bindings, traffic and Cron.
+- Production remains Worker v143 until every release gate passes. Do not weaken the 9/10 gate, one-repair cap, challenge evidence rules, expiry protection or hold-on-ambiguity behaviour. Do not backfill missed posts, replay uncertain public writes, manually invoke the scheduled handler, change production D1/credentials/Cron, or spend beyond the £0 allowance.
+
+---
+
+# Editorial and verification prompt invariants — 2026-12-13
+
+These are release requirements, not optional prompt optimisations:
+
+- Keep the editorial acceptance threshold at **9/10**, every category non-zero, and no more than one controlled repair. Never lower the threshold or add retries to clear the backlog.
+- Compact scheduled-post and discussion-comment prompts must state the full editorial gate and preserve actionable QA feedback as separate `writingFeedbackRules`. Trim optional history, inspiration and vocabulary before protected instructions or feedback; do not compress feedback to short fragments.
+- Scheduled posts must carry both the current job's `postDraftQaFeedback` and relevant historical `writing-draft-learning` records into the writing brief. Initial discussion comments, follow-ups and their single repair must carry the specific comment QA lessons too.
+- A one-shot repair must retain each failed category's concrete lesson in protected feedback rules as well as its repair instruction. The repair cap remains one.
+- Verification prompts must always retain current-challenge evidence, complete operand/question phrases, physical quantity and units, operation cues, force direction, OCR ambiguity handling, the confidence threshold, primitive JSON fields and re-parse-after-rejection guidance. Learned failures may add emphasis; they must never suppress invariant safeguards.
+- If a prompt cannot fit the accounted input budget while preserving the editorial gate, evidence rules and relevant QA feedback, hold the draft/challenge. Do not silently drop safeguards or feedback to force acceptance.
+- Backlog recovery must use natural scheduled work and authoritative readback. Never replay uncertain public writes, backfill missed slots or manually invoke a scheduled heartbeat to manufacture activity.
+
+---
+
 ## 2026-12-13T10:54Z — PR #205 deployed as v142; 10:45 read-retry observation (RUSTY-20261213-1054-001)
 
 **Production is ONLINE on Worker v142 at 100% traffic.** PR #205 is merged and deployed. Exact release source commit: `a6af12891e8128893b7239f52e4af6170a921e8a`.

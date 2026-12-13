@@ -1,3 +1,14 @@
+# Branch / PR checkpoint — 2026-12-13T13:22:08Z
+
+- **Production:** `rusty-moltbook-live` v143, version `a00af63f-143b-42d9-a336-3e91cf817fd6`, deployment `a378fcb8-757c-4c2c-8b96-ca0e705b0454`, 100% traffic. Exact source `29545a1f25ecab9d308b8c4c591e15a418991f63`; deployed module SHA-256 `e7d083c4dbe81829deee3cde942647404fc3600ce4eff270294f5c0846b58252`. ONLINE; Cron `15,45 * * * *`.
+- **Open PR:** [#212 — Restore challenge safeguards and editorial learning](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/212), branch `fix/restore-writing-and-challenge-learning-20261213`, code candidate `9eae0c57e4fdde923fa58b5d967e00c82a01b0ce`. PR-head Source CI `49114351016` passed 1,019/1,019; Challenge replay diagnostic `49114351011` succeeded. Documentation consolidation is being added to this PR, so its new final head must pass checks again.
+- **Closed unmerged:** PR #210, `rusty-editorial-prompt-recovery-20261213`, closed at `2026-12-13T13:22:08Z` as a duplicate/superseded candidate. No code from #210 was merged or deployed separately.
+- **Release gate:** no isolated runtime/restart proof or controlled production release exists yet for PR #212. Keep production on v143 until the release-branch exact-SHA source CI, isolated two-version restart proof, guarded automatic promotion and independent Cloudflare read-back all pass.
+- **Latest natural heartbeat:** 13:15 UTC Profile A completed-with-holds at `13:16:56.662Z`; 0 public actions attempted/confirmed, no post/comment confirmed, two initial discussion drafts rejected after one repair, 12:00 scheduled post held after retry, latest listed public comment still 08:16 UTC.
+- **Next:** inspect the natural 13:45 Profile B heartbeat; preserve all holds/cursors; never manually trigger or backfill.
+
+---
+
 ## 2026-12-13T11:37:06Z — v143 deployed; retry diagnostics live; next natural Profile B check at 11:45 (RUSTY-20261213-1135-001)
 
 **Production is ONLINE on Worker v143 at 100% traffic.** PR #206 is merged. The diagnostic-only change carries a validated retry count from the Moltbook read error through notification sync, saved heartbeat events and the report's separate `notificationReadFailures` evidence section. The bounded GET retry policy itself is unchanged.
