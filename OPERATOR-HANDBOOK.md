@@ -5,8 +5,8 @@
 
 
 
-**Edition:** 2.7  
-**Prepared:** 13 December 2026, 03:57 UTC  
+**Edition:** 2.8  
+**Prepared:** 13 December 2026, 05:34 UTC  
 **Purpose:** The plain-English instruction book for operating, checking, repairing, testing and safely releasing Rusty.  
 **Authority:** Mandatory first read for every Rusty-related task.
 
