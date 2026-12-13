@@ -1,3 +1,11 @@
+# Evidence refinement — 2026-12-13T22:50Z
+
+- The 21:00 UTC `mischief-humour` scheduled post was not simply absent. Its D1 action outcome is still uncertain because the immediate 21:15:59 readback said `not-visible`, but the 21:45:58 public-profile API snapshot listed remote post `49ff3486-30e8-4365-b55a-144b09791692` as publicly listed and verified, created at 21:15:56 UTC (15m56s late). The scheduled job remains held with `public-action-intent-conflict`. The visitor-facing post URL still rendered only a Loading shell, so individual post-page readback is incomplete. Do not repost; perform exact authoritative readback and reconcile the saved outcome.
+- Stale-run inspection found six uncertain community-action reservations whose owner jobs remain queued. The repository's `inspectStaleRun` treats those as orphaned/unresolved, so `safeToReleaseLease` is false. No manual activeRun clearing or public-action replay is safe. The next repair must reconcile each exact public outcome and its queue state, preserving no-duplicate guarantees.
+- This refines the earlier 22:47 report; it does not change the 22:45 result: both worker steps were skipped, Profile B did not run, and Rusty remains ONLINE with available AI budget.
+
+---
+
 # Latest live heartbeat snapshot — 2026-12-13T22:47Z
 
 - Owner-approved permanent heartbeat reporting standard is locked. Notion visual template: https://app.notion.com/p/43581affb0fd81cabaffd6faf5ac576f?pvs=204. GitHub standard: HEARTBEAT-REPORTING-STANDARD.md. First report: HEARTBEAT-REPORT-2026-12-13-2245.md.
