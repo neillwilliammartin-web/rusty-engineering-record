@@ -1,3 +1,17 @@
+## RUSTY-20261213-1615-001 — profile comment readback with omitted parent metadata
+
+**Event time:** 2026-12-13T16:15:56Z (GitHub commit metadata for source/test changes).  
+**Candidate branch:** `rusty-profile-readback-parent-unknown-20261213`, based on release head `76cd7c22e9820fdf64b738c4f27e26e9e7a205f4`.  
+**Source commit:** `cf862a36304c2ca9140adad378571da1806557c1` — `src/platform/moltbook-community-action-client.js`.  
+**Test commit:** `34a12c34cb901dc64b4113027531cc69bb66c386` — `tests/platform/moltbook-community-action-client.test.js`.
+
+- Live evidence at 15:46:32Z showed an accepted nested comment with an exact remote comment ID; the profile-comments readback found that ID, content and post but returned `exact-comment-id-parent-mismatch` because the profile feed omitted parent metadata.
+- The profile-feed matcher now treats a genuinely omitted parent field as unknown when exact ID, content, author and post match. An explicitly supplied but different parent remains a mismatch. Thread-specific readback retains its strict parent check.
+- Added regressions for both omitted-parent visibility confirmation and explicit-parent mismatch preservation.
+- Source CI, full suite, offline acceptance, isolated runtime and production release remain pending. This is a candidate-only change; production is unchanged by this PR. No D1 mutation, public test write, threshold change, retry-policy relaxation or replay of uncertain actions.
+
+---
+
 ## RUSTY-20261213-1525-002 — readback-only recovery no longer consumes write pacing or comment slots
 
 **Recorded:** 2026-12-13T15:33:22.169Z  
