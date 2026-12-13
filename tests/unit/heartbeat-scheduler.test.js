@@ -211,8 +211,8 @@ test('a definitive Moltbook rejection holds that action but leaves Rusty online'
   });
   assert.equal(first.operationMode, 'online');
   assert.equal(store.state.mode, 'online');
-  assert.equal(store.state.activeLogicalHeartbeat, null);
-  assert.equal(store.state.lastLogicalHeartbeat.status, 'completed-with-holds');
+  assert.equal(store.state.activeLogicalHeartbeat.id, first.logicalHeartbeatId);
+  assert.equal(store.state.lastLogicalHeartbeat, null);
 });
 
 test('live evidence never takes Rusty offline; only resource exhaustion can', async () => {
