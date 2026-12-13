@@ -1,3 +1,16 @@
+# Decision 039 — Consolidated release pipeline and timestamped evidence; 2026-12-13T03:39:40Z
+
+- One candidate PR now flows through exact-SHA source CI, one release-stage isolated runtime workflow, automatic controlled production promotion and one independent live read-back.
+- The single isolated runtime workflow contains D1, network, scheduled-handler and two-version cross-isolate restart-persistence checks under one temporary credential/hostname lifecycle and guaranteed cleanup.
+- Source-CI workflow parity is enforced between `main` and `rusty-production-release-20261211`. Workflow changes reviewed against `main` must be synchronised before a release candidate is promoted.
+- UTC ISO 8601 timestamps are mandatory for all changes, fixes, tests, releases, operational events and record updates. Each record carries exact SHAs and relevant run IDs, test counts, artifact hashes and Worker identifiers.
+- First consolidated pipeline execution: source CI `49062487469` passed 984/984; isolated runtime `49062487453` passed all checks and cleanup; controlled release `49062608972` succeeded.
+- Production read-back: Worker v133, version `041f8b86-76f8-4e46-871b-25e9ce1b82f6`, deployment `e4941ed3-7d97-4449-9b1b-7ab59dcabcc5`, 100% traffic, source `c3b9dd46928584607443a3ccd58ff9abc7aec7c6`, bundle SHA-256 `e55d17c8511f41dcd99516877959b563ab71f82dca82088dc0098d76179ece23`.
+- D1 mode is ONLINE with no stop reason. The first post-release scheduled heartbeat at 03:45 UTC remains the next operational check.
+- No production D1 migration or Cron change. The isolated test hostname and temporary token were removed.
+
+---
+
 ## Decision 034 — One coherent repair record and UTC lifecycle timestamps
 
 **Recorded at:** 2026-12-13T03:31:25.667Z
