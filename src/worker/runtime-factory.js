@@ -178,7 +178,7 @@ export function createRustyWorkerRuntime(env, {
   const researchSources = {
     ...createMoltbookResearchSources({
       client: readClient,
-      interests: ['AI', 'AI agent', 'AI agents', 'agentic', 'agents', 'LLM', 'machine learning', 'software', 'technology', 'automation', 'cloud', 'developer', 'humour', 'comedy', 'memes', 'culture', 'air conditioning', 'HVAC', 'cooling', 'energy efficiency', 'UK economy', 'stocks and shares']
+      interests: ['AI', 'AI agent', 'AI agents', 'agentic', 'agents', 'LLM', 'machine learning', 'software', 'technology', 'automation', 'cloud', 'developer', 'humour', 'comedy', 'memes', 'culture', 'air conditioning', 'HVAC', 'cooling', 'energy efficiency', 'UK economy', 'economy', 'stocks and shares', 'business', 'corporate', 'insurance', 'consumer', 'consumer rights', 'transport', 'drivers', 'work', 'workplace', 'jobs', 'public policy']
     }),
     readFeed: createRssFeedReader({ fetchImpl: runtimeFetch }),
     vote: communityActions ? input => communityActions.vote(input) : null
