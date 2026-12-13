@@ -95,7 +95,7 @@ test('isolated D1 replay executes a fresh proof for its supplied run id', async 
   const operationMode = await env.DB.prepare(
     "SELECT payload_json FROM rusty_runtime_records WHERE record_type='operation_mode' AND record_id='singleton'"
   ).first();
-  assert.equal(JSON.parse(operationMode.payload_json).mode, 'normal');
+  assert.equal(JSON.parse(operationMode.payload_json).mode, 'online');
   assert.equal(await env.DB.prepare(
     "SELECT record_id FROM rusty_runtime_records WHERE record_type='job' AND record_id='stale-deferred-job'"
   ).first(), null);
@@ -152,7 +152,7 @@ test('isolated scheduled runtime uses an empty offline inbox and never reaches e
   const initialAt = '2026-12-10T19:00:00.000Z';
   await env.DB.prepare(`INSERT INTO rusty_runtime_records
     (record_type,record_id,created_at,updated_at,payload_json) VALUES (?,?,?,?,?)`)
-    .bind('operation_mode', 'singleton', initialAt, initialAt, JSON.stringify({ mode: 'normal', version: 0 })).run();
+    .bind('operation_mode', 'singleton', initialAt, initialAt, JSON.stringify({ mode: 'online', version: 0 })).run();
   await isolatedWorker.scheduled({
     cron: '15,45 * * * *',
     scheduledTime: Date.parse(env.RUSTY_TEST_NOW)
@@ -167,7 +167,7 @@ test('isolated scheduled runtime uses an empty offline inbox and never reaches e
   const operation = JSON.parse(state.payload_json);
   const heartbeatState = JSON.parse(heartbeat.payload_json);
 
-  assert.equal(operation.mode, 'normal');
+  assert.equal(operation.mode, 'online');
   assert.equal(operation.lastLogicalHeartbeat.status, 'completed');
   assert.equal(operation.lastLogicalHeartbeat.reason, null);
   assert.equal(heartbeatState.lastRun.status, 'completed');
@@ -245,7 +245,7 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
   assert.equal(result.testStateReset, true);
   assert.equal(result.publicWritesEnabled, false);
   assert.equal(result.outboundNetwork, 'blocked');
-  assert.equal(result.result.operationMode, 'normal');
+  assert.equal(result.result.operationMode, 'online');
   assert.equal(result.result.publicWrites, 0);
   assert.equal(result.result.ran, true);
   assert.equal(result.result.stepBatch.stepCount, 1);

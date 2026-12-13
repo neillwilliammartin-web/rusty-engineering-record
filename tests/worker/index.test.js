@@ -17,7 +17,7 @@ test('the scheduled entrypoint passes the actual environment to one runtime step
       return {
         async runScheduledStep(input) {
           calls.push(input);
-          return { action: 'wait-for-normal-slot', ran: false, operationMode: 'normal' };
+          return { action: 'wait-for-normal-slot', ran: false, operationMode: 'online' };
         }
       };
     },
@@ -36,7 +36,7 @@ test('release runtime starts five-minute observation once when the live test fla
   const { createReleaseRuntime } = await import('../../src/worker/index.js');
   const calls = [];
   const runtime = {
-    repository: { getOperationModeState: async () => ({ mode: 'normal', version: 0 }) },
+    repository: { getOperationModeState: async () => ({ mode: 'online', version: 0 }) },
     async startObservation(options) { calls.push(options); }
   };
   const result = await createReleaseRuntime({ RUSTY_LIVE_TEST_MODE: 'true' }, {
@@ -50,7 +50,7 @@ test('release runtime does not restart testing after the saved midnight end mark
   const { createReleaseRuntime } = await import('../../src/worker/index.js');
   let starts = 0;
   const runtime = {
-    repository: { getOperationModeState: async () => ({ mode: 'normal', observationEndedAt: '2026-12-08T00:00:00.000Z' }) },
+    repository: { getOperationModeState: async () => ({ mode: 'online', observationEndedAt: '2026-12-08T00:00:00.000Z' }) },
     async startObservation() { starts += 1; }
   };
   await createReleaseRuntime({ RUSTY_LIVE_TEST_MODE: 'true' }, { runtimeFactory: () => runtime });
@@ -80,7 +80,7 @@ test('default Worker checks the D1 off marker before loading the full runtime', 
               async first() {
                 return {
                   payload_json: JSON.stringify({
-                    mode: 'off',
+                    mode: 'offline',
                     offUntil: '2099-01-01T00:00:00.000Z',
                     stopReason: 'allowance-exhausted'
                   })
@@ -101,7 +101,7 @@ test('default Worker checks the D1 off marker before loading the full runtime', 
 
   assert.equal(result.preflight, true);
   assert.equal(result.action, 'stay-off');
-  assert.equal(result.operationMode, 'off');
+  assert.equal(result.operationMode, 'offline');
   assert.equal(result.stepBatch.stepCount, 0);
   assert.equal(result.stepBatch.publicWrites, 0);
   assert.deepEqual(calls, [
@@ -168,7 +168,7 @@ test('operation-mode preflight fails open when the off marker has expired', asyn
                 async first() {
                   return {
                     payload_json: JSON.stringify({
-                      mode: 'off',
+                      mode: 'offline',
                       offUntil: '2000-01-01T00:00:00.000Z'
                     })
                   };

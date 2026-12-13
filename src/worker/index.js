@@ -32,16 +32,30 @@ function activeDailyAllowanceLock(state, nowMs) {
  * run. A stale pause, malformed row, or transient D1 read failure must not
  * manufacture an OFFLINE state.
  */
+function unavailablePreflight(reason) {
+  return {
+    skip: true,
+    result: {
+      ran: false,
+      action: 'wait-for-operation-mode',
+      operationMode: 'online',
+      heartbeatStatus: 'preflight-unavailable',
+      publicWrites: 0,
+      reason
+    }
+  };
+}
+
 export async function readOperationModePreflight({ env, now = Date.now() } = {}) {
   const nowMs = typeof now === 'number' ? now : Date.parse(now);
   if (!Number.isFinite(nowMs)) return null;
   const db = env?.DB;
-  if (!db || typeof db.prepare !== 'function') return null;
+  if (!db || typeof db.prepare !== 'function') return unavailablePreflight('operation-mode-preflight-database-unavailable');
   try {
     const row = await db.prepare(
       'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?'
     ).bind('operation_mode', 'singleton').first();
-    if (!row?.payload_json) return null;
+    if (!row?.payload_json) return unavailablePreflight('operation-mode-state-not-found');
     const state = JSON.parse(row.payload_json);
     const resourceLock = activeDailyAllowanceLock(state, nowMs);
     if (!resourceLock) return null;
@@ -59,9 +73,9 @@ export async function readOperationModePreflight({ env, now = Date.now() } = {})
       }
     };
   } catch {
-    // The runtime will surface an infrastructure failure; do not relabel it
-    // as an exhausted-resource OFFLINE transition.
-    return null;
+    // Hold this invocation without changing the persisted ONLINE mode. A
+    // missing/unreadable control row is not proof of exhausted resources.
+    return unavailablePreflight('operation-mode-preflight-read-failed');
   }
 }
 

@@ -11,7 +11,7 @@ const config = JSON.parse(readFileSync(new URL('../../wrangler.jsonc', import.me
 test('the live release runtime always enables Rusty’s nine-out-of-ten editorial gate', async () => {
   let options = null;
   const runtime = {
-    repository: { async getOperationModeState() { return { mode: 'normal' }; } }
+    repository: { async getOperationModeState() { return { mode: 'online' }; } }
   };
   await createReleaseRuntime({ RUSTY_LIVE_TEST_MODE: 'false' }, {
     runtimeFactory: async (_env, receivedOptions) => {
@@ -111,7 +111,7 @@ test('isolated Worker scheduled entrypoint uses the D1-only off-mode preflight',
                 async first() {
                   return {
                     payload_json: JSON.stringify({
-                      mode: 'off',
+                      mode: 'offline',
                       offUntil: '2099-01-01T00:00:00.000Z',
                       stopReason: 'isolated-preflight-test'
                     })
@@ -126,7 +126,7 @@ test('isolated Worker scheduled entrypoint uses the D1-only off-mode preflight',
   );
   assert.equal(result.preflight, true);
   assert.equal(result.action, 'stay-off');
-  assert.equal(result.operationMode, 'off');
+  assert.equal(result.operationMode, 'offline');
   assert.equal(result.stepBatch.stepCount, 0);
   assert.equal(result.stepBatch.publicWrites, 0);
   assert.deepEqual(calls, [
@@ -245,7 +245,7 @@ test('isolated scheduled heartbeat uses local offline adapters without network r
   const initialAt = '2026-12-10T00:00:00.000Z';
   await DB.prepare(`INSERT INTO rusty_runtime_records
     (record_type,record_id,created_at,updated_at,payload_json) VALUES (?,?,?,?,?)`)
-    .bind('operation_mode', 'singleton', initialAt, initialAt, JSON.stringify({ mode: 'normal', version: 0 })).run();
+    .bind('operation_mode', 'singleton', initialAt, initialAt, JSON.stringify({ mode: 'online', version: 0 })).run();
   const logs = [];
   const worker = createIsolatedScheduledWorker({
     logger: { info(event) { logs.push(event); } },

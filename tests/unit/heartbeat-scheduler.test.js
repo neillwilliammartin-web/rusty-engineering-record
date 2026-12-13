@@ -40,8 +40,8 @@ test('normal timetable starts on :15 and :45 slots and persists a logical heartb
     })
   });
   assert.equal(result.action, 'start-normal-heartbeat');
-  assert.equal(result.operationMode, 'normal');
-  assert.equal(result.result.received.logicalHeartbeatId, 'rusty-normal-20261207151500000');
+  assert.equal(result.operationMode, 'online');
+  assert.equal(result.result.received.logicalHeartbeatId, 'rusty-online-20261207151500000');
   const next = await runScheduledHeartbeatStep({
     repository: store,
     at: '2026-12-07T15:45:00.000Z',
@@ -93,8 +93,8 @@ test('five-minute observation session spans Worker runs and waits five minutes a
       heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-07T15:00:05.000Z' }
     })
   });
-  assert.equal(first.operationMode, 'observation');
-  assert.equal(first.result.received.logicalHeartbeatId, 'rusty-observation-20261207150000000');
+  assert.equal(first.operationMode, 'online');
+  assert.equal(first.result.received.logicalHeartbeatId, 'rusty-online-20261207150000000');
 
   const second = await runScheduledHeartbeatStep({
     repository: store, at: '2026-12-07T15:01:00.000Z', runId: 'worker-2',
@@ -116,10 +116,10 @@ test('five-minute observation session spans Worker runs and waits five minutes a
 
 test('a :45 normal slot closes the prior heartbeat and starts its own bounded profile run', async () => {
   const oldHeartbeat = {
-    id: 'rusty-normal-20261207151500000',
+    id: 'rusty-online-20261207151500000',
     scheduledSlot: '2026-12-07T15:15:00.000Z',
     startedAt: '2026-12-07T15:15:00.000Z',
-    mode: 'normal'
+    mode: 'online'
   };
   const initial = createOperationModeState();
   initial.activeLogicalHeartbeat = oldHeartbeat;
@@ -142,7 +142,7 @@ test('a :45 normal slot closes the prior heartbeat and starts its own bounded pr
   assert.equal(due.logicalHeartbeatClosed, true);
   assert.equal(seen.isContinuation, false);
   assert.equal(seen.workProfile, 'b');
-  assert.equal(seen.logicalHeartbeatId, 'rusty-normal-20261207154500000');
+  assert.equal(seen.logicalHeartbeatId, 'rusty-online-20261207154500000');
   assert.deepEqual(store.state.pendingNormalSlots, []);
   assert.equal(store.reports.find(report => report.heartbeatId === oldHeartbeat.id).status, 'completed-with-holds');
   assert.deepEqual(store.reports.find(report => report.heartbeatId === oldHeartbeat.id).problems,
@@ -172,7 +172,7 @@ test('real Moltbook error pauses the same logical heartbeat and resumes it after
       return { heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-07T16:20:10.000Z' } };
     }
   });
-  assert.equal(resumed.operationMode, 'observation');
+  assert.equal(resumed.operationMode, 'online');
   assert.equal(resumedId, first.logicalHeartbeatId);
 });
 
@@ -192,9 +192,9 @@ test('an uncertain public action stays held without pausing independent heartbea
     })
   });
 
-  assert.equal(first.operationMode, 'observation');
+  assert.equal(first.operationMode, 'online');
   const saved = await store.getOperationModeState();
-  assert.equal(saved.mode, 'observation');
+  assert.equal(saved.mode, 'online');
   assert.equal(saved.activeLogicalHeartbeat.id, first.logicalHeartbeatId);
   assert.equal(saved.pauseReason, null);
 
@@ -206,7 +206,7 @@ test('an uncertain public action stays held without pausing independent heartbea
       return { heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-07T16:01:10.000Z' } };
     }
   });
-  assert.equal(next.operationMode, 'observation');
+  assert.equal(next.operationMode, 'online');
   assert.equal(resumedId, first.logicalHeartbeatId);
 });
 
@@ -226,9 +226,9 @@ test('a verified, definitive Moltbook rejection does not pause live observation'
     })
   });
 
-  assert.equal(first.operationMode, 'observation');
+  assert.equal(first.operationMode, 'online');
   const saved = await store.getOperationModeState();
-  assert.equal(saved.mode, 'observation');
+  assert.equal(saved.mode, 'online');
   assert.equal(saved.activeLogicalHeartbeat.id, first.logicalHeartbeatId);
   assert.equal(saved.pauseReason, null);
 
@@ -240,7 +240,7 @@ test('a verified, definitive Moltbook rejection does not pause live observation'
       return { heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-07T16:01:10.000Z' } };
     }
   });
-  assert.equal(next.operationMode, 'observation');
+  assert.equal(next.operationMode, 'online');
   assert.equal(resumedId, first.logicalHeartbeatId);
 });
 
@@ -256,7 +256,7 @@ test('observation only stops after explicit evidence from live Moltbook', async 
       noUnresolvedErrors: true, noUnfinishedHeartbeat: true
     }
   });
-  assert.equal(first.operationMode, 'off');
+  assert.equal(first.operationMode, 'offline');
   assert.equal(first.firstOfficialHeartbeatAt, '2026-12-08T00:15:00.000Z');
 });
 
@@ -266,7 +266,7 @@ test('daily allowance exhaustion locks the whole system until the midnight reset
     repository: store, at: '2026-12-07T18:05:00.000Z',
     runStep: async () => ({ heartbeatReport: { status: 'allowance-exhausted', finishedAt: '2026-12-07T18:05:20.000Z' } })
   });
-  assert.equal(result.operationMode, 'off');
+  assert.equal(result.operationMode, 'offline');
   assert.equal(result.firstOfficialHeartbeatAt, '2026-12-08T00:15:00.000Z');
 });
 
@@ -291,13 +291,13 @@ test('the midnight handover finishes an active test heartbeat and leaves the off
   const store = repository({
     ...observation,
     activeLogicalHeartbeat: {
-      id: 'rusty-observation-20261207235500000',
+      id: 'rusty-online-20261207235500000',
       scheduledSlot: '2026-12-07T23:55:00.000Z',
       startedAt: '2026-12-07T23:55:00.000Z',
-      mode: 'observation'
+      mode: 'online'
     },
     lastStartedSlot: '2026-12-07T23:55:00.000Z'
-  }, [{ heartbeatId: 'rusty-observation-20261207235500000', status: 'in-progress', startedAt: '2026-12-07T23:55:00.000Z', updatedAt: '2026-12-07T23:59:00.000Z', whatHappened: 'Observation was still running.' }]);
+  }, [{ heartbeatId: 'rusty-online-20261207235500000', status: 'in-progress', startedAt: '2026-12-07T23:55:00.000Z', updatedAt: '2026-12-07T23:59:00.000Z', whatHappened: 'Observation was still running.' }]);
   const handover = await runScheduledHeartbeatStep({
     repository: store,
     at: '2026-12-08T00:00:00.000Z',
@@ -310,7 +310,7 @@ test('the midnight handover finishes an active test heartbeat and leaves the off
   assert.equal(handover.action, 'wait-for-normal-slot');
   assert.equal(handover.ran, false);
   assert.equal(handover.observationClosed, true);
-  assert.equal(handover.state.mode, 'normal');
+  assert.equal(handover.state.mode, 'online');
   assert.equal(handover.state.activeLogicalHeartbeat, null);
   assert.equal(store.reports[0].status, 'completed-with-holds');
   assert.equal(store.events[0].type, 'observation-deadline-reached');
@@ -330,9 +330,9 @@ test('the midnight handover finishes an active test heartbeat and leaves the off
 
 
 test('closes a stale observation heartbeat at midnight, preserves queued work and starts the normal slot', async () => {
-  const oldHeartbeat = { id: 'rusty-observation-20261208224710346', mode: 'observation', scheduledSlot: '2026-12-08T22:45:00.000Z', startedAt: '2026-12-08T22:47:10.346Z' };
+  const oldHeartbeat = { id: 'rusty-online-20261208224710346', mode: 'online', scheduledSlot: '2026-12-08T22:45:00.000Z', startedAt: '2026-12-08T22:47:10.346Z' };
   const initial = {
-    ...createOperationModeState(), mode: 'normal', observationEndedAt: '2026-12-09T00:00:00.000Z',
+    ...createOperationModeState(), mode: 'online', observationEndedAt: '2026-12-09T00:00:00.000Z',
     activeLogicalHeartbeat: oldHeartbeat, pendingNormalSlots: ['2026-12-09T00:45:00.000Z']
   };
   const oldReport = { heartbeatId: oldHeartbeat.id, status: 'in-progress', startedAt: oldHeartbeat.startedAt, updatedAt: '2026-12-09T00:46:57.000Z', finishedAt: null, whatHappened: 'Observation heartbeat was waiting for safe work.' };
@@ -341,15 +341,15 @@ test('closes a stale observation heartbeat at midnight, preserves queued work an
     repository: store,
     at: '2026-12-09T01:15:00.000Z',
     runStep: async input => {
-      assert.equal(input.operationMode, 'normal');
+      assert.equal(input.operationMode, 'online');
       assert.equal(input.scheduledSlot, '2026-12-09T01:15:00.000Z');
       return { heartbeatReport: { status: 'in-progress' } };
     }
   });
   assert.equal(result.action, 'start-normal-heartbeat');
   assert.equal(result.observationClosed, true);
-  assert.equal(result.logicalHeartbeatId, 'rusty-normal-20261209011500000');
-  assert.equal(store.state.activeLogicalHeartbeat.mode, 'normal');
+  assert.equal(result.logicalHeartbeatId, 'rusty-online-20261209011500000');
+  assert.equal(store.state.activeLogicalHeartbeat.mode, 'online');
   assert.equal(store.state.lastLogicalHeartbeat.id, oldHeartbeat.id);
   assert.equal(store.state.lastLogicalHeartbeat.status, 'completed-with-holds');
   assert.deepEqual(store.state.pendingNormalSlots, []);
@@ -427,10 +427,10 @@ test('normal heartbeat receives a 30-minute slot deadline and closes without con
 
 test('a normal heartbeat reaching its 30-minute slot boundary closes with holds and starts the next slot fresh', async () => {
   const oldHeartbeat = {
-    id: 'rusty-normal-20261209134500000',
+    id: 'rusty-online-20261209134500000',
     scheduledSlot: '2026-12-09T13:45:00.000Z',
     startedAt: '2026-12-09T13:45:00.000Z',
-    mode: 'normal'
+    mode: 'online'
   };
   const initial = createOperationModeState();
   initial.activeLogicalHeartbeat = oldHeartbeat;
@@ -501,7 +501,7 @@ test('each :15 and :45 logical heartbeat performs a fresh inbox check while pres
       };
     }
   });
-  assert.equal(first.operationMode, 'normal');
+  assert.equal(first.operationMode, 'online');
   assert.equal(store.state.activeLogicalHeartbeat.notificationSyncSummary.available, true);
   const firstHeartbeatId = first.logicalHeartbeatId;
 
@@ -545,7 +545,7 @@ test('safe-work-pending keeps the logical heartbeat open so another bounded step
   });
 
   assert.equal(result.ran, true);
-  assert.equal(store.state.activeLogicalHeartbeat.id, 'rusty-normal-20261209171500000');
+  assert.equal(store.state.activeLogicalHeartbeat.id, 'rusty-online-20261209171500000');
   assert.equal(store.state.lastLogicalHeartbeat, null);
   assert.deepEqual(store.state.activeLogicalHeartbeat.completedResearchProfiles, ['a']);
 });
@@ -665,7 +665,7 @@ test('held notification completion preserves the profile outcome and emits a pro
     })
   });
   assert.equal(result.ran, true);
-  assert.equal(store.state.activeLogicalHeartbeat.id, 'rusty-normal-20261211041500000',
+  assert.equal(store.state.activeLogicalHeartbeat.id, 'rusty-online-20261211041500000',
     'a held notification must not close the logical heartbeat before the next profile wake');
   assert.deepEqual(store.state.activeLogicalHeartbeat.completedResearchProfiles, ['a']);
   assert.equal(store.state.activeLogicalHeartbeat.researchProfileRuns[0].status, 'completed-with-warnings');

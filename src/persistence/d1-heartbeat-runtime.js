@@ -488,7 +488,7 @@ export function createD1HeartbeatRuntime({
         : result.status === 'processed'
           ? 'Rusty completed one saved step of the heartbeat.'
           : result.status === 'partial'
-            ? `Rusty held this step because ${result.reason ?? 'a required check was not completed'}.`
+            ? `Rusty paused this step because ${result.reason ?? 'a required check was not completed'}.`
             : result.status === 'held'
               ? `Rusty safely held this step because ${result.reason ?? 'something needs checking'}.`
               : result.status === 'skipped'
@@ -551,7 +551,7 @@ export function createD1HeartbeatRuntime({
       const publicActionUnconfirmed = result.publicWrites > 0 && result.resolution?.state !== 'visible';
       if (result.status === 'failed') reportStatus = 'failed';
       else if (result.status === 'held' || publicActionUnconfirmed || result.job?.state === 'held') reportStatus = 'completed-with-holds';
-      else if (result.status === 'partial') reportStatus = 'completed-with-holds';
+      else if (result.status === 'partial') reportStatus = 'paused';
       else if (['deferred', 'safe-work-pending'].includes(result.status)) {
         reportStatus = 'completed-with-holds';
       } else if (remainingJobs.length === 0 && ['processed', 'idle'].includes(result.status)) {

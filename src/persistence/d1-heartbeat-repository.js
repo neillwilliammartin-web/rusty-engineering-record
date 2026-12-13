@@ -1041,7 +1041,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async getOperationModeState() {
       return clone(await get('operation_mode', 'singleton')) ?? {
-        mode: 'online',
+        mode: 'normal',
         version: 0,
         pendingNormalSlots: [],
         activeLogicalHeartbeat: null,

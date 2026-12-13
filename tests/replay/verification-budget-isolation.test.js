@@ -83,5 +83,5 @@ test('exhausting verification-check AI allowance does not stop notification writ
   assert.equal(platformWrites.length, 1);
   assert.equal(result.ran, true);
   assert.notEqual(result.heartbeatStatus, 'allowance-exhausted');
-  assert.equal(mode.mode, 'normal', 'one exhausted child bucket must not switch the whole Worker off');
+  assert.equal(mode.mode, 'online', 'one exhausted child bucket must not switch the whole Worker off');
 });

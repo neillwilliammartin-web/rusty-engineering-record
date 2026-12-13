@@ -866,7 +866,7 @@ test('runtime latches Workers AI quota exhaustion without globally pausing read-
   assert.equal(lock?.reason, 'cloudflare-daily-neuron-quota-exhausted');
   assert.equal(lock?.resetAt, '2026-12-13T00:00:00.000Z');
   const mode = await runtime.repository.getOperationModeState();
-  assert.equal(mode.mode, 'normal', 'the AI-only lock must not stop the whole heartbeat');
+  assert.equal(mode.mode, 'online', 'the AI-only lock must not stop the whole heartbeat');
   assert.equal(typeof runtime.ports.platform.readPublic, 'function',
     'read-only public visibility checks remain available');
 
