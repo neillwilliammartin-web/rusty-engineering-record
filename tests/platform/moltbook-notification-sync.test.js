@@ -1981,7 +1981,8 @@ test('notification HTTP failures retain typed status, endpoint, platform error a
     endpoint: '/api/v1/notifications',
     platformError: 'Notifications are restricted',
     platformHint: 'Check the account claim or notification permissions.',
-    responseBodyKind: 'json'
+    responseBodyKind: 'json',
+    retryAttempts: 2
   });
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty',
@@ -2002,5 +2003,6 @@ test('notification HTTP failures retain typed status, endpoint, platform error a
   assert.equal(result.platformError, 'Notifications are restricted');
   assert.equal(result.platformHint, 'Check the account claim or notification permissions.');
   assert.equal(result.responseBodyKind, 'json');
+  assert.equal(result.retryAttempts, 2);
   assert.equal(repository.jobs.size, 0);
 });
