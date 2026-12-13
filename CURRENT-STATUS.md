@@ -1,3 +1,11 @@
+## Engineering process update — 2026-12-13T03:24:00Z
+
+The release workflow is being simplified to one focused candidate PR, automatic exact-SHA source CI, one isolated runtime proof (including restart persistence), and automatic controlled production promotion. The redundant PR-only restart proof is removed; the release-branch proof remains mandatory. No production runtime change was made by this process update.
+
+UTC ISO 8601 timestamps are now required for every material change, fix, test, release and operational record. See `CHANGELOG.md`. The last documented production read-back remains 03:10 UTC; this process update is not a new live verification.
+
+---
+
 # Current production snapshot — 13 December 2026, 03:10 UTC
 
 **Incident boundary: 02:15 UTC on 13 December. Only evidence from 02:15 onward is in active triage. Earlier exceptions remain archived.**

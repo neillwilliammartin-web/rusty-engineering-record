@@ -1,3 +1,12 @@
+# Engineering process update — 2026-12-13T03:24:00Z
+
+- Use one focused candidate PR followed by automatic exact-SHA source CI, one isolated runtime/restart proof, and automatic controlled production promotion.
+- Retire the duplicate PR-only restart-persistence workflow; the release-branch isolated proof remains mandatory.
+- UTC ISO 8601 timestamps are required for all material changes, fixes, tests, deployments and operational events. See `CHANGELOG.md`.
+- This is a process-only update, not a new production read-back. The latest verified live checkpoint below remains 03:10 UTC until refreshed independently.
+
+---
+
 # Current operator checkpoint — 13 December 2026, 03:10 UTC
 
 ## Production release

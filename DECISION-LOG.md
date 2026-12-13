@@ -1,3 +1,14 @@
+# Decision 038 — Streamlined release workflow and mandatory UTC timestamps; 2026-12-13T03:24:00Z
+
+- Use one focused candidate branch/PR for each coherent repair; continue the current candidate for related follow-up fixes rather than opening a new branch for every small repair.
+- PR source CI remains the early offline/source gate. After merge, the release branch runs exact-SHA source CI, one isolated runtime workflow, and automatic controlled production promotion.
+- Remove the redundant PR-only `isolated-restart-proof.yml`: the release-branch isolated runtime workflow already deploys two Worker versions and proves cross-isolate D1 restart persistence for the exact release SHA. The release proof remains mandatory.
+- Do not rerun successful stages or manually dispatch the normal release. Repair the first failing stage, create a new exact SHA, and let the pipeline run automatically. Never bypass a failed gate.
+- Use UTC ISO 8601 timestamps for every material change, fault observation, diagnosis, fix, test, deployment, read-back and documentation update. Record event and record times separately when needed; include exact commit SHA, file paths, workflow/run IDs, pass/fail/skip counts, artifact SHA-256 and Worker version/deployment IDs as applicable.
+- This process-only change does not alter production code, D1, bindings, secrets, Cron, traffic or Rusty's operating mode. Last documented live checkpoint remains 03:10 UTC pending fresh read-back.
+
+---
+
 # Decision 037 — Seed the 02:17 notification comment-read retry; 13 December 2026, 03:02 UTC
 
 - The 02:17:28 warning is a notification comment-read `CONNECTION_FAILED` for post `b69608f7-48de-4203-9d84-1d4f7c995cb4`.

@@ -1,3 +1,12 @@
+# Engineering process update — 2026-12-13T03:24:00Z
+
+- Latest documented production checkpoint remains the 03:10 UTC v131 read-back; this process-only update does not claim a newer live state.
+- PR #174 is merged and the two-mode ONLINE/OFFLINE release is documented as live in that checkpoint.
+- This maintenance change retires the duplicate PR-only restart proof while preserving the exact release-branch isolated runtime/restart gate. It also introduces mandatory UTC ISO 8601 change records and `CHANGELOG.md`.
+- Candidate branch: `chore/streamlined-timestamped-ops-20261213`; PR #186, head `a432f2bd99a035cc8a7a6c846a4c3ea52027f216`, opened 2026-12-13T03:29:41Z.
+
+---
+
 # Latest release and branch state — 13 December 2026, 03:10 UTC
 
 - Production Worker v131 is live at 100% traffic: version `ae5a2e14-fe7b-4acd-91cf-ccf03c03e797`, deployment `cceeb822-093f-435a-ac40-9a8740877eec`, exact source `cd26c17594a852fb165212e2180ce49423b7eec5`, bundle SHA-256 `f766754f7250ced3057149025483700ca3ea1efce2cc34588203d136a777a56e`. Cron remains `15,45 * * * *`; D1 mode is ONLINE with no stop reason; public actions remain enabled.
