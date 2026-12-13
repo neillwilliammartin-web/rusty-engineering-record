@@ -1473,7 +1473,7 @@ export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'operation-evidence-not-grounded': 'Quote the operation cue exactly from the challenge; never substitute a paraphrase that is absent from the source.',
   'operation-evidence-not-recognised': 'Use only an operation explicitly supported by the question wording or the symbol between the selected operands.',
   'operation-symbol-or-cue-not-grounded': 'Quote the operation cue or symbol from the source; do not infer an operation from the word total alone.',
-  'force-direction-ambiguous': 'Multiplying one force magnitude by a dimensionless scalar is valid scaling.',
+  'force-direction-ambiguous': 'Force vectors need explicit same/opposite direction; scalar scaling needs none. Multiplying one force magnitude by a dimensionless scalar is valid scaling.',
   'same-operand-evidence-not-distinct': 'Prove the two operands are separate occurrences in the challenge, not one phrase reused twice.',
   'invalid-operands-operator-or-confidence': 'Return two finite numeric operands, one supported operator and calibrated confidence of at least 0.95. Both independent parses must still agree and pass every source-evidence check.',
   'solver-output-not-object': 'Return the required JSON object only, with every required field complete.',
@@ -1595,7 +1595,9 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       : null;
     const operationLesson = VERIFICATION_LESSON_GUIDANCE['multiple-or-conflicting-operation-cues'];
     const lessons = buildVerificationLearningGuidance(previousFailures).split('\n')
-      .filter(lesson => !lesson.includes(operationLesson)).join('\n');
+      .filter(lesson => !lesson.includes(operationLesson))
+      .map(lesson => lesson.replace('Force vectors need explicit same/opposite direction; scalar scaling needs none. ', ''))
+      .join('\n');
     const puzzle = String(challengeText ?? '');
     if (!puzzle.trim() || puzzle.length > 400) return null;
     // Core evidence and ambiguity safeguards are invariant. Learned failures may
