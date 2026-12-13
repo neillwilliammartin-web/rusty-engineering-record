@@ -1791,6 +1791,40 @@ test('notifications older than 72 hours expire instead of being retried after th
   assert.equal((await repository.listPendingNotifications()).length, 0);
 });
 
+test('prioritizes the oldest durable comment-read retry ahead of normal inbox posts', async () => {
+  const repository = makeRepository();
+  await repository.setNotificationCommentPageState('failed-post', {
+    cursor: null, processedCommentIds: [], retry: true
+  });
+  const visited = [];
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-13T03:20:00.000Z' },
+    maxPosts: 2,
+    readClient: {
+      async getNotifications() {
+        return { notifications: Array.from({ length: 8 }, (_, index) => ({
+          post_id: 'normal-post-' + index
+        })) };
+      },
+      async getHome() { return { activity_on_your_posts: [] }; },
+      async getPostComments(postId) {
+        visited.push(postId);
+        return { comments: [] };
+      }
+    },
+    async draftReply() { throw new Error('no notification drafts expected'); }
+  });
+
+  const result = await sync.sync();
+
+  assert.deepEqual(visited, ['failed-post', 'normal-post-0']);
+  assert.equal(result.postsChecked, 2);
+  assert.equal(result.retryPostsPrioritized, 1);
+  assert.equal(await repository.getNotificationCommentPageState('failed-post'), null);
+});
+
 test('an unavailable durable retry queue preserves the scan cursor and blocks comment reads', async () => {
   const repository = makeRepository();
   let cursor = 'post-before-retry-queue-outage';

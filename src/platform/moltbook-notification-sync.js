@@ -490,6 +490,7 @@ export function createMoltbookNotificationSynchronizer({
       );
 
       let persistedRetryStates = [];
+      let retryPostIds = [];
 
       // Never turn private-message notifications into public comment work.
       // Only the post/comment notification route is supported by this synchronizer.
@@ -589,7 +590,7 @@ export function createMoltbookNotificationSynchronizer({
           summary.postScanIncomplete = true;
           return summary;
         }
-        const retryPostIds = persistedRetryStates
+        retryPostIds = persistedRetryStates
           .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
           .filter(Boolean);
         postIds = [...new Set([...postIds, ...retryPostIds])];
@@ -725,7 +726,19 @@ export function createMoltbookNotificationSynchronizer({
       const pendingBeforeCursor = cursorIndex >= 0
         ? orderedPostIds.slice(0, cursorIndex + 1).filter(id => pendingCommentPagePostIds.has(id))
         : [];
-      const scanOrder = [...afterCursor, ...pendingBeforeCursor];
+      // The durable retry queue is ordered oldest-first by D1 updated_at.
+      // Give one saved failed post a bounded slot before normal page posts;
+      // on another failure its marker timestamp moves it behind other retries.
+      const retryPriorityPostIds = [...new Set(retryPostIds
+        .filter(id => orderedPostIds.includes(id)))]
+        .slice(0, Math.min(1, maxPosts));
+      const retryPrioritySet = new Set(retryPriorityPostIds);
+      const scanOrder = [
+        ...retryPriorityPostIds,
+        ...afterCursor.filter(id => !retryPrioritySet.has(id)),
+        ...pendingBeforeCursor.filter(id => !retryPrioritySet.has(id))
+      ];
+      summary.retryPostsPrioritized = retryPriorityPostIds.length;
       const postsToCheck = scanOrder.slice(0, maxPosts).map((id) => ({ post_id: id }));
       let lastCompletedPostId = lastPostId;
       summary.postsAvailableInPage = orderedPostIds.length;
