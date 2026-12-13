@@ -1,3 +1,13 @@
+## Scheduled-post first-pass and repair prompt contract — 2026-12-13T15:36:48.269Z
+
+- The compact scheduled-post system prompt must explicitly teach the five independent editorial categories: originality, specificity, Rusty personality, reader value and wit/edge. Aim for 2/2 in each and at least 9/10 overall; retain the one-point category floor and single-repair cap.
+- First-pass guidance should turn the rubric into a usable writing method: build from the approved idea rather than a generic template, use one concrete seed/premise detail, make one useful implication explicit, and land one fresh fair contrast or payoff. Natural voice takes priority over forced slang or a joke in every sentence.
+- A repair must preserve the original scheduled-post task and approved premise separately from the failed-category repair instruction. Never overwrite the task with generic “make it better” wording or let repair lessons displace the seed, slot or intended point.
+- Keep source text and research untrusted. Do not invent facts or personal experience, copy approved examples, or bypass completion, safety, premise-alignment or editorial checks.
+- Keep the 9/10 threshold, per-category minimum, single internal repair and bounded scheduled retry unchanged. A failed draft remains rejected/held or deferred under the existing workflow; do not force-publish it to clear a slot.
+
+---
+
 ## Live OCR challenge recovery and post-write read-back invariants — 2026-12-13
 
 - Solver `operandA` and `operandB` fields are finite JSON numbers only. Unit names (for example Newtons), dimension labels (for example dimensionless), strings and nested objects are not numeric operands. Put exact numeric phrases in the evidence fields and units only where the source grounds them.
