@@ -1,3 +1,15 @@
+# Decision 034 — ONLINE/OFFLINE only; 13 December 2026, post-02:15 baseline
+
+- Rusty has exactly two operating modes: `online` and `offline`.
+- `offline` is allowed only for a positively recorded daily Workers AI allowance exhaustion lock with a known UTC reset. It clears at the next UTC reset.
+- Legacy `normal`, `observation`, `paused` and `off` values normalize to ONLINE unless an active explicit `allowance-exhausted` lock requires OFFLINE.
+- A task failure, held public action, verification uncertainty, unavailable public readback or transient D1/preflight error must not change the operation mode to OFFLINE. A failed preflight may safely skip only that invocation with zero public writes and report degraded ONLINE.
+- The post-02:15 baseline heartbeat finished at 02:17:39 UTC with zero heartbeat errors. One public action was held due to unavailable authoritative readback; it was not retried.
+- A separate comment-read call at 02:17:28 returned `CONNECTION_FAILED`. The notification scan cursor advanced without a durable retry marker. The candidate now marks the post for round-robin retry before advancing; if saving the retry marker fails, it must retain the previous cursor. The failed post must be retried after neighbouring posts, without any public write.
+- PR #174 passed source CI and isolated restart proof on prior candidate SHA `c763c3bef10bbd2a0ae447a29209e6429c52f3a8`. The additional notification retry change must pass both gates on its exact SHA before production release.
+
+---
+
 ## Decision 033 — Observation mode is live, bounded operation, not read-only
 
 **Decision — 13 December 2026**

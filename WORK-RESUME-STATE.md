@@ -12,20 +12,20 @@
 - The 02:15 UTC baseline is the fresh incident boundary. The heartbeat completed four worker steps across the 01:45 and 02:15 wakes. Profile B and Profile A both completed.
 - Aggregate readback: 34 notifications seen across 4 pages, 17 posts checked, 522 comments checked, 16 pending notification items, 4 held items, 3 public-action attempts, 0 positively confirmed outcomes and 0 heartbeat errors.
 - Two profile checks were recorded: one verified, one unavailable. The successful public API snapshot at 02:15:51 returned 20 posts and 10 recent comments; 20 listed posts were verified and 2 comments were verified. The snapshot is bounded.
-- New warning at 02:17:28: Rusty could not read comments for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` (`CONNECTION_FAILED`). This is read-side only. Recheck later without posting or commenting again. More notification pages remain.
+- New warning at 02:17:28: Rusty could not read comments for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` (`CONNECTION_FAILED`). The scan cursor advanced without a durable retry marker, so the post could be skipped until the cursor cycles. A candidate fix now saves a retry marker before advancing; if that marker cannot be saved, the cursor must not advance. Prove round-robin behaviour across neighbouring posts and a later retry of the failed post. This is read-side only; do not post or comment again.
 - One notification reply expired and was closed without resubmission. One new reply draft failed the editorial quality threshold and remains held. Keep both item-level; do not take Rusty offline.
 - Current AI usage: 11 inferences / 70.827 Neurons account-wide; D1 records 11 / 61.636, no pending or uncertain reservations. The 9.191-Neuron variance is documented; use the higher 70.827 figure. No inference tests were run.
 
 ## Two-mode candidate and release status
 
 - Target is exactly **online** and **offline**. Offline is only for confirmed daily resource exhaustion with a UTC reset. Everything else—held jobs, verification uncertainty, quality failures, transient API failures and worker errors—keeps Rusty online while the affected item is held and independent work continues.
-- PR #174 is the only candidate for this change. Source CI passed on `3788fb832c595e72918c91b8a7ce1a15ba1c2412`; its isolated proof was stopped safely at exact-head recheck because the branch advanced before isolated deployment. The current exact head must pass both source CI and isolated restart proof before merge/deploy.
+- PR #174 is the only candidate for this change. Exact-SHA source CI run `49056834934` and isolated restart proof `49056834967` passed on prior candidate SHA `c763c3bef10bbd2a0ae447a29209e6429c52f3a8`. The new notification retry repair is an additional source change and must pass both gates again on its exact SHA before merge/deploy.
 - The first post-release scheduled wake must normalize the old observation state to online, close the old heartbeat pointer idempotently, and continue Profile A/B and inbox work. Do not manually write production D1.
 - Keep the 02:15 boundary: do not reopen older exceptions. Only new evidence after 02:15 is active triage.
 
 ## Immediate next actions
 
-1. Complete source CI and exact-SHA isolated restart proof for the current PR #174 head.
+1. Complete source CI and exact-SHA isolated restart proof for the latest PR #174 head, including the new notification retry marker regression.
 2. If both pass, make PR #174 ready, merge it into `rusty-production-release-20261211`, and let the guarded release workflow deploy the exact artifact.
 3. Read back the production Worker version, bundle hash, 100% traffic, bindings and unchanged Cron.
 4. Observe the first post-release Cron wake. Confirm `online`, idempotent close of the old heartbeat, no duplicate public writes, and independent research/inbox progress.

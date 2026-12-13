@@ -1,3 +1,14 @@
+# Candidate update — 13 December 2026, 02:38 UTC
+
+- PR #174 is the active two-mode candidate. Prior candidate SHA `c763c3bef10bbd2a0ae447a29209e6429c52f3a8` passed source CI run `49056834934` and isolated restart proof `49056834967`.
+- A new post-02:15 reliability issue is being fixed in `src/platform/moltbook-notification-sync.js`: the 02:17:28 `CONNECTION_FAILED` comment read advanced the scan cursor without a durable retry marker. The candidate now saves a per-post retry marker before advancing; if saving fails, the cursor is retained. Regression coverage proves neighbouring posts are checked before the failed post is retried.
+- Because this is a new source change, source CI and isolated restart proof must pass again on the exact new SHA. Do not merge/deploy based on the prior SHA's results.
+- Production remains Worker v126, exact source `10248462ce8d87618e722ce0b20cdcd02623bff7`, 100% traffic. Production D1 remains legacy `observation`, version 637. No candidate deployment, production D1 write or Cron change has occurred.
+- New contract: ONLINE/OFFLINE only; OFFLINE only for a current explicit `allowance-exhausted` lock. Task errors and held actions do not make Rusty OFFLINE.
+- The 02:15 UTC baseline is the incident boundary. Earlier errors remain historical and are not reopened.
+
+---
+
 # Latest branch and release correction — 13 December 2026, 02:10 UTC
 
 - PR #171 merged and deployed the client-rendered-profile API fallback as Worker v125.
