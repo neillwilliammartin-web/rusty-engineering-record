@@ -437,6 +437,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     if (await hasDailyAiQuotaLock(repository, clock.now())) return dailyAiQuotaBlockedResult();
     const inputLimit = Number.isInteger(requestedInputChars)
       ? Math.min(maxInputChars, Math.max(1, requestedInputChars)) : maxInputChars;
+    // Compact reply prompts restate Rusty's adult voice because large briefs are intentionally stripped.
     const compactNotificationPrompt = compactPrompt === true;
     const compactDiscussionPrompt = compactPrompt === 'initial-discussion';
     const compactCommunityRepairPrompt = compactPrompt === 'community-repair';
