@@ -48,10 +48,6 @@ async function closeAgedLogicalHeartbeat(repository, previous, heartbeat, now, r
   const next = {
     ...previous,
     activeLogicalHeartbeat: null,
-    // Any queued normal slots belong to the heartbeat that just expired.
-    // Durable public jobs remain in their own queue and are picked up by the
-    // current scheduled wake; replaying stale slots would steal the new profile.
-    pendingNormalSlots: [],
     lastLogicalHeartbeat: {
       ...heartbeat,
       status: 'completed-with-holds',
