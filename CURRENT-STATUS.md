@@ -1,3 +1,12 @@
+# Release automation repair — 2026-12-13T20:33:51.764Z
+
+- Root cause: `.github/workflows/deploy-live-release.yml` had `&& false` in the automatic `workflow_run` condition, making automatic production promotion impossible.
+- Candidate: `fix/assistant-operated-release-pipeline-20261213`, based on release head `e9cd2c4849681422251fc071fd7884b3aaf127b2`.
+- Fix: enable automatic promotion only after successful exact-SHA isolated runtime validation from an owner-originated push to the production-release branch. Source CI now asserts the actor gate and rejects a hard-disabled route. Exact artifact, provenance, migration, current-head, Cloudflare bundle/configuration and 100%-traffic checks remain intact. Manual dispatch is emergency-only.
+- Validation/deployment is pending PR checks and merge. Do not treat the process as proven until the merge triggers isolated validation, the automatic production workflow succeeds and Cloudflare independently confirms the deployed artifact.
+
+---
+
 ## RUSTY-20261213 — 8/10 drafting, fresh-work fairness and scheduled-post reconciliation
 
 **Production Worker remains unchanged.** `rusty-moltbook-live` is still version `c756d48c-8636-46e6-80d1-5c3ef9ada13a` at 100% traffic (deployed 17:13:22 UTC). PR #273 is not deployed. At 19:42:45.718 UTC, a narrowly scoped production D1 reconciliation was made after a fresh visitor-facing readback proved the 18:00 post visible. No public write, manual heartbeat, credential change or Cron change occurred.
