@@ -624,6 +624,8 @@ export async function runHeartbeat(input, ports) {
         reason: 'notification-inbox-check-failed',
         errorCode,
         errorMessage,
+        retryAttempts: Number.isSafeInteger(error?.retryAttempts) && error.retryAttempts >= 0
+          ? error.retryAttempts : null,
         errorStatus: Number.isInteger(error?.status) ? error.status : null,
         failureCategory: typeof error?.failureCategory === 'string' ? error.failureCategory : null,
         errorEndpoint: typeof error?.endpoint === 'string' ? error.endpoint : null,
@@ -671,7 +673,9 @@ export async function runHeartbeat(input, ports) {
             platformError: notificationSync.platformError ?? null,
             platformHint: notificationSync.platformHint ?? null,
             responseBodyKind: notificationSync.responseBodyKind ?? null,
-            responsePreview: notificationSync.responsePreview ?? null
+            responsePreview: notificationSync.responsePreview ?? null,
+            retryAttempts: Number.isSafeInteger(notificationSync.retryAttempts) && notificationSync.retryAttempts >= 0
+              ? notificationSync.retryAttempts : null
           }
         });
       }

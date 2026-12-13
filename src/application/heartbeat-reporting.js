@@ -214,6 +214,18 @@ export function buildHeartbeatReport({
     eventIds: normalizedEvents.map((event) => event.id),
     notificationIds: normalizedEvents.map((event) => event.details?.notificationId).filter(Boolean),
     researchSourceIds: normalizedEvents.map((event) => event.details?.sourceId).filter(Boolean),
+    notificationReadFailures: normalizedEvents
+      .filter((event) => event.type === 'notification-inbox-unavailable')
+      .map((event) => ({
+        at: event.at,
+        reason: event.details?.reason ?? null,
+        errorCode: event.details?.errorCode ?? null,
+        errorStatus: event.details?.errorStatus ?? null,
+        failureCategory: event.details?.failureCategory ?? null,
+        errorEndpoint: event.details?.errorEndpoint ?? null,
+        retryAttempts: Number.isSafeInteger(event.details?.retryAttempts) && event.details.retryAttempts >= 0
+          ? event.details.retryAttempts : null
+      })),
     notificationInbox: normalizedEvents
       .filter((event) => event.type === 'notification-inbox-checked')
       .map((event) => ({
