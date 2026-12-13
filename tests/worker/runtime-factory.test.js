@@ -45,17 +45,13 @@ function env(overrides = {}) {
   };
 }
 
-test('live public-action runtime requires a visible comment per heartbeat while isolated mode does not', () => {
-  const live = createRustyWorkerRuntime(env({
-    RUSTY_PUBLIC_ACTIONS_ENABLED: 'true',
-    RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT: 'true'
-  }));
+test('every live public-action runtime requires a visible comment per heartbeat without an extra environment switch', () => {
+  const live = createRustyWorkerRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }));
   assert.equal(live.ports.commentRequirementEnabled, true);
-  const disabled = createRustyWorkerRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }));
+  const disabled = createRustyWorkerRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'false' }));
   assert.equal(disabled.ports.commentRequirementEnabled, false);
   const isolated = createRustyWorkerRuntime(env({
     RUSTY_PUBLIC_ACTIONS_ENABLED: 'true',
-    RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT: 'true',
     RUSTY_ISOLATED_NO_NETWORK: 'true'
   }));
   assert.equal(isolated.ports.commentRequirementEnabled, false);
