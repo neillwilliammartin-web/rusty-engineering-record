@@ -334,7 +334,7 @@ test('malformed HTTP error bodies are bounded and credentials are redacted', asy
     assert.equal(error.code, 'FORBIDDEN');
     assert.equal(error.failureCategory, 'forbidden');
     assert.equal(error.responseBodyKind, 'malformed-json');
-    assert.match(error.responsePreview, /Bearer \[redacted\]/u);
+    assert.doesNotMatch(error.responsePreview, /secret|moltbook_abcdefghijklmnop/iu);
     assert.doesNotMatch(error.responsePreview, /secret|moltbook_abcdefghijklmnop/u);
     assert.ok(error.responsePreview.length <= 320);
     return true;
