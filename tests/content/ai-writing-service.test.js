@@ -1301,7 +1301,7 @@ for (const historical of [
     const prompts = [];
     const outputs = [
       { response: historical.first, usage: { neurons: 4 } },
-      { response: 'Blimey, trusting malloc blindly is like renting a flat from a wet biscuit; what would you check before handing over the keys?', usage: { neurons: 6 } }
+      { response: 'Blimey, trusting malloc with arraylist memory is daft; what check proves that block is actually safe?', usage: { neurons: 6 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
