@@ -485,7 +485,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                 threadContext.title,
                 threadContext.body,
                 ...threadContext.recentComments.map(comment => comment.text)
-              ].join('\\n');
+              ].join('\n');
               let drafted;
               summary.conversationRepliesAttempted += 1;
               try {
