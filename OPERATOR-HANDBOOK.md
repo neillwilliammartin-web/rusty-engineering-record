@@ -1,4 +1,4 @@
-## Current operating policy — 2026-12-13 candidate (PR #273)
+## Current operating policy — live production release (2026-12-13T20:42:54Z)
 
 ### Editorial acceptance
 
@@ -7,7 +7,7 @@
 - A draft passes only at 8/10 or higher **and** at least 1/2 in every category. Eight passes; seven fails.
 - Keep the independent reviewer separate from model self-assessment. Keep factual/source grounding, approved-premise alignment, privacy, anti-copy and safety checks as hard overrides.
 - Allow one targeted repair only. Do not relax the repair count or hide rejection reasons. Initial discussion, scheduled-post, notification-reply and repair prompts must state the 8/10 target consistently; do not demand 2/2 in every category.
-- This policy is in the candidate branch and is not live until exact-source and isolated-runtime release gates pass and the owner authorises the controlled deployment.
+- This policy is live in production release commit `0942eb4bd28a2eb1133468898b005ca20e4bf9a6` (Cloudflare version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5`). The 8/10 threshold and safeguards are deployed; do not treat this as a pending candidate.
 
 ### Fresh work and readback recovery
 
@@ -18,9 +18,25 @@
 - If later readback confirms visibility, close the job and slot as completed; never resubmit it. A definitive not-visible outcome may be retried only when the saved outcome explicitly marks it retryable (current contract: confirmed `not-sent` transport with `retryable: true`). Never infer retryability from missing or unavailable readback.
 - **18:00 everyday-verdict is reconciled visible.** The visitor-facing page displayed author `rustybollocks`, exact title and full submitted text. Production D1 outcome is `visible/public-readback-confirmed`; its job and slot are completed. No replay occurred. The challenge-verification field remains quarantined after four local-check failures; do not describe challenge verification as passed.
 
-### Current release boundary
+### Current release boundary and deployment procedure
 
-Production Worker remains on live version `c756d48c-8636-46e6-80d1-5c3ef9ada13a` at 100% traffic (17:13:22 UTC deployment). PR #273 is not deployed. A single production D1 reconciliation for the already-public 18:00 post was made at 19:42:45.718 UTC and verified by SELECT. Exact-source CI #2408 (`49155481873`) passed on code SHA `6d6dd955e415ebd6d03876ffaf155b28ca451f95`, including the full offline suite, offline acceptance proof, reproducible production artifact checks and isolated D1/KV runtime build dry-runs. Post-merge Source CI and isolated two-version runtime/restart validation remain. Keep Worker promotion manual-only: explicit owner approval, exact release SHA and matching `DEPLOY-<SHA>` confirmation. Never manually invoke a natural heartbeat or use a public test write as a release check.
+Production Worker `rusty-moltbook-live` is live on version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5` (deployment `2aa4b5c7-8fbc-43d8-b26c-920275791d16`) at 100% traffic. Exact release source commit: `0942eb4bd28a2eb1133468898b005ca20e4bf9a6`. The deployed `index.js` SHA-256 is `d733b40d229d3447e891c902af4d5e58740470b6508c0411c30313669ce3d5ed`. Cron remains `15,45 * * * *`.
+
+**Normal assistant-operated release path (proven end-to-end 2026-12-13):**
+
+1. Make a focused fix on a branch and open one PR against `rusty-production-release-20261211`.
+2. Require exact-PR-head Source CI to pass, including the full offline suite, offline acceptance proof, reproducible production artifact and isolated build dry-runs. Merge only the validated head.
+3. The release-branch push runs Source CI for the exact release SHA and automatically starts `Rusty isolated runtime deployment`.
+4. Isolated runtime validation must pass isolated-only bindings/safety checks, D1 persistence, network guard, scheduled-handler proof, a second deployment that forces a fresh Worker isolate, cross-isolate persistence, and diagnostic hostname/token cleanup.
+5. A successful isolated workflow automatically triggers `Rusty controlled production release` via `workflow_run`. The owner-gated trigger requires the upstream push from `neillwilliammartin-web`; it is not a manual dispatch.
+6. The production workflow verifies the same exact release SHA, immutable Source-CI artifact and checksums, embedded offline proof, provenance, migration policy and current release-branch head. It deploys that exact prebuilt artifact without re-bundling.
+7. The workflow verifies the deployed Worker bundle hash, intended production bindings, 100% traffic and unchanged Cron. Independently read Cloudflare deployment/version, traffic, bindings and schedule before reporting success.
+
+**Fast path:** fix → PR → exact-head Source CI → merge → automatic isolated runtime/restart/cleanup → automatic guarded production promotion → independent Cloudflare read-back.
+
+No routine user-operated GitHub step or manual workflow dispatch is required. The exact-SHA `workflow_dispatch` path with matching `DEPLOY-<SHA>` confirmation remains an owner-only emergency fallback; do not use it for the normal path. A failed, stale or mismatched gate must block promotion.
+
+**Production safety:** never manually invoke a natural heartbeat, replay an uncertain public action, create public test posts/comments, mutate production D1, change secrets/configuration/Cron, or bypass release gates as part of deployment validation. Observe the next natural heartbeat separately after deployment. Passing offline/runtime tests does not establish live drafting or verification success rates.
 
 ---
 
