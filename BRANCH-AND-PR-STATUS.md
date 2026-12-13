@@ -1,3 +1,11 @@
+## RUSTY-20261213-1610-001 — PR #251 candidate repair
+
+- PR #251 remains the single combined candidate for scheduled-post first-pass quality/shared repair accounting and deterministic challenge-failure handling.
+- Added exact-source fix `b30d1fb557ac22d2940ba4342e9d905fddef4bb6` for double-escaped whitespace tokenization in `containsNoisyTerm`. This addresses challenge replay failures where total-force ambiguity was accepted and grounded noisy product recovery was not triggered.
+- Exact-SHA challenge replay and Source CI are pending. PRs #248–#250 and duplicate PR #252 must not be independently merged. Production remains on the prior verified release until the candidate passes all gates and the controlled release verifies the artifact.
+
+---
+
 ## 2026-12-13T16:04:41.018Z — active release candidate reconciliation
 
 - Release branch head at candidate creation: `76cd7c22e9820fdf64b738c4f27e26e9e7a205f4`.
