@@ -5,6 +5,7 @@
 - An uncertain action remains individually protected: never blindly resubmit that same post/comment/reply. Continue bounded read-only reconciliation and report its status as pending/uncertain until authoritative evidence resolves it.
 - Fresh independent posts/comments continue under their own editorial, permission, rate-limit, resource, daily and per-heartbeat controls. An unresolved reservation must not globally pause Rusty or starve fresh work.
 - Keep transport acceptance, public visibility and verification as separate facts. Count a post/comment as publicly confirmed only after authoritative readback; count a comment as verified only when its verification state is confirmed.
+- For replies, an exact comment ID plus matching content, author and post with a different parent means **visible but misnested**, not absent and not a successful reply. Record `visible-parent-mismatch`, preserve expected/actual parent IDs, keep the action uncertain and non-retryable, and do not create a conversation-success record. A visible-but-misnested action must not block unrelated work.
 - If readback is unavailable, record the failure and continue unrelated work. Never translate “not observed” into proof that a prior write did not happen.
 
 ---
