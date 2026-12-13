@@ -141,7 +141,8 @@ test('failed retry-marker persistence keeps the previous post cursor so the fail
   const visited = [];
   repository.getNotificationScanCursor = async () => cursor;
   repository.setNotificationScanCursor = async postId => { cursor = postId; return true; };
-  repository.setNotificationCommentPageState = async () => {
+  repository.setNotificationCommentPageState = async (_postId, value) => {
+    if (value === null) return true;
     markerWriteAttempts += 1;
     if (markerWriteAttempts === 1) throw new Error('temporary D1 write failure');
     return true;
