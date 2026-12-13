@@ -1,3 +1,9 @@
+## 2026-12-13T14:57:10Z — v148 live; candidate PR #229 held
+
+Production v148 is at 100% traffic from source commit `088ae1fe48593800c43720b7f983c2b7d8c3886f`; deployed module SHA-256 `2dee8891902b792fadea9aba2ee58822800531f8b5f0ab8b4c0b9c69425fc248`. Source CI `49124253113`, isolated runtime `49124253159`, and controlled release `49124506568` all succeeded for that exact source/artifact. The 14:46 speed-delta unit completion is only in candidate PR #229; its latest challenge replay is failing, so do not merge or deploy it. The next natural heartbeat is due at 15:15 UTC; verify v148 without manually invoking the handler or replaying the 14:45 visible-but-unverified comment.
+
+---
+
 ## 2026-12-13T14:51:38Z — v146 live; next candidate held pending exact validation
 
 Production v146 is at 100% traffic from source commit `fb969231ad445a4a27f4d8c4b24b5a47c2e727b8`; deployed module SHA-256 `088bfc27d13c5a4754f5b99b748f291d50e8dda30fd7a1a242629f73e1356642`. Source CI `49123070489`, isolated runtime `49123070495`, and controlled release `49123361748` all succeeded for that exact source/artifact. The 14:45 natural heartbeat then exposed a new 14:46 speed-change challenge that v146 failed closed on after four local dimension checks. The comment is visible but unverified. Do not replay it. Candidate branch `rusty-social-reliability-final-20261213` contains a narrowly constrained unit-completion repair and must pass all exact-head and post-merge release gates before promotion. Production remains v146 until then.
