@@ -953,7 +953,7 @@ test('successful writing examples enter the model prompt only as bounded craft r
   let prompt = '';
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
-      prompt = input.messages[0].content;
+      prompt = input.messages.map(message => message.content).join('\n');
       return { response: 'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?', usage: { neurons: 3 } };
     } },
     repository: repo, clock
@@ -1172,7 +1172,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
   const feedback = [
     'Use Rusty’s natural dry British voice; never force slang or catchphrases.',
     'State a useful implication with a reason, distinction, consequence or question.',
-    'Add a fresh, fair contrast or playful turn tied to the exact thread; use but, yet, instead or a concise question when natural; avoid bland agreement.',
+    'Use a thread-specific dry observation or fair challenge when it fits; never force a joke.',
     'Raise failed categories to 8/10 without padding or breaking the sentence limit.'
   ];
   const result = await writer.draft({
