@@ -584,9 +584,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const repairLessonsForRetry = (compactDiscussionPrompt || compactNotificationPrompt)
         ? reasons.map(reason => buildWritingLessonInstruction([reason])).filter(Boolean).slice(0, 4)
         : [];
-      // Keep the original task and explicit category lessons in the compact
-      // instruction field: repair compaction may intentionally discard optional
-      // feedback arrays, but it must never discard either of these requirements.
+      // Preserve the original task in instruction; pass failed-category lessons
+      // separately through the protected writingFeedbackRules field.
       const repairInstruction = failureReason === 'ai-response-output-limited'
         ? 'Complete the selected response; preserve its original point.'
         : compactDiscussionPrompt
