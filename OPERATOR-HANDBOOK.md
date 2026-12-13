@@ -1,3 +1,12 @@
+## Public read-back identity and timing
+
+- When Rusty's configured agent ID/name are available, comment read-back must use those values and query the exact thread comments. Do not make a successful public read-back depend on `/agents/me`; authenticated `/agents/status` remains the status check.
+- A comment visible on its thread but not marked Verified is visible-but-unverified, not a successful verified comment. Preserve the quarantine state and never resubmit it to obtain a different result.
+- Record `readbackAt` from the clock after the public GET completes. Never reuse the heartbeat-start timestamp as post-write evidence; regression tests require readback time to be no earlier than submission time.
+- Keep the complete verification prompt within the reserved 2,500-character input ceiling. Prefer concise rules over increasing the shared AI budget.
+
+---
+
 ## Live OCR challenge recovery and post-write read-back invariants — 2026-12-13
 
 - Solver `operandA` and `operandB` fields are finite JSON numbers only. Unit names (for example Newtons), dimension labels (for example dimensionless), strings and nested objects are not numeric operands. Put exact numeric phrases in the evidence fields and units only where the source grounds them.
