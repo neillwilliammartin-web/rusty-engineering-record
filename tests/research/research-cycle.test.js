@@ -793,7 +793,7 @@ test('editorial failures are taught on the spot and the same discussion gets one
   assert.match(inputs[1].writingBrief.instruction, /natural dry, cheeky British voice/u);
   assert.match(inputs[1].writingBrief.instruction, /fresh, fair contrast or playful turn/u);
   assert.deepEqual(inputs[1].writingBrief.writingFeedbackRules, [
-    'Use Rusty’s natural cheeky, dry British voice without forced slang.',
+    'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
     'Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour.',
     'Improve the named editorial categories to reach at least 9/10 without padding or changing the thread’s facts.'
   ]);
