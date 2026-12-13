@@ -316,14 +316,25 @@ export function createRustyWorkerRuntime(env, {
 
   const draftWithSharedWritingMaterials = async (input = {}, kind, lane) => {
     const { sharedCreativeContext: precomputedContext, ...draftInput } = input;
-    const sharedCreativeContext = precomputedContext && typeof precomputedContext === 'object'
+    const loadedSharedCreativeContext = precomputedContext && typeof precomputedContext === 'object'
       ? precomputedContext
       : await buildSharedWritingMaterials(input, lane);
+    const sharedCreativeContext = lane === 'community-comment'
+      ? {
+          ...loadedSharedCreativeContext,
+          recentHistory: [],
+          inspiration: [],
+          research: [],
+          cockneyVocabulary: [],
+          ideaPromptPool: []
+        }
+      : loadedSharedCreativeContext;
     const writingFeedbackRules = Array.isArray(sharedCreativeContext.writingFeedbackRules)
       ? sharedCreativeContext.writingFeedbackRules
       : buildWritingQualityFeedbackRules(sharedWritingLessons);
-    const includeSharedBrief = input.compactPrompt === 'initial-discussion' ||
-      input.purpose === 'conversation-follow-up';
+    const includeSharedBrief = lane !== 'community-comment' && (
+      input.compactPrompt === 'initial-discussion' || input.purpose === 'conversation-follow-up'
+    );
     const drafted = await aiWriting.draft({
       ...draftInput,
       kind,
