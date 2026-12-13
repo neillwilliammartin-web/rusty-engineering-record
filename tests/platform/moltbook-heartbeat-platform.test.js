@@ -777,7 +777,7 @@ test('post readback confirms owner visibility while retaining a pending challeng
   assert.equal(result.profileVerificationStatus, 'pending');
   assert.equal(result.apiVerificationStatus, 'verified');
   assert.equal(result.renderedVerificationStatus, 'unverified');
-  assert.equal(result.evidence, 'public-profile-post-visible-but-verification-pending');
+  assert.equal(result.evidence, 'individual-post-visible-but-verification-pending');
 });
 
 test('post readback confirms the post is listed on Rusty public profile and matches its full public post', async () => {
@@ -847,7 +847,7 @@ test('pending individual post is visible to the owner but not platform-verified'
   const action = intent('post', 'post-slot', { text: 'The exact text that Rusty has just published to the public profile.', title: 'A fresh post' });
   const result = await platform.readPublic(action.id, action, { remoteId: 'post-pending' });
   assert.equal(result.available, true);
-  assert.equal(result.evidence, 'public-profile-post-visible-but-verification-pending');
+  assert.equal(result.evidence, 'individual-post-visible-but-verification-pending');
   assert.equal(result.visible, true);
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
@@ -1248,7 +1248,7 @@ test('pending public post is owner-visible when the rendered profile and individ
   assert.equal(result.visible, true);
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
-  assert.equal(result.evidence, 'public-profile-post-visible-but-verification-pending');
+  assert.equal(result.evidence, 'individual-post-visible-but-verification-pending');
 });
 
 test('comment readback uses accepted submission time rather than the stale original job timestamp', async () => {
