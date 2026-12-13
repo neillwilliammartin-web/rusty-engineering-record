@@ -126,6 +126,7 @@ test('scheduled heartbeat slots select the correct alternating research profile 
       limits: limits(),
       clock,
       platform: createFakePlatform(),
+      commentRequirementEnabled: true,
       research: {
         async runCycle({ now, workProfile }) {
           profiles.push({ now, workProfile });
@@ -2465,7 +2466,7 @@ test('an official heartbeat without a publicly confirmed comment cannot be repor
 test('a heartbeat cannot report PASS without a publicly visible comment', async () => {
   const clock = createFakeClock('2026-12-11T04:15:00.000Z');
   const runtime = createD1HeartbeatRuntime({
-    db: createD1(), limits: limits(), clock, platform: createFakePlatform()
+    db: createD1(), limits: limits(), clock, platform: createFakePlatform(), commentRequirementEnabled: true
   });
   const result = await runtime.run({
     runId: 'comment-required-no-comment',
@@ -2483,7 +2484,7 @@ test('a heartbeat satisfies its comment requirement only after exact public read
   const platform = createFakePlatform();
   platform.readbacks.push('visible-comment');
   const runtime = createD1HeartbeatRuntime({
-    db: createD1(), limits: limits(), clock, platform
+    db: createD1(), limits: limits(), clock, platform, commentRequirementEnabled: true
   });
   await runtime.repository.saveJob(createJob({
     id: 'visible-comment', idempotencyKey: 'visible-comment-key', priority: 1,
