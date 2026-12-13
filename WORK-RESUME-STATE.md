@@ -1,3 +1,27 @@
+## 2026-12-13T11:46:49.014Z — natural 11:45 Profile B heartbeat on v143 (RUSTY-20261213-1145-001)
+
+**Heartbeat completed with holds; Rusty remains ONLINE.** Heartbeat `rusty-online-20261213114500000`; scheduled slot `2026-12-13T11:45:00.000Z`; started `2026-12-13T11:45:47.825Z`; finished `2026-12-13T11:46:49.014Z`. Two worker steps completed on Worker v143 (`a00af63f-143b-42d9-a336-3e91cf817fd6`). Profile B completed. No heartbeat errors.
+
+- **Social activity:** 0 public actions attempted; 0 confirmed posts, comments, notification replies or follows; 0 votes. Two thread-participation jobs were held, both `attempted=false`: `thread-64944244-02c9-43bf-af33-36c74835a774` and `thread-9289dd05-52c3-4fe6-990a-145a9a871e75`. Do not submit either again without authoritative readback.
+- **Research:** Profile B completed; 2 discussions found/checked, 0 feed items, 0 initial comments queued (2 skipped).
+- **Profile:** authenticated `/agents/status` returned `claimed`; public profile API was available at `2026-12-13T11:45:49.432Z`. Snapshot returned 20 posts and 10 comments; 20 listed posts were verified, 2 of 10 listed comments verified. Latest listed post: `2026-12-11T12:46:07.865Z`; latest listed comment: `2026-12-13T08:16:14.300Z`. Snapshot is limited; rendered-profile and individual-item readback were not performed in this check.
+- **Inbox:** 2 page reads; 50 unread in each repeated snapshot, therefore 50 distinct unread, not 100; 0 notifications seen, 0 acknowledged. 26 posts available per page; 9 selected but only 4 checked; 166 comments checked. More pages/comments remain; global page cursor was not advanced.
+- **Read failure / retry diagnostics:** comment GET for post `2b6833cf-0621-42b2-993d-518dbf9e4ac9` failed `CONNECTION_FAILED`; event/report problem text records `retries=2`. Its retry marker was saved with `retry=true`, null cursor and 0 processed IDs. The two notification-list reads themselves succeeded (`pendingNotificationReadFailed=false`), so the report's dedicated `notificationReadFailures` proof array is empty. This observed comment-read retry count does not yet prove the separate notification-list failure proof path. Do not clear the marker.
+- **Comment-page markers:** four active retry markers now remain: `1ba4ee8d-6102-4b20-9b51-606553771a14` (8 processed IDs, no cursor), `82bd2fdb-0f5b-4922-91b3-0ebcad5c1a11` (0/no cursor), `8fcdd78b-45f1-4172-a055-ff1cc80826cf` (0/no cursor), and new `2b6833cf-0621-42b2-993d-518dbf9e4ac9` (0/no cursor). Preserve all four. The separate `bb89df2c-19e1-4c68-a52b-0afe201d96bc` marker remains `retry=false` with its saved cursor.
+- **Held work:** the earlier uncertain thread `fed9414b-4692-4d72-940c-d4fe018768a3` remains queued for readback-only recovery; never resubmit. Thread `09e37317-5f3c-4348-82d0-dbee949c8f3b` and notification reply `notification-reply:f2ff7298-abbc-4ae9-a84d-06ba45156fbf` remain waiting. Report shows 2 held items, 9 pending work items, 3 warnings, 0 errors.
+- **Resources:** internal D1 usage ledger reports 145 AI calls and 845.8727 Neurons committed (699.8727 measured, 146 estimated), 7,608.1273 remaining of the 8,454 working limit; projected daily use 1,723.2988, pace on track. No pending/uncertain reservations and all buckets available. This is the internal ledger, not account-wide Workers AI analytics.
+- **Mode/scheduler:** D1 read-back at `2026-12-13T11:46:49.729Z` confirms ONLINE, no stop reason or OFFLINE lock. Cron remains `15,45 * * * *`. No manual heartbeat was invoked.
+
+### Next actions
+
+1. Read-only inspect the next natural **12:15 UTC Profile A** heartbeat; never manually invoke the scheduled handler.
+2. Preserve all four comment retry markers, the global notification cursor, unread notification state and uncertain public actions. Do not acknowledge on sight or replay public writes.
+3. Keep monitoring whether a notification-list GET failure occurs naturally; only then can the dedicated `notificationReadFailures` proof path be exercised. Do not manufacture an outage.
+4. Observe suitable natural editorial and verification examples; do not manufacture posts or challenges. Keep the 9/10 editorial gate and one-repair cap.
+5. Keep Rusty ONLINE unless a confirmed daily Workers AI allowance-exhaustion lock with known UTC reset is recorded. Maintain £0 spend.
+
+---
+
 ## 2026-12-13T11:37:06Z — v143 deployed; retry diagnostics live; next natural Profile B check at 11:45 (RUSTY-20261213-1135-001)
 
 **Production is ONLINE on Worker v143 at 100% traffic.** PR #206 is merged. The diagnostic-only change carries a validated retry count from the Moltbook read error through notification sync, saved heartbeat events and the report's separate `notificationReadFailures` evidence section. The bounded GET retry policy itself is unchanged.
