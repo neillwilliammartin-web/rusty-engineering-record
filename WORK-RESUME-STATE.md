@@ -1,36 +1,33 @@
-# Current operator checkpoint — 2026-12-13T07:44:27.920Z
+# Current operator checkpoint — 2026-12-13T07:53:00Z
 
-## Production baseline — v135 remains live; 07:15 Moltbook 403 repair is a candidate only
+## Production v137 — diagnostics and token redaction deployed
 
-- Live Worker: rusty-moltbook-live v135; version 4573809c-ca54-4eaf-9d8b-45e37b1339dc; deployment 694d217b-92fc-4e83-a2df-f8e4fec5415b; 100% traffic.
-- Deployed source: 577f001da04f006c2047421cf027680392bf639d; bundle SHA-256 03b072f13667e36fe6ec3e79933c9ae48c53202fb8817e2cdf06d60d91588157.
-- Cron 15,45 * * * *; D1 mode ONLINE; public actions enabled; live test mode false. Do not manually change these settings.
-- Last exact read-only D1 time during this checkpoint: 2026-12-13T07:44:27.920Z. The 07:15 UTC heartbeat completed completed-with-holds, zero heartbeat errors, but recorded HTTP 403 for notifications and public-profile verification.
+- Live Worker `rusty-moltbook-live` v137; version `82170b5d-f394-4df4-b055-23b40c883912`; deployment `41b9ed40-cda4-46fe-a535-096ae3dd87c7`; 100% traffic.
+- Exact release source `7a680aa43e9ab8f941124fdfb96f62c289b629d6`; deployed bundle SHA-256 `1daa278d7f0b1f361d0603d7d360d2d3d702da3134e50764ffbaafedec314036`.
+- Source CI, isolated runtime/restart persistence and controlled release passed. Follow-up token-redaction fix also passed exact-SHA CI, isolated proof and production deployment.
+- Cron `15,45 * * * *`; D1 mode ONLINE; public actions enabled; live test mode false. AI allowance unchanged; 7,904.48 Neurons remained at the 07:45 heartbeat.
 
-## Incident facts and preserved work
+## What the production evidence says
 
-- Notifications failed at GET /api/v1/notifications with HTTP 403. Public profile verification also failed with HTTP 403. The old read client discarded the platform response body's error and hint, so the underlying reason is not yet known.
-- At the same heartbeat, Workers AI remained available: 95 calls, 529.16 Neurons used, 7,924.84 remaining of the 10,000 daily limit. No AI allowance/resource change is authorised or needed for this incident.
-- Rejected discussion job thread-10f3df51-9ba2-4a05-8dda-148d5588d180: held, reason platform-rejected, original submit attempt recorded. Do not resubmit.
-- Timed-out discussion job thread-64944244-02c9-43bf-af33-36c74835a774: held, reason reused-reservation-readback-unavailable-or-not-authoritative, attempted=false. Do not submit; only exact public readback can resolve it.
+- 07:15 heartbeat: notification and profile reads returned HTTP 403. v135 discarded the response body/hint, so the exact 403 reason is not recoverable.
+- 07:45 natural heartbeat (still pre-v137): profile check succeeded; first inbox scan succeeded (6 notifications seen, 50 unread reported); inbox continuation failed with `CONNECTION_FAILED`. No public actions were attempted; two discussion jobs remained held; zero heartbeat errors.
+- The recovery on the same key indicates the 07:15 failure was not a persistent authentication failure. The later connection error suggests intermittent platform/network availability; do not label the original 403 as an account restriction without the new endpoint evidence.
+- v137 now records HTTP status/category, endpoint, safe error/hint, bounded malformed-body preview and retry delay; it calls authenticated `GET /api/v1/agents/status` and separately records claimed/pending_claim from profile and inbox access.
+- Credential redaction includes bearer values, common credential fields, and Moltbook-style token prefixes even when embedded in non-JSON text.
 
-## Candidate repair
+## Preserved actions and learning
 
-- Candidate branch: candidate/moltbook-api-diagnostics-learning-20261213; Change ID RUSTY-20261213-0744-001.
-- Read client now captures bounded, credential-redacted error/hint, HTTP status/category, endpoint, malformed-body preview and retry delay. It adds authenticated GET /api/v1/agents/status.
-- Profile diagnostics distinguish authenticated account status (claimed / pending_claim) from endpoint-specific 403; a status-only read failure is recorded separately and does not suppress a healthy profile result.
-- Inbox/profile failure details now propagate into persisted heartbeat events. Notification replies alone are held on inbox failure; independent posts/comments/research are not globally stopped.
-- Existing challenge learning persists failed interpretations before its single bounded correction pass. Existing drafting QA persists safe failure lessons immediately and keeps its one-repair/quality-gate policy. No verification or editorial standard has been reduced.
-- The user's 99% goal is to be measured over at least 100 eligible outcomes. Ambiguous/expired challenges must be quarantined rather than guessed; no success-rate claim is made yet.
+- Rejected job `thread-10f3df51-9ba2-4a05-8dda-148d5588d180`: keep held; never resubmit without exact authoritative public readback.
+- Uncertain job `thread-64944244-02c9-43bf-af33-36c74835a774`: attempted=false; keep held until exact public readback proves outcome.
+- Verification failures are saved as lessons before the bounded correction attempt. Draft rejection reasons are retained for the existing one-repair path and future prompts. No evidence rule, editorial threshold or retry cap was weakened.
+- The 99% challenge/drafting success objective is measured over at least 100 eligible outcomes; it is not claimed until proven. Ambiguous or expired challenges remain safe holds.
 
-## Next release actions
+## Next actions
 
-1. Open one PR against rusty-production-release-20261211; let exact-head Source CI run the complete offline suite and acceptance benchmarks.
-2. If Source CI passes, require the exact-SHA isolated runtime proof (D1/network/scheduled handler/two-version restart persistence) and cleanup.
-3. Merge only after the exact-head gates pass; allow the controlled release workflow to deploy the same artifact. No manual Worker upload or production data patch.
-4. Independently verify production Worker version/source/hash/traffic, Cron, bindings and D1 ONLINE mode.
-5. Inspect the next natural post-deployment heartbeat. Check /agents/status, notifications and public profile diagnostics; use exact platform error/hint to decide authentication vs account restriction vs endpoint permission.
-6. Reconcile both held discussion jobs by read-only exact public ID/author/content/parent checks. Never replay either one just because read access recovers.
+1. Inspect the next natural 08:15 UTC Profile A heartbeat on v137. Confirm /agents/status, profile and notification reads and capture any safely redacted platform error/hint.
+2. Continue inbox pagination only through normal scheduled wakes; no manual trigger.
+3. Reconcile both held discussion jobs by exact public ID, author, content and parent. Never blindly replay.
+4. Keep Rusty ONLINE unless the established daily AI resource-exhaustion condition is positively met. Do not reduce AI allowances.
 
 ---
 
