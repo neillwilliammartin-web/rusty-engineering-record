@@ -23,13 +23,28 @@ async function persist(repository, previous, next) {
   return result.state;
 }
 
-const MAX_LOGICAL_HEARTBEAT_AGE_MS = 60 * 60_000;
+const MAX_NORMAL_LOGICAL_HEARTBEAT_AGE_MS = 30 * 60_000;
+const MAX_OBSERVATION_LOGICAL_HEARTBEAT_AGE_MS = 60 * 60_000;
+
+function logicalHeartbeatAgeLimit(mode) {
+  return mode === 'normal'
+    ? MAX_NORMAL_LOGICAL_HEARTBEAT_AGE_MS
+    : MAX_OBSERVATION_LOGICAL_HEARTBEAT_AGE_MS;
+}
+
+function logicalHeartbeatDeadlineReason(mode) {
+  return mode === 'normal'
+    ? 'logical-heartbeat-slot-window-ended'
+    : 'logical-heartbeat-time-limit-reached';
+}
 const MAX_SCHEDULED_WAKE_LAG_MS = 5 * 60_000;
 
 async function closeAgedLogicalHeartbeat(repository, previous, heartbeat, now, reason, ageMs = null) {
   const note = reason === 'logical-heartbeat-start-time-unknown'
     ? 'This heartbeat had no readable start time, so it was closed safely. Unfinished work remains queued or held.'
-    : 'This heartbeat reached its 60-minute safety limit. Unfinished work remains queued or held for the next heartbeat.';
+    : reason === 'logical-heartbeat-slot-window-ended'
+      ? 'This normal heartbeat reached the end of its 30-minute :15/:45 slot. Unfinished work remains queued or held for the next heartbeat.'
+      : 'This observation heartbeat reached its 60-minute safety limit. Unfinished work remains queued or held for the next heartbeat.';
   const next = {
     ...previous,
     activeLogicalHeartbeat: null,
@@ -139,12 +154,13 @@ export async function runScheduledHeartbeatStep({
     // A refreshed step-start time must not extend one heartbeat indefinitely.
     const startedAtMs = Date.parse(active.scheduledSlot ?? active.startedAt ?? '');
     const ageMs = Number.isFinite(startedAtMs) ? Date.parse(now) - startedAtMs : null;
+    const ageLimitMs = logicalHeartbeatAgeLimit(active.mode);
     const closeReason = observationDeadlinePassed
       ? null
       : !Number.isFinite(startedAtMs)
         ? 'logical-heartbeat-start-time-unknown'
-        : ageMs >= MAX_LOGICAL_HEARTBEAT_AGE_MS
-          ? 'logical-heartbeat-time-limit-reached'
+        : ageMs >= ageLimitMs
+          ? logicalHeartbeatDeadlineReason(active.mode)
           : null;
     if (closeReason) {
       original = await closeAgedLogicalHeartbeat(
@@ -235,8 +251,9 @@ export async function runScheduledHeartbeatStep({
   }
   const workerRunId = runId ?? `${heartbeat.id}-worker-${now.replace(/[^0-9]/g, '')}`;
   const heartbeatStartMs = Date.parse(heartbeat.scheduledSlot ?? heartbeat.startedAt ?? '');
+  const deadlineReason = logicalHeartbeatDeadlineReason(heartbeat.mode);
   const deadlineAt = Number.isFinite(heartbeatStartMs)
-    ? new Date(heartbeatStartMs + MAX_LOGICAL_HEARTBEAT_AGE_MS).toISOString() : null;
+    ? new Date(heartbeatStartMs + logicalHeartbeatAgeLimit(heartbeat.mode)).toISOString() : null;
 
   let result;
   try {
@@ -254,7 +271,8 @@ export async function runScheduledHeartbeatStep({
         .map(item => item.profile),
       notificationSyncSummary: heartbeat.notificationSyncSummary ?? null,
       profileCheckSummary: heartbeat.profileCheckSummary ?? null,
-      deadlineAt
+      deadlineAt,
+      deadlineReason
     });
   } catch (error) {
     const reason = String(error?.message ?? 'unknown error').slice(0, 240);
@@ -304,12 +322,12 @@ export async function runScheduledHeartbeatStep({
         latest2,
         latest2.activeLogicalHeartbeat,
         deadlineFinishedAt,
-        'logical-heartbeat-time-limit-reached',
+        deadlineReason,
         ageMs
       );
     }
     return {
-      action: 'logical-heartbeat-time-limit-reached',
+      action: deadlineReason,
       ran: true,
       logicalHeartbeatClosed: true,
       logicalHeartbeatId: heartbeat.id,
