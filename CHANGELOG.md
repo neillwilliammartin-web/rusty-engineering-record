@@ -1,14 +1,35 @@
+## RUSTY-20261213-1613-001 — retain total-force evidence while requiring direction
+
+**Source fix:** `639b353258ed4b6ee52f26f17aae402493eee11f` committed `2026-12-13T16:13:00Z`.
+
+- The challenge checker now recognises “total force” as grounded operation evidence only when both quoted operands have force dimensions and the source question asks for total force.
+- Recognition does not authorise submission. The subsequent force-vector guard still requires explicit same/opposite direction or a source-grounded scalar change; ambiguous totals remain quarantined with `force-direction-ambiguous`.
+- This restores the intended diagnostic path without reinstating the removed broad force-scaling exception.
+- Exact-head challenge replay and full Source CI are pending. No production change.
+
+---
+
+## RUSTY-20261213-1610-001 — restore noisy challenge tokenization
+
+**Source fix:** `639b353258ed4b6ee52f26f17aae402493eee11f` committed `2026-12-13T16:09:57Z`.
+
+- Root cause: `containsNoisyTerm` split text using a double-escaped whitespace regular expression. It therefore failed to tokenize ordinary and obfuscated multi-word phrases. This bypassed the force-question ambiguity guard and prevented the grounded force-product recovery from recognising the product question.
+- Fix: use the actual whitespace character class when splitting tokens. No evidence, confidence, unit, direction, dimensional or one-use submission rule was relaxed.
+- Regression coverage: the existing archive total-force ambiguity case, repeated total-force quarantine case, noisy 14:17 force-product recovery, and failed-independent-parse quarantine now run on the corrected tokenizer in challenge replay and source CI.
+- Candidate only. Exact-head challenge replay and full Source CI are running; no merge or production deployment has occurred.
+
+---
 ## RUSTY-20261213-1615-001 — profile comment readback with omitted parent metadata
 
 **Event time:** 2026-12-13T16:15:56Z (GitHub commit metadata for source/test changes).  
-**Candidate branch:** `rusty-profile-readback-parent-unknown-20261213`, based on release head `76cd7c22e9820fdf64b738c4f27e26e9e7a205f4`.  
-**Source commit:** `cf862a36304c2ca9140adad378571da1806557c1` — `src/platform/moltbook-community-action-client.js`.  
-**Test commit:** `34a12c34cb901dc64b4113027531cc69bb66c386` — `tests/platform/moltbook-community-action-client.test.js`.
+**Deployed:** 2026-12-13T16:23:33.885666Z, Worker v152, version `a7f4379f-0e4c-4b4f-877e-1016e846b7b1`, deployment `0562bf92-e4b9-4e9d-8251-2df63f29efe0`, 100% traffic.  
+**Release source:** `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`. Bundle SHA-256: `931d6d7017b6e2b722ee52f061b4b82e64f3924a9adbbee0012424b40ef8d2d8`.  
+**Validation:** exact-source CI, isolated runtime/restart and controlled production release all passed.
 
 - Live evidence at 15:46:32Z showed an accepted nested comment with an exact remote comment ID; the profile-comments readback found that ID, content and post but returned `exact-comment-id-parent-mismatch` because the profile feed omitted parent metadata.
 - The profile-feed matcher now treats a genuinely omitted parent field as unknown when exact ID, content, author and post match. An explicitly supplied but different parent remains a mismatch. Thread-specific readback retains its strict parent check.
 - Added regressions for both omitted-parent visibility confirmation and explicit-parent mismatch preservation.
-- Source CI, full suite, offline acceptance, isolated runtime and production release remain pending. This is a candidate-only change; production is unchanged by this PR. No D1 mutation, public test write, threshold change, retry-policy relaxation or replay of uncertain actions.
+- The fix is live on v152. Missing parent metadata is treated as unknown only when exact comment ID, content, author and target post match; explicit mismatches and strict thread checks remain. No uncertain action was resubmitted.
 
 ---
 
