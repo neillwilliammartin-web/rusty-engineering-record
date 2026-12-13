@@ -489,35 +489,21 @@ export function createMoltbookNotificationSynchronizer({
         !expiredPendingNotificationIds.has(item?.id) && !item?.expiredAt
       );
 
-      // Durable retry markers must be loaded independently of the current
-      // notification page; otherwise a failed post can disappear after its
-      // inbox page cursor advances.
       let persistedRetryStates = [];
-      if (typeof repository.listPendingNotificationCommentPageStates === 'function') {
-        try {
-          persistedRetryStates = await repository.listPendingNotificationCommentPageStates(100);
-          if (!Array.isArray(persistedRetryStates)) throw new Error('invalid-comment-page-retry-list');
-        } catch {
-          summary.warnings.push('The durable comment-read retry queue could not be read; the notification page cursor was retained.');
-          summary.pendingWork.push('Comment-read retry queue is unavailable; retry this inbox scan on the next wake.');
-          summary.postScanBlocked = true;
-          return summary;
-        }
-      }
 
       // Never turn private-message notifications into public comment work.
       // Only the post/comment notification route is supported by this synchronizer.
       const publicNotifications = notifications.filter((item) => !isPrivateMessageNotification(item));
       const privateNotificationsIgnored = notifications.length - publicNotifications.length;
       const homeActivityPostIds = homeActivityRows.map((row) => row.postId);
-      const postIds = [...new Set([
+      let postIds = [...new Set([
         ...publicNotifications.map((item) => item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null),
         ...pendingNotificationRecords.filter(item => !item?.replyJobId && !item?.acknowledgedAt).map((item) => item?.postId ?? null),
         ...homeActivityPostIds,
         ...persistedRetryStates.map((item) => item?.postId ?? null)
       ].filter((id) => typeof id === 'string' && id.trim()).map((id) => id.trim()))];
       const homePriority = new Set(homeActivityPostIds);
-      const orderedPostIds = postIds.slice().sort((a, b) =>
+      let orderedPostIds = postIds.slice().sort((a, b) =>
         Number(homePriority.has(b)) - Number(homePriority.has(a))
       );
       const notifiedCommentIdsByPost = new Map();
@@ -589,6 +575,29 @@ export function createMoltbookNotificationSynchronizer({
         notificationDraftCooldownActive: false,
         notificationDraftCooldownUntil: null
       };
+
+      // Load durable retry markers only after the summary exists, so a D1
+      // read failure can be reported safely without advancing either cursor.
+      if (typeof repository.listPendingNotificationCommentPageStates === 'function') {
+        try {
+          persistedRetryStates = await repository.listPendingNotificationCommentPageStates(100);
+          if (!Array.isArray(persistedRetryStates)) throw new Error('invalid-comment-page-retry-list');
+        } catch {
+          summary.warnings.push('The durable comment-read retry queue could not be read; the notification page cursor was retained.');
+          summary.pendingWork.push('Comment-read retry queue is unavailable; retry this inbox scan on the next wake.');
+          summary.postScanBlocked = true;
+          summary.postScanIncomplete = true;
+          return summary;
+        }
+        const retryPostIds = persistedRetryStates
+          .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
+          .filter(Boolean);
+        postIds = [...new Set([...postIds, ...retryPostIds])];
+        orderedPostIds = postIds.slice().sort((a, b) =>
+          Number(homePriority.has(b)) - Number(homePriority.has(a))
+        );
+        summary.homeActivityUnmatchedPostIds = homeActivityPostIds.filter(id => !postIds.includes(id));
+      }
       if (summary.expiredNotifications > 0) {
         summary.pendingWork.push(`${summary.expiredNotifications} mentions older than 72 hours were expired without a reply.`);
       }
