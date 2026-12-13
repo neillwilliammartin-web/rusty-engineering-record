@@ -360,9 +360,9 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
     { response: 'Right mate, the kettle has more authority than the calendar; at least it knows when everyone needs a proper break. Why are we still scheduling meetings to discuss the work instead of doing the work?', usage: { neurons: 11 } }
   ];
   const lessons = [
-    'LESSON_VALUE: show practical benefit.',
-    'LESSON_WIT: add a fresh, fair contrast.',
-    'LESSON_SCORE: aim for 9/10.'
+    'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
+    'Add a fresh, fair contrast or playful turn that fits the discussion; avoid bland agreement and forced humour.',
+    'Improve the named editorial categories to reach at least 9/10 without padding or changing the facts.'
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
@@ -645,9 +645,9 @@ test('compact initial-discussion prompts retain several carried-forward editoria
     writingBrief: {
       instruction: 'Add one useful point.',
       writingFeedbackRules: [
-        'LESSON_ORIGINALITY: use a fresh angle.',
-        'LESSON_SPECIFICITY: cite one concrete detail.',
-        'LESSON_READER_VALUE: explain the practical consequence.'
+        'Use a fresh angle and avoid familiar stock phrasing or repeated joke mechanisms.',
+        'Anchor the reply in one precise detail from this exact discussion.',
+        'Make the useful implication explicit with a reason, distinction, consequence or genuine question.'
       ]
     }
   });
