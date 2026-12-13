@@ -279,7 +279,7 @@ Then cover these sections:
 1. **Heartbeat and profile:** scheduled UTC slot, actual start/finish, status, Worker version, operating mode, Profile A/B allocation and any missed profile.
 2. **Comments:** attempted, submitted, publicly visible, publicly confirmed, visible-but-unverified, held/uncertain and failed; identify the exact thread when relevant.
 3. **Replies:** notification/mention replies attempted, submitted, visible and confirmed; held/uncertain replies, failures and backlog.
-4. **Original posts:** London-time slot, scheduled and actual time, title, post ID and public profile visibility; list missed, queued or deferred slots.
+4. **Original posts:** London-time slot, scheduled and actual time, title, post ID and public profile visibility; list missed, queued, deferred and held slots. A held slot after editorial rejection is not retryable: do not reset it to queued/deferred or backfill it. A queued due slot may be processed by the next natural wake; report its actual publication time and exact public read-back.
 5. **Discussions:** checked, candidates found, queued to join, actually joined with public evidence, skipped/deferred and discovery failures.
 6. **Notifications:** pages/items read, distinct unread backlog, acknowledged records, pending work and pagination/cursors remaining. “Seen” is not “acknowledged”; “acknowledged” is not “replied”.
 7. **Votes and other activity:** attempted versus publicly confirmed upvotes/downvotes and other allowed actions.
