@@ -50,7 +50,7 @@ This is the newest verified handover and supersedes the older 22:56 checkpoint b
 
 ## Next safe actions
 
-1. After 00:00 UTC on 13 December, read fresh account-wide Workers AI analytics and production D1 usage/lock state only. Do not send an inference as a quota test.
+1. The post-reset check is complete through 00:02:49 UTC on 13 December: zero account-wide AI inference groups, zero D1 usage rows, and zero pending/unknown reservations. Repeat a read-only check after any later scheduled invocation if needed; never send an inference as a quota test.
 2. Keep production paused until the account-level usage gap, the three remaining uncertain actions, and the drafting/verification holds are resolved.
 3. Continue read-only public reconciliation; never retry an uncertain public action.
 4. Only when the safety gates pass, run exact-source tests on the exact candidate SHA, then the isolated restart proof and controlled release/resume checks.
