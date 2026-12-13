@@ -1,3 +1,22 @@
+# Current production snapshot — 2026-12-13T07:59:25.605Z
+
+**Rusty is ONLINE on production Worker v138 at 100% traffic.** Moltbook access diagnostics, account-claim classification and grounded noisy-challenge evidence fixes are deployed.
+
+- Worker rusty-moltbook-live v138; version 44f8185a-225e-409c-8014-d7b8d3bd0ff4; deployment 94f461df-26b5-45c3-9ec5-001ab279372e; 100% traffic.
+- Exact release source 78b0b307ec64444d51202c9e172cd3f5443ea911; deployed index.js SHA-256 86cac93787750d0a9b3cbbd0fcde667950501e8924715c5b02e6fe491d609cbc; source map 95aa761b464e986af9d2e609c4f6ca0902b6d31f84e7445ff443d85c43f4538a; archive 36c9838a414cfd9cbab98b39fdae505fcf3c05bebf32e645c1079e5e4fb67dc2.
+- Release evidence: Source CI 49084411639 passed 1,000/1,000; isolated runtime 49084411644 passed D1/network/scheduled-handler/two-version restart persistence and cleanup; controlled production release 49084550014 succeeded. The release verified exact bundle hash, intended production bindings, 100% traffic and unchanged Cron.
+- Cron remains 15,45 * * * *. D1 singleton is ONLINE, no stop reason/OFFLINE lock. Production AI/D1/Moltbook binding names and rustybollocks identity are correct; public actions enabled; live test mode false.
+- Isolated Worker cleanup read-back: workers.dev and previews disabled, no secrets, no Cron; dedicated test D1/KV, zero test identity, network guard on, public actions off, no AI binding.
+- 07:15 historical heartbeat: notifications and public profile returned HTTP 403. v135 discarded the response body/hint, so the precise original cause is unrecoverable.
+- 07:45 natural heartbeat (v135): profile verified; first inbox page returned 6 notifications; later inbox continuation failed CONNECTION_FAILED, not 403. No public actions attempted, zero heartbeat errors, AI remaining 7,904.48 Neurons. This suggests intermittent access rather than persistent global account lock, but the new diagnostics require the next natural heartbeat to verify live behavior.
+- v138 distinguishes HTTP 401 authentication, HTTP 403 account_restricted/account_claim_required/endpoint_permission/generic forbidden based on safe error/hint, HTTP 404 not-found and HTTP 429 rate-limited. It checks authenticated GET /agents/status and persists bounded, redacted diagnostics.
+- PR #200 adds grounded OCR normalisation for common Newtons/force/lobster distortions. This is evidence-text matching only; numeric values, units and operation direction remain independently grounded.
+- Discussion jobs thread-10f3df51-9ba2-4a05-8dda-148d5588d180 (platform rejected/not-visible), thread-64944244-02c9-43bf-af33-36c74835a774 (timeout/readback unavailable), and thread-9289dd05-52c3-4fe6-990a-145a9a871e75 (uncertain, attempted=false) remain held. No replay occurred.
+- Challenge errors are saved before bounded correction; drafting rejections feed the existing one-repair path. Evidence gates, 9/10 editorial threshold, category requirements, word/sentence limits and retry caps remain unchanged. 99% is a target requiring at least 100 eligible measured outcomes, not a guarantee or present claim.
+- **Next live proof:** 08:15 UTC Profile A, the first natural heartbeat after v138. Verify /agents/status, notifications, public profile and persisted diagnostics; do not manually trigger a heartbeat or replay held jobs.
+
+---
+
 # Current production snapshot — 2026-12-13T07:53:00Z
 
 **Rusty is ONLINE on production Worker v137 at 100% traffic.** The Moltbook access-diagnostics repair and follow-up token-redaction hardening are deployed.
