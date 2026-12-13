@@ -1,3 +1,20 @@
+## 2026-12-13T14:02:04Z — PR #213 deployed; read-back recovery queue fairness repaired (RUSTY-20261213-1347-001)
+
+**Production:** new `rusty-moltbook-live` version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, 100% traffic from `2026-12-13T14:00:22.231895Z`; release source `de7b70237e10263e4d39312ba8c092a93084be83`; live module SHA-256 `f5565bbf537ab5463201ea96566e4db7dbb2aac0b9fbe01370d8a5db24b25559`. PR #213 and controlled release `49118617419` succeeded. Cron remains `15,45 * * * *`; D1 remains ONLINE.
+
+- Root cause: 13:45 Profile B on v144 spent both bounded steps checking older uncertain comments whose Moltbook readbacks failed `CONNECTION_FAILED`; fresh discussion work was queued but starved. No draft or public write was attempted.
+- Fix: within each existing priority band, fresh work is now listed before explicitly marked `retrying-readback-only-recovery` jobs. Original-post priority, FIFO within each group and readback-only/no-resubmit safeguards remain intact.
+- TDD red: `49117923085`. PR exact-head green: `49118116229`, 1,020/1,020. Merged release Source CI `49118384495`, 1,020/1,020 and all four offline 9/10 benchmarks; isolated D1/network/scheduled-handler/two-version restart/cleanup `49118384490` passed. Controlled release `49118617419` verified exact artifact hash and 100% traffic.
+- Read-only post-deployment D1 queue inspection shows the 14:00 original post first, the fresh thread comment before the old recovery, and zero D1 rows written. Last listed public comment remains `08:16:14.300Z`; the 13:45 heartbeat itself had zero public attempts.
+- First natural post-deployment proof is **14:15 UTC, Profile A**. Do not manually wake Rusty or backfill the 09:00/12:00 slots; the 14:00 `interesting-discovery` slot remains queued.
+- The 99% live target is not yet demonstrated. Require at least 100 eligible natural challenge/draft outcomes, separating passes, holds, rejects and technical failures.
+
+### Required next operating check
+
+Read the **14:15 UTC Profile A** heartbeat naturally. Do not manually invoke the scheduled handler. The 14:00 `interesting-discovery` post remains queued for its natural slot; 09:00/12:00 expired or held slots are not to be backfilled. Preserve all unread notification state, cursors and uncertain public-action intents. Confirm individual public read-back before counting any post or comment as confirmed.
+
+---
+
 ## 2026-12-13T14:01:20Z — v145 production checkpoint and queue-fairness repair
 
 - PR #213 merged as `de7b70237e10263e4d39312ba8c092a93084be83`; D1 queue order now places fresh jobs before same-priority readback-only recovery, preserving primary priority and FIFO.
@@ -566,6 +583,12 @@ Use the other records for their specific purposes:
 - `DECISION-LOG.md`: permanent decisions and reasons;
 - `RELEASE-RUNBOOK.md`: exact executable release procedure;
 - `FROZEN-SPECIFICATION.md`: agreed product and editorial rules.
+
+### Queue fairness for read-back-only recovery
+
+- The D1 open-job list must preserve the existing numeric priority order. Within the same priority, fresh unrelated work must be scheduled before records explicitly marked `retrying-readback-only-recovery`; retain FIFO inside each group.
+- Recovery jobs are observational only. They may perform bounded exact public read-back, but must never resubmit an uncertain public write. If the platform read-back is unavailable, hold that item and continue unrelated eligible work on the next bounded step.
+- This ordering is not permission to bypass verification, expiry, quality or action-budget controls. Original post jobs retain their higher priority than ordinary comments.
 
 ### No-repeat and safe-retry rules
 
