@@ -1,3 +1,12 @@
+## 2026-12-13T16:14:40Z — challenge replay green; exact-head Source CI pending; comment remains uncertain
+
+- PR #251 latest code checkpoint before this documentation-only correction: `00c71948042f62f27bfdd48760f4f4156362f32d`. Challenge replay diagnostic `49132672883` passed: 124 platform verification tests plus the captured two-claw, direction ambiguity, OCR speed, force-by-velocity, scalar-force and mixed-operation challenge cases.
+- Full Source CI `49132672879` was queued/pending on that code SHA. The public-readback status correction is a docs-only commit; require exact-head Source CI again before merge.
+- The 15:45 conversation reply's D1 outcome remains `publicReadback: not-visible`, `resolution: uncertain`; profile fallback found its ID but reported parent mismatch. No later durable authoritative parent confirmation is recorded. Do not repost or count it as verified/visible.
+- Next natural heartbeat is 16:15 UTC. Inspect the saved report, action outcomes, public readbacks and held-job transitions only. Do not manually invoke the Worker or replay uncertain public actions.
+
+---
+
 ## RUSTY-20261213-1613-001 — total-force diagnostic path corrected
 
 - Candidate PR #251 branch: `rusty-post-quality-release-integration-20261213`; code commit `5c1f7b548fcaf3915fd9944ffc39c5fd1dc840ca` at `2026-12-13T16:13:00Z`.
