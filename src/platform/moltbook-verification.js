@@ -274,7 +274,7 @@ function normalizeEvidence(value) {
       // Moltbook challenge OCR commonly inserts a vowel into Newton and force.
       // These corrections normalise evidence matching only; numeric values,
       // units and operation direction are still checked independently.
-      .replace(/(?:neuwtons?|neootons?|nootons?|noottons?|newtoons?)/gu, 'newtons')
+      .replace(/(?:neuwtons?|neutons?|neootons?|nootons?|noottons?|newtoons?)/gu, 'newtons')
       .replace(/foorce/gu, 'force')
       .replace(/lobsteer/gu, 'lobster')
       .replace(/veloo?city|velawcitee|velawcitey|v+e+l+o+c+i+t+y/gu, 'velocity')
@@ -822,6 +822,20 @@ function unitSignatureBeforeEvidence(challengeText, evidence) {
   return sourceUnits;
 }
 
+function sourceDimensionForEvidence(challengeText, evidence) {
+  const tokens = normalizeCueTokens(challengeText);
+  const phraseTokens = normalizeCueTokens(evidence);
+  if (!tokens.length || !phraseTokens.length) return null;
+  for (let start = 0; start <= tokens.length - phraseTokens.length; start += 1) {
+    if (!phraseTokens.every((token, offset) => tokens[start + offset] === token)) continue;
+    const prefix = tokens.slice(Math.max(0, start - 3), start).join('');
+    if (/(?:speed|velocity)(?:of)?$/u.test(prefix)) return 'speed';
+    if (/(?:force)(?:of)?$/u.test(prefix)) return 'force';
+    return null;
+  }
+  return null;
+}
+
 function physicalDimension(value) {
   const phrase = normalizeEvidence(value);
   const units = unitSignature(String(value ?? ''));
@@ -1216,6 +1230,7 @@ function deriveGroundedEvidence(value, challengeText) {
     operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, forceChangeEvidence) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(forceQuestion);
   const explicitForceScale = forceDimension && groundedOperator === '*' &&
+    !containsNoisyTerm(challengeText, ['velocity', 'speed']) && !singleGroundedSpeedUnitSignature(challengeText) &&
     operationCueMatches(OPERATOR_INFERENCE_CUES['*'], challengeText) && containsNoisyTerm(forceQuestion, ['force']);
   const inheritedForceUnit = Boolean(sourceUnits && (explicitForceIncrease || explicitForceReduction || explicitForceScale) &&
     ((!candidateA?.units && candidateB?.units === sourceUnits) ||
@@ -1266,8 +1281,10 @@ function checkedSolution(value, challengeText, diagnostics = null) {
       evidence.question.length < 3 || !evidenceOccursInSource(challengeText, rawEvidence.operandA) ||
       !evidenceOccursInSource(challengeText, rawEvidence.operandB) || !evidenceOccursInSource(challengeText, rawEvidence.question)) return fail('operand-or-question-evidence-not-grounded');
   const rawOperationEvidence = rawEvidence.operation;
-  const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence);
-  const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence);
+  const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence) ??
+    sourceDimensionForEvidence(challengeText, rawEvidence.operandA);
+  const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence) ??
+    sourceDimensionForEvidence(challengeText, rawEvidence.operandB);
   const speedChangeText = normalizeEvidence(evidence.operation + source);
   const speedQuestionText = normalizeEvidence(evidence.question + source).replace(/n+e+w+/gu, 'new');
   const speedMagnitudeChange = (physicalDimension(challengeText) === 'speed' ||
@@ -1287,10 +1304,31 @@ function checkedSolution(value, challengeText, diagnostics = null) {
       /finalspeed/u.test(source)) {
     return fail('multiple-or-conflicting-operation-cues');
   }
+  const questionAndSource = evidence.question + source;
+  const asksForce = physicalDimension(rawEvidence.question) === 'force' || containsNoisyTerm(rawEvidence.question, ['force']);
+  const forceOperands = [dimensionA, dimensionB].every(dimension => !dimension || dimension === 'force') &&
+    (dimensionA === 'force' || dimensionB === 'force');
+  const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source);
+  const explicitForceReduction =
+    operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
+    /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(questionAndSource);
+  const explicitForceIncrease =
+    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
+    /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
+  const explicitForceScale =
+    !containsNoisyTerm(challengeText, ['velocity', 'speed']) && !singleGroundedSpeedUnitSignature(challengeText) &&
+    operationCueMatches(OPERATION_CUES['*'], rawEvidence.operation + ' ' + challengeText) &&
+    /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
+  if (asksForce && forceOperands && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale) return fail('force-direction-ambiguous');
+
   const detectedOperations = Object.entries(OPERATION_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText)).map(([operator]) => operator);
   if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return fail('multiple-or-conflicting-operation-cues');
+  const totalForceEvidence = value.operator === '+' && dimensionA === 'force' && dimensionB === 'force' &&
+    operationCueMatches(/totalforce/u, rawEvidence.operation) &&
+    operationCueMatches(/totalforce/u, challengeText);
   const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === value.operator) ||
+    (totalForceEvidence && detectedOperations.length === 0) ||
     speedTimeProduct;
   const symbolSupportsOperator = operatorSymbolBetweenEvidence(
     challengeText, rawEvidence.operandA, rawEvidence.operandB, rawOperationEvidence
@@ -1301,20 +1339,6 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   if (!operationCueMatches(OPERATION_CUES[value.operator], rawEvidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-evidence-not-recognised');
   if (evidence.operation.length < 2 && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-symbol-or-cue-not-grounded');
   if (dimensionA && dimensionB && dimensionA !== dimensionB && !speedTimeProduct) return fail('operand-dimensions-conflict');
-  const dimension = source;
-  const questionAndSource = evidence.question + source;
-  const asksForce = physicalDimension(challengeText) === 'force' || containsNoisyTerm(challengeText, ['force']);
-  const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(dimension);
-  const explicitForceReduction = value.operator === '-' &&
-    operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
-    /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(questionAndSource);
-  const explicitForceIncrease = value.operator === '+' &&
-    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
-    /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
-  const explicitForceScale = value.operator === '*' &&
-    operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText) &&
-    /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
-  if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
   // If the model quotes only the final word of a compound number, recover the
   // missing tens word only when it is immediately adjacent in the actual puzzle
@@ -1554,7 +1578,7 @@ export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'operation-evidence-not-grounded': 'Quote the operation cue exactly from the challenge; never substitute a paraphrase that is absent from the source.',
   'operation-evidence-not-recognised': 'Use only an operation explicitly supported by the question wording or the symbol between the selected operands.',
   'operation-symbol-or-cue-not-grounded': 'Quote the operation cue or symbol from the source; do not infer an operation from the word total alone.',
-  'force-direction-ambiguous': 'Force vectors need explicit same/opposite direction. Multiplying one force magnitude by a dimensionless scalar is valid scaling.',
+  'force-direction-ambiguous': 'Force vectors need explicit same/opposite direction; a total force question does not establish direction. Multiplying one force magnitude by a dimensionless scalar is valid scaling.',
   'same-operand-evidence-not-distinct': 'Prove the two operands are separate occurrences in the challenge, not one phrase reused twice.',
   'invalid-operands-operator-or-confidence': 'Return two finite numeric operands, one supported operator and calibrated confidence of at least 0.95. Both independent parses must still agree and pass every source-evidence check.',
   'solver-output-not-object': 'Return the required JSON object only, with every required field complete.',
@@ -1638,7 +1662,7 @@ const VERIFICATION_PROMPT_LESSONS = Object.freeze({
   'operation-evidence-not-grounded': 'Quote the exact operation cue; never paraphrase.',
   'operation-evidence-not-recognised': 'Use an explicit operation cue or symbol.',
   'operation-symbol-or-cue-not-grounded': 'Quote the operation cue; total alone is not enough.',
-  'force-direction-ambiguous': 'Force direction must be explicit.',
+  'force-direction-ambiguous': 'Force direction must be explicit; total force alone does not establish it.',
   'same-operand-evidence-not-distinct': 'Prove operands are separate source occurrences.',
   'invalid-operands-operator-or-confidence': 'Use finite operands, one supported operator and confidence >=0.95.',
   'solver-output-not-object': 'Return the complete required JSON object only.',
@@ -1755,7 +1779,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Select two numeric operands grounded in the source. They must have compatible dimensions, except an explicit scalar multiplier applied to one physical quantity; that scalar is dimensionless and the result retains the physical unit.',
       'Quote the full number phrases exactly in aE/bE. Include units only when explicitly attached to that operand; never substitute unit names or dimension labels for numeric values.',
       'Quote the exact final question from the current challenge in qE and the explicit operation phrase in opE.',
-      'Compounds stay whole (twenty-five=25); Factor of N means multiply, not add; total alone proves no operation. After rejection, re-parse the complete current challenge from the beginning.',
+      'Compounds stay whole (twenty-five=25); Factor of N means multiply, not add; total alone is not an operation cue, and total force still requires explicit direction. After rejection, re-parse the complete current challenge from the beginning.',
       'A speed change explicitly phrased as accelerates/slows by X may inherit one unambiguous speed unit; never inherit across quantities or dimensions.',
       'Missing or conflicting cues: hold; confidence below 0.95; never guess or mix dimensions.',
       'Force vectors need explicit same/opposite direction; scalar scaling needs none.',
@@ -2042,13 +2066,30 @@ export function createMoltbookVerificationHandler({
       attempts[0].unitDiagnostics?.operandA === attempts[1].unitDiagnostics?.operandA &&
       attempts[0].unitDiagnostics?.operandB === attempts[1].unitDiagnostics?.operandB;
 
+    // Repeating the same force-direction failure cannot create missing source
+    // direction. Stop after two independent parses rather than spending two
+    // more model calls on the same physical ambiguity.
+    const deterministicOperationFailures = new Set([
+      'force-direction-ambiguous'
+    ]);
+    const firstOperationFailures = (attempts[0]?.localCheckFailures ?? [])
+      .filter(failure => deterministicOperationFailures.has(failure)).sort();
+    const secondOperationFailures = (attempts[1]?.localCheckFailures ?? [])
+      .filter(failure => deterministicOperationFailures.has(failure)).sort();
+    const explicitScalarMultiplierCue = operationCueMatches(OPERATOR_INFERENCE_CUES['*'], challenge.challengeText);
+    const repeatedGroundedOperationFailure = !explicitScalarMultiplierCue && firstOperationFailures.length > 0 &&
+      firstOperationFailures.join('|') === secondOperationFailures.join('|') &&
+      attempts[0].operandA === attempts[1].operandA &&
+      attempts[0].operandB === attempts[1].operandB &&
+      attempts[0].operator === attempts[1].operator;
+
     // Rusty gets one bounded correction opportunity for correctable local
     // failures. The failed checks are fed back as learning guidance; no answer
     // is submitted unless both final parses pass and agree. Provider-call
     // failures are not retried here, and this loop cannot repeat.
     for (const index of [0, 1]) {
       const current = index === 0 ? first : second;
-      if (repeatedGroundedUnitConflict || current || settled[index].status !== 'fulfilled' || expiry <= clock() + 5000) continue;
+      if (repeatedGroundedUnitConflict || repeatedGroundedOperationFailure || current || settled[index].status !== 'fulfilled' || expiry <= clock() + 5000) continue;
       const failedAttempt = attempts[index];
       const repairPass = index === 0 ? 3 : 4;
       const repairLearning = [{
