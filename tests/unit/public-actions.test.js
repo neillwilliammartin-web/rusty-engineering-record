@@ -48,6 +48,12 @@ test('only independent public readback proves a write is visible', () => {
   assert.deepEqual(actions.resolvePublicAction(commentIntent, 'unknown-before-recovery', 'unavailable'), {
     state: 'uncertain', retryable: false, reason: 'public-readback-unavailable'
   });
+  assert.deepEqual(actions.resolvePublicAction(commentIntent, 'accepted', 'visible-parent-mismatch'), {
+    state: 'uncertain', retryable: false, reason: 'public-comment-visible-but-parent-mismatch'
+  });
+  assert.deepEqual(actions.resolvePublicAction(commentIntent, 'unknown-before-recovery', 'visible-parent-mismatch'), {
+    state: 'uncertain', retryable: false, reason: 'public-comment-visible-but-parent-mismatch'
+  });
 });
 
 test('confirmed no-send may retry, but rejected and uncertain writes never auto-retry', () => {
