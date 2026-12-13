@@ -1,3 +1,34 @@
+## 2026-12-13T14:26:02Z — PR #216 reliability candidate under validation; production remains v145 (RUSTY-20261213-1420-001)
+
+**Production is unchanged:** Rusty remains ONLINE on Worker v145, version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, 100% traffic. Production release source remains `de7b70237e10263e4d39312ba8c092a93084be83`. PR #216 is not merged and none of its code is deployed.
+
+### Confirmed production causes and natural-heartbeat evidence
+
+- The 13:45 conversation-follow-up rejection was a **D1 lane-budget denial before Workers AI**, not an account-wide free-allocation exhaustion. The old `aiConversationReturns` working allowance was 228 Neurons; 71.2727 had been used, leaving 156.7273. The shared `aiNeurons` ledger showed 1,132.9818 committed Neurons at the latest read, well below its working ceiling.
+- The writer's actual service ceiling is 12,000 input characters with a 120-token follow-up output cap. PR #216 recalculates the internal follow-up lane for three full-size calls: 765 Neurons. The aggregate internal working limit becomes 8,991, leaving a 1,009-Neuron safety reserve within the unchanged 10,000-Neuron free daily limit. This is an internal allocation change, not an increase to Cloudflare's allowance; no paid usage or overage is authorised.
+- The 13:16 discussion failures had already used their one permitted repair. Their recorded failures included reader-value and wit/edge; the second also failed personality. The original response text was not retained, so tests replay the actual sanitised failure categories and response metadata rather than claiming byte-for-byte text reproduction.
+- The 14:15 natural Profile A heartbeat on v145 attempted the 14:00 original post. Moltbook accepted the submission and its verification challenge passed after two solver parses. The subsequent public-profile readback did not list the post (`post-not-listed-on-public-agent-profile`); its job is held as uncertain and non-retryable. **Do not resubmit or backfill it.**
+- That heartbeat also produced one accepted initial-discussion draft after one repair and one rejected draft after one repair. The accepted draft is queued, not publicly confirmed. No new comment publication is counted until an exact public readback succeeds. An older thread action remains held after an unavailable readback.
+
+### PR #216 changes and evidence
+
+- Records safe pre-inference reservation diagnostics (stage, bucket, estimate, limits, reason and `providerInvoked=false`) when a follow-up is denied before an AI response exists.
+- Sizes the conversation-follow-up lane to the actual 12,000-character writer ceiling; the global free limit remains 10,000 and the editorial/public-action safeguards are unchanged.
+- Keeps the original discussion task and the individual failed-category lessons separate in the single permitted repair. The 9/10 overall score, minimum one per category and one-repair limit are unchanged.
+- Replays both sanitised 13:16 failure patterns, tests the exact 156.7-Neuron old-lane balance against the corrected lane, covers the 45 sanitised historical verification failure patterns, and exercises successful, rejected and ambiguous/no-submit challenge paths.
+- The real-AI scheduled-post integration test proves the accepted draft reaches durable intent, one public submit and public readback in order.
+- Code baseline `6ed54f75e78b7ecb6dc205c7ba10c89dd4e7ed55`, Source CI run `49121088071`: **1,027/1,027 tests passed**. All four offline acceptance benchmarks met 9/10; exact-SHA proof generation, production/isolated dry-runs, byte-for-byte reproducibility and candidate artifact upload passed. These are PR-head checks; exact release-branch CI and isolated runtime/restart proof remain mandatory before production promotion.
+- Follow-up repair-prompt refinement `ad90981630e0cec7be62664e430c7dfede59ebe8` keeps the original task instruction and all failed-category lessons together in the bounded compact brief; its exact-head CI run `49121283319` also passed **1,027/1,027** with the four 9/10 offline benchmarks and reproducible build checks. The subsequent documentation/source-restoration commit still requires its own exact-head CI before PR merge.
+
+### Next operating checks
+
+1. Let the next natural 14:45 UTC heartbeat run; do not manually invoke the handler.
+2. Read back the 14:00 post by public evidence and inspect the queued fresh comment. Never replay an uncertain public write.
+3. Complete exact release-branch Source CI, isolated D1/network/scheduled-handler/fresh-isolate restart and cleanup checks after PR merge.
+4. Allow the controlled production release workflow to promote only the exact isolated-tested artifact. Verify deployed bundle hash, bindings, 100% traffic and unchanged Cron.
+5. Measure the 99% target over at least 100 eligible natural outcomes. It is **not yet demonstrated**.
+
+---
 ## 2026-12-13T14:02:04Z — PR #213 deployed; read-back recovery queue fairness repaired (RUSTY-20261213-1347-001)
 
 **Production:** new `rusty-moltbook-live` version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, 100% traffic from `2026-12-13T14:00:22.231895Z`; release source `de7b70237e10263e4d39312ba8c092a93084be83`; live module SHA-256 `f5565bbf537ab5463201ea96566e4db7dbb2aac0b9fbe01370d8a5db24b25559`. PR #213 and controlled release `49118617419` succeeded. Cron remains `15,45 * * * *`; D1 remains ONLINE.
