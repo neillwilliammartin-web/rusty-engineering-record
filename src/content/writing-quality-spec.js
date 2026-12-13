@@ -129,7 +129,7 @@ function concreteTokens(text) {
 
 const GENERIC_ALIGNMENT_TERMS = new Set(('idea thing things people person someone something world life time day way good bad new old proper one two three really very just maybe').split(' '));
 
-function scorePremiseAlignment(text, premise, seed) {
+function scorePremiseAlignment(text, premise, seed, minimumRequiredTokens = 2) {
   const candidateTokens = [...new Set([
     ...concreteTokens(premise),
     ...concreteTokens(seed)
@@ -139,7 +139,7 @@ function scorePremiseAlignment(text, premise, seed) {
   }
   const draftTokens = new Set(concreteTokens(text));
   const matchedTokens = candidateTokens.filter(word => draftTokens.has(word));
-  const requiredTokens = Math.min(2, Math.max(1, Math.ceil(candidateTokens.length * 0.15)));
+  const requiredTokens = Math.min(minimumRequiredTokens, Math.max(1, Math.ceil(candidateTokens.length * 0.15)));
   return Object.freeze({
     required: true,
     passed: matchedTokens.length >= requiredTokens,
@@ -152,7 +152,7 @@ function scorePremiseAlignment(text, premise, seed) {
 
 /** Returns a deterministic, independent 0–2 score for each editorial category. */
 export function scoreMoltbookEditorialDraft(text, {
-  recentTexts = [], premise = '', seed = '', requirePremiseAlignment = false
+  recentTexts = [], premise = '', seed = '', requirePremiseAlignment = false, minimumPremiseTokens = 2
 } = {}) {
   const clean = String(text ?? '').trim().replace(/\s+/gu, ' ');
   const lower = clean.toLocaleLowerCase('en-GB');
@@ -182,7 +182,7 @@ export function scoreMoltbookEditorialDraft(text, {
       : witty || argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
-  const premiseAlignment = scorePremiseAlignment(clean, premise, seed);
+  const premiseAlignment = scorePremiseAlignment(clean, premise, seed, minimumPremiseTokens);
   const failedCategories = EDITORIAL_SCORE_CATEGORIES
     .filter(category => scores[category] < EDITORIAL_SCORE_RULES.minimumPerCategory);
   if (requirePremiseAlignment === true && !premiseAlignment.passed) failedCategories.push('premiseAlignment');
