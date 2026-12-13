@@ -785,42 +785,13 @@ export function createMoltbookHeartbeatPlatform({
   }
 
   async function verifyProfilePost(postId, intent, submission = null) {
-    const profile = await readProfileRecentPosts();
-    if (!profile.available) {
-      return { available: false, visible: false, verificationStatus: 'unknown', evidence: profile.evidence };
-    }
-    // The author-filtered public profile API list proves profile listing. When
-    // server-rendered cards are available, require the exact card as an
-    // additional cross-check; a client-only app shell cannot provide HTML cards.
-    const listed = profile.posts.filter((item) =>
-      String(idOf(item) ?? item?.id ?? '') === String(postId)
-    );
-    if (listed.length !== 1) {
-      return {
-        available: true,
-        visible: false,
-        verificationStatus: 'unknown',
-        evidence: listed.length > 1 ? 'duplicate-posts-in-public-profile' : 'post-not-listed-on-public-agent-profile'
-      };
-    }
-    let renderedCard = null;
-    if (profile.rendered) {
-      const renderedMatches = (profile.renderedPosts ?? []).filter(item => String(item.id ?? '') === String(postId));
-      if (renderedMatches.length !== 1) {
-        return {
-          available: true, visible: false, verified: false,
-          verificationStatus: 'unknown',
-          evidence: renderedMatches.length > 1 ? 'duplicate-post-cards-on-rendered-public-profile' : 'post-not-listed-on-rendered-public-profile'
-        };
-      }
-      renderedCard = renderedMatches[0];
-    }
-    const profileVerificationStatus = verificationStatusOf(listed[0]);
-    const challengeNotRequired = submission?.verificationRequired === false && submission?.verificationStatus === 'not-required';
+    // A saved remote ID is the strongest readback key. Verify the individual
+    // public post directly; profile-list freshness is tracked separately by
+    // checkPublicProfile and must not hide a post that is already public.
     const result = await readPostById(String(postId));
-    if (!result.available) {
-      return { ...result, verificationStatus: profileVerificationStatus, profileVerificationStatus };
-    }
+    if (!result.available) return { ...result, verificationStatus: 'unknown', verified: false };
+    if (result.visible === false) return { ...result, verificationStatus: 'unknown', verified: false };
+
     const post = result.post;
     const postIdMatches = String(idOf(post) ?? post?.post_id ?? '') === String(postId);
     const contentMatches = contentOf(post) === (intent.payload?.text ?? intent.payload?.content);
@@ -828,33 +799,24 @@ export function createMoltbookHeartbeatPlatform({
     const authorIsCorrect = authorMatches(post);
     const timeMatches = matchesTimestamp(post, intent.createdAt);
     const apiVerificationStatus = verificationStatusOf(post);
-    const pending = profileVerificationStatus === 'pending' || apiVerificationStatus === 'pending';
-    const renderedVerified = !renderedCard || renderedCard.verificationStatus === 'verified';
-    const profileMatch = postIdMatches && contentMatches && titleMatches && authorIsCorrect && timeMatches &&
-      (!renderedCard?.title || renderedCard.title === post.title);
-    const visible = profileMatch;
-    const verified = visible && (challengeNotRequired ||
-      (profileVerificationStatus === 'verified' && apiVerificationStatus === 'verified' && renderedVerified));
-    const verificationStatus = challengeNotRequired ? 'not-required'
-      : pending ? 'pending'
-        : verified ? 'verified'
-          : (apiVerificationStatus === 'unverified' || profileVerificationStatus === 'unverified' ||
-             (renderedCard && !renderedVerified) ? 'unverified' : 'unknown');
+    const challengeNotRequired = submission?.verificationRequired === false &&
+      submission?.verificationStatus === 'not-required';
+    const visible = postIdMatches && contentMatches && titleMatches && authorIsCorrect && timeMatches;
+    const verified = visible && (challengeNotRequired || apiVerificationStatus === 'verified');
+    const verificationStatus = challengeNotRequired ? 'not-required' : apiVerificationStatus;
     return {
       available: true,
       visible,
       verified,
       remoteId: String(postId),
       verificationStatus,
-      profileVerificationStatus,
       apiVerificationStatus,
-      renderedVerificationStatus: renderedCard?.verificationStatus ?? null,
-      evidence: !profileMatch ? 'profile-api-list-or-individual-post-mismatch'
-        : (verified ? (renderedCard
-          ? 'public-profile-api-rendered-card-and-individual-challenge-badge-confirmed'
-          : 'public-profile-api-and-individual-post-challenge-badge-confirmed')
-          : (pending ? 'public-profile-post-visible-but-verification-pending'
-            : 'public-profile-post-visible-but-verification-not-confirmed'))
+      profileVerificationStatus: 'not-checked',
+      renderedVerificationStatus: null,
+      evidence: !visible ? 'individual-post-id-content-author-or-time-mismatch'
+        : (verified ? 'individual-post-content-author-time-and-challenge-status-confirmed'
+          : (apiVerificationStatus === 'pending' ? 'individual-post-visible-but-verification-pending'
+            : 'individual-post-visible-but-verification-not-confirmed'))
     };
   }
 
@@ -1007,26 +969,8 @@ export function createMoltbookHeartbeatPlatform({
     try {
       if (intent.kind === 'post') {
         const remoteId = submission?.remoteId;
-        if (remoteId && typeof readClient.getAgentProfile === 'function') return await verifyProfilePost(safeSegment(remoteId, 'remotePostId'), intent, submission);
         if (remoteId) {
-          if (typeof readClient.getAgentProfile === 'function') {
-            return await verifyProfilePost(safeSegment(remoteId, 'remotePostId'), intent, submission);
-          }
-          const result = await readPostById(safeSegment(remoteId, 'remotePostId'));
-          if (!result.available) return { ...result, verificationStatus: 'unknown' };
-          const post = result.post;
-          const contentMatches = contentOf(post) === (intent.payload?.text ?? intent.payload?.content);
-          const titleMatches = !intent.payload?.title || post?.title === intent.payload.title;
-          const authorIsCorrect = authorMatches(post);
-          const timeMatches = matchesTimestamp(post, intent.createdAt);
-          const verificationStatus = verificationStatusOf(post);
-          const visible = contentMatches && titleMatches && authorIsCorrect && timeMatches;
-          return {
-            available: true, visible, verified: visible && verificationStatus === 'verified',
-            remoteId: String(remoteId), verificationStatus,
-            evidence: !visible ? 'post-id-returned-but-content-author-or-time-did-not-match'
-              : (verificationStatus === 'verified' ? 'post-id-content-author-time-and-verification-confirmed' : 'public-post-visible-but-verification-not-confirmed')
-          };
+          return await verifyProfilePost(safeSegment(remoteId, 'remotePostId'), intent, submission);
         }
         return await readPostByContent(intent);
       }
