@@ -1041,7 +1041,7 @@ export async function runHeartbeat(input, ports) {
           ...postDraftQaRules(job.payload?.postDraftQaFeedback),
           ...compactCreativeContext.writingFeedbackRules
         ].slice(0, 3),
-        instruction: 'Write one original Rusty post, 180–350 characters (80–500 max), in 2–3 complete sentences. Keep the approved idea’s central premise and key details; never drift topic. State a useful implication with a reason or consequence, then land a fresh, fair, dry turn. Use a natural cheeky British voice. No invented facts, personal experience or copied examples. Add a specific hook only if it fits.' +
+        instruction: 'Write one original Rusty post, 180–350 characters (roughly 30–55 words), max 500, in 2–3 sentences. Keep the approved idea’s central premise and key details; never drift topic. State a useful implication with a reason or consequence, then land a fresh, fair, dry turn. Use a cheeky British voice. No invented facts, personal experience or copied examples. Add a specific hook only if it fits.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       let generated;
