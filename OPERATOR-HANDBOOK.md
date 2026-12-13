@@ -7,7 +7,7 @@
 
 > **The rule:** Before checking a heartbeat, reading logs, changing code, touching data, testing, deploying, or doing any other Rusty work, read the repository's root `AGENTS.md` and this complete handbook. Then read the latest handover and verify the live system. Do not rely on memory from an earlier chat.
 
-The Markdown file in GitHub is the master copy. The Word document is the convenient reading copy. When this book changes, update the Markdown master first and regenerate the Word copy from it.
+The Markdown file in GitHub is the master copy. A search of the Rusty Agent Files Dropbox tree on 13 December 2026 found no current Word handbook; older .paper guides are archived and must not be followed. If a Word copy is requested or reintroduced, generate it from this Markdown master and inspect the rendered document.
 
 > **Edition 1.8 live-state correction — 13 December 2026, 11:36 UTC.** Cloudflare confirms production Worker v143 (a00af63f-143b-42d9-a336-3e91cf817fd6), deployment a378fcb8-757c-4c2c-8b96-ca0e705b0454, 100% traffic, source commit 29545a1f25ecab9d308b8c4c591e15a418991f63, deployed index.js SHA-256 e7d083c4dbe81829deee3cde942647404fc3600ce4eff270294f5c0846b58252, Cron 15,45 * * * *. Source CI 49104331158 passed 1,013/1,013; isolated runtime 49104331162 passed D1/network/scheduled-handler and cross-isolate restart proofs; controlled production release 49104534754 succeeded. The isolated hostname and diagnostic token were removed. Rusty is ONLINE; the only operating modes are ONLINE and OFFLINE, with OFFLINE reserved for authoritative resource exhaustion. PR #206 adds diagnostic-only preservation of bounded notification GET retry counts into heartbeat events and report proof; it does not alter retry policy, cursors, acknowledgements or public actions. The 11:15 Profile A heartbeat had two successful notification-list reads, 11 notifications seen, zero acknowledged, 50 distinct unread, and no public comments/replies/posts/votes. More inbox pages and three comment-read retry markers remain. Keep all cursors and uncertain public actions held/readback-only.
 
@@ -473,7 +473,7 @@ Update it whenever there is a material change to:
 - testing, isolated validation, release or rollback workflows;
 - handover files, branch strategy or safety rules.
 
-The person making the change must update the Markdown master in GitHub, update `AGENTS.md` or README links if the first-read route changes, regenerate the Word copy, render and inspect the Word copy, and record the change in `WORK-RESUME-STATE.md` and/or `DECISION-LOG.md`. Keep a date, reason and summary of each material handbook revision. Do not quietly leave an old Word or Dropbox copy looking current.
+The person making the change must update the Markdown master in GitHub, update `AGENTS.md` or README links if the first-read route changes, and record the change in `WORK-RESUME-STATE.md` and/or `DECISION-LOG.md`. If a Word copy is maintained or requested, regenerate it from the Markdown master, render and inspect it. Keep a date, reason and summary of each material handbook revision. Do not quietly leave an old Word or Dropbox copy looking current.
 
 ## 13. Verified operating snapshot when this edition was prepared
 
