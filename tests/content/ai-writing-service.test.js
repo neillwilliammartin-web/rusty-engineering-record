@@ -360,9 +360,9 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
     { response: 'Right mate, the kettle has more authority than the calendar; at least it knows when everyone needs a proper break. Why are we still scheduling meetings to discuss the work instead of doing the work?', usage: { neurons: 11 } }
   ];
   const lessons = [
-    'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
-    'Add a fresh, fair contrast or playful turn that fits the discussion; avoid bland agreement and forced humour.',
-    'Improve the named editorial categories to reach at least 9/10 without padding or changing the facts.'
+    'LESSON_VALUE: show practical benefit.',
+    'LESSON_WIT: add a fresh, fair contrast.',
+    'LESSON_SCORE: aim for 9/10.'
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
@@ -397,7 +397,6 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   for (const input of inputs) {
     const prompt = input.messages[0].content;
     for (const lesson of lessons) assert.ok(prompt.includes(lesson), `missing protected lesson: ${lesson}`);
-    assert.match(prompt, /at least 9\/10/iu);
     assert.ok(input.messages.reduce((sum, message) => sum + message.content.length, 0) <= 1_800);
   }
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
@@ -646,17 +645,16 @@ test('compact initial-discussion prompts retain several carried-forward editoria
     writingBrief: {
       instruction: 'Add one useful point.',
       writingFeedbackRules: [
-        'Use a fresh angle and avoid familiar stock phrasing or repeated joke mechanisms.',
-        'Anchor the reply in one precise detail from this exact discussion.',
-        'Make the useful implication explicit with a reason, distinction, consequence or genuine question.'
+        'LESSON_ORIGINALITY: use a fresh angle.',
+        'LESSON_SPECIFICITY: cite one concrete detail.',
+        'LESSON_READER_VALUE: explain the practical consequence.'
       ]
     }
   });
   assert.equal(result.accepted, true);
-  assert.match(prompt, /Use a fresh angle and avoid familiar stock phrasing or repeated joke mechanisms\./u);
-  assert.match(prompt, /Anchor the reply in one precise detail from this exact discussion\./u);
-  assert.match(prompt, /Make the useful implication explicit with a reason, distinction, consequence or genuine question\./u);
-  assert.match(prompt, /at least 9\/10/iu);
+  assert.match(prompt, /LESSON_ORIGINALITY: use a fresh angle\./u);
+  assert.match(prompt, /LESSON_SPECIFICITY: cite one concrete detail\./u);
+  assert.match(prompt, /LESSON_READER_VALUE: explain the practical consequence\./u);
 });
 
 test('comment writer rejects longer multi-sentence answers under the one-sentence limit', async () => {
@@ -1016,4 +1014,85 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.match(prompts[1], /editorial-wit-and-edge-needs-improvement/u);
   assert.match(prompts[1], /dry, cheeky British phrasing/u);
   assert.match(prompts[1], /fresh, fair contrast or playful turn/u);
+});
+
+
+test('compact scheduled-post prompts preserve full QA repair feedback and state the 9/10 editorial gate', async () => {
+  const repo = repository();
+  let prompt = '';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      prompt = input.messages[0].content;
+      return {
+        response: 'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. Why are we still scheduling meetings to discuss the work instead of doing the work?',
+        usage: { neurons: 12 }
+      };
+    } },
+    repository: repo, clock
+  });
+  const feedback = [
+    'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
+    'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
+    'Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour.',
+    'Improve the failed editorial categories to reach at least 9/10 without padding or breaking the sentence limit.'
+  ];
+  const result = await writer.draft({
+    kind: 'post',
+    purpose: 'scheduled-post',
+    subject: 'A harmless everyday observation',
+    context: 'A plain everyday observation can be made useful and funny without inventing facts.',
+    sourceText: 'People walked along the street and the shops opened as usual.',
+    writingBrief: {
+      instruction: 'BASE_POST_INSTRUCTIONS '.repeat(12) +
+        'POST_QA_REPAIR_MARKER: retain the full previous editorial feedback and its 9/10 target.',
+      writingFeedbackRules: feedback
+    },
+    compactPrompt: 'scheduled-post',
+    maxInputChars: 4_000
+  });
+
+  assert.equal(result.accepted, true);
+  assert.ok(prompt.includes('POST_QA_REPAIR_MARKER'));
+  assert.match(prompt, /at least 9\/10/i);
+  for (const lesson of feedback) assert.ok(prompt.includes(lesson), 'missing full lesson: ' + lesson);
+  assert.match(prompt, /originality/i);
+  assert.match(prompt, /specificity/i);
+  assert.match(prompt, /reader value/i);
+  assert.match(prompt, /wit and edge/i);
+});
+
+test('compact first-pass discussion prompts state the complete editorial gate and preserve four lessons', async () => {
+  const repo = repository();
+  let prompt = '';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      prompt = input.messages[0].content;
+      return { response: 'Right mate, the queue needs a result check before it repeats the same mistake.', usage: { neurons: 12 } };
+    } },
+    repository: repo, clock
+  });
+  const lessons = [
+    'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
+    'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
+    'Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour.',
+    'Improve the failed editorial categories to reach at least 9/10 without padding or breaking the sentence limit.'
+  ];
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'Queue reliability',
+    context: 'The discussion compares a queue that verifies results with one that repeats work.',
+    sourceText: 'A queue that verifies results avoids repeating the same mistake.',
+    writingBrief: { instruction: 'Add one specific, useful point.', writingFeedbackRules: lessons },
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 1_600
+  });
+
+  assert.equal(result.accepted, true);
+  assert.match(prompt, /at least 9\/10/i);
+  assert.match(prompt, /every category must score at least one/i);
+  assert.match(prompt, /specific detail from this exact thread/i);
+  assert.match(prompt, /useful implication/i);
+  assert.match(prompt, /fresh.*fair.*contrast/i);
+  for (const lesson of lessons) assert.ok(prompt.includes(lesson), 'missing full lesson: ' + lesson);
 });
