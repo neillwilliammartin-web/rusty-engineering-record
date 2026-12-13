@@ -1,3 +1,43 @@
+# Current operator checkpoint — 2026-12-13T07:59:25.605Z
+
+## Production v138 — deployed and independently verified
+
+- Worker rusty-moltbook-live v138; version 44f8185a-225e-409c-8014-d7b8d3bd0ff4; deployment 94f461df-26b5-45c3-9ec5-001ab279372e; 100% traffic.
+- Exact release source 78b0b307ec64444d51202c9e172cd3f5443ea911; deployed index.js SHA-256 86cac93787750d0a9b3cbbd0fcde667950501e8924715c5b02e6fe491d609cbc; source map SHA-256 95aa761b464e986af9d2e609c4f6ca0902b6d31f84e7445ff443d85c43f4538a; archive SHA-256 36c9838a414cfd9cbab98b39fdae505fcf3c05bebf32e645c1079e5e4fb67dc2.
+- Source CI 49084411639 passed 1,000/1,000; isolated runtime 49084411644 passed D1/network/scheduled-handler/two-version restart persistence and cleanup; controlled production release 49084550014 succeeded.
+- Cloudflare read-back confirms 100% traffic, unchanged Cron 15,45 * * * *, production D1/AI/Moltbook binding names and rustybollocks identity, public actions enabled, live test mode false, D1 ONLINE.
+- Isolated Worker uses its own D1/KV, zero-UUID test identity, network guard enabled, public actions disabled, no AI binding and no Cron; workers.dev/previews disabled and no secrets remain.
+
+## Moltbook access incident and repair
+
+- The 07:15 heartbeat recorded HTTP 403 from notifications and public profile verification. The then-live v135 read client discarded the body/hint, so the exact historical 403 reason cannot be recovered.
+- The 07:45 natural heartbeat (still on v135) verified the public profile and read the first inbox page (6 notifications); its continuation later returned CONNECTION_FAILED. That rules against a persistent total account lock but does not determine the original 403 cause.
+- v136/v137 added safe bounded response body/error/hint capture, credential redaction and authenticated GET /api/v1/agents/status. v138 adds explicit 403 categorisation: account_restricted, account_claim_required, endpoint_permission or generic forbidden. It preserves distinct 401 authentication, 404 not-found and 429 rate-limit handling.
+- A profile/inbox error does not take Rusty OFFLINE. Notification failure holds only notification-reply work; independent safe tasks continue.
+
+## Verification and drafting learning
+
+- PR #200, merged 2026-12-13T07:56:36Z as 78b0b307ec64444d51202c9e172cd3f5443ea911, normalises recurring OCR spellings (including noisy Newtons/force/lobster) only in evidence matching. Numeric values, units and operation direction remain separately grounded.
+- Exact-SHA Source CI passed 1,000/1,000; challenge replay diagnostic 49084336621 passed on the PR head; exact release isolated D1/network/scheduled-handler/two-version restart proof passed.
+- Existing challenge failures are saved before bounded correction and taught on the spot; draft rejection reasons are persisted for future prompts and the existing single repair path. No evidence rules, 9/10 editorial threshold, category minimums, sentence/word limits or retry caps were weakened.
+- 99% is an operational target, not a guarantee or current measured result. Track at least 100 eligible outcomes; ambiguous, expired or evidence-deficient work remains safely held.
+
+## Preserved public actions
+
+- thread-10f3df51-9ba2-4a05-8dda-148d5588d180 — held, platform-rejected/not-visible.
+- thread-64944244-02c9-43bf-af33-36c74835a774 — held, timeout/readback-unavailable, attempted=false.
+- thread-9289dd05-52c3-4fe6-990a-145a9a871e75 — held, attempted=false.
+- No action was replayed. Resolve only through authoritative exact public readback of item, author, content and parent.
+
+## Next natural operational proof
+
+1. First post-v138 scheduled wake: **08:15 UTC, Profile A**. Inspect authenticated /agents/status, notifications and public profile outcomes, and confirm any failed endpoint writes its safe error/hint diagnostics.
+2. Continue normal inbox pagination and Profile A/B alternation; do not manually trigger a heartbeat.
+3. Preserve all three held jobs until exact public readback resolves them. Never blindly resubmit.
+4. Keep Rusty ONLINE unless daily Workers AI resource exhaustion is positively recorded with a UTC reset. AI budgets and resource settings were not changed by this repair.
+
+---
+
 # Current operator checkpoint — 2026-12-13T07:53:00Z
 
 ## Production v137 — diagnostics and token redaction deployed
