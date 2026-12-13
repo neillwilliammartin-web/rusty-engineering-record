@@ -70,7 +70,7 @@ test('AI writer reserves before inference and settles measured neurons', async (
   let called = false;
   const writer = createAccountedAiWritingService({ ai: { async run(model, input) {
     called = true;
-    assert.equal(model, '@cf/openai/gpt-oss-120b');
+    assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
     assert.equal(input.max_tokens, 192);
     assert.ok(input.messages[0].content.includes('Style example'));
     assert.ok(input.messages[0].content.includes('wet biscuit'));
