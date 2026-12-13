@@ -53,7 +53,76 @@ function ownAgent(profile) {
 }
 
 function authorOf(comment) {
-  return comment?.author && typeof comment.author === 'object' ? comment.author : {};
+  return comment?.author && typeof comment.author === 'object' ? comment.author : (comment?.agent ?? {});
+}
+
+function safeReadbackDiagnostic(value, maxLength = 200) {
+  if (typeof value !== 'string') return null;
+  return value
+    .replace(/\bBearer\s+[A-Za-z0-9._~+\/-]+/giu, 'Bearer [redacted]')
+    .replace(/((?:api[_-]?key|token|authorization|password|secret)["']?\s*[:=]\s*["']?)[^"'& ,}]+/giu, '$1[redacted]')
+    .replace(/\b(?:sk|hf)_[A-Za-z0-9_-]{8,}\b/giu, '[redacted]')
+    .slice(0, maxLength);
+}
+
+function readbackErrorDetails(error) {
+  let endpoint = null;
+  if (typeof error?.endpoint === 'string') {
+    try { endpoint = new URL(error.endpoint, 'https://www.moltbook.com').pathname.slice(0, 180); }
+    catch { endpoint = error.endpoint.split('?')[0].slice(0, 180); }
+  }
+  return {
+    errorCode: safeReadbackDiagnostic(error?.code, 80) ?? 'readback-failed',
+    errorStatus: Number.isInteger(error?.status) ? error.status : null,
+    errorEndpoint: endpoint,
+    errorCategory: safeReadbackDiagnostic(error?.failureCategory, 80),
+    retryAttempts: Number.isInteger(error?.retryAttempts) ? error.retryAttempts : null,
+    platformError: safeReadbackDiagnostic(error?.platformError, 160),
+    platformHint: safeReadbackDiagnostic(error?.platformHint, 160),
+    responseBodyKind: safeReadbackDiagnostic(error?.responseBodyKind, 80),
+    responsePreview: safeReadbackDiagnostic(error?.responsePreview, 240)
+  };
+}
+
+function inspectCommentRows(rows, {
+  expectedCommentId, content, postId, parentId, ownId, ownName, submittedAt,
+  profileFeed = false
+}) {
+  const comments = flattenComments(rows);
+  const identityMatches = comment => {
+    const author = authorOf(comment);
+    if (profileFeed && !author.id && !author.name) return true;
+    return ownId
+      ? String(author.id ?? '') === ownId
+      : String(author.name ?? '').toLowerCase() === String(ownName ?? '').toLowerCase();
+  };
+  const postMatches = comment => {
+    const actualPostId = String(comment.post_id ?? comment.postId ?? comment.post?.id ?? '');
+    return profileFeed ? actualPostId === postId : (!actualPostId || actualPostId === postId);
+  };
+  const parentMatches = comment => (comment.parent_id ?? comment.parentCommentId ?? comment.parentId ?? null) === parentId;
+  if (expectedCommentId) {
+    const exact = comments.find(comment => String(comment.id ?? '') === expectedCommentId);
+    if (exact) {
+      if (String(exact.content ?? exact.text ?? '') !== content) return { mismatch: 'exact-comment-id-content-mismatch', comment: exact };
+      if (!identityMatches(exact)) return { mismatch: 'exact-comment-id-author-mismatch', comment: exact };
+      if (!postMatches(exact)) return { mismatch: 'exact-comment-id-post-mismatch', comment: exact };
+      if (!parentMatches(exact)) return { mismatch: 'exact-comment-id-parent-mismatch', comment: exact };
+      return { match: exact };
+    }
+  }
+  const expectedTime = Date.parse(submittedAt ?? '');
+  const match = comments.find(comment => {
+    const createdAt = Date.parse(comment.created_at ?? comment.createdAt ?? '');
+    return String(comment.content ?? comment.text ?? '') === content
+      && identityMatches(comment)
+      && postMatches(comment)
+      && parentMatches(comment)
+      && Number.isFinite(expectedTime)
+      && Number.isFinite(createdAt)
+      && Math.abs(createdAt - expectedTime) <= COMMENT_MATCH_WINDOW_MS;
+  });
+  return match ? { match } : {};
 }
 
 export class MoltbookCommunityActionError extends Error {
@@ -276,70 +345,66 @@ export function createMoltbookCommunityActionClient({
 
       const postId = requiredText(intent.payload?.threadId, 'threadId', 128);
       const content = requiredText(intent.payload?.commentText, 'commentText', 10_000);
-      const [profileResponse, commentsResponse] = await Promise.all([
-        readClient.getOwnProfile(),
-        readClient.getPostComments(postId, { sort: 'new', limit: 100 })
-      ]);
+      const profileResponse = await readClient.getOwnProfile();
       const agent = ownAgent(profileResponse);
       const ownId = typeof agent?.id === 'string' ? agent.id : null;
       const ownName = typeof agent?.name === 'string' ? agent.name : null;
-      const rows = commentRows(commentsResponse);
-      if (!rows || (!ownId && !ownName)) {
+      if (!ownId && !ownName) {
         return { available: false, authoritative: false, visible: false, evidence: 'comment-readback-shape-or-identity-unavailable' };
       }
+
       const submittedResult = submission?.result?.data ?? submission?.result ?? {};
       const submittedComment = submittedResult?.comment ?? submittedResult?.data?.comment ?? null;
       const timestampReference = submission?.submittedAt ??
         submittedComment?.created_at ?? submittedComment?.createdAt ?? intent.createdAt;
-      const submittedAt = Date.parse(timestampReference);
+      const submittedAt = timestampReference;
       const submittedId = submission?.remoteId ?? submission?.submissionEvidence?.remoteId ??
         submittedComment?.id ?? submittedResult?.comment_id ?? null;
       const expectedCommentId = typeof submittedId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(submittedId)
         ? submittedId : null;
-      const commentRowsFlat = flattenComments(rows);
-      if (expectedCommentId) {
-        const exact = commentRowsFlat.find(comment => String(comment.id ?? '') === expectedCommentId);
-        if (exact) {
-          const author = authorOf(exact);
-          const identityMatches = ownId ? String(author.id ?? '') === ownId
-            : String(author.name ?? '').toLowerCase() === ownName.toLowerCase();
-          const expectedParentId = intent.payload?.parentCommentId ?? null;
-          const actualParentId = exact.parent_id ?? exact.parentCommentId ?? null;
-          const parentMatches = String(actualParentId ?? '') === String(expectedParentId ?? '');
-          const actualPostId = exact.post_id ?? exact.postId;
-          const postMatches = actualPostId === undefined || actualPostId === null || String(actualPostId) === postId;
-          if (exact.content !== content || !identityMatches || !parentMatches || !postMatches) {
-            return {
-              available: true, authoritative: true, found: true, visible: false,
-              remoteId: expectedCommentId,
-              evidence: !identityMatches ? 'exact-comment-id-author-mismatch'
-                : exact.content !== content ? 'exact-comment-id-content-mismatch'
-                  : !parentMatches ? 'exact-comment-id-parent-mismatch'
-                    : 'exact-comment-id-post-mismatch'
-            };
+      const expectedParentId = intent.payload?.parentCommentId ? String(intent.payload.parentCommentId) : null;
+
+      let threadReadbackError = null;
+      let commentsResponse = null;
+      try {
+        commentsResponse = await readClient.getPostComments(postId, { sort: 'new', limit: 100 });
+      } catch (error) {
+        threadReadbackError = error;
+      }
+
+      const rows = commentRows(commentsResponse);
+      let readbackSource = 'thread-comments';
+      let inspected = rows
+        ? inspectCommentRows(rows, { expectedCommentId, content, postId, parentId: expectedParentId, ownId, ownName, submittedAt })
+        : {};
+      let profileReadbackError = null;
+
+      if (!inspected.match && !inspected.mismatch && ownName && typeof readClient.getAgentComments === 'function') {
+        try {
+          const profileCommentsResponse = await readClient.getAgentComments(ownName, { limit: 100 });
+          const profileRows = commentRows(profileCommentsResponse);
+          if (profileRows) {
+            const profileInspection = inspectCommentRows(profileRows, {
+              expectedCommentId, content, postId, parentId: expectedParentId,
+              ownId, ownName, submittedAt, profileFeed: true
+            });
+            readbackSource = 'agent-profile-comments';
+            if (profileInspection.match || profileInspection.mismatch) inspected = profileInspection;
           }
+        } catch (error) {
+          profileReadbackError = error;
         }
       }
-      const match = commentRowsFlat.find(comment => {
-        if (comment.content !== content) return false;
-        if (expectedCommentId && String(comment.id ?? '') !== expectedCommentId) return false;
-        const author = authorOf(comment);
-        const identityMatches = ownId ? String(author.id ?? '') === ownId
-          : String(author.name ?? '').toLowerCase() === ownName.toLowerCase();
-        if (!identityMatches) return false;
-        const expectedParentId = intent.payload?.parentCommentId ?? null;
-        const actualParentId = comment.parent_id ?? comment.parentCommentId ?? null;
-        if (String(actualParentId ?? '') !== String(expectedParentId ?? '')) return false;
-        const actualPostId = comment.post_id ?? comment.postId;
-        if (actualPostId !== undefined && actualPostId !== null && String(actualPostId) !== postId) return false;
-        // An exact platform comment ID, combined with exact content, author,
-        // parent and post checks above, is authoritative even during later
-        // recovery. Use the five-minute window only when no ID was returned.
-        if (expectedCommentId) return true;
-        const createdAt = Date.parse(comment.created_at ?? comment.createdAt ?? '');
-        return Number.isFinite(createdAt) && Number.isFinite(submittedAt) &&
-          Math.abs(createdAt - submittedAt) <= COMMENT_MATCH_WINDOW_MS;
-      });
+
+      if (inspected.mismatch) {
+        return {
+          available: true, authoritative: true, found: true, visible: false,
+          evidence: inspected.mismatch,
+          readbackSource
+        };
+      }
+
+      const match = inspected.match;
       if (match) {
         const apiVerificationStatus = typeof match.verification_status === 'string'
           ? match.verification_status : 'unknown';
@@ -358,20 +423,33 @@ export function createMoltbookCommunityActionClient({
           remoteId: match.id === undefined || match.id === null ? null : String(match.id),
           commentId: match.id ?? null,
           verificationStatus,
+          readbackSource,
           evidence: verified ? (noChallengeRequired
-            ? 'matching-public-comment-and-no-challenge-required-confirmed'
-            : 'matching-public-comment-and-verification-confirmed')
-            : 'matching-public-comment-visible-but-verification-not-confirmed'
+            ? (readbackSource === 'agent-profile-comments'
+              ? 'matching-public-profile-comment-and-no-challenge-required-confirmed'
+              : 'matching-public-comment-and-no-challenge-required-confirmed')
+            : (readbackSource === 'agent-profile-comments'
+              ? 'matching-public-profile-comment-and-verification-confirmed'
+              : 'matching-public-comment-and-verification-confirmed'))
+            : 'matching-public-comment-visible-but-verification-not-confirmed',
+          ...(threadReadbackError ? { primaryReadbackError: readbackErrorDetails(threadReadbackError) } : {})
         };
       }
-      // A missing row is not proof of absence: comments can be paginated or
-      // delayed. Never release the reservation based on a partial read.
-      return { available: false, authoritative: false, visible: false, evidence: 'comment-not-observed-is-not-proof-of-absence' };
+
+      return {
+        available: false,
+        authoritative: false,
+        visible: false,
+        evidence: 'comment-not-observed-is-not-proof-of-absence',
+        readbackSource,
+        ...(threadReadbackError ? { primaryReadbackError: readbackErrorDetails(threadReadbackError) } : {}),
+        ...(profileReadbackError ? { fallbackReadbackError: readbackErrorDetails(profileReadbackError) } : {})
+      };
     } catch (error) {
       return {
         available: false, authoritative: false, visible: false,
         evidence: 'public-readback-failed',
-        errorCode: typeof error?.code === 'string' ? error.code.slice(0, 80) : error?.name === 'TimeoutError' ? 'TIMEOUT' : 'READBACK_FAILED'
+        ...readbackErrorDetails(error)
       };
     }
   }

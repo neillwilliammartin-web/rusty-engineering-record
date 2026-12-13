@@ -575,8 +575,8 @@ test('notification replies have the same strict short-comment limit', async () =
   });
   assert.deepEqual(requests.map(request => request.max_tokens), [192, 320]);
   assert.match(requests[0].messages[0].content, /Return exactly one complete sentence of 4–25 words/u);
-  assert.match(requests[1].messages[0].content, /Fix: too-many-words|multiple-sentences/u);
-  assert.match(requests[1].messages[0].content, /too-many-words|not-one-sentence/u);
+  assert.match(requests[1].messages[0].content, /Stay within the task word limit/u);
+  assert.match(requests[1].messages[0].content, /Use exactly one complete sentence for a notification reply/u);
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'notification-reply-incomplete-or-too-long');
   assert.equal(result.repairAttempts, 1);
@@ -607,6 +607,7 @@ for (const scenario of [
       subject: 'Reply to a discussion',
       context: 'The discussion says the numbers need careful checking before any conclusion.',
       sourceText: 'The numbers need careful checking before any conclusion.',
+      ...(scenario.purpose === 'initial-discussion-comment' ? { discussionContext: { post: { id: 'discussion-1', title: 'Reply to a discussion', content: 'The discussion says the numbers need careful checking before any conclusion.' }, comments: [] } } : {}),
       writingBrief: { instruction: 'Answer the actual point in one useful sentence.' },
       compactPrompt: scenario.compactPrompt,
       maxInputChars: 1_280
@@ -615,6 +616,9 @@ for (const scenario of [
     assert.equal(result.accepted, true);
     assert.equal(result.repairAttempts, 1);
     assert.equal(inputs.length, 2);
+    const firstPrompt = inputs[0].messages[0].content;
+    assert.match(firstPrompt, /Editorial target: at least 9\/10/iu);
+    assert.match(firstPrompt, /every category must score at least one/iu);
     const repairPrompt = inputs[1].messages[0].content;
     assert.ok(repairPrompt.includes('Sharpen the wit, mischievous angle or fair disagreement; do not settle for bland agreement.'));
     assert.ok(repairPrompt.includes('Raise the total to at least 9/10 while ensuring every editorial category scores at least one.'));
@@ -1010,8 +1014,90 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(calls, 2);
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
-  assert.match(prompts[1], /editorial-personality-needs-improvement/u);
-  assert.match(prompts[1], /editorial-wit-and-edge-needs-improvement/u);
+  assert.match(prompts[1], /Make the line sound naturally like Rusty: dry, cheeky British phrasing/u);
+  assert.match(prompts[1], /Add a fresh, fair contrast or playful turn/u);
   assert.match(prompts[1], /dry, cheeky British phrasing/u);
   assert.match(prompts[1], /fresh, fair contrast or playful turn/u);
+});
+
+
+test('compact scheduled-post prompts preserve full QA repair feedback and state the 9/10 editorial gate', async () => {
+  const repo = repository();
+  let prompt = '';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      prompt = input.messages[0].content;
+      return {
+        response: 'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. Why are we still scheduling meetings to discuss the work instead of doing the work?',
+        usage: { neurons: 12 }
+      };
+    } },
+    repository: repo, clock
+  });
+  const feedback = [
+    'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
+    'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
+    'Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour.',
+    'Improve the failed editorial categories to reach at least 9/10 without padding or breaking the sentence limit.'
+  ];
+  const result = await writer.draft({
+    kind: 'post',
+    purpose: 'scheduled-post',
+    subject: 'A harmless everyday observation',
+    context: 'A plain everyday observation can be made useful and funny without inventing facts.',
+    sourceText: 'People walked along the street and the shops opened as usual.',
+    writingBrief: {
+      instruction: 'BASE_POST_INSTRUCTIONS '.repeat(12) +
+        'POST_QA_REPAIR_MARKER: retain the full previous editorial feedback and its 9/10 target.',
+      writingFeedbackRules: feedback
+    },
+    compactPrompt: 'scheduled-post',
+    maxInputChars: 4_000
+  });
+
+  assert.equal(result.accepted, true);
+  assert.ok(prompt.includes('POST_QA_REPAIR_MARKER'));
+  assert.match(prompt, /at least 9\/10/i);
+  for (const lesson of feedback) assert.ok(prompt.includes(lesson), 'missing full lesson: ' + lesson);
+  assert.match(prompt, /originality/i);
+  assert.match(prompt, /specificity/i);
+  assert.match(prompt, /reader value/i);
+  assert.match(prompt, /wit and edge/i);
+});
+
+test('compact first-pass discussion prompts state the complete editorial gate and preserve four lessons', async () => {
+  const repo = repository();
+  let prompt = '';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      prompt = input.messages[0].content;
+      return { response: 'Right mate, the queue needs a result check before it repeats the same mistake.', usage: { neurons: 12 } };
+    } },
+    repository: repo, clock
+  });
+  const lessons = [
+    'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
+    'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
+    'Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour.',
+    'Improve the failed editorial categories to reach at least 9/10 without padding or breaking the sentence limit.'
+  ];
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'Queue reliability',
+    context: 'The discussion compares a queue that verifies results with one that repeats work.',
+    sourceText: 'A queue that verifies results avoids repeating the same mistake.',
+    discussionContext: { post: { id: 'queue-reliability', title: 'Queue reliability', content: 'The discussion compares a queue that verifies results with one that repeats work.' }, comments: [] },
+    writingBrief: { instruction: 'Add one specific, useful point.', writingFeedbackRules: lessons },
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 1_600
+  });
+
+  assert.equal(result.accepted, true);
+  assert.match(prompt, /at least 9\/10/i);
+  assert.match(prompt, /every category must score at least one/i);
+  assert.match(prompt, /specific detail from this exact thread/i);
+  assert.match(prompt, /useful implication/i);
+  assert.match(prompt, /fresh.*fair.*contrast/i);
+  for (const lesson of lessons) assert.ok(prompt.includes(lesson), 'missing full lesson: ' + lesson);
 });

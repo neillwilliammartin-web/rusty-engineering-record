@@ -263,8 +263,9 @@ test('actual production scheduled handler replays posts, community comments and 
       const prompt = JSON.stringify(input).toLowerCase();
       if (prompt.includes('notification-reply') || prompt.includes('reply to ')) {
         notificationDraft += 1;
+        const sourceNumber = JSON.stringify(input).match(/Number ([0-9]+)[.]/u)?.[1] ?? String(notificationDraft);
         return {
-          response: `Fair point, mate, but that claim has the evidential strength of a wet biscuit.`,
+          response: `Number ${sourceNumber} needs a source, mate; confidence without evidence is a brass band playing the wrong tune.`,
           usage: { neurons: 12 }
         };
       }

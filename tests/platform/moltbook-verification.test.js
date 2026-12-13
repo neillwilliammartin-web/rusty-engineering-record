@@ -136,10 +136,10 @@ test('the solver prompt warns against repeating an answer from a recorded failur
       platformFeedback: { hint: 'The candidate answer failed the local evidence check.' }
     }]
   });
-  assert.match(prompt, /A previous challenge was held because its interpretation was not proven/iu);
-  assert.match(prompt, /Failure lesson: A previous challenge was held because its interpretation was not proven/iu);
-  assert.match(prompt, /Multiplying one force magnitude by a dimensionless scalar is valid scaling/u);
-  assert.match(prompt, /Ignore unrelated names, OCR fragments and partial-word coincidences/u);
+  assert.match(prompt, /Failure lesson: Force direction must be explicit/iu);
+  assert.match(prompt, /Failure lesson: Use one complete operation cue; conflicts hold/iu);
+  assert.ok(prompt.includes('Force vectors need explicit same/opposite direction; scalar scaling needs none'));
+  assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
   assert.equal(prompt.includes('99.00'), false);
 });
 
@@ -351,7 +351,8 @@ test('controlled correction prompt includes the current local-check lesson and a
     }]
   });
   assert.match(prompt, /one controlled correction pass/iu);
-  assert.match(prompt, /Quote the complete operand phrases and the exact final question from the current challenge/iu);
+  assert.match(prompt, /Quote full number phrases and any explicit units exactly/iu);
+  assert.match(prompt, /exact final question from the current challenge/iu);
   assert.match(prompt, /return a complete fresh JSON solution/iu);
 });
 
@@ -418,20 +419,64 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.equal(parsed.operandA,20);
  assert.match(prompt,/distractor/iu);
  assert.match(prompt,/same physical quantity and dimension/iu);
- assert.match(prompt,/speed change explicitly phrased as accelerates\/slows by X may inherit/iu);
- assert.match(prompt,/Force vectors need explicit same\/opposite direction; scalar scaling needs none/u);
- assert.match(prompt,/Use complete operation phrases\/symbols only; ignore unrelated names, OCR fragments and partial words; conflicts mean hold/u);
+ assert.match(prompt,/A speed change explicitly phrased as accelerates\/slows by X may inherit one unambiguous speed unit/iu);
+ assert.ok(prompt.includes('Force vectors need explicit same/opposite direction; scalar scaling needs none'));
+ assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
  assert.match(prompt,/Missing or conflicting cues/iu);
  assert.match(prompt,/Quote full number phrases and any explicit units exactly/iu);
  assert.match(prompt,/confidence below 0.95/iu);
- assert.ok(prompt.length <= 1_200, `verification prompt was ${prompt.length} characters`);
+ assert.ok(prompt.length <= 2_300, `verification prompt was ${prompt.length} characters`);
 });
 
-test('oversized verification puzzles are rejected before spending Neurons', async () => {
+test('learned verification failures never remove invariant evidence and ambiguity safeguards', async () => {
+ let prompt = '';
+ const solver = createWorkersAiChallengeSolver({
+   async run(_model, request) {
+     prompt = request.messages[0].content;
+     return { response: JSON.stringify(s) };
+   }
+ });
+ await solver(c.challenge_text, {
+   pass: 2,
+   previousFailures: [{
+     challengeText: 'sanitised prior challenge',
+     solverAttempts: [{
+       localCheckFailures: [
+         'operand-or-question-evidence-not-grounded',
+         'force-direction-ambiguous',
+         'multiple-or-conflicting-operation-cues'
+       ]
+     }]
+   }]
+ });
+ assert.match(prompt, /Quote full number phrases and any explicit units exactly/iu);
+ assert.match(prompt, /same physical quantity and dimension/iu);
+ assert.ok(prompt.includes('Force vectors need explicit same/opposite direction; scalar scaling needs none'));
+ assert.ok(prompt.includes('Use complete operation phrases/symbols only'));
+ assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95'));
+ assert.match(prompt, /never guess or mix dimensions/iu);
+ assert.match(prompt, /Compounds stay whole \(twenty-five=25\)/u);
+ assert.match(prompt, /Factor of N means multiply/u);
+ assert.match(prompt, /A speed change explicitly phrased as accelerates\/slows by X may inherit one unambiguous speed unit/u);
+ assert.match(prompt, /Primitive values only; no nested objects/u);
+ assert.ok(prompt.length <= 2_300, `verification prompt was ${prompt.length} characters`);
+});
+
+test('verification solver stays within the 2,300-character prompt budget at maximum challenge size', async () => {
  let calls = 0;
- const solver = createWorkersAiChallengeSolver({ async run() { calls += 1; return { response: '{}' }; } });
+ let prompt = '';
+ const solver = createWorkersAiChallengeSolver({ async run(_model, request) {
+   calls += 1;
+   prompt = request.messages[0].content;
+   return { response: JSON.stringify(s) };
+ } });
  assert.equal(await solver('x'.repeat(401), { pass: 1 }), null);
  assert.equal(calls, 0);
+ const parsed = await solver('x'.repeat(400), { pass: 2, repairAttempt: 1 });
+ assert.equal(parsed.operandA, 20);
+ assert.ok(prompt.length <= 2_300, `verification prompt was ${prompt.length} characters`);
+ assert.equal(await solver('\u0000'.repeat(400), { pass: 1 }), null);
+ assert.equal(calls, 1);
 });
 
 test('sanitised archive regressions accept a clear distractor-and-decimal case but fail closed on direction and operation ambiguity', async () => {
