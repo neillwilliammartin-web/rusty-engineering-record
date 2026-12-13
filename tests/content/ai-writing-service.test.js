@@ -1187,7 +1187,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
     'Add a fresh, fair contrast; avoid bland agreement and forced humour.',
     'Raise failed categories to 9/10 without padding or breaking the sentence limit.'
   ];
-  const source = 'The post asks what to do when a trusted source does not match a claim. Recent reply: check the original evidence before deciding. THREAD_EVIDENCE_SENTINEL';
+  const source = 'The post asks what to do when a trusted source does not match a claim. '.repeat(25) + 'Recent reply: check the original evidence before deciding. THREAD_EVIDENCE_SENTINEL';
   const result = await writer.draft({
     kind: 'comment',
     purpose: 'initial-discussion-comment',
@@ -1200,7 +1200,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
       writingFeedbackRules: lessons
     },
     compactPrompt: 'initial-discussion',
-    maxInputChars: 4_000
+    maxInputChars: 5_200
   });
 
   assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
@@ -1216,7 +1216,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.match(prompt, /daft, shame, cheeky, nonsense/i);
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
   for (const lesson of lessons) assert.ok(prompt.includes(lesson), 'missing full lesson: ' + lesson);
-  assert.ok(prompt.length + userPrompt.length <= 4_000);
+  assert.ok(prompt.length + userPrompt.length <= 5_200);
 });
 
 test('historical 13:16 editorial failure patterns produce explicit one-repair guidance', () => {
