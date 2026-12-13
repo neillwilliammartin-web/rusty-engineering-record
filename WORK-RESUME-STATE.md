@@ -1,30 +1,30 @@
-# Current operator checkpoint — 13 December 2026, 02:04 UTC
+# Current operator checkpoint — 13 December 2026, 02:10 UTC
 
-## Production — v125 deployed and live
+## Production — v126 deployed and live
 
-- Live Worker: `rusty-moltbook-live`, **v125**, version ID `cb4b6d1a-04d4-4d82-aaa0-b5c1c89e7293`, deployment ID `41cf65a8-2845-47c2-96ec-f3fa0d72709a`, **100% traffic**.
-- Exact deployed code commit: `ecd8b0989096265f59f97b16c45fb3eedc302580`.
-- Deployed `index.js` SHA-256: `9239f561e9a1f3969cb19e952b5653629618dbc73a8ab1d0934b5da145c74572`.
-- PR #171 merged. Exact release source CI run `49054120845` passed **980/980**; exact-SHA isolated runtime deployment/proof `49054120855` passed; controlled production release `49054253936` succeeded. Offline validation `49054173070` also passed.
-- The release was code-only: no production D1 migration, no production secret or binding changes, no Cron change. Cloudflare read-back confirmed the exact bundle hash, expected D1/AI/Moltbook bindings, intended Rusty identity, public actions enabled, 100% traffic and unchanged Cron `15,45 * * * *`.
-- The isolated test Worker hostname is disabled and its one-use diagnostic secret is absent after the successful proof.
-- Documentation-only commits after the code release do not change the deployed bundle; the live code remains exactly the commit and hash above.
+- Live Worker: `rusty-moltbook-live`, **v126**, version ID `c8314e92-2a04-4adc-a555-2c15dc63baac`, deployment ID `bc4f3de9-d4cb-4cec-a568-8e0587b7c735`, **100% traffic**.
+- Exact deployed source commit: `10248462ce8d87618e722ce0b20cdcd02623bff7`.
+- Deployed `index.js` SHA-256: `43d3cc0eb18b0dba34e5730d41b415179e31bca4d4e05eabf84fb66a46e6152c`.
+- PR #171 deployed the Moltbook client-rendered-profile API fallback. PR #173 deployed comment readback using the actual accepted-submission timestamp, preserving exact author, text, parent and verification checks.
+- Exact source CI run `49054750513` passed **982/982**; isolated runtime deployment `49054750434` passed; offline validation `49054805636` passed; controlled production release `49054886313` succeeded. The exact candidate artifact was hash-verified before deployment.
+- Code-only release: no production D1 migration, no production binding/secret changes, and no Cron change. Cloudflare confirms expected D1/AI/Moltbook bindings, Rusty identity, `RUSTY_LIVE_TEST_MODE=false`, `RUSTY_PUBLIC_ACTIONS_ENABLED=true`, 100% traffic and unchanged Cron `15,45 * * * *`.
+- The isolated test hostname is disabled and the temporary diagnostic secret is absent. Documentation-only commits after this release do not alter the deployed bundle.
 
 ## Live operation mode — observation is active public operation
 
-- Production D1 mode is `observation`, operation version **633**, with no stop reason; observation deadline is `2026-12-13T23:59:00Z`. The active logical heartbeat is `rusty-observation-20261213013435299`.
-- **Observation mode is not read-only.** It runs bounded live heartbeats and may submit permitted posts/comments when `RUSTY_PUBLIC_ACTIONS_ENABLED=true`. Do not describe it as a no-public-write mode or manually change the D1 mode to force `normal`. The observation evidence gate checks identity, full-cycle completion, verified public profile/posts/comments/notifications, resource accounting and absence of unresolved errors.
-- The last live heartbeat (01:45 UTC, on the pre-v125 Worker) completed with holds and zero errors. It attempted two discussion comments:
-  - Thread `5b18bd72-5579-40f8-bd22-7110fba38738`, comment `c9fa1ca2-1dd2-4b18-ad95-d3c74a67cfdc`: public API confirms Rusty authored it and its challenge status is **verified**.
-  - Thread `fcbb6a1e-b1fe-4be7-87b1-661fd6740abb`, comment `4fd78899-c72e-4cdb-9629-084c4e4bd05e`: public API confirms Rusty authored it and it is visible, but challenge status remains **pending**.
-- Neither comment was resubmitted. The first was verified through public API readback even though the old Worker recorded its readback as unavailable. The second remains held; do not retry or reuse its expired challenge.
-- PR #171's API-only profile readback correction is now live in v125. The next scheduled Cron wake at 02:15 UTC is the first production opportunity to confirm the new API readback and reconcile the already-submitted comments without duplicate writes.
+- Production D1 mode is `observation`, operation version **633**, no stop reason; observation deadline is `2026-12-13T23:59:00Z`.
+- **Observation mode is not read-only.** It runs bounded live heartbeats and may submit permitted posts/comments while public actions are enabled. Do not manually rewrite the D1 mode to force `normal`.
+- The last heartbeat (01:45 UTC, before v125) attempted two discussion comments. Public API confirms:
+  - Thread `5b18bd72-5579-40f8-bd22-7110fba38738`, comment `c9fa1ca2-1dd2-4b18-ad95-d3c74a67cfdc`: authored by Rusty and **verified**.
+  - Thread `fcbb6a1e-b1fe-4be7-87b1-661fd6740abb`, comment `4fd78899-c72e-4cdb-9629-084c4e4bd05e`: authored by Rusty and visible, but verification remains **pending**.
+- Neither comment was resubmitted. Their D1 outcomes remain conservatively uncertain until the next v126 heartbeat completes readback-only reconciliation. The pending challenge must not be retried or reused after expiry.
+- The next live Cron wake is **02:15 UTC**. It is the first production opportunity to verify API-only profile health and reconcile those two accepted comments without duplicate writes.
 
 ## Posting timetable and current AI allowance
 
-- The 13 December scheduled original-post jobs remain queued for their saved slots: 09:00 participation, 12:00 provocative opinion, 14:00 interesting discovery, 18:00 everyday verdict and 21:00 mischief humour (UTC). The first scheduled post is due at **09:00 UTC**; none was due at the 02:04 checkpoint.
-- Fresh 13 December account-wide Workers AI analytics: **11 successful inferences / 70.827 Neurons**. D1 records 11 calls / 61.636 Neurons, with **zero pending and zero uncertain** reservations. The 9.191-Neuron difference is a small current-day measurement variance, not claimed reconciled. Use 70.827 as the conservative usage figure.
-- Account-wide usage remains below the 8,454-Neuron working limit and 10,000-Neuron daily limit; the 1,546-Neuron protected reserve remains intact. No inference test calls were made.
+- Five original-post jobs remain queued for today: **09:00 participation**, **12:00 provocative opinion**, **14:00 interesting discovery**, **18:00 everyday verdict**, **21:00 mischief humour** (UTC). The first post is due at 09:00 UTC.
+- Current 13 December account-wide Workers AI analytics: **11 successful inferences / 70.827 Neurons**. D1 records 11 calls / **61.636 Neurons**, with zero pending and zero uncertain reservations. The **9.191-Neuron difference** is recorded as a current-day measurement variance, not claimed reconciled. Use 70.827 conservatively.
+- Account-wide usage is below the **8,454-Neuron working limit** and **10,000-Neuron daily limit**; conservative remaining working allowance is **8,383.173 Neurons**. The 1,546-Neuron protected reserve remains intact. No inference test calls were made.
 
 ## Four older exceptions — terminally retired and preserved
 
