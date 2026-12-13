@@ -990,26 +990,34 @@ test('a publicly visible item completes despite pending challenge status and doe
   assert.deepEqual(submitted, ['ordinary-comment', 'post']);
 });
 
-test('heartbeat stores the exact submission and verified public-readback evidence for a post', async () => {
+test('heartbeat timestamps public readback after the exact platform submission', async () => {
   const now = '2026-12-09T09:00:00.000Z';
+  let current = now;
   const h = createHarness({ now, visibleIds: ['proof-post-1'] });
-  h.ports.platform.submit = async (intent) => ({
+  h.ports.clock = { now: () => current };
+  h.ports.platform.submit = async (intent) => {
+    current = '2026-12-09T09:00:05.000Z';
+    return {
     accepted: true,
     status: 201,
     remoteId: 'moltbook-post-proof-1',
-    submittedAt: now,
+    submittedAt: current,
     verificationRequired: true,
     verificationStatus: 'verified',
     verified: true,
     actionId: intent.id
-  });
-  h.ports.platform.readPublic = async (actionId, intent, submission) => ({
+    };
+  };
+  h.ports.platform.readPublic = async (actionId, intent, submission) => {
+    current = '2026-12-09T09:00:07.000Z';
+    return {
     available: true,
     visible: true,
     remoteId: submission.remoteId,
     verificationStatus: 'verified',
     evidence: 'public-post-id-content-author-time-and-verification-confirmed'
-  });
+    };
+  };
 
   const result = await engine.runHeartbeat({
     runId: 'run-public-proof',
@@ -1027,7 +1035,10 @@ test('heartbeat stores the exact submission and verified public-readback evidenc
   assert.equal(outcome.publicReadback, 'visible');
   assert.equal(outcome.submissionEvidence.status, 201);
   assert.equal(outcome.submissionEvidence.remoteId, 'moltbook-post-proof-1');
-  assert.equal(outcome.submissionEvidence.submittedAt, now);
+  assert.equal(outcome.submissionEvidence.submittedAt, '2026-12-09T09:00:05.000Z');
+  assert.ok(Date.parse(outcome.publicReadbackEvidence.readbackAt) >= Date.parse(outcome.submissionEvidence.submittedAt),
+    'public readback evidence must be timestamped after the platform submission');
+  assert.equal(outcome.publicReadbackEvidence.readbackAt, '2026-12-09T09:00:07.000Z');
   assert.equal(outcome.submissionEvidence.verificationRequired, true);
   assert.equal(outcome.submissionEvidence.verificationStatus, 'verified');
   assert.equal(outcome.submissionEvidence.verified, true);
