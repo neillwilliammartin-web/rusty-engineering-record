@@ -1326,7 +1326,7 @@ for (const historical of [
     first: 'Blimey, malloc hands arraylist memory!',
     reasons: [
       'editorial-reader-value-needs-improvement',
-      'editorial-wit-and-edge-needs-improvement',
+      'editorial-wit-and-edge-below-minimum',
       'editorial-score-below-threshold'
     ]
   },
@@ -1339,7 +1339,7 @@ for (const historical of [
     reasons: [
       'editorial-personality-needs-improvement',
       'editorial-reader-value-needs-improvement',
-      'editorial-wit-and-edge-needs-improvement',
+      'editorial-wit-and-edge-below-minimum',
       'editorial-score-below-threshold'
     ]
   }
