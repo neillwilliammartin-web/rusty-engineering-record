@@ -1,3 +1,13 @@
+## 2026-12-13T10:27Z — v141: bounded Moltbook read retry
+
+- Raised the default transient connection retry ceiling from one to two for idempotent Moltbook GETs only.
+- Kept timeouts, redirects, HTTP denials, response parsing failures and public writes non-retryable.
+- Merged as `509cab863b1626b878cbe3cf1324493f65ebb119` (PR #204). Source CI, exact-head PR CI and isolated restart proof passed.
+- Deployed as Worker v141 (`cea65209-c6de-4718-81a9-63e4b7e0be33`), 100% traffic. Cloudflare module hash matches the approved artifact SHA-256 exactly.
+- Inbox cursors, held public actions, editorial quality gate and verification quarantine behaviour are unchanged.
+
+---
+
 ## 2026-12-13T10:15Z — Candidate: allow a second transient Moltbook GET retry (RUSTY-20261213-1015-001)
 
 - Live 09:45 Profile B experienced a second `CONNECTION_FAILED` on `/api/v1/notifications` after the existing one retry. The earlier 08:45 comment-read path also exhausted its single retry.
