@@ -2027,13 +2027,44 @@ export function createMoltbookVerificationHandler({
         return { status: 'rejected', reason: error, value: output, solution: null, attempt };
       }
     }));
+    attempts.push(settled[0].attempt, settled[1].attempt);
+    // A solver-provider call can fail transiently even when the other
+    // independent parse is valid. Retry only that internal inference once,
+    // before expiry; this never repeats a public verification submission.
+    for (const index of [0, 1]) {
+      if (settled[index].status !== 'rejected' || expiry <= clock() + 5_000) continue;
+      const retryPass = index === 0 ? 5 : 6;
+      try {
+        const raw = await solveChallenge(challenge.challengeText, { pass: retryPass, previousFailures });
+        const output = deriveGroundedEvidence(normalizeChallengeSolverOutput(raw), challenge.challengeText);
+        const solution = checkedSolution(output, challenge.challengeText);
+        const attempt = summarizeSolverOutput(output, retryPass, challenge.challengeText);
+        attempts.push(attempt);
+        if (!solution) {
+          const malformed = output?._parseFailed === true || output?._error;
+          await saveFailureLearning(
+            malformed ? 'challenge-solver-failed' : 'challenge-solution-failed-local-checks',
+            attempt
+          );
+        }
+        settled[index] = { status: 'fulfilled', value: output, solution, attempt };
+      } catch (error) {
+        const output = deriveGroundedEvidence(normalizeChallengeSolverOutput({
+          _error: 'solver-call-failed',
+          _rawResponse: safeText(error?.message, 300)
+        }), challenge.challengeText);
+        const attempt = summarizeSolverOutput(output, retryPass, challenge.challengeText);
+        attempts.push(attempt);
+        await saveFailureLearning('challenge-solver-failed', attempt);
+        settled[index] = { status: 'rejected', reason: error, value: output, solution: null, attempt };
+      }
+    }
     let solverFailed = settled.some(result => result.status === 'rejected');
     const outputs = settled.map(result => result.value);
     let first = settled[0].solution;
     let second = settled[1].solution;
-    let firstPass = 1;
-    let secondPass = 2;
-    attempts.push(settled[0].attempt, settled[1].attempt);
+    let firstPass = settled[0].solution ? settled[0].attempt.pass : 1;
+    let secondPass = settled[1].solution ? settled[1].attempt.pass : 2;
 
     // If both independent parses return the same source-grounded operands and
     // explicit but incompatible physical dimensions, another model pass cannot
@@ -2099,7 +2130,7 @@ export function createMoltbookVerificationHandler({
     for (const index of [0, 1]) {
       const current = index === 0 ? first : second;
       if (repeatedGroundedUnitConflict || repeatedGroundedOperationFailure || current || settled[index].status !== 'fulfilled' || expiry <= clock() + 5000) continue;
-      const failedAttempt = attempts[index];
+      const failedAttempt = settled[index].attempt;
       const repairPass = index === 0 ? 3 : 4;
       const repairLearning = [{
         status: 'failed',
