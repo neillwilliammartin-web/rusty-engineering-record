@@ -665,7 +665,23 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const neuronBucket = neuronBuckets[purpose] ?? 'aiCommunityComments';
     const reservation = await repository.reserveUsage(neuronBucket, callReservationEstimate, jobId, now);
     if (reservation?.ok !== true || reservation.reservation?.status !== 'pending') {
-      return { accepted: false, reason: reservation?.reason ?? 'neuron-budget-reservation-denied' };
+      const reason = reservation?.reason ?? 'neuron-budget-reservation-denied';
+      return {
+        accepted: false,
+        reason,
+        // This is a pre-inference failure, not a provider response. Keep a
+        // safe, structured record so an exhausted bucket is distinguishable
+        // from a provider quota lock or an editorial rejection.
+        reservationDiagnostics: {
+          stage: 'pre-inference-reservation',
+          bucket: neuronBucket,
+          estimate: callReservationEstimate,
+          inputLimit,
+          outputTokenLimit,
+          reason,
+          providerInvoked: false
+        }
+      };
     }
     const reserved = reservation.reservation;
     let result;
