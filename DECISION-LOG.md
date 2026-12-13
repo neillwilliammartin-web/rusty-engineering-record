@@ -1,3 +1,30 @@
+# Decision 048 — keep the 14:46 OCR speed-delta repair out of v148
+
+**Recorded:** 2026-12-13T14:57:10Z
+
+v148 has passed source CI, isolated runtime and controlled release provenance, but the 14:45 comment still remained visible-unverified. The 14:46 OCR challenge failure requires a narrowly scoped speed-delta unit completion. That code is candidate-only and must not merge until the exact challenge replay and full Source CI pass. Maintain 90% minimum measured success separately for draft-quality and verification lanes; 99% remains stretch. Never relax the independent-parse or dimensional safety checks to improve the rate.
+
+---
+
+# Decision 047 — narrowly complete OCR speed-change delta units
+
+**Recorded:** 2026-12-13T14:51:38Z
+
+A distance-only delta may be interpreted in the unique source speed unit only for an explicit accelerates/slows-by question asking for new speed, where the delta unit exactly matches the speed unit's sole distance numerator. This does not generalise to arbitrary unit inheritance or unrelated dimensions. Require exact source evidence and two independent agreeing parses; otherwise hold and submit nothing. This rule is candidate-only until exact-head and release gates pass.
+
+---
+
+# Decision 046 — measure social success at the draft, verification and public-readback boundaries
+
+**Recorded:** 2026-12-13T14:47:10Z
+
+- Use at least 9/10 (90%) as the operating floor for both draft-quality acceptance and verification success, measured separately over at least 100 eligible natural attempts per lane. Retain 99% as a stretch goal.
+- A draft acceptance, API acknowledgement, visible-but-unverified comment or held action is not a confirmed public success. Require exact public read-back.
+- Keep the 9/10 editorial gate, one bounded repair, source-grounded arithmetic/dimension checks and no-submit-on-ambiguity rules unchanged. Never improve metrics by relaxing safeguards or replaying uncertain writes.
+- Keep v145 at 100% until the exact candidate head passes source CI, challenge replay, offline acceptance benchmarks, artifact proof, isolated restart/cleanup and post-merge release checks.
+
+---
+
 # Decision 043 — Treat unit-shaped operands as a schema failure; recover only exact explicit products
 
 **Recorded:** 2026-12-13T14:17:16Z  
