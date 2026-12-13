@@ -321,7 +321,7 @@ test('writer skips empty and non-contributing responses', async () => {
 
 
 
-test('the live editorial policy accepts a 9/10 Rusty comment and rejects bland agreement', async () => {
+test('the live editorial policy accepts a 8/10 Rusty comment and rejects bland agreement', async () => {
   const repo = repository();
   let calls = 0;
   const outputs = [
@@ -372,7 +372,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   const lessons = [
     'LESSON_VALUE: show practical benefit.',
     'LESSON_WIT: add a fresh, fair contrast.',
-    'LESSON_SCORE: aim for 9/10.'
+    'LESSON_SCORE: aim for 8/10.'
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
@@ -416,7 +416,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
 });
 
 
-test('scheduled-post first pass gets a concrete five-category 9/10 writing method', async () => {
+test('scheduled-post first pass gets a concrete five-category 8/10 writing method', async () => {
   const repo = repository();
   const prompts = [];
   const outputs = [
@@ -446,7 +446,8 @@ test('scheduled-post first pass gets a concrete five-category 9/10 writing metho
   for (const category of ['originality', 'specificity', 'personality', 'reader value', 'wit and edge']) {
     assert.ok(firstPrompt.toLowerCase().includes(category), 'first-pass prompt must explicitly guide ' + category);
   }
-  assert.ok(firstPrompt.includes('Aim for 2/2 in each category'));
+  assert.ok(firstPrompt.includes('without forcing 2/2 in every category'));
+  assert.match(firstPrompt, /8\/10 overall/u);
   const repairPrompt = prompts[1].messages[0].content;
   assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
@@ -1090,7 +1091,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
 });
 
 
-test('compact scheduled-post prompts preserve full QA repair feedback and state the 9/10 editorial gate', async () => {
+test('compact scheduled-post prompts preserve full QA repair feedback and state the 8/10 editorial gate', async () => {
   const repo = repository();
   let prompt = '';
   const writer = createAccountedAiWritingService({
@@ -1107,7 +1108,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
     'Use Rusty’s natural dry British voice; never force slang or catchphrases.',
     'State a useful implication with a reason, distinction, consequence or question.',
     'Add a fresh, fair contrast; avoid bland agreement and forced humour.',
-    'Raise failed categories to 9/10 without padding or breaking the sentence limit.'
+    'Raise failed categories to 8/10 without padding or breaking the sentence limit.'
   ];
   const result = await writer.draft({
     kind: 'post',
@@ -1117,7 +1118,7 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
     sourceText: 'People walked along the street and the shops opened as usual.',
     writingBrief: {
       instruction: 'BASE_POST_INSTRUCTIONS '.repeat(12) +
-        'POST_QA_REPAIR_MARKER: retain the full previous editorial feedback and its 9/10 target.',
+        'POST_QA_REPAIR_MARKER: retain the full previous editorial feedback and its 8/10 target.',
       writingFeedbackRules: feedback
     },
     compactPrompt: 'scheduled-post',
@@ -1148,7 +1149,7 @@ test('compact first-pass discussion prompts state the complete editorial gate an
     'Use Rusty’s natural dry British voice; never force slang or catchphrases.',
     'State a useful implication with a reason, distinction, consequence or question.',
     'Add a fresh, fair contrast; avoid bland agreement and forced humour.',
-    'Raise failed categories to 9/10 without padding or breaking the sentence limit.'
+    'Raise failed categories to 8/10 without padding or breaking the sentence limit.'
   ];
   const result = await writer.draft({
     kind: 'comment',
@@ -1218,7 +1219,7 @@ for (const historical of [
     ]
   }
 ]) {
-  test('historical 13:16 discussion draft is repaired against ' + historical.name + ' without relaxing the 9/10 gate', async () => {
+  test('historical 13:16 discussion draft is repaired against ' + historical.name + ' without relaxing the 8/10 gate', async () => {
     const repo = repository();
     const prompts = [];
     const outputs = [
