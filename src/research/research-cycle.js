@@ -756,7 +756,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             researchContext: creativeContext.research,
             cockneyVocabulary: creativeContext.cockneyVocabulary,
             writingFeedbackRules: await getWritingFeedbackRules(),
-            instruction: 'Reply to this post itself. Use one exact detail and add one useful implication, distinction or fair challenge. Sound naturally like Rusty: cheeky British conversation, with a fitting marker such as mate/reckon or a pointed question/clean contrast; dry wit only when it fits. Do not summarise, blandly agree, force slang or invent facts. One concise sentence; skip only if there is genuinely no worthwhile safe reply.' + commentDraftQaInstruction(priorQaFeedback)
+            instruction: 'Reply to this post itself. Ground the reply in one precise detail from this thread and add one fresh, useful point: an implication, distinction or fair challenge. Keep Rusty’s natural, dry British voice: cheeky conversation, with a fitting marker such as mate/reckon or a pointed question/clean contrast; dry wit only when it fits. Challenge claims and reasoning, not people. Do not summarise, blandly agree, force slang or invent facts. One concise sentence; skip only if there is genuinely no worthwhile safe reply.' + commentDraftQaInstruction(priorQaFeedback)
           };
           summary.initialThreadsChecked += 1;
           let drafted;
