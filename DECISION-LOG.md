@@ -1,3 +1,11 @@
+# Decision 049 — retain compound-number and factor invariants in compact verification prompt
+
+**Recorded:** 2026-12-13T15:08:20Z
+
+The 14:46 OCR speed-delta repair must not remove the existing compound-number example (`twenty-five=25`), factor-of-N multiplication cue, or matching-dimension invariant. The compact prompt and learning guidance now explicitly preserve these rules alongside the narrow distance-numerator completion for explicit new-speed questions. Candidate PR #234 remains unmerged until full exact-head Source CI passes. Production remains v148.
+
+---
+
 # Decision 048 — keep the 14:46 OCR speed-delta repair out of v148
 
 **Recorded:** 2026-12-13T14:57:10Z
