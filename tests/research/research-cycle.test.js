@@ -236,7 +236,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   const writing = { async draftComment(input) {
     writerCalls += 1;
     assert.equal(input.purpose, 'initial-discussion-comment');
-    assert.equal(input.maxInputChars, 4_800);
+    assert.equal(input.maxInputChars, 5_200);
     const context = JSON.parse(input.context);
     assert.equal(context.threadId, discussion.id);
     assert.equal(context.sourceUrl, discussion.url);
