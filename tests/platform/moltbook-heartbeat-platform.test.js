@@ -452,7 +452,7 @@ test('thread-participation readback matches the exact public comment using its s
   assert.equal(result.available, true);
   assert.equal(result.visible, true);
   assert.equal(result.verified, false);
-  assert.equal(result.verificationStatus, 'unverified');
+  assert.equal(result.verificationStatus, 'pending');
   assert.equal(result.remoteId, 'thread-reply-42');
 });
 
@@ -847,7 +847,7 @@ test('pending individual post is visible to the owner but not platform-verified'
   const action = intent('post', 'post-slot', { text: 'The exact text that Rusty has just published to the public profile.', title: 'A fresh post' });
   const result = await platform.readPublic(action.id, action, { remoteId: 'post-pending' });
   assert.equal(result.available, true);
-  assert.equal(result.evidence, 'individual-post-visible-but-verification-pending');
+  assert.equal(result.evidence, 'individual-post-visible-but-verification-not-confirmed');
   assert.equal(result.visible, true);
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
