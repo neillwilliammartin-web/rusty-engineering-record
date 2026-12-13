@@ -33,7 +33,7 @@ The four historic items are closed as preserved exceptions, not marked successfu
 - Two no-ID submissions: permanent quarantine. Preserve original payloads; no retries or replacement submissions.
 - Unexpected D1 mode write: close as unattributed. Preserve audit event 01a26cf5-1d77-7455-9f53-def97ed7a394; no actor/session attribution is supported by available audit data.
 
-**Live-state correction:** the latest production D1 read at 01:37:45 UTC showed mode observation, no stopReason, ending 23:59 UTC. It is not paused / safety-hold. Do not promote it to normal. The four historical investigations are retired, but normal public operation remains gated until observation is independently confirmed to prohibit public writes and the current AI allowance/usage is read back. Production Worker v124 is deployed on source commit 46fdf06bdbd512ac879c6a9ec8a166f5048b5475; see the latest live checkpoint above.
+**Live-state correction:** the latest production D1 read at 01:37:45 UTC showed mode observation, no stopReason, ending 23:59 UTC. It is not paused / safety-hold. Do not promote it to normal. The four historical investigations are retired. Observation is a live controlled mode with public actions enabled, not a no-public-write state. Keep it at observation while the readback fix is validated, then return to normal cadence only after a heartbeat confirms comment and post readback. Production Worker v124 is deployed on source commit 46fdf06bdbd512ac879c6a9ec8a166f5048b5475; see the latest live checkpoint above.
 
 ---
 
