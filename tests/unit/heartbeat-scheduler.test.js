@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runScheduledHeartbeatStep } from '../../src/application/heartbeat-scheduler.js';
+import { buildHeartbeatReport } from '../../src/application/heartbeat-reporting.js';
 import {
   createOperationModeState,
   startOnlineMode,
@@ -20,6 +21,7 @@ function repository(initial = createOperationModeState(), initialReports = []) {
       return { saved: true, state: structuredClone(state) };
     },
     async getHeartbeatReport(id) { return structuredClone(reports.get(id) ?? null); },
+    async listHeartbeatEvents(id, limit = 500) { return structuredClone(events.filter(event => event.heartbeatId === id).slice(-limit)); },
     async saveHeartbeatReport(report) { reports.set(report.heartbeatId, structuredClone(report)); return { saved: true, report: structuredClone(report) }; },
     async recordHeartbeatEvent(event) { events.push(structuredClone(event)); return { saved: true, event: structuredClone(event) }; },
     get state() { return structuredClone(state); },
@@ -686,4 +688,63 @@ test('persists unfinished inbox pagination flags for the next bounded worker ste
   assert.equal(continuation.postsRemainingInPage, true);
   assert.equal(continuation.commentPagesRemaining, true);
   assert.equal(continuation.notificationPagesRemaining, true);
+});
+
+test('scheduler refreshes the saved report after recording Profile B completion', async () => {
+  const store = repository();
+  const heartbeatId = 'rusty-online-20261213114500000';
+  const scheduledSlot = '2026-12-13T11:45:00.000Z';
+  const startedAt = '2026-12-13T11:45:47.825Z';
+  const finishedAt = '2026-12-13T11:46:22.010Z';
+  const initialReport = buildHeartbeatReport({
+    heartbeatId,
+    startedAt,
+    updatedAt: finishedAt,
+    finishedAt,
+    status: 'completed-with-holds',
+    scheduledSlot,
+    events: [],
+    pendingWork: ['notification-reply (job notification-reply:test) is still waiting to be processed.'],
+    problems: ['More notification pages remain.'],
+    resourceUsage: {},
+    profileCheck: { available: true, agentStatus: { status: 'claimed', claimed: true } },
+    evidence: { preservedDiagnostic: 'keep-this-proof' }
+  });
+
+  const result = await runScheduledHeartbeatStep({
+    repository: store,
+    at: scheduledSlot,
+    runId: 'worker-profile-b',
+    runStep: async () => {
+      await store.saveHeartbeatReport(initialReport);
+      await store.recordHeartbeatEvent({
+        id: heartbeatId + ':worker-finished',
+        heartbeatId,
+        at: finishedAt,
+        type: 'worker-step-finished',
+        description: 'Rusty completed one saved step of this heartbeat.',
+        details: { workerRunId: 'worker-profile-b', wakeSlot: scheduledSlot, status: 'processed' }
+      });
+      return {
+        researchProfileAttempted: 'b',
+        researchProfileCompleted: 'b',
+        researchProfileStatus: 'completed',
+        research: { discussionsFound: 2, initialThreadsChecked: 2, initialCommentsSkipped: 2 },
+        heartbeatReport: initialReport
+      };
+    }
+  });
+
+  assert.equal(result.operationMode, 'online');
+  const saved = await store.getHeartbeatReport(heartbeatId);
+  assert.equal(saved.counts.researchProfilesAttempted, 1);
+  assert.equal(saved.counts.researchProfilesCompleted, 1);
+  assert.equal(saved.proof.researchProfiles.length, 1);
+  assert.equal(saved.proof.researchProfiles[0].profile, 'b');
+  assert.equal(saved.proof.researchProfiles[0].outcome, 'completed');
+  assert.equal(saved.proof.researchProfiles[0].discussionsFound, 2);
+  assert.equal(saved.scheduledWakes[0].workerSteps, 1);
+  assert.equal(saved.scheduledWakes[0].researchProfiles[0].profile, 'b');
+  assert.equal(saved.stillWaiting[0], 'notification-reply (job notification-reply:test) is still waiting to be processed.');
+  assert.equal(saved.proof.preservedDiagnostic, 'keep-this-proof');
 });
