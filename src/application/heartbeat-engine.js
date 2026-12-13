@@ -671,7 +671,9 @@ export async function runHeartbeat(input, ports) {
             platformError: notificationSync.platformError ?? null,
             platformHint: notificationSync.platformHint ?? null,
             responseBodyKind: notificationSync.responseBodyKind ?? null,
-            responsePreview: notificationSync.responsePreview ?? null
+            responsePreview: notificationSync.responsePreview ?? null,
+            retryAttempts: Number.isSafeInteger(notificationSync.retryAttempts) && notificationSync.retryAttempts >= 0
+              ? notificationSync.retryAttempts : null
           }
         });
       }
