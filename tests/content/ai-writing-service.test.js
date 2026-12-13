@@ -483,6 +483,9 @@ test('scheduled-post first pass gets a concrete five-category 9/10 writing metho
   const repairPrompt = prompts[1].messages[0].content;
   assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
+  assert.match(repairPrompt, /Preserve the approved idea card’s central premise/i);
+  assert.match(repairPrompt, /because, which means, the point is/i);
+  assert.match(repairPrompt, /genuinely dry, fair turn/i);
   const failedCategories = result.firstAttemptDiagnostics.reasons
     .filter(reason => reason.startsWith('editorial-') && reason !== 'editorial-score-below-threshold')
     .map(reason => reason.replace(/^editorial-/u, '')
@@ -712,14 +715,15 @@ for (const scenario of [
     assert.match(firstPrompt, /Editorial target: at least 9\/10/iu);
     assert.match(firstPrompt, /every category must score at least one/iu);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /useful implication explicit/i);
+      assert.match(firstPrompt, /State why it matters with because/i);
       assert.match(firstPrompt, /2\/2 in originality, specificity, reader value and wit\/edge/i);
       assert.match(firstPrompt, /never force slang/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /fresh, fair contrast/u);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(repairPrompt, /Make reader value unmistakable/i);
+      assert.match(repairPrompt, /State the useful implication with because/i);
+      assert.match(repairPrompt, /a question alone is not enough/i);
       assert.match(repairPrompt, /failed-category lesson/i);
     }
     assert.match(repairPrompt, /at least 9\/10/iu);
