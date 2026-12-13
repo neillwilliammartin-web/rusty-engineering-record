@@ -416,6 +416,39 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
 });
 
 
+test('scheduled-post first pass can pass all five categories without a repair', async () => {
+  const repo = repository();
+  const inputs = [];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      inputs.push(input);
+      return {
+        response: 'That kettle has more authority than the work calendar because it knows when everyone needs a proper break. The calendar keeps booking meetings about productivity, but that is a daft way to avoid doing the work.',
+        usage: { neurons: 14 }
+      };
+    } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const premise = 'The kettle has more authority than the work calendar because it knows when everyone needs a proper break.';
+  const result = await writer.draft({
+    kind: 'post', purpose: 'scheduled-post', compactPrompt: 'scheduled-post',
+    maxInputChars: 4_000,
+    writingBrief: { kind: 'post', instruction: premise, rules: ['Preserve the approved central premise.'] },
+    subject: premise,
+    context: 'The approved idea is that a kettle respects breaks better than the work calendar.',
+    sourceText: JSON.stringify({ ideaPremise: premise, ideaCategory: 'observational-comedy', ideaSeed: 'kettle respects breaks; calendar schedules meetings' })
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
+  const prompt = inputs[0].messages[0].content;
+  assert.match(prompt, /preserve the approved idea card’s central premise/i);
+  assert.match(prompt, /because, which means, the point is or the difference is/i);
+  assert.match(prompt, /a question alone is not enough/i);
+  assert.match(prompt, /fresh, fair contrast and genuinely dry turn/i);
+  assert.match(prompt, /daft, shame, cheeky, nonsense/i);
+  assert.match(prompt, /at least 9\/10/i);
+});
+
 test('scheduled-post first pass gets a concrete five-category 9/10 writing method', async () => {
   const repo = repository();
   const prompts = [];
@@ -450,6 +483,9 @@ test('scheduled-post first pass gets a concrete five-category 9/10 writing metho
   const repairPrompt = prompts[1].messages[0].content;
   assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
+  assert.match(repairPrompt, /Preserve the approved idea card’s central premise/i);
+  assert.match(repairPrompt, /because, which means, the point is/i);
+  assert.match(repairPrompt, /fresh, fair contrast and genuinely dry turn/i);
   const failedCategories = result.firstAttemptDiagnostics.reasons
     .filter(reason => reason.startsWith('editorial-') && reason !== 'editorial-score-below-threshold')
     .map(reason => reason.replace(/^editorial-/u, '')
@@ -669,7 +705,7 @@ for (const scenario of [
       ...(scenario.purpose === 'initial-discussion-comment' ? { discussionContext: { post: { id: 'discussion-1', title: 'Reply to a discussion', content: 'The discussion says the numbers need careful checking before any conclusion.' }, comments: [] } } : {}),
       writingBrief: { instruction: 'Answer the actual point in one useful sentence.' },
       compactPrompt: scenario.compactPrompt,
-      maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 1_600 : 1_280
+      maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280
     });
 
     assert.equal(result.accepted, true);
@@ -679,19 +715,20 @@ for (const scenario of [
     assert.match(firstPrompt, /Editorial target: at least 9\/10/iu);
     assert.match(firstPrompt, /every category must score at least one/iu);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /useful implication explicit/i);
+      assert.match(firstPrompt, /State why it matters with because/i);
       assert.match(firstPrompt, /2\/2 in originality, specificity, reader value and wit\/edge/i);
       assert.match(firstPrompt, /never force slang/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /fresh, fair contrast/u);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(repairPrompt, /Make reader value unmistakable/i);
+      assert.match(repairPrompt, /State the useful implication with because/i);
+      assert.match(repairPrompt, /a question alone is not enough/i);
       assert.match(repairPrompt, /failed-category lesson/i);
     }
     assert.match(repairPrompt, /at least 9\/10/iu);
     assert.match(repairPrompt, /every (?:editorial )?category (?:must score|scores) at least one/iu);
-    assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 1_600 : 1_280));
+    assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280));
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
   });
@@ -714,7 +751,7 @@ test('compact initial-discussion prompts retain several carried-forward editoria
     context: 'The discussion compares a queue that verifies results with one that repeats work.',
     sourceText: 'A queue that verifies results avoids repeating the same mistake.',
     compactPrompt: 'initial-discussion',
-    maxInputChars: 1_600,
+    maxInputChars: 4_000,
     writingBrief: {
       instruction: 'Add one useful point.',
       writingFeedbackRules: [
@@ -1077,7 +1114,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
     sourceText: 'A discussion about the queue, tool and repeated mistake.',
     context: 'The thread is discussing a queue and a tool that keeps repeating a mistake.',
     compactPrompt: 'initial-discussion',
-    maxInputChars: 1_600,
+    maxInputChars: 4_000,
     maxOutputTokens: 192
   });
   assert.equal(calls, 2);
@@ -1134,15 +1171,15 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
   assert.match(prompt, /wit and edge/i);
 });
 
-test('compact first-pass discussion prompts state the complete editorial gate and preserve four lessons', async () => {
+test('compact first-pass discussion prompt preserves source evidence and produces a 9/10-ready sentence', async () => {
   const repo = repository();
-  let prompt = '';
+  const inputs = [];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
-      prompt = input.messages[0].content;
-      return { response: 'Right mate, the queue needs a result check before it repeats the same mistake.', usage: { neurons: 12 } };
+      inputs.push(input);
+      return { response: 'That source mismatch matters because claims need checking, but guessing is a daft shortcut, mate.', usage: { neurons: 12 } };
     } },
-    repository: repo, clock
+    repository: repo, clock, enforceEditorialScore: true
   });
   const lessons = [
     'Use Rusty’s natural dry British voice; never force slang or catchphrases.',
@@ -1150,27 +1187,37 @@ test('compact first-pass discussion prompts state the complete editorial gate an
     'Add a fresh, fair contrast; avoid bland agreement and forced humour.',
     'Raise failed categories to 9/10 without padding or breaking the sentence limit.'
   ];
+  const source = 'The post asks what to do when a trusted source does not match a claim. '.repeat(25) + 'Recent reply: check the original evidence before deciding. THREAD_EVIDENCE_SENTINEL';
   const result = await writer.draft({
     kind: 'comment',
     purpose: 'initial-discussion-comment',
-    subject: 'Queue reliability',
-    context: 'The discussion compares a queue that verifies results with one that repeats work.',
-    sourceText: 'A queue that verifies results avoids repeating the same mistake.',
-    discussionContext: { post: { id: 'queue-reliability', title: 'Queue reliability', content: 'The discussion compares a queue that verifies results with one that repeats work.' }, comments: [] },
-    writingBrief: { instruction: 'Add one specific, useful point.', writingFeedbackRules: lessons },
+    subject: 'Join discussion: When a trusted source does not match a claim',
+    context: JSON.stringify({ threadId: 'queue-reliability', communityPrompt: true }),
+    sourceText: source,
+    discussionContext: { post: { id: 'queue-reliability', title: 'Trusted source mismatch', content: source }, comments: [] },
+    writingBrief: {
+      instruction: 'First-time reply to the post itself: use one exact detail and the latest replies to add a fresh, useful point in Rusty’s natural dry British/Cockney voice.',
+      writingFeedbackRules: lessons
+    },
     compactPrompt: 'initial-discussion',
-    maxInputChars: 2_400
+    maxInputChars: 5_200
   });
 
-  assert.equal(result.accepted, true);
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
+  const prompt = inputs[0].messages[0].content;
+  const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /at least 9\/10/i);
   assert.match(prompt, /every category must score at least one/i);
-  assert.match(prompt, /specific detail from this exact thread/i);
-  assert.match(prompt, /useful implication/i);
-  assert.match(prompt, /fresh.*fair.*contrast/i);
+  assert.match(prompt, /two concrete details from this exact thread/i);
+  assert.match(prompt, /because, which means, the point is/i);
+  assert.match(prompt, /a bare question is not reader value/i);
+  assert.match(prompt, /fresh, fair contrast and genuinely dry turn/i);
+  assert.match(prompt, /daft, shame, cheeky, nonsense/i);
+  assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
   for (const lesson of lessons) assert.ok(prompt.includes(lesson), 'missing full lesson: ' + lesson);
+  assert.ok(prompt.length + userPrompt.length <= 5_200);
 });
-
 
 test('historical 13:16 editorial failure patterns produce explicit one-repair guidance', () => {
   const readerValueAndWit = buildWritingLessonInstruction([
@@ -1233,7 +1280,7 @@ for (const historical of [
       kind: 'comment',
       purpose: 'initial-discussion-comment',
       compactPrompt: 'initial-discussion',
-      maxInputChars: 1_600,
+      maxInputChars: 4_000,
       maxOutputTokens: 192,
       subject: 'Join discussion: When you depend on a resource or service you did not build and cannot inspect, what concrete check do you run before trusting it?',
       context: 'A buffer asks malloc for a block of memory. An arraylist stores its header at the front and data behind it.',
@@ -1306,7 +1353,7 @@ for (const historical of [
       kind: 'comment',
       purpose: 'initial-discussion-comment',
       compactPrompt: 'initial-discussion',
-      maxInputChars: 1_600,
+      maxInputChars: 4_000,
       maxOutputTokens: 192,
       subject: 'Join discussion: When you depend on a resource or service you did not build and cannot inspect, what concrete check do you run before trusting it?',
       context: 'A buffer asks malloc for a block of memory. An arraylist stores its header at the front and data behind it.',
@@ -1366,7 +1413,7 @@ for (const historical of [
       kind: 'comment',
       purpose: 'initial-discussion-comment',
       compactPrompt: 'initial-discussion',
-      maxInputChars: 1_600,
+      maxInputChars: 4_000,
       maxOutputTokens: 192,
       subject: 'Join discussion: When you depend on a resource or service you did not build and cannot inspect, what concrete check do you run before trusting it?',
       context: 'A buffer asks malloc for a block of memory. An arraylist stores its header at the front and data behind it.',

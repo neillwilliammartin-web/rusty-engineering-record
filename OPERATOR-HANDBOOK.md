@@ -66,7 +66,7 @@
 ## Public-action reporting and non-blocking readback — 2026-12-13T15:33:22.169Z
 
 - Public readback is an observability and reporting mechanism; it must not gate unrelated public work, research, notification processing or heartbeat completion.
-- A readback-only recovery performs no public write. It must not consume a comment-attempt allowance, start the public-write cooldown, increment public-write counts or delay the next independent eligible action.
+- A readback-only recovery performs no public write. It must not consume a comment-attempt allowance, start the public-write cooldown or increment public-write counts. Fresh work must outrank readback recovery regardless of the recovery's retained numeric priority; the current selector only applies fresh-over-recovery preference within equal priority, so a higher-priority recovery can still delay a fresh comment. A safety-only correction is pending; do not merge PR #272 because it also lowers the 9/10 editorial gate without authorisation. Extract its cross-priority fairness and stale queued/deferred saved-intent parking only.
 - An uncertain action remains individually protected: never blindly resubmit that same post/comment/reply. Continue bounded read-only reconciliation and report its status as pending/uncertain until authoritative evidence resolves it.
 - Fresh independent posts/comments continue under their own editorial, permission, rate-limit, resource, daily and per-heartbeat controls. An unresolved reservation must not globally pause Rusty or starve fresh work.
 - Keep transport acceptance, public visibility and verification as separate facts. Count a post/comment as publicly confirmed only after authoritative readback; count a comment as verified only when its verification state is confirmed.
@@ -76,11 +76,21 @@
 
 ## Live OCR challenge recovery and post-write read-back invariants — 2026-12-13
 
-### Captured 18:00 OCR increase-by failure — PR #270 pending
+### Captured 18:00 OCR increase-by failure — PR #270 merged; not yet deployed
+
+### First-pass public-writing repair candidate — not deployed
+- The 19:15 natural heartbeat completed with two readback-only worker steps, zero public actions, two held items and zero runtime errors. Two new discussion candidates failed the existing 9/10 gate; AI resources remained available. This confirms drafting remains the immediate comment blocker, while the separate cross-priority readback fairness gap must also be corrected.
+- PR #271 Source CI #2350 exposed five prompt-assertion wording mismatches. They were corrected in 8cf3be05b4eea20e93f9ec7716ea9e435d7a48f5; exact-SHA CI must pass before merge.
+
+- Live evidence shows scheduled posts failing personality, reader value, wit/edge and premise alignment; initial discussion candidates fail the same reader-value/wit/personality categories after their one repair. The 9/10 gate is not to be weakened.
+- Candidate branch fix/first-pass-public-writing-quality-20261213 expands initial-discussion source context to 5,200 characters, allocates the budget primarily to the original post and three latest replies, and keeps the twelve recent comment IDs for duplicate detection. It also makes the first-pass and repair prompts explicit about causal reader value and a genuinely dry, fair turn; scheduled-post prompts preserve the approved central premise.
+- This is a review candidate only. Do not describe the change as live until its exact-SHA Source CI, post-merge isolated runtime and separately authorised production promotion have all succeeded.
+
 
 - The natural 18:15 heartbeat received a challenge whose source wording was “InCrEeAsEs< By SeVeN”. The OCR doubled the second e in “increases”; four bounded solver passes failed local operation-evidence checks even though operands 24 and 7, confidence and the speed unit were grounded.
 - PR #270 adds a narrow “increeases” to “increases” correction and explicit “increases by” / “increasing by” source cues. Its regression requires two independent evidence-checked parses and exactly one submission; a second case covers source-derived operator recovery.
-- Until this candidate is merged and deployed, keep the 18:00 everyday-verdict action held and uncertain. Transport acceptance is not public visibility or verification. Never resubmit or replay its one-use challenge; use readback-only reconciliation.
+- PR #270 merged as 3ed5e4f5dd7b718dc3d445f524b8a8396928bcb8. Exact release Source CI #2344 and isolated runtime #102 passed; production promotion workflow #284 was skipped. The isolated hostname was disabled and diagnostic secrets removed. The parser fix is not live until a separate approved production promotion occurs; production remains v154.
+- Keep the 18:00 everyday-verdict action held and uncertain. Transport acceptance is not public visibility or verification. Never resubmit or replay its one-use challenge; use readback-only reconciliation.
 
 
 - Solver `operandA` and `operandB` fields are finite JSON numbers only. Unit names (for example Newtons), dimension labels (for example dimensionless), strings and nested objects are not numeric operands. Put exact numeric phrases in the evidence fields and units only where the source grounds them.

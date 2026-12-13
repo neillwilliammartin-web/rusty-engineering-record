@@ -549,6 +549,8 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.equal(writingInput.writingBrief.themes.length, 5);
   assert.ok(writingInput.writingBrief.rules.some(rule => rule.includes('180–350 characters')));
   assert.match(writingInput.writingBrief.instruction, /180–350 characters \(roughly 30–55 words\)/u);
+  assert.match(writingInput.writingBrief.instruction, /Keep the approved idea’s central premise and key details/u);
+  assert.match(writingInput.writingBrief.instruction, /fresh, fair, dry turn/u);
   assert.ok(writingInput.sharedCreativeContext);
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.writingFeedbackRules));

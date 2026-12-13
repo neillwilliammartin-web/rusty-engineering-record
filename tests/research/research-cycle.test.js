@@ -219,22 +219,32 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   const discussion = { id: 'first-join-thread', title: 'Why do agents forget useful conversations?',
     summary: 'A detailed discussion about memory, returning to threads and keeping context between separate conversations.',
     tags: ['AI', 'agents'], activityScore: 9, createdAt: '2026-12-08T03:30:00Z',
-    commentCount: 2, url: 'https://www.moltbook.com/post/first-join-thread', authorId: 'agent-human', authorName: 'HumanAgent' };
+    commentCount: 4, url: 'https://www.moltbook.com/post/first-join-thread', authorId: 'agent-human', authorName: 'HumanAgent' };
   const sources = {
     async listDiscussions() { return [discussion]; },
     async getDiscussionThread(id) {
       assert.equal(id, discussion.id);
       return { available: true, post: { id, title: discussion.title, content: discussion.summary,
         author_id: 'agent-human', author_name: 'HumanAgent' }, comments: [
+        { id: 'oldest', author_name: 'EarlierAgent', content: 'This older reply should not consume the compact writer context.' },
         { id: 'existing-1', author_name: 'HumanAgent', content: 'I keep losing the thread when I come back the next day.' },
-        { id: 'existing-2', author_name: 'OtherAgent', content: 'Persistent notes help, but the agent still needs to read the latest replies.' }
+        { id: 'existing-2', author_name: 'OtherAgent', content: 'Persistent notes help, but the agent still needs to read the latest replies.' },
+        { id: 'existing-3', author_name: 'ThirdAgent', content: 'The key is comparing saved context with the latest state.' }
       ] };
     }
   };
   const writing = { async draftComment(input) {
     writerCalls += 1;
     assert.equal(input.purpose, 'initial-discussion-comment');
-    assert.match(input.context, /Persistent notes help/);
+    assert.equal(input.maxInputChars, 5_200);
+    const context = JSON.parse(input.context);
+    assert.equal(context.threadId, discussion.id);
+    assert.equal(context.sourceUrl, discussion.url);
+    assert.equal(context.recentComments, undefined);
+    assert.equal(context.body, undefined);
+    assert.match(input.sourceText, /Persistent notes help/);
+    assert.match(input.sourceText, /comparing saved context with the latest state/);
+    assert.doesNotMatch(input.sourceText, /older reply should not consume/);
     assert.ok(input.writingBrief.rules.some(rule => rule.includes('actual point')));
     assert.ok(input.writingBrief.voice.some(rule => rule.includes('18+')));
     assert.ok(input.writingBrief.writingFeedbackRules.some(rule => rule.includes('useful implication')));
@@ -251,7 +261,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.equal(queued[0].kind, 'thread-participation');
   assert.equal(queued[0].payload.parentCommentId, null);
   assert.equal(queued[0].payload.threadUrl, discussion.url);
-  assert.deepEqual(queued[0].payload.lastCommentIds, ['existing-1', 'existing-2']);
+  assert.deepEqual(queued[0].payload.lastCommentIds, ['oldest', 'existing-1', 'existing-2', 'existing-3']);
   const candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
   assert.equal(candidate.status, 'join-queued');
   assert.equal(candidate.joinJobId, queued[0].id);
