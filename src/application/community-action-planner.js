@@ -1,4 +1,5 @@
 import { isAiWritingProof } from '../content/ai-writing-proof.js';
+import { inspectMoltbookCommentGrounding } from '../content/moltbook-comment-draft.js';
 import { createJob } from '../domain/jobs.js';
 import { createPublicActionIntent, resolvePublicAction } from '../domain/public-actions.js';
 
@@ -84,6 +85,21 @@ export function createThreadParticipationJob({ discussion, ownAgentId, commentDr
   if (draftSelfChecked !== true) throw new Error('comment draft must pass Rusty self-checks first');
   if (!isAiWritingProof(aiWriting)) throw new Error('comment draft must include verified AI-writing proof');
   const content = cleanText(commentDraft, 'commentDraft', 2_000);
+  const threadContent = cleanText(
+    discussion.threadContent ?? discussion.content ?? discussion.summary,
+    'discussion.threadContent',
+    4_000
+  );
+  const recentComments = (Array.isArray(discussion.recentComments) ? discussion.recentComments : [])
+    .slice(0, 12)
+    .map(comment => ({
+      author: typeof comment?.author === 'string' ? comment.author.slice(0, 80) : '',
+      text: typeof comment?.text === 'string' ? comment.text.slice(0, 600) : ''
+    }))
+    .filter(comment => comment.text);
+  const threadContext = [discussion.title ?? '', threadContent, ...recentComments.map(comment => comment.text)].join('\\n');
+  const grounding = inspectMoltbookCommentGrounding(content, threadContext);
+  if (!grounding.valid) throw new Error(grounding.reasons[0] ?? 'comment-not-grounded-in-thread');
   const parentCommentId = discussion.parentCommentId ? cleanText(discussion.parentCommentId, 'parentCommentId', 128) : null;
   const idempotencyKey = 'thread-participation:' + threadId;
   return createJob({
@@ -103,6 +119,8 @@ export function createThreadParticipationJob({ discussion, ownAgentId, commentDr
       budgetClass: 'ordinary-comment',
       relevanceScore: discussion.relevanceScore,
       threadTitle: typeof discussion.title === 'string' ? discussion.title.slice(0, 300) : '',
+      threadContent,
+      recentComments,
       threadAuthorId: discussion.authorId ?? null,
       threadAuthorName: discussion.authorName ?? null,
       threadUrl: discussion.url ?? null,
