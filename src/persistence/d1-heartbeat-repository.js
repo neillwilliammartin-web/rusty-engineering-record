@@ -587,6 +587,19 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         AND state='pending' ORDER BY created_at ASC,record_id ASC LIMIT ?`,bounded);
       return result.map(parse).filter((item)=>!item.acknowledgedAt);
     },
+    async expireNotification(notificationId, at, reason = 'notification-reply-expired') {
+      const id = text(notificationId, 'notificationId');
+      const timestamp = iso(at ?? now(), 'expiredAt');
+      const expiryReason = text(reason, 'expiryReason');
+      const existing = await get('notification', id);
+      if (!existing) return null;
+      if (existing.acknowledgedAt || existing.expiredAt) return clone(existing);
+      const updated = { ...existing, state: 'expired', expiredAt: timestamp, expiryReason };
+      await replace('notification', id, updated, { state: 'expired', updatedAt: timestamp });
+      const saved = await get('notification', id);
+      if (!saved?.expiredAt || saved.state !== 'expired') throw new Error('notification-expiry-save-not-confirmed');
+      return clone(saved);
+    },
     async acknowledgeNotification(notificationId,replyJobId,at) {
       const id=text(notificationId,'notificationId'), reply=text(replyJobId,'replyJobId'), timestamp=iso(at,'now');
       const notification=await get('notification',id);
