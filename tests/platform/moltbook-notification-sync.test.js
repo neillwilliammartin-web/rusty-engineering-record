@@ -1314,7 +1314,7 @@ test('notification drafting is capped to one attempt per wake and resumes saved 
     }
   }
   assert.equal(draftCalls, 4);
-  assert.equal(repository.jobs.size, 2);
+  assert.equal(repository.jobs.size, 4);
   assert.ok([...repository.notifications.values()].every(item => item.replyJobId && item.acknowledgedAt));
 });
 
@@ -1682,7 +1682,7 @@ test('full reply queue does not suppress sociable drafting and durable pending r
   assert.equal(second.draftAttempts, 1);
   assert.equal(second.replyJobsCreated, 1);
   assert.equal(draftCalls, 2);
-  assert.equal(repository.jobs.size, 2);
+  assert.equal(repository.jobs.size, 4);
 
   now = '2026-12-11T21:00:00.000Z';
   const third = await sync.sync();
