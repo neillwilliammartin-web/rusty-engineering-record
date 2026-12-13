@@ -1308,6 +1308,72 @@ test('final handler normalizer rejects competing values in raw AI arrays without
   assert.equal(verificationCalls, 0);
 });
 
+test('recovers the exact 14:15 live product challenge when both independent parses identify the explicit product', async () => {
+  const challenge = 'LoB]sT-eR ]sWiMmS~ aT^ vElOocItyyy, Um] ClAw F/oRCe Is Lo.bS tE rr ed As Noo-ToNs, ThIrTy] ThReE ^TiMeS< TwElVe, WhAtS\\\\ tHe~ PrOdUcT?';
+  const modelOutput = {
+    operandA: null, operandB: null, operator: '*', confidence: 0.95,
+    aE: 'Newtons', bE: 'dimensionless', opE: 'product', qE: "WhAtS\\\\ tHe~ PrOdUcT?"
+  };
+  const passes = [];
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-live-product-regression',
+    clock: () => Date.parse('2026-12-13T14:16:00.000Z'),
+    solveChallenge: async (_text, { pass }) => { passes.push(pass); return { ...modelOutput }; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true, content_type: 'comment', content_id: 'offline-live-product' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    ...c,
+    verification_code: 'moltbook_verify_live_product_1415',
+    challenge_text: challenge,
+    expires_at: '2026-12-13T14:21:00.000Z'
+  } } });
+
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.deepEqual(passes, [1, 2]);
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '396.00');
+  assert.equal(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks), true);
+});
+
+test('the exact 14:15 live product challenge never submits when the independent parses do not agree', async () => {
+  const challenge = 'LoB]sT-eR ]sWiMmS~ aT^ vElOocItyyy, Um] ClAw F/oRCe Is Lo.bS tE rr ed As Noo-ToNs, ThIrTy] ThReE ^TiMeS< TwElVe, WhAtS\\\\ tHe~ PrOdUcT?';
+  const modelOutput = {
+    operandA: null, operandB: null, operator: '*', confidence: 0.95,
+    aE: 'Newtons', bE: 'dimensionless', opE: 'product', qE: "WhAtS\\\\ tHe~ PrOdUcT?"
+  };
+  const passes = [];
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-live-product-fail-closed',
+    clock: () => Date.parse('2026-12-13T14:16:00.000Z'),
+    solveChallenge: async (_text, { pass }) => {
+      passes.push(pass);
+      return pass === 1 ? { ...modelOutput } : {
+        operandA: null, operandB: null, operator: '+', confidence: null
+      };
+    },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    ...c,
+    verification_code: 'moltbook_verify_live_product_fail_closed',
+    challenge_text: challenge,
+    expires_at: '2026-12-13T14:21:00.000Z'
+  } } });
+
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.verified, false);
+  assert.equal(submissions.length, 0);
+  assert.ok(passes.length >= 2 && passes.length <= 4);
+});
+
 test('passes the exact live OCR challenge that Rusty quarantined at 14:16 UTC', async () => {
   const challenge = String.raw`A] lOoObSsTtEeRr S^wImS[ aT/ tWeNtY tHrEe ~cMmEeTtEeRrS\\pEr| sEcOnD, aCcElErAtEs- bY^ sEvEn {cMmEeTtEeRrS}/pEr SeCoNd, wHaT<s> iS- tHe^ nEw- vElAwCiTy?`;
   const handler = createMoltbookVerificationHandler({
