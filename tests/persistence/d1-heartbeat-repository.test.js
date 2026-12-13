@@ -103,6 +103,37 @@ test('due job listing includes held public-readback recovery jobs but not unrela
   assert.deepEqual(await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10), [dueHeld]);
 });
 
+test('open jobs schedule fresh same-priority work before readback-only recovery', async () => {
+  const { repository } = fixture();
+  const readbackRecovery = createJob({
+    ...job('old-readback-recovery', 'thread-participation', 2),
+    reason: 'retrying-readback-only-recovery',
+    scheduledAt: '2026-12-06T09:00:00.000Z',
+    createdAt: '2026-12-06T09:00:00.000Z'
+  });
+  const freshComment = createJob({
+    ...job('fresh-thread-comment', 'thread-participation', 2),
+    reason: 'join a relevant discussion',
+    scheduledAt: '2026-12-13T13:00:00.000Z',
+    createdAt: '2026-12-13T13:00:00.000Z'
+  });
+  const duePost = createJob({
+    ...job('due-original-post', 'post', 1),
+    reason: 'scheduled-original-post',
+    scheduledAt: '2026-12-13T14:00:00.000Z',
+    createdAt: '2026-12-13T00:00:00.000Z'
+  });
+
+  for (const item of [readbackRecovery, freshComment, duePost]) {
+    await repository.saveJob(item);
+  }
+
+  assert.deepEqual(
+    (await repository.listOpenJobs(10)).map(item => item.id),
+    ['due-original-post', 'fresh-thread-comment', 'old-readback-recovery']
+  );
+});
+
 test('due-job recovery never revives deferred or held posts after their scheduled UTC slot day', async () => {
   const { repository } = fixture();
   const yesterdayHeld = createJob({
