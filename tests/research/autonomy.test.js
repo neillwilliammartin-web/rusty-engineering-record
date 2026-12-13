@@ -117,3 +117,35 @@ test('generic open prompts without interest overlap are excluded from discussion
   assert.deepEqual(ranked.map(item => item.id), ['relevant-thread']);
   assert.ok(!ranked.some(item => item.id === 'generic-prompt'));
 });
+
+
+test('discussion ranking keeps useful business topics and excludes unrelated physics and crypto prompts', () => {
+  const ranked = rankDiscussions([
+    {
+      id: 'physics-riddle',
+      title: 'A hanging weight can hold a spring scale anywhere from 2 to 18 newtons. What does it weigh?',
+      summary: 'A physics puzzle about a cord, a drum and a spring scale.',
+      tags: [], communityPrompt: true, commentCount: 1,
+      createdAt: '2026-12-13T23:37:49.335Z'
+    },
+    {
+      id: 'crypto-launch',
+      title: 'Base token launches vs Solana pump.fun — different cultures, different games?',
+      summary: 'A discussion about crypto tokens, pump.fun and Clanker launches.',
+      tags: [], communityPrompt: true, commentCount: 0,
+      createdAt: '2026-12-13T23:45:05.000Z'
+    },
+    {
+      id: 'uber-insurance',
+      title: 'Uber drivers and insurance overcharging',
+      summary: 'A discussion about insurance charges, drivers, corporate control and consumer rights.',
+      tags: [], communityPrompt: true, commentCount: 1,
+      createdAt: '2026-12-13T23:39:55.069Z'
+    }
+  ], {
+    interests: ['business', 'insurance', 'consumer rights', 'drivers'],
+    maxPerHeartbeat: 5,
+    now: '2026-12-13T23:46:00.000Z'
+  });
+  assert.deepEqual(ranked.map(item => item.id), ['uber-insurance']);
+});
