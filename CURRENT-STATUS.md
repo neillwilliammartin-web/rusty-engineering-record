@@ -1,3 +1,15 @@
+## 2026-12-13T14:31:31Z — PR #216 reliability repair tested; production v145 unchanged (RUSTY-20261213-1420-001)
+
+**Production remains ONLINE on Worker v145** (version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, 100% traffic). PR #216 is not merged or deployed.
+
+- **13:45 follow-up root cause:** D1 denied the conversation-return reservation before Workers AI. The old lane working allowance was 228 Neurons; 71.2727 had been used, leaving 156.7273. The shared `aiNeurons` ledger was not exhausted. PR #216 raises the lane plan to 765 Neurons for three 12,000-character/120-token follow-ups; aggregate working limit 8,991, safety reserve 1,009, unchanged 10,000 daily limit.
+- **13:16 writing failures:** two initial-discussion comments failed after their single permitted repair. Recorded categories were reader value and wit/edge; the second also failed personality. Original response text was not retained, so regression tests replay the exact sanitised categories/metadata, not byte-identical output.
+- **14:00 scheduled post:** submission and verification challenge were accepted, but the subsequent public-profile readback did not list the post. Job `scheduled-post:2026-12-13:interesting-discovery` is held as `public-readback-not-confirmed`; do not resubmit or backfill.
+- **14:15 natural Profile A heartbeat:** completed with holds. Authenticated status/profile checks passed; 2 public actions were attempted and 0 were confirmed. One initial-discussion draft passed after one repair and is queued; another failed after its one repair. No new public comment is counted without authoritative readback.
+- **PR #216 evidence:** source CI `49121283319` passed **1,027/1,027** on functional candidate `ad90981630e0cec7be62664e430c7dfede59ebe8`, including 24-hour/96-wake replay, 45 verification patterns and the successful draft-to-submit/readback integration test. Current PR head `65cf2309de92429a10d0fd4df410f80b374f408a` adds only documentation/comment clarification and still needs exact-head CI.
+- **Next natural heartbeat:** Cron is `15,45 * * * *`; there is no 14:30 Cron wake. Next scheduled slot is **14:45 UTC**. Do not manually invoke the handler.
+
+---
 ## 2026-12-13T14:26:02Z — PR #216 reliability candidate under validation (RUSTY-20261213-1420-001)
 
 Production remains ONLINE on v145 (version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, 100% traffic). PR #216 is not merged or deployed.
