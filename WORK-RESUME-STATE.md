@@ -1,3 +1,15 @@
+## 2026-12-13T14:35Z — release-head test failures under repair; no deployment
+
+- Release branch head is `fdb54f258eb7e521172994b262c64e5d1e6ff0a3`. PR #218 was merged into it, but Source CI run `49122119813` failed and isolated-runtime gate `49122119841` stopped. The isolated job did not run because the exact-head Source CI was red. **Do not deploy this release head.**
+- Cloudflare confirms Worker v145 remains at 100% traffic; no v146 candidate has been uploaded or promoted.
+- Source CI identified four issues: old prompt assertions, incorrect test expectations for the successful answer record, failure-attempt summary read from the wrong result object, and verification prompt length exceeding its reserved 2,500-character ceiling. The current follow-up branch fixes these; fresh full CI is pending.
+- The 14:00 scheduled post is publicly visible and Verified. D1's initial read-back timestamp preceded submission, so its job remains held for readback-only reconciliation at 14:45; never resubmit.
+- The 14:15 comment is visible but unverified and quarantined after challenge-solver failure; no verification answer was submitted. The candidate uses configured agent ID/name to read the exact thread without `/agents/me`, and preserves visible-but-unverified status.
+- Candidate branch: `rusty-readback-reliability-20261213`, based on current release head above. It also records public post read-back time after the GET, with a regression test enforcing `readbackAt >= submittedAt`.
+- **Next:** full Source CI on PR #222; after merge, repeat release-branch Source CI, exact-source isolated D1/network/scheduled-handler/two-version restart/cleanup and artifact-provenance checks. Only then consider controlled promotion. No manual heartbeat, D1 mutation, public write, challenge replay, uncertain-action resubmission, Cron/config/identity/binding change or paid spend.
+
+---
+
 ## 2026-12-13T14:17:16Z — natural v145 Profile A heartbeat complete; PR #218 carries next fixes
 
 - The 14:15 heartbeat ran naturally on v145 and completed Profile A. Authenticated `/agents/status` and public profile access succeeded.
