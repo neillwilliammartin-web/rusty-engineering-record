@@ -350,7 +350,7 @@ test('controlled correction prompt includes the current local-check lesson and a
       }]
     }]
   });
-  assert.match(prompt, /one controlled correction pass/iu);
+  assert.match(prompt, /One correction/iu);
   assert.match(prompt, /Quote the complete operand phrases and the exact final question from the current challenge/iu);
   assert.match(prompt, /return a complete fresh JSON solution/iu);
 });
@@ -928,7 +928,7 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
   assert.equal(captured.model, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(captured.input.max_tokens, 192);
-  assert.match(captured.input.messages[0].content, /Primitive values only/u);
+  assert.match(captured.input.messages[0].content, /primitives only/u);
   assert.match(captured.input.messages[0].content, /no nested objects/u);
 });
 
