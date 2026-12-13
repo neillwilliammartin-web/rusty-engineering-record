@@ -23,6 +23,100 @@ test('requires two matching confident parses and submits exactly one answer',asy
  assert.equal(calls[0].url.hostname,'www.moltbook.com');assert.equal(calls[0].url.pathname,'/api/v1/verify');
  assert.deepEqual(JSON.parse(calls[0].options.body),{verification_code:c.verification_code,answer:'15.00'});
 });
+const liveSpeedUnitConflictReplay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS[1];
+
+test('does not inherit a force unit onto a scalar operand grounded in nearby speed evidence', async () => {
+  const saved = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-force-speed-unit-guard',
+    clock: () => Date.parse('2026-12-13T08:17:30Z'),
+    solveChallenge: async () => ({
+      operandA: 15, operandB: 2, operator: '*', confidence: 1,
+      aE: 'fifteen newtons', bE: 'two', opE: 'multiply by',
+      qE: 'What is the force now?'
+    }),
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async () => { submissions += 1; throw new Error('speed operand cannot be submitted as force scalar'); }
+  });
+  const result = await handler({
+    success: true,
+    data: { verification: {
+      verification_code: 'moltbook_verify_force_speed_unit_guard',
+      challenge_text: 'A lobster swims at two metres per second. Its claw exerts fifteen newtons. Multiply the claw force by three. What is the force now?',
+      expires_at: '2026-12-13T08:30:00Z'
+    } }
+  }, { actionId: 'force-speed-scalar-misattribution', kind: 'comment' });
+
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.verified, false);
+  assert.equal(submissions, 0);
+  assert.ok(saved.length >= 1);
+});
+
+test('recovers the 14:46 live speed-change challenge from its unique matching speed numerator', async () => {
+  const calls = [];
+  const submissions = [];
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-live-speed-unit-completion',
+    clock: () => Date.parse('2026-12-13T14:46:30.000Z'),
+    solveChallenge: async (_text, context) => {
+      calls.push(context);
+      return { ...liveSpeedUnitConflictReplay.observedSolverShape };
+    },
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true, content_type: 'comment', content_id: 'live-speed-replay' });
+    }
+  });
+  const result = await handler({
+    success: true,
+    data: { verification: {
+      verification_code: 'moltbook_verify_live_speed_unit_completion',
+      challenge_text: liveSpeedUnitConflictReplay.challengeText,
+      expires_at: '2026-12-13T14:51:00.000Z'
+    } }
+  }, { actionId: liveSpeedUnitConflictReplay.id, kind: 'comment' });
+
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(result.verified, true);
+  assert.equal(result.verificationAttemptCount, 2);
+  assert.equal(calls.length, 2, 'two independent parses must agree before submission');
+  assert.deepEqual(submissions, [{
+    verification_code: 'moltbook_verify_live_speed_unit_completion',
+    answer: '30.00'
+  }]);
+  assert.equal(saved.at(-1).verifiedInterpretation.operandA, 23);
+  assert.equal(saved.at(-1).verifiedInterpretation.operandB, 7);
+});
+
+test('a definite failed challenge submission is recorded once and is never retried', async () => {
+  const submissions = [];
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async () => s,
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: false, error: 'incorrect verification answer', hint: 'Re-read the operation.' }, 400);
+    }
+  });
+  const out = await handler({ success: true, data: { verification: c } });
+  assert.equal(out.status, 'failed');
+  assert.equal(out.reason, 'moltbook-rejected-verification');
+  assert.equal(out.reconciliationRequired, false);
+  assert.equal(out.verificationAttemptCount, 2);
+  assert.deepEqual(submissions, [{ verification_code: c.verification_code, answer: '15.00' }]);
+  assert.equal(saved.at(-1).status, 'failed');
+  assert.equal(saved.at(-1).answerSubmitted, '15.00');
+  assert.equal(saved.at(-1).platformFeedback.statusCode, 400);
+  assert.equal(submissions.length, 1, 'a rejected one-use challenge must not be blindly submitted again');
+});
+
 test('normalises compact solver aliases and accepts calibrated 0.95 confidence only after two matching evidence-checked parses', async () => {
   const compact = {
     a: 20,
@@ -420,7 +514,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.equal(parsed.operandA,20);
  assert.match(prompt,/distractor/iu);
  assert.match(prompt,/compatible dimensions, except an explicit scalar multiplier applied to one physical quantity/iu);
- assert.match(prompt,/Only for an accelerates\/slows-by new-speed question may a distance-only X complete to the unique source speed unit when its numerator matches/iu);
+ assert.match(prompt,/A speed change explicitly phrased as accelerates\/slows by X may inherit one unambiguous speed unit/iu);
  assert.ok(prompt.includes('Force vectors require same/opposite direction; scalar scaling does not.'));
  assert.ok(prompt.includes('Use complete operation phrases; ignore names/OCR fragments; hold conflicts.'));
  assert.match(prompt,/Hold missing\\/conflicting cues/iu);
@@ -453,12 +547,12 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.ok(prompt.includes('aE/bE quote exact number phrases'));
  assert.match(prompt, /compatible dimensions, except an explicit scalar multiplier applied to one physical quantity/iu);
  assert.ok(prompt.includes('Force vectors require same/opposite direction; scalar scaling does not.'));
- assert.ok(prompt.includes('Use complete operation phrases; ignore names/OCR fragments; hold conflicts.'));
+ assert.ok(prompt.includes('Use complete operation phrases/symbols only'));
  assert.ok(prompt.includes('Hold missing/conflicting cues or confidence below 0.95; never guess or mix dimensions.'));
  assert.match(prompt, /never guess or mix dimensions/iu);
  assert.match(prompt, /Compounds stay whole \(twenty-five=25\)/u);
  assert.match(prompt, /Factor of N means multiply/u);
- assert.match(prompt, /Only for an accelerates\/slows-by new-speed question may a distance-only X complete to the unique source speed unit when its numerator matches/u);
+ assert.match(prompt, /A speed change explicitly phrased as accelerates\/slows by X may inherit one unambiguous speed unit/u);
  assert.match(prompt, /operandA and operandB are finite numbers only/u);
  assert.ok(prompt.length <= 2_300, `verification prompt was ${prompt.length} characters`);
 });
@@ -1942,7 +2036,7 @@ test('holds a mixed force-and-speed sum before calling the AI solver or submitti
 });
 
 
-const liveSpeedUnitConflictReplay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS[1];
+const liveForceProductReplay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS[0];
 
 test('does not inherit a force unit onto a scalar operand grounded in nearby speed evidence', async () => {
   const saved = [];
@@ -1971,44 +2065,6 @@ test('does not inherit a force unit onto a scalar operand grounded in nearby spe
   assert.equal(result.verified, false);
   assert.equal(submissions, 0);
   assert.ok(saved.length >= 1);
-});
-
-test('recovers the 14:46 live speed-change challenge from its unique matching speed numerator', async () => {
-  const calls = [];
-  const submissions = [];
-  const saved = [];
-  const handler = createMoltbookVerificationHandler({
-    apiKey: 'offline-live-speed-unit-completion',
-    clock: () => Date.parse('2026-12-13T14:46:30.000Z'),
-    solveChallenge: async (_text, context) => {
-      calls.push(context);
-      return { ...liveSpeedUnitConflictReplay.observedSolverShape };
-    },
-    saveAttempt: async record => { saved.push(record); return true; },
-    fetchImpl: async (_url, options) => {
-      submissions.push(JSON.parse(options.body));
-      return response({ success: true, content_type: 'comment', content_id: 'live-speed-replay' });
-    }
-  });
-  const result = await handler({
-    success: true,
-    data: { verification: {
-      verification_code: 'moltbook_verify_live_speed_unit_completion',
-      challenge_text: liveSpeedUnitConflictReplay.challengeText,
-      expires_at: '2026-12-13T14:51:00.000Z'
-    } }
-  }, { actionId: liveSpeedUnitConflictReplay.id, kind: 'comment' });
-
-  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
-  assert.equal(result.verified, true);
-  assert.equal(result.verificationAttemptCount, 2);
-  assert.equal(calls.length, 2, 'two independent parses must agree before submission');
-  assert.deepEqual(submissions, [{
-    verification_code: 'moltbook_verify_live_speed_unit_completion',
-    answer: '30.00'
-  }]);
-  assert.equal(saved.at(-1).verifiedInterpretation.operandA, 23);
-  assert.equal(saved.at(-1).verifiedInterpretation.operandB, 7);
 });
 
 test('does not submit the 14:46 speed-change answer when the independent parse disagrees', async () => {
@@ -2124,5 +2180,4 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   assert.match(prompt, /operandA and operandB are finite numbers only/u);
   assert.match(prompt, /never substitute unit names or dimension labels for numeric values/u);
   assert.match(prompt, /explicit scalar multiplier applied to one physical quantity/u);
-  assert.match(prompt, /distance-only X complete to the unique source speed unit when its numerator matches/u);
 });
