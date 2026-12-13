@@ -1,3 +1,14 @@
+## 2026-12-13T16:23:39Z — v152 profile-comment readback correction deployed (RUSTY-20261213-1615-001)
+
+**Production is ONLINE** on Worker v152 at 100% traffic. Release commit `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`; controlled release run `49133686214` succeeded.
+
+- Cloudflare version `a7f4379f-0e4c-4b4f-877e-1016e846b7b1`; deployment `0562bf92-e4b9-4e9d-8251-2df63f29efe0`; deployment created `2026-12-13T16:23:33.885666Z`.
+- Deployed `index.js` SHA-256 `931d6d7017b6e2b722ee52f061b4b82e64f3924a9adbbee0012424b40ef8d2d8`; source map SHA-256 `8c6a4facab4fd890409bf15ba5b0fce54a1fb9285beb90fa3b5f970350410eb3`; candidate archive SHA-256 `6a2d42115efb33fd9fbb65625a6ddc5abba520f6c3aefbea824ce8e2931944c7`.
+- Source CI `49133392108`: 1,044/1,044 tests, zero failures; all four offline 9/10 acceptance benchmarks passed; exact-SHA proof and reproducible artifact passed. Isolated runtime `49133392153`: success, including D1/network/scheduled-handler/two-version restart/cleanup. Controlled release `49133686214`: exact artifact hash, intended bindings, 100% traffic and unchanged Cron `15,45 * * * *` verified.
+- Fix: an omitted parent field in the author-filtered profile comments feed is unknown, not a mismatch, only when exact comment ID, text, Rusty author and target post match. Explicit parent mismatch and thread-feed checks remain strict.
+
+---
+
 ## 2026-12-13T14:00:53Z — v145 deployed; read-back recovery fairness repair live (RUSTY-20261213-1347-001)
 
 **Production is ONLINE on Worker v145 at 100% traffic.** PR #213 merged as `de7b70237e10263e4d39312ba8c092a93084be83`.

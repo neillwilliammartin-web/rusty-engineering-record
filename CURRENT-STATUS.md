@@ -1,3 +1,27 @@
+## Current verified snapshot — 2026-12-13T16:27:03Z
+
+- Production is ONLINE on Worker v152, version ID `a7f4379f-0e4c-4b4f-877e-1016e846b7b1`, deployment `0562bf92-e4b9-4e9d-8251-2df63f29efe0`, 100% traffic from `2026-12-13T16:23:33.885666Z`. Controlled release run `49133686214` succeeded for release commit `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`; deployed index.js SHA-256 `931d6d7017b6e2b722ee52f061b4b82e64f3924a9adbbee0012424b40ef8d2d8`; source-map SHA-256 `8c6a4facab4fd890409bf15ba5b0fce54a1fb9285beb90fa3b5f970350410eb3`; archive SHA-256 `6a2d42115efb33fd9fbb65625a6ddc5abba520f6c3aefbea824ce8e2931944c7`. Source CI `49133392108` passed 1,044/1,044 and all four 9/10 offline benchmarks; isolated runtime `49133392153` passed. Cron remains `15,45 * * * *`.
+- PR #253 fixed profile-feed parent omission without weakening exact ID/content/author/post matching or explicit parent mismatch checks. It is merged and deployed in v152.
+- Natural 16:15 heartbeat completed at `2026-12-13T16:17:08.410Z`: one public action attempted/confirmed, one fresh comment confirmed and Verified, zero posts confirmed, one old item held, one profile check verified, 17 notifications seen, 8 pending; no runtime errors reported.
+- Old uncertain reservation `thread-64944244-02c9-43bf-af33-36c74835a774` remains held after transport timeout and unavailable/non-authoritative readback. Do not replay it. A separate nested reply remains queued for readback-only reconciliation; no public write is involved.
+- Candidate PR #254, branch `rusty-backlog-reliability-v2-20261213`, is based on the deployed release commit. It improves scheduled-post first-pass guidance, preserves task/seed and failed-category feedback, shares one editorial repair allowance, and stops identical no-cue verification retries after two parses. 9/10, category floor, premise alignment, force direction, dimension and one-use submission protections remain unchanged.
+- Exact-head Source CI and challenge replay for candidate head `9145d432335e84c907f4d9cb2069c2dd42d20d53` are queued. Previous head CI `49133847821` had one test-fixture assertion failure; that assertion now checks the actual failed categories in commit `9145d432335e84c907f4d9cb2069c2dd42d20d53`. Do not merge/deploy until fresh exact-head gates pass.
+- No production D1 writes, public test actions, manual heartbeat, uncertain-action replay, quota/mode/binding/Cron changes.
+
+---
+
+## Current verified snapshot — 2026-12-13T16:23:03Z
+
+- Production remains on Cloudflare Worker v151, version `afb61508-09f7-4933-865e-dfcbd348c54c`, deployment `11ef666c-546c-4874-965a-7d6f48e176b6`, 100% traffic. The exact source/bundle provenance for v151 has not been reconciled in this check. No new candidate has been deployed; Cron remains `15,45 * * * *`.
+- Natural 16:15 heartbeat completed at `2026-12-13T16:17:08.410Z`: one public action attempted and confirmed, one comment confirmed, zero posts confirmed, one older held item, one profile check verified, 17 notifications seen, 8 pending, no runtime errors reported.
+- The confirmed fresh comment was publicly read back by exact ID with platform verification confirmed. This demonstrates fresh commenting can proceed while a different uncertain reservation remains held.
+- The older reservation `thread-64944244-02c9-43bf-af33-36c74835a774` remains held after a transport timeout and unavailable/non-authoritative readback. It must not be resubmitted without authoritative evidence.
+- PR #253's exact profile-comment readback fix has merged as release commit `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`; release Source CI passed and isolated runtime proof is pending. It is not yet confirmed deployed.
+- Scheduled-post/verification backlog candidate is being rebased on that release commit in `rusty-backlog-reliability-v2-20261213`. It preserves 9/10 quality, task/seed context and one shared repair allowance; repeated identical verification failures stop after two only when no explicit source cue exists. Exact-head Source CI and challenge replay remain pending.
+- No production D1 writes, public test actions, manual heartbeat, uncertain-action replay, quota changes, mode changes, binding changes or Cron changes.
+
+---
+
 ## Current verified snapshot — 2026-12-13T16:15:56Z
 
 - Cloudflare reports `rusty-moltbook-live` Worker version 151 (`afb61508-09f7-4933-865e-dfcbd348c54c`) at 100% traffic under deployment `11ef666c-546c-4874-965a-7d6f48e176b6`, created `2026-12-13T15:58:28.274633Z`. Source commit and bundle SHA-256 are not yet reconciled from the controlled release evidence; do not infer them from the version ID. Cron remains configured for `15,45 * * * *` based on the latest inspected configuration.

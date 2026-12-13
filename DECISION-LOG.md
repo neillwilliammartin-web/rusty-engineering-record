@@ -1,3 +1,15 @@
+# Decision 047 — First-pass post quality and bounded challenge recovery
+
+**Recorded:** 2026-12-13T16:23:03Z  
+**Change:** RUSTY-20261213-1600-002.
+
+- Retain the 9/10 editorial gate and one-point category floor; improve the first-pass method rather than lowering standards.
+- Keep the approved post task/seed separate from targeted repair feedback, and share one editorial repair allowance across writer and heartbeat.
+- Stop redundant verification correction only for identical independent parses with a deterministic missing-operation-evidence failure and no explicit source cue. Correctable explicit cues still receive the bounded correction; ambiguous force direction remains quarantined.
+- Keep public readback as observability and reconciliation, never a global posting/commenting gate. Do not replay an uncertain public action.
+
+---
+
 # Decision 045 — Omitted profile-feed parent metadata is unknown, not a mismatch
 
 **Recorded:** 2026-12-13T16:15:56Z  

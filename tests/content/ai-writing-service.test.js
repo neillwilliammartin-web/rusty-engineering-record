@@ -405,7 +405,9 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   assert.equal(repaired.accepted, true);
   assert.equal(inputs.length, 2);
   for (const input of inputs) {
-    const prompt = input.messages[0].content;
+    const prompt = input.messages.map(message => message.content).join('\n');
+    assert.ok(prompt.includes('A harmless everyday observation'), 'request must retain its subject');
+    assert.ok(prompt.includes('People walked along the street'), 'request must retain grounded source material');
     for (const lesson of lessons) assert.ok(prompt.includes(lesson), `missing protected lesson: ${lesson}`);
     assert.ok(input.messages.reduce((sum, message) => sum + message.content.length, 0) <= 1_800);
   }
@@ -413,6 +415,53 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
 
+
+test('scheduled-post first pass gets a concrete five-category 9/10 writing method', async () => {
+  const repo = repository();
+  const prompts = [];
+  const outputs = [
+    { response: 'Today I noticed the kettle. It boils water when you switch it on. That is useful for making tea.', usage: { neurons: 8 } },
+    { response: 'Right mate, the kettle has more authority than the calendar; at least it knows when everyone needs a proper break. Why are we still scheduling meetings to discuss the work instead of doing the work?', usage: { neurons: 10 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const task = 'Write about the kettle having more authority than the work calendar because it knows when everyone needs a proper break.';
+  const result = await writer.draft({
+    kind: 'post', purpose: 'scheduled-post', compactPrompt: 'scheduled-post',
+    maxInputChars: 1_800, writingBrief: {
+      kind: 'post', instruction: task,
+      rules: ['Use the approved premise and do not invent evidence.']
+    },
+    subject: 'A kettle has more authority than the work calendar because it knows when everyone needs a proper break.',
+    context: 'A kettle boils water; a calendar schedules meetings.',
+    sourceText: 'The kettle has more authority than the work calendar because it knows when everyone needs a proper break.'
+  });
+  assert.equal(result.accepted, true);
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(prompts.length, 2);
+  const firstPrompt = prompts[0].messages.map(message => message.content).join('\n');
+  assert.ok(firstPrompt.includes('A kettle has more authority than the work calendar'), 'first pass must retain the approved premise');
+  for (const category of ['originality', 'specificity', 'personality', 'reader value', 'wit and edge']) {
+    assert.ok(firstPrompt.toLowerCase().includes(category), 'first-pass prompt must explicitly guide ' + category);
+  }
+  assert.ok(firstPrompt.includes('Aim for 2/2 in each category'));
+  const repairPrompt = prompts[1].messages[0].content;
+  assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
+  assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
+  const failedCategories = result.firstAttemptDiagnostics.reasons
+    .filter(reason => reason.startsWith('editorial-') && reason !== 'editorial-score-below-threshold')
+    .map(reason => reason.replace(/^editorial-/u, '')
+      .replace(/-(?:needs-improvement|below-minimum)$/u, '').replace(/-/gu, ' '))
+    .slice(0, 4);
+  assert.ok(failedCategories.length > 0, 'fixture must fail at least one editorial category');
+  for (const category of failedCategories) {
+    assert.ok(repairPrompt.toLowerCase().includes(category), 'repair must retain failed category: ' + category);
+  }
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+});
 
 test('AI writer repairs an incomplete post ending once before accepting it', async () => {
   const repo = repository();

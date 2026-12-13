@@ -274,7 +274,7 @@ function normalizeEvidence(value) {
       // Moltbook challenge OCR commonly inserts a vowel into Newton and force.
       // These corrections normalise evidence matching only; numeric values,
       // units and operation direction are still checked independently.
-      .replace(/(?:neuwtons?|neootons?|nootons?|noottons?|newtoons?)/gu, 'newtons')
+      .replace(/(?:neuwtons?|neutons?|neootons?|nootons?|noottons?|newtoons?)/gu, 'newtons')
       .replace(/foorce/gu, 'force')
       .replace(/lobsteer/gu, 'lobster')
       .replace(/veloo?city|velawcitee|velawcitey|v+e+l+o+c+i+t+y/gu, 'velocity')
@@ -1290,8 +1290,14 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const detectedOperations = Object.entries(OPERATION_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText)).map(([operator]) => operator);
   if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return fail('multiple-or-conflicting-operation-cues');
+  // "Total force" is a source-grounded request for a resultant, but it
+  // does not establish vector direction. Recognise it as operation evidence
+  // so the dedicated direction guard below reports the correct safe hold.
+  const totalForceEvidence = value.operator === '+' && dimensionA === 'force' && dimensionB === 'force' &&
+    operationCueMatches(/totalforce/u, rawEvidence.operation) &&
+    operationCueMatches(/totalforce/u, challengeText);
   const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === value.operator) ||
-    speedTimeProduct;
+    totalForceEvidence || speedTimeProduct;
   const symbolSupportsOperator = operatorSymbolBetweenEvidence(
     challengeText, rawEvidence.operandA, rawEvidence.operandB, rawOperationEvidence
   );
@@ -1554,7 +1560,7 @@ export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'operation-evidence-not-grounded': 'Quote the operation cue exactly from the challenge; never substitute a paraphrase that is absent from the source.',
   'operation-evidence-not-recognised': 'Use only an operation explicitly supported by the question wording or the symbol between the selected operands.',
   'operation-symbol-or-cue-not-grounded': 'Quote the operation cue or symbol from the source; do not infer an operation from the word total alone.',
-  'force-direction-ambiguous': 'Force vectors need explicit same/opposite direction. Multiplying one force magnitude by a dimensionless scalar is valid scaling.',
+  'force-direction-ambiguous': 'Force vectors need explicit same/opposite direction; a total force question does not establish direction. Multiplying one force magnitude by a dimensionless scalar is valid scaling.',
   'same-operand-evidence-not-distinct': 'Prove the two operands are separate occurrences in the challenge, not one phrase reused twice.',
   'invalid-operands-operator-or-confidence': 'Return two finite numeric operands, one supported operator and calibrated confidence of at least 0.95. Both independent parses must still agree and pass every source-evidence check.',
   'solver-output-not-object': 'Return the required JSON object only, with every required field complete.',
@@ -1638,7 +1644,7 @@ const VERIFICATION_PROMPT_LESSONS = Object.freeze({
   'operation-evidence-not-grounded': 'Quote the exact operation cue; never paraphrase.',
   'operation-evidence-not-recognised': 'Use an explicit operation cue or symbol.',
   'operation-symbol-or-cue-not-grounded': 'Quote the operation cue; total alone is not enough.',
-  'force-direction-ambiguous': 'Force direction must be explicit.',
+  'force-direction-ambiguous': 'Force direction must be explicit; total force alone does not establish it.',
   'same-operand-evidence-not-distinct': 'Prove operands are separate source occurrences.',
   'invalid-operands-operator-or-confidence': 'Use finite operands, one supported operator and confidence >=0.95.',
   'solver-output-not-object': 'Return the complete required JSON object only.',
@@ -1755,7 +1761,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Select two numeric operands grounded in the source. They must have compatible dimensions, except an explicit scalar multiplier applied to one physical quantity; that scalar is dimensionless and the result retains the physical unit.',
       'Quote the full number phrases exactly in aE/bE. Include units only when explicitly attached to that operand; never substitute unit names or dimension labels for numeric values.',
       'Quote the exact final question from the current challenge in qE and the explicit operation phrase in opE.',
-      'Compounds stay whole (twenty-five=25); Factor of N means multiply, not add; total alone proves no operation. After rejection, re-parse the complete current challenge from the beginning.',
+      'Compounds stay whole (twenty-five=25); Factor of N means multiply, not add; total alone is not an operation cue, and total force still requires explicit direction. After rejection, re-parse the complete current challenge from the beginning.',
       'A speed change explicitly phrased as accelerates/slows by X may inherit one unambiguous speed unit; never inherit across quantities or dimensions.',
       'Missing or conflicting cues: hold; confidence below 0.95; never guess or mix dimensions.',
       'Force vectors need explicit same/opposite direction; scalar scaling needs none.',
@@ -2042,13 +2048,54 @@ export function createMoltbookVerificationHandler({
       attempts[0].unitDiagnostics?.operandA === attempts[1].unitDiagnostics?.operandA &&
       attempts[0].unitDiagnostics?.operandB === attempts[1].unitDiagnostics?.operandB;
 
+    // Repeating an identical source-grounded failure cannot repair a missing
+    // operation cue. Keep correction available when the source contains a
+    // clear cue the model may have misread.
+    const deterministicFailures = new Set(['force-direction-ambiguous', 'operation-evidence-not-recognised']);
+    const firstDeterministicFailures = (attempts[0]?.localCheckFailures ?? [])
+      .filter(failure => deterministicFailures.has(failure)).sort();
+    const secondDeterministicFailures = (attempts[1]?.localCheckFailures ?? [])
+      .filter(failure => deterministicFailures.has(failure)).sort();
+    const sharedDeterministicFailure = firstDeterministicFailures.find(failure =>
+      secondDeterministicFailures.includes(failure));
+    const operationCueTokens = normalizeCueTokens(challenge.challengeText);
+    const operationCuePhrases = operationCueTokens.flatMap((token, index) => [
+      token,
+      token + (operationCueTokens[index + 1] ?? ''),
+      token + (operationCueTokens[index + 1] ?? '') + (operationCueTokens[index + 2] ?? ''),
+      token + (operationCueTokens[index + 1] ?? '') + (operationCueTokens[index + 2] ?? '') +
+        (operationCueTokens[index + 3] ?? '')
+    ]);
+    const explicitOperationCuePhrases = new Set([
+      'plus', 'add', 'adds', 'added', 'adding', 'sum', 'altogether', 'inall',
+      'combined', 'together', 'increaseby', 'increasedby', 'gain', 'gains', 'gained',
+      'accelerateby', 'acceleratesby', 'acceleratedby', 'acceleratingby', 'speedupby',
+      'speedsupby', 'increasespeedby', 'boostsby', 'boostsvelocityby', 'samedirection',
+      'minus', 'subtract', 'subtracts', 'subtracted', 'subtracting', 'takenaway',
+      'grabsaway', 'slowsby', 'reducedby', 'reducestheforceby', 'reduces',
+      'reducespeedby', 'reducingspeedby', 'decreasedby', 'lose', 'loses', 'lost',
+      'losing', 'removed', 'left', 'remaining', 'difference', 'oppositedirection',
+      'times', 'multipliedby', 'multiplies', 'multiply', 'productof', 'factorof',
+      'triple', 'triples', 'tripled', 'tripling', 'usestwoclaws',
+      'dividedby', 'quotient', 'over'
+    ]);
+    const sourceHasExplicitOperationCue = operationCuePhrases.some(phrase =>
+      explicitOperationCuePhrases.has(phrase));
+    const repeatedGroundedOperationFailure = Boolean(sharedDeterministicFailure) &&
+      (sharedDeterministicFailure === 'force-direction-ambiguous' || !sourceHasExplicitOperationCue) &&
+      attempts[0].operandA === attempts[1].operandA &&
+      attempts[0].operandB === attempts[1].operandB &&
+      attempts[0].operator === attempts[1].operator &&
+      attempts[0].evidence?.operation === attempts[1].evidence?.operation &&
+      attempts[0].evidence?.question === attempts[1].evidence?.question;
+
     // Rusty gets one bounded correction opportunity for correctable local
     // failures. The failed checks are fed back as learning guidance; no answer
     // is submitted unless both final parses pass and agree. Provider-call
     // failures are not retried here, and this loop cannot repeat.
     for (const index of [0, 1]) {
       const current = index === 0 ? first : second;
-      if (repeatedGroundedUnitConflict || current || settled[index].status !== 'fulfilled' || expiry <= clock() + 5000) continue;
+      if (repeatedGroundedUnitConflict || repeatedGroundedOperationFailure || current || settled[index].status !== 'fulfilled' || expiry <= clock() + 5000) continue;
       const failedAttempt = attempts[index];
       const repairPass = index === 0 ? 3 : 4;
       const repairLearning = [{
