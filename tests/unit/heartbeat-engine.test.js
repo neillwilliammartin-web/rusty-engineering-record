@@ -308,7 +308,7 @@ test('keeps uncertain actions held with a bounded readback-only retry time', asy
   assert.equal(second.readbackOnlyRecovery, true);
   assert.equal(second.job.state, 'held');
   assert.equal(second.job.reason, 'public-readback-not-confirmed');
-  assert.equal(second.job.nextAttemptAt, '2026-12-07T13:00:00.000Z');
+  assert.equal(second.job.nextAttemptAt, '2026-12-07T12:35:00.000Z');
   assert.equal(second.publicWrites, 0);
   assert.equal(h.platform.writes.length, 1);
 });
