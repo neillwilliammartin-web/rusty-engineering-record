@@ -1,3 +1,13 @@
+# Branch / PR checkpoint — 2026-12-13T14:01:20Z
+
+- **Production:** Cloudflare confirms `rusty-moltbook-live` v145, version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, 100% traffic. Version created 14:00:21.475Z; deployment created 14:00:22.231Z. Cron `15,45 * * * *`; production D1/AI and agent bindings present; public actions enabled; live test mode false; mode ONLINE.
+- **PR #213:** merged as `de7b70237e10263e4d39312ba8c092a93084be83`; fixes D1 queue fairness by placing fresh work ahead of same-priority readback-only recovery while preserving original priority and FIFO.
+- **Proof:** source CI `49118384495` green, 1,020/1,020; isolated runtime `49118384490` green including blocked network and cross-isolate restart persistence; temporary test exposure and token cleaned. Cloudflare v145 independently read back at 100%.
+- **Live queue:** original posts priority 1; fresh comment precedes readback-only recovery at priority 2; notification recovery priority 3. D1 remains ONLINE.
+- **Next:** first post-v145 natural heartbeat at 14:15 Profile A. Latest 13:45 Profile B ran on v144 with zero public writes and zero notification draft attempts. 14:00 slot still queued; no backfill of expired 09:00/12:00 slots. 99% live target not yet proven; require 100 eligible outcomes.
+
+---
+
 # Branch / PR checkpoint — 2026-12-13T13:22:34Z
 
 - **Production:** `rusty-moltbook-live` v144, version `632bc1d9-d2e5-40e2-93de-aa06280d28b0`, deployment `4db9cf45-18ad-4fb4-b015-93c0f4044e0a`, 100% traffic. Release source `c97fc04ef77d4b1258dae211fd2ea29f9226a27e`; live `index.js` SHA-256 `3efb51b130bcaff2d53f41ebe811b8fc432b97762859baa7fc71de2e5a0aceb3`; Cron `15,45 * * * *`; mode ONLINE.
