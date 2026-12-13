@@ -838,6 +838,23 @@ function physicalDimension(value) {
   return null;
 }
 
+function hasNearbyNonForceDimensionCue(challengeText, evidence) {
+  const tokens = normalizeCueTokens(challengeText);
+  const phraseTokens = normalizeCueTokens(evidence);
+  if (!tokens.length || !phraseTokens.length) return true;
+  const starts = [];
+  for (let index = 0; index <= tokens.length - phraseTokens.length; index += 1) {
+    if (phraseTokens.every((token, offset) => tokens[index + offset] === token)) starts.push(index);
+  }
+  // A scalar's local context must be unique. Ambiguous evidence stays held.
+  if (starts.length !== 1) return true;
+  const start = starts[0];
+  const end = start + phraseTokens.length;
+  const nearbyContext = tokens.slice(Math.max(0, start - 5), Math.min(tokens.length, end + 2)).join(' ');
+  const dimension = physicalDimension(nearbyContext);
+  return Boolean(dimension && dimension !== 'force');
+}
+
 function sourceUnitDimensionDiagnostics(challengeText) {
   const signature = unitSignature(challengeText);
   const components = signature.split('|').filter(Boolean);
@@ -1215,8 +1232,11 @@ function deriveGroundedEvidence(value, challengeText) {
   const explicitForceReduction = forceDimension && groundedOperator === '-' &&
     operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, forceChangeEvidence) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(forceQuestion);
+  const scalarEvidence = !candidateA?.units ? candidateA?.evidence : !candidateB?.units ? candidateB?.evidence : '';
   const explicitForceScale = forceDimension && groundedOperator === '*' &&
-    operationCueMatches(OPERATOR_INFERENCE_CUES['*'], challengeText) && containsNoisyTerm(forceQuestion, ['force']);
+    operationCueMatches(OPERATOR_INFERENCE_CUES['*'], challengeText) &&
+    containsNoisyTerm(forceQuestion, ['force']) &&
+    !hasNearbyNonForceDimensionCue(challengeText, scalarEvidence);
   const inheritedForceUnit = Boolean(sourceUnits && (explicitForceIncrease || explicitForceReduction || explicitForceScale) &&
     ((!candidateA?.units && candidateB?.units === sourceUnits) ||
       (!candidateB?.units && candidateA?.units === sourceUnits)));
@@ -1311,9 +1331,11 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const explicitForceIncrease = value.operator === '+' &&
     operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
+  const scalarEvidence = !unitsA ? rawEvidence.operandA : !unitsB ? rawEvidence.operandB : '';
   const explicitForceScale = value.operator === '*' &&
     operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText) &&
-    /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
+    /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource) &&
+    !hasNearbyNonForceDimensionCue(challengeText, scalarEvidence);
   if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
   // If the model quotes only the final word of a compound number, recover the
