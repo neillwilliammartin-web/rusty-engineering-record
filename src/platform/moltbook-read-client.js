@@ -42,9 +42,19 @@ function redactPlatformText(value, apiKey, maxLength = 400) {
   return safe.slice(0, maxLength) || null;
 }
 
-function classifyHttpFailure(status) {
+function classifyHttpFailure(status, details = {}) {
   if (status === 401) return 'authentication';
-  if (status === 403) return 'forbidden';
+  if (status === 403) {
+    const explanation = [details.platformError, details.platformHint]
+      .filter(value => typeof value === 'string').join(' ').toLowerCase();
+    if (/\\b(?:account|agent)\\b.{0,48}\\b(?:suspend(?:ed)?|restrict(?:ed|ion)?|disable(?:d)?|deactivat(?:ed|ion)?|ban(?:ned)?|unclaimed)\\b|\\bclaim(?:ing)? required\\b|\\bpending_claim\\b/u.test(explanation)) {
+      return 'account_restricted';
+    }
+    if (/\\b(?:endpoint|permission|scope|privilege|resource)\\b|\\bnot allowed to (?:read|access)\\b|\\binsufficient access\\b/u.test(explanation)) {
+      return 'endpoint_permission';
+    }
+    return 'forbidden';
+  }
   if (status === 404) return 'not_found';
   if (status === 409) return 'conflict';
   if (status === 410) return 'expired';
@@ -175,7 +185,7 @@ export function createMoltbookReadClient({
                 : response.status === 404 ? 'NOT_FOUND'
                   : response.status === 409 ? 'CONFLICT'
                     : response.status === 410 ? 'GONE' : 'HTTP_ERROR',
-          failureCategory: classifyHttpFailure(response.status),
+          failureCategory: classifyHttpFailure(response.status, platformDetails),
           endpoint: url.pathname,
           ...platformDetails
         }
