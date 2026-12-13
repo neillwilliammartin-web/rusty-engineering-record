@@ -1,3 +1,13 @@
+# Branch / PR checkpoint — 2026-12-13T16:23:03Z — RUSTY-20261213-1600-002
+
+- Production v151 remains at 100% traffic. Source/bundle provenance not reconciled in this check. PR #253 is merged to release commit `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`; Source CI `49133392108` passed and isolated runtime `49133392153` was still running at last read.
+- Live 16:15 heartbeat completed at `16:17:08.410Z`: 1 public action attempted/confirmed, 1 fresh comment confirmed, 0 posts confirmed, 1 older uncertain reservation held, no runtime errors reported. The older reservation must not be replayed.
+- Candidate `rusty-backlog-reliability-v2-20261213` is rebased on release commit `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`. Source changes cover the scheduled-post first-pass rubric, task/seed-preserving repair, shared repair allowance and deterministic no-cue challenge handling. PR #251 remains stale and must not be merged.
+- Candidate exact-head Source CI and challenge replay pending. Previous Source CI failure exposed three test expectation issues; scheduled repair marker was moved to the start of compact feedback, solver prompt assertion now matches actual text, and deterministic repeated no-cue challenge expects two parses. Do not merge or deploy until all gates pass.
+- Next: observe natural 16:45 heartbeat; finish candidate exact-head gates; then merge to release, run release Source CI and isolated D1/network/scheduled-handler/two-version restart/cleanup, and promote only through controlled workflow.
+
+---
+
 # Branch / PR checkpoint — 2026-12-13T16:15:56Z — RUSTY-20261213-1615-001
 
 - Production Cloudflare read-back: Worker v151, version `afb61508-09f7-4933-865e-dfcbd348c54c`, deployment `11ef666c-546c-4874-965a-7d6f48e176b6`, 100% traffic from `15:58:28.274633Z`. Exact source SHA and bundle hash are not yet proven from release artifacts.
