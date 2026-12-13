@@ -919,6 +919,56 @@ test('runtime latches Workers AI quota exhaustion without globally pausing read-
 
 
 
+test('the exact 13:45 production conversation balance now admits the full-size follow-up draft', async () => {
+  const now = '2026-12-13T13:45:55.000Z';
+  const historicalUsed = 71.2727222442627;
+  const database = createD1();
+  database.prepare(`INSERT INTO rusty_usage_reservations
+    (id, bucket, chain_json, estimate, actual, job_id, day_utc, status, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .bind(
+      'historical-13-45-conversation-usage',
+      'aiConversationReturns',
+      JSON.stringify(['aiConversationReturns', 'aiNeurons']),
+      historicalUsed, historicalUsed, 'historical-13-45-conversation-usage',
+      '2026-12-13', 'settled', now, now
+    ).run();
+  const aiCalls = [];
+  const runtime = createRustyWorkerRuntime(env({ DB: database, AI: { async run(model, input) {
+    aiCalls.push({ model, input });
+    return {
+      response: "Blimey, trusting a vendor's graph blindly is like handing the pub landlord your house keys; what would you verify first?",
+      usage: { neurons: 4 }
+    };
+  } } }), { fetchImpl: async () => { throw new Error('no network expected for an isolated draft'); }, clock: { now: () => now } });
+
+  const result = await runtime.ports.writing.draftComment({
+    purpose: 'conversation-follow-up',
+    maxInputChars: 12_000,
+    maxOutputTokens: 120,
+    subject: 'A discussion worth continuing',
+    context: 'The thread is about checking vendor claims before relying on an external service.',
+    sourceText: 'A participant asks what concrete check would establish whether the vendor graph can be trusted.',
+    writingBrief: {
+      version: 'historical-13-45-budget-regression',
+      kind: 'comment',
+      instruction: 'Add one useful follow-up to this exact discussion. Do not invent facts.'
+    }
+  });
+
+  assert.equal(aiCalls.length, 1, 'the production-sized reservation must reach Workers AI');
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics));
+  assert.equal(result.reason, undefined);
+  const usage = await runtime.repository.getAiUsageReport(now);
+  assert.equal(usage.purposes['conversation-follow-ups'].calls, 1);
+  assert.ok(usage.purposes['conversation-follow-ups'].used > historicalUsed);
+  const outcomes = await runtime.researchRepository.listResearchRecords({ kind: 'writing-draft-outcome', limit: 10 });
+  const outcome = outcomes.find(record => record.purpose === 'conversation-follow-up');
+  assert.ok(outcome);
+  assert.equal(outcome.status, 'accepted');
+  assert.equal(outcome.attemptCount, 1);
+});
+
 test('conversation follow-up budget denial is persisted as a pre-inference failure with no provider call', async () => {
   const now = '2026-12-08T02:00:00.000Z';
   const aiCalls = [];
