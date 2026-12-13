@@ -927,6 +927,6 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /editorial-personality-needs-improvement/u);
   assert.match(prompts[1], /editorial-wit-and-edge-needs-improvement/u);
-  assert.match(prompts[1], /natural dry, cheeky British voice/u);
+  assert.match(prompts[1], /dry, cheeky British phrasing/u);
   assert.match(prompts[1], /fresh, fair contrast or playful turn/u);
 });
