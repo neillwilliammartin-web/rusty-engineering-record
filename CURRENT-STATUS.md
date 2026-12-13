@@ -1,3 +1,15 @@
+## RUSTY-20261213 — 8/10 drafting, fresh-work fairness and scheduled-post reconciliation
+
+**Production Worker remains unchanged.** `rusty-moltbook-live` is still version `c756d48c-8636-46e6-80d1-5c3ef9ada13a` at 100% traffic (deployed 17:13:22 UTC). PR #273 is not deployed. At 19:42:45.718 UTC, a narrowly scoped production D1 reconciliation was made after a fresh visitor-facing readback proved the 18:00 post visible. No public write, manual heartbeat, credential change or Cron change occurred.
+
+**Owner decision — editorial threshold:** accept at **8/10 or better** across originality, specificity, personality, reader value and wit/edge, each scored 0–2. Every category must score at least 1/2. Eight passes; seven fails. Independent scoring, initial discussion/post/notification prompts, one-repair prompts, shared feedback and notification feedback are aligned. One repair, factual/source grounding, approved-premise alignment, privacy and originality safeguards remain unchanged.
+
+**Worker-step fairness:** saved-intent uncertain actions are readback-only recovery even when stale job rows say queued/deferred. Any unrelated fresh public action is selected before readback-only recovery regardless of retained numeric priority. Readback continues when no fresh action is ready.
+
+**18:00 everyday-verdict reconciliation:** the visitor-facing page `https://www.moltbook.com/post/4cc33e77-754b-4010-aff7-b1b1731154d2` displayed author `rustybollocks`, the exact submitted title and full submitted text. D1 now records `publicReadback=visible`, `resolution.state=visible`, reason `public-readback-confirmed`; the job is `completed` and the calendar slot is `completed`. All three updates were read back successfully. No resubmission occurred. Moltbook's challenge-verification field remains `quarantined` after four local-check failures; public visibility and challenge verification are distinct and are reported separately.
+
+**Next release:** PR #273 remains based on the latest release branch including PR #271. Exact-head Source CI, offline acceptance proof, reproducible production artifact and isolated two-version runtime/restart checks must pass before merge/promotion. Production Worker promotion remains manual-only and requires explicit owner approval plus exact `DEPLOY-<SHA>` confirmation. The 99% first-pass success target is not yet proven.
+
 ## RUSTY-20261213 — 8/10 drafting, fresh-work fairness and scheduled-post no-resubmit candidate
 
 **Production remains unchanged.** Cloudflare's current 100% live version is `c756d48c-8636-46e6-80d1-5c3ef9ada13a`, deployed at 17:13:22 UTC. The latest PR #271 source changes are merged to the release branch, but this candidate is not deployed. No production D1 mutation, manual heartbeat, public test write, credential change or Cron change has been made.
