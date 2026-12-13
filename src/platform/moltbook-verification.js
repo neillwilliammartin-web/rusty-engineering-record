@@ -1216,6 +1216,7 @@ function deriveGroundedEvidence(value, challengeText) {
     operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, forceChangeEvidence) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(forceQuestion);
   const explicitForceScale = forceDimension && groundedOperator === '*' &&
+    !containsNoisyTerm(challengeText, ['velocity', 'speed']) && !singleGroundedSpeedUnitSignature(challengeText) &&
     operationCueMatches(OPERATOR_INFERENCE_CUES['*'], challengeText) && containsNoisyTerm(forceQuestion, ['force']);
   const inheritedForceUnit = Boolean(sourceUnits && (explicitForceIncrease || explicitForceReduction || explicitForceScale) &&
     ((!candidateA?.units && candidateB?.units === sourceUnits) ||
@@ -1299,6 +1300,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
   const explicitForceScale =
+    !containsNoisyTerm(challengeText, ['velocity', 'speed']) && !singleGroundedSpeedUnitSignature(challengeText) &&
     operationCueMatches(OPERATION_CUES['*'], rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
   if (asksForce && forceOperands && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale) return fail('force-direction-ambiguous');
