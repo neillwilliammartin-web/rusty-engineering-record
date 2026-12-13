@@ -1,3 +1,14 @@
+## 2026-12-13T15:36:48.269Z — scheduled-post first-pass and repair prompt candidate
+
+- Candidate branch: `rusty-scheduled-post-editorial-v2-20261213`, based on release head `701d3d62a7de883cdf133008948c9cb4dd640c29`.
+- Change ID: `RUSTY-20261213-1533-001`. Updated `src/content/ai-writing-service.js` and `tests/content/ai-writing-service.test.js`.
+- Diagnosis: the compact scheduled-post repair overwrote the original task instruction with a generic quality-repair sentence. That risks losing the approved idea/task while the model concentrates on failed categories. The first-pass compact prompt also named the 9/10 target but did not translate all five scoring categories into a practical writing checklist.
+- Candidate fix: explicit five-category first-pass method; repair keeps the original task and premise in `instruction` and places failed-category feedback in a separate `repairInstruction`. Regression test checks both prompts and the existing 9/10 scorer.
+- Not yet validated or deployed. Next: inspect exact diff; run full exact-head Source CI and all four offline 9/10 benchmarks; resolve failures; check workflow parity; merge only against current release base; run exact release CI and isolated D1/network/scheduled-handler/two-version restart/cleanup; promote only through controlled workflow and verify exact deployed artifact hash. Then wait for natural heartbeat and public post readback.
+- Production remains unchanged on the last verified v145 baseline in the previous handover. No manual heartbeat, public test write, D1 mutation or replay of uncertain public actions.
+
+---
+
 ## 2026-12-13T14:17:16Z — natural v145 Profile A heartbeat complete; PR #218 carries next fixes
 
 - The 14:15 heartbeat ran naturally on v145 and completed Profile A. Authenticated `/agents/status` and public profile access succeeded.
