@@ -1281,10 +1281,14 @@ function checkedSolution(value, challengeText, diagnostics = null) {
       evidence.question.length < 3 || !evidenceOccursInSource(challengeText, rawEvidence.operandA) ||
       !evidenceOccursInSource(challengeText, rawEvidence.operandB) || !evidenceOccursInSource(challengeText, rawEvidence.question)) return fail('operand-or-question-evidence-not-grounded');
   const rawOperationEvidence = rawEvidence.operation;
+  const operandAUnitSignature = unitSignatureAfterEvidence(challengeText, rawEvidence.operandA);
+  const operandBUnitSignature = unitSignatureAfterEvidence(challengeText, rawEvidence.operandB);
   const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence) ??
-    sourceDimensionForEvidence(challengeText, rawEvidence.operandA);
+    sourceDimensionForEvidence(challengeText, rawEvidence.operandA) ??
+    operandAUnitSignature?.dimension;
   const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence) ??
-    sourceDimensionForEvidence(challengeText, rawEvidence.operandB);
+    sourceDimensionForEvidence(challengeText, rawEvidence.operandB) ??
+    operandBUnitSignature?.dimension;
   const speedChangeText = normalizeEvidence(evidence.operation + source);
   const speedQuestionText = normalizeEvidence(evidence.question + source).replace(/n+e+w+/gu, 'new');
   const speedMagnitudeChange = (physicalDimension(challengeText) === 'speed' ||
