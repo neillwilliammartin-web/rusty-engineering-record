@@ -1,3 +1,11 @@
+# Decision 047 — narrowly complete OCR speed-change delta units
+
+**Recorded:** 2026-12-13T14:51:38Z
+
+A distance-only delta may be interpreted in the unique source speed unit only for an explicit accelerates/slows-by question asking for new speed, where the delta unit exactly matches the speed unit's sole distance numerator. This does not generalise to arbitrary unit inheritance or unrelated dimensions. Require exact source evidence and two independent agreeing parses; otherwise hold and submit nothing. This rule is candidate-only until exact-head and release gates pass.
+
+---
+
 # Decision 046 — measure social success at the draft, verification and public-readback boundaries
 
 **Recorded:** 2026-12-13T14:47:10Z
