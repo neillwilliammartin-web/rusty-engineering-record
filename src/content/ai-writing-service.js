@@ -244,7 +244,7 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
     ...(compactMode ? {} : { themes: briefStrings(source.themes, 4, 40) }),
     rules: briefStrings(source.rules, compactNotificationPrompt ? 1 : compactDiscussionPrompt ? 2 : compactCommunityRepairPrompt ? 4 : compactScheduledPostPrompt ? 4 : 10, compactMode ? 48 : 70),
     instruction: briefText(source.instruction, compactScheduledPostPrompt ? 400 :
-      compactDiscussionPrompt && repairAttempt > 0 ? 160 :
+      compactDiscussionPrompt && repairAttempt > 0 ? 320 :
         compactNotificationPrompt && repairAttempt > 0 ? 480 :
           compactNotificationPrompt ? 72 : compactDiscussionPrompt ? 70 :
             compactCommunityRepairPrompt ? 160 : kind === 'post' ? 500 : 220),
@@ -532,11 +532,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       compactNotificationPrompt, compactDiscussionPrompt, compactCommunityRepairPrompt, compactScheduledPostPrompt, repairAttempt
     });
     if (compactNotificationPrompt || compactDiscussionPrompt || compactScheduledPostPrompt) {
-      const budgetShare = compactScheduledPostPrompt ? 0.78 : compactDiscussionPrompt ? 0.65 : 0.65;
+      const budgetShare = compactScheduledPostPrompt || compactDiscussionPrompt ? 0.78 : 0.65;
       const briefBudget = Math.max(250, Math.floor((inputLimit - 380) * budgetShare));
       brief = fitCompactWritingBrief(brief, briefBudget, {
         instructionLimit: compactScheduledPostPrompt ? 400 :
-          compactDiscussionPrompt ? repairAttempt > 0 ? 160 : 70 :
+          compactDiscussionPrompt ? repairAttempt > 0 ? 320 : 70 :
             repairAttempt > 0 ? 480 : 72,
         feedbackLimit: compactDiscussionPrompt || compactScheduledPostPrompt ? 110 : 60,
         feedbackItems: compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
