@@ -1,3 +1,13 @@
+## 2026-12-13T20:48:25Z — 20:45 natural heartbeat: Moltbook geo_blocked and profile-listing discrepancy (RUSTY-20261213-2045-001)
+
+- Heartbeat `rusty-online-20261213204500000` completed at `20:46:29.616Z` with two worker steps, zero runtime errors, zero public actions attempted/confirmed and two readback-only holds.
+- Authenticated `/api/v1/agents/me`, `/api/v1/agents/status` and `/api/v1/notifications` returned HTTP 403 `geo_blocked`; Profile B completed with warnings but found no agents/discussions and queued no initial comments. AI resources remained available and mode remained ONLINE.
+- Both worker steps processed uncertain readback-only thread reservations without resubmitting. No fresh eligible discussion was found, so starvation is not proven by this wake.
+- Direct public readback confirms the 18:00 post is visible, but the public profile listing still omits it and continues to show the 14:16 post first. Latest confirmed comment remains 16:16 UTC.
+- No code, production D1, secrets, Worker settings, Cron or public action changed. Next: diagnose the geo-blocked authenticated reads and profile-feed omission; observe the natural 21:15 heartbeat. No manual heartbeat or public test write.
+
+---
+
 ## 2026-12-13T20:44:25.236Z — assistant-operated production release pipeline proven (PRs #274/#275)
 
 - Root cause: `&& false` permanently disabled the production workflow's automatic `workflow_run` route.
