@@ -99,7 +99,8 @@ async function ensureLiveStartedAt(repository, at, configuredLiveStartedAt = nul
 export function createD1HeartbeatRuntime({
   db, limits, clock, platform, communityActions = null, notifications = null,
   ideaCards = null, research = null, researchSettings = null,
-  researchSources = null, maxJobs = 500, liveStartedAt: configuredLiveStartedAt = null
+  researchSources = null, maxJobs = 500, liveStartedAt: configuredLiveStartedAt = null,
+  commentRequirementEnabled = Boolean(communityActions)
 } = {}) {
   if (!clock || typeof clock.now !== 'function') throw new TypeError('runtime clock is required');
   if (!platform) throw new TypeError('runtime platform adapters are required');
@@ -119,6 +120,7 @@ export function createD1HeartbeatRuntime({
     platform,
     storage: repository,
     ideaRepository: repository,
+    commentRequirementEnabled: commentRequirementEnabled === true,
     ...(communityActions ? { communityActions } : {}),
     ...(notifications ? { notifications } : {}),
     ...(Array.isArray(ideaCards) ? { ideaCards } : {}),
@@ -566,7 +568,7 @@ export function createD1HeartbeatRuntime({
       let reportStatus = 'in-progress';
       // The live production runtime has communityActions only when public writes are enabled.
       // Isolated/offline tests cannot publish and must not be treated as production heartbeats.
-      const commentRequired = input.requireCommentPerHeartbeat === true && Boolean(ports.communityActions);
+      const commentRequired = input.requireCommentPerHeartbeat === true && ports.commentRequirementEnabled === true;
       const commentConfirmedThisWake = input.commentConfirmedThisWake === true || Boolean(
         result.job && ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(result.job.kind) &&
         result.resolution?.state === 'visible'
