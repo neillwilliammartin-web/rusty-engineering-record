@@ -811,8 +811,6 @@ export function createMoltbookHeartbeatPlatform({
       remoteId: String(postId),
       verificationStatus,
       apiVerificationStatus,
-      profileVerificationStatus: 'not-checked',
-      renderedVerificationStatus: null,
       evidence: !visible ? 'individual-post-id-content-author-or-time-mismatch'
         : (verified ? 'individual-post-content-author-time-and-challenge-status-confirmed'
           : (apiVerificationStatus === 'pending' ? 'individual-post-visible-but-verification-pending'
