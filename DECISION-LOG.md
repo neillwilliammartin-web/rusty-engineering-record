@@ -1,3 +1,19 @@
+## Decision 032 — Use the public profile APIs when Moltbook serves a client-rendered app shell
+
+**Decision — 13 December 2026**
+
+- Moltbook currently returns a client-rendered profile app shell (including a Loading placeholder) to the Worker's server-side HTML fetch. That response does not contain the visitor-rendered Posts cards, so requiring those cards makes the profile health check unavailable even while the public profile APIs are healthy.
+- The author-filtered public Posts and Comments API endpoints are the public data lists used for profile activity. A post is considered profile-listed only when its exact ID occurs in the author-filtered public Posts list and the individual public post record independently matches the exact ID, title, full text, Rusty account ID and creation time.
+- Verification remains separate: the public profile list and individual post must both report the challenge as verified. A direct-link post absent from the author-filtered list remains not profile-listed. A rendered Posts card, when server-rendered HTML is available, remains an additional corroborating check and must match the API item.
+- If the rendered HTML is only an app shell or cannot be fetched, use the public API list plus exact individual post readback; record that the source was API-only and do not claim that the HTML DOM was inspected.
+- Comments continue to require exact individual thread readback (ID, text, author, parent and timestamp) and the API challenge status. An accepted submission with failed readback remains held and is reconciled by readback only; never blindly resubmit it.
+
+**Supersedes Decision 031 only for client-rendered app-shell responses.** The original rendered-card requirement remains in force whenever the public page actually returns rendered cards. This change does not weaken account identity checks, exact item matching, challenge verification, or no-duplicate rules.
+
+**Implementation:** PR #171 adds the API-only fallback and regression coverage for the live app-shell response. It is not approved for production until exact-commit source CI and isolated restart proof pass.
+
+---
+
 ## Decision 031 — Restore visitor-rendered profile readback for post visibility
 
 **Decision**
