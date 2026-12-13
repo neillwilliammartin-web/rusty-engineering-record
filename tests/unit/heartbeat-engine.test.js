@@ -1779,6 +1779,33 @@ test('readback-only recovery uses the saved outcome timestamp for an old comment
 });
 
 
+test('heartbeat fallback preserves retry count when notification sync throws', async () => {
+  const now = '2026-12-13T07:45:00.000Z';
+  const h = createHarness({ now });
+  h.ports.notifications = {
+    async sync() {
+      throw Object.assign(new Error('temporary notification read failure'), {
+        code: 'CONNECTION_FAILED',
+        failureCategory: 'network',
+        endpoint: '/api/v1/notifications',
+        retryAttempts: 2
+      });
+    }
+  };
+  const result = await engine.runHeartbeat({
+    runId: 'persist-notification-fallback-retries',
+    logicalHeartbeatId: 'rusty-online-20261213074500001',
+    wakeSlot: now,
+    leaseMs: 60_000,
+    jobs: [],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, h.ports);
+  const inboxEvent = h.storage.heartbeatEvents.find(item => item.type === 'notification-inbox-unavailable');
+  assert.equal(inboxEvent.details.retryAttempts, 2);
+  assert.equal(result.notificationSync.retryAttempts, 2);
+});
+
 test('heartbeat persists typed Moltbook profile and notification access diagnostics without going offline', async () => {
   const now = '2026-12-13T07:45:00.000Z';
   const h = createHarness({ now });
