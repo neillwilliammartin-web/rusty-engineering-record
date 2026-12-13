@@ -1,3 +1,18 @@
+## RUSTY-20261213-1135-001 — notification retry diagnostics deployed as v143
+
+- PR #206 created `2026-12-13T11:25:55Z`, merged `2026-12-13T11:32:34Z` as exact release commit `29545a1f25ecab9d308b8c4c591e15a418991f63`. Changed paths: `src/platform/moltbook-notification-sync.js`, `src/application/heartbeat-engine.js`, `src/application/heartbeat-reporting.js`, `tests/platform/moltbook-notification-sync.test.js`, `tests/unit/heartbeat-engine.test.js`, `tests/unit/heartbeat-reporting.test.js`.
+- Diagnostic-only: propagate validated `retryAttempts` from the read-client error through notification sync and heartbeat events; add a separate `notificationReadFailures` report-proof collection. No retry ceiling, cursor, acknowledgement, public action or operating-mode changes.
+- TDD regression tests were added for sync failure, heartbeat fallback/event persistence and report proof. The first candidate run exposed a test assertion path mismatch; corrected test then passed on exact merge SHA.
+- Source CI `49104331158`: `2026-12-13T11:32:36Z`–`2026-12-13T11:34:01Z`; 1,013/1,013 tests passed, zero failures. Exact-SHA offline acceptance proof and four quality benchmarks passed; production build/reproducibility, immutable candidate artifact and isolated build dry-runs passed.
+- Isolated runtime `49104331162`: `2026-12-13T11:32:36Z`–`2026-12-13T11:34:50Z`; success. Isolated D1/network/scheduled-handler, phase-two fresh isolate, cross-isolate restart persistence and cleanup passed.
+- Candidate bundle tar SHA-256: `cf298b75753d30d5e690bad499cf3616c7defcef4ad0139543691c9c3755ee46`; deployable `index.js` SHA-256: `e7d083c4dbe81829deee3cde942647404fc3600ce4eff270294f5c0846b58252`.
+- Controlled production release `49104534754`: `2026-12-13T11:34:51Z`–`2026-12-13T11:35:26Z`; success. Worker v143 `a00af63f-143b-42d9-a336-3e91cf817fd6`, deployment `a378fcb8-757c-4c2c-8b96-ca0e705b0454`, created `2026-12-13T11:35:19.474216Z`, 100% traffic. Independent Cloudflare read-back `2026-12-13T11:37:06Z` confirms exact bundle hash, production bindings, public actions enabled and Cron `15,45 * * * *`. D1 mode last read as ONLINE, no stop reason.
+- Latest heartbeat `rusty-online-20261213111500000` ran on v142 before this deployment: Profile A completed with holds; 11 notifications seen, 50 distinct unread (duplicate snapshot counted twice in raw report), 0 acknowledged, 10 posts and 356 comments checked, 7 pending, 2 held, 0 public actions attempted/confirmed, 0 errors. Two inbox reads succeeded; global page cursor remains held.
+- Three comment-page markers remain active and must not be cleared: `1ba4ee8d-6102-4b20-9b51-606553771a14` (8 IDs/no cursor), `82bd2fdb-0f5b-4922-91b3-0ebcad5c1a11` (0/no cursor), `8fcdd78b-45f1-4172-a055-ff1cc80826cf` (0/no cursor). Uncertain reply `fed9414b-4692-4d72-940c-d4fe018768a3` remains readback-only; no resubmission.
+- Next: inspect natural 11:45 UTC Profile B heartbeat on v143. The new failure diagnostic is live but has not yet been exercised by a subsequent failure. Editorial and challenge improvements still await suitable natural examples. £0 spend.
+
+---
+
 ## RUSTY-20261213-1054-002 — scheduled-post editorial lessons deployed as v142
 
 - PR #205 merged as `a6af12891e8128893b7239f52e4af6170a921e8a`. Changed source/test paths: `src/content/ai-writing-service.js`, `tests/content/ai-writing-service.test.js`.
