@@ -987,6 +987,8 @@ test('a rejected discussion draft does not end the heartbeat while relevant alte
 
 test('legacy rejected discussion drafts are quarantined instead of replayed into the next heartbeat', async t => {
   const { repository } = await temporaryRepository(t);
+  const jobs = [];
+  const researchRepository = { ...repository, async saveJob(job) { jobs.push(job); } };
   let draftCalls = 0;
   await repository.saveResearchRecord({
     id: 'discussion-candidate:legacy-rejected',
@@ -1028,7 +1030,7 @@ test('legacy rejected discussion drafts are quarantined instead of replayed into
       }
     },
     writing: { async draftComment() { draftCalls += 1; return { accepted: true, text: 'Mate, notes need evidence, not vibes.', aiWriting: { usageVerified: true } }; } },
-    repository
+    repository: researchRepository
   });
   assert.equal(draftCalls, 0);
   assert.equal(result.initialCommentsQueued, 0);
@@ -1079,6 +1081,8 @@ test('a transient provider failure skips that thread for the day and tries the n
 test('transient AI provider errors are quarantined for the day rather than retried every heartbeat', async t => {
   const { repository } = await temporaryRepository(t);
   let draftCalls = 0;
+  const jobs = [];
+  const researchRepository = { ...repository, async saveJob(job) { jobs.push(job); } };
   const sources = {
     async listDiscussions() {
       return [{
@@ -1105,10 +1109,11 @@ test('transient AI provider errors are quarantined for the day rather than retri
   const first = await runAutonomousResearchCycle({
     now: '2026-12-13T08:00:00.000Z',
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' },
-    sources, writing, repository
+    sources, writing, repository: researchRepository
   });
   const candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
-  assert.equal(first.initialCommentsSkipped, 1);
+  assert.equal(draftCalls, 1);
+  assert.equal(first.initialCommentsQueued, 0);
   assert.equal(candidate.status, 'ai-skipped');
   assert.equal(candidate.nextAttemptAt, null);
   assert.equal(candidate.skipUntil, '2026-12-14T08:00:00.000Z');
@@ -1116,13 +1121,15 @@ test('transient AI provider errors are quarantined for the day rather than retri
   await runAutonomousResearchCycle({
     now: '2026-12-13T08:15:00.000Z',
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' },
-    sources, writing, repository
+    sources, writing, repository: researchRepository
   });
   assert.equal(draftCalls, 1, 'a transient provider error must not be retried on the immediately following heartbeat');
 });
 
 test('a wider relevant shortlist never increases the per-heartbeat AI draft-attempt cap', async t => {
   const { repository } = await temporaryRepository(t);
+  const jobs = [];
+  const researchRepository = { ...repository, async saveJob(job) { jobs.push(job); } };
   const discussions = Array.from({ length: 5 }, (_, index) => ({
     id: 'relevant-' + index,
     title: 'AI agents and useful research ' + index,
@@ -1149,7 +1156,7 @@ test('a wider relevant shortlist never increases the per-heartbeat AI draft-atte
         return { accepted: false, reason: 'writing-quality-rejected', draftDiagnostics: { reasons: ['editorial-score-below-threshold'] } };
       }
     },
-    repository
+    repository: researchRepository
   });
   assert.equal(draftCalls, 3);
   assert.equal(result.initialThreadsChecked, 3);
