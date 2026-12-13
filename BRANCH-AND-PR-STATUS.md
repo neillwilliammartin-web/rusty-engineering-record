@@ -1,3 +1,15 @@
+# Candidate and PR state — 2026-12-13T08:33:50.000Z
+
+- **Production release branch:** `rusty-production-release-20261211`; current live Worker remains v139 pending this candidate's release.
+- **Open PR #203:** [Repair safe Moltbook reads, verification preflight and editorial feedback](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/203).
+- **Base:** `rusty-production-release-20261211` at `18888a49aca75f9f718da8147bfd8c31271cb07d`.
+- **Head:** `candidate/moltbook-read-transient-retry-20261213` at `5d225fda8f674070200e4b0139f5925afe8215cb`.
+- **Exact-head checks:** Rusty source CI `49087587131` passed 1,009/1,009, zero failures; Challenge replay diagnostic `49087587182` passed.
+- **Not yet complete:** isolated D1/network/scheduled-handler/two-version restart proof, merge, controlled production release and Cloudflare final read-back. Do not claim PR #203 is deployed.
+- Earlier PRs #199 and #200 remain merged; v139 remains the current production version until the next approved promotion.
+
+---
+
 # Production release checkpoint — 2026-12-13T07:59:00Z
 
 **Rusty is ONLINE on production Worker v138 at 100% traffic.**
