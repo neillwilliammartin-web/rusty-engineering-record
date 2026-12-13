@@ -1911,6 +1911,31 @@ test('replays the captured noisy speed increase with a source-grounded inherited
   assert.equal(replay.submissions[0].answer, '27.00');
 });
 
+test('replays the live OCR speed increase with a doubled-e increases-by cue', { timeout: 15000 }, async () => {
+  const challenge = 'A] Lo.oB-StErRr SwImS^ At/ TwEnTy- FoUr ] CeNtiMeTeRs\\\\\\\\ PeR {SeCoNd} Um~ AnD| InCrEeAsEs< By SeVeN> , WhAtS- ThE^ NeW/ SpEeD?';
+  const replay = await verifyCapturedChallenge(challenge, {
+    operandA: 24, operandB: 7, operator: '+', confidence: 0.99,
+    aE: 'TwEnTy- FoUr ] CeNtiMeTeRs\\\\\\\\ PeR {SeCoNd}',
+    bE: 'SeVeN',
+    opE: 'InCrEeAsEs< By',
+    qE: 'WhAtS- ThE^ NeW/ SpEeD?'
+  });
+  assert.equal(replay.result.status, 'verified', JSON.stringify(replay.result.verificationAttempts));
+  assert.equal(replay.result.verificationAttemptCount, 2);
+  assert.equal(replay.solverCalls, 2);
+  assert.deepEqual(replay.submissions, [{ verification_code: replay.verificationCode, answer: '31.00' }]);
+
+  const inferred = await verifyCapturedChallenge(challenge, {
+    operandA: 24, operandB: 7, operator: null, confidence: 0.99,
+    aE: 'TwEnTy- FoUr ] CeNtiMeTeRs\\\\\\\\ PeR {SeCoNd}',
+    bE: 'SeVeN',
+    opE: 'InCrEeAsEs< By',
+    qE: 'WhAtS- ThE^ NeW/ SpEeD?'
+  });
+  assert.equal(inferred.result.status, 'verified', JSON.stringify(inferred.result.verificationAttempts));
+  assert.equal(inferred.submissions[0].answer, '31.00');
+});
+
 test('replays the captured noisy gains challenge with its original centimetre-per-second evidence', { timeout: 15000 }, async () => {
   const challenge = 'A] Lo.bStEr Sw^ImS aT/ TwEnTy ThReE] CeMmEeNtErS PeR| SeCoNd AnD~ AfTeR MoLtInG It GaInS+ FiVe] CeMmEnTeRs PeR/ SeCoNd, WhAt Is ThE NeW VeLoWcItEe?';
   const replay = await verifyCapturedChallenge(challenge, {
