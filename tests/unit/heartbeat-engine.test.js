@@ -2040,30 +2040,30 @@ test('readback-only recovery uses the saved outcome timestamp for an old comment
 });
 
 
-test('fresh public work runs before a lower-priority held readback recovery', async () => {
+test('fresh public comments run before a held thread-participation readback recovery', async () => {
   const now = '2026-12-13T15:15:00.000Z';
   const h = createHarness({ now, visibleIds: ['fresh-comment'] });
-  const recoveryId = 'old-readback-post';
-  const recoveryKey = 'post-slot:old-readback-post';
-  const recoveryPayload = { text: 'The exact previously submitted post.' };
+  const recoveryId = 'old-readback-thread';
+  const recoveryKey = 'thread-participation:old-readback-thread';
+  const recoveryPayload = { threadId: 'old-readback-thread', commentText: 'The exact previously submitted comment.' };
   const recoveryIntent = createPublicActionIntent({
-    id: recoveryId, idempotencyKey: recoveryKey, kind: 'post',
-    sourceId: 'old-readback-post', payload: recoveryPayload,
+    id: recoveryId, idempotencyKey: recoveryKey, kind: 'thread-participation',
+    sourceId: 'old-readback-thread', payload: recoveryPayload,
     createdAt: '2026-12-13T14:00:00.000Z'
   });
   h.storage.intents.push(recoveryIntent);
   h.storage.outcomes.push({
     actionId: recoveryId, idempotencyKey: recoveryKey,
-    transportOutcome: 'accepted', publicReadback: 'unavailable',
+    transportOutcome: 'timeout', publicReadback: 'unavailable',
     submissionEvidence: { remoteId: 'old-remote-post' },
-    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' }
+    resolution: { state: 'uncertain', retryable: false, reason: 'reused-reservation-readback-unavailable-or-not-authoritative' }
   });
   h.storage.getPublicActionIntent = async id => id === recoveryId ? recoveryIntent : null;
   const recovery = createJob({
-    id: recoveryId, idempotencyKey: recoveryKey, priority: 1,
-    state: 'held', reason: 'public-action-intent-conflict',
+    id: recoveryId, idempotencyKey: recoveryKey, priority: 2,
+    state: 'held', reason: 'reused-reservation-readback-unavailable-or-not-authoritative',
     nextAttemptAt: '2026-12-13T14:45:00.000Z',
-    kind: 'post', sourceId: 'old-readback-post',
+    kind: 'post', sourceId: 'old-readback-thread',
     payload: recoveryPayload, scheduledAt: '2026-12-13T14:00:00.000Z',
     createdAt: '2026-12-13T14:00:00.000Z'
   });
