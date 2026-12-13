@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { ideaCards } from '../../src/content/idea-cards.js';
 import { buildPostDraft, validatePostDraft, selectPostDraft, createAiPostDraft, scoreCreativeRepetition } from '../../src/content/post-writer.js';
 import { createCreativeUseRecord } from '../../src/content/inspiration-context.js';
+import { makePremiseAlignedPost } from '../helpers/fakes.js';
 
 test('builds a finished, self-contained Rusty post from an approved idea card', () => {
   const card = ideaCards[0];
@@ -101,7 +102,7 @@ test('some post patterns use a specific participation hook rather than a generic
 test('AI post drafts keep the approved idea provenance, validate the generated text and reject close repeats', () => {
   const card = ideaCards[0];
   const base = selectPostDraft(card, { createdAt: '2026-12-08T03:00:00.000Z', postSlotKey: 'slot-ai-1' });
-  const text = 'A robot can organise the office, but apparently nobody has told it where the kettle lives. We have automated everything except the one machine that actually matters. What would you delegate first?';
+  const text = makePremiseAlignedPost(card);
   const draft = createAiPostDraft(card, base, text, {
     createdAt: '2026-12-08T03:00:00.000Z', inspirationIds: ['inspiration-a'], researchIds: ['research-a']
   });
@@ -182,7 +183,7 @@ test('saved AI post drafts that pass current rules refresh their stale stored sc
   const createdAt = '2026-12-12T09:00:00.000Z';
   const postSlotKey = 'legacy-editorial-score-pass-slot';
   const base = selectPostDraft(card, { createdAt, postSlotKey });
-  const text = 'A robot can organise the office, but apparently nobody has told it where the kettle lives. We have automated everything except the one machine that actually matters. What would you delegate first?';
+  const text = makePremiseAlignedPost(card);
   const current = createAiPostDraft(card, base, text, { createdAt });
   assert.equal(current.status, 'ready');
 
@@ -208,10 +209,10 @@ test('saved AI post drafts that pass current rules refresh their stale stored sc
 test('AI post repetition checks creative structure and premise even when the final wording changes', () => {
   const card = ideaCards[0];
   const firstBase = selectPostDraft(card, { createdAt: '2026-12-08T03:00:00.000Z', postSlotKey: 'slot-pattern-a' });
-  const firstText = 'A robot can organise the office, but apparently nobody has told it where the kettle lives. We have automated everything except the one machine that actually matters. What would you delegate first?';
+  const firstText = makePremiseAlignedPost(card);
   const first = createAiPostDraft(card, firstBase, firstText, { createdAt: '2026-12-08T03:00:00.000Z' });
   const secondBase = selectPostDraft(card, { createdAt: '2026-12-08T12:00:00.000Z', postSlotKey: 'slot-pattern-b' });
-  const secondText = 'Imagine the office running itself perfectly, right up until somebody asks the clever system to make a cup of tea. The technology is impressive, but the kettle remains undefeated.';
+  const secondText = makePremiseAlignedPost(card, 1);
   const score = scoreCreativeRepetition({ ...secondBase, premise: card.premise, angle: card.angle, angleKey: first.angleKey, jokeMechanism: card.jokeMechanism, topics: card.topics, vocabularyTags: card.vocabularyTags, openingPattern: 'ai-scene-setting', structure: 'ai-scenario' }, [first]);
   assert.ok(score >= 0.62);
   const second = createAiPostDraft(card, secondBase, secondText, { createdAt: '2026-12-08T12:00:00.000Z', history: [first] });
@@ -223,7 +224,7 @@ test('AI post repetition checks creative structure and premise even when the fin
 test('persisted creative-use records retain enough ingredients to block repeated AI premises and structures', () => {
   const card = ideaCards[0];
   const firstBase = selectPostDraft(card, { createdAt: '2026-12-08T03:00:00.000Z', postSlotKey: 'memory-first' });
-  const first = createAiPostDraft(card, firstBase, 'A robot can organise the office, but apparently nobody has told it where the kettle lives. We have automated everything except the one machine that actually matters. What would you delegate first?', { createdAt: '2026-12-08T03:00:00.000Z' });
+  const first = createAiPostDraft(card, firstBase, makePremiseAlignedPost(card), { createdAt: '2026-12-08T03:00:00.000Z' });
   const memory = createCreativeUseRecord({
     id: 'creative-use:memory-first', createdAt: first.createdAt, text: first.text,
     topicKey: first.topicKey, structureKey: first.structureKey, openingKey: first.openingKey,
@@ -232,7 +233,7 @@ test('persisted creative-use records retain enough ingredients to block repeated
     topics: first.topics, vocabularyTags: first.vocabularyTags
   });
   const secondBase = selectPostDraft(card, { createdAt: '2026-12-08T12:00:00.000Z', postSlotKey: 'memory-second' });
-  const second = createAiPostDraft(card, secondBase, 'The office system has been upgraded again. It can now organise every document, schedule every meeting and predict every delay, but it still cannot tell you where the kettle has gone.', { createdAt: '2026-12-08T12:00:00.000Z', history: [memory] });
+  const second = createAiPostDraft(card, secondBase, makePremiseAlignedPost(card, 1), { createdAt: '2026-12-08T12:00:00.000Z', history: [memory] });
   assert.equal(second.status, 'held');
   assert.equal(second.reason, 'ai-post-repeats-recent-creative-pattern');
 });
