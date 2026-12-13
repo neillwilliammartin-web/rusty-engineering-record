@@ -12,10 +12,10 @@ import {
 } from '../../src/content/moltbook-comment-draft.js';
 import { POST_DRAFT_QA_GUIDANCE } from '../../src/application/heartbeat-engine.js';
 
-test('editorial rubric enforces every category minimum and the nine-out-of-ten threshold', () => {
+test('editorial rubric enforces every category minimum and the eight-out-of-ten threshold', () => {
   assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
-  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 9);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 8);
   assert.equal(EDITORIAL_SCORE_RULES.rewriteLimit, 1);
   const strong = scoreMoltbookEditorialDraft(
     'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?'
@@ -36,7 +36,7 @@ test('editorial rubric enforces every category minimum and the nine-out-of-ten t
 });
 
 
-test('short Rusty comments must earn nine out of ten with a distinctively witty or argumentative angle', () => {
+test('short Rusty comments must earn eight out of ten with a distinctively witty or argumentative angle', () => {
   const sharp = scoreMoltbookEditorialDraft(
     "That’s a brave theory, mate; shame it’s got the strength of a wet biscuit."
   );
@@ -45,7 +45,7 @@ test('short Rusty comments must earn nine out of ten with a distinctively witty 
   assert.equal(sharp.passed, true);
   const bland = scoreMoltbookEditorialDraft('Interesting point, I disagree.');
   assert.equal(bland.passed, false);
-  assert.ok(bland.total < 9);
+  assert.ok(bland.total < 8);
   assert.ok(bland.failedCategories.includes('witAndEdge') || bland.scores.readerValue < 2);
 });
 
@@ -105,7 +105,7 @@ test('comment and notification reply validators emit only mapped lesson categori
 });
 
 
-test('an eight-point draft teaches the exact one-point editorial categories before repair', () => {
+test('an eight-point draft passes without lowering any category floor', () => {
   const review = scoreMoltbookEditorialDraft(
     'The queue is longer because the tool keeps repeating the same mistake, but nobody checks the result.'
   );
@@ -121,4 +121,15 @@ test('an eight-point draft teaches the exact one-point editorial categories befo
   assert.match(instruction, /dry, cheeky British phrasing/u);
   assert.match(instruction, /fresh, fair contrast or playful turn/u);
   assert.match(instruction, /9\/10/u);
+});
+
+
+test('a seven-point draft fails and receives targeted 8/10 repair guidance', () => {
+  const review = scoreMoltbookEditorialDraft('Interesting point, I disagree.');
+  assert.equal(review.total, 7);
+  assert.equal(review.passed, false);
+  const reasons = buildEditorialLessonReasons(review);
+  assert.ok(reasons.includes('editorial-score-below-threshold'));
+  const instruction = buildWritingLessonInstruction(reasons);
+  assert.match(instruction, /8\\/10/u);
 });
