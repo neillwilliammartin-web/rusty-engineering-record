@@ -47,10 +47,10 @@ function classifyHttpFailure(status, details = {}) {
   if (status === 403) {
     const explanation = [details.platformError, details.platformHint]
       .filter(value => typeof value === 'string').join(' ').toLowerCase();
-    if (/\\b(?:account|agent)\\b.{0,48}\\b(?:suspend(?:ed)?|restrict(?:ed|ion)?|disable(?:d)?|deactivat(?:ed|ion)?|ban(?:ned)?|unclaimed)\\b|\\bclaim(?:ing)? required\\b|\\bpending_claim\\b/u.test(explanation)) {
+    if (/\b(?:account|agent)\b.{0,48}\b(?:suspend(?:ed)?|restrict(?:ed|ion)?|disable(?:d)?|deactivat(?:ed|ion)?|ban(?:ned)?|unclaimed)\b|\bclaim(?:ing)? required\b|\bpending_claim\b/u.test(explanation)) {
       return 'account_restricted';
     }
-    if (/\\b(?:endpoint|permission|scope|privilege|resource)\\b|\\bnot allowed to (?:read|access)\\b|\\binsufficient access\\b/u.test(explanation)) {
+    if (/\b(?:endpoint|permission|scope|privilege|resource)\b|\bnot allowed to (?:read|access)\b|\binsufficient access\b/u.test(explanation)) {
       return 'endpoint_permission';
     }
     return 'forbidden';
