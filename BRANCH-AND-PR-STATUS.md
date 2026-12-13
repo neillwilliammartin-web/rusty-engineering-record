@@ -1,3 +1,15 @@
+## 2026-12-13T16:04:41.018Z — active release candidate reconciliation
+
+- Release branch head at candidate creation: `76cd7c22e9820fdf64b738c4f27e26e9e7a205f4`.
+- Deployed production: Worker version `afb61508-09f7-4933-865e-dfcbd348c54c`, bundle SHA-256 `b4c5b3bd3e330498873f1e37d72ef7e4f4caff12cd7f9b3f5e6b0962289d91b8`, 100% traffic, Cron `15,45 * * * *`.
+- PR #243 merged and deployed: comment repair prompt preserves thread task and learned feedback.
+- PR #245 merged and deployed: readback-only recovery does not consume write pacing or comment slots.
+- PR #251 is the combined active candidate for scheduled-post first-pass quality/shared repair accounting and deterministic challenge failure handling. It supersedes the separate draft PRs #248, #249 and #250; do not merge those independently.
+- PR #251 must pass full exact-head Source CI, challenge replay, four offline editorial acceptance benchmarks, artifact/SHA provenance and isolated restart/cleanup before merge/promotion.
+- No D1 production mutations or public test writes are authorised. Do not replay the uncertain/pending verification action.
+
+---
+
 # Branch / PR checkpoint — 2026-12-13T14:17:16Z
 
 - **Production:** v145 remains ONLINE at 100% traffic. The 14:15 natural Profile A heartbeat completed.
