@@ -1300,6 +1300,31 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     /(?:acc?elerat\w*by|boost\w*by|slow\w*by|reduc\w*by|decreas\w*by|spe+ds?\w*by|speed\w*by|gain\w*by|lose\w*by|increase\w*by)/u.test(speedChangeText) &&
     (/(?:new|total)(?:speed|velocity)/u.test(speedQuestionText) ||
       containsNoisyTerm(rawEvidence.question + ' ' + challengeText, ['speed', 'velocity']));
+  const groundedSpeedUnit = singleGroundedSpeedUnitSignature(challengeText);
+  const explicitOperandUnitsA = unitSignature(rawEvidence.operandA);
+  const explicitOperandUnitsB = unitSignature(rawEvidence.operandB);
+  const speedNumeratorUnit = groundedSpeedUnit?.split('|').find(component => component.startsWith('*')) ?? '';
+  const operationPosition = source.indexOf(evidence.operation);
+  const speedDeltaPosition = source.lastIndexOf(evidence.operandB);
+  // Some Moltbook OCR challenges attach only the distance numerator to an
+  // explicit speed-change amount ("accelerates by seven centimetres") while
+  // the source speed is stated once as centimetres per second. Complete that
+  // missing denominator only when the amount follows the exact speed-change
+  // cue, matches the unique speed numerator, and the question asks for speed.
+  const speedDeltaUnitCompletion = Boolean(
+    ['+', '-'].includes(value.operator) &&
+    speedMagnitudeChange &&
+    dimensionA === 'speed' &&
+    dimensionB === 'distance' &&
+    groundedSpeedUnit &&
+    groundedSpeedUnit.split('|').length === 2 &&
+    explicitOperandUnitsA === groundedSpeedUnit &&
+    explicitOperandUnitsB === speedNumeratorUnit &&
+    speedNumeratorUnit &&
+    operationPosition >= 0 &&
+    speedDeltaPosition > operationPosition &&
+    countOccurrences(source, evidence.operandB) === 1
+  );
   const speedTimeProduct = value.operator === '*' &&
     ((dimensionA === 'speed' && dimensionB === 'time') || (dimensionA === 'time' && dimensionB === 'speed')) &&
     /for/u.test(evidence.operation) &&
@@ -1325,7 +1350,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   }
   if (!operationCueMatches(OPERATION_CUES[value.operator], rawEvidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-evidence-not-recognised');
   if (evidence.operation.length < 2 && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-symbol-or-cue-not-grounded');
-  if (dimensionA && dimensionB && dimensionA !== dimensionB && !speedTimeProduct) return fail('operand-dimensions-conflict');
+  if (dimensionA && dimensionB && dimensionA !== dimensionB && !speedTimeProduct && !speedDeltaUnitCompletion) return fail('operand-dimensions-conflict');
   const dimension = source;
   const questionAndSource = evidence.question + source;
   const asksForce = physicalDimension(challengeText) === 'force' || containsNoisyTerm(challengeText, ['force']);
@@ -1350,14 +1375,14 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const parsedB = parseGroundedOperandEvidence(rawEvidence.operandB, operandB, source, challengeText);
   if (parsedA === null || parsedB === null) return fail('numeric-operand-evidence-mismatch');
   const rawSourceUnits = unitSignature(challengeText);
-  const groundedSpeedUnit = singleGroundedSpeedUnitSignature(challengeText);
   const sourceUnits = rawSourceUnits || groundedSpeedUnit;
   const unitsA = unitSignature(rawEvidence.operandA) || (speedMagnitudeChange ? '' : unitSignatureAfterEvidence(challengeText, rawEvidence.operandA) || unitSignatureBeforeEvidence(challengeText, rawEvidence.operandA));
   const unitsB = unitSignature(rawEvidence.operandB) || (speedMagnitudeChange ? '' : unitSignatureAfterEvidence(challengeText, rawEvidence.operandB) || unitSignatureBeforeEvidence(challengeText, rawEvidence.operandB));
+  const effectiveUnitsB = speedDeltaUnitCompletion ? groundedSpeedUnit : unitsB;
   const speedCueText = normalizeCueTokens(challengeText).join('');
   const inheritedSpeedUnit = Boolean(groundedSpeedUnit) &&
     (!unitsA || unitsA === groundedSpeedUnit) &&
-    (!unitsB || unitsB === groundedSpeedUnit) &&
+    (!effectiveUnitsB || effectiveUnitsB === groundedSpeedUnit) &&
     (speedMagnitudeChange || (
       /(?:spe+ds?\w*by|speed\w*by|acc?elerat\w*by|boost\w*by|slow\w*by|reduc\w*by|decreas\w*by|gain\w*by|lose\w*by|increase\w*by)/u.test(speedCueText) &&
       /(?:new|total)?(?:speed|velocity)/u.test(speedCueText)
@@ -1369,8 +1394,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   if (!inheritedSpeedUnit && !inheritedForceUnit && !validSpeedTimeProduct &&
       ((sourceUnits && (!unitsA || !unitsB)) || unitsA !== unitsB)) {
     if (Array.isArray(diagnostics)) diagnostics.unitCheck = {
-      rawSourceUnits, sourceUnits, groundedSpeedUnit, unitsA, unitsB,
-      speedMagnitudeChange, speedCueText, inheritedSpeedUnit
+      rawSourceUnits, sourceUnits, groundedSpeedUnit, unitsA, unitsB, effectiveUnitsB,
+      speedMagnitudeChange, speedDeltaUnitCompletion, speedCueText, inheritedSpeedUnit
     };
     return fail('unit-evidence-mismatch');
   }
