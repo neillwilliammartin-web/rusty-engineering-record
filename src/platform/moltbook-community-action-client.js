@@ -289,7 +289,7 @@ export function createMoltbookCommunityActionClient({
       }
       const submittedResult = submission?.result?.data ?? submission?.result ?? {};
       const submittedComment = submittedResult?.comment ?? submittedResult?.data?.comment ?? null;
-      const timestampReference = submission?.submittedAt ?? submission?.recordedAt ??
+      const timestampReference = submission?.submittedAt ??
         submittedComment?.created_at ?? submittedComment?.createdAt ?? intent.createdAt;
       const submittedAt = Date.parse(timestampReference);
       const submittedId = submission?.remoteId ?? submission?.submissionEvidence?.remoteId ??
@@ -308,6 +308,10 @@ export function createMoltbookCommunityActionClient({
         if (String(actualParentId ?? '') !== String(expectedParentId ?? '')) return false;
         const actualPostId = comment.post_id ?? comment.postId;
         if (actualPostId !== undefined && actualPostId !== null && String(actualPostId) !== postId) return false;
+        // An exact platform comment ID, combined with exact content, author,
+        // parent and post checks above, is authoritative even during later
+        // recovery. Use the five-minute window only when no ID was returned.
+        if (expectedCommentId) return true;
         const createdAt = Date.parse(comment.created_at ?? comment.createdAt ?? '');
         return Number.isFinite(createdAt) && Number.isFinite(submittedAt) &&
           Math.abs(createdAt - submittedAt) <= COMMENT_MATCH_WINDOW_MS;

@@ -327,6 +327,7 @@ async function runD1Replay(env, diagnosticRunId = null) {
     mode: 'isolated-real-cloudflare-d1',
     runId: diagnosticRunId,
     markerId,
+    isolateInstanceId: markerPayload.isolateInstanceId,
     checks,
     externalNetwork: 'blocked-by-test-adapter',
     externalFetchAttempts: blockedFetchCalls,

@@ -135,7 +135,7 @@ test('scheduled heartbeat slots select the correct alternating research profile 
     });
     const operationMode = await runtime.repository.getOperationModeState();
     await runtime.repository.saveOperationModeState({
-      ...operationMode, mode: 'normal', firstOfficialHeartbeatAt: null,
+      ...operationMode, mode: 'online', firstOfficialHeartbeatAt: null,
       offUntil: null, activeLogicalHeartbeat: null, lastStartedSlot: null
     }, operationMode.version);
     const result = await runtime.runScheduledStep({ runId: `profile-${expectedProfile}`, scheduledTime: Date.parse(slot) });
@@ -1267,7 +1267,7 @@ test('operation mode is saved with version checks and survives a runtime restart
   const clock = createFakeClock('2026-12-07T14:15:00.000Z');
   const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform: createFakePlatform() });
   const initial = await runtime.repository.getOperationModeState();
-  assert.equal(initial.mode, 'normal');
+  assert.equal(initial.mode, 'online');
   const firstSave = await runtime.repository.saveOperationModeState({
     ...initial, mode: 'observation', observationIntervalMs: 300000
   }, initial.version);
@@ -1301,7 +1301,7 @@ test('runtime scheduled step connects the persisted :15/:45 controller to real h
   const result = await runtime.runScheduledStep({ runId: 'scheduled-worker-1' });
   assert.equal(result.action, 'start-normal-heartbeat');
   assert.equal(result.heartbeatStatus, 'completed');
-  assert.equal(result.operationMode, 'normal');
+  assert.equal(result.operationMode, 'online');
   const report = await runtime.getHeartbeatReport(result.logicalHeartbeatId);
   assert.ok(report);
   assert.equal(report.report.status, 'completed');
@@ -1885,7 +1885,7 @@ test('an exhausted shared AI pool holds AI-dependent work without switching off 
 
   assert.equal(result.ran, true);
   assert.equal(result.heartbeatStatus, 'completed-with-holds');
-  assert.equal(result.operationMode, 'normal');
+  assert.equal(result.operationMode, 'online');
   const stored = await runtime.repository.getHeartbeatReport(result.logicalHeartbeatId);
   assert.equal(stored.status, 'completed-with-holds');
   assert.ok(stored.problems.some((problem) => problem.includes('aiNeurons')));
@@ -1972,7 +1972,7 @@ test('an exhausted verification budget holds verification-dependent work without
 
   assert.equal(result.ran, true);
   assert.equal(result.heartbeatStatus, 'completed-with-holds');
-  assert.equal(result.operationMode, 'normal');
+  assert.equal(result.operationMode, 'online');
   const stored = await runtime.repository.getHeartbeatReport(result.logicalHeartbeatId);
   assert.equal(stored.status, 'completed-with-holds');
   assert.ok(stored.problems.some((problem) => problem.includes('aiVerificationChecks')));

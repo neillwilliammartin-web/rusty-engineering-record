@@ -451,3 +451,43 @@ test('comment readback rejects a matching comment attached to the wrong parent',
   assert.equal(result.available, false);
   assert.equal(result.visible, false);
 });
+
+
+test('exact comment ID remains authoritative when recovery happens outside the five-minute timestamp window', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() { return { success: true, data: { comments: [{
+      id: 'comment-exact-old', post_id: 'post_123', parent_id: null,
+      content: 'A useful contribution.', created_at: '2026-12-13T01:46:42.000Z',
+      verification_status: 'verified', author: { id: 'rusty-id' }
+    }] } }; }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.'
+  }), {
+    remoteId: 'comment-exact-old',
+    recordedAt: '2026-12-13T02:46:01.000Z',
+    verificationRequired: false,
+    verificationStatus: 'not-required',
+    verified: true
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, true);
+  assert.equal(result.remoteId, 'comment-exact-old');
+});
+
+test('readback ignores later outcome-recorded time when no exact comment ID exists', async () => {
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
+    async getPostComments() { return { success: true, data: { comments: [{
+      id: 'comment-by-time', post_id: 'post_123', parent_id: null,
+      content: 'A useful contribution.', created_at: '2026-12-07T12:00:03.000Z',
+      verification_status: 'verified', author: { id: 'rusty-id' }
+    }] } }; }
+  }), fetchImpl: async () => { throw new Error('not used'); } });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.'
+  }), { recordedAt: '2026-12-07T13:00:00.000Z' });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.remoteId, 'comment-by-time');
+});

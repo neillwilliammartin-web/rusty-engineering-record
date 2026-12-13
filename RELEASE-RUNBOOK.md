@@ -1,3 +1,26 @@
+# Current live checkpoint — 13 December 2026, 02:33 UTC
+
+- Production remains Worker v126 (`c8314e92-2a04-4adc-a555-2c15dc63baac`), 100% traffic, source commit `10248462ce8d87618e722ce0b20cdcd02623bff7`, bundle SHA-256 `43d3cc0eb18b0dba34e5730d41b415179e31bca4d4e05eabf84fb66a46e6152c`. Cron is unchanged at `15,45 * * * *`.
+- The 02:15 UTC baseline is the incident boundary. Only post-02:15 events are in active triage; older exceptions remain preserved and closed.
+- D1 still stores legacy `observation`, operation version 637, no resource stop reason. The saved logical-heartbeat pointer `rusty-observation-20261213013435299` has a `completed-with-holds` report at 02:17:39.865 UTC. Do not manually overwrite the pointer or change D1 mode; the released normalizer must convert it to `online` and close it idempotently.
+- The 02:15 heartbeat completed four worker steps across the 01:45 and 02:15 wakes. Profile B and Profile A both completed. Aggregate: 34 notifications seen, 4 pages read, 17 notification posts checked, 522 comments checked, 16 pending items, 4 held items, 3 public-action attempts, 0 confirmed public outcomes and 0 heartbeat errors.
+- Two profile checks were recorded, one verified and one unavailable. The successful 02:15:51 public API snapshot returned 20 posts and 10 recent comments; 20 posts were listed and verified, and 2 comments were verified. This is a bounded snapshot, not a claim that all historical comments were individually verified.
+- Fresh warning at 02:17:28: comment read for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` failed with `CONNECTION_FAILED`. This is read-side only. Retry the read on a later scheduled heartbeat; never resubmit a public action because of this warning. Notification pagination still has pending continuation work.
+- One notification reply expired and was closed without resubmission; one reply draft failed the editorial threshold and remains held. Neither is a global operating-mode reason.
+- Target operating contract: exactly two persisted modes, `online` and `offline`. Only positively confirmed daily resource exhaustion may set `offline`, with a known UTC reset. At reset Rusty automatically returns to `online`, with the first official heartbeat at 00:15 UTC. Job holds, challenge uncertainty, quality failures, Moltbook/API connection failures and ordinary worker errors do not change mode. They hold/defer only affected work while independent safe work continues.
+- PR #174 is the candidate. Source CI passed on `3788fb832c595e72918c91b8a7ce1a15ba1c2412`; the associated isolated proof was cancelled at the exact-head recheck after the PR branch advanced, before any isolated deployment. The current exact head must pass source CI and isolated restart proof before merge. No production change has been made for this proposal.
+
+## Two-mode release rules
+
+1. Persist only `online` or `offline`. Legacy `normal`, `observation` and non-resource `paused` values normalize to `online`.
+2. `offline` is reserved for a confirmed daily Workers AI resource-exhaustion lock. The lock must carry a UTC reset; missing or stale reset evidence must not create an indefinite offline state.
+3. Do not expose manual pause/resume controls. Rusty comes online automatically after the resource reset.
+4. A held or uncertain public action remains held. It must not terminate the scheduled batch or starve the other profile, research, inbox or safe jobs.
+5. A public action with an uncertain outcome is never blindly resubmitted. Resolve by authoritative readback only.
+6. The first post-release Cron wake must prove that the old observation heartbeat is closed once, the new mode is online, profile A/B alternation continues, and no duplicate public writes occur.
+
+---
+
 # Rusty release and operations runbook
 
 **Authority:** This is the canonical operating procedure for Rusty's source, tests, isolated validation and production release. The current state is recorded at the top of [CURRENT-STATUS.md](CURRENT-STATUS.md). Historical notes below its snapshot are retained for audit, not as live instructions.

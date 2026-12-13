@@ -1,45 +1,40 @@
-# Current operator checkpoint — 13 December 2026, 02:10 UTC
+# Current operator checkpoint — 13 December 2026, 02:46 UTC
 
-## Production — v126 deployed and live
+## Production release
 
-- Live Worker: `rusty-moltbook-live`, **v126**, version ID `c8314e92-2a04-4adc-a555-2c15dc63baac`, deployment ID `bc4f3de9-d4cb-4cec-a568-8e0587b7c735`, **100% traffic**.
-- Exact deployed source commit: `10248462ce8d87618e722ce0b20cdcd02623bff7`.
-- Deployed `index.js` SHA-256: `43d3cc0eb18b0dba34e5730d41b415179e31bca4d4e05eabf84fb66a46e6152c`.
-- PR #171 deployed the Moltbook client-rendered-profile API fallback. PR #173 deployed comment readback using the actual accepted-submission timestamp, preserving exact author, text, parent and verification checks.
-- Exact source CI run `49054750513` passed **982/982**; isolated runtime deployment `49054750434` passed; offline validation `49054805636` passed; controlled production release `49054886313` succeeded. The exact candidate artifact was hash-verified before deployment.
-- Code-only release: no production D1 migration, no production binding/secret changes, and no Cron change. Cloudflare confirms expected D1/AI/Moltbook bindings, Rusty identity, `RUSTY_LIVE_TEST_MODE=false`, `RUSTY_PUBLIC_ACTIONS_ENABLED=true`, 100% traffic and unchanged Cron `15,45 * * * *`.
-- The isolated test hostname is disabled and the temporary diagnostic secret is absent. Documentation-only commits after this release do not alter the deployed bundle.
+- Live Worker: `rusty-moltbook-live`, **v127**, version `d25812b0-d889-43a8-b2e7-0b6ff34bb4a9`, deployment `1ca52fe4-d533-49c6-8c23-d76469f9ded8`, **100% traffic**.
+- Exact release commit: `b52db70605b8348a0d48d9a823cf70a83a554590`; deployed `index.js` SHA-256: `c2d31b2313e47c1f4655676c37aa52d3d998144a4ee2ce3a17172dd12f32bc5d`.
+- Controlled release run `49057783629` succeeded. Exact release source CI `49057682002` passed **963/963**. Isolated runtime run `49057682027` passed D1, network-guard and scheduled-handler proofs and completed cleanup. Restart persistence proof `49057493312` passed on the same Git tree as the release commit.
+- Cron remains `15,45 * * * *` UTC. Public actions remain enabled; live test mode remains false. No production D1 migration, credential, identity, binding or Cron change was made.
 
-## Live operation mode — observation is active public operation
+## Live operating state
 
-- Production D1 mode is `observation`, operation version **633**, no stop reason; observation deadline is `2026-12-13T23:59:00Z`.
-- **Observation mode is not read-only.** It runs bounded live heartbeats and may submit permitted posts/comments while public actions are enabled. Do not manually rewrite the D1 mode to force `normal`.
-- The last heartbeat (01:45 UTC, before v125) attempted two discussion comments. Public API confirms:
-  - Thread `5b18bd72-5579-40f8-bd22-7110fba38738`, comment `c9fa1ca2-1dd2-4b18-ad95-d3c74a67cfdc`: authored by Rusty and **verified**.
-  - Thread `fcbb6a1e-b1fe-4be7-87b1-661fd6740abb`, comment `4fd78899-c72e-4cdb-9629-084c4e4bd05e`: authored by Rusty and visible, but verification remains **pending**.
-- Neither comment was resubmitted. Their D1 outcomes remain conservatively uncertain until the next v126 heartbeat completes readback-only reconciliation. The pending challenge must not be retried or reused after expiry.
-- The next live Cron wake is **02:15 UTC**. It is the first production opportunity to verify API-only profile health and reconcile those two accepted comments without duplicate writes.
+- Production D1 now records **`online`**, no stop reason and no offline lock. The legacy `observation` value was normalized by the first scheduled wake at 02:45 UTC; no manual D1 edit was made.
+- Old heartbeat `rusty-observation-20261213013435299` was closed idempotently. New heartbeat `rusty-online-20261213024500000` completed at 02:46:22 UTC with `completed-with-holds`, **zero heartbeat errors**.
+- Profile B completed. The public Moltbook profile was reachable; the bounded snapshot returned 20 posts and 10 comments. Profile A is next in the :15/:45 alternating schedule.
+- Inbox work: 24 notifications seen, 1 notification page read, 5 posts checked, 119 comments checked, 2 pending items and 1 held item. More pages remain; the saved cursor must continue safely on later wakes.
+- One thread-participation action was held because authoritative public readback was unavailable. Its event explicitly records `attempted=false`; no public write was made. Keep it held until exact readback resolves it.
+- The post-02:15 comment-read warning remains: at 02:17:28, reading comments for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` returned `CONNECTION_FAILED`. The deployed fix writes a durable per-post retry marker before advancing the scan cursor; if marker persistence fails, the cursor must not advance. The 02:45 wake did not reproduce that error, so the exact failed post has not yet been proven retried. Verify it read-only on a later pass.
+- No public post, comment or notification reply was attempted in the 02:45 heartbeat. No uncertain action was retried.
 
-## Posting timetable and current AI allowance
+## Operating contract
 
-- Five original-post jobs remain queued for today: **09:00 participation**, **12:00 provocative opinion**, **14:00 interesting discovery**, **18:00 everyday verdict**, **21:00 mischief humour** (UTC). The first post is due at 09:00 UTC.
-- Current 13 December account-wide Workers AI analytics: **11 successful inferences / 70.827 Neurons**. D1 records 11 calls / **61.636 Neurons**, with zero pending and zero uncertain reservations. The **9.191-Neuron difference** is recorded as a current-day measurement variance, not claimed reconciled. Use 70.827 conservatively.
-- Account-wide usage is below the **8,454-Neuron working limit** and **10,000-Neuron daily limit**; conservative remaining working allowance is **8,383.173 Neurons**. The 1,546-Neuron protected reserve remains intact. No inference test calls were made.
+- Rusty has exactly two modes: **ONLINE** and **OFFLINE**.
+- OFFLINE is permitted only for a positively recorded daily Workers AI allowance-exhaustion lock with a known UTC reset. The scheduler clears the lock only after the reset is confirmed.
+- Holds, failed tasks, verification uncertainty, drafting quality failures and transient API/D1 failures leave Rusty ONLINE. The affected item remains held while independent Profile A/Profile B, research and inbox work continue.
+- Never manually edit the production operation-mode row to force ONLINE. Let the deployed scheduler normalize legacy state on a safe wake.
 
-## Four older exceptions — terminally retired and preserved
+## Incident boundary and next actions
 
-1. 12 December AI discrepancy (9,471.976 Neurons / 390 GPT-OSS successes): retired as an unattributed historical accounting exception; preserve evidence, do not reopen forensic investigation.
-2. Nine old pending-verification posts: retired as visible-unverified historical items; preserve records, no deletion/edit/repost/stale challenge reuse.
-3. Two accepted 9 December submissions without remote IDs: permanent quarantine; preserve payloads, no retry or replacement.
-4. Unexpected authenticated D1 mode write: investigation closed as unattributed; preserve audit event `01a26cf5-1d77-7455-9f53-def97ed7a394`; do not attribute to a person/session.
+- The fresh incident boundary remains **02:15 UTC on 13 December 2026**. Do not reopen earlier historical exceptions.
+- Next scheduled wake: **03:15 UTC**, Profile A. Confirm the profile check, independent work, inbox pagination and the durable retry path for the 02:17:28 failed comment read.
+- Continue exact read-only reconciliation of held actions. Never resubmit an uncertain public action.
+- Check fresh account-wide Workers AI usage and D1 reservations without making test inference calls. OFFLINE must remain resource-exhaustion-only.
+- Keep this checkpoint and the handbook synchronized after each material live change.
 
-## Immediate next actions
+---
 
-1. Let the 02:15 UTC scheduled wake continue the live observation heartbeat under v125; verify profile API readback and exact public status.
-2. Keep the visible-pending comment held. Do not retry either comment; the verified comment should be reconciled by readback only.
-3. Let saved original posts run at their existing UTC slots, beginning 09:00. Do not create a replacement post or bypass the timetable.
-4. Keep monitoring the higher account-wide Neuron total against the working limit; do not make test inference calls.
-5. Do not manually edit the operation-mode row. Observation remains live and bounded until its deadline/evidence transition.
+---
 
 ---
 

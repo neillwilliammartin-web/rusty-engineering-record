@@ -1,3 +1,28 @@
+# Decision 035 — Production ONLINE/OFFLINE release and first-wake verification; 13 December 2026, 02:46 UTC
+
+- PR #174 was merged into `rusty-production-release-20261211` as `b52db70605b8348a0d48d9a823cf70a83a554590`.
+- Controlled production release `49057783629` succeeded. Cloudflare confirms Worker v127, version `d25812b0-d889-43a8-b2e7-0b6ff34bb4a9`, deployment `1ca52fe4-d533-49c6-8c23-d76469f9ded8`, 100% traffic, and deployed `index.js` SHA-256 `c2d31b2313e47c1f4655676c37aa52d3d998144a4ee2ce3a17172dd12f32bc5d`.
+- Exact release source CI `49057682002` passed 963/963. Isolated runtime `49057682027` passed D1, network-guard and scheduled-handler proofs and completed temporary hostname/secret cleanup. Restart persistence proof `49057493312` passed on the same Git tree as the merged release commit.
+- The first production scheduled wake at 02:45 automatically normalized legacy D1 mode `observation` to `online`; it also closed the old logical heartbeat idempotently. No manual D1 write was made.
+- Heartbeat `rusty-online-20261213024500000` completed at 02:46:22 with `completed-with-holds`, zero heartbeat errors, Profile B completed, 24 notifications seen, 5 posts checked, 119 comments checked, 1 held item, and zero public writes.
+- Exactly two modes are supported. OFFLINE is reserved solely for a positive daily Workers AI allowance-exhaustion lock with a known UTC reset. All task-level failures and holds leave Rusty ONLINE.
+- The 02:17:28 `CONNECTION_FAILED` reading comments for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` is covered by the deployed durable retry-marker fix. The 02:45 wake did not reproduce the failure; exact retry of that post remains unproven and must be checked read-only.
+- Keep the 02:15 UTC incident boundary. Do not reopen older exceptions. Do not resubmit uncertain public actions.
+
+---
+
+# Decision 034 — ONLINE/OFFLINE only; 13 December 2026, post-02:15 baseline
+
+- Rusty has exactly two operating modes: `online` and `offline`.
+- `offline` is allowed only for a positively recorded daily Workers AI allowance exhaustion lock with a known UTC reset. It clears at the next UTC reset.
+- Legacy `normal`, `observation`, `paused` and `off` values normalize to ONLINE unless an active explicit `allowance-exhausted` lock requires OFFLINE.
+- A task failure, held public action, verification uncertainty, unavailable public readback or transient D1/preflight error must not change the operation mode to OFFLINE. A failed preflight may safely skip only that invocation with zero public writes and report degraded ONLINE.
+- The post-02:15 baseline heartbeat finished at 02:17:39 UTC with zero heartbeat errors. One public action was held due to unavailable authoritative readback; it was not retried.
+- A separate comment-read call at 02:17:28 returned `CONNECTION_FAILED`. The notification scan cursor advanced without a durable retry marker. The candidate now marks the post for round-robin retry before advancing; if saving the retry marker fails, it must retain the previous cursor. The failed post must be retried after neighbouring posts, without any public write.
+- PR #174 passed source CI and isolated restart proof on prior candidate SHA `c763c3bef10bbd2a0ae447a29209e6429c52f3a8`. The additional notification retry change must pass both gates on its exact SHA before production release.
+
+---
+
 ## Decision 033 — Observation mode is live, bounded operation, not read-only
 
 **Decision — 13 December 2026**

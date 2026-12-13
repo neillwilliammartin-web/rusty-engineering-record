@@ -205,10 +205,29 @@ test('reused pending reservation is reconciled by authoritative readback and nev
   const base = makeJob('thread-participation', 'recover-1');
   const job = createJob({ ...base, payload: { ...base.payload, followUp: true, followUpCount: 2, pendingReplyJobId: base.id, lastCommentCount: 4, lastCommentIds: ['human-4'], newCommentsSinceJoin: 3 } });
   await repository.reserveCommunityAction({ idempotencyKey: `${job.idempotencyKey}:community:2026-12-07:first-attempt`, actionType: job.kind, now });
+  const savedSubmissionEvidence = {
+    accepted: true,
+    verificationRequired: false,
+    verificationStatus: 'not-required',
+    verified: true,
+    remoteId: 'comment-recovered',
+    submittedAt: '2026-12-07T12:00:03.000Z'
+  };
+  ports.storage.outcomes.push({
+    actionId: job.id,
+    idempotencyKey: job.idempotencyKey,
+    transportOutcome: 'accepted',
+    recordedAt: '2026-12-07T13:00:00.000Z',
+    submissionEvidence: savedSubmissionEvidence
+  });
+  ports.storage.getPublicOutcome = async actionId =>
+    [...ports.storage.outcomes].reverse().find(outcome => outcome.actionId === actionId) ?? null;
   const result = await runHeartbeat({ runId: 'recover-run', leaseMs: 60_000, jobs: [job], heartbeatState: h.heartbeatState }, ports);
   assert.equal(result.job.state, 'completed');
   assert.equal(result.reconciledExistingReservation, true);
   assert.equal(calls.submits.length, 0);
+  assert.deepEqual(calls.readbackSubmissions[0], savedSubmissionEvidence,
+    'recovery must pass original submission evidence, never the later outcome-recorded timestamp');
   assert.equal(conversationRecords.length, 1);
   assert.equal(conversationRecords[0].pendingReplyJobId, null);
   assert.equal(conversationRecords[0].followUpCount, 2);
