@@ -2,14 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ensureDailyPostJobs } from '../../src/application/post-scheduling.js';
 import { createJob } from '../../src/domain/jobs.js';
+import { createDailyPostSlots } from '../../src/domain/post-slots.js';
+import { createJob } from '../../src/domain/jobs.js';
 
 function createRepository({ existingSlots = [], existingJobs = [], intents = [], outcomes = [] } = {}) {
   const slots = new Map(existingSlots.map(slot => [slot.key, structuredClone(slot)]));
   const jobs = new Map(existingJobs.map(job => [job.id, structuredClone(job)]));
+  const intents = new Map(existingIntents.map(intent => [intent.id, structuredClone(intent)]));
+  const outcomes = new Map(existingOutcomes.map(outcome => [outcome.actionId, structuredClone(outcome)]));
   const savedIntents = new Map(intents.map(item => [item.id, structuredClone(item)]));
   const savedOutcomes = new Map(outcomes.map(item => [item.actionId, structuredClone(item)]));
   return {
-    slots, jobs,
+    slots, jobs, intents, outcomes,
     async listPostSlots(localDate) { return [...slots.values()].filter(slot => slot.localDate === localDate); },
     async upsertPostSlot(slot) {
       const existing = slots.get(slot.key);
@@ -18,6 +22,8 @@ function createRepository({ existingSlots = [], existingJobs = [], intents = [],
       return structuredClone(slot);
     },
     async getJob(id) { return jobs.has(id) ? structuredClone(jobs.get(id)) : null; },
+    async getPublicActionIntent(id) { return intents.has(id) ? structuredClone(intents.get(id)) : null; },
+    async getPublicOutcome(id) { return outcomes.has(id) ? structuredClone(outcomes.get(id)) : null; },
     async getPublicActionIntent(id) { return savedIntents.has(id) ? structuredClone(savedIntents.get(id)) : null; },
     async getPublicOutcome(id) { return savedOutcomes.has(id) ? structuredClone(savedOutcomes.get(id)) : null; },
     async saveJob(job) { jobs.set(job.id, structuredClone(job)); return structuredClone(job); },
@@ -88,4 +94,66 @@ test('an accepted uncertain scheduled post is parked for readback and never requ
   assert.equal(repository.jobs.get(id).state, 'held');
   assert.equal(repository.jobs.get(id).reason, 'public-action-intent-conflict');
   assert.equal(repository.jobs.get(id).nextAttemptAt, null);
+});
+
+
+test('an uncertain accepted scheduled post is held for readback and never requeued from its queued slot', async () => {
+  const localDate = '2026-12-13';
+  const slot = createDailyPostSlots(localDate).find(item => item.name === 'everyday-verdict');
+  const jobId = 'scheduled-post:' + slot.key;
+  const payload = { text: 'The exact original 18:00 post text.' };
+  const existingJob = createJob({
+    id: jobId,
+    idempotencyKey: 'post-slot:' + slot.key,
+    priority: 1,
+    state: 'queued',
+    reason: 'scheduled-original-post',
+    kind: 'post',
+    sourceId: slot.key,
+    payload,
+    scheduledAt: slot.scheduledAtUtc,
+    createdAt: '2026-12-13T18:16:00.000Z'
+  });
+  const repository = createRepository({
+    existingSlots: [slot],
+    existingJobs: [existingJob],
+    existingIntents: [{
+      id: jobId,
+      idempotencyKey: existingJob.idempotencyKey,
+      kind: 'post',
+      sourceId: slot.key,
+      payload,
+      createdAt: existingJob.createdAt
+    }],
+    existingOutcomes: [{
+      actionId: jobId,
+      idempotencyKey: existingJob.idempotencyKey,
+      transportOutcome: 'accepted',
+      submissionEvidence: { remoteId: 'uncertain-18-00-post-id' },
+      publicReadback: 'not-visible',
+      resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-not-confirmed' }
+    }]
+  });
+
+  await ensureDailyPostJobs({
+    repository,
+    at: '2026-12-13T18:45:00.000Z',
+    liveStartedAt: '2026-12-13T00:00:00.000Z'
+  });
+
+  assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.jobs.get(jobId).reason, 'public-action-intent-conflict');
+  assert.equal(repository.jobs.get(jobId).nextAttemptAt, null);
+  assert.equal(repository.slots.get(slot.key).state, 'queued',
+    'the slot may remain visible as queued, but its existing held job must prevent a fresh submission');
+
+  await ensureDailyPostJobs({
+    repository,
+    at: '2026-12-13T19:00:00.000Z',
+    liveStartedAt: '2026-12-13T00:00:00.000Z'
+  });
+
+  assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.jobs.get(jobId).reason, 'public-action-intent-conflict');
+  assert.equal(repository.jobs.size, 5, 'the existing uncertain job is not duplicated');
 });
