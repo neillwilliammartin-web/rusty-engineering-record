@@ -397,6 +397,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   for (const input of inputs) {
     const prompt = input.messages[0].content;
     for (const lesson of lessons) assert.ok(prompt.includes(lesson), `missing protected lesson: ${lesson}`);
+    assert.match(prompt, /at least 9\/10/iu);
     assert.ok(input.messages.reduce((sum, message) => sum + message.content.length, 0) <= 1_800);
   }
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
@@ -652,9 +653,10 @@ test('compact initial-discussion prompts retain several carried-forward editoria
     }
   });
   assert.equal(result.accepted, true);
-  assert.match(prompt, /LESSON_ORIGINALITY: use a fresh angle\./u);
-  assert.match(prompt, /LESSON_SPECIFICITY: cite one concrete detail\./u);
-  assert.match(prompt, /LESSON_READER_VALUE: explain the practical consequence\./u);
+  assert.match(prompt, /Use a fresh angle and avoid familiar stock phrasing or repeated joke mechanisms\./u);
+  assert.match(prompt, /Anchor the reply in one precise detail from this exact discussion\./u);
+  assert.match(prompt, /Make the useful implication explicit with a reason, distinction, consequence or genuine question\./u);
+  assert.match(prompt, /at least 9\/10/iu);
 });
 
 test('comment writer rejects longer multi-sentence answers under the one-sentence limit', async () => {
