@@ -658,8 +658,8 @@ test('notification reply writing uses the shared current research and Rusty crea
   });
 
   const result = await runtime.ports.notifications.sync({ now });
-  assert.equal(result.replyJobsCreated, 1);
-  assert.equal(aiCalls.length, 1);
+  assert.equal(result.replyJobsCreated, 1, JSON.stringify(result));
+  assert.equal(aiCalls.length, 1, JSON.stringify(result));
   const prompt = aiCalls[0].input.messages.map((message) => message.content).join('\n');
   assert.match(prompt, /Fresh robotics kettle research/);
   assert.match(prompt, /cockneyVocabulary/i);
@@ -711,7 +711,7 @@ test('notification writer preserves the real reason when a generated draft is in
 
   const result = await runtime.ports.notifications.sync({ now });
   assert.equal(result.replyJobsCreated, 0);
-  assert.ok(result.warnings.some(warning => warning.includes('notification-reply-incomplete-or-too-long')));
+  assert.ok(result.warnings.some(warning => warning.includes('notification-reply-incomplete-or-too-long')), JSON.stringify(result));
   assert.equal(result.warnings.some(warning => warning.includes('ai-writing-proof-missing')), false);
 });
 
@@ -763,8 +763,8 @@ test('notification output-limit repair gets a larger token budget and can save a
   });
 
   const result = await runtime.ports.notifications.sync({ now });
-  assert.equal(aiCalls.length, 2);
-  assert.deepEqual(aiCalls.map(call => call.input.max_tokens), [64, 320]);
+  assert.equal(aiCalls.length, 2, JSON.stringify(result));
+  assert.deepEqual(aiCalls.map(call => call.input.max_tokens), [64, 320], JSON.stringify(result));
   assert.equal(result.replyJobsCreated, 1);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.state, 'queued');
