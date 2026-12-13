@@ -1,13 +1,14 @@
-# Branch / PR checkpoint — 2026-12-13T16:27:03Z — RUSTY-20261213-1600-002
+## Current verified snapshot — 2026-12-13T16:33:49Z
 
-- Production v152 is deployed at 100% traffic: version `a7f4379f-0e4c-4b4f-877e-1016e846b7b1`, deployment `0562bf92-e4b9-4e9d-8251-2df63f29efe0`; release commit `1fc44afc6c9ef65e6f6c0a532cf8c9cab986cd50`; deployed index.js SHA-256 `931d6d7017b6e2b722ee52f061b4b82e64f3924a9adbbee0012424b40ef8d2d8`. Source CI `49133392108` passed 1,044/1,044 and four offline benchmarks; isolated runtime `49133392153` and controlled release `49133686214` passed.
-- PR #253 merged and deployed the exact profile-comment readback fix. PR #251 is closed as stale. New PR #254 is open, branch `rusty-backlog-reliability-v2-20261213`, exact head `9145d432335e84c907f4d9cb2069c2dd42d20d53`, base deployed release commit.
-- PR #254 covers first-pass post quality, protected task/seed, concise failed-category repair guidance, one shared editorial repair allowance, and deterministic no-cue verification retry. No threshold or challenge safety checks are relaxed.
-- Previous exact-head Source CI `49133847821` failed one hard-coded failed-category assertion; regression now derives actual failed categories from the scorer. Challenge replay `49133847825` passed. New exact-head Source CI `49134109335` and challenge replay `49134109340` are queued.
-- Live 16:15 heartbeat confirmed one fresh verified comment while one older uncertain reservation remained held. No replay. Next natural heartbeat 16:45; no manual invocation.
-- Next: require green exact-head CI/replay, merge only after review, release Source CI, isolated restart/cleanup, controlled promotion and exact deployed hash verification.
+- Production ONLINE: Worker v153, version f8c973cc-77e5-47ae-b526-83743b92fe66, deployment b1ed94b3-7253-417c-a097-476af467f26d, 100% traffic from 2026-12-13T16:33:44.200870Z. Release commit d6deed4f12bbed11be04049e05192d68f724a360; deployed index.js SHA-256 56e67c4e8ddd392bcbf632b26783573643ce56b4887fca29645640637a4b4aaa; source-map SHA-256 1b2c45d77ab93cfc14a699c93d9c53261b8ef4ea7aa7136f1dce128bd3102b4a; candidate archive SHA-256 f0b75920963e6a2c2c17aadaaf375e54c60cf3df5a73b086fa9fd7a34290113e. Production D1/AI bindings, agent identity, public-action setting and Cron 15,45 * * * * verified by controlled release run 49134779116.
+- PR #253's profile-feed parent-metadata correction is deployed in v152 and retained in v153. Missing parent metadata is unknown only when exact comment ID, content, author and target post match; explicit mismatches and strict thread checks remain.
+- PR #254 is merged as d6deed4f12bbed11be04049e05192d68f724a360 and deployed in v153. Release Source CI 49134492019 passed 1,047 tests with zero failures, generated exact-SHA artifact and passed all four 9/10 offline benchmarks. Isolated runtime 49134492082 passed D1/network/scheduled-handler/two-version restart/cleanup. Controlled release 49134779116 verified the exact artifact hash, bindings, 100% traffic and unchanged Cron.
+- The 16:15 natural heartbeat completed at 16:17:08.410Z: one public comment attempted and confirmed, zero posts, one older held action, zero runtime errors. Fresh comment 2e7ebdf5-0596-421f-94d9-16968cf2d2ff passed verification in two parses and was publicly read back visible/Verified. The older 15:45 reply remains queued for readback-only recovery; its previous action outcome still says uncertain. Do not replay it.
+- Scheduled-post first-pass rubric, task/seed-preserving repair, shared one-repair allowance and deterministic challenge retry changes are now deployed. The 9/10 gate, category floor, premise alignment, force-direction, dimensions, confidence/evidence and one-use no-replay safeguards remain unchanged.
+- No production D1 mutation, public test write, manual heartbeat, mode change, quota change or Cron change was made.
 
 ---
+
 
 # Branch / PR checkpoint — 2026-12-13T16:23:03Z — RUSTY-20261213-1600-002
 
