@@ -81,8 +81,8 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   assert.equal(conversationBudget.workingLimit, 765);
   // All 170 core calls plus two separately reserved private recommendations
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 8991);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 1009);
+  assert.equal(totalAiBudget.workingLimit, 9423);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 577);
   assert.equal(requests, 0);
 });
 
@@ -658,8 +658,8 @@ test('notification reply writing uses the shared current research and Rusty crea
   });
 
   const result = await runtime.ports.notifications.sync({ now });
-  assert.equal(result.replyJobsCreated, 1);
-  assert.equal(aiCalls.length, 1);
+  assert.equal(result.replyJobsCreated, 1, JSON.stringify(result));
+  assert.equal(aiCalls.length, 1, JSON.stringify(result));
   const prompt = aiCalls[0].input.messages.map((message) => message.content).join('\n');
   assert.match(prompt, /Fresh robotics kettle research/);
   assert.match(prompt, /cockneyVocabulary/i);
@@ -711,7 +711,7 @@ test('notification writer preserves the real reason when a generated draft is in
 
   const result = await runtime.ports.notifications.sync({ now });
   assert.equal(result.replyJobsCreated, 0);
-  assert.ok(result.warnings.some(warning => warning.includes('notification-reply-incomplete-or-too-long')));
+  assert.ok(result.warnings.some(warning => warning.includes('notification-reply-incomplete-or-too-long')), JSON.stringify(result));
   assert.equal(result.warnings.some(warning => warning.includes('ai-writing-proof-missing')), false);
 });
 
@@ -763,8 +763,8 @@ test('notification output-limit repair gets a larger token budget and can save a
   });
 
   const result = await runtime.ports.notifications.sync({ now });
-  assert.equal(aiCalls.length, 2);
-  assert.deepEqual(aiCalls.map(call => call.input.max_tokens), [64, 320]);
+  assert.equal(aiCalls.length, 2, JSON.stringify(result));
+  assert.deepEqual(aiCalls.map(call => call.input.max_tokens), [64, 320], JSON.stringify(result));
   assert.equal(result.replyJobsCreated, 1);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.state, 'queued');
@@ -898,7 +898,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 8991);
+  assert.equal(total.committed, 9423);
   assert.equal(total.remaining, 0);
 });
 

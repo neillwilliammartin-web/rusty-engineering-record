@@ -261,7 +261,7 @@ test('actual production scheduled handler replays posts, community comments and 
     async run(model, input) {
       aiCalls.push({ model, input, at: clock.now() });
       const prompt = JSON.stringify(input).toLowerCase();
-      if (prompt.includes('notification-reply') || prompt.includes('reply to ')) {
+      if (prompt.includes('notification-reply') || prompt.includes('notification reply') || prompt.includes('reply to ')) {
         notificationDraft += 1;
         const sourceNumber = JSON.stringify(input).match(/Number ([0-9]+)[.]/u)?.[1] ?? String(notificationDraft);
         return {
@@ -410,7 +410,7 @@ test('actual production scheduled handler replays posts, community comments and 
   assert.ok(postJobs.every((job) => job?.state === 'completed'), 'all five original posts must complete');
   assert.ok(ordinaryJobs.every((job) => job?.state === 'completed'), 'all 25 community comments must complete');
 
-  assert.ok(notificationJobs.every((job) => job?.state === 'completed'), 'all 25 notification replies must complete');
+  assert.ok(notificationJobs.every((job) => job?.state === 'completed'), 'all 25 notification replies must complete: ' + JSON.stringify({completed: notificationJobs.filter(job => job?.state === 'completed').length, states: notificationJobs.map(job => ({state:job?.state,reason:job?.reason,nextAttemptAt:job?.nextAttemptAt,payload:job?.payload?.draftFailureReason})), notificationDraft, aiCalls: aiCalls.length}));
   assert.ok(notificationsSaved.every((item) => item?.acknowledgedAt), 'notifications are acknowledged only after visible public replies');
   assert.equal(platform.writes.length, 55, 'five posts plus 25 community comments plus 25 notification replies');
   assert.equal(postDraft, 5, 'one original-post draft per daily slot');

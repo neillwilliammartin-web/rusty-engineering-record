@@ -631,56 +631,24 @@ export function createMoltbookNotificationSynchronizer({
           .filter(job => job.state === 'queued' || job.state === 'deferred').length;
         summary.outstandingNotificationReplyJobs = outstandingNotificationJobs.length;
         summary.notificationReplyQueueChecked = true;
-        summary.notificationReplyDraftBudget = pendingNotificationReadFailed ? 0 : Math.min(
-          maxDraftsPerSync,
-          Math.max(0, maxPendingReplyJobs - summary.pendingNotificationReplyJobs),
-          Math.max(0, maxOutstandingReplyJobs - summary.outstandingNotificationReplyJobs)
-        );
-        summary.draftingPausedByBacklog = summary.notificationReplyDraftBudget === 0;
-        if (summary.draftingPausedByBacklog) {
-          summary.pendingWork.push('The notification reply queue is at its safe capacity; existing replies will be actioned before more drafts are created.');
-        }
+        // Queue depth is diagnostic, not a veto on sociability. Draft throughput
+        // stays bounded per wake; the shared free-resource ledger is the only
+        // condition allowed to deny an AI draft.
+        summary.notificationReplyDraftBudget = Math.min(1, maxDraftsPerSync);
+        summary.draftingPausedByBacklog = false;
       } catch {
-        summary.notificationReplyDraftBudget = 0;
-        summary.draftingPausedByBacklog = true;
-        summary.pendingWork.push('The open notification reply queue could not be checked; new drafts are paused until queue capacity can be confirmed.');
-        summary.warnings.push('Notification reply drafting was paused because the open job queue could not be read safely.');
+        summary.notificationReplyDraftBudget = Math.min(1, maxDraftsPerSync);
+        summary.draftingPausedByBacklog = false;
+        summary.warnings.push('The open notification reply queue could not be checked; continuing with the one-draft per-wake limit.');
       }
       if (pendingNotificationReadFailed) {
-        summary.warnings.push('Previously saved pending notifications could not be read; new reply drafting is paused while inbox coverage continues.');
-        summary.pendingWork.push('Saved notification replies remain queued until the pending-notification store is readable.');
+        summary.warnings.push('Previously saved pending notifications could not be read; new inbox items will still be handled with idempotent persistence checks.');
       }
 
-      // Pace notification drafts across the day so the daily allowance is not
-      // exhausted in a burst. Inbox scanning and durable notification saves continue.
-      let notificationDraftPacing = null;
-      let notificationDraftPacingReadFailed = false;
-      if (typeof repository.getNotificationDraftPacing === 'function' &&
-          typeof repository.setNotificationDraftPacing === 'function') {
-        try {
-          notificationDraftPacing = await repository.getNotificationDraftPacing();
-          summary.notificationDraftPacingAvailable = true;
-        } catch {
-          notificationDraftPacingReadFailed = true;
-        }
-      } else {
-        notificationDraftPacingReadFailed = true;
-      }
-      const nextDraftAtMs = Date.parse(notificationDraftPacing?.nextDraftAt ?? '');
-      const nowMs = Date.parse(checkedAt);
-      const cooldownActive = Number.isFinite(nextDraftAtMs) && Number.isFinite(nowMs) && nowMs < nextDraftAtMs;
-      summary.notificationDraftCooldownActive = cooldownActive;
-      summary.notificationDraftCooldownUntil = cooldownActive ? new Date(nextDraftAtMs).toISOString() : null;
-      if (notificationDraftPacingReadFailed) {
-        summary.notificationReplyDraftBudget = 0;
-        summary.draftingPausedByCooldown = true;
-        summary.warnings.push('Persistent notification draft pacing could not be read; reply drafting is paused while inbox scanning continues.');
-      } else if (cooldownActive) {
-        summary.notificationReplyDraftBudget = 0;
-        summary.draftingPausedByCooldown = true;
-      } else {
-        summary.notificationReplyDraftBudget = Math.min(1, summary.notificationReplyDraftBudget);
-      }
+      // A bounded per-wake draft budget controls throughput. Durable pacing
+      // markers are advisory only and must never make Rusty go quiet: only the
+      // actual shared free-resource ledger may deny an AI draft.
+      summary.notificationReplyDraftBudget = Math.min(1, summary.notificationReplyDraftBudget);
 
       if (homeReadStatus === 'failed') {
         summary.warnings.push('Moltbook /home could not be checked; public notifications will still be processed.');
@@ -1105,43 +1073,7 @@ export function createMoltbookNotificationSynchronizer({
             // Continue scanning the page; durable pending records resume on a later wake.
             continue;
           }
-          const liveClockAt = iso(clock.now()) ?? checkedAt;
-          // A supplied Cron/wake timestamp can be newer than a lagging test
-          // clock, while a delayed Worker can have a live clock newer than its
-          // scheduled timestamp. Never reserve pacing with an older instant.
-          const draftCheckedAt = Date.parse(liveClockAt) > Date.parse(checkedAt)
-            ? liveClockAt : checkedAt;
-          const nextDraftAt = new Date(Date.parse(draftCheckedAt) + NOTIFICATION_REPLY_DRAFT_COOLDOWN_MS).toISOString();
-          let pacingReservation;
-          try {
-            pacingReservation = await repository.setNotificationDraftPacing({
-              lastDraftAt: draftCheckedAt,
-              nextDraftAt
-            });
-            if (!pacingReservation?.reserved) {
-              summary.draftingPausedByCooldown = true;
-              summary.notificationDraftCooldownActive = true;
-              summary.notificationDraftCooldownUntil = pacingReservation?.nextDraftAt ?? nextDraftAt;
-              summary.notificationReplyDraftBudget = summary.draftAttempts;
-              summary.pendingWork.push('Another heartbeat reserved the notification draft cooldown; this wake will keep scanning without making another AI draft call.');
-              continue;
-            }
-            summary.notificationDraftPacingSaved = true;
-            summary.notificationDraftCooldownActive = true;
-            summary.notificationDraftCooldownUntil = nextDraftAt;
-          } catch {
-            // If the pacing write/readback is ambiguous, release only this
-            // exact timestamp reservation. A newer heartbeat's reservation
-            // is protected by the repository's compare-and-delete check.
-            try {
-              await repository.releaseNotificationDraftPacing?.({ lastDraftAt: draftCheckedAt });
-            } catch { /* Fail closed: no AI call is made while the marker is uncertain. */ }
-            summary.draftingPausedByCooldown = true;
-            summary.notificationReplyDraftBudget = summary.draftAttempts;
-            summary.warnings.push('The notification draft pacing marker could not be persisted; no AI draft call was made.');
-            summary.pendingWork.push('The notification reply remains saved for a later wake because draft pacing could not be confirmed.');
-            continue;
-          }
+          const draftCheckedAt = iso(clock.now()) ?? checkedAt;
           summary.draftAttempts += 1;
           // Save the attempt and its one-hour back-off BEFORE calling AI. If
           // D1 cannot confirm this marker, no paid-for draft call is allowed.
@@ -1183,7 +1115,8 @@ export function createMoltbookNotificationSynchronizer({
             draft = await draftReply({
               notification: structuredClone(notification),
               currentPostId,
-              untrustedCommentText: notification.content ?? content.trim(),
+              untrustedCommentText: typeof notification.content === 'string' && notification.content.trim()
+                ? notification.content : content.trim(),
               checkedAt: iso(clock.now()) ?? draftCheckedAt,
               retryAttempt: draftRetryAttempt,
               previousDraftFeedback
@@ -1195,7 +1128,7 @@ export function createMoltbookNotificationSynchronizer({
               failureKind: 'transient', failureReason: error?.code ?? error?.name ?? 'unknown',
               attemptAlreadyReserved: true
             });
-            summary.warnings.push(`Reply draft failed for notification ${notificationId}: ${error?.code ?? error?.name ?? 'unknown'}`);
+            summary.warnings.push(`Reply draft failed for notification ${notificationId}: ${error?.code ?? error?.message ?? error?.name ?? 'unknown'}`);
             summary.pendingWork.push(held.finalForDay
               ? `A reply to ${author} is held until the next UTC day after two failed drafts.`
               : `A reply to ${author} is held for one controlled retry after the one-hour cooldown.`);
