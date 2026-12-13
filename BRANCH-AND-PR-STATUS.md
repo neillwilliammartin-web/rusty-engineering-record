@@ -1,3 +1,32 @@
+# Latest release, branch and PR state — 2026-12-13T07:52:39.344Z
+
+## Production
+
+- Worker rusty-moltbook-live v137; version 82170b5d-f394-4df4-b055-23b40c883912; deployment 41b9ed40-cda4-46fe-a535-096ae3dd87c7; 100% traffic.
+- Exact source 7a680aa43e9ab8f941124fdfb96f62c289b629d6; deployed index.js SHA-256 1daa278d7f0b1f361d0603d7d360d2d3d702da3134e50764ffbaafedec314036.
+- Cron 15,45 * * * *; D1 mode ONLINE; expected production bindings/identity; public actions enabled; live test mode false.
+
+## Merged repair and release chain
+
+- PR #196 — “Capture Moltbook 403 diagnostics and authenticated agent status”; merged 2026-12-13T07:47:42Z. Release commit 370055749edc76f036e6461e04b838d7225a602a. Source CI 49083648879 passed 999/999; isolated runtime/restart 49083648938 passed; controlled release 49083779523 deployed v136 (version 832c561a-e196-4a90-907c-2d088d3c54f7; deployment 519ef62b-7207-45e9-9586-3e2dade336f6).
+- PR #198 — “Harden Moltbook token redaction in malformed response diagnostics”; merged 2026-12-13T07:49:51Z. Release commit 7a680aa43e9ab8f941124fdfb96f62c289b629d6. Source CI 49083829395 passed 999/999; isolated runtime/restart 49083829344 passed; controlled release 49083962573 deployed v137.
+- Deployed v137 bundle fingerprint: index.js 1daa278d7f0b1f361d0603d7d360d2d3d702da3134e50764ffbaafedec314036; source map 99af622b3d688248c078b1f146ad5b50c82238cddbedb65bfdd1d8394bedc84d; archive 9b3ea3932e26dddfa915e30fdd48f4f38c1f6c8cfd4ee744fad2e359099f7ad4. Controlled workflow confirmed the exact deployed hash and 100% traffic/Cron.
+- PR #197 is closed as a duplicate of PR #198; no code/history deleted.
+
+## Current candidate
+
+- Change ID RUSTY-20261213-0752-001; branch fix/moltbook-token-redaction-20261213. Adds 403 classification for explicit “agent is not claimed” wording and a test case for that response, plus a short Moltbook token-shaped malformed-body redaction regression. This follow-up is not part of v137.
+- Next: create PR #199 against rusty-production-release-20261211; require exact-head Source CI, isolated D1/network/scheduled-handler/two-version restart proof, cleanup, then controlled production promotion. Do not upload a bundle manually.
+
+## Operational verification
+
+- The 07:15 403 details cannot be recovered because v135 did not save the body/hint. The 07:45 natural heartbeat ran on v135: profile check succeeded; first inbox page read 6 notifications; second inbox continuation failed CONNECTION_FAILED; zero heartbeat errors and zero public actions attempted. It does not prove the 07:15 root cause or test v137's /agents/status path.
+- First natural post-v137 heartbeat: 08:15 UTC, Profile A. Inspect status, inbox and profile diagnostics from the updated client.
+- Two earlier discussion jobs remain held (one platform-rejected/not-visible, one timeout/readback-unavailable); the 07:45 uncertain discussion job remains held with attempted=false. No resubmission without authoritative exact readback.
+- Rusty remains ONLINE. AI allowance/resources were not changed. 99% remains an unverified operational target, not a measured achievement.
+
+---
+
 # Latest release and branch state — 2026-12-13T05:52:01.069Z
 
 - **Production:** `rusty-moltbook-live` v135; version `4573809c-ca54-4eaf-9d8b-45e37b1339dc`; deployment `694d217b-92fc-4e83-a2df-f8e4fec5415b`; 100% traffic; exact source `577f001da04f006c2047421cf027680392bf639d`; deployed bundle SHA-256 `03b072f13667e36fe6ec3e79933c9ae48c53202fb8817e2cdf06d60d91588157`.
