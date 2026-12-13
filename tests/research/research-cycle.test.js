@@ -862,7 +862,7 @@ test('agent discovery is profile A only and conversations are profile B only', a
 });
 
 
-test('editorial failures are taught on the spot and the same discussion gets one bounded scheduled repair', async t => {
+test('a rejected discussion draft is closed after one bounded repair and is not requeued', async t => {
   const { repository } = await temporaryRepository(t);
   const queued = [];
   const inputs = [];
@@ -925,14 +925,15 @@ test('editorial failures are taught on the spot and the same discussion gets one
   });
   assert.equal(first.initialCommentsSkipped, 1);
   let candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
-  assert.equal(candidate.status, 'ai-deferred');
+  assert.equal(candidate.status, 'ai-skipped');
   assert.equal(candidate.draftQaAttemptCount, 1);
   assert.deepEqual(candidate.draftQaFeedback.reasons, [
     'editorial-personality-needs-improvement',
     'editorial-wit-and-edge-needs-improvement',
     'editorial-score-below-threshold'
   ]);
-  assert.equal(candidate.nextAttemptAt, '2026-12-13T08:30:00.000Z');
+  assert.equal(candidate.nextAttemptAt, null);
+  assert.equal(candidate.skipUntil, '2026-12-14T08:00:00.000Z');
 
   const second = await runAutonomousResearchCycle({
     now: '2026-12-13T08:30:00Z',
@@ -941,14 +942,10 @@ test('editorial failures are taught on the spot and the same discussion gets one
     repository: { ...repository, async saveJob(job) { queued.push(job); } }
   });
   candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
-  assert.equal(writerCalls, 2);
-  assert.equal(second.initialCommentsQueued, 1);
-  assert.equal(queued.length, 1);
-  assert.match(inputs[1].writingBrief.instruction, /natural dry, cheeky British voice/u);
-  assert.match(inputs[1].writingBrief.instruction, /fresh, useful point/u);
-  assert.equal(candidate.status, 'join-queued');
-  assert.equal(candidate.draftQaAttemptCount, 0);
-  assert.equal(candidate.draftQaFeedback, null);
+  assert.equal(writerCalls, 1, 'the same failed draft must not consume another AI repair cycle');
+  assert.equal(second.initialCommentsQueued, 0);
+  assert.equal(queued.length, 0);
+  assert.equal(candidate.status, 'ai-skipped');
 });
 
 
