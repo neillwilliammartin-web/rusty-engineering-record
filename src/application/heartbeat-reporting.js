@@ -220,6 +220,8 @@ export function buildHeartbeatReport({
         wakeSlot: event.details?.wakeSlot ?? null,
         unreadCount: event.details?.unreadCount ?? null,
         notificationPagesRead: event.details?.notificationPagesRead ?? 0,
+        inboxRetryAttempts: Number.isInteger(event.details?.inboxRetryAttempts) ? event.details.inboxRetryAttempts : null,
+        errorCode: event.details?.errorCode ?? null,
         notificationPagesRemaining: event.details?.notificationPagesRemaining === true,
         postsAvailableInPage: event.details?.postsAvailableInPage ?? 0,
         postsSelected: event.details?.postsSelected ?? 0,
