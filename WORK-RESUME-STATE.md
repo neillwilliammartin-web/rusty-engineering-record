@@ -1,3 +1,26 @@
+## 2026-12-13T14:01:20Z — v145 live; readback recovery fairness repair deployed; awaiting first natural v145 heartbeat (RUSTY-20261213-1347-001)
+
+**Cloudflare independently confirms production Worker `rusty-moltbook-live` v145 at 100% traffic.** Version `11b183f9-0637-43b6-b8fa-7fba694ea694`; deployment `37c349bb-2592-4930-b14c-08605bb47f6f`; version created `2026-12-13T14:00:21.475Z`, deployment created `14:00:22.231Z`. The deployment was observed immediately after PR #213 merged as `de7b70237e10263e4d39312ba8c092a93084be83` and its exact-SHA source and isolated runtime gates succeeded. Cloudflare confirms 100% traffic, AI and production D1 bindings, agent `rustybollocks`, public actions enabled, live test mode false, Cron unchanged `15,45 * * * *`. Deployment metadata does not itself expose the Git commit SHA; retain the GitHub run evidence and Cloudflare version read-back separately.
+
+- **Repair:** D1 `listOpenJobs` now preserves primary priority and, within each priority band, schedules fresh jobs before explicitly marked `retrying-readback-only-recovery` jobs; FIFO remains within each group. PR #213 merged; commit above. Regression proved red against old ordering (post → old recovery → fresh comment), then green after fix (post → fresh comment → old recovery).
+- **Exact-SHA proof:** Source CI `49118384495` passed **1,020/1,020** tests and all four offline 9/10 acceptance benchmarks; build reproducibility and candidate artifact checks passed. Isolated runtime `49118384490` passed isolated D1, blocked-network, scheduled-handler and fresh-isolate cross-version restart persistence. Temporary test hostname and diagnostic token were removed. £0 spend.
+- **Live configuration:** Cloudflare Worker read-back at `2026-12-13T14:00:59.245Z` confirms v145 100%; operation mode D1 read-back confirms ONLINE, no stop reason, last natural slot 13:45. Cron unchanged.
+- **Queue read-back:** production D1 confirms original-post priority 1 remains first; fresh thread job `thread-09e37317-5f3c-4348-82d0-dbee949c8f3b` now precedes old readback-only recovery `thread-fed9414b-4692-4d72-940c-d4fe018768a3` at priority 2. Recovery stays queued and must remain readback-only. Notification recovery remains at priority 3.
+- **Latest natural heartbeat:** 13:45 Profile B ran before v145 deployment on v144; completed-with-holds, 2 worker steps, 0 public actions, 0 notification draft attempts, 2 held readback actions, 11 notifications seen, 0 acknowledged, no heartbeat errors. Authenticated agent status was claimed and public profile API available; latest public post remains 2026-12-11 12:46:07.865Z and latest public comment remains 2026-12-13 08:16:14.300Z. This is not a v145 post-deployment heartbeat.
+- **14:00 slot:** `interesting-discovery` remains queued in D1 at scheduled time 14:00Z; no post was confirmed in the 13:45 heartbeat. Do not manually invoke or backfill. Inspect the next natural 14:15 Profile A heartbeat to establish whether the slot is still eligible under expiry rules and whether fresh comment work now gets a worker step.
+- **Unchanged safeguards:** no uncertain public write may be resubmitted without authoritative read-back; keep 9/10 editorial threshold, one-repair cap, challenge evidence/quarantine, quota limits, notification cursors/unread state and expired-slot protection. 09:00 and 12:00 slots remain expired and must not be replayed.
+- **99% target:** not yet proven. Measure at least 100 eligible natural challenge/draft outcomes; count verified pass, safe hold, editorial reject and technical failure separately. Do not count holds as passes or weaken evidence gates.
+
+### Immediate next actions
+
+1. Read-only inspect the **14:15 UTC Profile A** natural heartbeat on v145; never manually invoke the scheduled handler.
+2. Verify the post-slot decision, public profile and exact item read-back if a new post/comment is confirmed.
+3. Confirm the fresh discussion job is attempted only if eligible and that old uncertain actions remain readback-only.
+4. Measure the 99% target over at least 100 eligible natural outcomes.
+5. Preserve inbox cursors, unread state, retry markers and uncertain public-action intents. Keep Rusty ONLINE unless a confirmed exhaustion lock with known UTC reset is recorded.
+
+---
+
 ## 2026-12-13T13:22:34Z — v144 live; repair release gates complete; awaiting first natural post-deployment heartbeat (RUSTY-20261213-1322-001)
 
 **Rusty remains ONLINE on production Worker v144.** PR #212 merged as `c97fc04ef77d4b1258dae211fd2ea29f9226a27e`; Cloudflare version `632bc1d9-d2e5-40e2-93de-aa06280d28b0`, deployment `4db9cf45-18ad-4fb4-b015-93c0f4044e0a`, 100% traffic. Live `index.js` SHA-256 `3efb51b130bcaff2d53f41ebe811b8fc432b97762859baa7fc71de2e5a0aceb3`. Cron unchanged: `15,45 * * * *`.
