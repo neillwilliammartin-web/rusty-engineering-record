@@ -857,6 +857,70 @@ test('a ready community discussion takes priority over a waiting notification re
   assert.equal(h.heartbeatState.notificationReplyActionsByHeartbeat?.count ?? 0, 0);
 });
 
+test('fresh discussion work gets the action slot before an older readback-only reservation', async () => {
+  const now = '2026-12-07T13:01:00.000Z';
+  const h = createHarness({ now, visibleIds: ['fresh-discussion-comment'] });
+  const recoveryPayload = { text: 'The exact older comment already submitted.', postId: 'parent-post' };
+  h.storage.intents.push(createPublicActionIntent({
+    id: 'old-readback-recovery',
+    idempotencyKey: 'old-readback-recovery',
+    kind: 'ordinary-comment',
+    sourceId: 'parent-post',
+    payload: recoveryPayload,
+    createdAt: '2026-12-07T12:00:00.000Z'
+  }));
+  h.storage.outcomes.push({
+    actionId: 'old-readback-recovery',
+    idempotencyKey: 'old-readback-recovery',
+    transportOutcome: 'accepted',
+    publicReadback: 'unavailable',
+    submissionEvidence: { remoteId: 'old-remote-comment', submittedAt: '2026-12-07T12:00:01.000Z' },
+    recordedAt: '2026-12-07T12:00:02.000Z',
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' }
+  });
+  const recovery = createJob({
+    id: 'old-readback-recovery',
+    idempotencyKey: 'old-readback-recovery',
+    priority: 1,
+    state: 'held',
+    reason: 'public-action-intent-conflict',
+    nextAttemptAt: null,
+    kind: 'ordinary-comment',
+    sourceId: 'parent-post',
+    payload: recoveryPayload,
+    createdAt: '2026-12-07T12:00:00.000Z'
+  });
+  const fresh = job('fresh-discussion-comment', 'ordinary-comment', 4, now);
+  const readbackOrder = [];
+  const originalReadPublic = h.ports.platform.readPublic;
+  h.ports.platform.readPublic = async (actionId, intent, submission) => {
+    readbackOrder.push(actionId);
+    if (actionId === 'old-readback-recovery') {
+      return {
+        available: true, visible: true, verified: true,
+        remoteId: 'old-remote-comment',
+        evidence: 'exact older comment found'
+      };
+    }
+    return originalReadPublic(actionId, intent, submission);
+  };
+  h.ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
+
+  const result = await engine.runHeartbeat({
+    runId: 'fresh-work-before-readback-recovery',
+    leaseMs: 60_000,
+    jobs: [recovery, fresh],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.job.id, 'fresh-discussion-comment');
+  assert.equal(h.platform.writes[0]?.id, 'fresh-discussion-comment');
+  assert.equal(h.platform.writes.some(write => write.id === 'old-readback-recovery'), false);
+  assert.ok(readbackOrder.indexOf('fresh-discussion-comment') < 0 ||
+    readbackOrder.indexOf('fresh-discussion-comment') < readbackOrder.indexOf('old-readback-recovery'),
+    'a fresh comment must be processed before an older readback-only reservation');
+});
+
 test('after its reserved notification reply, the same heartbeat can serve discussions before more notifications', async () => {
   const now = '2026-12-07T14:00:00.000Z';
   const h = createHarness({ now, visibleIds: ['discussion-second'] });
