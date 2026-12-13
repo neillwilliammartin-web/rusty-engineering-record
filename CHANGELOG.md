@@ -1,3 +1,15 @@
+## RUSTY-20261213-1215-001 — editorial backlog root cause confirmed; repair candidate prepared
+
+- Natural heartbeat `rusty-online-20261213121500000` was recorded at `2026-12-13T12:15:50.724Z`, Profile A completed, 1 held item, 0 errors, and **0 public actions attempted or confirmed**. It checked 10 notification posts and 344 comments; 50 distinct unread notifications remained across two repeated 50-item snapshots, with 0 acknowledged.
+- The 12:00 scheduled-post job failed its 9/10 editorial gate after two attempts; saved QA score was 7/10, with weak Rusty personality, reader value and wit/edge. Two initial discussion comments each received the single permitted repair and both remained below the gate; no comment was accepted. The usage ledger moved from 5 to 7 scheduled-post calls and 77 to 81 initial-discussion-comment calls.
+- This is a quality/prompt failure, not resource exhaustion. The internal ledger showed 7,608.1273 Neurons remaining of the 8,454 working limit, with resource buckets available and no exhaustion lock. Rusty remains ONLINE.
+- Source inspection identified the contributing defects: compact post/comment prompts did not reliably preserve the full editorial gate and per-category QA lessons; the research-cycle comment repair path did not consistently carry the prior QA rules; scheduled-post job feedback was not consistently represented as a separate protected writing-brief field; and learned verification guidance could consume prompt budget without keeping all evidence/ambiguity invariants fixed.
+- Candidate PR #210 restores the static 9/10 editorial gate, carries job-level and historical post QA lessons into `writingFeedbackRules`, carries comment QA lessons into first drafts and one-shot repairs, and keeps verification safeguards invariant while adding learned lessons. Candidate code commit at this checkpoint: `634d081d62222dabe737f05f30f544cc0606dcc5`; release-runbook guardrails added in `745e5315553ce65d899f3569e05db374dc1b5ec9`. Exact-head Source CI and challenge replay must pass before merge; production is not yet changed.
+- Production remains Worker v143. The last public-profile snapshot (11:45 UTC) still listed 08:16 UTC as the latest comment; the 12:15 heartbeat confirmed no new public comment or post. No backfill, replay, manual heartbeat, D1 migration, mode change, Cron change, secret change or paid spend.
+- Next natural heartbeat: **12:45 UTC, Profile B**. Preserve unread state, retry markers, held work and uncertain public actions; no resubmission without authoritative readback.
+
+---
+
 ## RUSTY-20261213-1145-001 — natural Profile B heartbeat on v143
 
 - Heartbeat `rusty-online-20261213114500000`, scheduled slot `2026-12-13T11:45:00.000Z`; started `2026-12-13T11:45:47.825Z`, finished `2026-12-13T11:46:49.014Z`. Two worker steps on v143 (`a00af63f-143b-42d9-a336-3e91cf817fd6`); completed-with-holds; Profile B completed; 0 heartbeat errors. No manual scheduled-handler invocation.
