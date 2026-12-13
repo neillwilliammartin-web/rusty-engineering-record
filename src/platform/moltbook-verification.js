@@ -470,7 +470,7 @@ function evidenceOccursInSource(source, evidence) {
 }
 
 function containsNoisyTerm(value, terms) {
-  const tokens = String(value ?? '').toLowerCase().split(/\s+/u).map(normalizeEvidence).filter(Boolean);
+  const tokens = String(value ?? '').toLowerCase().match(/[a-z]+/gu) ?? [];
   const targets = Array.isArray(terms) ? terms : [terms];
   for (const rawToken of tokens) {
     const token = collapseRepeatedLetters(rawToken);
@@ -820,26 +820,6 @@ function unitSignatureBeforeEvidence(challengeText, evidence) {
   const distinctSourceUnits = [...new Set(tokens.map(canonicalUnitWord).filter(Boolean))];
   if (!unit || distinctSourceUnits.length !== 1 || sourceUnits !== '*' + unit) return '';
   return sourceUnits;
-}
-
-function sourceDimensionForEvidence(challengeText, evidence) {
-  const tokens = normalizeCueTokens(challengeText);
-  const phraseTokens = normalizeCueTokens(evidence);
-  if (!tokens.length || !phraseTokens.length) return null;
-  for (let start = 0; start <= tokens.length - phraseTokens.length; start += 1) {
-    if (!phraseTokens.every((token, offset) => tokens[start + offset] === token)) continue;
-    const prefix = normalizeEvidence(tokens.slice(Math.max(0, start - 5), start).join(''));
-    if (/(?:speed|velocity)(?:of)?$/u.test(prefix)) return 'speed';
-    if (/(?:force)(?:of|is)?$/u.test(prefix)) return 'force';
-
-    // Ground dimensions from a unit immediately following the exact operand.
-    const localUnits = unitSignatureAfterEvidence(challengeText, evidence);
-    if (localUnits.includes('*newton')) return 'force';
-    if (localUnits.includes('|/second') || localUnits.includes('|/hour')) return 'speed';
-
-    return null;
-  }
-  return null;
 }
 
 function physicalDimension(value) {
@@ -1236,7 +1216,6 @@ function deriveGroundedEvidence(value, challengeText) {
     operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, forceChangeEvidence) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(forceQuestion);
   const explicitForceScale = forceDimension && groundedOperator === '*' &&
-    !containsNoisyTerm(challengeText, ['velocity', 'speed']) && !singleGroundedSpeedUnitSignature(challengeText) &&
     operationCueMatches(OPERATOR_INFERENCE_CUES['*'], challengeText) && containsNoisyTerm(forceQuestion, ['force']);
   const inheritedForceUnit = Boolean(sourceUnits && (explicitForceIncrease || explicitForceReduction || explicitForceScale) &&
     ((!candidateA?.units && candidateB?.units === sourceUnits) ||
@@ -1287,10 +1266,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
       evidence.question.length < 3 || !evidenceOccursInSource(challengeText, rawEvidence.operandA) ||
       !evidenceOccursInSource(challengeText, rawEvidence.operandB) || !evidenceOccursInSource(challengeText, rawEvidence.question)) return fail('operand-or-question-evidence-not-grounded');
   const rawOperationEvidence = rawEvidence.operation;
-  const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence) ??
-    sourceDimensionForEvidence(challengeText, rawEvidence.operandA);
-  const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence) ??
-    sourceDimensionForEvidence(challengeText, rawEvidence.operandB);
+  const dimensionA = physicalDimension(value.aE ?? value.operandAEvidence);
+  const dimensionB = physicalDimension(value.bE ?? value.operandBEvidence);
   const speedChangeText = normalizeEvidence(evidence.operation + source);
   const speedQuestionText = normalizeEvidence(evidence.question + source).replace(/n+e+w+/gu, 'new');
   const speedMagnitudeChange = (physicalDimension(challengeText) === 'speed' ||
@@ -1310,26 +1287,10 @@ function checkedSolution(value, challengeText, diagnostics = null) {
       /finalspeed/u.test(source)) {
     return fail('multiple-or-conflicting-operation-cues');
   }
-  const questionAndSource = normalizeEvidence(evidence.question + ' ' + source);
-  const asksForceSum = /(?:totalforce|resultantforce|netforce)/u.test(normalizeEvidence(rawEvidence.question));
-  const twoForceOperands = dimensionA === 'force' && dimensionB === 'force';
-  const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source);
-  const explicitForceReduction =
-    operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
-    /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(questionAndSource);
-  const explicitForceIncrease =
-    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
-    /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
-  if (asksForceSum && twoForceOperands && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease) return fail('force-direction-ambiguous');
-
   const detectedOperations = Object.entries(OPERATION_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText)).map(([operator]) => operator);
   if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return fail('multiple-or-conflicting-operation-cues');
-  const totalForceEvidence = value.operator === '+' && dimensionA === 'force' && dimensionB === 'force' &&
-    operationCueMatches(/totalforce/u, rawEvidence.operation) &&
-    operationCueMatches(/totalforce/u, challengeText);
   const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === value.operator) ||
-    (totalForceEvidence && detectedOperations.length === 0) ||
     speedTimeProduct;
   const symbolSupportsOperator = operatorSymbolBetweenEvidence(
     challengeText, rawEvidence.operandA, rawEvidence.operandB, rawOperationEvidence
@@ -1340,6 +1301,20 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   if (!operationCueMatches(OPERATION_CUES[value.operator], rawEvidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-evidence-not-recognised');
   if (evidence.operation.length < 2 && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-symbol-or-cue-not-grounded');
   if (dimensionA && dimensionB && dimensionA !== dimensionB && !speedTimeProduct) return fail('operand-dimensions-conflict');
+  const dimension = source;
+  const questionAndSource = evidence.question + source;
+  const asksForce = physicalDimension(challengeText) === 'force' || containsNoisyTerm(challengeText, ['force']);
+  const hasForceDirection = /(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(dimension);
+  const explicitForceReduction = value.operator === '-' &&
+    operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
+    /(?:remaining|left|reduced|decreased|newforce|newtotal|totalforce)/u.test(questionAndSource);
+  const explicitForceIncrease = value.operator === '+' &&
+    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
+    /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
+  const explicitForceScale = value.operator === '*' &&
+    operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText) &&
+    /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
+  if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
   // If the model quotes only the final word of a compound number, recover the
   // missing tens word only when it is immediately adjacent in the actual puzzle
@@ -2067,22 +2042,26 @@ export function createMoltbookVerificationHandler({
       attempts[0].unitDiagnostics?.operandA === attempts[1].unitDiagnostics?.operandA &&
       attempts[0].unitDiagnostics?.operandB === attempts[1].unitDiagnostics?.operandB;
 
-    // Repeating the same force-direction failure cannot create missing source
-    // direction. Stop after two independent parses rather than spending two
-    // more model calls on the same physical ambiguity.
-    const deterministicOperationFailures = new Set([
-      'force-direction-ambiguous'
-    ]);
-    const firstOperationFailures = (attempts[0]?.localCheckFailures ?? [])
-      .filter(failure => deterministicOperationFailures.has(failure)).sort();
-    const secondOperationFailures = (attempts[1]?.localCheckFailures ?? [])
-      .filter(failure => deterministicOperationFailures.has(failure)).sort();
-    const explicitScalarMultiplierCue = operationCueMatches(OPERATOR_INFERENCE_CUES['*'], challenge.challengeText);
-    const repeatedGroundedOperationFailure = !explicitScalarMultiplierCue && firstOperationFailures.length > 0 &&
-      firstOperationFailures.join('|') === secondOperationFailures.join('|') &&
+    // Two identical independent parses that both reject the same
+    // non-correctable source-grounding failure do not benefit from two more
+    // model calls. Keep the correction path when the source contains an
+    // explicit operation cue the model may have misread.
+    const deterministicFailures = new Set(['force-direction-ambiguous', 'operation-evidence-not-recognised']);
+    const firstDeterministicFailures = (attempts[0]?.localCheckFailures ?? [])
+      .filter(failure => deterministicFailures.has(failure)).sort();
+    const secondDeterministicFailures = (attempts[1]?.localCheckFailures ?? [])
+      .filter(failure => deterministicFailures.has(failure)).sort();
+    const sharedDeterministicFailure = firstDeterministicFailures.find(failure =>
+      secondDeterministicFailures.includes(failure));
+    const sourceHasExplicitOperationCue = Object.values(OPERATION_CUES)
+      .some(pattern => operationCueMatches(pattern, challenge.challengeText));
+    const repeatedGroundedOperationFailure = Boolean(sharedDeterministicFailure) &&
+      (sharedDeterministicFailure === 'force-direction-ambiguous' || !sourceHasExplicitOperationCue) &&
       attempts[0].operandA === attempts[1].operandA &&
       attempts[0].operandB === attempts[1].operandB &&
-      attempts[0].operator === attempts[1].operator;
+      attempts[0].operator === attempts[1].operator &&
+      attempts[0].evidence?.operation === attempts[1].evidence?.operation &&
+      attempts[0].evidence?.question === attempts[1].evidence?.question;
 
     // Rusty gets one bounded correction opportunity for correctable local
     // failures. The failed checks are fed back as learning guidance; no answer
