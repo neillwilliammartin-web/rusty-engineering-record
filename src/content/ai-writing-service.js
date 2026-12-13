@@ -492,7 +492,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       ideaPromptPool: (writingBrief?.ideaPromptPool ?? []).slice(0, 1)
         .map(item => ({ premise: briefText(item.premise, 70), category: briefText(item.category, 20) })),
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 4)
-        .map(item => briefText(item, 160)).filter(Boolean
+        .map(item => briefText(item, 160)).filter(Boolean)
     } : writingBrief && typeof writingBrief === 'object' ? writingBrief : {
       version: 'moltbook-writing-playbook-2026-12-08',
       kind,
@@ -523,7 +523,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     };
     const retainedWritingFeedbackRules = compactDiscussionPrompt &&
       Array.isArray(rawBrief.writingFeedbackRules)
-      ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 160)).filter(Boolean
+      ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 160)).filter(Boolean)
       : compactNotificationPrompt && Array.isArray(rawBrief.writingFeedbackRules)
         ? rawBrief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 60)).filter(Boolean)
         : [];
