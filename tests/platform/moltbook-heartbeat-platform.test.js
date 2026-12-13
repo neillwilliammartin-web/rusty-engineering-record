@@ -773,7 +773,7 @@ test('post readback confirms owner visibility while retaining a pending challeng
   const result = await platform.readPublic(action.id, action, { remoteId: 'post-no-badge' });
   assert.equal(result.visible, true);
   assert.equal(result.verified, false);
-  assert.equal(result.verificationStatus, 'unverified');
+  assert.equal(result.verificationStatus, 'pending');
   assert.equal(result.profileVerificationStatus, 'pending');
   assert.equal(result.apiVerificationStatus, 'verified');
   assert.equal(result.renderedVerificationStatus, 'unverified');
