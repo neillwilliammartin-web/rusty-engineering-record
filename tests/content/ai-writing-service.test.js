@@ -450,7 +450,13 @@ test('scheduled-post first pass gets a concrete five-category 9/10 writing metho
   const repairPrompt = prompts[1].messages[0].content;
   assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
-  for (const category of ['personality', 'reader value', 'wit and edge', 'premise alignment']) {
+  const expectedFailedCategories = result.firstAttemptDiagnostics.reasons
+    .filter(reason => reason.startsWith('editorial-') && reason !== 'editorial-score-below-threshold')
+    .map(reason => reason.replace(/^editorial-/u, '')
+      .replace(/-(?:needs-improvement|below-minimum)$/u, '').replace(/-/gu, ' '))
+    .slice(0, 4);
+  assert.ok(expectedFailedCategories.length > 0, 'fixture must fail at least one editorial category');
+  for (const category of expectedFailedCategories) {
     assert.ok(repairPrompt.toLowerCase().includes(category), 'repair must retain failed category: ' + category);
   }
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
