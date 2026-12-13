@@ -6,6 +6,12 @@ UTC ISO 8601 timestamps are now required for every material change, fix, test, r
 
 ---
 
+# Process update — 2026-12-13T03:30:26Z
+
+PR #186 merged as `3bc0455e59e0de67e12aa5bdf530618ce82d5bd0`. The redundant PR-only restart proof was removed; exact-SHA release-branch isolated runtime/restart proof remains mandatory. UTC ISO 8601 timestamping and `CHANGELOG.md` are now part of the operating standard. This is not a new live read-back: the latest independently verified production snapshot remains 03:10 UTC, Worker v131.
+
+---
+
 # Current production snapshot — 13 December 2026, 03:10 UTC
 
 **Incident boundary: 02:15 UTC on 13 December. Only evidence from 02:15 onward is in active triage. Earlier exceptions remain archived.**
