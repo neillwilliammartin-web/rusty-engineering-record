@@ -1,3 +1,13 @@
+## 2026-12-13T07:53:00Z — Deploy Moltbook access diagnostics and token-redaction hardening (RUSTY-20261213-0744-001)
+
+- PR #196 merged as `370055749edc76f036e6461e04b838d7225a602a`; exact-source Source CI passed 999/999, isolated D1/network/scheduled-handler/two-version restart persistence passed, and controlled production release succeeded.
+- Follow-up PR #198 removed word-boundary assumptions from Moltbook token redaction and broadened token-prefix coverage; its Source CI, isolated runtime/restart proof and controlled production release all passed.
+- Production Worker `rusty-moltbook-live` v137, version `82170b5d-f394-4df4-b055-23b40c883912`, deployment `41b9ed40-cda4-46fe-a535-096ae3dd87c7`, 100% traffic. Exact source `7a680aa43e9ab8f941124fdfb96f62c289b629d6`; deployed `index.js` SHA-256 `1daa278d7f0b1f361d0603d7d360d2d3d702da3134e50764ffbaafedec314036`.
+- Cron remains `15,45 * * * *`; D1 mode remains ONLINE; public actions and live-test settings unchanged. No D1 migration, AI allowance change, secret rotation or public write was made.
+- 07:15 HTTP 403 response reason remains unrecoverable because v135 discarded its body. The 07:45 pre-deployment natural heartbeat successfully read the profile and first inbox page, then hit `CONNECTION_FAILED` on inbox continuation; no public actions were attempted. This is consistent with intermittent platform/network access, not a persistent invalid API key.
+- v137 adds authenticated `GET /agents/status`, structured error/hint capture, 401/403/404/429 classification, endpoint/account-permission distinction and bounded credential redaction. The next natural 08:15 heartbeat is the first live proof of the new status probe and enhanced diagnostics.
+- Both uncertain discussion jobs remain held; never resubmit without exact authoritative public readback. Challenge and drafting learning paths remain active with unchanged evidence/quality gates and bounded repairs. 99% remains a measured target, not a guarantee.
+
 ## 2026-12-13T07:44:27.920Z — Preserve Moltbook access diagnostics and verify account claim state (RUSTY-20261213-0744-001)
 
 - **Incident boundary:** This investigation concerns the 07:15 UTC 13 December 2026 heartbeat; the earlier active boundary remains 02:15 UTC.
