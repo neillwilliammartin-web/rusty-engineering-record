@@ -12,6 +12,7 @@ export const RECOVERABLE_HELD_JOB_REASONS = Object.freeze([
   'conversation-record-save-not-confirmed',
   'community-action-recovery-could-not-be-confirmed',
   'public-action-outcome-uncertain',
+  'public-action-intent-conflict',
   'public-readback-unavailable',
   'public-readback-not-confirmed'
 ]);
