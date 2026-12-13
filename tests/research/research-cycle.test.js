@@ -1076,7 +1076,7 @@ test('a transient provider failure skips that thread for the day and tries the n
 });
 
 
-test('transient AI provider errors are deferred briefly rather than retried every heartbeat', async t => {
+test('transient AI provider errors are quarantined for the day rather than retried every heartbeat', async t => {
   const { repository } = await temporaryRepository(t);
   let draftCalls = 0;
   const sources = {
@@ -1109,9 +1109,9 @@ test('transient AI provider errors are deferred briefly rather than retried ever
   });
   const candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
   assert.equal(first.initialCommentsSkipped, 1);
-  assert.equal(candidate.status, 'ai-deferred');
-  assert.equal(candidate.nextAttemptAt, '2026-12-13T08:30:00.000Z');
-  assert.equal(candidate.skipUntil, null);
+  assert.equal(candidate.status, 'ai-skipped');
+  assert.equal(candidate.nextAttemptAt, null);
+  assert.equal(candidate.skipUntil, '2026-12-14T08:00:00.000Z');
 
   await runAutonomousResearchCycle({
     now: '2026-12-13T08:15:00.000Z',
