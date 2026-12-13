@@ -1198,7 +1198,7 @@ test('client-rendered profile app shell falls back to author-filtered public pro
   assert.equal(readback.available, true);
   assert.equal(readback.visible, true);
   assert.equal(readback.verified, true);
-  assert.equal(readback.evidence, 'public-profile-api-and-individual-post-challenge-badge-confirmed');
+  assert.equal(readback.evidence, 'individual-post-and-public-profile-list-confirmed');
 });
 
 test('pending public post is owner-visible when the rendered profile and individual record match', async () => {
