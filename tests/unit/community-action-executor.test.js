@@ -668,3 +668,62 @@ test('reused accepted reservation passes saved submission evidence, not the late
   assert.equal(calls.readbackSubmissions[0].recordedAt, undefined);
   assert.equal(calls.submits.length, 0);
 });
+
+
+test('visible comment with wrong parent stays uncertain and is never resubmitted', async () => {
+  const h = createHarness({ now });
+  const { ports, repository, calls } = communityPorts(h, {
+    readback: async () => ({
+      available: true,
+      authoritative: true,
+      found: true,
+      visible: true,
+      verified: false,
+      parentVerified: false,
+      parentMismatch: true,
+      expectedParentId: 'parent-1',
+      actualParentId: null,
+      verificationStatus: 'pending',
+      remoteId: 'comment-visible-wrong-parent'
+    })
+  });
+  const base = makeJob('thread-participation', 'visible-wrong-parent');
+  const reservationKey = `${base.idempotencyKey}:community:${now.slice(0, 10)}:first-attempt`;
+  const job = createJob({
+    ...base,
+    payload: { ...base.payload, parentCommentId: 'parent-1', communityReservationKey: reservationKey }
+  });
+  await saveOriginalIntent(ports.storage, job);
+  await repository.reserveCommunityAction({ idempotencyKey: reservationKey, actionType: job.kind, now });
+  await repository.markCommunityActionUncertain(reservationKey, now);
+  const previousOutcome = {
+    actionId: job.id,
+    idempotencyKey: job.idempotencyKey,
+    transportOutcome: 'accepted',
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-not-confirmed' },
+    submissionEvidence: { accepted: true, remoteId: 'comment-visible-wrong-parent', submittedAt: now }
+  };
+  ports.storage.outcomes.push(previousOutcome);
+  ports.storage.getPublicOutcome = async actionId =>
+    [...ports.storage.outcomes].reverse().find(outcome => outcome.actionId === actionId) ?? null;
+
+  const result = await runHeartbeat({
+    runId: 'visible-wrong-parent-recovery',
+    leaseMs: 60_000,
+    jobs: [job],
+    heartbeatState: h.heartbeatState
+  }, ports);
+
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.reason, 'public-comment-visible-but-parent-mismatch');
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.resolution.retryable, false);
+  assert.equal(result.publicReadback, 'visible-parent-mismatch');
+  assert.equal(calls.readbacks.length, 1);
+  assert.equal(calls.submits.length, 0, 'a visible but misnested comment must never be duplicated');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(ports.storage.outcomes.at(-1).publicReadback, 'visible-parent-mismatch');
+  const budget = await repository.getCommunityActionBudgetSnapshot(now);
+  assert.equal(budget.buckets.ordinary_comment.uncertain, 1);
+  assert.equal(budget.buckets.ordinary_comment.remaining, 24);
+});
