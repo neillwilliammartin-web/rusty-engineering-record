@@ -1777,3 +1777,58 @@ test('readback-only recovery uses the saved outcome timestamp for an old comment
   assert.equal(readbackCalls, 1);
   assert.equal(submitCalls, 0);
 });
+
+
+test('heartbeat persists typed Moltbook profile and notification access diagnostics without going offline', async () => {
+  const now = '2026-12-13T07:45:00.000Z';
+  const h = createHarness({ now });
+  h.ports.platform.checkPublicProfile = async () => ({
+    available: false,
+    reason: 'public-profile-check-failed',
+    errorCode: 'FORBIDDEN',
+    errorStatus: 403,
+    failureCategory: 'forbidden',
+    errorEndpoint: '/api/v1/agents/profile',
+    platformError: 'Profile endpoint forbidden',
+    platformHint: 'Check the agent status and endpoint permissions.',
+    agentStatus: { status: 'claimed', claimed: true },
+    accountState: 'claimed'
+  });
+  h.ports.notifications = {
+    async sync() {
+      return {
+        available: false,
+        reason: 'moltbook-notifications-read-failed',
+        errorCode: 'FORBIDDEN',
+        errorStatus: 403,
+        failureCategory: 'forbidden',
+        errorEndpoint: '/api/v1/notifications',
+        platformError: 'Notifications forbidden',
+        platformHint: 'Check the inbox permission.'
+      };
+    }
+  };
+  const result = await engine.runHeartbeat({
+    runId: 'persist-moltbook-diagnostics',
+    logicalHeartbeatId: 'rusty-online-20261213074500000',
+    wakeSlot: now,
+    leaseMs: 60_000,
+    jobs: [],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, h.ports);
+  const profileEvent = h.storage.heartbeatEvents.find(item => item.type === 'profile-check-unavailable');
+  const inboxEvent = h.storage.heartbeatEvents.find(item => item.type === 'notification-inbox-unavailable');
+  assert.equal(profileEvent.details.errorStatus, 403);
+  assert.equal(profileEvent.details.failureCategory, 'forbidden');
+  assert.equal(profileEvent.details.errorEndpoint, '/api/v1/agents/profile');
+  assert.equal(profileEvent.details.platformHint, 'Check the agent status and endpoint permissions.');
+  assert.equal(profileEvent.details.agentStatus.status, 'claimed');
+  assert.equal(inboxEvent.details.errorStatus, 403);
+  assert.equal(inboxEvent.details.failureCategory, 'forbidden');
+  assert.equal(inboxEvent.details.errorEndpoint, '/api/v1/notifications');
+  assert.equal(inboxEvent.details.platformHint, 'Check the inbox permission.');
+  assert.notEqual(h.heartbeatState.operationMode, 'offline');
+  assert.equal(result.profileCheck.errorStatus, 403);
+  assert.equal(result.notificationSync.errorStatus, 403);
+});
