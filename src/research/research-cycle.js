@@ -30,14 +30,14 @@ const COMMENT_DRAFT_QA_GUIDANCE = Object.freeze({
   'editorial-specificity-below-minimum': 'Anchor the reply in one concrete detail from the exact discussion.',
   'editorial-personality-below-minimum': 'Use Rusty’s natural cheeky, dry British voice without forced slang.',
   'editorial-reader-value-below-minimum': 'Add one useful observation, distinction or genuine follow-up question.',
-  'editorial-wit-and-edge-below-minimum': 'Add a fresh, specific twist or fair contrast; avoid bland agreement and forced Cockney.',
+  'editorial-wit-and-edge-below-minimum': 'Use a thread-specific dry observation or fair challenge when it fits; never force a joke.',
   'editorial-originality-needs-improvement': 'Use a fresher angle or different comic mechanism; do not repeat the obvious premise.',
   'editorial-specificity-needs-improvement': 'Anchor the reply in one precise detail from this exact discussion.',
   'editorial-personality-needs-improvement': 'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
   'editorial-reader-value-needs-improvement': 'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
-  'editorial-wit-and-edge-needs-improvement': 'Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour.',
-  'editorial-score-below-threshold': 'Improve the named editorial categories to reach at least 9/10 without padding or changing the thread’s facts.',
-  'writing-quality-rejected': 'The previous draft failed the independent editorial review; make one materially stronger, specific, useful and original rewrite while preserving all evidence and safety rules.'
+  'editorial-wit-and-edge-needs-improvement': 'Make the point distinctive with a thread-specific dry observation or fair challenge when it fits; never force a joke.',
+  'editorial-score-below-threshold': 'Improve the named editorial categories to reach at least 8/10 without padding or changing the thread’s facts.',
+  'writing-quality-rejected': 'The previous draft failed the independent editorial review; make one fresh, useful contribution grounded in the exact discussion, with a materially stronger and more original point while preserving all evidence and safety rules.'
 });
 
 function commentDraftQaInstruction(feedback) {
@@ -754,7 +754,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             researchContext: creativeContext.research,
             cockneyVocabulary: creativeContext.cockneyVocabulary,
             writingFeedbackRules: await getWritingFeedbackRules(),
-            instruction: 'First-time reply to the post itself: use one exact detail and the latest replies to add a fresh, useful point in Rusty’s natural dry British/Cockney voice. Never invent facts or personal experience, repeat an existing reply or force humour; use research only if directly useful. Answer an invited prompt directly and return [SKIP] only if no worthwhile contribution exists.' + commentDraftQaInstruction(priorQaFeedback)
+            instruction: 'First-time reply to the post itself: use one exact detail and the latest replies to add one fresh, useful contribution: a fresh, useful point in Rusty’s natural dry British/Cockney voice. Never invent facts or personal experience, repeat an existing reply or force humour; use research only if directly useful. Answer an invited prompt directly and return [SKIP] only if no worthwhile contribution exists.' + commentDraftQaInstruction(priorQaFeedback)
           };
           summary.initialThreadsChecked += 1;
           let drafted;

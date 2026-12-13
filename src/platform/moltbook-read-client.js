@@ -47,6 +47,7 @@ function classifyHttpFailure(status, details = {}) {
   if (status === 403) {
     const explanation = [details.platformError, details.platformHint]
       .filter(value => typeof value === 'string').join(' ').toLowerCase();
+    if (/\bgeo[_ -]?blocked\b/u.test(explanation)) return 'geo_blocked';
     if (/\b(?:account|agent)\b.{0,48}\b(?:suspend(?:ed)?|restrict(?:ed|ion)?|disable(?:d)?|deactivat(?:ed|ion)?|ban(?:ned)?)\b/u.test(explanation)) {
       return 'account_restricted';
     }
@@ -140,7 +141,7 @@ export function createMoltbookReadClient({
     throw new TypeError('retryDelayMs must be between 0 and 2000');
   }
 
-  async function get(path, params = {}) {
+  async function get(path, params = {}, { authenticated = true } = {}) {
     const url = new URL(API_BASE + path);
     for (const [name, value] of Object.entries(params)) {
       if (value !== undefined && value !== null && value !== '') url.searchParams.set(name, String(value));
@@ -156,7 +157,7 @@ export function createMoltbookReadClient({
         response = await fetchMoltbookApi(fetchImpl, url, {
           method: 'GET',
           headers: {
-            Authorization: 'Bearer ' + key,
+            ...(authenticated ? { Authorization: 'Bearer ' + key } : {}),
             Accept: 'application/json'
           },
           signal: AbortSignal.timeout(timeoutMs)
@@ -351,6 +352,9 @@ export function createMoltbookReadClient({
     getPost(postId) {
       return get('/posts/' + safeSegment(postId, 'postId'));
     },
+    getPublicPost(postId) {
+      return get('/posts/' + safeSegment(postId, 'postId'), {}, { authenticated: false });
+    },
     getPostComments(postId, { sort = 'new', limit = 35, cursor } = {}) {
       if (!COMMENT_SORTS.has(sort)) throw new TypeError('Unsupported comment sort');
       return get('/posts/' + safeSegment(postId, 'postId') + '/comments', {
@@ -358,6 +362,14 @@ export function createMoltbookReadClient({
         limit: boundedInteger(limit, 35, 1, 100, 'limit'),
         cursor
       });
+    },
+    getPublicPostComments(postId, { sort = 'new', limit = 35, cursor } = {}) {
+      if (!COMMENT_SORTS.has(sort)) throw new TypeError('Unsupported comment sort');
+      return get('/posts/' + safeSegment(postId, 'postId') + '/comments', {
+        sort,
+        limit: boundedInteger(limit, 35, 1, 100, 'limit'),
+        cursor
+      }, { authenticated: false });
     },
     search(query, { type = 'all', limit = 20, cursor } = {}) {
       const q = requiredText(query, 'query', 500);
@@ -425,5 +437,7 @@ export const MOLTBOOK_READ_CAPABILITIES = Object.freeze({
   postComments: true,
   semanticSearch: true,
   publicPostReadbackMetrics: true,
+  unauthenticatedPublicPostReadback: true,
+  unauthenticatedPublicCommentReadback: true,
   writes: false
 });

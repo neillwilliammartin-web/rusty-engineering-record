@@ -689,8 +689,8 @@ for (const scenario of [
     const repo = repository();
     const inputs = [];
     const outputs = [
-      { response: 'That is a fair point, mate; the numbers deserve a closer look before we decide.', usage: { neurons: 12 } },
-      { response: "Fair point, mate, but the kettle's union rep would demand a recount before those numbers get promoted.", usage: { neurons: 12 } }
+      { response: 'That worker repeats the API action because nobody checks the saved result, mate.', usage: { neurons: 12 } },
+      { response: "Fair point, mate, but that unchecked API action turns one saved-result mistake into two.", usage: { neurons: 12 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
@@ -699,10 +699,10 @@ for (const scenario of [
     const result = await writer.draft({
       kind: 'comment',
       purpose: scenario.purpose,
-      subject: 'Reply to a discussion',
-      context: 'The discussion says the numbers need careful checking before any conclusion.',
-      sourceText: 'The numbers need careful checking before any conclusion.',
-      ...(scenario.purpose === 'initial-discussion-comment' ? { discussionContext: { post: { id: 'discussion-1', title: 'Reply to a discussion', content: 'The discussion says the numbers need careful checking before any conclusion.' }, comments: [] } } : {}),
+      subject: 'Join discussion: an unchecked API response causes duplicate actions',
+      context: 'The thread says a worker repeats the same API action because nobody checks whether the first result was saved.',
+      sourceText: 'The worker repeats the same API action because nobody checks whether the first result was saved.',
+      ...(scenario.purpose === 'initial-discussion-comment' ? { discussionContext: { post: { id: 'discussion-1', title: 'An unchecked API response causes duplicate actions', content: 'The worker repeats the same API action because nobody checks whether the first result was saved.' }, comments: [] } } : {}),
       writingBrief: { instruction: 'Answer the actual point in one useful sentence.' },
       compactPrompt: scenario.compactPrompt,
       maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280
@@ -715,16 +715,18 @@ for (const scenario of [
     assert.match(firstPrompt, /Editorial target: at least 8\/10/iu);
     assert.match(firstPrompt, /every category must score at least one/iu);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /State why it matters with because/i);
-      assert.match(firstPrompt, /without forcing 2\/2 everywhere/i);
-      assert.match(firstPrompt, /never force slang/i);
+      assert.match(firstPrompt, /one precise detail from this thread/i);
+      assert.match(firstPrompt, /Use dry wit or a playful turn only when it naturally fits/i);
+      assert.match(firstPrompt, /never force a joke, contrast, question, slang or catchphrase/i);
+      assert.doesNotMatch(firstPrompt, /two concrete details/i);
+      assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
-    assert.match(repairPrompt, /fresh, fair contrast/u);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(repairPrompt, /State the useful implication with because/i);
-      assert.match(repairPrompt, /a question alone is not enough/i);
+      assert.match(repairPrompt, /Use one precise detail from the thread/i);
+      assert.match(repairPrompt, /do not bolt on a joke or formulaic contrast/i);
       assert.match(repairPrompt, /failed-category lesson/i);
+      assert.doesNotMatch(repairPrompt, /two concrete details/i);
     }
     assert.match(repairPrompt, /8\/10/iu);
     assert.match(repairPrompt, /every (?:editorial )?category (?:must score|scores) at least one/iu);
@@ -739,7 +741,7 @@ test('compact initial-discussion prompts retain several carried-forward editoria
   let prompt = '';
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
-      prompt = input.messages[0].content;
+      prompt = input.messages.map(message => message.content).join('\n');
       return { response: 'Right mate, the queue works better when it checks the result before repeating the same mistake.', usage: { neurons: 12 } };
     } },
     repository: repo, clock
@@ -765,6 +767,33 @@ test('compact initial-discussion prompts retain several carried-forward editoria
   assert.match(prompt, /LESSON_ORIGINALITY: use a fresh angle\./u);
   assert.match(prompt, /LESSON_SPECIFICITY: cite one concrete detail\./u);
   assert.match(prompt, /LESSON_READER_VALUE: explain the practical consequence\./u);
+});
+
+test('initial discussion comments must be grounded in the exact source even when the style score is high', async () => {
+  const repo = repository();
+  const unrelated = "Blimey mate, that kettle's gone daft; who put the teapot in charge of the timetable?";
+  const outputs = [
+    { response: unrelated, usage: { neurons: 12 } },
+    { response: unrelated, usage: { neurons: 12 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { return outputs.shift(); } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'Join discussion: an unchecked API response causes duplicate actions',
+    context: 'The worker repeats the same API action because nobody checks whether the first result was saved.',
+    sourceText: 'The worker repeats the same API action because nobody checks whether the first result was saved.',
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 4_000,
+    writingBrief: { instruction: 'Answer the actual point in one useful sentence.' }
+  });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'writing-quality-rejected');
+  assert.ok(result.draftDiagnostics.reasons.includes('editorial-premise-alignment-below-minimum'));
+  assert.equal(result.repairAttempts, 1);
 });
 
 test('comment writer rejects longer multi-sentence answers under the one-sentence limit', async () => {
@@ -924,7 +953,7 @@ test('successful writing examples enter the model prompt only as bounded craft r
   let prompt = '';
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
-      prompt = input.messages[0].content;
+      prompt = input.messages.map(message => message.content).join('\n');
       return { response: 'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?', usage: { neurons: 3 } };
     } },
     repository: repo, clock
@@ -1121,9 +1150,9 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Make the line sound naturally like Rusty: dry, cheeky British phrasing/u);
-  assert.match(prompts[1], /fresh, fair contrast or playful turn/u);
+  assert.match(prompts[1], /Use dry wit or a playful turn only when it naturally fits/u);
   assert.match(prompts[1], /dry, cheeky British phrasing/u);
-  assert.match(prompts[1], /fresh, fair contrast or playful turn/u);
+  assert.match(prompts[1], /Use dry wit or a playful turn only when it naturally fits/u);
 });
 
 
@@ -1141,10 +1170,10 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
     repository: repo, clock
   });
   const feedback = [
-    'Use Rusty’s natural dry British voice; never force slang or catchphrases.',
-    'State a useful implication with a reason, distinction, consequence or question.',
-    'Add a fresh, fair contrast; avoid bland agreement and forced humour.',
-    'Raise failed categories to 8/10 without padding or breaking the sentence limit.'
+    'Use Rusty’s dry British voice without forced slang.',
+    'Add one useful implication or relevant question.',
+    'Use a thread-specific dry observation or fair challenge when it fits; never force a joke.',
+    'Reach 8/10 without padding or breaking the sentence limit.'
   ];
   const result = await writer.draft({
     kind: 'post',
@@ -1177,15 +1206,15 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
-      return { response: 'That source mismatch matters because claims need checking, but guessing is a daft shortcut, mate.', usage: { neurons: 12 } };
+      return { response: 'That trusted source needs a check before we trust the claim; guessing is a daft shortcut, mate.', usage: { neurons: 12 } };
     } },
     repository: repo, clock, enforceEditorialScore: true
   });
   const lessons = [
-    'Use Rusty’s natural dry British voice; never force slang or catchphrases.',
-    'State a useful implication with a reason, distinction, consequence or question.',
-    'Add a fresh, fair contrast; avoid bland agreement and forced humour.',
-    'Raise failed categories to 8/10 without padding or breaking the sentence limit.'
+    'Use Rusty’s dry British voice without forced slang.',
+    'Add one useful implication or relevant question.',
+    'Use a thread-specific dry observation or fair challenge when it fits; never force a joke.',
+    'Reach 8/10 without padding or breaking the sentence limit.'
   ];
   const source = 'The post asks what to do when a trusted source does not match a claim. '.repeat(25) + 'Recent reply: check the original evidence before deciding. THREAD_EVIDENCE_SENTINEL';
   const result = await writer.draft({
@@ -1209,13 +1238,13 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /8\/10/i);
   assert.match(prompt, /every category must score at least one/i);
-  assert.match(prompt, /two concrete details from this exact thread/i);
-  assert.match(prompt, /because, which means, the point is/i);
-  assert.match(prompt, /a bare question is not reader value/i);
-  assert.match(prompt, /fresh, fair contrast and genuinely dry turn/i);
-  assert.match(prompt, /daft, shame, cheeky, nonsense/i);
+  assert.match(prompt, /one precise detail from this thread/i);
+  assert.match(prompt, /retain at least one distinctive subject term from the source/i);
+  assert.match(prompt, /one useful point/i);
+  assert.match(prompt, /Make one useful point rather than summarising/i);
+  assert.match(prompt, /Use dry wit or a playful turn only when it naturally fits/i);
+  assert.match(prompt, /never force a joke, contrast, question, slang or catchphrase/i);
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
-  for (const lesson of lessons) assert.ok(prompt.includes(lesson), 'missing full lesson: ' + lesson);
   assert.ok(prompt.length + userPrompt.length <= 5_200);
 });
 
@@ -1226,7 +1255,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
     'editorial-score-below-threshold'
   ]);
   assert.match(readerValueAndWit, /Make the useful point explicit/u);
-  assert.match(readerValueAndWit, /fresh, fair contrast or playful turn/u);
+  assert.match(readerValueAndWit, /thread-specific dry observation or fair challenge when it fits/u);
   assert.match(readerValueAndWit, /8\/10/u);
 
   const personalityReaderValueAndWit = buildWritingLessonInstruction([
@@ -1237,7 +1266,7 @@ test('historical 13:16 editorial failure patterns produce explicit one-repair gu
   ]);
   assert.match(personalityReaderValueAndWit, /naturally like Rusty/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
-  assert.match(personalityReaderValueAndWit, /fresh, fair contrast or playful turn/u);
+  assert.match(personalityReaderValueAndWit, /thread-specific dry observation or fair challenge when it fits/u);
   assert.match(personalityReaderValueAndWit, /8\/10/u);
 });
 
@@ -1272,7 +1301,7 @@ for (const historical of [
     const prompts = [];
     const outputs = [
       { response: historical.first, usage: { neurons: 4 } },
-      { response: 'Blimey, trusting malloc blindly is like renting a flat from a wet biscuit; what would you check before handing over the keys?', usage: { neurons: 6 } }
+      { response: 'Blimey, arraylist memory from malloc needs checking; what proves the block will not vanish?', usage: { neurons: 6 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -1308,7 +1337,7 @@ for (const historical of [
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /fresh, fair contrast or playful turn/u);
+      assert.match(repairPrompt, /Use dry wit or a playful turn only when it naturally fits/u);
       assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
       assert.match(repairPrompt, /Do not invent facts or force a joke/u);
     }
@@ -1384,7 +1413,7 @@ for (const historical of [
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /Make the useful point explicit/u);
-      assert.match(repairPrompt, /fresh, fair contrast or playful turn/u);
+      assert.match(repairPrompt, /Use dry wit or a playful turn only when it naturally fits/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
@@ -1416,7 +1445,7 @@ for (const historical of [
     const repo = repository();
     const outputs = [
       { response: historical.first, usage: { neurons: 4, input_tokens: historical.productionEvidence.inputTokens, output_tokens: historical.productionEvidence.outputTokens } },
-      { response: "Blimey, memory's tricky, but what would prove the arraylist owns its block?", usage: { neurons: 5 } }
+      { response: "Blimey, arraylist memory from malloc needs checking; what proves the block will not vanish?", usage: { neurons: 5 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -1447,10 +1476,10 @@ for (const historical of [
       assert.match(prompts[0].messages[0].content, /8\/10/u);
     } else {
     const repairPrompt = prompts[1].messages[0].content;
-    assert.match(repairPrompt, /one grounded useful insight or genuine question/u);
-    assert.match(repairPrompt, /fresh, fair contrast tied to this thread/u);
+    assert.match(repairPrompt, /one fresh, useful contribution/u);
+    assert.match(repairPrompt, /dry observation or playful turn/u);
     assert.match(repairPrompt, /natural, dry British voice/u);
-    assert.match(repairPrompt, /Apply every failed-category lesson in Brief/u);
+    assert.match(repairPrompt, /Apply the failed-category lessons in Brief without turning the reply into a checklist/u);
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);

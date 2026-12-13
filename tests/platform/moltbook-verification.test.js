@@ -23,6 +23,46 @@ test('requires two matching confident parses and submits exactly one answer',asy
  assert.equal(calls[0].url.hostname,'www.moltbook.com');assert.equal(calls[0].url.pathname,'/api/v1/verify');
  assert.deepEqual(JSON.parse(calls[0].options.body),{verification_code:c.verification_code,answer:'15.00'});
 });
+test('one transient solver-provider failure gets one bounded internal retry before challenge submission', async () => {
+  const challengeText = 'U]m Lo bS tEr^ ClAw] Fo RcE] Is^ ThIrTy NeW]To Ns- AnD] It^ UsEs/ TwO ClAwS, WhAt] Is^ ThE To TaL Fo RcE?';
+  const interpretation = {
+    operandA: 30, operandB: 2, operator: '*', confidence: 1,
+    aE: 'ThIrTy NeW]To Ns', bE: 'TwO',
+    opE: 'Is^ ThIrTy NeW]To Ns- AnD] It^ UsEs/ TwO ClAwS, WhAt] Is^ ThE To TaL Fo RcE?',
+    qE: 'WhAt] Is^ ThE To TaL Fo RcE?'
+  };
+  const passes = [];
+  const saved = [];
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-13T21:16:40.000Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async (_text, { pass }) => {
+      passes.push(pass);
+      if (pass === 2) throw new Error('temporary Workers AI provider failure');
+      return interpretation;
+    },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true, content_type: 'comment', content_id: 'comment-claw-60' });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_claw_scalar_retry',
+    challenge_text: challengeText,
+    expires_at: '2026-12-13T21:25:00.000Z'
+  } } }, { actionId: 'thread-claw-scalar-retry', kind: 'thread-participation' });
+
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.deepEqual(passes, [1, 2, 6]);
+  assert.equal(out.verificationAttemptCount, 3);
+  assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_claw_scalar_retry', answer: '60.00' }]);
+  assert.ok(saved.some(record => record.status === 'failed' && record.reason === 'challenge-solver-failed'));
+  assert.equal(saved.at(-1).status, 'verified');
+  assert.deepEqual(saved.at(-1).verifiedInterpretation.solverPasses, [1, 6]);
+});
+
 test('the live 14:46 OCR challenge with an explicit length-versus-speed mismatch is quarantined after two independent parses', async () => {
   const challengeText = String.raw`A] lOoO b-StErRr S^wImS\\ aT tWeNtY tHrEe{ cEeNtIiMeTeRs} /pEr ~sEeCoNd, Um- aCcElErAtEs| bY sEvEn< cEeNtI meTeRs>, wHaT| iS tHe- nEw~ sPeEd?`;
   const challenge = {
@@ -213,9 +253,44 @@ test('the solver prompt warns against repeating an answer from a recorded failur
   });
   assert.match(prompt, /Failure lesson: Force direction must be explicit/iu);
   assert.match(prompt, /Failure lesson: Use one complete operation cue; conflicts hold/iu);
-  assert.ok(prompt.includes('Force vectors need explicit same/opposite direction; scalar scaling needs none'));
+  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
   assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
   assert.equal(prompt.includes('99.00'), false);
+});
+
+test('challenge solver distinguishes an identical-force-source count from vector addition', async () => {
+  const challenge = String.raw`U]m Lo bS tEr^ ClAw] Fo RcE] Is^ ThIrTy NeW]To Ns- AnD] It^ UsEs/ TwO ClAwS, WhAt] Is^ ThE To TaL Fo RcE?`;
+  const expected = {
+    operandA: 30, operandB: 2, operator: '*', confidence: 1,
+    aE: 'ThIrTy NeW]To Ns', bE: 'TwO',
+    opE: 'It^ UsEs/ TwO ClAwS', qE: 'WhAt] Is^ ThE To TaL Fo RcE?'
+  };
+  const prompts = [];
+  const solver = createWorkersAiChallengeSolver({
+    async run(_model, request) {
+      prompts.push(request.messages[0].content);
+      return { response: JSON.stringify(expected) };
+    }
+  });
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    solveChallenge: async (_text, { pass }) => solver(challenge, { pass }),
+    fetchImpl: async (_url, init) => {
+      assert.equal(JSON.parse(init.body).answer, '60.00');
+      return response({ success: true, content_type: 'comment', content_id: 'two-claws-scalar' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(prompts.length, 2);
+  for (const prompt of prompts) {
+    assert.match(prompt, /shortest source phrase proving the operation/u);
+    assert.match(prompt, /count of identical force sources multiplies the per-source magnitude as a dimensionless scalar/u);
+    assert.match(prompt, /not vector addition/u);
+    assert.match(prompt, /Separate force vectors require explicit same\/opposite direction; scalar counts of identical sources do not/u);
+    assert.doesNotMatch(prompt, /total force still requires explicit direction/u);
+  }
 });
 
 test('challenge solver extracts structured text responses and records bounded response metadata', async () => {
@@ -426,8 +501,8 @@ test('controlled correction prompt includes the current local-check lesson and a
     }]
   });
   assert.match(prompt, /one controlled correction pass/iu);
-  assert.ok(prompt.includes('Quote the full number phrases exactly in aE/bE'));
-  assert.match(prompt, /exact final question from the current challenge in qE/iu);
+  assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE'));
+  assert.match(prompt, /exact final question in qE/iu);
   assert.match(prompt, /return a complete fresh JSON solution/iu);
 });
 
@@ -493,12 +568,12 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  const parsed=await solver(c.challenge_text,{pass:1});
  assert.equal(parsed.operandA,20);
  assert.match(prompt,/distractor/iu);
- assert.match(prompt,/compatible dimensions, except an explicit scalar multiplier applied to one physical quantity/iu);
- assert.match(prompt,/A speed change explicitly phrased as accelerates\/slows by X may inherit one unambiguous speed unit/iu);
- assert.ok(prompt.includes('Force vectors need explicit same/opposite direction; scalar scaling needs none'));
+ assert.match(prompt,/compatible dimensions. An explicit scalar count may multiply one physical quantity/iu);
+ assert.match(prompt,/An explicit accelerates\/slows by X may inherit one unambiguous speed unit/iu);
+ assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
  assert.match(prompt,/Missing or conflicting cues/iu);
- assert.ok(prompt.includes('Quote the full number phrases exactly in aE/bE'));
+ assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE'));
  assert.match(prompt,/confidence below 0.95/iu);
  assert.ok(prompt.length <= 2_300, `verification prompt was ${prompt.length} characters`);
 });
@@ -524,16 +599,16 @@ test('learned verification failures never remove invariant evidence and ambiguit
      }]
    }]
  });
- assert.ok(prompt.includes('Quote the full number phrases exactly in aE/bE'));
- assert.match(prompt, /compatible dimensions, except an explicit scalar multiplier applied to one physical quantity/iu);
- assert.ok(prompt.includes('Force vectors need explicit same/opposite direction; scalar scaling needs none'));
+ assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE'));
+ assert.match(prompt, /compatible dimensions. An explicit scalar count may multiply one physical quantity/iu);
+ assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only'));
  assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95'));
  assert.match(prompt, /never guess or mix dimensions/iu);
  assert.match(prompt, /Compounds stay whole \(twenty-five=25\)/u);
  assert.match(prompt, /Factor of N means multiply/u);
- assert.match(prompt, /A speed change explicitly phrased as accelerates\/slows by X may inherit one unambiguous speed unit/u);
- assert.match(prompt, /operandA and operandB are finite numbers only/u);
+ assert.match(prompt, /An explicit accelerates\/slows by X may inherit one unambiguous speed unit/u);
+ assert.match(prompt, /finite numeric operands/u);
  assert.ok(prompt.length <= 2_300, `verification prompt was ${prompt.length} characters`);
 });
 
@@ -1017,7 +1092,7 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
   assert.equal(captured.model, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(captured.input.max_tokens, 192);
-  assert.match(captured.input.messages[0].content, /operandA and operandB are finite numbers only/u);
+  assert.match(captured.input.messages[0].content, /finite numeric operands/u);
   assert.match(captured.input.messages[0].content, /no nested objects/iu);
 });
 
@@ -2164,7 +2239,7 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
     }
   });
   await solver(liveForceProductReplay.challengeText);
-  assert.match(prompt, /operandA and operandB are finite numbers only/u);
-  assert.match(prompt, /never substitute unit names or dimension labels for numeric values/u);
-  assert.match(prompt, /explicit scalar multiplier applied to one physical quantity/u);
+  assert.match(prompt, /finite numeric operands/u);
+  assert.match(prompt, /Never use unit names or dimension labels as operands/u);
+  assert.match(prompt, /explicit scalar count may multiply one physical quantity/u);
 });

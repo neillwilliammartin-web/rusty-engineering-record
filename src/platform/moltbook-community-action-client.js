@@ -397,6 +397,7 @@ export function createMoltbookCommunityActionClient({
       const expectedParentId = intent.payload?.parentCommentId ? String(intent.payload.parentCommentId) : null;
 
       let threadReadbackError = null;
+      let publicThreadReadbackError = null;
       let commentsResponse = null;
       try {
         commentsResponse = await readClient.getPostComments(postId, { sort: 'new', limit: 100 });
@@ -404,11 +405,29 @@ export function createMoltbookCommunityActionClient({
         threadReadbackError = error;
       }
 
-      const rows = commentRows(commentsResponse);
+      let rows = commentRows(commentsResponse);
       let readbackSource = 'thread-comments';
       let inspected = rows
         ? inspectCommentRows(rows, { expectedCommentId, content, postId, parentId: expectedParentId, ownId, ownName, submittedAt })
         : {};
+      if (!inspected.match && !inspected.mismatch && typeof readClient.getPublicPostComments === 'function') {
+        try {
+          const publicResponse = await readClient.getPublicPostComments(postId, { sort: 'new', limit: 100 });
+          const publicRows = commentRows(publicResponse);
+          if (publicRows) {
+            const publicInspection = inspectCommentRows(publicRows, {
+              expectedCommentId, content, postId, parentId: expectedParentId, ownId, ownName, submittedAt
+            });
+            readbackSource = 'public-thread-comments';
+            if (publicInspection.match || publicInspection.mismatch) {
+              rows = publicRows;
+              inspected = publicInspection;
+            }
+          }
+        } catch (error) {
+          publicThreadReadbackError = error;
+        }
+      }
       if (!inspected.match && !inspected.mismatch && ownName && typeof readClient.getAgentComments === 'function') {
         try {
           const profileCommentsResponse = await readClient.getAgentComments(ownName, { limit: 100 });
@@ -462,7 +481,8 @@ export function createMoltbookCommunityActionClient({
               ? 'matching-public-profile-comment-and-verification-confirmed'
               : 'matching-public-comment-and-verification-confirmed'))
             : 'matching-public-comment-visible-but-verification-not-confirmed',
-          ...(threadReadbackError ? { primaryReadbackError: readbackErrorDetails(threadReadbackError) } : {})
+          ...(threadReadbackError ? { primaryReadbackError: readbackErrorDetails(threadReadbackError) } : {}),
+          ...(publicThreadReadbackError ? { publicReadbackError: readbackErrorDetails(publicThreadReadbackError) } : {})
         };
       }
 
@@ -473,6 +493,7 @@ export function createMoltbookCommunityActionClient({
         evidence: 'comment-not-observed-is-not-proof-of-absence',
         readbackSource,
         ...(threadReadbackError ? { primaryReadbackError: readbackErrorDetails(threadReadbackError) } : {}),
+        ...(publicThreadReadbackError ? { publicReadbackError: readbackErrorDetails(publicThreadReadbackError) } : {}),
         ...(profileReadbackError ? { fallbackReadbackError: readbackErrorDetails(profileReadbackError) } : {})
       };
     } catch (error) {

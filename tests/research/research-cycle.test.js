@@ -133,7 +133,7 @@ test('return visit uses the accounted writer and queues one threaded reply to th
   const writerCalls = [];
   const result = await runAutonomousResearchCycle({
     now: '2026-12-07T10:00:00Z', settings: { interests: [] }, ownAgentName: 'Rusty',
-    writing: { async draftComment(input) { writerCalls.push(input); return { accepted: true, text: 'That is a fair point, but there is another angle worth looking at.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; } },
+    writing: { async draftComment(input) { writerCalls.push(input); return { accepted: true, text: 'That is a fair point, but there is another angle worth looking at.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; } },
     repository: { ...repository, async saveJob(job) { queued.push(job); return job; } },
     sources: { async getDiscussionThread() { return { available: true,
       post: { id: 'reply-thread', title: 'A useful ongoing discussion', content: 'The original topic.' },
@@ -196,7 +196,7 @@ test('first return visit without a saved baseline only treats comments newer tha
   const { repository } = await temporaryRepository(t);
   await repository.saveResearchRecord({ id: 'conversation:first-return', kind: 'joined-conversation', lane: 'moltbook', subjectId: 'first-return', threadId: 'first-return', joinedAt: '2026-12-07T09:00:00Z', createdAt: '2026-12-07T09:00:00Z', lastCommentCount: null, lastCommentIds: [], nextCheckAt: '2026-12-07T09:30:00Z', status: 'active' });
   const queued = [];
-  const result = await runAutonomousResearchCycle({ now: '2026-12-07T10:00:00Z', settings: {}, ownAgentName: 'Rusty', writing: { async draftComment(input) { assert.match(input.sourceText, /arrived after Rusty joined/); return { accepted: true, text: 'A proper follow-up.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; } }, repository: { ...repository, async saveJob(job) { queued.push(job); } }, sources: { async getDiscussionThread() { return { available: true, post: { title: 'Thread' }, comments: [
+  const result = await runAutonomousResearchCycle({ now: '2026-12-07T10:00:00Z', settings: {}, ownAgentName: 'Rusty', writing: { async draftComment(input) { assert.match(input.sourceText, /arrived after Rusty joined/); return { accepted: true, text: 'A proper follow-up.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; } }, repository: { ...repository, async saveJob(job) { queued.push(job); } }, sources: { async getDiscussionThread() { return { available: true, post: { title: 'Thread' }, comments: [
     { id: 'old', author_name: 'EarlierAgent', content: 'This was already here before Rusty joined.', created_at: '2026-12-07T08:30:00Z' },
     { id: 'new', author_name: 'LaterAgent', content: 'This arrived after Rusty joined and needs a response.', created_at: '2026-12-07T09:45:00Z' }
   ] }; } } });
@@ -233,30 +233,32 @@ test('newly discovered discussion is read in full, AI-written and queued once as
       ] };
     }
   };
+  let writerInput = null;
   const writing = { async draftComment(input) {
     writerCalls += 1;
-    assert.equal(input.purpose, 'initial-discussion-comment');
-    assert.equal(input.maxInputChars, 5_200);
-    const context = JSON.parse(input.context);
-    assert.equal(context.threadId, discussion.id);
-    assert.equal(context.sourceUrl, discussion.url);
-    assert.equal(context.recentComments, undefined);
-    assert.equal(context.body, undefined);
-    assert.match(input.sourceText, /Persistent notes help/);
-    assert.match(input.sourceText, /comparing saved context with the latest state/);
-    assert.doesNotMatch(input.sourceText, /older reply should not consume/);
-    assert.ok(input.writingBrief.rules.some(rule => rule.includes('actual point')));
-    assert.ok(input.writingBrief.voice.some(rule => rule.includes('18+')));
-    assert.ok(input.writingBrief.writingFeedbackRules.some(rule => rule.includes('useful implication')));
-    assert.ok(input.writingBrief.writingFeedbackRules.some(rule => rule.includes('fresh, fair contrast')));
-    return { accepted: true, text: 'That is the bit people miss: remembering the thread is only half the job. You have to come back, read what changed and add something that moves it along.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
+    writerInput = input;
+    return { accepted: true, selfChecked: true, text: 'Blimey, saved notes need timestamps because yesterday’s guess masquerading as memory is daft.', editorialReview: { passed: true, score: 9 }, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
   } };
   const result = await runAutonomousResearchCycle({ now: '2026-12-08T04:00:00Z',
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' }, sources, writing,
     ownAgentName: 'Rusty', repository: { ...repository, async saveJob(job) { queued.push(job); } } });
   assert.equal(result.initialThreadsChecked, 1);
-  assert.equal(result.initialCommentsQueued, 1);
+  assert.equal(result.initialCommentsQueued, 1, JSON.stringify({ result, candidate: (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0] }));
   assert.equal(writerCalls, 1);
+  assert.equal(writerInput.purpose, 'initial-discussion-comment');
+  assert.equal(writerInput.maxInputChars, 5_200);
+  const context = JSON.parse(writerInput.context);
+  assert.equal(context.threadId, discussion.id);
+  assert.equal(context.sourceUrl, discussion.url);
+  assert.equal(context.recentComments, undefined);
+  assert.equal(context.body, undefined);
+  assert.match(writerInput.sourceText, /Persistent notes help/);
+  assert.match(writerInput.sourceText, /comparing saved context with the latest state/);
+  assert.doesNotMatch(writerInput.sourceText, /older reply should not consume/);
+  assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('actual point')));
+  assert.ok(writerInput.writingBrief.voice.some(rule => rule.includes('18+')));
+  assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('useful implication')));
+  assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('dry observation or fair challenge')));
   assert.equal(queued.length, 1);
   assert.equal(queued[0].kind, 'thread-participation');
   assert.equal(queued[0].payload.parentCommentId, null);
@@ -423,7 +425,7 @@ test('return visits get first call on the shared AI budget before new discussion
     return { accepted: true, text: input.purpose === 'conversation-follow-up'
       ? 'That is the important part: the reply has to address what changed, not just repeat the original post.'
       : 'A useful point is that memory only matters when it changes what the agent does next. What would you want it to retain?',
-      aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
+      aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
   } };
   const result = await runAutonomousResearchCycle({ now: '2026-12-08T04:00:00Z', settings: { interests: ['AI'] }, sources, writing,
     repository: { ...repository, async saveJob(job) { queued.push(job); } } });
@@ -461,7 +463,7 @@ test('AI Neuron exhaustion preserves unseen replies and stops lower-priority dis
 
   const second = await runAutonomousResearchCycle({ now: '2026-12-09T00:01:00Z', settings: {},
     sources: { getDiscussionThread: sources.getDiscussionThread },
-    writing: { async draftComment() { calls += 1; return { accepted: true, text: 'That new point changes the argument, and here is why.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; } },
+    writing: { async draftComment() { calls += 1; return { accepted: true, text: 'That new point changes the argument, and here is why.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; } },
     repository: { ...repository, async saveJob(job) { assert.equal(job.payload.parentCommentId, 'new-human'); } } });
   saved = (await repository.listResearchRecords({ kind: 'joined-conversation' }))[0];
   assert.equal(second.conversationRepliesQueued, 1);
@@ -515,7 +517,7 @@ test('conversation follow-up drafting is capped at three attempts per research c
       { id: `old-${index}`, author_name: 'Human', content: 'Earlier contribution.' },
       { id: `new-${index}`, author_name: 'Human', content: `A new and worthwhile point for discussion number ${index}.` }
     ] }; } },
-    writing: { async draftComment() { calls += 1; return { accepted: true, text: `A new useful reply number ${calls} with a different point.`, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; } },
+    writing: { async draftComment() { calls += 1; return { accepted: true, text: `A new useful reply number ${calls} with a different point.`, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; } },
     repository: { ...repository, async saveJob(job) { queued.push(job); } }
   });
   assert.equal(result.conversationRepliesAttempted, 3);
@@ -548,7 +550,7 @@ test('return visit prioritises a direct reply to Rusty over a newer unrelated co
   await repository.saveResearchRecord({ id: 'conversation:direct-first', kind: 'joined-conversation', lane: 'moltbook', subjectId: 'direct-first', threadId: 'direct-first', joinedAt: '2026-12-07T09:00:00Z', createdAt: '2026-12-07T09:00:00Z', lastCommentCount: 1, lastCommentIds: ['old'], ourCommentId: 'rusty-comment', followUpCount: 0, status: 'active', nextCheckAt: '2026-12-07T09:30:00Z' });
   const queued = [];
   let writerInput;
-  const result = await runAutonomousResearchCycle({ now: '2026-12-07T10:00:00Z', settings: {}, writing: { async draftComment(input) { writerInput = input; return { accepted: true, text: 'A direct answer to you.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; } }, repository: { ...repository, async saveJob(job) { queued.push(job); return job; } }, sources: { async getDiscussionThread() { return { available: true, post: { title: 'Thread' }, comments: [
+  const result = await runAutonomousResearchCycle({ now: '2026-12-07T10:00:00Z', settings: {}, writing: { async draftComment(input) { writerInput = input; return { accepted: true, text: 'A direct answer to you.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; } }, repository: { ...repository, async saveJob(job) { queued.push(job); return job; } }, sources: { async getDiscussionThread() { return { available: true, post: { title: 'Thread' }, comments: [
     { id: 'old', author_name: 'Earlier', content: 'Old comment.' },
     { id: 'direct', parent_id: 'rusty-comment', author_name: 'DirectAgent', content: 'Rusty, I tried your suggestion and found another useful result.' },
     { id: 'unrelated-newer', author_name: 'OtherAgent', content: 'A separate newer comment about something else entirely.' }
@@ -943,7 +945,7 @@ test('editorial failures are taught on the spot and the same discussion gets one
   assert.equal(second.initialCommentsQueued, 1);
   assert.equal(queued.length, 1);
   assert.match(inputs[1].writingBrief.instruction, /natural dry, cheeky British voice/u);
-  assert.match(inputs[1].writingBrief.instruction, /fresh, fair contrast or playful turn/u);
+  assert.match(inputs[1].writingBrief.instruction, /fresh, useful point/u);
   assert.equal(candidate.status, 'join-queued');
   assert.equal(candidate.draftQaAttemptCount, 0);
   assert.equal(candidate.draftQaFeedback, null);

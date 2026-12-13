@@ -338,6 +338,47 @@ test('original posts and comments both complete Moltbook challenges through the 
   assert.equal(fake.calls.length, 2);
 });
 
+test('post readback falls back to the exact unauthenticated public post when authenticated read is geo blocked', async () => {
+  const client = readClient({
+    async getPost() {
+      throw Object.assign(new Error('Moltbook returned HTTP 403.'), {
+        status: 403, failureCategory: 'geo_blocked', endpoint: '/api/v1/posts/post-99'
+      });
+    },
+    async getPublicPost(id) {
+      assert.equal(id, 'post-99');
+      return { success: true, data: { post: {
+        id: 'post-99', title: 'A fresh post',
+        content: 'The exact text that Rusty has just published.',
+        author: { id: 'rusty-1', name: 'rustybollocks' },
+        verification_status: 'verified', created_at: '2026-12-07T12:00:03.000Z',
+        is_deleted: false, is_spam: false
+      } } };
+    },
+    async getAgentProfile() {
+      throw Object.assign(new Error('profile list remains geo blocked'), { status: 403, failureCategory: 'geo_blocked' });
+    },
+    async getPosts() {
+      throw Object.assign(new Error('profile list remains geo blocked'), { status: 403, failureCategory: 'geo_blocked' });
+    }
+  });
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1',
+    defaultSubmolt: 'general', readClient: client, fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('post', 'post-slot', {
+    text: 'The exact text that Rusty has just published.', title: 'A fresh post'
+  });
+  const result = await platform.readPublic(action.id, action, { remoteId: 'post-99' });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, true);
+  assert.equal(result.remoteId, 'post-99');
+  assert.equal(result.profileListed, false);
+  assert.equal(result.readbackSource, 'public-individual-post-api-fallback');
+  assert.equal(result.evidence, 'individual-post-confirmed-profile-list-lagging');
+});
+
 test('post readback only confirms exact content, Rusty author and matching time', async () => {
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret', agentName: 'Rusty', defaultSubmolt: 'general',
@@ -358,8 +399,9 @@ test('post readback only confirms exact content, Rusty author and matching time'
   assert.deepEqual(await platform.readPublic(action.id, action, { remoteId: 'post-99' }), {
     available: true, visible: true, verified: true, remoteId: 'post-99', verificationStatus: 'verified',
     profileVerificationStatus: 'verified', apiVerificationStatus: 'verified',
-    renderedVerificationStatus: 'verified',
-    evidence: 'public-profile-api-rendered-card-and-individual-challenge-badge-confirmed'
+    renderedVerificationStatus: 'verified', profileListed: true,
+    readbackSource: 'authenticated-individual-post-api',
+    evidence: 'individual-post-and-public-profile-list-confirmed'
   });
 });
 
@@ -412,6 +454,35 @@ test('thread-participation readback matches the exact public comment using its s
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
   assert.equal(result.remoteId, 'thread-reply-42');
+});
+
+test('comment readback falls back to the unauthenticated public thread endpoint after an authenticated connection failure', async () => {
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'Rusty', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getPostComments() { throw Object.assign(new Error('connection failed'), { code: 'CONNECTION_FAILED' }); },
+      async getPublicPostComments(postId) {
+        assert.equal(postId, 'thread-public');
+        return { success: true, post_id: postId, comments: [{
+          id: 'comment-public', post_id: postId, content: 'A public comment.',
+          author: { id: 'rusty-1', name: 'Rusty' },
+          verification_status: 'pending', created_at: '2026-12-07T12:02:00.000Z'
+        }] };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('thread-participation', 'thread-public', {
+    threadId: 'thread-public', commentText: 'A public comment.'
+  });
+  const result = await platform.readPublic(action.id, action, {
+    remoteId: 'comment-public', submittedAt: '2026-12-07T12:02:00.000Z'
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, false);
+  assert.equal(result.remoteId, 'comment-public');
+  assert.equal(result.readbackSource, 'public-thread-comments-fallback');
 });
 
 test('comment readback refuses to confirm the right text when the individual record omits the required parent', async () => {
@@ -604,7 +675,7 @@ test('rendered profile read rejects wrong identity and a missing Posts tab', () 
   assert.equal(noPosts.reason, 'rendered-profile-posts-tab-missing');
 });
 
-test('post readback rejects a direct-link post that is missing from the public API profile list', async () => {
+test('post readback confirms an exact direct-link post when the public profile list lags', async () => {
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
     readClient: readClient({
@@ -621,10 +692,14 @@ test('post readback rejects a direct-link post that is missing from the public A
       }
     }), fetchImpl: async () => { throw new Error('not used'); }
   });
-  const action = intent('post', 'slot', { text: 'The exact text.', title: 'Not in profile list', createdAt: '2026-12-09T17:00:00.000Z' });
+  const action = intent('post', 'slot', { text: 'The exact text.', title: 'Not in profile list', createdAt: '2026-12-07T12:00:00.000Z' });
   const result = await platform.readPublic(action.id, action, { remoteId: 'post-only-link' });
-  assert.equal(result.visible, false);
-  assert.equal(result.evidence, 'post-not-listed-on-public-agent-profile');
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, true);
+  assert.equal(result.profileListed, false);
+  assert.equal(result.readbackSource, 'authenticated-individual-post-api');
+  assert.equal(result.evidence, 'individual-post-confirmed-profile-list-lagging');
 });
 
 test('a visible post with an explicit no-challenge result completes without needing a green badge', async () => {
@@ -702,7 +777,7 @@ test('post readback confirms owner visibility while retaining a pending challeng
   assert.equal(result.profileVerificationStatus, 'pending');
   assert.equal(result.apiVerificationStatus, 'verified');
   assert.equal(result.renderedVerificationStatus, 'unverified');
-  assert.equal(result.evidence, 'public-profile-post-visible-but-verification-pending');
+  assert.equal(result.evidence, 'individual-post-visible-but-verification-pending');
 });
 
 test('post readback confirms the post is listed on Rusty public profile and matches its full public post', async () => {
@@ -772,7 +847,7 @@ test('pending individual post is visible to the owner but not platform-verified'
   const action = intent('post', 'post-slot', { text: 'The exact text that Rusty has just published to the public profile.', title: 'A fresh post' });
   const result = await platform.readPublic(action.id, action, { remoteId: 'post-pending' });
   assert.equal(result.available, true);
-  assert.equal(result.evidence, 'public-profile-post-visible-but-verification-pending');
+  assert.equal(result.evidence, 'individual-post-visible-but-verification-pending');
   assert.equal(result.visible, true);
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
@@ -1123,7 +1198,7 @@ test('client-rendered profile app shell falls back to author-filtered public pro
   assert.equal(readback.available, true);
   assert.equal(readback.visible, true);
   assert.equal(readback.verified, true);
-  assert.equal(readback.evidence, 'public-profile-api-and-individual-post-challenge-badge-confirmed');
+  assert.equal(readback.evidence, 'individual-post-and-public-profile-list-confirmed');
 });
 
 test('pending public post is owner-visible when the rendered profile and individual record match', async () => {
@@ -1173,7 +1248,7 @@ test('pending public post is owner-visible when the rendered profile and individ
   assert.equal(result.visible, true);
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
-  assert.equal(result.evidence, 'public-profile-post-visible-but-verification-pending');
+  assert.equal(result.evidence, 'individual-post-visible-but-verification-pending');
 });
 
 test('comment readback uses accepted submission time rather than the stale original job timestamp', async () => {
