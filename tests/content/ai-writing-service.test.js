@@ -615,6 +615,9 @@ for (const scenario of [
     assert.equal(result.accepted, true);
     assert.equal(result.repairAttempts, 1);
     assert.equal(inputs.length, 2);
+    const firstPrompt = inputs[0].messages[0].content;
+    assert.match(firstPrompt, /Editorial target: at least 9\/10/iu);
+    assert.match(firstPrompt, /every category must score at least one/iu);
     const repairPrompt = inputs[1].messages[0].content;
     assert.ok(repairPrompt.includes('Sharpen the wit, mischievous angle or fair disagreement; do not settle for bland agreement.'));
     assert.ok(repairPrompt.includes('Raise the total to at least 9/10 while ensuring every editorial category scores at least one.'));
