@@ -1,3 +1,11 @@
+## Challenge evidence tokenization — RUSTY-20261213-1610-001
+
+- Noisy-text matching must tokenize on actual whitespace before applying the bounded OCR/noise normalizer. A literal backslash-plus-s pattern is not a whitespace separator and silently collapses a multi-word question into one token.
+- Regression gates must cover ordinary and obfuscated multi-word evidence, including force-direction ambiguity and explicit source-grounded scalar products. A total-force question without explicit direction remains quarantined; a product may recover only when both numeric phrases and its operation/question are grounded and all existing dimension, confidence and independent-parse checks pass.
+- Never loosen evidence or submission safeguards to make a replay pass.
+
+---
+
 ## Deterministic verification failures and force direction — 2026-12-13T16:04:41.018Z
 
 - A total-force question with two force operands is not sufficient evidence for vector addition. Require explicit same/opposite direction or an unambiguous source-grounded force increase, reduction or scalar multiplier.
