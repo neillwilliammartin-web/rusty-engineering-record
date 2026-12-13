@@ -110,6 +110,53 @@ test('default Worker checks the D1 off marker before loading the full runtime', 
   ]);
 });
 
+test('operation-mode preflight fails closed when D1 is unavailable', async () => {
+  const result = await readOperationModePreflight({ env: {} });
+  assert.equal(result.skip, true);
+  assert.equal(result.result.action, 'stay-off');
+  assert.equal(result.result.operationMode, 'unknown');
+  assert.equal(result.result.publicWrites, 0);
+  assert.equal(result.result.reason, 'operation-mode-preflight-database-unavailable');
+});
+
+test('operation-mode preflight fails closed when the saved mode row is missing', async () => {
+  const result = await readOperationModePreflight({
+    env: { DB: { prepare() { return { bind() { return { async first() { return null; } }; } }; } } }
+  });
+  assert.equal(result.skip, true);
+  assert.equal(result.result.reason, 'operation-mode-state-not-found');
+});
+
+test('default scheduled Worker never loads the runtime when operation-mode preflight read fails', async () => {
+  let runtimeStarted = false;
+  const app = createWorker({
+    createRuntime: async () => {
+      runtimeStarted = true;
+      throw new Error('runtime must not start when the safety marker cannot be read');
+    },
+    logger: { info() {} }
+  });
+  // Use the default preflight explicitly while retaining a trap runtime.
+  const guarded = createWorker({
+    createRuntime: async () => {
+      runtimeStarted = true;
+      throw new Error('runtime must not start when the safety marker cannot be read');
+    },
+    preflight: readOperationModePreflight,
+    logger: { info() {} }
+  });
+  const result = await guarded.scheduled(
+    { cron: '15,45 * * * *', scheduledTime: Date.now() },
+    { DB: { prepare() { throw new Error('D1 unavailable'); } } }
+  );
+  assert.equal(result.preflight, true);
+  assert.equal(result.action, 'stay-off');
+  assert.equal(result.operationMode, 'unknown');
+  assert.equal(result.stepBatch.publicWrites, 0);
+  assert.equal(runtimeStarted, false);
+  assert.equal(typeof app.scheduled, 'function');
+});
+
 test('operation-mode preflight fails open when the off marker has expired', async () => {
   const result = await readOperationModePreflight({
     env: {

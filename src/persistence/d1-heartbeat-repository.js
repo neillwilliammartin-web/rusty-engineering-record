@@ -363,7 +363,21 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           (state='held' AND json_extract(payload_json,'$.reason') IN
             ('public-readback-not-confirmed','public-readback-unavailable','reused-reservation-readback-unavailable-or-not-authoritative')))
         AND (scheduled_at IS NULL OR scheduled_at<=?) AND (next_attempt_at IS NULL OR next_attempt_at<=?)
-        ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`,timestamp,timestamp,bounded);
+        -- A post is tied to its scheduled UTC slot day. Neither a deferred job nor
+        -- a held readback-recovery job may revive yesterday's missed post slot.
+        AND (COALESCE(json_extract(payload_json,'$.kind'),'')<>'post' OR
+          date(COALESCE(scheduled_at,created_at))=date(?))
+        -- Notification replies expire 72 hours after the original notification;
+        -- a held readback-recovery job must not bypass that expiry.
+        AND (COALESCE(json_extract(payload_json,'$.kind'),'')<>'notification-reply' OR
+          datetime(COALESCE(json_extract(payload_json,'$.payload.notificationReceivedAt'),scheduled_at,created_at),'+72 hours')>=datetime(?))
+        -- Initial discussion comments have a 24-hour freshness window; following
+        -- actions use the same six-hour evidence freshness enforced by the executor.
+        AND (COALESCE(json_extract(payload_json,'$.kind'),'') NOT IN ('thread-participation','ordinary-comment') OR
+          datetime(COALESCE(scheduled_at,created_at),'+24 hours')>=datetime(?))
+        AND (COALESCE(json_extract(payload_json,'$.kind'),'')<>'follow-agent' OR
+          datetime(COALESCE(json_extract(payload_json,'$.payload.followingStateObservedAt'),scheduled_at,created_at),'+6 hours')>=datetime(?))
+        ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`,timestamp,timestamp,timestamp,timestamp,timestamp,timestamp,bounded);
       return result.map(parse);
     },
     savePublicActionIntent, recordPublicOutcome,
@@ -586,6 +600,19 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const result=await all(`SELECT payload_json FROM rusty_runtime_records WHERE record_type='notification'
         AND state='pending' ORDER BY created_at ASC,record_id ASC LIMIT ?`,bounded);
       return result.map(parse).filter((item)=>!item.acknowledgedAt);
+    },
+    async expireNotification(notificationId, at, reason = 'notification-reply-expired') {
+      const id = text(notificationId, 'notificationId');
+      const timestamp = iso(at ?? now(), 'expiredAt');
+      const expiryReason = text(reason, 'expiryReason');
+      const existing = await get('notification', id);
+      if (!existing) return null;
+      if (existing.acknowledgedAt || existing.expiredAt) return clone(existing);
+      const updated = { ...existing, state: 'expired', expiredAt: timestamp, expiryReason };
+      await replace('notification', id, updated, { state: 'expired', updatedAt: timestamp });
+      const saved = await get('notification', id);
+      if (!saved?.expiredAt || saved.state !== 'expired') throw new Error('notification-expiry-save-not-confirmed');
+      return clone(saved);
     },
     async acknowledgeNotification(notificationId,replyJobId,at) {
       const id=text(notificationId,'notificationId'), reply=text(replyJobId,'replyJobId'), timestamp=iso(at,'now');

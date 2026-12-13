@@ -101,3 +101,36 @@ export function createFakeStorage() {
     }
   };
 }
+
+
+// Build a deterministic, high-quality post fixture that remains anchored to
+// the approved idea card supplied to the real writing path.
+export function makePremiseAlignedPost(input, variation = 0) {
+  let source = input;
+  if (Array.isArray(input?.messages)) {
+    const userMessage = input.messages.find(message => message?.role === 'user');
+    try { source = JSON.parse(userMessage?.content ?? '{}').sourceText ?? {}; }
+    catch { source = {}; }
+  } else if (input && typeof input === 'object' && typeof input.sourceText === 'string') {
+    source = input.sourceText;
+  }
+  if (typeof source === 'string') {
+    try { source = JSON.parse(source); }
+    catch { source = {}; }
+  }
+  const premise = source?.ideaPremise ?? source?.premise;
+  const seed = source?.ideaSeed ?? source?.seed;
+  if (typeof premise !== 'string' || !premise.trim() || typeof seed !== 'string' || !seed.trim()) {
+    throw new TypeError('premise-aligned post fixture requires the approved premise and seed');
+  }
+  const clean = value => value.trim().replace(/[.!?]+$/u, '');
+  const premiseText = clean(premise);
+  const premiseSentence = premiseText[0].toLowerCase() + premiseText.slice(1);
+  const seedSentence = clean(seed);
+  const endings = [
+    'Daft idea, but who would pay for it?',
+    'Daft idea, but who signed off the invoice?',
+    'Daft idea, but would you pay for the privilege?'
+  ];
+  return `Right mate, ${premiseSentence}. ${seedSentence}. ${endings[Math.abs(variation) % endings.length]}`;
+}

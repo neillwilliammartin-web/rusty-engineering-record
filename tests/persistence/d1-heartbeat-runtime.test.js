@@ -2110,3 +2110,169 @@ test('an uncertain reused reservation is reported as awaiting authoritative read
   assert.equal(report.counts.heldItems, 1);
 });
 
+
+
+test('expired scheduled posts cannot be revived by readback recovery after a runtime restart', async () => {
+  const db = createD1();
+  const clock = createFakeClock('2026-12-12T12:00:00.000Z');
+  const platform = createFakePlatform();
+  const options = { db, limits: limits(), clock, platform, ideaCards: [] };
+  const firstRuntime = createD1HeartbeatRuntime(options);
+
+  const heldSlot = '2026-12-11:participation';
+  const heldPost = createJob({
+    id: 'expired-held-post-after-restart',
+    idempotencyKey: 'expired-held-post-after-restart-key',
+    priority: 1,
+    reason: 'public-readback-not-confirmed',
+    kind: 'post',
+    sourceId: heldSlot,
+    payload: { postSlotKey: heldSlot, text: 'An old post that must never be published.' },
+    createdAt: '2026-12-11T09:00:00.000Z',
+    scheduledAt: '2026-12-11T09:00:00.000Z',
+    state: 'held'
+  });
+  await firstRuntime.repository.saveJob(heldPost);
+
+  const unavailableSlot = '2026-12-11:interesting-discovery';
+  const unavailableHeldPost = createJob({
+    id: 'expired-unavailable-post-after-restart',
+    idempotencyKey: 'expired-unavailable-post-after-restart-key',
+    priority: 2,
+    reason: 'public-readback-unavailable',
+    kind: 'post',
+    sourceId: unavailableSlot,
+    payload: { postSlotKey: unavailableSlot, text: 'An old post with an unavailable readback must never be published.' },
+    createdAt: '2026-12-11T10:00:00.000Z',
+    scheduledAt: '2026-12-11T10:00:00.000Z',
+    state: 'held'
+  });
+  await firstRuntime.repository.saveJob(unavailableHeldPost);
+
+  const deferredSlot = '2026-12-11:provocative-opinion';
+  const deferredPost = createJob({
+    id: 'expired-deferred-post-after-restart',
+    idempotencyKey: 'expired-deferred-post-after-restart-key',
+    priority: 2,
+    reason: 'temporary-capacity-delay',
+    kind: 'post',
+    sourceId: deferredSlot,
+    payload: { postSlotKey: deferredSlot, text: 'An old deferred post that must never be published.' },
+    createdAt: '2026-12-11T12:00:00.000Z',
+    scheduledAt: '2026-12-11T12:00:00.000Z',
+    nextAttemptAt: clock.now(),
+    state: 'deferred'
+  });
+  await firstRuntime.repository.saveJob(deferredPost);
+
+  // A new runtime instance represents a genuine application restart while
+  // reusing only the same durable D1 database.
+  const restartedRuntime = createD1HeartbeatRuntime(options);
+  await restartedRuntime.run({ runId: 'expired-post-restart-guard', leaseMs: 60_000 });
+
+  const savedHeldPost = await restartedRuntime.repository.getJob(heldPost.id);
+  const savedUnavailablePost = await restartedRuntime.repository.getJob(unavailableHeldPost.id);
+  const savedDeferredPost = await restartedRuntime.repository.getJob(deferredPost.id);
+  assert.equal(savedHeldPost.state, 'held');
+  assert.equal(savedHeldPost.reason, 'scheduled-post-slot-expired');
+  assert.equal(savedHeldPost.nextAttemptAt, null);
+  assert.equal(savedUnavailablePost.state, 'held');
+  assert.equal(savedUnavailablePost.reason, 'scheduled-post-slot-expired');
+  assert.equal(savedUnavailablePost.nextAttemptAt, null);
+  assert.equal(savedDeferredPost.state, 'held');
+  assert.equal(savedDeferredPost.reason, 'scheduled-post-slot-expired');
+  assert.equal(savedDeferredPost.nextAttemptAt, null);
+
+  // A second restart must not put the terminal expiry hold back into the
+  // readback-recovery queue.
+  clock.advanceBy(15 * 60_000);
+  const secondRestartRuntime = createD1HeartbeatRuntime(options);
+  await secondRestartRuntime.run({ runId: 'expired-post-second-restart-guard', leaseMs: 60_000 });
+  const afterSecondRestart = await secondRestartRuntime.repository.getJob(heldPost.id);
+  const unavailableAfterSecondRestart = await secondRestartRuntime.repository.getJob(unavailableHeldPost.id);
+  assert.equal(afterSecondRestart.state, 'held');
+  assert.equal(afterSecondRestart.reason, 'scheduled-post-slot-expired');
+  assert.equal(unavailableAfterSecondRestart.state, 'held');
+  assert.equal(unavailableAfterSecondRestart.reason, 'scheduled-post-slot-expired');
+  assert.equal(platform.writes.length, 0, 'no expired post may reach the public writer');
+});
+
+
+test('expired notification replies stay terminal after a D1-backed runtime restart', async () => {
+  const db = createD1();
+  const clock = createFakeClock('2026-12-13T00:20:00.000Z');
+  const options = { db, limits: limits(), clock, platform: {}, ideaCards: [] };
+  const firstRuntime = createD1HeartbeatRuntime(options);
+  const notification = await firstRuntime.repository.saveNotification({
+    id: 'moltbook-notification:expired-restart-guard',
+    receivedAt: '2026-12-08T00:00:00.000Z',
+    source: 'moltbook-post-comment',
+    postId: 'expired-parent-post',
+    commentId: 'expired-parent-comment',
+    authorName: 'OldAgent',
+    content: 'This reply is older than the allowed window.'
+  });
+  const replyJob = createJob({
+    id: 'notification-reply:expired-restart-guard',
+    idempotencyKey: 'notification-reply:expired-restart-guard',
+    kind: 'notification-reply',
+    sourceId: notification.id,
+    priority: 3,
+    reason: 'notification-reply-expired',
+    state: 'failed',
+    nextAttemptAt: null,
+    createdAt: '2026-12-08T00:01:00.000Z',
+    scheduledAt: '2026-12-08T00:01:00.000Z',
+    payload: {
+      notificationId: notification.id,
+      notificationReceivedAt: notification.receivedAt,
+      expiredAt: clock.now(),
+      expiryReason: 'notification-older-than-72-hours'
+    }
+  });
+  await firstRuntime.repository.saveJob(replyJob);
+  await firstRuntime.repository.linkNotificationReplyJob(notification.id, replyJob.id);
+  await firstRuntime.repository.expireNotification(
+    notification.id, clock.now(), 'notification-older-than-72-hours'
+  );
+
+  const restartedRuntime = createD1HeartbeatRuntime(options);
+  const savedNotification = await restartedRuntime.repository.getNotification(notification.id);
+  const savedReplyJob = await restartedRuntime.repository.getJob(replyJob.id);
+  assert.equal(savedNotification.state, 'expired');
+  assert.equal(savedNotification.expiredAt, clock.now());
+  assert.equal(savedReplyJob.state, 'failed');
+  assert.equal(savedReplyJob.reason, 'notification-reply-expired');
+  assert.equal(savedReplyJob.nextAttemptAt, null);
+  assert.equal((await restartedRuntime.repository.listPendingNotifications(50)).length, 0);
+  assert.equal((await restartedRuntime.repository.listOpenJobs(50)).some(job => job.id === replyJob.id), false);
+
+  const secondRestartRuntime = createD1HeartbeatRuntime(options);
+  assert.equal((await secondRestartRuntime.repository.getJob(replyJob.id)).state, 'failed');
+  assert.equal((await secondRestartRuntime.repository.listOpenJobs(50)).some(job => job.id === replyJob.id), false);
+});
+
+test('expired notifications are durably removed from the pending inbox', async () => {
+  const db = createD1();
+  const clock = createFakeClock('2026-12-12T12:00:00.000Z');
+  const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform: {}, ideaCards: [] });
+  const saved = await runtime.repository.saveNotification({
+    id: 'moltbook-notification:expired-durable-test',
+    receivedAt: '2026-12-01T12:00:00.000Z',
+    source: 'moltbook-post-comment',
+    postId: 'old-post',
+    commentId: 'old-comment',
+    authorName: 'OldAgent',
+    content: 'This notification is outside the reply window.'
+  });
+
+  const expired = await runtime.repository.expireNotification(
+    saved.id,
+    clock.now(),
+    'notification-older-than-72-hours'
+  );
+  assert.equal(expired.state, 'expired');
+  assert.equal(expired.expiredAt, clock.now());
+  assert.equal(expired.expiryReason, 'notification-older-than-72-hours');
+  assert.equal((await runtime.repository.listPendingNotifications(10)).length, 0);
+});

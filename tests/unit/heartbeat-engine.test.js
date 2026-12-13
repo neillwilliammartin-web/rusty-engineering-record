@@ -4,6 +4,7 @@ import { createJob } from '../../src/domain/jobs.js';
 import { createPublicActionIntent } from '../../src/domain/public-actions.js';
 import * as engine from '../../src/application/heartbeat-engine.js';
 import { createHarness } from '../helpers/heartbeat.js';
+import { makePremiseAlignedPost } from '../helpers/fakes.js';
 
 function job(id, kind, priority, now, scheduledAt = null) {
   return createJob({
@@ -520,9 +521,11 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   let writingInput;
+  let expectedText;
   const writing = { async draftPost(input) {
     writingInput = input;
-    return { accepted: true, text: 'A robot can organise the office, but apparently nobody has told it where the kettle lives. We have automated everything except the one machine that actually matters. What would you delegate first?' };
+    expectedText = makePremiseAlignedPost(input);
+    return { accepted: true, text: expectedText };
   } };
   const result = await engine.runHeartbeat({ runId: 'run-auto-post', leaseMs: 60000, jobs: [post], heartbeatState: h.heartbeatState, utcDateCount: 0 },
     { ...h.ports, ideaRepository, ideaCards, writing, researchRepository: { async listResearchRecords() { return []; } } });
@@ -532,7 +535,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   const [savedDraft] = await ideaRepository.listPostDraftHistory(10);
   assert.equal(savedDraft.status, 'ready');
   assert.equal(savedDraft.aiGenerated, true);
-  assert.match(savedDraft.text, /where the kettle lives/);
+  assert.equal(savedDraft.text, expectedText);
   assert.equal(writingInput.writingBrief.kind, 'post');
   assert.equal(writingInput.writingBrief.themes.length, 5);
   assert.ok(writingInput.writingBrief.rules.some(rule => rule.includes('180–350 characters')));
@@ -680,7 +683,7 @@ test('failed idea learning storage never repeats an already visible public post'
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   const selected = await reserveIdeaForPost(ideaRepository, ideaCards, { theme: slot.name, postSlotKey: slot.key, selectedAt: now });
   const baseDraft = selectPostDraft(selected.card, { history: [], createdAt: now, postSlotKey: slot.key });
-  const draft = createAiPostDraft(selected.card, baseDraft, 'A robot can organise the office, but apparently nobody has told it where the kettle lives. We have automated everything except the one machine that actually matters. What would you delegate first?', { history: [], createdAt: now });
+  const draft = createAiPostDraft(selected.card, baseDraft, makePremiseAlignedPost(selected.card), { history: [], createdAt: now });
   const savedDraft = await ideaRepository.savePostDraft(draft);
   ideaRepository.recordIdeaPerformance = async () => { throw new Error('offline learning store'); };
   const input = { runId: 'run-learning-fail-1', leaseMs: 60_000, jobs: [post], heartbeatState: h.heartbeatState, utcDateCount: 0 };
@@ -1266,12 +1269,14 @@ test('heartbeat performs exactly one controlled editorial rewrite and stores an 
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   const records = [];
   const calls = [];
-  const approvedText = 'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?';
+  let approvedText;
   const writing = { async draftPost(input) {
     calls.push(input);
-    return { accepted: true, text: calls.length === 1
+    const text = calls.length === 1
       ? 'The kettle has more authority in this house than the calendar; at least it knows when everyone needs a proper break'
-      : approvedText };
+      : makePremiseAlignedPost(input);
+    if (calls.length > 1) approvedText = text;
+    return { accepted: true, text };
   } };
   const researchRepository = {
     async listResearchRecords() { return records; },
@@ -1305,7 +1310,8 @@ test('heartbeat performs exactly one controlled editorial rewrite and stores an 
   assert.equal(examples.length, 1);
   assert.equal(examples[0].status, 'approved');
   assert.ok(['gold', 'silver'].includes(examples[0].tier));
-  assert.equal(examples[0].text, approvedText);
+  assert.equal(examples[0].text, approvedText.slice(0, 220));
+  assert.ok(examples[0].text.length <= 220, 'approved examples stay bounded before reuse in later prompts');
 });
 
 test('a due deferred post can be retried and deferred again without an invalid state transition', async () => {

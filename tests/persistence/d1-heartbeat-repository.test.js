@@ -103,6 +103,99 @@ test('due job listing includes held public-readback recovery jobs but not unrela
   assert.deepEqual(await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10), [dueHeld]);
 });
 
+test('due-job recovery never revives deferred or held posts after their scheduled UTC slot day', async () => {
+  const { repository } = fixture();
+  const yesterdayHeld = createJob({
+    ...job('post-yesterday-held', 'post'),
+    state: 'held',
+    reason: 'public-readback-not-confirmed',
+    scheduledAt: '2026-12-06T21:00:00.000Z',
+    createdAt: '2026-12-06T21:00:00.000Z'
+  });
+  const yesterdayDeferred = createJob({
+    ...job('post-yesterday-deferred', 'post'),
+    state: 'deferred',
+    reason: 'retry-after-temporary-readback-failure',
+    scheduledAt: '2026-12-06T14:00:00.000Z',
+    createdAt: '2026-12-06T14:00:00.000Z'
+  });
+  const todayHeld = createJob({
+    ...job('post-today-held', 'post'),
+    state: 'held',
+    reason: 'public-readback-not-confirmed',
+    scheduledAt: '2026-12-07T09:00:00.000Z',
+    createdAt: '2026-12-07T09:00:00.000Z'
+  });
+  const todayQueued = createJob({
+    ...job('post-today-queued', 'post'),
+    state: 'queued',
+    reason: 'new-post-slot',
+    scheduledAt: '2026-12-07T11:00:00.000Z',
+    createdAt: '2026-12-07T11:00:00.000Z'
+  });
+  for (const item of [yesterdayHeld, yesterdayDeferred, todayHeld, todayQueued]) {
+    await repository.saveJob(item);
+  }
+  assert.deepEqual(
+    (await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10)).map(item => item.id),
+    ['post-today-held', 'post-today-queued']
+  );
+});
+
+test('due-job recovery never revives notification replies after the notification 72-hour expiry', async () => {
+  const { repository } = fixture();
+  const expired = createJob({
+    ...job('notification-expired-held', 'notification-reply'),
+    state: 'held',
+    reason: 'public-readback-not-confirmed',
+    payload: { notificationReceivedAt: '2026-12-03T11:59:59.000Z' }
+  });
+  const fresh = createJob({
+    ...job('notification-fresh-held', 'notification-reply'),
+    state: 'held',
+    reason: 'public-readback-not-confirmed',
+    payload: { notificationReceivedAt: '2026-12-06T12:00:00.000Z' }
+  });
+  for (const item of [expired, fresh]) await repository.saveJob(item);
+  assert.deepEqual(
+    (await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10)).map(item => item.id),
+    ['notification-fresh-held']
+  );
+});
+
+test('due-job recovery excludes stale discussion comments and follow jobs', async () => {
+  const { repository } = fixture();
+  const expiredThread = createJob({
+    ...job('thread-expired', 'thread-participation'),
+    state: 'deferred',
+    reason: 'three-comment-per-heartbeat-limit-reached',
+    scheduledAt: '2026-12-06T11:59:59.000Z',
+    createdAt: '2026-12-06T11:59:59.000Z'
+  });
+  const freshThread = createJob({
+    ...job('thread-fresh', 'thread-participation'),
+    state: 'deferred',
+    reason: 'three-comment-per-heartbeat-limit-reached'
+  });
+  const expiredFollow = createJob({
+    ...job('follow-expired', 'follow-agent'),
+    state: 'deferred',
+    payload: { followingStateObservedAt: '2026-12-07T05:59:59.000Z' }
+  });
+  const freshFollow = createJob({
+    ...job('follow-fresh', 'follow-agent'),
+    state: 'deferred',
+    payload: { followingStateObservedAt: '2026-12-07T07:00:00.000Z' }
+  });
+  for (const item of [expiredThread, freshThread, expiredFollow, freshFollow]) {
+    await repository.saveJob(item);
+  }
+  assert.deepEqual(
+    (await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10)).map(item => item.id),
+    ['follow-fresh', 'thread-fresh']
+  );
+});
+
 test('D1 outstanding job listing includes queued, deferred, running and held but excludes terminal jobs', async () => {
   const { repository } = fixture();
   for (const [id, state] of [

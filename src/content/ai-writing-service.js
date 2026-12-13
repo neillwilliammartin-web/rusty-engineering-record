@@ -30,6 +30,18 @@ function textFromContent(value) {
   return parts.length ? parts.join('\n').trim() : null;
 }
 
+function inspectPostCompletion(text) {
+  const reasons = [];
+  if (!/[.!?][”"']?$/u.test(text)) reasons.push('missing-terminal-punctuation');
+  if ([...text.matchAll(/“/gu)].length !== [...text.matchAll(/”/gu)].length ||
+      ([...text.matchAll(/"/gu)].length % 2) !== 0) {
+    reasons.push('unfinished-quotation');
+  }
+  if (/(?:\.{2,}|…)[”"']?$/u.test(text)) reasons.push('trailing-ellipsis');
+  if (/[,;:—–-][”"']?$/u.test(text)) reasons.push('dangling-punctuation');
+  return { valid: reasons.length === 0, reasons };
+}
+
 function responseText(result) {
   const responseItems = Array.isArray(result?.output) ? result.output : [];
   const responseOutput = responseItems
@@ -533,7 +545,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const retryPostOnce = async (diagnostics, failureReason) => {
       if (kind !== 'post' || repairAttempt >= 1 || diagnostics?.reasons?.includes('possible-secret-or-credential')) return null;
       const reasons = Array.isArray(diagnostics?.reasons) ? diagnostics.reasons.slice(0, 8) : [];
-      const instruction = 'This post is worth publishing, but it failed the independent editorial review. Fix: ' +
+      const instruction = 'This post is worth publishing, but it failed the independent completion and quality checks. Fix: ' +
         (reasons.join(', ') || failureReason) + '. ' + buildWritingLessonInstruction(reasons) +
         ' Make one fresh, complete rewrite in Rusty’s voice; keep it grounded, specific, funny or sharply observant, and finish the point.';
       const repaired = await draft({
@@ -671,6 +683,23 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       neurons: settled, responseDiagnostics
     };
     const wordCount = countMoltbookCommentWords(text);
+    if (kind === 'post') {
+      const completion = inspectPostCompletion(text);
+      if (!completion.valid) {
+        const diagnostics = { reasons: completion.reasons };
+        const repaired = await retryPostOnce(diagnostics, 'post-incomplete-or-unpunctuated');
+        if (repaired) return repaired;
+        return {
+          accepted: false,
+          reason: 'post-incomplete-or-unpunctuated',
+          neurons: settled,
+          wordCount,
+          draftDiagnostics: completion,
+          responseDiagnostics: markContentRejected(responseDiagnostics),
+          repairAttempts: repairAttempt
+        };
+      }
+    }
     if (kind === 'comment') {
       const draftDiagnostics = purpose === 'notification-reply'
         ? inspectMoltbookNotificationReplyDraft(text)
@@ -706,7 +735,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       };
     }
     if (enforceEditorialScore && (kind === 'post' || kind === 'comment')) {
-      const editorialReview = scoreMoltbookEditorialDraft(text, { recentTexts, premise: cleanSubject, seed: cleanSource });
+      const editorialReview = scoreMoltbookEditorialDraft(text, { recentTexts, premise: cleanSubject, seed: cleanSource, requirePremiseAlignment: kind === 'post' });
       if (!editorialReview.passed) {
         const editorialReasons = [
           ...editorialReview.failedCategories.map(category =>

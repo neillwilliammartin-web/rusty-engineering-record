@@ -6,7 +6,7 @@ import { createJob } from '../../src/domain/jobs.js';
 import { createScheduledHandler } from '../../src/worker/scheduled-handler.js';
 import { runAutonomousResearchCycle } from '../../src/research/research-cycle.js';
 import { createD1 } from '../helpers/d1.js';
-import { createFakeClock, createFakePlatform } from '../helpers/fakes.js';
+import { createFakeClock, createFakePlatform, makePremiseAlignedPost } from '../helpers/fakes.js';
 
 const DAY = '2026-12-09';
 const ACCOUNT_ID = 'rusty-account';
@@ -38,11 +38,9 @@ test('actual D1 heartbeat runtime completes all five daily post slots over 96 na
 
   const ai = {
     async run(model, input) {
-      aiCalls.push({ model, input, at: clock.now() });
-      return {
-        response: DISTINCT_POSTS[nextPost++] ?? 'A fresh, distinct observation about an everyday absurdity, ending with a sharp little punchline.',
-        usage: { neurons: 12 }
-      };
+      const response = makePremiseAlignedPost(input, nextPost++);
+      aiCalls.push({ model, input, at: clock.now(), response });
+      return { response, usage: { neurons: 12 } };
     }
   };
 
@@ -114,7 +112,7 @@ test('actual D1 heartbeat runtime completes all five daily post slots over 96 na
   assert.ok(jobs.every((job) => job?.state === 'completed'), 'all five daily slots must complete');
   assert.ok(jobs.every((job) => job.reason === 'public-readback-confirmed'));
   assert.deepEqual(jobs.map((job) => job.scheduledAt), slots.map((slot) => slot.scheduledAtUtc));
-  assert.deepEqual(jobs.map((job) => job.payload.text), DISTINCT_POSTS);
+  assert.deepEqual(jobs.map((job) => job.payload.text), aiCalls.map(call => call.response));
   assert.equal(new Set(jobs.map((job) => job.payload.text)).size, 5, 'the five posts must be distinct');
 
   const usage = await finalRuntime.repository.getAiUsageReport(clock.now());
@@ -188,11 +186,11 @@ test('actual D1 heartbeat runtime recovers a failed scheduled post on a later na
     available: true, authoritative: true, visible: true,
     remoteId: `offline-readback-${id}`, verificationStatus: 'verified'
   });
-  const ai = { async run() {
+  const ai = { async run(model, input) {
     aiCalls += 1;
     aiCallTimes.push(clock.now());
     if (aiCalls === 1) throw new Error('simulated transient AI failure before a draft exists');
-    return { response: DISTINCT_POSTS[nextPost++], usage: { neurons: 12 } };
+    return { response: makePremiseAlignedPost(input, nextPost++), usage: { neurons: 12 } };
   } };
   const createRuntime = () => {
     const runtime = createRustyWorkerRuntime({
@@ -271,10 +269,7 @@ test('actual production scheduled handler replays posts, community comments and 
         };
       }
       postDraft += 1;
-      return {
-        response: DISTINCT_POSTS[postDraft - 1] ?? `A fresh, distinct observation about everyday absurdity number ${postDraft}, with a sharp punchline.`,
-        usage: { neurons: 12 }
-      };
+      return { response: makePremiseAlignedPost(input, postDraft), usage: { neurons: 12 } };
     }
   };
 

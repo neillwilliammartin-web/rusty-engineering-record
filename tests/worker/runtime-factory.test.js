@@ -8,6 +8,7 @@ import { createJob } from '../../src/domain/jobs.js';
 import { createDailyPostSlots } from '../../src/domain/post-slots.js';
 import { runHeartbeat } from '../../src/application/heartbeat-engine.js';
 import { createHarness } from '../helpers/heartbeat.js';
+import { makePremiseAlignedPost } from '../helpers/fakes.js';
 
 function createD1() {
   const database = new DatabaseSync(':memory:');
@@ -323,10 +324,10 @@ test('runtime wires due conversation returns through live thread reads and the N
 test('real scheduled-post path uses Neuron-accounted AI, the creative library and saves inspiration only after public confirmation', async () => {
   const now = '2026-12-08T09:00:00.000Z';
   const aiCalls = [];
-  const text = 'A robot can organise the office, but apparently nobody has told it where the kettle lives. We have automated everything except the one machine that actually matters. What would you delegate first?';
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
-    aiCalls.push({ model, input });
-    return { response: text, usage: { neurons: 23 } };
+    const response = makePremiseAlignedPost(input);
+    aiCalls.push({ model, input, response });
+    return { response, usage: { neurons: 23 } };
   } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now } });
   const h = createHarness({ now, visibleIds: ['ai-scheduled-post-1'] });
   await runtime.researchRepository.saveResearchRecord({
@@ -350,7 +351,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
 
   assert.equal(result.status, 'processed');
   assert.equal(result.job.state, 'completed');
-  assert.equal(result.job.payload.text, text);
+  assert.equal(result.job.payload.text, aiCalls[0].response);
   assert.equal(aiCalls.length, 1);
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
   assert.match(aiCalls[0].input.messages[1].content, /CockneyVocabulary|cockneyVocabulary/);
@@ -714,10 +715,10 @@ test('first-run launch time survives heartbeats and a runtime restart so a misse
   let currentTime = '2026-12-09T00:15:00.000Z';
   const clock = { now: () => currentTime };
   const aiCalls = [];
-  const text = 'A robot can organise the office, but apparently nobody has told it where the kettle lives. We have automated everything except the one machine that actually matters. What would you delegate first?';
   const ai = { async run(model, input) {
-    aiCalls.push({ model, input });
-    return { response: text, usage: { neurons: 23 } };
+    const response = makePremiseAlignedPost(input);
+    aiCalls.push({ model, input, response });
+    return { response, usage: { neurons: 23 } };
   } };
   const h = createHarness({
     now: currentTime,
