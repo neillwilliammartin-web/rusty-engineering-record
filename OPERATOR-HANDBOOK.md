@@ -655,11 +655,11 @@ Use the other records for their specific purposes:
 
 ### Queue fairness for read-back-only recovery
 
-- The D1 open-job list must preserve the existing numeric priority order. Within the same priority, fresh unrelated work must be scheduled before every reconciliation job, retaining FIFO within each group.
+- Both D1 due-job and open-job lists must preserve the existing numeric priority order. Within the same priority, fresh unrelated work must be scheduled before every reconciliation job in both query paths, retaining FIFO within each group.
 - **Classify by durable state, not only a mutable reason string.** Any job with a saved `action_intent` is reconciliation work and must sort behind fresh work in the same priority band. Also recognise the explicit recoverable readback/reservation reasons in `RECOVERABLE_HELD_JOB_REASONS`, including `reused-reservation-readback-unavailable-or-not-authoritative`; retain compatibility with `retrying-readback-only-recovery`.
 - Recovery jobs are observational only. They may perform bounded exact public read-back, but must never resubmit an uncertain public write. If the platform read-back is unavailable, hold that item and continue unrelated eligible work on the next bounded step. A recovery attempt must not consume a fresh public-write allowance or cooldown.
 - This ordering is not permission to bypass verification, expiry, quality or action-budget controls. Original post jobs retain their higher priority than ordinary comments.
-- Regression coverage must include a queued job with the actual reservation/readback reason and a saved timed-out/uncertain action intent, then prove a fresh same-priority job sorts first. A reason-only fixture is insufficient.
+- Regression coverage must exercise both listOpenJobs and the scheduled listDueJobs path with the actual reservation/readback reason and a saved timed-out/uncertain action intent, then prove a fresh same-priority job sorts first. A reason-only fixture is insufficient.
 
 ### No-repeat and safe-retry rules
 
