@@ -490,6 +490,7 @@ export function createMoltbookNotificationSynchronizer({
       );
 
       let persistedRetryStates = [];
+      let retryPostIds = [];
 
       // Never turn private-message notifications into public comment work.
       // Only the post/comment notification route is supported by this synchronizer.
@@ -589,7 +590,7 @@ export function createMoltbookNotificationSynchronizer({
           summary.postScanIncomplete = true;
           return summary;
         }
-        const retryPostIds = persistedRetryStates
+        retryPostIds = persistedRetryStates
           .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
           .filter(Boolean);
         postIds = [...new Set([...postIds, ...retryPostIds])];
@@ -725,7 +726,37 @@ export function createMoltbookNotificationSynchronizer({
       const pendingBeforeCursor = cursorIndex >= 0
         ? orderedPostIds.slice(0, cursorIndex + 1).filter(id => pendingCommentPagePostIds.has(id))
         : [];
-      const scanOrder = [...afterCursor, ...pendingBeforeCursor];
+      // D1 returns retry markers oldest-first. Interleave a bounded retry
+      // after every two normal posts so failed reads cannot sit behind a
+      // continuously replenished inbox, while fresh posts keep progressing.
+      const retryPriorityPostIds = [...new Set(retryPostIds
+        .filter(id => orderedPostIds.includes(id)))]
+        .slice(0, maxPosts > 2 ? Math.floor(maxPosts / 3) : 1);
+      const retryPrioritySet = new Set(retryPriorityPostIds);
+      const normalScanOrder = [
+        ...afterCursor.filter(id => !retryPrioritySet.has(id)),
+        ...pendingBeforeCursor.filter(id => !retryPrioritySet.has(id))
+      ];
+      const scanOrder = [];
+      let retryIndex = 0;
+      let normalPostsSinceRetry = 0;
+      if (maxPosts <= 1 && retryPriorityPostIds.length > 0) {
+        scanOrder.push(retryPriorityPostIds[retryIndex++]);
+      }
+      const normalPostsBeforeRetry = maxPosts > 2 ? 2 : 1;
+      for (const id of normalScanOrder) {
+        scanOrder.push(id);
+        normalPostsSinceRetry += 1;
+        if (normalPostsSinceRetry >= normalPostsBeforeRetry &&
+            retryIndex < retryPriorityPostIds.length) {
+          scanOrder.push(retryPriorityPostIds[retryIndex++]);
+          normalPostsSinceRetry = 0;
+        }
+      }
+      while (retryIndex < retryPriorityPostIds.length) {
+        scanOrder.push(retryPriorityPostIds[retryIndex++]);
+      }
+      summary.retryPostsPrioritized = retryIndex;
       const postsToCheck = scanOrder.slice(0, maxPosts).map((id) => ({ post_id: id }));
       let lastCompletedPostId = lastPostId;
       summary.postsAvailableInPage = orderedPostIds.length;
@@ -739,6 +770,7 @@ export function createMoltbookNotificationSynchronizer({
 
       for (const activityRow of postsToCheck) {
         const currentPostId = postId(activityRow);
+        const isPrioritizedRetry = retryPrioritySet.has(currentPostId);
         let commentPageState = commentPageStates.get(currentPostId) ?? null;
         if (cursorReadFailures.has(currentPostId) && typeof repository.getNotificationCommentPageState === 'function') {
           try {
@@ -791,7 +823,7 @@ export function createMoltbookNotificationSynchronizer({
           // Advance past the failed post only when its retry marker is durable.
           // If the marker cannot be saved, keep the previous cursor so this post
           // is the next item attempted on the next wake.
-          if (retryMarkerSaved && typeof repository.setNotificationScanCursor === 'function') {
+          if (retryMarkerSaved && !isPrioritizedRetry && typeof repository.setNotificationScanCursor === 'function') {
             try {
               await repository.setNotificationScanCursor(currentPostId);
               lastCompletedPostId = currentPostId;
@@ -809,7 +841,7 @@ export function createMoltbookNotificationSynchronizer({
         if (!Array.isArray(comments)) {
           summary.warnings.push(`Comment list for post ${currentPostId} had an unexpected shape.`);
           summary.pendingWork.push(`New replies on post ${currentPostId} need checking; the round-robin cursor will continue on a later wake.`);
-          if (typeof repository.setNotificationScanCursor === 'function') {
+          if (!isPrioritizedRetry && typeof repository.setNotificationScanCursor === 'function') {
             try { await repository.setNotificationScanCursor(currentPostId); lastCompletedPostId = currentPostId; }
             catch { summary.warnings.push('The post cursor could not be saved after an invalid comment response.'); }
           }
@@ -1285,7 +1317,7 @@ export function createMoltbookNotificationSynchronizer({
               cursor: commentPageResult.nextCursor,
               processedCommentIds: [...coveredCommentIds].slice(-500)
             });
-            if (typeof repository.setNotificationScanCursor === 'function') {
+            if (!isPrioritizedRetry && typeof repository.setNotificationScanCursor === 'function') {
               await repository.setNotificationScanCursor(currentPostId);
             }
           } catch {
@@ -1300,7 +1332,7 @@ export function createMoltbookNotificationSynchronizer({
           });
           summary.commentPagesRemaining = true;
           summary.pendingWork.push(`More unread comments remain on post ${currentPostId}; other posts will be checked before its next page.`);
-          lastCompletedPostId = currentPostId;
+          if (!isPrioritizedRetry) lastCompletedPostId = currentPostId;
           continue;
         }
 
@@ -1323,11 +1355,11 @@ export function createMoltbookNotificationSynchronizer({
           } else {
             summary.postScanBlocked = true;
           }
-          if (typeof repository.setNotificationScanCursor === 'function') {
+          if (!isPrioritizedRetry && typeof repository.setNotificationScanCursor === 'function') {
             try { await repository.setNotificationScanCursor(currentPostId); }
             catch { summary.postScanBlocked = true; }
           }
-          lastCompletedPostId = currentPostId;
+          if (!isPrioritizedRetry) lastCompletedPostId = currentPostId;
           if (summary.postScanBlocked) break;
           continue;
         }
@@ -1344,7 +1376,7 @@ export function createMoltbookNotificationSynchronizer({
             break;
           }
         }
-        if (typeof repository.setNotificationScanCursor === 'function') {
+        if (!isPrioritizedRetry && typeof repository.setNotificationScanCursor === 'function') {
           try { await repository.setNotificationScanCursor(currentPostId); }
           catch {
             summary.warnings.push('The notification scan cursor could not be saved; a later heartbeat may recheck this post.');
@@ -1352,7 +1384,7 @@ export function createMoltbookNotificationSynchronizer({
             break;
           }
         }
-        lastCompletedPostId = currentPostId;
+        if (!isPrioritizedRetry) lastCompletedPostId = currentPostId;
       }
 
       summary.commentPagesRemaining = pendingCommentPagePostIds.size > 0;

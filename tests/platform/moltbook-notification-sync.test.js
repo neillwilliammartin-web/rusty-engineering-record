@@ -106,6 +106,7 @@ test('round-robin inbox persists a failed-comment retry marker before advancing 
     return true;
   };
   const visited = [];
+  let notificationPageReadCount = 0;
   const sync = createMoltbookNotificationSynchronizer({
     repository,
     agentName: 'Rusty',
@@ -113,14 +114,20 @@ test('round-robin inbox persists a failed-comment retry marker before advancing 
     maxPosts: 1,
     readClient: {
       async getNotifications() {
+        notificationPageReadCount += 1;
         return { notifications: [
-          { post_id: 'post-one', comment_id: 'comment-one' },
-          { post_id: 'post-two', comment_id: 'comment-two' }
+          { id: 'notification-' + notificationPageReadCount + '-one', post_id: 'post-one' },
+          { id: 'notification-' + notificationPageReadCount + '-two', post_id: 'post-two' }
         ] };
       },
       async getPostComments(postId) {
         visited.push(postId);
-        if (postId === 'post-one') throw Object.assign(new Error('temporary read failure'), { code: 'TEMPORARY_READ' });
+        if (postId === 'post-one' && visited.length === 1) {
+          throw Object.assign(new Error('temporary read failure'), { code: 'TEMPORARY_READ' });
+        }
+        if (postId === 'post-one') {
+          return { comments: [{ id: 'comment-one', content: 'A previously notified comment.', author: { name: 'Rusty' } }] };
+        }
         return { comments: [] };
       }
     },
@@ -135,8 +142,106 @@ test('round-robin inbox persists a failed-comment retry marker before advancing 
   assert.deepEqual(writes, ['retry-marker', 'scan-cursor']);
   const second = await sync.sync();
   assert.equal(second.postsChecked, 1);
-  assert.equal(cursor, 'post-two');
-  assert.deepEqual(visited, ['post-one', 'post-two']);
+  assert.equal(cursor, 'post-one');
+  assert.deepEqual(visited, ['post-one', 'post-one']);
+  assert.equal(await repository.getNotificationCommentPageState('post-one'), null);
+
+  const third = await sync.sync();
+  assert.equal(third.postsChecked, 1);
+  assert.equal(cursor, null);
+  assert.deepEqual(visited, ['post-one', 'post-one', 'post-two']);
+});
+
+test('oldest durable read retry is interleaved after two normal posts within the bounded scan', async () => {
+  const repository = makeRepository();
+  await repository.setNotificationCommentPageState('post-two', {
+    cursor: null, processedCommentIds: [], retry: true
+  });
+  let cursor = 'post-five';
+  repository.getNotificationScanCursor = async () => cursor;
+  repository.setNotificationScanCursor = async postId => { cursor = postId; return true; };
+  const visited = [];
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    maxPosts: 3,
+    clock: { now: () => '2026-12-13T03:15:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [
+          { post_id: 'post-five' },
+          { post_id: 'post-six' },
+          { post_id: 'post-seven' },
+          { post_id: 'post-eight' },
+          { post_id: 'post-nine' },
+          { post_id: 'post-ten' },
+          { post_id: 'post-two' }
+        ] };
+      },
+      async getPostComments(postId) {
+        visited.push(postId);
+        return { comments: [], has_more: false };
+      }
+    },
+    async draftReply() { throw new Error('no comment should be drafted'); }
+  });
+
+  const result = await sync.sync();
+  assert.equal(result.postsChecked, 3);
+  assert.deepEqual(visited, ['post-six', 'post-seven', 'post-two']);
+  assert.equal(result.retryPostsPrioritized, 1);
+  assert.equal(await repository.getNotificationCommentPageState('post-two'), null);
+  assert.equal(cursor, 'post-seven');
+});
+
+test('a failed prioritised retry never rewinds the forward scan cursor or starves newer posts', async () => {
+  const repository = makeRepository();
+  await repository.setNotificationCommentPageState('post-two', {
+    cursor: null, processedCommentIds: [], retry: true
+  });
+  let cursor = 'post-five';
+  repository.getNotificationScanCursor = async () => cursor;
+  repository.setNotificationScanCursor = async postId => { cursor = postId; return true; };
+  const visited = [];
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    maxPosts: 3,
+    clock: { now: () => '2026-12-13T03:20:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [
+          { post_id: 'post-five' },
+          { post_id: 'post-six' },
+          { post_id: 'post-seven' },
+          { post_id: 'post-eight' },
+          { post_id: 'post-nine' },
+          { post_id: 'post-ten' },
+          { post_id: 'post-two' }
+        ] };
+      },
+      async getPostComments(postId) {
+        visited.push(postId);
+        if (postId === 'post-two') {
+          throw Object.assign(new Error('temporary retry read failure'), { code: 'TEMPORARY_READ' });
+        }
+        return { comments: [] };
+      }
+    },
+    async draftReply() { throw new Error('no comment should be drafted'); }
+  });
+
+  const first = await sync.sync();
+  assert.equal(first.postsChecked, 2);
+  assert.deepEqual(visited, ['post-six', 'post-seven', 'post-two']);
+  assert.equal(cursor, 'post-seven', 'a prioritised retry must not move the normal scan cursor backwards');
+  assert.equal((await repository.getNotificationCommentPageState('post-two'))?.retry, true);
+
+  const second = await sync.sync();
+  assert.equal(second.postsChecked, 2);
+  assert.deepEqual(visited, ['post-six', 'post-seven', 'post-two', 'post-eight', 'post-nine', 'post-two']);
+  assert.equal(cursor, 'post-nine', 'normal inbox scanning must advance while a retry remains unavailable');
+  assert.equal((await repository.getNotificationCommentPageState('post-two'))?.retry, true);
 });
 
 test('failed retry-marker persistence keeps the previous post cursor so the failed post is retried first', async () => {
@@ -1789,6 +1894,40 @@ test('notifications older than 72 hours expire instead of being retried after th
   assert.equal(savedJob.nextAttemptAt, null);
   assert.equal(draftCount, 0, 'an expired mention must not consume a fresh daily AI allowance');
   assert.equal((await repository.listPendingNotifications()).length, 0);
+});
+
+test('interleaves the oldest durable comment-read retry after one normal post in a two-post budget', async () => {
+  const repository = makeRepository();
+  await repository.setNotificationCommentPageState('failed-post', {
+    cursor: null, processedCommentIds: [], retry: true
+  });
+  const visited = [];
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-13T03:20:00.000Z' },
+    maxPosts: 2,
+    readClient: {
+      async getNotifications() {
+        return { notifications: Array.from({ length: 8 }, (_, index) => ({
+          post_id: 'normal-post-' + index
+        })) };
+      },
+      async getHome() { return { activity_on_your_posts: [] }; },
+      async getPostComments(postId) {
+        visited.push(postId);
+        return { comments: [] };
+      }
+    },
+    async draftReply() { throw new Error('no notification drafts expected'); }
+  });
+
+  const result = await sync.sync();
+
+  assert.deepEqual(visited, ['normal-post-0', 'failed-post']);
+  assert.equal(result.postsChecked, 2);
+  assert.equal(result.retryPostsPrioritized, 1);
+  assert.equal(await repository.getNotificationCommentPageState('failed-post'), null);
 });
 
 test('an unavailable durable retry queue preserves the scan cursor and blocks comment reads', async () => {
