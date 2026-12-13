@@ -380,7 +380,7 @@ test('D1 AI budget exhaustion defers a new discussion until UTC reset and stops 
       }
     },
     writing: { async draftComment() { calls += 1; return { accepted: false, reason: 'exhausted' }; } },
-    repository
+    repository: { ...repository, async saveJob() { throw new Error('budget exhaustion must not queue a public action'); } }
   });
   assert.equal(result.initialThreadsChecked, 1);
   assert.equal(result.initialCommentsSkipped, 1);
