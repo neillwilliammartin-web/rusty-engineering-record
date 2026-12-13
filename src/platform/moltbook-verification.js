@@ -812,19 +812,19 @@ function finiteOperand(value) {
 }
 
 const OPERATION_CUES = Object.freeze({
-  '+': /(?:receiv\w*more|plus|add|adds|ads|added|adding|sum|altogether|inall|combined|together|increaseby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby|samedirection)/u,
+  '+': /(?:receiv\w*more|plus|ad(?:s|ed|ing)?|sum|altogether|inall|combined|together|increaseby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby|samedirection)/u,
   '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|slowsby|reducedby|reduces(?:the)?forceby|reduces|reducespeedby|reducesspeedby|reducesspedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
   '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|product(?:of)?|factorof|triple|triples|tripled|tripling|uses?twoclaw(?:s)?)/u,
   '/': /(?:dividedby|quotient|over)/u
 });
 const OPERATOR_INFERENCE_CUES = Object.freeze({
-  '+': /(?:receiv\w*more|plus|adds|added|adding|add|sum|gained|gains|gain|increasedby|increaseby|acceleratesby|acceleratedby|acceleratingby|accelerateby|boostsby|samedirection)/u,
+  '+': /(?:receiv\w*more|plus|ad(?:s|ed|ing)?|sum|gained|gains|gain|increasedby|increaseby|acceleratesby|acceleratedby|acceleratingby|accelerateby|boostsby|samedirection)/u,
   '-': /(?:minus|subtracts|subtracted|subtracting|subtract|takenaway|slowsby|reducedby|reduces(?:the)?forceby|reduces|decreasedby|losing|loses|lost|lose|removed|oppositedirection)/u,
   '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|productof|factorof|triples|tripled|tripling|triple|uses?twoclaw(?:s)?)/u,
   '/': /(?:dividedby|divides|divided|divide|quotient)/u
 });
 const OPERATOR_EVIDENCE_ALIASES = Object.freeze({
-  '+': ['add', 'addition', 'plus', 'sum', 'gain', 'gains', 'gained', 'increase', 'increases', 'increased', 'accelerate', 'accelerates', 'accelerated', 'boost', 'boosts', 'boosted', 'same direction', '+'],
+  '+': ['add', 'adds', 'added', 'adding', 'ad', 'ads', 'aded', 'ading', 'addition', 'plus', 'sum', 'gain', 'gains', 'gained', 'increase', 'increases', 'increased', 'accelerate', 'accelerates', 'accelerated', 'boost', 'boosts', 'boosted', 'same direction', '+'],
   '-': ['subtract', 'subtraction', 'minus', 'difference', 'lose', 'loses', 'lost', 'slow', 'slows', 'reduced', 'reduces', 'decreased', 'decreases', 'removed', '-'],
   '*': ['multiply', 'multiplies', 'multiplied', 'multiplication', 'times', 'triple', 'triples', 'tripled', 'product', '*'],
   '/': ['divide', 'divides', 'divided', 'division', 'quotient', 'over', '/']
@@ -1174,7 +1174,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     operationCueMatches(/(?:lose|loses|lost|losing|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:remaining|left|reduced|decreased|newforce|newtotal)/u.test(questionAndSource);
   const explicitForceIncrease = value.operator === '+' &&
-    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|add(?:s|ed|ing)?|adds?\\d+more|adds?\\w+more|ads?\\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
+    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
   const explicitForceScale = value.operator === '*' &&
     operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText) &&
