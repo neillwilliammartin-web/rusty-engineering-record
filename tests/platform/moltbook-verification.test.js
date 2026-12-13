@@ -906,7 +906,7 @@ test('inherits the unique OCR-grounded speed unit for a speed-up amount with noi
   });
   const out = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
   assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
-  assert.deepEqual(passes, [1, 2]);
+  assert.deepEqual(passes, [1, 2], JSON.stringify(result.verificationAttempts));
   assert.equal(submittedAnswer, '27.00');
   assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
 });
