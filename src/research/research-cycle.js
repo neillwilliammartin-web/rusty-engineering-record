@@ -779,7 +779,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               : [];
             const qaFailure = ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'writing-quality-rejected'].includes(reason) && qaReasons.length > 0;
             const qaAttemptCount = priorQaAttemptCount + (qaFailure ? 1 : 0);
-            const canRepair = qaFailure && priorQaAttemptCount < 1;
+            // The accounted writing service already performs one bounded repair.
+            // Do not schedule another 30-minute QA retry for the same thread: that
+            // duplicates repair work, spends more Neurons and builds a stale backlog.
+            const canRepair = false;
             const updated = {
               ...candidateRecord,
               status: canRepair || isAiBudgetUnavailable(reason) || reason === 'ai-request-failed' ? 'ai-deferred' : 'ai-skipped',
