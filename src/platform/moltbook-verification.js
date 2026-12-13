@@ -1600,7 +1600,7 @@ function summarizePlatformFeedback(body, statusCode) {
 export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'operand-or-question-evidence-not-grounded': 'Quote the complete operand phrases and the exact final question from the current challenge; never infer missing words.',
   'numeric-operand-evidence-mismatch': 'Parse each number as a whole phrase and prove its value against the source.',
-  'unit-evidence-mismatch': 'Require matching dimensions. Only for an explicit accelerates/slows-by new-speed question may a distance-only amount complete to the unique source speed unit, and only when it matches that speed unit’s sole numerator; never inherit across unrelated quantities or mixed units.',
+  'unit-evidence-mismatch': 'Match both operands to the same physical unit. Only for an explicit accelerates/slows-by new-speed question may a distance-only amount complete to the unique source speed unit, and only when it matches that speed unit’s sole numerator; never inherit across unrelated quantities or mixed units.',
   'operand-dimensions-conflict': 'Reject operands whose physical dimensions differ, even when their arithmetic looks plausible.',
   'multiple-or-conflicting-operation-cues': 'Use one complete, unambiguous operation cue. Ignore unrelated names, OCR fragments and partial-word coincidences; conflicting cues mean hold.',
   'operation-evidence-not-grounded': 'Quote the operation cue exactly from the challenge; never substitute a paraphrase that is absent from the source.',
@@ -1684,7 +1684,7 @@ export function buildVerificationLearningGuidance(records = []) {
 const VERIFICATION_PROMPT_LESSONS = Object.freeze({
   'operand-or-question-evidence-not-grounded': 'Quote both operands and question exactly.',
   'numeric-operand-evidence-mismatch': 'Match each number to its complete source phrase.',
-  'unit-evidence-mismatch': 'Use matching dimensions; complete a distance-only speed-change amount only to the unique speed unit with the same numerator.',
+  'unit-evidence-mismatch': 'Match both operands to the same physical unit; complete a distance-only speed-change amount only to the unique speed unit with the same numerator.',
   'operand-dimensions-conflict': 'Never combine different dimensions.',
   'multiple-or-conflicting-operation-cues': 'Use one complete operation cue; conflicts hold.',
   'operation-evidence-not-grounded': 'Quote the exact operation cue; never paraphrase.',
@@ -1807,7 +1807,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Choose two source-grounded numeric operands. Require compatible dimensions, except an explicit scalar multiplier applied to one physical quantity; it is dimensionless and the result keeps that unit.',
       'aE/bE quote exact number phrases. Include units only when attached; never substitute unit names or dimension labels for numeric values.',
       'qE/opE quote the exact final question and operation phrases.',
-      'Keep compound numbers whole; factor of N means multiply; total alone gives no operation. After rejection, reparse from the start.',
+      'Keep compound numbers whole (twenty-five=25); Factor of N means multiply; total alone gives no operation. After rejection, reparse from the start.',
       'Only for an accelerates/slows-by new-speed question may a distance-only X complete to the unique source speed unit when its numerator matches; never cross unrelated quantities or mixed units.',
       'Hold missing/conflicting cues or confidence below 0.95; never guess or mix dimensions.',
       'Force vectors require same/opposite direction; scalar scaling does not.',
