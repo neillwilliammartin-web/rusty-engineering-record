@@ -773,11 +773,11 @@ test('post readback confirms owner visibility while retaining a pending challeng
   const result = await platform.readPublic(action.id, action, { remoteId: 'post-no-badge' });
   assert.equal(result.visible, true);
   assert.equal(result.verified, false);
-  assert.equal(result.verificationStatus, 'pending');
+  assert.equal(result.verificationStatus, 'unverified');
   assert.equal(result.profileVerificationStatus, 'pending');
   assert.equal(result.apiVerificationStatus, 'verified');
   assert.equal(result.renderedVerificationStatus, 'unverified');
-  assert.equal(result.evidence, 'individual-post-visible-but-verification-pending');
+  assert.equal(result.evidence, 'individual-post-visible-but-verification-not-confirmed');
 });
 
 test('post readback confirms the post is listed on Rusty public profile and matches its full public post', async () => {
