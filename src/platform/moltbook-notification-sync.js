@@ -593,7 +593,9 @@ export function createMoltbookNotificationSynchronizer({
           .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
           .filter(Boolean);
         postIds = [...new Set([...postIds, ...retryPostIds])];
+        const retryPriority = new Set(retryPostIds);
         orderedPostIds = postIds.slice().sort((a, b) =>
+          Number(retryPriority.has(b)) - Number(retryPriority.has(a)) ||
           Number(homePriority.has(b)) - Number(homePriority.has(a))
         );
         summary.homeActivityUnmatchedPostIds = homeActivityPostIds.filter(id => !postIds.includes(id));

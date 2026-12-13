@@ -1831,3 +1831,37 @@ test('an unavailable durable retry queue preserves the scan cursor and blocks co
   assert.match(result.warnings.join(' '), /durable comment-read retry queue could not be read/u);
   assert.match(result.pendingWork.join(' '), /retry this inbox scan on the next wake/u);
 });
+
+test('persisted comment-read retries are prioritized ahead of fresh post scans', async () => {
+  const repository = makeRepository();
+  await repository.setNotificationCommentPageState('retry-old-post', {
+    cursor: null, processedCommentIds: [], retry: true
+  });
+  const visited = [];
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-13T03:20:00.000Z' },
+    maxPosts: 1,
+    readClient: {
+      async getNotifications() {
+        return { notifications: [
+          { post_id: 'fresh-post-one', comment_id: 'fresh-comment-one' },
+          { post_id: 'fresh-post-two', comment_id: 'fresh-comment-two' },
+          { post_id: 'fresh-post-three', comment_id: 'fresh-comment-three' }
+        ], has_more: true };
+      },
+      async getHomeActivity() { return { posts: [] }; },
+      async getPostComments(postId) {
+        visited.push(postId);
+        return { comments: [], has_more: false };
+      }
+    },
+    async draftReply() { throw new Error('no draft expected'); }
+  });
+  const result = await sync.sync();
+  assert.equal(result.postsChecked, 1);
+  assert.deepEqual(visited, ['retry-old-post']);
+  assert.equal(await repository.getNotificationCommentPageState('retry-old-post'), null,
+    'successful read clears the persisted retry marker');
+});
