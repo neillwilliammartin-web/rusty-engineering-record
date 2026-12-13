@@ -8,6 +8,9 @@ import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidanc
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
 import { buildRecommendationRecord, parseStructuredRecommendation, selectRecommendationSources } from './recommendation-engine.js';
 
+const isAiBudgetUnavailable = reason =>
+  ['neuron-budget-reservation-denied', 'exhausted', 'ai-daily-neuron-quota-exhausted'].includes(reason);
+
 const COMMENT_DRAFT_QA_GUIDANCE = Object.freeze({
   'too-few-words': 'The previous draft was too short; write at least four complete words.',
   'too-many-words': 'The previous draft exceeded 25 words; keep it to one complete sentence of no more than 25 words.',
@@ -594,7 +597,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                 savedConversation.deferredCommentIds = [];
                 summary.conversationRepliesSkipped += 1;
               } else {
-                if (drafted?.reason === 'neuron-budget-reservation-denied') aiBudgetUnavailable = true;
+                if (isAiBudgetUnavailable(drafted?.reason)) aiBudgetUnavailable = true;
                 const qaReasons = Array.isArray(drafted?.draftDiagnostics?.reasons)
                   ? [...new Set(drafted.draftDiagnostics.reasons.filter(value => Object.hasOwn(COMMENT_DRAFT_QA_GUIDANCE, value)))]
                   : [];
@@ -622,7 +625,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                   savedConversation.lastCommentIds = previousIds.size ? [...previousIds] : [];
                   savedConversation.lastCommentCount = previousCount;
                   savedConversation.deferredCommentIds = [...new Set([...deferredCommentIds, ...newComments.map(comment => comment?.id ?? comment?.comment_id).filter(id => typeof id === 'string')])];
-                  savedConversation.nextCheckAt = drafted?.reason === 'neuron-budget-reservation-denied'
+                  savedConversation.nextCheckAt = isAiBudgetUnavailable(drafted?.reason)
                     ? new Date(Math.floor(Date.parse(observedAt) / 86_400_000) * 86_400_000 + 86_400_000).toISOString()
                     : new Date(Date.parse(observedAt) + 30 * 60_000).toISOString();
                 }
@@ -755,7 +758,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           }); } catch { drafted = { accepted: false, reason: 'ai-request-failed' }; }
           if (drafted?.accepted !== true || !isAiWritingProof(drafted.aiWriting) || typeof drafted.text !== 'string') {
             const reason = drafted?.reason ?? 'ai-comment-not-accepted';
-            if (reason === 'neuron-budget-reservation-denied') aiBudgetUnavailable = true;
+            if (isAiBudgetUnavailable(reason)) aiBudgetUnavailable = true;
             const qaReasons = Array.isArray(drafted?.draftDiagnostics?.reasons)
               ? [...new Set(drafted.draftDiagnostics.reasons.filter(value => Object.hasOwn(COMMENT_DRAFT_QA_GUIDANCE, value)))]
               : [];
@@ -764,7 +767,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             const canRepair = qaFailure && priorQaAttemptCount < 1;
             const updated = {
               ...candidateRecord,
-              status: canRepair || reason === 'neuron-budget-reservation-denied' || reason === 'ai-request-failed' ? 'ai-deferred' : 'ai-skipped',
+              status: canRepair || isAiBudgetUnavailable(reason) || reason === 'ai-request-failed' ? 'ai-deferred' : 'ai-skipped',
               lastDraftAttemptAt: observedAt,
               lastDraftReason: reason,
               ...(qaFailure ? {
@@ -773,7 +776,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               } : {}),
               nextAttemptAt: canRepair
                 ? new Date(nowMs + 30 * 60_000).toISOString()
-                : reason === 'neuron-budget-reservation-denied'
+                : isAiBudgetUnavailable(reason)
                   ? new Date(Math.floor(nowMs / 86_400_000) * 86_400_000 + 86_400_000).toISOString()
                   : reason === 'ai-request-failed' ? new Date(nowMs + 30 * 60_000).toISOString() : null,
               skipUntil: qaFailure && !canRepair || reason === 'no-worthy-contribution'
