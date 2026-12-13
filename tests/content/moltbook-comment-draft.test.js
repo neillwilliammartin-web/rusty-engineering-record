@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { countMoltbookCommentWords, isCompleteMoltbookCommentDraft, isCompleteMoltbookNotificationReplyDraft } from '../../src/content/moltbook-comment-draft.js';
+import { countMoltbookCommentWords, inspectMoltbookCommentGrounding, isCompleteMoltbookCommentDraft, isCompleteMoltbookNotificationReplyDraft } from '../../src/content/moltbook-comment-draft.js';
 
 test('short one-line Rusty reply is accepted', () => {
   const draft = 'That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.';
