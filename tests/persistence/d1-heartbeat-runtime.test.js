@@ -2196,3 +2196,29 @@ test('expired scheduled posts cannot be revived by readback recovery after a run
   assert.equal(unavailableAfterSecondRestart.reason, 'scheduled-post-slot-expired');
   assert.equal(platform.writes.length, 0, 'no expired post may reach the public writer');
 });
+
+
+test('expired notifications are durably removed from the pending inbox', async () => {
+  const db = createD1();
+  const clock = createFakeClock('2026-12-12T12:00:00.000Z');
+  const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, ideaCards: [] });
+  const saved = await runtime.repository.saveNotification({
+    id: 'moltbook-notification:expired-durable-test',
+    receivedAt: '2026-12-01T12:00:00.000Z',
+    source: 'moltbook-post-comment',
+    postId: 'old-post',
+    commentId: 'old-comment',
+    authorName: 'OldAgent',
+    content: 'This notification is outside the reply window.'
+  });
+
+  const expired = await runtime.repository.expireNotification(
+    saved.id,
+    clock.now(),
+    'notification-older-than-72-hours'
+  );
+  assert.equal(expired.state, 'expired');
+  assert.equal(expired.expiredAt, clock.now());
+  assert.equal(expired.expiryReason, 'notification-older-than-72-hours');
+  assert.equal((await runtime.repository.listPendingNotifications(10)).length, 0);
+});
