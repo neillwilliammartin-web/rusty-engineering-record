@@ -140,7 +140,8 @@ test('scheduled heartbeat slots select the correct alternating research profile 
     }, operationMode.version);
     const result = await runtime.runScheduledStep({ runId: `profile-${expectedProfile}`, scheduledTime: Date.parse(slot) });
     assert.equal(result.ran, true, JSON.stringify(result));
-    assert.equal(result.result.heartbeatReport.status, 'completed');
+    assert.equal(result.result.heartbeatReport.status, 'completed-with-holds');
+    assert.match(result.result.heartbeatReport.text, /comment-required-not-publicly-confirmed/u);
     assert.deepEqual(profiles, [{ now: new Date(Date.parse(slot) + 10_000).toISOString(), workProfile: expectedProfile }]);
     const report = await runtime.getHeartbeatReport(result.logicalHeartbeatId);
     assert.equal(report.report.scheduledSlot, slot);
