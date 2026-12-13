@@ -1589,9 +1589,9 @@ function findStructuredSolverPayload(value, depth = 0) {
 export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_SOLVER_MODEL } = {}) {
   if (!ai || typeof ai.run !== 'function') return null;
   return async (challengeText, { pass = 1, previousFailures = [], repairAttempt = 0 } = {}) => {
-    const independent = pass === 1 ? 'Solve the final arithmetic question.' : 'Solve the final arithmetic question independently; do not copy the first answer.';
+    const independent = pass === 1 ? 'Solve the final arithmetic question.' : 'Solve independently; do not copy the first answer.';
     const correction = repairAttempt === 1
-      ? 'One controlled correction pass: fix the local-check failure from source evidence; return a complete fresh JSON solution.'
+      ? 'One controlled correction pass: use source evidence; return a complete fresh JSON solution.'
       : null;
     const lessons = buildVerificationLearningGuidance(previousFailures);
     const puzzle = String(challengeText ?? '');
@@ -1605,7 +1605,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Quote full number phrases and any explicit units exactly; quote the complete operand phrases and the exact final question from the current challenge.',
       'Compounds stay whole; tolerate case/punctuation noise; hold unclear OCR.',
       'Factor of N means multiply, not add; total alone proves no operation.',
-      'A speed change explicitly phrased as accelerates/slows by X may inherit one clear speed unit; never cross dimensions.',
+      'A speed change explicitly phrased as accelerates/slows by X may inherit one speed unit only; never cross dimensions.',
       'Missing or conflicting cues: confidence below 0.95; never guess or mix dimensions.',
       'Force vectors need explicit same/opposite direction; scalar scaling needs none.',
       'Use complete operation phrases/symbols only; ignore unrelated names, OCR fragments and partial words; conflicts mean hold.',
