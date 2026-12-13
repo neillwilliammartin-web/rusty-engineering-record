@@ -138,7 +138,7 @@ test('the solver prompt warns against repeating an answer from a recorded failur
   });
   assert.match(prompt, /A previous challenge was held because its interpretation was not proven/iu);
   assert.match(prompt, /Failure lesson: A previous challenge was held because its interpretation was not proven/iu);
-  assert.match(prompt, /Force sums need explicit same/opposite direction; scalar scaling does not/u);
+  assert.match(prompt, /Force sums need explicit same\\/opposite direction; scalar scaling does not/u);
   assert.match(prompt, /Use explicit operation cues; ignore unrelated names\/OCR; conflicts hold/u);
   assert.equal(prompt.includes('99.00'), false);
 });
