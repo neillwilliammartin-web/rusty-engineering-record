@@ -11,7 +11,7 @@ const config = JSON.parse(readFileSync(new URL('../../wrangler.jsonc', import.me
 test('the live release runtime always enables Rusty’s nine-out-of-ten editorial gate', async () => {
   let options = null;
   const runtime = {
-    repository: { async getOperationModeState() { return { mode: 'normal' }; } }
+    repository: { async getOperationModeState() { return { mode: 'online' }; } }
   };
   await createReleaseRuntime({ RUSTY_LIVE_TEST_MODE: 'false' }, {
     runtimeFactory: async (_env, receivedOptions) => {
@@ -61,7 +61,7 @@ test('live V1 release keeps free Cloudflare monitoring enabled on every future d
   });
 });
 
-test('live V1 release uses the deployed twice-hourly schedule and ends observation mode', () => {
+test('live V1 release keeps the deployed twice-hourly online schedule', () => {
   assert.equal(liveConfig.name, 'rusty-moltbook-live');
   assert.equal(liveConfig.main, 'src/worker/index.js');
   assert.deepEqual(liveConfig.triggers.crons, ['15,45 * * * *']);
@@ -94,7 +94,7 @@ test('offline test harness config has no Cloudflare AI, database, storage or pub
 });
 
 
-test('isolated Worker scheduled entrypoint uses the D1-only off-mode preflight', async () => {
+test('isolated Worker scheduled entrypoint uses the D1-only offline resource preflight', async () => {
   assert.equal(typeof isolatedWorker.scheduled, 'function');
   assert.equal(typeof isolatedWorker.fetch, 'function');
   const calls = [];
@@ -111,9 +111,9 @@ test('isolated Worker scheduled entrypoint uses the D1-only off-mode preflight',
                 async first() {
                   return {
                     payload_json: JSON.stringify({
-                      mode: 'off',
+                      mode: 'offline',
                       offUntil: '2099-01-01T00:00:00.000Z',
-                      stopReason: 'isolated-preflight-test'
+                      stopReason: 'allowance-exhausted'
                     })
                   };
                 }
@@ -126,7 +126,7 @@ test('isolated Worker scheduled entrypoint uses the D1-only off-mode preflight',
   );
   assert.equal(result.preflight, true);
   assert.equal(result.action, 'stay-off');
-  assert.equal(result.operationMode, 'off');
+  assert.equal(result.operationMode, 'offline');
   assert.equal(result.stepBatch.stepCount, 0);
   assert.equal(result.stepBatch.publicWrites, 0);
   assert.deepEqual(calls, [
@@ -136,14 +136,14 @@ test('isolated Worker scheduled entrypoint uses the D1-only off-mode preflight',
 });
 
 
-test('paused operation mode is fail-closed and never starts the isolated runtime', async () => {
+test('offline resource exhaustion is fail-closed and never starts the isolated runtime', async () => {
   const calls = [];
   let runtimeCalls = 0;
   const worker = createIsolatedScheduledWorker({
     logger: { info() {} },
     runtimeFactory: async () => {
       runtimeCalls += 1;
-      throw new Error('paused mode must not create runtime');
+      throw new Error('offline resource lock must not create runtime');
     }
   });
   const result = await worker.scheduled(
@@ -159,8 +159,9 @@ test('paused operation mode is fail-closed and never starts the isolated runtime
                 async first() {
                   return {
                     payload_json: JSON.stringify({
-                      mode: 'paused',
-                      pauseReason: 'heartbeat event ID conflict'
+                      mode: 'offline',
+                      stopReason: 'allowance-exhausted',
+                      offUntil: '2099-01-01T00:00:00.000Z'
                     })
                   };
                 }
@@ -173,8 +174,8 @@ test('paused operation mode is fail-closed and never starts the isolated runtime
   );
   assert.equal(result.preflight, true);
   assert.equal(result.action, 'stay-off');
-  assert.equal(result.operationMode, 'paused');
-  assert.equal(result.reason, 'heartbeat event ID conflict');
+  assert.equal(result.operationMode, 'offline');
+  assert.equal(result.reason, 'Cloudflare Workers AI daily Neuron allowance exhausted');
   assert.equal(result.stepBatch.stepCount, 0);
   assert.equal(result.stepBatch.publicWrites, 0);
   assert.equal(runtimeCalls, 0);
@@ -245,7 +246,7 @@ test('isolated scheduled heartbeat uses local offline adapters without network r
   const initialAt = '2026-12-10T00:00:00.000Z';
   await DB.prepare(`INSERT INTO rusty_runtime_records
     (record_type,record_id,created_at,updated_at,payload_json) VALUES (?,?,?,?,?)`)
-    .bind('operation_mode', 'singleton', initialAt, initialAt, JSON.stringify({ mode: 'normal', version: 0 })).run();
+    .bind('operation_mode', 'singleton', initialAt, initialAt, JSON.stringify({ mode: 'online', version: 0 })).run();
   const logs = [];
   const worker = createIsolatedScheduledWorker({
     logger: { info(event) { logs.push(event); } },

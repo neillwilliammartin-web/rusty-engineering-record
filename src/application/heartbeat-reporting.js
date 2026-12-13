@@ -2,7 +2,7 @@ const STATUS_TEXT = Object.freeze({
   'in-progress': 'Rusty is still working. This heartbeat is not finished yet.',
   completed: 'Rusty finished this heartbeat.',
   'completed-with-holds': 'Rusty finished the available work, but one or more items are on hold and still need checking.',
-  paused: 'Rusty is paused while an issue is checked.',
+  paused: 'This heartbeat step is held for checking; Rusty remains online.',
   held: 'Rusty stopped this heartbeat safely because something needs checking.',
   failed: 'This heartbeat failed. Do not treat it as successful.',
   'allowance-exhausted': 'Rusty is locked until the daily resource allowance refreshes.'

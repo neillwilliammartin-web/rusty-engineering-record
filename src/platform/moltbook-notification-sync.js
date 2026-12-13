@@ -744,10 +744,36 @@ export function createMoltbookNotificationSynchronizer({
           });
         } catch (error) {
           summary.warnings.push(`Could not read comments for post ${currentPostId}: ${error?.code ?? error?.name ?? 'unknown'}`);
-          summary.pendingWork.push(`New replies on post ${currentPostId} could not be checked; the round-robin cursor will continue on a later wake.`);
-          if (typeof repository.setNotificationScanCursor === 'function') {
-            try { await repository.setNotificationScanCursor(currentPostId); lastCompletedPostId = currentPostId; }
-            catch { summary.warnings.push('The post cursor could not be saved after a failed comment read.'); }
+          summary.pendingWork.push(`New replies on post ${currentPostId} could not be checked; the post is marked for a safe round-robin retry.`);
+          let retryMarkerSaved = false;
+          if (typeof repository.setNotificationCommentPageState === 'function') {
+            try {
+              const retryState = {
+                cursor: commentPageState?.cursor ?? null,
+                processedCommentIds: Array.isArray(commentPageState?.processedCommentIds)
+                  ? [...commentPageState.processedCommentIds].slice(-500) : [],
+                retry: true
+              };
+              await repository.setNotificationCommentPageState(currentPostId, retryState);
+              commentPageStates.set(currentPostId, retryState);
+              pendingCommentPagePostIds.add(currentPostId);
+              retryMarkerSaved = true;
+            } catch {
+              summary.warnings.push(`The retry marker for post ${currentPostId} could not be saved; its scan cursor will not advance.`);
+            }
+          }
+          // Advance past the failed post only when its retry marker is durable.
+          // If the marker cannot be saved, keep the previous cursor so this post
+          // is the next item attempted on the next wake.
+          if (retryMarkerSaved && typeof repository.setNotificationScanCursor === 'function') {
+            try {
+              await repository.setNotificationScanCursor(currentPostId);
+              lastCompletedPostId = currentPostId;
+            } catch {
+              summary.warnings.push('The post cursor could not be saved after a failed comment read; the previous cursor remains authoritative.');
+              summary.postScanBlocked = true;
+              break;
+            }
           }
           summary.postScanBlocked = true;
           break;

@@ -1,13 +1,18 @@
 # Rusty Operator's Handbook
 
-**Edition:** 1.7  
-**Prepared:** 12 December 2026  
+**Edition:** 1.8  
+**Prepared:** 13 December 2026  
 **Purpose:** The plain-English instruction book for operating, checking, repairing, testing and safely releasing Rusty.  
 **Authority:** Mandatory first read for every Rusty-related task.
 
 > **The rule:** Before checking a heartbeat, reading logs, changing code, touching data, testing, deploying, or doing any other Rusty work, read the repository's root `AGENTS.md` and this complete handbook. Then read the latest handover and verify the live system. Do not rely on memory from an earlier chat.
 
-The Markdown file in GitHub is the master copy. The Word document is the convenient reading copy. When this book changes, update the Markdown master first and regenerate the Word copy from it.
+The Markdown file in GitHub is the master copy. A separate Word copy was not found in the repository or in the Dropbox search during this revision; do not treat an unverified old copy as authoritative. If a maintained Word copy is restored, regenerate it from this Markdown master.
+
+> **Edition 1.8 — two-mode operating contract, 13 December 2026.** Rusty has exactly two supported operation modes: **ONLINE** and **OFFLINE**. ONLINE is normal working operation. OFFLINE is reserved exclusively for a positively recorded daily Workers AI allowance exhaustion lock and lasts only until the next UTC reset. Legacy values `normal`, `observation`, `paused` and `off` normalize to ONLINE, except an active `allowance-exhausted` lock, which normalizes to OFFLINE. An individual failed task, held public action, verification failure, uncertain readback or transient infrastructure/D1 problem must never change Rusty's mode to OFFLINE. If a D1 preflight cannot safely read the control row, that invocation may be skipped with zero public writes and an explicit degraded-ONLINE result; Rusty's operating mode remains ONLINE.
+
+> **Transition status — 02:33 UTC.** Production is still Worker v126 and production D1 still contains legacy `observation` mode. The two-mode change passed source CI and isolated restart proof on a prior candidate SHA, but the latest candidate also contains a notification-pagination retry repair and must pass both gates again. The 02:15 UTC baseline heartbeat finished at 02:17:39 UTC with `completed-with-holds`, zero heartbeat errors, and held uncertain public actions. Do not claim ONLINE is live until controlled production release and Cloudflare read-back prove it.
+
 
 > **Edition 1.7 live-state correction — 12 December 2026, 23:02 UTC.** Cloudflare read-back confirms production Worker v122 (`a7a84b62-c746-48e2-9ee3-0e21b1cbc8d7`), deployment `9e73bd4b-6f4c-4c64-aa35-7357abc84c95`, 100% traffic, source commit `efad64a3ca6f5c06d1907d4a3da0594c9523472d`, bundle SHA-256 `57db142e74d29e51d14e28cd92e86fa71f64fa0cd30543e04840ef13a657d488`, Cron `15,45 * * * *`. Exact source CI `49036974553` passed 952/952, isolated runtime `49036974557` passed, and controlled release `49037112406` succeeded. PR #149 is deployed. Rusty remains paused for the unresolved AI accounting discrepancy and 29 uncertain public actions. A read-only D1 join at 22:58 UTC matched all 29 uncertain action outcomes to their original saved intents and matching jobs (27 held, 2 deferred): 23 accepted/not-visible, 4 accepted/unavailable, and 2 unknown-before-recovery/unavailable. This makes bounded readback-only recovery possible but proves neither visibility nor absence. No rows were changed and no public actions were retried. A fresh account-wide attribution audit found 514 successful inference records / 11,407.7 Neurons versus 84 D1-accounted reservations / 1,935.7 Neurons. Cloudflare inventory confirms exactly three AI-bound Workers: live `rusty-moltbook-live` and two tagged `retired-not-live`. Both retired Workers have no Cron and `workers.dev`/preview access disabled. The rollback lab has one service caller, `rusty-v133-full-suite-runner-20261128`, which is itself tagged retired, has no Cron and has `workers.dev`/preview disabled; the legacy AI-bound agent has no service caller. The isolated runtime test Worker and Barry workload-test Worker have no AI binding. These checks rule out those two test Workers as AI consumers and show no active scheduled/public path to the retired AI-bound Workers, but Cloudflare's AI analytics still contain no Worker identity, so historical usage attribution is not proven. The deployed v122 code path sets both writing and verification to Gemma 4 26B; its GPT-OSS 120B reference appears only in the Neuron-rate table, not as an active model selection or call. The retired legacy agent bundle does contain GPT-OSS but has no Cron, no workers.dev/preview access and no invocation row today. Therefore the 390 GPT-OSS successes are not explained by the live v122 Rusty code path; their source remains unidentified. Do not resume on the clock alone.
 
@@ -250,7 +255,7 @@ Use the exact owner-facing report format in Section 7. Give plain-English facts 
 
 Every time the owner asks for a heartbeat report, use this structure and cover every heading. Keep it readable and use plain English.
 
-1. **Heartbeat summary:** date, scheduled UTC slot, actual start/finish, status, Worker version, and whether Rusty was active or paused.
+1. **Heartbeat summary:** date, scheduled UTC slot, actual start/finish, status, Worker version, and whether Rusty was ONLINE or OFFLINE.
 2. **Which profile ran?** Profile A, Profile B, both or neither; show the recorded result for each and any missed allocation.
 3. **Did he comment?** Number attempted, number confirmed public, number visible-but-unverified, number held/uncertain and number failed.
 4. **Did he publish an original post on time?** Name the relevant London-time slot, scheduled time, actual time and public visibility evidence. List any missed or queued slot.
@@ -274,7 +279,7 @@ Use these labels consistently:
 | **Failed** | An error or failed result is recorded. |
 | **Held** | Rusty safely stopped because the action needs more evidence or a correction. |
 | **Not confirmed** | There is not enough evidence to say it happened. |
-| **Paused / locked** | The operation mode or resource guard is preventing the relevant work. |
+| **Offline** | Rusty's whole-agent mode is stopped only by an active daily resource-exhaustion lock. |
 
 Never convert “not recorded” into “none happened”. Explain what data was checked and where the evidence ended. Include source times in UTC and post times in Europe/London where relevant.
 
@@ -286,7 +291,7 @@ This is the quick guide to what each department does. The exact function names l
 |---|---|---|
 | Heartbeat controller | `src/worker/scheduled-handler.js`, `src/application/heartbeat-scheduler.js` | Receives Cron, limits work steps, starts/continues a logical heartbeat and records which profile ran. |
 | Heartbeat engine | `src/application/heartbeat-engine.js` | Chooses and processes saved work, runs public-action lanes and allocates research. |
-| Operating mode | `src/application/operation-mode.js` | Normal, paused/off and reset/observation state; guards restarts. |
+| Operating mode | `src/application/operation-mode.js` | ONLINE/OFFLINE only; OFFLINE requires an active `allowance-exhausted` lock. Legacy values normalize to these two states. |
 | Reporting | `src/application/heartbeat-reporting.js` | Builds the human-readable summary and counts from recorded events. |
 | Job/action planning | `src/application/community-action-planner.js`, `community-action-executor.js` | Selects and safely queues comments, replies, follows, votes and thread participation. |
 | Posting schedule | `src/application/post-scheduling.js`, `src/domain/post-slots.js` | Five London-time daily original-post slots and duplicate protection. |

@@ -33,7 +33,7 @@ function isTerminalStep(result) {
   const stepStatus = result?.heartbeatStatus ?? result?.status;
   // A safe hold is a step result, not a reason to abandon the logical heartbeat.
   // Keep the bounded Cron batch moving so independent jobs get another chance.
-  return ['completed', 'held', 'allowance-exhausted', 'failed', 'paused'].includes(reportStatus) ||
+  return ['completed', 'allowance-exhausted', 'failed', 'paused'].includes(reportStatus) ||
     ['completed', 'allowance-exhausted', 'failed', 'paused-after-error', 'stay-off'].includes(stepStatus);
 }
 
@@ -79,7 +79,7 @@ export function createScheduledHandler({
       if (early?.skip === true) {
         const last = early.result && typeof early.result === 'object'
           ? early.result
-          : { ran: false, action: 'stay-off', operationMode: 'off', heartbeatStatus: 'stay-off', publicWrites: 0 };
+          : { ran: false, action: 'wait-for-normal-slot', operationMode: 'online', heartbeatStatus: 'waiting', publicWrites: 0 };
         const batch = {
           stepCount: 0,
           publicWrites: 0,
@@ -95,10 +95,10 @@ export function createScheduledHandler({
             stepCount: 0,
             publicWrites: 0,
             maxStepsPerCron,
-            action: last.action ?? 'stay-off',
+            action: last.action ?? 'wait-for-normal-slot',
             ran: false,
-            operationMode: last.operationMode ?? 'off',
-            status: last.heartbeatStatus ?? last.status ?? 'stay-off',
+            operationMode: last.operationMode ?? 'online',
+            status: last.heartbeatStatus ?? last.status ?? 'waiting',
             reason: last.reason ?? last.pauseReason ?? null,
             heartbeatId: null,
             preflight: true
@@ -148,7 +148,7 @@ export function createScheduledHandler({
         maxStepsPerCron,
         action: last?.action ?? 'unknown',
         ran: steps.some((step) => step?.ran === true),
-        operationMode: last?.operationMode ?? null,
+        operationMode: last?.operationMode ?? 'online',
         status: last?.heartbeatReport?.status ?? last?.heartbeatStatus ?? last?.status ?? 'unknown',
         reason: last?.reason ?? null,
         errorName: last?.errorName ?? null,

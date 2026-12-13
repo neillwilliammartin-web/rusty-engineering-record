@@ -151,13 +151,14 @@ jobs:
           status="$(curl -sS -o "$RUNNER_TEMP/isolated-health.json" -w '%{http_code}' -H "$user_agent" "$base/health")"
           [[ "$status" == "200" ]] || { cat "$RUNNER_TEMP/isolated-health.json"; exit 1; }
           jq -e '.ok == true and .diagnosticTokenConfigured == true and .deploymentMarker == "phase-one" and (.isolateInstanceId | type == "string" and length > 0)' "$RUNNER_TEMP/isolated-health.json" >/dev/null
-          phase_one_instance="$(jq -r '.isolateInstanceId' "$RUNNER_TEMP/isolated-health.json")"
-          echo "RUSTY_ISOLATED_PHASE_ONE_INSTANCE=$phase_one_instance" >> "$GITHUB_ENV"
           status="$(curl -sS -o "$RUNNER_TEMP/isolated-version.json" -w '%{http_code}' -X POST -H "$user_agent" -H "$header" "$base/version-probe")"
           [[ "$status" == "204" ]] || { cat "$RUNNER_TEMP/isolated-version.json"; exit 1; }
           status="$(curl -sS -o "$RUNNER_TEMP/isolated-d1.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/d1-replay?run_id=$diagnostic_run_id")"
           [[ "$status" == "200" ]] || { cat "$RUNNER_TEMP/isolated-d1.json"; exit 1; }
           jq -e --arg runId "$diagnostic_run_id" '.ok == true and .runId == $runId and .markerId == ("d1-replay-" + $runId) and .alreadyRunToday != true and .publicWritesEnabled == false and .externalFetchAttempts == 0 and ([.checks[]] | all)' "$RUNNER_TEMP/isolated-d1.json" >/dev/null
+          phase_one_instance="$(jq -r '.isolateInstanceId // empty' "$RUNNER_TEMP/isolated-d1.json")"
+          [[ -n "$phase_one_instance" ]] || { echo "::error::D1 replay did not return the actual writer isolate identity."; exit 1; }
+          echo "RUSTY_ISOLATED_PHASE_ONE_INSTANCE=$phase_one_instance" >> "$GITHUB_ENV"
           status="$(curl -sS -o "$RUNNER_TEMP/isolated-network.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/network-self-test")"
           [[ "$status" == "200" ]] || { cat "$RUNNER_TEMP/isolated-network.json"; exit 1; }
           jq -e '.ok == true and .publicWritesEnabled == false and .communityActionsDisabled == true and .networkGuardEnabled == true and .injectedFetchCalls == 0 and .blockedOutboundAttempts > 0' "$RUNNER_TEMP/isolated-network.json" >/dev/null
@@ -197,9 +198,20 @@ jobs:
             echo "::error::The second Worker version did not create a fresh isolate after the propagation window."
             exit 1
           }
-          status="$(curl -sS -o "$RUNNER_TEMP/isolated-restart-proof.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/restart-check?run_id=$RUSTY_ISOLATED_DIAGNOSTIC_RUN_ID")"
+          status="000"
+          for attempt in $(seq 1 18); do
+            status="$(curl -sS -o "$RUNNER_TEMP/isolated-restart-proof.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/restart-check?run_id=$RUSTY_ISOLATED_DIAGNOSTIC_RUN_ID" || true)"
+            if [[ "$status" == "200" ]] && jq -e '.ok == true and .mode == "isolated-restart-persistence" and .markerStatus == "completed" and .markerChecksPassed == true and .markerFromPhaseOne == true and .runningPhaseTwo == true and .instanceChanged == true and .publicWritesEnabled == false and .outboundNetwork == "blocked"' "$RUNNER_TEMP/isolated-restart-proof.json" >/dev/null 2>&1; then
+              break
+            fi
+            sleep 5
+          done
           [[ "$status" == "200" ]] || { cat "$RUNNER_TEMP/isolated-restart-proof.json"; exit 1; }
-          jq -e '.ok == true and .mode == "isolated-restart-persistence" and .markerStatus == "completed" and .markerChecksPassed == true and .markerFromPhaseOne == true and .runningPhaseTwo == true and .instanceChanged == true and .publicWritesEnabled == false and .outboundNetwork == "blocked"' "$RUNNER_TEMP/isolated-restart-proof.json" >/dev/null
+          if ! jq -e '.ok == true and .mode == "isolated-restart-persistence" and .markerStatus == "completed" and .markerChecksPassed == true and .markerFromPhaseOne == true and .runningPhaseTwo == true and .instanceChanged == true and .publicWritesEnabled == false and .outboundNetwork == "blocked"' "$RUNNER_TEMP/isolated-restart-proof.json" >/dev/null; then
+            echo "::error::Restart persistence proof did not meet its assertions:"
+            jq '.' "$RUNNER_TEMP/isolated-restart-proof.json"
+            exit 1
+          fi
           jq -c '{ok,mode,markerId,markerStatus,markerChecksPassed,markerFromPhaseOne,runningPhaseTwo,instanceChanged,writerInstanceId,isolateInstanceId,publicWritesEnabled,outboundNetwork}' "$RUNNER_TEMP/isolated-restart-proof.json"
           echo "Restart persistence passed across two separately deployed Worker versions; no public writes or outbound network access."
 

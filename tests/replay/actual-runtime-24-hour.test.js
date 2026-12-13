@@ -170,7 +170,7 @@ test('overlapping first Cron wakes yield to one saved heartbeat instead of crash
 
   const state = await createRuntime().repository.getOperationModeState();
   assert.equal(state.liveStartedAt, `${DAY}T00:15:00.000Z`);
-  assert.equal(state.mode, 'normal');
+  assert.equal(state.mode, 'online');
   assert.equal(state.activeLogicalHeartbeat, null);
   assert.equal(state.lastLogicalHeartbeat.status, 'completed');
 });

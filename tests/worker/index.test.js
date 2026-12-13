@@ -1,6 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { createWorker, readOperationModePreflight } from '../../src/worker/index.js';
+import worker, { createWorker, createReleaseRuntime, readOperationModePreflight } from '../../src/worker/index.js';
+
+function d1Row(payload) {
+  const calls = [];
+  return {
+    calls,
+    DB: {
+      prepare(sql) {
+        calls.push(sql);
+        return { bind(...values) {
+          calls.push(values);
+          return { async first() { return { payload_json: JSON.stringify(payload) }; } };
+        } };
+      }
+    }
+  };
+}
 
 test('Cloudflare module exports a scheduled handler and no public HTTP trigger', () => {
   assert.equal(typeof worker.scheduled, 'function');
@@ -9,52 +25,75 @@ test('Cloudflare module exports a scheduled handler and no public HTTP trigger',
 
 test('the scheduled entrypoint passes the actual environment to one runtime step', async () => {
   const calls = [];
-  const environment = { DB: { binding: 'offline-only' } };
+  const environment = { DB: { binding: 'test' } };
   const app = createWorker({
-    createRuntime: async (env) => {
+    createRuntime: async env => {
       assert.equal(env, environment);
       calls.push('runtime-created');
-      return {
-        async runScheduledStep(input) {
-          calls.push(input);
-          return { action: 'wait-for-normal-slot', ran: false, operationMode: 'normal' };
-        }
-      };
+      return { async runScheduledStep(input) {
+        calls.push(input);
+        return { action: 'wait-for-normal-slot', ran: false, operationMode: 'online' };
+      } };
     },
     logger: { info() {} }
   });
-
   const result = await app.scheduled({ cron: '* * * * *', scheduledTime: 1_797_000_000_000 }, environment);
-
   assert.equal(result.action, 'wait-for-normal-slot');
   assert.equal(calls[0], 'runtime-created');
   assert.equal(calls[1].stepIndex, 0);
-  assert.match(calls[1].runId, /^rusty-worker-1797000000000-[0-9a-f-]{36}-step-1$/);
 });
 
-test('release runtime starts five-minute observation once when the live test flag is on', async () => {
-  const { createReleaseRuntime } = await import('../../src/worker/index.js');
+test('legacy live-test flag cannot create an observation mode', async () => {
   const calls = [];
   const runtime = {
-    repository: { getOperationModeState: async () => ({ mode: 'normal', version: 0 }) },
+    repository: { getOperationModeState: async () => ({ mode: 'online', version: 0 }) },
     async startObservation(options) { calls.push(options); }
   };
-  const result = await createReleaseRuntime({ RUSTY_LIVE_TEST_MODE: 'true' }, {
-    runtimeFactory: () => runtime
-  });
+  const result = await createReleaseRuntime({ RUSTY_LIVE_TEST_MODE: 'true' }, { runtimeFactory: () => runtime });
   assert.equal(result, runtime);
-  assert.deepEqual(calls, [{ intervalMs: 300_000 }]);
+  assert.deepEqual(calls, []);
 });
 
-test('release runtime does not restart testing after the saved midnight end marker', async () => {
-  const { createReleaseRuntime } = await import('../../src/worker/index.js');
-  let starts = 0;
-  const runtime = {
-    repository: { getOperationModeState: async () => ({ mode: 'normal', observationEndedAt: '2026-12-08T00:00:00.000Z' }) },
-    async startObservation() { starts += 1; }
-  };
-  await createReleaseRuntime({ RUSTY_LIVE_TEST_MODE: 'true' }, { runtimeFactory: () => runtime });
-  assert.equal(starts, 0);
+test('confirmed daily allowance exhaustion is the only OFFLINE preflight', async () => {
+  const env = d1Row({
+    mode: 'offline',
+    stopReason: 'allowance-exhausted',
+    stoppedAt: '2026-12-13T02:00:00.000Z'
+  });
+  const result = await readOperationModePreflight({ env, now: Date.parse('2026-12-13T02:30:00.000Z') });
+  assert.equal(result.skip, true);
+  assert.equal(result.result.action, 'stay-off');
+  assert.equal(result.result.operationMode, 'offline');
+  assert.equal(result.result.offUntil, '2026-12-14T00:00:00.000Z');
+});
+
+test('unreadable or missing operation-mode state holds the invocation without declaring OFFLINE', async () => {
+  const unavailable = await readOperationModePreflight({ env: {} });
+  assert.equal(unavailable.skip, true);
+  assert.equal(unavailable.result.action, 'wait-for-operation-mode');
+  assert.equal(unavailable.result.operationMode, 'online');
+  const missing = await readOperationModePreflight({
+    env: { DB: { prepare() { return { bind() { return { async first() { return null; } }; } }; } } }
+  });
+  assert.equal(missing.skip, true);
+  assert.equal(missing.result.operationMode, 'online');
+});
+
+test('legacy observation and non-resource paused states are not OFFLINE', async () => {
+  for (const payload of [
+    { mode: 'observation' },
+    { mode: 'normal' },
+    { mode: 'paused', pauseReason: 'temporary verification hold' }
+  ]) {
+    const result = await readOperationModePreflight({ env: d1Row(payload), now: Date.parse('2026-12-13T02:30:00.000Z') });
+    assert.equal(result, null);
+  }
+});
+
+test('an expired daily resource lock no longer prevents ONLINE operation', async () => {
+  const env = d1Row({ mode: 'offline', stopReason: 'allowance-exhausted', stoppedAt: '2026-12-12T16:29:42.912Z' });
+  const result = await readOperationModePreflight({ env, now: Date.parse('2026-12-13T00:05:00.000Z') });
+  assert.equal(result, null);
 });
 
 test('the archived shared Durable Object remains exported but its old work stays retired', async () => {
@@ -64,263 +103,4 @@ test('the archived shared Durable Object remains exported but its old work stays
   assert.equal(response.status, 410);
   assert.match(await response.text(), /OLD LIVE RUSTY RETIRED/);
   assert.equal(await object.alarm(), undefined);
-});
-
-
-test('default Worker checks the D1 off marker before loading the full runtime', async () => {
-  const calls = [];
-  const environment = {
-    DB: {
-      prepare(sql) {
-        calls.push(sql);
-        return {
-          bind(...values) {
-            calls.push(values);
-            return {
-              async first() {
-                return {
-                  payload_json: JSON.stringify({
-                    mode: 'off',
-                    offUntil: '2099-01-01T00:00:00.000Z',
-                    stopReason: 'allowance-exhausted'
-                  })
-                };
-              }
-            };
-          }
-        };
-      }
-    }
-  };
-
-  const defaultApp = createWorker({ logger: { info() {} } });
-  const result = await defaultApp.scheduled(
-    { cron: '15,45 * * * *', scheduledTime: Date.now() },
-    environment
-  );
-
-  assert.equal(result.preflight, true);
-  assert.equal(result.action, 'stay-off');
-  assert.equal(result.operationMode, 'off');
-  assert.equal(result.stepBatch.stepCount, 0);
-  assert.equal(result.stepBatch.publicWrites, 0);
-  assert.deepEqual(calls, [
-    'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?',
-    ['operation_mode', 'singleton']
-  ]);
-});
-
-test('operation-mode preflight fails closed when D1 is unavailable', async () => {
-  const result = await readOperationModePreflight({ env: {} });
-  assert.equal(result.skip, true);
-  assert.equal(result.result.action, 'stay-off');
-  assert.equal(result.result.operationMode, 'unknown');
-  assert.equal(result.result.publicWrites, 0);
-  assert.equal(result.result.reason, 'operation-mode-preflight-database-unavailable');
-});
-
-test('operation-mode preflight fails closed when the saved mode row is missing', async () => {
-  const result = await readOperationModePreflight({
-    env: { DB: { prepare() { return { bind() { return { async first() { return null; } }; } }; } } }
-  });
-  assert.equal(result.skip, true);
-  assert.equal(result.result.reason, 'operation-mode-state-not-found');
-});
-
-test('default scheduled Worker never loads the runtime when operation-mode preflight read fails', async () => {
-  let runtimeStarted = false;
-  const app = createWorker({
-    createRuntime: async () => {
-      runtimeStarted = true;
-      throw new Error('runtime must not start when the safety marker cannot be read');
-    },
-    logger: { info() {} }
-  });
-  // Use the default preflight explicitly while retaining a trap runtime.
-  const guarded = createWorker({
-    createRuntime: async () => {
-      runtimeStarted = true;
-      throw new Error('runtime must not start when the safety marker cannot be read');
-    },
-    preflight: readOperationModePreflight,
-    logger: { info() {} }
-  });
-  const result = await guarded.scheduled(
-    { cron: '15,45 * * * *', scheduledTime: Date.now() },
-    { DB: { prepare() { throw new Error('D1 unavailable'); } } }
-  );
-  assert.equal(result.preflight, true);
-  assert.equal(result.action, 'stay-off');
-  assert.equal(result.operationMode, 'unknown');
-  assert.equal(result.stepBatch.publicWrites, 0);
-  assert.equal(runtimeStarted, false);
-  assert.equal(typeof app.scheduled, 'function');
-});
-
-test('operation-mode preflight fails open when the off marker has expired', async () => {
-  const result = await readOperationModePreflight({
-    env: {
-      DB: {
-        prepare() {
-          return {
-            bind() {
-              return {
-                async first() {
-                  return {
-                    payload_json: JSON.stringify({
-                      mode: 'off',
-                      offUntil: '2000-01-01T00:00:00.000Z'
-                    })
-                  };
-                }
-              };
-            }
-          };
-        }
-      }
-    }
-  });
-  assert.equal(result, null);
-});
-
-test('paused operation mode reports the live AI Neuron lock until the next UTC reset', async () => {
-  const result = await readOperationModePreflight({
-    now: Date.parse('2026-12-12T18:40:00.000Z'),
-    env: {
-      DB: {
-        prepare() {
-          return {
-            bind() {
-              return {
-                async first() {
-                  return {
-                    payload_json: JSON.stringify({
-                      mode: 'paused',
-                      stopReason: 'allowance-exhausted',
-                      pausedAt: '2026-12-12T16:29:42.912Z',
-                      pauseReason: 'Independent public-comment verification safety hold.'
-                    })
-                  };
-                }
-              };
-            }
-          };
-        }
-      }
-    }
-  });
-
-  assert.equal(result.skip, true);
-  assert.equal(result.result.action, 'stay-off');
-  assert.equal(result.result.operationMode, 'paused');
-  assert.equal(result.result.heartbeatStatus, 'allowance-exhausted');
-  assert.equal(result.result.offUntil, '2026-12-13T00:00:00.000Z');
-  assert.deepEqual(result.result.resourceLock, {
-    resource: 'Cloudflare Workers AI daily Neuron allowance',
-    resetAt: '2026-12-13T00:00:00.000Z'
-  });
-  assert.equal(result.result.additionalSafetyHold, 'Independent public-comment verification safety hold.');
-});
-
-test('an allowance lock from yesterday never masks an independent pause after the UTC reset', async () => {
-  const result = await readOperationModePreflight({
-    now: Date.parse('2026-12-13T00:05:00.000Z'),
-    env: {
-      DB: {
-        prepare() {
-          return {
-            bind() {
-              return {
-                async first() {
-                  return {
-                    payload_json: JSON.stringify({
-                      mode: 'paused',
-                      stopReason: 'allowance-exhausted',
-                      pausedAt: '2026-12-12T16:29:42.912Z',
-                      pauseReason: 'Independent public-comment verification safety hold.'
-                    })
-                  };
-                }
-              };
-            }
-          };
-        }
-      }
-    }
-  });
-
-  assert.equal(result.skip, true);
-  assert.equal(result.result.heartbeatStatus, 'stay-off');
-  assert.equal(result.result.resourceLock, undefined);
-  assert.equal(result.result.offUntil, null);
-  assert.equal(result.result.reason, 'Independent public-comment verification safety hold.');
-});
-
-test('a manual pause does not extend the original allowance lock past its UTC reset', async () => {
-  const result = await readOperationModePreflight({
-    now: Date.parse('2026-12-13T00:05:00.000Z'),
-    env: {
-      DB: {
-        prepare() {
-          return {
-            bind() {
-              return {
-                async first() {
-                  return {
-                    payload_json: JSON.stringify({
-                      mode: 'paused',
-                      stopReason: 'allowance-exhausted',
-                      stoppedAt: '2026-12-12T16:29:42.912Z',
-                      pausedAt: '2026-12-13T00:01:00.000Z',
-                      pauseReason: 'Independent safety hold'
-                    })
-                  };
-                }
-              };
-            }
-          };
-        }
-      }
-    }
-  });
-
-  assert.equal(result.skip, true);
-  assert.equal(result.result.heartbeatStatus, 'stay-off');
-  assert.equal(result.result.resourceLock, undefined);
-  assert.equal(result.result.offUntil, null);
-  assert.equal(result.result.reason, 'Independent safety hold');
-});
-
-test('stale or missing allowance timestamps never reopen a paused Worker or misreport exhausted quota', async () => {
-  for (const pausedAt of [null, '2026-12-11T23:59:59.000Z']) {
-    const result = await readOperationModePreflight({
-      now: Date.parse('2026-12-13T00:05:00.000Z'),
-      env: {
-        DB: {
-          prepare() {
-            return {
-              bind() {
-                return {
-                  async first() {
-                    return {
-                      payload_json: JSON.stringify({
-                        mode: 'paused',
-                        stopReason: 'allowance-exhausted',
-                        pausedAt
-                      })
-                    };
-                  }
-                };
-              }
-            };
-          }
-        }
-      }
-    });
-
-    assert.equal(result.skip, true);
-    assert.equal(result.result.heartbeatStatus, 'stay-off');
-    assert.equal(result.result.resourceLock, undefined);
-    assert.equal(result.result.reason, 'operation-mode-paused');
-  }
 });

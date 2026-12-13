@@ -9,11 +9,6 @@ import { createD1ResearchRepository } from '../research/d1-research-repository.j
 import { createDefaultResearchSettings } from '../research/default-feeds.js';
 import { saveHeartbeatProgress } from '../application/heartbeat-reporting.js';
 import { runScheduledHeartbeatStep } from '../application/heartbeat-scheduler.js';
-import {
-  startObservationMode as createObservationMode,
-  pauseOperationMode as createPausedMode,
-  resumeOperationMode as createResumedMode
-} from '../application/operation-mode.js';
 
 function publicActionDescription({ confirmed, actionName, publicWrites, job, resolution }) {
   const reason = job?.reason ?? resolution?.reason ?? null;
@@ -488,7 +483,7 @@ export function createD1HeartbeatRuntime({
         : result.status === 'processed'
           ? 'Rusty completed one saved step of the heartbeat.'
           : result.status === 'partial'
-            ? `Rusty paused this step because ${result.reason ?? 'a required check was not completed'}.`
+            ? `Rusty held this step because ${result.reason ?? 'a required check was not completed'}.`
             : result.status === 'held'
               ? `Rusty safely held this step because ${result.reason ?? 'something needs checking'}.`
               : result.status === 'skipped'
@@ -551,7 +546,7 @@ export function createD1HeartbeatRuntime({
       const publicActionUnconfirmed = result.publicWrites > 0 && result.resolution?.state !== 'visible';
       if (result.status === 'failed') reportStatus = 'failed';
       else if (result.status === 'held' || publicActionUnconfirmed || result.job?.state === 'held') reportStatus = 'completed-with-holds';
-      else if (result.status === 'partial') reportStatus = 'paused';
+      else if (result.status === 'partial') reportStatus = 'completed-with-holds';
       else if (['deferred', 'safe-work-pending'].includes(result.status)) {
         reportStatus = 'completed-with-holds';
       } else if (remainingJobs.length === 0 && ['processed', 'idle'].includes(result.status)) {
@@ -614,30 +609,8 @@ export function createD1HeartbeatRuntime({
         at: clock.now(),
         wakeAt: Number.isFinite(input.scheduledTime) ? new Date(input.scheduledTime).toISOString() : clock.now(),
         runId: input.runId ?? null,
-        observationEvidence: input.observationEvidence ?? null,
         runStep: (step) => this.run({ ...input, ...step })
       });
-    },
-    async startObservation({ intervalMs } = {}) {
-      const current = await repository.getOperationModeState();
-      const next = createObservationMode(current, clock.now(), intervalMs);
-      const saved = await repository.saveOperationModeState(next, current.version ?? 0);
-      if (saved?.saved !== true) throw new Error('observation mode start was not saved');
-      return saved.state;
-    },
-    async pause(reason) {
-      const current = await repository.getOperationModeState();
-      const next = createPausedMode(current, clock.now(), reason);
-      const saved = await repository.saveOperationModeState(next, current.version ?? 0);
-      if (saved?.saved !== true) throw new Error('operation pause was not saved');
-      return saved.state;
-    },
-    async resume() {
-      const current = await repository.getOperationModeState();
-      const next = createResumedMode(current, clock.now());
-      const saved = await repository.saveOperationModeState(next, current.version ?? 0);
-      if (saved?.saved !== true) throw new Error('operation resume was not saved');
-      return saved.state;
     },
     async getHeartbeatReport(heartbeatId) {
       const report = await repository.getHeartbeatReport(heartbeatId);

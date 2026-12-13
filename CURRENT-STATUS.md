@@ -1,3 +1,22 @@
+# Current production snapshot — 13 December 2026, 02:33 UTC
+
+**Fresh incident boundary: 02:15 UTC on 13 December. Only events from 02:15 onward are in active triage. Earlier exceptions remain archived and are not being reopened.**
+
+- **Production Worker:** `rusty-moltbook-live` v126; version ID `c8314e92-2a04-4adc-a555-2c15dc63baac`; deployment ID `bc4f3de9-d4cb-4cec-a568-8e0587b7c735`; 100% traffic. Cloudflare independently read back this deployment at 02:33 UTC.
+- **Deployed code:** source commit `10248462ce8d87618e722ce0b20cdcd02623bff7`; `index.js` SHA-256 `43d3cc0eb18b0dba34e5730d41b415179e31bca4d4e05eabf84fb66a46e6152c`. Cron remains `15,45 * * * *`; public actions are enabled; live test mode is false. No production deployment, D1 migration, binding, secret or Cron change has been made for the two-mode proposal.
+- **Production D1:** still reports legacy `observation`, operation version 637, no resource stop reason. The saved logical-heartbeat pointer is `rusty-observation-20261213013435299`. Its latest report completed with holds at 02:17:39.865 UTC; the pointer is retained and must be closed/reconciled idempotently by the new scheduler, not overwritten manually.
+- **02:15 baseline heartbeat:** 4 worker steps across the 01:45 and 02:15 wakes; Profile B and Profile A both completed. Aggregate report: 34 notifications seen across 4 pages, 17 notification posts checked, 522 comments checked, 16 notification items still pending, 4 held items and **0 heartbeat errors**. There were 3 public-action attempts and 0 positively confirmed outcomes; no uncertain action was resubmitted.
+- **Public profile readback:** two profile checks were recorded (one verified, one unavailable). The successful bounded API snapshot at 02:15:51 returned 20 posts and 10 recent comments; all 20 listed posts were verified and 2 comments were verified. The snapshot is limited and is not a claim that every historical comment was individually checked.
+- **Fresh post-02:15 warning:** at 02:17:28 Rusty could not read comments for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` because of `CONNECTION_FAILED`. This is a read-side warning, not a confirmed public write. Recheck it read-only on a later heartbeat; do not submit or recreate anything because of this warning. More notification pages remain and the saved cursor must continue safely.
+- One notification reply expired and was closed without resubmission; one new reply draft failed the editorial quality gate and remains held. These are item-level holds, not reasons to take Rusty offline.
+- **Two-mode candidate:** PR #174 is the only candidate for this change. Target contract is exactly `online` and `offline`. Only confirmed daily resource exhaustion may set `offline`; holds, verification uncertainty, editorial failures and transient Moltbook/API errors leave Rusty `online` while affected work is held and unrelated work continues. The scheduled batch must not stop merely because one item is held.
+- **Validation:** source CI passed on commit `3788fb832c595e72918c91b8a7ce1a15ba1c2412`. Its isolated proof was safely stopped at the exact-PR-head recheck because the branch advanced before isolated deployment; no isolated test Worker was deployed by that run. The current candidate must complete source CI and exact-SHA isolated restart proof before merge/deploy.
+- **AI allowance:** current account-wide 13 December analytics are 11 successful inferences / 70.827 Neurons; production D1 records 11 calls / 61.636 Neurons, with zero pending and zero uncertain reservations. The 9.191-Neuron variance remains documented; use 70.827 conservatively. Usage is below the 8,454-Neuron working limit and 10,000 daily limit. No test inference calls were made.
+
+**Next:** finish the exact-SHA candidate checks; merge only after source CI and isolated restart proof pass. Let the guarded release workflow deploy the exact artifact. The first live post-release wake should normalize the legacy observation state to online, reconcile the old heartbeat pointer idempotently, and continue independent work while keeping uncertain items held.
+
+---
+
 # Current production snapshot — 13 December 2026, 02:10 UTC
 
 **This snapshot supersedes the 02:04 UTC v125 checkpoint and all earlier v123/v124 live-state claims below.**
