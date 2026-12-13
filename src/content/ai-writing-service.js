@@ -545,7 +545,15 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt
       });
       // Learned editorial rules are protected; optional inspiration and history yield.
-      if (retainedWritingFeedbackRules.length) brief.writingFeedbackRules = retainedWritingFeedbackRules;
+      if (retainedWritingFeedbackRules.length && repairAttempt === 0) {
+        brief.writingFeedbackRules = retainedWritingFeedbackRules;
+      }
+      // On a repair, the full failed-category lessons already live in the
+      // protected system instruction. Do not duplicate them in the JSON brief
+      // and crowd out the original discussion context.
+      if (repairAttempt > 0 && (compactDiscussionPrompt || compactNotificationPrompt)) {
+        brief.writingFeedbackRules = [];
+      }
       if (compactDiscussionPrompt) {
         // First comments must keep the exact thread and all four lessons, not
         // spend the small prompt reservation on unrelated research or history.
@@ -553,7 +561,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           kind: brief.kind,
           instruction: brief.instruction,
           rules: (brief.rules ?? []).slice(0, 1),
-          writingFeedbackRules: retainedWritingFeedbackRules,
+          writingFeedbackRules: repairAttempt > 0 ? [] : retainedWritingFeedbackRules,
           ...(brief.research?.length ? { research: brief.research.slice(0, 1) } : {}),
           ...(brief.inspiration?.length ? { inspiration: brief.inspiration.slice(0, 1) } : {}),
           ...(brief.cockneyVocabulary?.length ? { cockneyVocabulary: brief.cockneyVocabulary.slice(0, 1) } : {})
