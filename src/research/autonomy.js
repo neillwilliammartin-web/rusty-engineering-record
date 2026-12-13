@@ -63,7 +63,7 @@ export function rankDiscussions(discussions, {
     if (score < minScore) return [];
     const reasons = [];
     if (matchedInterests.length) reasons.push('matches: ' + matchedInterests.slice(0, 4).join(', '));
-    else if (communityPrompt) reasons.push('fresh open question with room for a useful reply');
+    if (communityPrompt) reasons.push('fresh open question with room for a useful reply');
     if (ageHours !== null) reasons.push(ageHours < 6 ? 'very recent' : ageHours < 24 ? 'recent' : 'within the 72-hour window');
     if (comments <= 8) reasons.push('room for a useful reply');
     if (item.activityScore >= 2) reasons.push('some community activity');
