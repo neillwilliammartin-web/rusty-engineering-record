@@ -360,9 +360,9 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
     { response: 'Right mate, the kettle has more authority than the calendar; at least it knows when everyone needs a proper break. Why are we still scheduling meetings to discuss the work instead of doing the work?', usage: { neurons: 11 } }
   ];
   const lessons = [
-    'LESSON_READER_VALUE: include a useful implication for the reader.',
-    'LESSON_WIT: use a fresh, fair contrast rather than a stock joke.',
-    'LESSON_SCORE: reach at least 9/10 and meet each category minimum.'
+    'LESSON_VALUE: show practical benefit.',
+    'LESSON_WIT: add a fresh, fair contrast.',
+    'LESSON_SCORE: aim for 9/10.'
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
