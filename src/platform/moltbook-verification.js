@@ -1145,12 +1145,6 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     /for/u.test(evidence.operation) &&
     /(?:howfar|distance|travel)/u.test(evidence.question + source);
 
-  // Two separately named claws with distinct, grounded force magnitudes and
-  // a total-force question establish addition without inventing a direction.
-  const twoDistinctClawForceTotal = value.operator === '+' &&
-    evidence.operandA !== evidence.operandB &&
-    /dominantclaw.*submis+iveclaw|submis+iveclaw.*dominantclaw|claw.*otherclaw/u.test(source) &&
-    /totalforce/u.test(evidence.question + source);
   // A final-speed question containing two different speed-change clauses
   // (including noisy "shaves on/off" wording) is not a single-operation puzzle.
   if (/(?:spe+ds?upby|speedupby)/u.test(source) &&
@@ -1162,7 +1156,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText)).map(([operator]) => operator);
   if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return fail('multiple-or-conflicting-operation-cues');
   const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === value.operator) ||
-    speedTimeProduct || twoDistinctClawForceTotal;
+    speedTimeProduct;
   const symbolSupportsOperator = operatorSymbolBetweenEvidence(
     challengeText, rawEvidence.operandA, rawEvidence.operandB, rawOperationEvidence
   );
@@ -1185,7 +1179,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const explicitForceScale = value.operator === '*' &&
     operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
-  if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale && !twoDistinctClawForceTotal) return fail('force-direction-ambiguous');
+  if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
   // If the model quotes only the final word of a compound number, recover the
   // missing tens word only when it is immediately adjacent in the actual puzzle
