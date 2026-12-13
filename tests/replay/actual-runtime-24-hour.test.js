@@ -410,7 +410,7 @@ test('actual production scheduled handler replays posts, community comments and 
   assert.ok(postJobs.every((job) => job?.state === 'completed'), 'all five original posts must complete');
   assert.ok(ordinaryJobs.every((job) => job?.state === 'completed'), 'all 25 community comments must complete');
 
-  assert.ok(notificationJobs.every((job) => job?.state === 'completed'), 'all 25 notification replies must complete');
+  assert.ok(notificationJobs.every((job) => job?.state === 'completed'), `all 25 notification replies must complete; observed ${JSON.stringify(notificationJobs.map((job) => ({ state: job?.state, reason: job?.lastError ?? job?.failureReason ?? job?.result ?? null })))}`);
   assert.ok(notificationsSaved.every((item) => item?.acknowledgedAt), 'notifications are acknowledged only after visible public replies');
   assert.equal(platform.writes.length, 55, 'five posts plus 25 community comments plus 25 notification replies');
   assert.equal(postDraft, 5, 'one original-post draft per daily slot');
