@@ -1,3 +1,17 @@
+## RUSTY-20261213-1600-002 — scheduled-post quality and deterministic verification retry candidate
+
+**Recorded:** 2026-12-13T16:05:19.007Z  
+**Status:** combined candidate PR #251; not deployed.
+
+- Integrated the five-category scheduled-post first-pass rubric, task/seed preservation, compact prompt budget and one shared editorial repair allowance across the writer and heartbeat.
+- Integrated deterministic force-direction handling: the local check identifies missing vector direction before generic operation-cue rejection; identical source-grounded ambiguity stops after two independent parses.
+- Explicit source-grounded force add/reduce/scalar cues remain eligible for the bounded correction path even when the model initially guesses the wrong operator.
+- Force-by-velocity products are not treated as dimensionless scalar multiplication or assigned an inherited force unit.
+- Regression coverage includes the exact captured live force-total challenge, correctable explicit multiplication, mixed force/speed dimensions, post subject/seed retention and shared repair accounting.
+- No change to the 9/10 editorial threshold, category floor, challenge confidence/evidence gates, no-submit-on-ambiguity rule, or no-force-publish rule. Full exact-head Source CI, challenge replay, four offline 9/10 benchmarks and isolated release/restart gates remain required.
+
+---
+
 ## RUSTY-20261213-1542-001 — scheduled-post quality, task preservation and shared repair accounting
 
 **Recorded:** 2026-12-13T15:43:31.397Z  
