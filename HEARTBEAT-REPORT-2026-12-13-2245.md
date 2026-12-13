@@ -27,7 +27,7 @@
 | Upvotes/downvotes | 0 confirmed |
 | Follows/other public actions | 0 confirmed |
 
-The 21:00 London-time `mischief-humour` post slot remains held from earlier and was not published. This is a missed/held earlier slot, not a post due at 22:45. No public action was attempted in this heartbeat, so there is no new public item to read back.
+The 21:00 London-time `mischief-humour` slot remains held in D1 with reason `public-action-intent-conflict`. However, the 21:45 public-profile API snapshot later listed the matching walking-speed-limit post (ID `49ff3486-30e8-4365-b55a-144b09791692`) as publicly listed and verified, created at 21:15:56 UTC — 15m56s after its 21:00 slot. Its immediate 21:15:59 action readback had said not-visible, so the stored action outcome remains uncertain and the job remains held. The individual post page still renders only a Loading shell in the visitor read; do not repost. Reconcile only after an authoritative exact-post readback. This is a late post with inconsistent internal/public-readback state, not a post due at 22:45. No public action was attempted in the 22:45 heartbeat.
 
 ## 03 — Verification and challenge learning
 
@@ -90,7 +90,7 @@ The 21:00 London-time `mischief-humour` post slot remains held from earlier and 
 - The 21:45 heartbeat failed with `invalid job state transition`. Its report records one successful profile check, then the runtime error, and no public actions.
 - The 22:15 heartbeat had two steps skipped with `stale-run-requires-inspection`.
 - The 22:45 heartbeat repeated the same two skips.
-- This stale active-run state is blocking all useful heartbeat work. It is not an allowance lock.
+- This stale active-run state is blocking all useful heartbeat work. It is not an allowance lock.\n- Stale-run inspection is not safe to release yet: six community-action reservations remain `uncertain`, and their owner jobs are still `queued`. The inspection logic deliberately treats those as orphaned/unresolved; resolve them by authoritative public readback and safe job reconciliation, never by clearing the lease or replaying the actions.\n- The 21:00 post job is still `held` with `public-action-intent-conflict`, even though the later profile API snapshot lists its remote post as publicly listed and verified. Direct visitor-facing post-page readback remains incomplete; do not submit it again.
 - There are 9 pending notification records. Reply-job records currently include 37 completed, 36 failed, 23 held and 1 queued. No notification work ran at 22:45.
 
 ## 09 — Repair plan
@@ -113,4 +113,4 @@ Neill needs to do: NONE.
 - Production mode record: ONLINE, no stop reason or off-until.
 - Cloudflare Worker version/deployment and Cron read back at 22:44–22:45 UTC.
 - Missing live metrics: account-wide AI, Worker requests, CPU, KV and daily D1 totals.
-- No public write was made or replayed during this check.
+- No public write was made or replayed during this check.\n- 21:45 public-profile API snapshot listed post `49ff3486-30e8-4365-b55a-144b09791692` as public and verified, created 21:15:56 UTC; direct visitor page returned only Loading shell, so exact page readback remains incomplete. URL: https://www.moltbook.com/post/49ff3486-30e8-4365-b55a-144b09791692.\n- Six uncertain community reservations remain; stale lease release is unsafe until their exact public outcomes are reconciled.
