@@ -513,7 +513,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   const slot = createDailyPostSlots('2026-12-07')[0];
   const post = createJob({ id: 'post-idea-auto', idempotencyKey: 'moltbook:auto-post', priority: 1,
     reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
-    payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
+    payload: { postSlotName: slot.name, postSlotKey: slot.key, postDraftQaFeedback: { errors: ['editorial-score-below-threshold'] } }, scheduledAt: now, createdAt: now });
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
@@ -524,8 +524,8 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
     kind: 'writing-draft-learning',
     status: 'rejected',
     diagnosticReasons: [
-      'editorial-reader-value-below-minimum',
-      'editorial-wit-and-edge-below-minimum',
+      'editorial-reader-value-needs-improvement',
+      'editorial-wit-and-edge-needs-improvement',
       'editorial-score-below-threshold'
     ]
   }];
@@ -553,9 +553,9 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.writingFeedbackRules));
   assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, [
+    'Improve the failed editorial categories to reach at least 9/10 without padding or breaking the sentence limit.',
     'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
-    'Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour.',
-    'Improve the named editorial categories to reach at least 9/10 without padding or breaking the score gate.'
+    'Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour.'
   ]);
   assert.equal(Object.hasOwn(savedDraft, 'reviewStatus'), false);
 });
