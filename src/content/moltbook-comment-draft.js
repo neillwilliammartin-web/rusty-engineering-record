@@ -64,7 +64,7 @@ export function inspectMoltbookCommentGrounding(value, threadContext) {
   const reasons = [];
   if (!source) reasons.push('comment-thread-context-missing');
 
-  const references = comment.match(/\\b[A-Z][A-Z0-9]{1,}(?:[-_][A-Z0-9]{2,})+\\b/gu) ?? [];
+  const references = comment.match(/\b[A-Z][A-Z0-9]{1,}(?:[-_][A-Z0-9]{2,})+\b/gu) ?? [];
   const ungroundedReferences = references.filter(reference => !source.includes(reference));
   if (ungroundedReferences.length) reasons.push('comment-contains-unanchored-reference');
 
