@@ -1,3 +1,14 @@
+## RUSTY-20261213-1610-001 — restore noisy challenge tokenization
+
+**Source fix:** `b30d1fb557ac22d2940ba4342e9d905fddef4bb6` committed `2026-12-13T16:09:57Z`.
+
+- Root cause: `containsNoisyTerm` split text using a double-escaped whitespace regular expression. It therefore failed to tokenize ordinary and obfuscated multi-word phrases. This bypassed the force-question ambiguity guard and prevented the grounded force-product recovery from recognising the product question.
+- Fix: use the actual whitespace character class when splitting tokens. No evidence, confidence, unit, direction, dimensional or one-use submission rule was relaxed.
+- Regression coverage: the existing archive total-force ambiguity case, repeated total-force quarantine case, noisy 14:17 force-product recovery, and failed-independent-parse quarantine now run on the corrected tokenizer in challenge replay and source CI.
+- Candidate only. Exact-head challenge replay and full Source CI are running; no merge or production deployment has occurred.
+
+---
+
 ## RUSTY-20261213-1600-002 — scheduled-post quality and deterministic verification retry candidate
 
 **Recorded:** 2026-12-13T16:05:19.007Z  
