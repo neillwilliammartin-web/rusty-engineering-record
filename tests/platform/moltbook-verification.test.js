@@ -1810,3 +1810,55 @@ test('uses accepted submission time for the documented five-minute expiry when e
   assert.equal(solves, 2);
   assert.equal(writes.length, 1);
 });
+
+
+test('recovers grounded Newton and force evidence from live Moltbook OCR spellings without guessing', async () => {
+  const cases = [
+    {
+      name: 'grabs away reduces force',
+      challenge: 'ThE] ClAw^ FoRcE- Of- ThE lOo.oBbSsStErRr~ Is FIfTy {NeUwToNs} BuT| ThE OtHeR ClAw/ GrAbS- aWaY tWeNtY tWo <NeUwToNs>, WhAt Is ThE ToTaL- FoRcE?',
+      solution: {
+        operandA: 50, operandB: 22, operator: '-', confidence: 1,
+        aE: 'Fifty Newtons', bE: 'Twenty two Newtons',
+        opE: 'grabs away', qE: 'What Is The Total Force?'
+      },
+      answer: '28.00'
+    },
+    {
+      name: 'explicit scalar multiplication of force',
+      challenge: 'A] LoO.bSsT-Err SwImS aT/ vElOociTyyy AnD hErS ClAw ExErTs FIfTeEn NooToNs ~ um WhIlE ~ dOmInAnCe FIgHtS MuLtIpLy By ThReE {hOw} MuCh FoRcE Is ThE ClAw NoW?',
+      solution: {
+        operandA: 15, operandB: 3, operator: '*', confidence: 1,
+        aE: 'Fifteen Newtons', bE: 'three',
+        opE: 'multiply by', qE: 'How much force is the claw now?'
+      },
+      answer: '45.00'
+    }
+  ];
+
+  for (const item of cases) {
+    let solveCalls = 0;
+    let submitted = null;
+    const handler = createMoltbookVerificationHandler({
+      apiKey: 'k',
+      clock: () => Date.parse('2026-12-13T08:15:00Z'),
+      solveChallenge: async () => { solveCalls += 1; return { ...item.solution }; },
+      fetchImpl: async (_url, options) => {
+        submitted = JSON.parse(options.body).answer;
+        return response({ success: true, content_type: 'comment', content_id: 'ocr-' + item.name });
+      }
+    });
+    const out = await handler({
+      success: true,
+      data: { verification: {
+        verification_code: 'moltbook_verify_ocr123',
+        challenge_text: item.challenge,
+        expires_at: '2026-12-13T08:30:00Z'
+      } }
+    });
+    assert.equal(out.status, 'verified', item.name + ': ' + JSON.stringify(out.verificationAttempts));
+    assert.equal(solveCalls, 2, item.name);
+    assert.equal(submitted, item.answer, item.name);
+    assert.equal(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks), true, item.name);
+  }
+});
