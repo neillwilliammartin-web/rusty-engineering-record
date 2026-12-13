@@ -547,9 +547,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         instructionLimit: compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 160 : 400) :
           compactDiscussionPrompt ? repairAttempt > 0 ? 160 : 70 :
             repairAttempt > 0 ? 260 : 72,
-        repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 100 : 180,
+        repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
         feedbackLimit: compactDiscussionPrompt ? 110 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 110) : 60,
-        feedbackItems: compactScheduledPostPrompt && inputLimit <= 2_000 ? 3 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
+        feedbackItems: compactScheduledPostPrompt && inputLimit <= 2_000 ? 4 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt
       });
       // Learned editorial rules are protected; optional inspiration and history yield.
@@ -620,15 +620,23 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const instruction = 'This post is worth publishing, but it failed the independent completion and quality checks. Fix: ' +
         (reasons.join(', ') || failureReason) + '. ' + buildWritingLessonInstruction(reasons) +
         ' Make one fresh, complete rewrite in Rusty’s voice; keep it grounded, specific, funny or sharply observant, and finish the point.';
+      const failedEditorialCategories = reasons
+        .filter(reason => reason.startsWith('editorial-') && reason !== 'editorial-score-below-threshold')
+        .map(reason => reason.replace(/^editorial-/u, '')
+          .replace(/-(?:needs-improvement|below-minimum)$/u, '').replace(/-/gu, ' '))
+        .slice(0, 4);
+      const targetedRepairInstruction = failedEditorialCategories.length
+        ? 'Fix failed categories: ' + failedEditorialCategories.join(', ') +
+          '; raise the overall score to at least 9/10 and preserve the approved premise.'
+        : instruction;
       const repairBrief = compactScheduledPostPrompt
         ? {
             ...brief,
-            // Preserve the original task; put exact failed-category IDs first so
-            // compact prompt limits cannot trim away the actionable diagnosis.
+            // Preserve the original task and retain every failed category in
+            // the compact repair fields instead of truncating long reason IDs.
             instruction: brief.instruction,
-            repairInstruction: (reasons.length
-              ? reasons.join(', ') + '. ' + buildWritingLessonInstruction(reasons)
-              : failureReason + '. Improve the weak editorial categories without changing the approved premise.')
+            repairInstruction: targetedRepairInstruction,
+            writingFeedbackRules: failedEditorialCategories
           }
         : { ...brief, instruction };
       const repaired = await draft({
