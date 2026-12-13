@@ -457,6 +457,7 @@ export function createMoltbookNotificationSynchronizer({
           errorStatus: Number.isInteger(error?.status) ? error.status : null,
           failureCategory: typeof error?.failureCategory === 'string' ? error.failureCategory : null,
           errorEndpoint: typeof error?.endpoint === 'string' ? error.endpoint : null,
+          inboxRetryAttempts: Number.isInteger(error?.retryAttempts) ? error.retryAttempts : null,
           platformError: typeof error?.platformError === 'string' ? error.platformError : null,
           platformHint: typeof error?.platformHint === 'string' ? error.platformHint : null,
           responseBodyKind: typeof error?.responseBodyKind === 'string' ? error.responseBodyKind : null,
