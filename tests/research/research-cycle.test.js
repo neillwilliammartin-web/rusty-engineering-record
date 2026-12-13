@@ -366,7 +366,7 @@ test('D1 AI budget exhaustion defers a new discussion until UTC reset and stops 
     id: `budget-discussion-${index}`, title: 'A discussion about agent memory',
     summary: 'A detailed conversation about how agents keep memory and return to useful discussions.',
     tags: ['AI'], activityScore: 8, createdAt: '2026-12-08T03:30:00Z',
-    commentCount: 1, authorId: 'human', authorName: 'Human',
+    commentCount: 0, authorId: 'human', authorName: 'Human',
     url: `https://www.moltbook.com/post/budget-discussion-${index}`
   }));
   let calls = 0;
