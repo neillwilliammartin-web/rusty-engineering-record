@@ -70,6 +70,19 @@ test('AI post editorial gate rejects text that has drifted away from its approve
   assert.equal(aligned.passed, true);
 });
 
+test('short discussion comments need one precise topic anchor while posts retain two', () => {
+  const premise = 'A buffer asks malloc for a block of memory. An arraylist stores its header at the front and data behind it.';
+  const draft = 'Blimey, malloc hands arraylist memory!';
+  const strict = scoreMoltbookEditorialDraft(draft, { premise, requirePremiseAlignment: true });
+  const comment = scoreMoltbookEditorialDraft(draft, {
+    premise, requirePremiseAlignment: true, minimumPremiseTokens: 1
+  });
+  assert.equal(strict.premiseAlignment.requiredTokens, 2);
+  assert.equal(strict.premiseAlignment.passed, false);
+  assert.equal(comment.premiseAlignment.requiredTokens, 1);
+  assert.equal(comment.premiseAlignment.passed, true);
+});
+
 test('all emitted writing QA categories have concrete prompt instructions', () => {
   const files = [
     'src/content/moltbook-comment-draft.js',
