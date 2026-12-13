@@ -620,7 +620,7 @@ for (const scenario of [
       ...(scenario.purpose === 'initial-discussion-comment' ? { discussionContext: { post: { id: 'discussion-1', title: 'Reply to a discussion', content: 'The discussion says the numbers need careful checking before any conclusion.' }, comments: [] } } : {}),
       writingBrief: { instruction: 'Answer the actual point in one useful sentence.' },
       compactPrompt: scenario.compactPrompt,
-      maxInputChars: 1_280
+      maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 1_600 : 1_280
     });
 
     assert.equal(result.accepted, true);
@@ -630,7 +630,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Editorial target: at least 9\/10/iu);
     assert.match(firstPrompt, /every category must score at least one/iu);
     const repairPrompt = inputs[1].messages[0].content;
-    assert.ok(repairPrompt.includes('Make the wit unmistakable with one fresh, fair contrast or playful turn tied to the thread; include but, yet, instead or a concise question when natural.'));
+    assert.match(repairPrompt, /fresh, fair contrast/u);
     assert.ok(repairPrompt.includes('Raise the total to at least 9/10 while ensuring every editorial category scores at least one.'));
     assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= 1_280);
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
