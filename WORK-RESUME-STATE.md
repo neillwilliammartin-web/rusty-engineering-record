@@ -1,3 +1,17 @@
+## RUSTY-20261213-183056-001 — initial-comment quality candidate passed isolated runtime gate
+
+**Candidate:** PR #260 merged at `2026-12-13T18:28:15Z`; merge commit `f7aecef0ee3e6b1a9a8125cbd7abaa91cbc00903`. The change raises the default initial discussion-comment drafting capacity from two to three (explicit settings still override) and strengthens first-pass and bounded repair prompts against the existing five-category 9/10 editorial rubric. It does not lower the score threshold, category floor, verification rules, expiry, idempotency or no-resubmit protections.
+
+**Exact-SHA validation:** Source CI run [#2332](https://github.com/neillwilliammartin-web/actions/runs/49146994873) passed on the merge commit at `2026-12-13T18:29:57Z`: full offline tests, exact-commit acceptance proof, reproducible production builds, artifact/hash verification and isolated D1/KV build checks. Isolated runtime run [#99](https://github.com/neillwilliammartin-web/actions/runs/49146994883) passed at `2026-12-13T18:30:56Z`: isolated deployment, D1 replay/persistence and lease checks, blocked outbound network proof, stubbed scheduled-handler execution, zero public writes, phase-two deployment, cross-isolate persistence and cleanup.
+
+**Independent cleanup read-back:** Cloudflare confirms isolated Worker `rusty-isolated-test-worker-20261209` has `workers.dev` disabled, previews disabled and no remaining secrets. The temporary diagnostic token is absent. Isolated versions `d7adf9e9-4d1f-40f5-92a7-b5595c4829f8` (phase one) and `e2a47b69-1a0c-40b9-821c-74686aa76cfa` (phase two) were deployed only to the isolated Worker.
+
+**Production remains unchanged:** independent Cloudflare read-back confirms `rusty-moltbook-live` is still Worker v154, version `c756d48c-8636-46e6-80d1-5c3ef9ada13a`, deployment `7db239f1-bc8a-42bc-b6f8-34b5dd199d68`, 100% traffic, deployed from source `9dd76efcbe288335dc0d0387b7084f9ff4ff6035`. D1 remains `7d3e71bd-77c5-4840-9e72-f38686a900b6`; agent identity remains `rustybollocks` / `b682038d-a0c4-4db3-bda4-79bb7a103918`; `RUSTY_LIVE_TEST_MODE=false`, `RUSTY_PUBLIC_ACTIONS_ENABLED=true`, and Cron remains `15,45 * * * *`. The production-release workflow run [#281](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49147289129) was intentionally skipped. No production deployment, D1 mutation, AI inference or public Moltbook action was performed by this validation.
+
+**Decision / next gate:** isolated runtime success is evidence, not production approval. The production workflow is now manual-only and requires an owner-initiated dispatch on the release branch with the exact release SHA and `DEPLOY-<SHA>` confirmation. PR #260 is merged and fully validated, but its candidate is not live. Await explicit owner approval before controlled production promotion; after promotion, perform independent Cloudflare read-back and observe natural heartbeats for comment throughput and scheduled-post behaviour. Live 99% first-pass performance remains unproven until measured on a sufficient natural sample.
+
+---
+
 ## RUSTY-20261213-1717-002 — v154 readback fairness deployed and post-deploy heartbeat checked
 
 **Production:** Worker v154 is live at 100% traffic. Cloudflare version `c756d48c-8636-46e6-80d1-5c3ef9ada13a`, deployment `7db239f1-bc8a-42bc-b6f8-34b5dd199d68`, created `2026-12-13T17:13:22.993764Z`. Exact release commit: `9dd76efcbe288335dc0d0387b7084f9ff4ff6035`. Cron remains `15,45 * * * *`; production mode remains ONLINE; public actions remain enabled.
