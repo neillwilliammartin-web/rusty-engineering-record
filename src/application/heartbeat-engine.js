@@ -176,7 +176,14 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
 
   let readback = null;
   try {
-    readback = await ports.platform.readPublic(intent.id, intent, previousOutcome.submissionEvidence ?? null);
+    const savedSubmission = previousOutcome.submissionEvidence ?? null;
+    const submissionForReadback = savedSubmission && typeof savedSubmission === 'object'
+      ? {
+          ...savedSubmission,
+          submittedAt: savedSubmission.submittedAt ?? previousOutcome.recordedAt ?? null
+        }
+      : savedSubmission;
+    readback = await ports.platform.readPublic(intent.id, intent, submissionForReadback);
   } catch { readback = null; }
 
   const verified = readback?.visible === true &&
@@ -1353,6 +1360,8 @@ export async function runHeartbeat(input, ports) {
       status: Number.isInteger(submissionResult?.status) ? submissionResult.status : null,
       remoteId: typeof submissionResult?.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(submissionResult.remoteId)
         ? submissionResult.remoteId : null,
+      submittedAt: typeof submissionResult?.submittedAt === 'string'
+        ? submissionResult.submittedAt.slice(0, 40) : null,
       verificationRequired: submissionResult?.verificationRequired === true,
       verificationStatus: typeof submissionResult?.verificationStatus === 'string'
         ? submissionResult.verificationStatus : 'unknown',
