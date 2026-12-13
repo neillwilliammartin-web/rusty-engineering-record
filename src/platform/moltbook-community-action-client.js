@@ -191,10 +191,17 @@ export function createMoltbookCommunityActionClient({
     } else {
       throw new TypeError('Only follow-agent, thread-participation and supported vote actions are allowed');
     }
+    const submittedComment = response.result?.data?.comment ?? response.result?.comment ?? null;
+    const submittedAt = typeof submittedComment?.created_at === 'string'
+      ? submittedComment.created_at
+      : typeof submittedComment?.createdAt === 'string'
+        ? submittedComment.createdAt
+        : new Date().toISOString();
+
     if (response.verificationRequired) {
       const verification = typeof verificationHandler === 'function'
         ? await verificationHandler(response.result, {
-            actionId: intent.id, kind: intent.kind, createdAt: intent.createdAt ?? null
+            actionId: intent.id, kind: intent.kind, createdAt: submittedAt, submittedAt
           })
         : {
             status: 'unresolved', verified: false, verificationRequired: true,
@@ -202,6 +209,7 @@ export function createMoltbookCommunityActionClient({
           };
       return {
         ...response,
+        submittedAt,
         verificationRequired: true,
         verificationStatus: verification.status,
         verified: verification.verified === true,
@@ -214,7 +222,12 @@ export function createMoltbookCommunityActionClient({
           ? { verificationLearningRecordSaved: verification.learningRecordSaved } : {})
       };
     }
-    return { ...response, verificationStatus: 'not-required', verified: true };
+    return {
+      ...response,
+      ...(intent.kind === 'thread-participation' ? { submittedAt } : {}),
+      verificationStatus: 'not-required',
+      verified: true
+    };
   }
 
   async function vote({ targetType, targetId, direction } = {}) {
@@ -274,20 +287,55 @@ export function createMoltbookCommunityActionClient({
       if (!rows || (!ownId && !ownName)) {
         return { available: false, authoritative: false, visible: false, evidence: 'comment-readback-shape-or-identity-unavailable' };
       }
-      const submittedAt = Date.parse(intent.createdAt);
       const submittedResult = submission?.result?.data ?? submission?.result ?? {};
       const submittedComment = submittedResult?.comment ?? submittedResult?.data?.comment ?? null;
-      const submittedId = submission?.remoteId ?? submittedComment?.id ?? submittedResult?.comment_id ?? null;
+      const timestampReference = submission?.submittedAt ??
+        submittedComment?.created_at ?? submittedComment?.createdAt ?? intent.createdAt;
+      const submittedAt = Date.parse(timestampReference);
+      const submittedId = submission?.remoteId ?? submission?.submissionEvidence?.remoteId ??
+        submittedComment?.id ?? submittedResult?.comment_id ?? null;
       const expectedCommentId = typeof submittedId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(submittedId)
         ? submittedId : null;
-      const match = flattenComments(rows).find(comment => {
+      const commentRowsFlat = flattenComments(rows);
+      if (expectedCommentId) {
+        const exact = commentRowsFlat.find(comment => String(comment.id ?? '') === expectedCommentId);
+        if (exact) {
+          const author = authorOf(exact);
+          const identityMatches = ownId ? String(author.id ?? '') === ownId
+            : String(author.name ?? '').toLowerCase() === ownName.toLowerCase();
+          const expectedParentId = intent.payload?.parentCommentId ?? null;
+          const actualParentId = exact.parent_id ?? exact.parentCommentId ?? null;
+          const parentMatches = String(actualParentId ?? '') === String(expectedParentId ?? '');
+          const actualPostId = exact.post_id ?? exact.postId;
+          const postMatches = actualPostId === undefined || actualPostId === null || String(actualPostId) === postId;
+          if (exact.content !== content || !identityMatches || !parentMatches || !postMatches) {
+            return {
+              available: true, authoritative: true, found: true, visible: false,
+              remoteId: expectedCommentId,
+              evidence: !identityMatches ? 'exact-comment-id-author-mismatch'
+                : exact.content !== content ? 'exact-comment-id-content-mismatch'
+                  : !parentMatches ? 'exact-comment-id-parent-mismatch'
+                    : 'exact-comment-id-post-mismatch'
+            };
+          }
+        }
+      }
+      const match = commentRowsFlat.find(comment => {
         if (comment.content !== content) return false;
         if (expectedCommentId && String(comment.id ?? '') !== expectedCommentId) return false;
         const author = authorOf(comment);
         const identityMatches = ownId ? String(author.id ?? '') === ownId
           : String(author.name ?? '').toLowerCase() === ownName.toLowerCase();
         if (!identityMatches) return false;
-        if (intent.payload?.parentCommentId && String(comment.parent_id ?? '') !== String(intent.payload.parentCommentId)) return false;
+        const expectedParentId = intent.payload?.parentCommentId ?? null;
+        const actualParentId = comment.parent_id ?? comment.parentCommentId ?? null;
+        if (String(actualParentId ?? '') !== String(expectedParentId ?? '')) return false;
+        const actualPostId = comment.post_id ?? comment.postId;
+        if (actualPostId !== undefined && actualPostId !== null && String(actualPostId) !== postId) return false;
+        // An exact platform comment ID, combined with exact content, author,
+        // parent and post checks above, is authoritative even during later
+        // recovery. Use the five-minute window only when no ID was returned.
+        if (expectedCommentId) return true;
         const createdAt = Date.parse(comment.created_at ?? comment.createdAt ?? '');
         return Number.isFinite(createdAt) && Number.isFinite(submittedAt) &&
           Math.abs(createdAt - submittedAt) <= COMMENT_MATCH_WINDOW_MS;
