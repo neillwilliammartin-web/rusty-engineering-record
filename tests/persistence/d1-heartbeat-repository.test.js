@@ -163,6 +163,39 @@ test('due-job recovery never revives notification replies after the notification
   );
 });
 
+test('due-job recovery excludes stale discussion comments and follow jobs', async () => {
+  const { repository } = fixture();
+  const expiredThread = createJob({
+    ...job('thread-expired', 'thread-participation'),
+    state: 'deferred',
+    reason: 'three-comment-per-heartbeat-limit-reached',
+    scheduledAt: '2026-12-06T11:59:59.000Z',
+    createdAt: '2026-12-06T11:59:59.000Z'
+  });
+  const freshThread = createJob({
+    ...job('thread-fresh', 'thread-participation'),
+    state: 'deferred',
+    reason: 'three-comment-per-heartbeat-limit-reached'
+  });
+  const expiredFollow = createJob({
+    ...job('follow-expired', 'follow-agent'),
+    state: 'deferred',
+    payload: { followingStateObservedAt: '2026-12-07T05:59:59.000Z' }
+  });
+  const freshFollow = createJob({
+    ...job('follow-fresh', 'follow-agent'),
+    state: 'deferred',
+    payload: { followingStateObservedAt: '2026-12-07T07:00:00.000Z' }
+  });
+  for (const item of [expiredThread, freshThread, expiredFollow, freshFollow]) {
+    await repository.saveJob(item);
+  }
+  assert.deepEqual(
+    (await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10)).map(item => item.id),
+    ['thread-fresh', 'follow-fresh']
+  );
+});
+
 test('D1 outstanding job listing includes queued, deferred, running and held but excludes terminal jobs', async () => {
   const { repository } = fixture();
   for (const [id, state] of [
