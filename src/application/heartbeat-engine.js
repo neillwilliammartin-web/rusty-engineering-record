@@ -29,6 +29,13 @@ export function postDraftQaInstruction(feedback) {
     ' Correct every listed issue in this new draft. Do not mention the checks or refer to the previous attempt.';
 }
 
+export function postDraftQaRules(feedback) {
+  const errors = Array.isArray(feedback?.errors)
+    ? [...new Set(feedback.errors.filter(error => Object.hasOwn(POST_DRAFT_QA_GUIDANCE, error)))]
+    : [];
+  return errors.map(error => POST_DRAFT_QA_GUIDANCE[error]).filter(Boolean).slice(0, 3);
+}
+
 function recreateJob(job, { state, reason, nextAttemptAt = null, payload }) {
   return createJob({
     id: job.id,
@@ -947,6 +954,10 @@ export async function runHeartbeat(input, ports) {
         themes: moltbookWritingPlaybook.themes,
         rules: moltbookWritingPlaybook.postRules,
         successfulExamples: compactCreativeContext.successfulExamples,
+        writingFeedbackRules: [
+          ...postDraftQaRules(job.payload?.postDraftQaFeedback),
+          ...(Array.isArray(compactCreativeContext.writingFeedbackRules) ? compactCreativeContext.writingFeedbackRules : [])
+        ].slice(0, 3),
         instruction: 'Write one original Rusty post of 180–350 characters (roughly 30–55 words), never below 80 or above 500. Prefer two or three complete sentences, but let the idea determine the structure. Use the idea card only as a seed, not as a script. Make a sharp point and a satisfying payoff. Vary the opening and structure. Do not claim real personal experiences or invent factual evidence. Finish with a specific natural participation hook only if it fits. Study approved examples for craft only; never copy their wording, jokes or distinctive phrasing.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
