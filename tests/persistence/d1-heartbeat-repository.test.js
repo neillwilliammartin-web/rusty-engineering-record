@@ -142,6 +142,27 @@ test('due-job recovery never revives deferred or held posts after their schedule
   );
 });
 
+test('due-job recovery never revives notification replies after the notification 72-hour expiry', async () => {
+  const { repository } = fixture();
+  const expired = createJob({
+    ...job('notification-expired-held', 'notification-reply'),
+    state: 'held',
+    reason: 'public-readback-not-confirmed',
+    payload: { notificationReceivedAt: '2026-12-03T11:59:59.000Z' }
+  });
+  const fresh = createJob({
+    ...job('notification-fresh-held', 'notification-reply'),
+    state: 'held',
+    reason: 'public-readback-not-confirmed',
+    payload: { notificationReceivedAt: '2026-12-06T12:00:00.000Z' }
+  });
+  for (const item of [expired, fresh]) await repository.saveJob(item);
+  assert.deepEqual(
+    (await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10)).map(item => item.id),
+    ['notification-fresh-held']
+  );
+});
+
 test('D1 outstanding job listing includes queued, deferred, running and held but excludes terminal jobs', async () => {
   const { repository } = fixture();
   for (const [id, state] of [
