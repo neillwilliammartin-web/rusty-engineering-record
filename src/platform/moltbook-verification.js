@@ -1290,7 +1290,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const detectedOperations = Object.entries(OPERATION_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText)).map(([operator]) => operator);
   if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return fail('multiple-or-conflicting-operation-cues');
-  const totalForceEvidence = value.operator === '+' &&
+  const totalForceEvidence = value.operator === '+' && dimensionA === 'force' && dimensionB === 'force' &&
     operationCueMatches(/totalforce/u, rawEvidence.operation) &&
     operationCueMatches(/totalforce/u, challengeText);
   const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === value.operator) ||
