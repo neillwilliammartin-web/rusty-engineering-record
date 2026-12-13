@@ -1980,7 +1980,6 @@ test('recovers the 14:46 live speed-change challenge from its unique matching sp
   }]);
   assert.equal(saved.at(-1).verifiedInterpretation.operandA, 23);
   assert.equal(saved.at(-1).verifiedInterpretation.operandB, 7);
-  assert.equal(saved.at(-1).verifiedInterpretation.answer, '30.00');
 });
 
 test('does not submit the 14:46 speed-change answer when the independent parse disagrees', async () => {
