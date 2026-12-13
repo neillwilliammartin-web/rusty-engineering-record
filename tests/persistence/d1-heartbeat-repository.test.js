@@ -143,7 +143,7 @@ test('open jobs schedule fresh same-priority work before readback-only recovery'
   const { repository } = fixture();
   const readbackRecovery = createJob({
     ...job('old-readback-recovery', 'thread-participation', 2),
-    reason: 'retrying-readback-only-recovery',
+    reason: 'reused-reservation-readback-unavailable-or-not-authoritative',
     scheduledAt: '2026-12-06T09:00:00.000Z',
     createdAt: '2026-12-06T09:00:00.000Z'
   });
@@ -163,6 +163,25 @@ test('open jobs schedule fresh same-priority work before readback-only recovery'
   for (const item of [readbackRecovery, freshComment, duePost]) {
     await repository.saveJob(item);
   }
+
+  // Reproduce the live incident: the old job retains its reservation/readback
+  // reason and has a saved uncertain action. It must still rank behind fresh work.
+  const intent = createPublicActionIntent({
+    id: readbackRecovery.id,
+    idempotencyKey: readbackRecovery.idempotencyKey,
+    kind: readbackRecovery.kind,
+    sourceId: readbackRecovery.sourceId,
+    payload: { text: 'The exact previously submitted comment.' },
+    createdAt: '2026-12-06T09:00:00.000Z'
+  });
+  assert.equal(await repository.saveIntent(intent), true);
+  await repository.recordOutcome({
+    actionId: intent.id,
+    idempotencyKey: intent.idempotencyKey,
+    transportOutcome: 'timeout',
+    publicReadback: 'unavailable',
+    resolution: { state: 'uncertain', retryable: false, reason: 'reused-reservation-readback-unavailable-or-not-authoritative' }
+  });
 
   assert.deepEqual(
     (await repository.listOpenJobs(10)).map(item => item.id),
