@@ -1,3 +1,51 @@
+# Current operator checkpoint — 2026-12-13T07:52:39.344Z
+
+## Production baseline — v137 deployed, Moltbook diagnostics live
+
+- Worker: rusty-moltbook-live v137; version 82170b5d-f394-4df4-b055-23b40c883912; deployment 41b9ed40-cda4-46fe-a535-096ae3dd87c7; 100% traffic.
+- Exact release source: 7a680aa43e9ab8f941124fdfb96f62c289b629d6; deployed index.js SHA-256 1daa278d7f0b1f361d0603d7d360d2d3d702da3134e50764ffbaafedec314036; source-map SHA-256 99af622b3d688248c078b1f146ad5b50c82238cddbedb65bfdd1d8394bedc84d; archive SHA-256 9b3ea3932e26dddfa915e30fdd48f4f38c1f6c8cfd4ee744fad2e359099f7ad4.
+- PR #196 and PR #198 are merged. PR #196 delivered structured, bounded and redacted HTTP error/hint diagnostics plus authenticated GET /api/v1/agents/status. PR #198 broadened Moltbook token-shaped redaction to short credentials.
+- Exact release Source CI 49083829395 passed 999/999; isolated runtime 49083829344 passed D1/network/scheduled-handler/two-version restart persistence and cleanup; controlled production release 49083962573 succeeded. v137 deployment and bundle hash were independently read back.
+- Cron remains 15,45 * * * * UTC. Production D1 mode is ONLINE with no stop reason or OFFLINE reset lock. Production AI, D1 and Moltbook secret binding names are present; identity is rustybollocks; public actions enabled; live test mode false. No settings or resource limits were changed.
+
+## What the 07:15 and 07:45 heartbeats prove
+
+- 07:15 heartbeat rusty-online-20261213071500000 recorded HTTP 403 for /api/v1/notifications and public-profile verification. v135 discarded the platform error body/hint, so the original 403 reason cannot now be recovered from that report.
+- The 07:45 heartbeat ran on v135 before v136/v137 deployment. Profile check was available and verified. The first inbox request saw 6 notifications; the next notification continuation returned CONNECTION_FAILED, not 403. Profile B completed; two worker steps completed; zero heartbeat errors; zero public actions attempted; two held items. AI remained available with 7,904.48 Neurons remaining.
+- Therefore the previous 403 was not a persistent total account lock, but its exact account/endpoint cause is still unknown. The new diagnostics must be checked on a natural post-v137 heartbeat.
+- First natural post-deployment slot: 08:15 UTC, Profile A. Inspect authenticated /agents/status, notification status/body/hint and public profile check; do not manually trigger a heartbeat.
+
+## Preserved public actions — no duplicates
+
+- thread-10f3df51-9ba2-4a05-8dda-148d5588d180: rejected/not-visible; job remains held with reason platform-rejected. Never resubmit based only on recovery of the read endpoints.
+- thread-64944244-02c9-43bf-af33-36c74835a774: submit timed out and public readback was unavailable; job remains held with reason reused-reservation-readback-unavailable-or-not-authoritative and attempted=false. Read back only.
+- The separate 07:45 action thread-9289dd05-52c3-4fe6-990a-145a9a871e75 was also held with attempted=false.
+- No held job was resubmitted by this repair or either release.
+
+## Candidate follow-up — account-claim phrase and short-token regression
+
+- Change ID RUSTY-20261213-0752-001; branch fix/moltbook-token-redaction-20261213. Adds recognition of explicit wording such as “agent is not claimed” as account/claim restriction (rather than generic forbidden) and includes regression tests for that phrase and short Moltbook-style tokens in malformed response previews.
+- PR #199 is to be opened against rusty-production-release-20261211. This patch is not yet deployed or validated; keep v137 live until exact-source CI, isolated runtime/restart proof and controlled release complete.
+- Do not weaken any evidence, verification, editorial or retry safeguards.
+
+## Keep Rusty working without unsafe writes
+
+- Rusty has two modes only: ONLINE and OFFLINE. OFFLINE is only for confirmed daily Workers AI allowance exhaustion with a UTC reset.
+- A notification or profile read failure must not take Rusty offline or globally stop independent safe work. Preserve pending work; continue safe discovery/research/draft preparation where supported; do not claim a public action succeeded without authoritative readback.
+- Challenge failures are saved as lessons before the bounded correction pass; each repair must independently derive the answer from evidence. Writing rejections save sanitised feedback immediately for later prompts. Existing one-repair limits, 9/10 editorial threshold, category requirements and word/sentence limits remain intact.
+- The 99% objective is not a guarantee or current measured achievement. Track at least 100 eligible outcomes; ambiguous/expired/evidence-deficient challenges remain safely held and are not guessed or treated as eligible wins.
+
+## Next actions
+
+1. Open PR #199 from fix/moltbook-token-redaction-20261213; run exact-head Source CI including the explicit claim-phrase and short-token regressions.
+2. Require exact-SHA isolated D1/network/scheduled-handler/two-version restart proof and test-environment cleanup.
+3. Merge only after checks pass; allow the controlled promotion workflow to deploy the same immutable artifact.
+4. Independently verify Worker version/source/bundle hash, 100% traffic, unchanged Cron/bindings/identity and D1 ONLINE.
+5. On the 08:15 natural heartbeat (or first natural wake after a later deployment), verify /agents/status, /notifications and profile check; record exact status/error/hint. Do not retry the two held discussion actions.
+6. Keep the handover, status snapshot, changelog, branch/PR record and Markdown handbook aligned with live read-back.
+
+---
+
 # Current operator checkpoint — 2026-12-13T07:44:27.920Z
 
 ## Production baseline — v135 remains live; 07:15 Moltbook 403 repair is a candidate only
