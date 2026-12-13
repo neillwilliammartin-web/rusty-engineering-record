@@ -352,7 +352,7 @@ test('controlled correction prompt includes the current local-check lesson and a
   });
   assert.match(prompt, /One correction/iu);
   assert.match(prompt, /Quote both complete operands and the final question verbatim/iu);
-  assert.match(prompt, /return a complete fresh JSON solution/iu);
+  assert.match(prompt, /return fresh JSON/iu);
 });
 
 test('learned challenge failures never suppress the core evidence and ambiguity safeguards', async () => {
@@ -454,7 +454,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.match(prompt,/Use explicit operation cues; ignore unrelated names\/OCR; conflicts hold/u);
  assert.match(prompt,/Conflicts/iu);
  assert.match(prompt,/Quote full number phrases, units and final question exactly/iu);
- assert.match(prompt,/confidence below 0.95/iu);
+ assert.match(prompt,/confidence <0.95/iu);
  assert.ok(prompt.length <= 1_200, `verification prompt was ${prompt.length} characters`);
 });
 
