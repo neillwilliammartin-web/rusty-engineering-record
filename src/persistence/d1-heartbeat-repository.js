@@ -403,9 +403,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async listDueJobs(at,limit=100) {
       const timestamp=iso(at,'now'), bounded=positive(limit,'limit',500);
-      const result=await all(`SELECT payload_json FROM rusty_runtime_records
-        WHERE record_type='job'
-        AND (state IN ('queued','deferred') OR
+      const result=await all(`SELECT job.payload_json FROM rusty_runtime_records AS job
+        WHERE job.record_type='job'
+        AND (job.state IN ('queued','deferred') OR
           (job.state='held' AND (
             json_extract(job.payload_json,'$.reason') IN
               ('public-readback-not-confirmed','public-readback-unavailable','reused-reservation-readback-unavailable-or-not-authoritative')
