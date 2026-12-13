@@ -162,3 +162,59 @@ test('an uncertain accepted scheduled post is held for readback and never requeu
   assert.equal(repository.jobs.get(jobId).reason, 'public-action-intent-conflict');
   assert.equal(repository.jobs.size, 5, 'the existing uncertain job is not duplicated');
 });
+
+
+test('an already-visible saved post completes its queued job instead of submitting again', async () => {
+  const localDate = '2026-12-13';
+  const slot = createDailyPostSlots(localDate).find(item => item.name === 'everyday-verdict');
+  const jobId = 'scheduled-post:' + slot.key;
+  const payload = { text: 'The exact original visible post text.' };
+  const existingJob = createJob({
+    id: jobId,
+    idempotencyKey: 'post-slot:' + slot.key,
+    priority: 1,
+    state: 'queued',
+    reason: 'scheduled-original-post',
+    kind: 'post',
+    sourceId: slot.key,
+    payload,
+    scheduledAt: slot.scheduledAtUtc,
+    createdAt: '2026-12-13T18:16:00.000Z'
+  });
+  const repository = createRepository({
+    existingSlots: [slot],
+    existingJobs: [existingJob],
+    existingIntents: [{
+      id: jobId,
+      idempotencyKey: existingJob.idempotencyKey,
+      kind: 'post',
+      sourceId: slot.key,
+      payload,
+      createdAt: existingJob.createdAt
+    }],
+    existingOutcomes: [{
+      actionId: jobId,
+      idempotencyKey: existingJob.idempotencyKey,
+      transportOutcome: 'accepted',
+      publicReadback: 'visible',
+      submissionEvidence: { remoteId: 'already-visible-post-id' },
+      resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
+    }]
+  });
+
+  await ensureDailyPostJobs({
+    repository,
+    at: '2026-12-13T19:00:00.000Z',
+    liveStartedAt: '2026-12-13T00:00:00.000Z'
+  });
+
+  assert.equal(repository.jobs.get(jobId).state, 'completed');
+  assert.equal(repository.jobs.get(jobId).reason, 'scheduled-post-already-confirmed');
+  await ensureDailyPostJobs({
+    repository,
+    at: '2026-12-13T19:15:00.000Z',
+    liveStartedAt: '2026-12-13T00:00:00.000Z'
+  });
+  assert.equal(repository.jobs.get(jobId).state, 'completed');
+  assert.equal(repository.jobs.size, 5);
+});
