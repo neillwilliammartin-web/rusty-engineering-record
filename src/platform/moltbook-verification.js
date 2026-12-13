@@ -828,9 +828,25 @@ function sourceDimensionForEvidence(challengeText, evidence) {
   if (!tokens.length || !phraseTokens.length) return null;
   for (let start = 0; start <= tokens.length - phraseTokens.length; start += 1) {
     if (!phraseTokens.every((token, offset) => tokens[start + offset] === token)) continue;
-    const prefix = normalizeEvidence(tokens.slice(Math.max(0, start - 3), start).join(''));
+    const prefix = normalizeEvidence(tokens.slice(Math.max(0, start - 5), start).join(''));
     if (/(?:speed|velocity)(?:of)?$/u.test(prefix)) return 'speed';
-    if (/(?:force)(?:of)?$/u.test(prefix)) return 'force';
+    if (/(?:force)(?:of|is)?$/u.test(prefix)) return 'force';
+
+    // Ground dimensions from a unit immediately following the exact operand.
+    const localUnits = unitSignatureAfterEvidence(challengeText, evidence);
+    if (localUnits.includes('*newton')) return 'force';
+    if (localUnits.includes('|/second') || localUnits.includes('|/hour')) return 'speed';
+
+    // OCR punctuation can split a dimension word across tokens; inspect the
+    // normalized source prefix as a second, bounded source-grounded check.
+    const normalizedSource = normalizeEvidence(challengeText);
+    const normalizedEvidence = normalizeEvidence(evidence);
+    const evidenceIndex = normalizedSource.indexOf(normalizedEvidence);
+    if (evidenceIndex >= 0) {
+      const normalizedPrefix = normalizedSource.slice(Math.max(0, evidenceIndex - 48), evidenceIndex);
+      if (/(?:speed|velocity)(?:of)?$/u.test(normalizedPrefix)) return 'speed';
+      if (/(?:force)(?:of|is)?$/u.test(normalizedPrefix)) return 'force';
+    }
     return null;
   }
   return null;
