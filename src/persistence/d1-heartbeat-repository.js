@@ -461,7 +461,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             ELSE 0
           END ASC,
           COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`,
-      ...RECOVERABLE_HELD_JOB_REASONS,timestamp,timestamp,timestamp,timestamp,timestamp,timestamp,bounded);
+      timestamp,timestamp,timestamp,timestamp,timestamp,timestamp,...RECOVERABLE_HELD_JOB_REASONS,bounded);
       return result.map(parse);
     },
     savePublicActionIntent, recordPublicOutcome,
