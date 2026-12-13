@@ -1622,16 +1622,16 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       correction,
       'Puzzle:', JSON.stringify(puzzle)
     ].filter(Boolean);
-    const basePrompt = promptParts.join('\\n');
+    const basePrompt = promptParts.join('\n');
     if (basePrompt.length > 1_200) return null;
     const lessonBudget = Math.max(0, 1_200 - basePrompt.length - 1);
     // Include whole lesson sentences only; never send misleading fragments.
-    const completeLessons = lessons.split('\\n').reduce((kept, lesson) => {
-      const next = kept ? kept + '\\n' + lesson : lesson;
+    const completeLessons = lessons.split('\n').reduce((kept, lesson) => {
+      const next = kept ? kept + '\n' + lesson : lesson;
       return next.length <= lessonBudget ? next : kept;
     }, '');
     const prompt = completeLessons
-      ? basePrompt.replace('\\nPuzzle:', '\\n' + completeLessons + '\\nPuzzle:')
+      ? basePrompt.replace('\\nPuzzle:', '\n' + completeLessons + '\\nPuzzle:')
       : basePrompt;
     const r = await ai.run(model, {
       messages: [{ role: 'user', content: prompt }],
