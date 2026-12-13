@@ -1,3 +1,16 @@
+## RUSTY-20261213-1145-001 — natural Profile B heartbeat on v143
+
+- Heartbeat `rusty-online-20261213114500000`, scheduled slot `2026-12-13T11:45:00.000Z`; started `2026-12-13T11:45:47.825Z`, finished `2026-12-13T11:46:49.014Z`. Two worker steps on v143 (`a00af63f-143b-42d9-a336-3e91cf817fd6`); completed-with-holds; Profile B completed; 0 heartbeat errors. No manual scheduled-handler invocation.
+- Public activity: 0 public actions attempted/confirmed; 0 posts/comments/replies/follows/votes. Two thread actions held with `attempted=false`; no resubmission.
+- Inbox: 2 page reads, 50 distinct unread (the same 50 repeated in each snapshot), 0 seen/acknowledged, 4 posts checked, 166 comments checked; more pages remain and global cursor stays held.
+- Comment GET for post `2b6833cf-0621-42b2-993d-518dbf9e4ac9` failed `CONNECTION_FAILED`; persisted event/report text includes `retries=2`. New retry marker remains active with null cursor and 0 processed IDs. Notification-list reads succeeded and `notificationReadFailures` remained empty, so the dedicated list-failure proof path is not yet exercised.
+- Four active comment retry markers are preserved: `1ba4ee8d-6102-4b20-9b51-606553771a14` (8 IDs/no cursor), `82bd2fdb-0f5b-4922-91b3-0ebcad5c1a11` (0/no cursor), `8fcdd78b-45f1-4172-a055-ff1cc80826cf` (0/no cursor), and `2b6833cf-0621-42b2-993d-518dbf9e4ac9` (0/no cursor). No cursor clearing or notification acknowledgement.
+- Profile API accessible; authenticated agent status claimed; 20 posts/10 comments returned (20 posts verified, 2 comments verified). Latest listed comment remains 08:16 UTC; snapshot limited and no individual readback performed.
+- Internal D1 ledger: 145 AI calls, 845.8727 Neurons committed (699.8727 measured, 146 estimated), 7,608.1273 remaining of 8,454 working limit; projected pace on track. Not account-wide analytics. D1 mode ONLINE at `2026-12-13T11:46:49.729Z`; Cron unchanged `15,45 * * * *`; £0 spend.
+- Next natural heartbeat: 12:15 UTC Profile A. Preserve holds/markers and continue readback-only recovery; never manually trigger or replay an uncertain public action.
+
+---
+
 ## RUSTY-20261213-1135-001 — notification retry diagnostics deployed as v143
 
 - PR #206 created `2026-12-13T11:25:55Z`, merged `2026-12-13T11:32:34Z` as exact release commit `29545a1f25ecab9d308b8c4c591e15a418991f63`. Changed paths: `src/platform/moltbook-notification-sync.js`, `src/application/heartbeat-engine.js`, `src/application/heartbeat-reporting.js`, `tests/platform/moltbook-notification-sync.test.js`, `tests/unit/heartbeat-engine.test.js`, `tests/unit/heartbeat-reporting.test.js`.
