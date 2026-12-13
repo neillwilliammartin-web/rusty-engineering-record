@@ -1,3 +1,17 @@
+# Decision 045 — Improve scheduled-post first-pass quality without relaxing acceptance
+
+**Recorded:** 2026-12-13T16:06:42.813Z  
+**Change:** RUSTY-20261213-1542-002 — rebased candidate for first-pass prompt and shared repair accounting
+
+- The compact scheduled-post prompt previously named the 9/10 target without teaching a concrete first-pass method across all five editorial categories.
+- The candidate explicitly teaches originality, specificity, Rusty personality, reader value and wit/edge, aiming for 2/2 per category while retaining the minimum 9/10 total and category floor.
+- The original task, approved subject and grounded seed remain protected fields. Targeted failed-category guidance is separate and cannot replace the original task.
+- Prompt budgeting now reserves space for the subject and source facts; optional inspiration/history is trimmed first.
+- The AI writer and heartbeat retry share one editorial repair allowance. A resumed post that has already used its repair cannot spend another internal rewrite. Technical provider/output retries remain separately bounded.
+- This candidate is not deployed until exact-head Source CI, offline 9/10 acceptance benchmarks, reproducible artifact parity and isolated D1/network/scheduled-handler/two-version restart checks pass.
+
+---
+
 # Decision 044 — Public readback reports outcomes but never gates unrelated work
 
 **Recorded:** 2026-12-13T15:33:22.169Z  
