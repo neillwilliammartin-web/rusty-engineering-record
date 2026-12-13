@@ -823,15 +823,16 @@ function unitSignatureBeforeEvidence(challengeText, evidence) {
 }
 
 function sourceDimensionForEvidence(challengeText, evidence) {
-  const tokens = normalizeCueTokens(challengeText);
-  const phraseTokens = normalizeCueTokens(evidence);
-  if (!tokens.length || !phraseTokens.length) return null;
-  for (let start = 0; start <= tokens.length - phraseTokens.length; start += 1) {
-    if (!phraseTokens.every((token, offset) => tokens[start + offset] === token)) continue;
-    const prefix = normalizeEvidence(tokens.slice(Math.max(0, start - 3), start).join(''));
-    if (/(?:speed|velocity)(?:of)?$/u.test(prefix)) return 'speed';
-    if (/(?:force)(?:of)?$/u.test(prefix)) return 'force';
-    return null;
+  const source = normalizeEvidence(challengeText);
+  const phrase = normalizeEvidence(evidence);
+  if (!source || !phrase) return null;
+  let cursor = 0;
+  let start = -1;
+  while ((start = source.indexOf(phrase, cursor)) >= 0) {
+    const prefix = source.slice(Math.max(0, start - 40), start);
+    if (/(?:speed|velocity)of$/u.test(prefix)) return 'speed';
+    if (/(?:force)of$/u.test(prefix)) return 'force';
+    cursor = start + 1;
   }
   return null;
 }
