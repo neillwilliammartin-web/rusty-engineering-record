@@ -541,6 +541,19 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       await insert('post_slot',key,slot,{dayUtc:slot.localDate,scheduledAt:slot.scheduledAtUtc,createdAt:slot.scheduledAtUtc});
       return clone(await get('post_slot',key));
     },
+    async updatePostSlot(slot) {
+      const key=text(slot?.key,'postSlot.key');
+      text(slot?.localDate,'postSlot.localDate');
+      iso(slot.scheduledAtUtc,'postSlot.scheduledAtUtc');
+      const existing=await get('post_slot',key);
+      if (!existing) return false;
+      if (existing.localDate !== slot.localDate || existing.scheduledAtUtc !== slot.scheduledAtUtc) {
+        throw new Error('post slot identity conflict');
+      }
+      return await replace('post_slot',key,slot,{
+        dayUtc:slot.localDate,scheduledAt:slot.scheduledAtUtc,createdAt:slot.scheduledAtUtc
+      }) === 1;
+    },
     async listPostSlots(localDate) {
       const result = await all(`SELECT payload_json FROM rusty_runtime_records
         WHERE record_type='post_slot' AND day_utc=?
