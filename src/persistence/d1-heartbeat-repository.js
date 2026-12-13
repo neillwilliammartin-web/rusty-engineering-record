@@ -367,7 +367,11 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         -- a held readback-recovery job may revive yesterday's missed post slot.
         AND (COALESCE(json_extract(payload_json,'$.kind'),'')<>'post' OR
           date(COALESCE(scheduled_at,created_at))=date(?))
-        ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`,timestamp,timestamp,timestamp,bounded);
+        -- Notification replies expire 72 hours after the original notification;
+        -- a held readback-recovery job must not bypass that expiry.
+        AND (COALESCE(json_extract(payload_json,'$.kind'),'')<>'notification-reply' OR
+          datetime(COALESCE(json_extract(payload_json,'$.payload.notificationReceivedAt'),scheduled_at,created_at),'+72 hours')>=datetime(?))
+        ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`,timestamp,timestamp,timestamp,timestamp,bounded);
       return result.map(parse);
     },
     savePublicActionIntent, recordPublicOutcome,
