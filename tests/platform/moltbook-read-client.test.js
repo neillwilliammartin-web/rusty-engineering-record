@@ -358,6 +358,7 @@ test('HTTP 200 API error envelopes preserve error and hint safely', async () => 
 test('403 diagnostics distinguish account restrictions from endpoint permissions', async () => {
   const cases = [
     { error: 'Agent account suspended', hint: 'Account access is restricted.', expected: 'account_restricted' },
+    { error: 'Agent not claimed', hint: 'pending_claim: claim your agent first.', expected: 'account_claim_required' },
     { error: 'Insufficient scope', hint: 'This API key lacks permission for the notifications endpoint.', expected: 'endpoint_permission' },
     { error: 'Access denied', hint: 'Contact platform support.', expected: 'forbidden' }
   ];
