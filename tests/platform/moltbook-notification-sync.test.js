@@ -1790,3 +1790,44 @@ test('notifications older than 72 hours expire instead of being retried after th
   assert.equal(draftCount, 0, 'an expired mention must not consume a fresh daily AI allowance');
   assert.equal((await repository.listPendingNotifications()).length, 0);
 });
+
+test('an unavailable durable retry queue preserves the scan cursor and blocks comment reads', async () => {
+  const repository = makeRepository();
+  let cursor = 'post-before-retry-queue-outage';
+  let cursorWrites = 0;
+  let postReads = 0;
+  repository.getNotificationScanCursor = async () => cursor;
+  repository.setNotificationScanCursor = async value => {
+    cursorWrites += 1;
+    cursor = value;
+    return true;
+  };
+  repository.listPendingNotificationCommentPageStates = async () => {
+    throw new Error('temporary D1 retry-queue read failure');
+  };
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-13T02:54:00.000Z' },
+    maxPosts: 5,
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{ post_id: 'post-one', comment_id: 'comment-one' }], has_more: false };
+      },
+      async getHomeActivity() { return { posts: [] }; },
+      async getPostComments() {
+        postReads += 1;
+        return { comments: [] };
+      }
+    },
+    async draftReply() { throw new Error('no draft expected'); }
+  });
+  const result = await sync.sync();
+  assert.equal(result.postScanBlocked, true);
+  assert.equal(result.postsChecked, 0);
+  assert.equal(postReads, 0);
+  assert.equal(cursor, 'post-before-retry-queue-outage');
+  assert.equal(cursorWrites, 0);
+  assert.match(result.warnings.join(' '), /durable comment-read retry queue could not be read/u);
+  assert.match(result.pendingWork.join(' '), /retry this inbox scan on the next wake/u);
+});
