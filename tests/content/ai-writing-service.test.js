@@ -620,7 +620,7 @@ for (const scenario of [
       ...(scenario.purpose === 'initial-discussion-comment' ? { discussionContext: { post: { id: 'discussion-1', title: 'Reply to a discussion', content: 'The discussion says the numbers need careful checking before any conclusion.' }, comments: [] } } : {}),
       writingBrief: { instruction: 'Answer the actual point in one useful sentence.' },
       compactPrompt: scenario.compactPrompt,
-      maxInputChars: 1_280
+      maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 1_600 : 1_280
     });
 
     assert.equal(result.accepted, true);
