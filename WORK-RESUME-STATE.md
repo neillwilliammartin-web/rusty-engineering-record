@@ -1,3 +1,18 @@
+## 2026-12-13T08:41:20Z — Handover: PR #203 deployed successfully
+
+**Live production is Worker v140 at 100% traffic; D1 mode ONLINE.**
+
+- Release commit `da5f15f7155b0b6f3cc900f1a3fd54404346ce36`; PR #203 merged.
+- Worker version `c34ec669-c32c-4fa7-99f6-c127e831710a`; deployment `38a11070-b5d2-4f3d-8f7f-8f4a7def1717`; deployed 08:41:10.946Z.
+- Exact deployed `index.js` SHA-256: `4f3221eb0a7440cca396802a075f248aa8bc7d3f611d020c491cbe45ab893e81`.
+- Source CI `49088174222`: 1,009/1,009; isolated runtime/restart proof `49088174234`: success; controlled production release #260 `49088367790`: success; challenge replay `49087942514`: success.
+- Live changes: one retry for transient connection failures on idempotent GET only; no timeout/redirect/HTTP-denial/public-write retry. Mixed-dimension sums are held before AI inference. Three learned editorial lessons survive compact prompts; 9/10 threshold and one repair remain.
+- Production binding/identity read-back passed; Cron remains `15,45 * * * *`; D1 ONLINE; public actions enabled; live-test mode false. Temporary isolated hostname and token were removed by the successful workflow.
+- 08:15 reply remains visible but verification-pending: keep quarantined; never resubmit. Inbox page remains incomplete. Per-post cursor/retry markers persist; page cursor unchanged. Do not double-count the repeated 50-unread snapshot.
+- **Next:** check the natural 08:45 UTC Profile B heartbeat. Confirm read-only GET retry and cursor continuation; don't manually trigger or replay public actions. £0 spend only.
+
+---
+
 ## 2026-12-13T08:33:50.000Z — Current handover: PR #203 candidate, not yet deployed
 
 **Live state remains production Worker v139.** The following fixes are in the candidate only; do not describe them as live until the isolated proof, controlled release and Cloudflare read-back have succeeded.
