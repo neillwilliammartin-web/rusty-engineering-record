@@ -513,7 +513,14 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   const slot = createDailyPostSlots('2026-12-07')[0];
   const post = createJob({ id: 'post-idea-auto', idempotencyKey: 'moltbook:auto-post', priority: 1,
     reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
-    payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
+    payload: {
+      postSlotName: slot.name, postSlotKey: slot.key,
+      postDraftQaFeedback: { errors: [
+        'editorial-reader-value-needs-improvement',
+        'editorial-wit-and-edge-needs-improvement',
+        'editorial-score-below-threshold'
+      ] }
+    }, scheduledAt: now, createdAt: now });
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
@@ -553,6 +560,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.match(writingInput.writingBrief.instruction, /180–350 characters \(roughly 30–55 words\)/u);
   assert.ok(writingInput.sharedCreativeContext);
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
+  assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, writingInput.sharedCreativeContext.writingFeedbackRules);
   assert.deepEqual(writingInput.sharedCreativeContext.writingFeedbackRules, [
     'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
     'Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour.',
