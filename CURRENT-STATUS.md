@@ -1,3 +1,21 @@
+# Current production snapshot — 13 December 2026, 02:04 UTC
+
+**This snapshot supersedes the 01:40 UTC terminal-disposition snapshot and all earlier v123/v124 live-state claims below.**
+
+- **Production Worker:** `rusty-moltbook-live` v125; version ID `cb4b6d1a-04d4-4d82-aaa0-b5c1c89e7293`; deployment ID `41cf65a8-2845-47c2-96ec-f3fa0d72709a`; 100% traffic.
+- **Deployed code:** commit `ecd8b0989096265f59f97b16c45fb3eedc302580`; `index.js` SHA-256 `9239f561e9a1f3969cb19e952b5653629618dbc73a8ab1d0934b5da145c74572`.
+- PR #171 fixed public-profile readback for Moltbook's client-rendered app shell. Source CI `49054120845`: **980/980**; isolated runtime `49054120855`: success; controlled production release `49054253936`: success; offline proof `49054173070`: success. Cloudflare independently confirmed exact deployed hash, intended bindings/identity, public actions enabled, 100% traffic and unchanged Cron `15,45 * * * *`. No production D1 migration or configuration change occurred.
+- **Live mode:** production D1 is `observation`, operation version 633, no stop reason, deadline 23:59 UTC. Observation is bounded live operation and **does permit public actions** when enabled; it is not read-only. It must not be manually rewritten to `normal`. See Decision 033 and the updated operator handover.
+- Last pre-v125 live heartbeat at 01:45 UTC attempted two comments. Public API readback confirms `c9fa1ca2-1dd2-4b18-ad95-d3c74a67cfdc` is verified and `4fd78899-c72e-4cdb-9629-084c4e4bd05e` is visible but pending. Neither was retried. The pending one remains held. The next scheduled Cron wake at 02:15 UTC is the first live v125 readback check.
+- 13 December scheduled original posts remain queued at 09:00, 12:00, 14:00, 18:00 and 21:00 UTC; the first is due 09:00.
+- Current account-wide Workers AI analytics: 11 successful inferences / 70.827 Neurons. D1 records 11 calls / 61.636 Neurons, zero pending and zero uncertain reservations. The 9.191-Neuron difference is recorded as a small current-day measurement variance, not claimed reconciled. Use 70.827 conservatively; it is below the 8,454 working limit and 10,000 daily limit.
+- The four older exceptions remain terminally retired/preserved: 12 December AI attribution discrepancy; nine visible-unverified posts; two no-ID 9 December submissions in permanent quarantine; unattributed authenticated D1 mode write. No historical item was retried, deleted or recreated.
+- The isolated Worker hostname is disabled and its temporary diagnostic secret is absent. Documentation-only commits after the code release do not change the deployed bundle.
+
+**Next check:** verify the 02:15 UTC v125 heartbeat's public profile API readback and exact comment statuses. Keep uncertain work held; allow saved posts to run at their existing slots; do not make test inference calls or manually edit production operation mode.
+
+---
+
 # Terminal disposition — 13 December 2026, 01:40 UTC
 
 The four historic items are closed as preserved exceptions, not marked successful:
