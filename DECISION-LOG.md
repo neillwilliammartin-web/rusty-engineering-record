@@ -1,3 +1,18 @@
+# Decision 041 — Same-priority fresh work precedes read-back-only recovery; preserve no-resubmit safeguards
+
+**Recorded at:** 2026-12-13T14:02:04Z
+
+- The 13:45 UTC natural Profile B heartbeat on v144 completed without runtime errors but made no public action or draft attempts. Its two bounded work steps were consumed by older uncertain thread submissions being checked read-back-only; Moltbook returned `CONNECTION_FAILED`. A fresh queued comment remained behind an older `retrying-readback-only-recovery` job in the D1 query.
+- This violated the frozen policy that unavailable read-back holds only the affected action and must not block unrelated work. The failure was reproduced in D1 SQLite by regression test `open jobs schedule fresh same-priority work before readback-only recovery`: pre-fix order was original post → old recovery → fresh comment; required order is original post → fresh comment → old recovery.
+- D1 `listOpenJobs` now sorts by numeric priority first, then places jobs explicitly marked `retrying-readback-only-recovery` after ordinary jobs of the same priority, retaining FIFO within each group. Scheduled posts retain higher priority than comments.
+- All uncertain actions remain read-back-only, due-time/retry-count bounded and non-resubmittable. No evidence threshold, editorial gate, retry ceiling, post expiry rule or public-write path was relaxed.
+- TDD red run `49117923085`; exact PR-head CI `49118116229` passed 1,020/1,020; release-branch CI `49118384495` passed 1,020/1,020 and four 9/10 offline benchmarks; isolated D1/network/scheduled-handler/two-version restart/cleanup `49118384490` passed. PR #213 merged as `de7b70237e10263e4d39312ba8c092a93084be83`; controlled production release `49118617419` deployed and verified at 100% traffic.
+- Next natural production proof is 14:15 UTC Profile A. The 14:00 original-post slot remains queued; do not backfill expired 09:00/12:00 slots. The 99% objective is not proven by the offline suite; collect at least 100 eligible natural outcomes and separate pass, safe hold, reject and technical failure.
+
+**Scope:** D1 queue ordering and regression coverage only. No production D1 row/schema write, public write, uncertain-action resubmission, credential/identity/binding/Cron change, quota change or paid spend.
+
+---
+
 # Decision 041 — Readback-only recovery must not starve fresh work
 
 **Recorded at:** 2026-12-13T14:01:20Z
