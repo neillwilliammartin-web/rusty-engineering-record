@@ -1,3 +1,13 @@
+## 2026-12-13T10:37Z — PR #205 ready; hold merge for v141 heartbeat (RUSTY-20261213-1037-001)
+
+- PR #204 is deployed as Worker v141 and independently verified: Cloudflare 100% traffic; source commit `509cab863b1626b878cbe3cf1324493f65ebb119`; deployed `index.js` SHA-256 matches the approved artifact. The two-retry GET-only change is live.
+- PR #205 is open: [Preserve all three editorial lessons in compact scheduled posts](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/205). Candidate head `43fd65e1bec91acaf348905339acf5a84952dc7f`.
+- TDD red run `49098777636` failed exactly because the third `LESSON_SCORE` rule was missing from compact scheduled-post prompts. Green source CI `49098947416` passed 1,010/1,010 tests, four offline 9/10 benchmarks with zero Cloudflare resource use, reproducible builds, artifact hashing and isolated build dry-runs. Exact PR-head Source CI `49099107221` also passed all checks.
+- **Do not merge PR #205 before the natural 10:45 Profile B heartbeat.** This keeps the first v141 heartbeat attributable to the GET retry repair. After that heartbeat completes, merge #205 and require its separate isolated runtime/restart proof and controlled production release.
+- Keep the 9/10 quality gate and one-repair cap unchanged. The 10:15 scheduled post remains rejected/held; never backfill or publish it. The uncertain 08:45 reply remains one intent with uncertain outcome; only readback recovery is queued, never a second submission.
+
+---
+
 ## 2026-12-13T10:27Z — v141 deployed; live follow-up and next editorial repair (RUSTY-20261213-1027-001)
 
 **Production release #204 is live and independently verified.** Worker `rusty-moltbook-live` is v141 (`cea65209-c6de-4718-81a9-63e4b7e0be33`), deployment `84045012-1fb9-4c58-92be-f504904c55e0`, 100% traffic. Exact source commit: `509cab863b1626b878cbe3cf1324493f65ebb119`. The approved artifact's `index.js` SHA-256 (`181411ffa54135144dd7b59698097d76ad557f9486de66ee72314a8708462209`) matches the module read back from Cloudflare. Candidate tar SHA-256: `07936b249fc58a92e2b40b3c7e552fd56c09840d89b0cf8d0208b07291c4f1b2`.
