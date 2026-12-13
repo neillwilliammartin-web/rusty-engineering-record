@@ -681,7 +681,7 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /useful implication explicit/i);
       assert.match(firstPrompt, /2\/2 in originality, specificity, reader value and wit\/edge/i);
-      assert.match(firstPrompt, /never be forced/i);
+      assert.match(firstPrompt, /never force slang/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /fresh, fair contrast/u);
@@ -1104,10 +1104,10 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
     repository: repo, clock
   });
   const feedback = [
-    'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
-    'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
-    'Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour.',
-    'Improve the failed editorial categories to reach at least 9/10 without padding or breaking the sentence limit.'
+    'Use Rusty’s natural dry British voice; never force slang or catchphrases.',
+    'State a useful implication with a reason, distinction, consequence or question.',
+    'Add a fresh, fair contrast; avoid bland agreement and forced humour.',
+    'Raise failed categories to 9/10 without padding or breaking the sentence limit.'
   ];
   const result = await writer.draft({
     kind: 'post',
