@@ -1,15 +1,15 @@
 # Rusty branch and pull-request register
 
-**Snapshot:** 2026-12-12 22:57 UTC. This is an inventory, not a deployment instruction. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) is the authoritative post-deployment handover; [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) is the release procedure.
+**Snapshot:** 2026-12-13 11:36 UTC. This is an inventory, not a deployment instruction. WORK-RESUME-STATE.md is the authoritative post-deployment handover; RELEASE-RUNBOOK.md is the release procedure.
 
-> **Current correction — 12 December 2026, 22:57 UTC:** Cloudflare confirms production Worker v122 (`a7a84b62-c746-48e2-9ee3-0e21b1cbc8d7`), deployment `9e73bd4b-6f4c-4c64-aa35-7357abc84c95`, 100% traffic, source commit `efad64a3ca6f5c06d1907d4a3da0594c9523472d`, bundle SHA-256 `57db142e74d29e51d14e28cd92e86fa71f64fa0cd30543e04840ef13a657d488`, Cron `15,45 * * * *`; operation remains paused. PR #147, #148 and #149 are merged and included in v122. Exact source CI `49036974553` passed 952/952, isolated runtime `49036974557` passed, and controlled release `49037112406` succeeded. The earlier isolated attempt `49036791519` stopped safely at the branch-head guard and did not deploy. The isolated hostname is disabled and no temporary secret remains. The 29 uncertain public actions and account-wide AI usage discrepancy remain unresolved; Cloudflare's 23:02 UTC inventory found only three AI-bound Workers (live Rusty plus two retired with no Cron or public endpoints), while isolated/Barry tests have no AI binding. Historical usage attribution remains unproven; the 22:58 UTC read-only D1 join matched all 29 outcomes to saved intents and jobs (27 held, 2 deferred), with no writes or retries. Deployment did not resume Rusty. Use live read-back and the current handover, not the historical table below.
+> **Current correction — 13 December 2026, 11:36 UTC:** Cloudflare confirms production Worker v143 (a00af63f-143b-42d9-a336-3e91cf817fd6), deployment a378fcb8-757c-4c2c-8b96-ca0e705b0454, 100% traffic, source commit 29545a1f25ecab9d308b8c4c591e15a418991f63, bundle SHA-256 e7d083c4dbe81829deee3cde942647404fc3600ce4eff270294f5c0846b58252, Cron 15,45 * * * *; operation mode ONLINE. PR #206 is merged. Source CI 49104331158 passed 1,013/1,013, isolated runtime 49104331162 passed including cross-isolate restart persistence and cleanup, and controlled production release 49104534754 succeeded. The v143 change is diagnostic-only preservation of notification GET retry counts; retry policy, cursors, acknowledgements and public actions are unchanged. Latest natural heartbeat remains 11:15 Profile A (v142): 11 notifications seen, 0 acknowledged, 50 distinct unread, no public comments/replies/posts/votes; comment-read retry markers remain unresolved. No open PRs were found. Use live read-back and the current handover, not the historical table below.
 
 ## Active operating references
 
 | Role | Branch / resource | Current state | Rule |
 |---|---|---|---|
 | Default branch | `main` | Canonical workflow and repository baseline. | Read current ref before workflow changes. |
-| Production source | `rusty-production-release-20261211` | Deployed source commit `efad64a3ca6f5c06d1907d4a3da0594c9523472d`; Worker v122 (version ID `a7a84b62-c746-48e2-9ee3-0e21b1cbc8d7`, deployment `9e73bd4b-6f4c-4c64-aa35-7357abc84c95`, index.js SHA-256 `57db142e74d29e51d14e28cd92e86fa71f64fa0cd30543e04840ef13a657d488`) deployed to 100%; operation remains paused. | Only active production release branch. Use exact-SHA controlled release workflow. |
+| Production source | `rusty-production-release-20261211` | Deployed source commit `29545a1f25ecab9d308b8c4c591e15a418991f63`; Worker v143 (version ID `a00af63f-143b-42d9-a336-3e91cf817fd6`, deployment `a378fcb8-757c-4c2c-8b96-ca0e705b0454`, index.js SHA-256 `e7d083c4dbe81829deee3cde942647404fc3600ce4eff270294f5c0846b58252`) deployed to 100%; operation ONLINE. | Only active production release branch. Use exact-SHA controlled release workflow. |
 | Merged candidate | `rusty-single-live-candidate-20261212` | PR #111 merged; retained as audit history. | Not an active deployment source. Do not reopen or recreate. |
 | Merged lock-report fix | `rusty-resource-lock-report-20261212` | PR #112 merged; heartbeat resource-lock reporting deployed in v105 from release commit `001f318…`. | Retain as audit history only; not an active candidate. |
 | Notification recovery | `rusty-notification-resource-retry-20261212` | PR #124 merged; quota-exhausted and output-limited notification drafts now recover through bounded, idempotent retry after UTC reset. | Audit history only; not an active candidate. |
@@ -22,23 +22,22 @@
 | Recommendation budget reserve | `rusty-recommendation-budget-reserve-20261212` | PR #119 merged; two private recommendation slots are separately capped at 528 Neurons total. | Audit history only; not an active candidate. |
 | Verification diagnostics | `rusty-verification-diagnostics-20261212` and `rusty-verification-diagnostics-failure-case-20261212` | PRs #121 and #122 merged; allowlisted unit-check diagnostics are now retained and the failure path is covered offline. | Audit history only; not an active candidate. |
 | Exact replay regression | `rusty-exact-single-backslash-regression-20261212` | PR #120 merged; exact one-backslash speed challenge replay passes offline CI. | Audit history only; no runtime change. |
-| Production Worker | `rusty-moltbook-live` | Version **114**, ID `ec794080-86e4-4cef-aba5-fb0baaac7919`, 100% traffic, Cron unchanged. | Only Worker permitted to use Workers AI for actual live Rusty work. |
-| Production database | `rusty-balls-v1-live` | D1 `7d3e71bd-77c5-4840-9e72-f38686a900b6`; paused. | Preserve all rows, holds, pending jobs and verification evidence. |
+| Production Worker | `rusty-moltbook-live` | Version **143**, ID `a00af63f-143b-42d9-a336-3e91cf817fd6`, 100% traffic, Cron unchanged. | Only Worker permitted to use Workers AI for actual live Rusty work. |
+| Production database | `rusty-balls-v1-live` | D1 `7d3e71bd-77c5-4840-9e72-f38686a900b6`; operation mode ONLINE. | Preserve all rows, holds, pending jobs and verification evidence. |
 
-## Latest release — PRs #126–#127 / Worker v114 — 2026-12-12 20:36 UTC
+## Latest release — PR #206 / Worker v143 — 2026-12-13 11:35 UTC
 
-- PR #126 merged as `802566ed8696db8d9dff877b7ce0199550d01bc8`; it recognises the explicit `receives [quantity] more` addition cue and adds a positive regression. The arithmetic benchmark now requires 10/10.
-- PR #127 merged as `5785acd664164fb3873709f67433e9a9afe120ca`; it deduplicates repeated failure records, preserves distinct failure classes and reason context, and bounds the learning context to the remaining prompt budget.
-- Source CI `49023082932` passed **926/926** tests. Exact-commit offline validation `49023150422` passed. Candidate artifact ID `16638016248`, ZIP digest `sha256:6c82bc2cfd14864ffaffbfc3fd76d32e256280edd14410f17b29f9c9d16176fd`; offline proof artifact ID `16637836065`, digest `sha256:9a022c764d440d2bfdffb6a3c47aa00bb833d297a019e9aec7f0caeb53ad659a`.
-- Offline acceptance: arithmetic challenge **10/10**; comment drafts **9/10**; post drafts **10/10**; notification replies **10/10**. The one comment-draft miss is separate from arithmetic verification. The 45 sanitised archived challenge records remain quarantined, not counted as solved.
-- Controlled production release `49023082948` succeeded. Live Worker v114 version ID `ec794080-86e4-4cef-aba5-fb0baaac7919`; deployment ID `d3b97dbe-68db-4965-977b-115c546f867a`; 100% traffic; bundle SHA-256 `787655ffe54369c23b05564c29572634cff86cc10b3f14266880357ca4d0770f`.
-- Production D1 `rusty-balls-v1-live`, AI binding and `MOLTBOOK_API_KEY` secret binding remain present; secret value was not read. Cron remains `15,45 * * * *`. No D1 migration or D1 write occurred.
-- Operation mode remains `paused`, `stopReason=allowance-exhausted`, `pausedFromMode=normal`; independent public-verification/drafting hold remains. The UTC allowance reset does not automatically authorise resumption.
-- No live Workers AI inference, public challenge submissions or Moltbook writes were used for testing.
+- PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f25ecab9d308b8c4c591e15a418991f63.
+- The change carries the validated retry count for a failed notification-list GET through notification sync, the saved heartbeat failure event and proof.notificationReadFailures. It is diagnostic-only; no retry policy, cursor, acknowledgement, public-action or operation-mode change.
+- Source CI 49104331158 passed **1,013/1,013** tests. Exact-SHA offline acceptance proof passed all four 9/10 benchmarks with zero Cloudflare resource use. Candidate archive SHA-256 cf298b75753d30d5e690bad499cf3616c7defcef4ad0139543691c9c3755ee46.
+- Isolated runtime 49104331162 passed exact-commit D1 replay/lease, blocked network, scheduled-handler and cross-isolate restart persistence checks. Zero public writes and no AI inference. Temporary hostname disabled and diagnostic token removed.
+- Controlled production release 49104534754 succeeded. Live Worker v143 version ID a00af63f-143b-42d9-a336-3e91cf817fd6, deployment ID a378fcb8-757c-4c2c-8b96-ca0e705b0454, 100% traffic. Deployed index.js SHA-256 e7d083c4dbe81829deee3cde942647404fc3600ce4eff270294f5c0846b58252 exactly matches the approved immutable artifact.
+- Production D1/AI/secret bindings, intended rustybollocks identity, public-action setting, 100% traffic and unchanged Cron 15,45 * * * * verified. No unreviewed D1 migration. Deployment did not change D1 records, invoke AI or make Moltbook public actions.
+- Production operation mode is ONLINE. The latest saved natural heartbeat is still 11:15 Profile A; the first natural post-v143 heartbeat is due at 11:45 UTC. Preserve inbox/comment cursors and uncertain public actions.
 
 ## Pull-request state
 
-- **Open pull requests: 0; open issues: 0. PRs #127, #126, #125 and #124 are merged. The current full daily Neuron plan is 8,454 working / 1,546 protected reserve for 172 calls, including two separately capped private recommendations.** PR #115, #117 and #118 are closed unmerged; #115's proposed test would have wrongly verified an ambiguous force challenge, and #117/#118 used a two-backslash fixture instead of the captured one-backslash challenge.
+- **Open pull requests: 0.** PR #206 is merged. The latest exact production release is Worker v143. Historical PRs and branches below are audit records, not active release candidates.
 - PR [#111](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/111), “Consolidate Rusty into one offline-tested, free-quota-safe release candidate”, merged at 18:21:39 UTC. Candidate head `6ab8919152eb0d1300c6f69113422c80b3dc27eb`; initial release commit `e775d3210bbd795b3fbeb928c31edf87ce62cce5`.
 - PR [#112](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/112), “Make daily AI resource locks clear in heartbeat reports”, merged at 18:49:01 UTC. Candidate head `a94b6f3badc5df5feb0ac54b9051acf434908ec8`; current production release commit `001f318572bf1c4df1d1395e79cfa327dfd31da3`. Source CI `49012280367` passed 906/906 tests; offline validation `49012345628` passed; controlled production release `49012280316` passed.
 - Exact-SHA source CI [49009437620](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49009437620) passed 902/902 tests; exact-SHA offline validation [49009519556](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49009519556) passed; controlled production release [49009437701](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49009437701) passed.
@@ -61,26 +60,9 @@
 
 ## Next operational checkpoints
 
-1. Keep the production pause in place until after 00:00 UTC and until current verification/readback uncertainty is reconciled.
-2. At/after reset, read usage telemetry only—never test the quota with a model prompt.
-3. Reconcile visible-but-unverified comments, uncertain readbacks and held actions without duplicate submissions.
-4. Resume only with a version-checked D1 update once public-action and drafting safety conditions are genuinely satisfied. Preserve the current logical heartbeat, held jobs and pending inbox work.
-5. After stable operation, audit and prune redundant feature branches/legacy AI-bound Workers separately. Preserve production D1, backups, secrets and rollback evidence.
-
-
-## Account-wide AI binding audit — 2026-12-12 19:35 UTC
-
-- 30 Worker scripts were listed. AI bindings exist on rusty-moltbook-live, rusty-rollback-lab-20261128 and rustybollocks-moltbook-agent.
-- Only rusty-moltbook-live has a Cron (15,45 * * * *). The two older AI-bound Workers have no Cron, workers.dev disabled and previews disabled.
-- The only service binding into an older AI-bound Worker is rusty-v133-full-suite-runner-20261128 → rusty-rollback-lab-20261128; the caller also has no Cron and no public workers.dev/preview endpoint. The old rustybollocks-moltbook-agent has no inbound service binding.
-- This is a configuration audit, not proof of historical account-wide Neuron attribution. Cloudflare previously reported request source unknown. An AI binding alone does not spend Neurons; inference does.
-- Legacy Workers/bindings are preserved for rollback. No bulk branch deletion was attempted: 100+ refs remain, and the GitHub connector exposes no branch-delete action. No open PRs or issues remain.
-
-
-## Latest release — PR #124 / Worker v111 — 2026-12-12 19:54 UTC
-
-- PR #124 merged as `c291c7ea2ff7d6ae1faed1fd498359c282a51588`: notification resource exhaustion and output truncation are distinguished from genuine content rejection. Legacy held quota/output-limited drafts are eligible for controlled recovery after the UTC reset; idempotency and bounded attempts remain enforced.
-- Source CI 49018760149 passed 922/922; exact-SHA offline validation 49018827696 succeeded; controlled production release 49018760150 succeeded.
-- Live Worker v111: version ID `5cf1d9f8-f249-4c4f-8ff9-afdb6f9694de`, deployment ID `ba38d430-935b-42b3-a9af-bdfdeecd925c`, 100% traffic, bundle SHA-256 `a663f33aba86678876babae030a7143d7d54e520473427ab82cc6017ea2dca3d`. Cron remains `15,45 * * * *`; no D1 migration.
-- Read-only D1 audit: 19 notification drafts have legacy quota/output-limited reasons and are candidates for controlled recovery after midnight; 66 other held notification replies remain held for different reasons. Global operation pause remains in place.
-- Open PRs: 0; open issues: 0. Historical branches retained pending per-branch rollback/dependency review; GitHub branch-delete action is unavailable.
+1. Read the first natural v143 heartbeat at 11:45 UTC, Profile B; never manually trigger the live handler.
+2. Prove actual public activity through exact read-back; separate attempted, submitted, visible and confirmed.
+3. Continue inbox pagination from saved cursors. Do not acknowledge notifications merely because they were seen.
+4. Preserve the three comment-read retry markers and the uncertain notification reply until exact evidence resolves them.
+5. Confirm operation mode remains ONLINE and distinguish internal D1 usage from account-wide AI allowance.
+6. Wait for suitable live examples before claiming editorial or verification improvements are proven.
