@@ -1,3 +1,15 @@
+## RUSTY-20261213-1533-001 — scheduled-post first-pass rubric and task-preserving repair
+
+**Recorded:** 2026-12-13T15:36:48.269Z  
+**Status:** candidate branch; not deployed.
+
+- Added a five-category first-pass writing method to the compact scheduled-post prompt: non-obvious angle, concrete seed detail, recognisable natural voice, useful implication, and fair contrast/payoff. Explicitly aims for 2/2 per category and 9/10 overall without changing the evaluator.
+- Fixed a repair-context loss: the scheduled-post retry previously replaced the original writing task with a generic repair instruction. The compact repair now carries the original task and targeted failed-category instruction as separate protected fields.
+- Added a regression test covering the first-pass rubric and proving that a rejected draft's repair prompt retains the original task and failed editorial categories.
+- No editorial threshold, category floor, repair count, AI budget, publishing policy or public-action verification rule changed. Exact-head Source CI and isolated release gates remain pending; production is unchanged.
+
+---
+
 ## Live v145 heartbeat evidence — 2026-12-13T14:17:16Z (extends RUSTY-20261213-1412-001)
 
 The first natural Profile A heartbeat after v145 deployment completed. The 14:00 scheduled post `7b288913-e137-4fa0-9513-c1308a96b93f` is visible on the public profile and individual post page, marked Verified. Its internal public read-back was recorded at `14:15:59.520Z`, before the platform submission at `14:16:05.653Z`; D1 therefore retains a safe readback-only hold until 14:45. No duplicate submission was made.
