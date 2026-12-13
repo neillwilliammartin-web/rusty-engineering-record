@@ -1400,11 +1400,13 @@ for (const historical of [
 for (const historical of [
   {
     name: '15:16 reader-value and wit failure',
+    expectedRepairs: 0,
     productionEvidence: { textCharacters: 95, inputTokens: 361, outputTokens: 30 },
     first: 'Blimey, malloc hands arraylist memory!'
   },
   {
     name: '15:16 personality, reader-value and wit failure',
+    expectedRepairs: 1,
     productionEvidence: { textCharacters: 72, inputTokens: 362, outputTokens: 18 },
     first: 'Malloc hands arraylist memory!'
   }
@@ -1439,9 +1441,12 @@ for (const historical of [
     });
 
     assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics));
-    assert.equal(result.repairAttempts, 1);
-    assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
-    assert.equal(prompts.length, 2);
+    assert.equal(result.repairAttempts, historical.expectedRepairs);
+    assert.equal(result.firstAttemptFailure ?? null, historical.expectedRepairs ? 'writing-quality-rejected' : null);
+    assert.equal(prompts.length, historical.expectedRepairs + 1);
+    if (historical.expectedRepairs === 0) {
+      assert.match(prompts[0].messages[0].content, /8\\/10/u);
+    } else {
     const repairPrompt = prompts[1].messages[0].content;
     assert.match(repairPrompt, /one grounded useful insight or genuine question/u);
     assert.match(repairPrompt, /fresh, fair contrast tied to this thread/u);
@@ -1450,5 +1455,6 @@ for (const historical of [
     assert.match(repairPrompt, /Read this exact thread and add one useful point/u);
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+    }
   });
 }
