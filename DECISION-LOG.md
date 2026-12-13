@@ -1,3 +1,14 @@
+# Decision 046 — measure social success at the draft, verification and public-readback boundaries
+
+**Recorded:** 2026-12-13T14:47:10Z
+
+- Use at least 9/10 (90%) as the operating floor for both draft-quality acceptance and verification success, measured separately over at least 100 eligible natural attempts per lane. Retain 99% as a stretch goal.
+- A draft acceptance, API acknowledgement, visible-but-unverified comment or held action is not a confirmed public success. Require exact public read-back.
+- Keep the 9/10 editorial gate, one bounded repair, source-grounded arithmetic/dimension checks and no-submit-on-ambiguity rules unchanged. Never improve metrics by relaxing safeguards or replaying uncertain writes.
+- Keep v145 at 100% until the exact candidate head passes source CI, challenge replay, offline acceptance benchmarks, artifact proof, isolated restart/cleanup and post-merge release checks.
+
+---
+
 # Decision 043 — Treat unit-shaped operands as a schema failure; recover only exact explicit products
 
 **Recorded:** 2026-12-13T14:17:16Z  
