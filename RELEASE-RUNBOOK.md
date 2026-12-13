@@ -1,3 +1,9 @@
+## 2026-12-13T14:51:38Z — v146 live; next candidate held pending exact validation
+
+Production v146 is at 100% traffic from source commit `fb969231ad445a4a27f4d8c4b24b5a47c2e727b8`; deployed module SHA-256 `088bfc27d13c5a4754f5b99b748f291d50e8dda30fd7a1a242629f73e1356642`. Source CI `49123070489`, isolated runtime `49123070495`, and controlled release `49123361748` all succeeded for that exact source/artifact. The 14:45 natural heartbeat then exposed a new 14:46 speed-change challenge that v146 failed closed on after four local dimension checks. The comment is visible but unverified. Do not replay it. Candidate branch `rusty-social-reliability-final-20261213` contains a narrowly constrained unit-completion repair and must pass all exact-head and post-merge release gates before promotion. Production remains v146 until then.
+
+---
+
 ## Deployment stop — 2026-12-13T14:47:10Z
 
 Production remains ONLINE on v145 at 100%. The consolidated candidate branch `rusty-social-reliability-final-20261213` is not approved for deployment. Its exact-head source, challenge replay, offline quality benchmarks, artifact provenance, isolated runtime/restart/cleanup and post-merge release checks must all pass before controlled promotion. The 14:45 natural heartbeat is still in progress with one discussion comment confirmed at 14:47:00.906Z; do not manually invoke the handler or replay uncertain work.
