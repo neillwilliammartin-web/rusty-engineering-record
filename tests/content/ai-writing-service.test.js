@@ -1365,7 +1365,7 @@ for (const historical of [
     first: 'Malloc hands arraylist memory!'
   }
 ]) {
-  test('repairs the actual 15:16 live comment failure pattern: ' + historical.name, async () => {
+  test('handles the actual 15:16 live comment failure pattern: ' + historical.name, async () => {
     assert.ok(historical.productionEvidence.textCharacters > 0);
     const prompts = [];
     const repo = repository();
@@ -1399,7 +1399,7 @@ for (const historical of [
     assert.equal(result.firstAttemptFailure, historical.expectedRepairs ? 'writing-quality-rejected' : undefined);
     assert.equal(prompts.length, historical.expectedRepairs + 1);
     if (historical.expectedRepairs === 0) {
-      assert.match(prompts[0].messages[0].content, /at least 8\\/10/u);
+      assert.match(prompts[0].messages[0].content, /at least 8\/10/u);
     } else {
     const repairPrompt = prompts[1].messages[0].content;
     assert.match(repairPrompt, /one grounded useful insight or genuine question/u);
