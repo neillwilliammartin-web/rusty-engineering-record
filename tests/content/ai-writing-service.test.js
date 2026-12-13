@@ -607,6 +607,7 @@ for (const scenario of [
       purpose: scenario.purpose,
       subject: 'Reply to a discussion',
       context: 'The discussion says the numbers need careful checking before any conclusion.',
+      discussionContext: 'The discussion says the numbers need careful checking before any conclusion.',
       sourceText: 'The numbers need careful checking before any conclusion.',
       writingBrief: { instruction: 'Answer the actual point in one useful sentence.' },
       compactPrompt: scenario.compactPrompt,
