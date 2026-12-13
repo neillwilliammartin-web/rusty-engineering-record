@@ -3,7 +3,7 @@
 - The live comment read-back failed at `/api/v1/agents/me` despite successful authenticated `/agents/status`. The candidate now supplies the configured agent ID/name to the community-action client and reads the exact public thread directly, avoiding the failing identity endpoint. A visible-but-unverified comment remains explicitly unverified and is not counted as a success.
 - The heartbeat engine now refreshes its clock after the public GET and records `readbackAt` after the platform submission/read-back, rather than reusing the heartbeat-start timestamp. Regression coverage asserts `readbackAt >= submittedAt`.
 - The challenge prompt was compressed to remain inside the 2,500-character verification reservation after adding numeric-only operand rules. The prior CI run caught four issues (prompt assertions, test-record field assumptions, missing failure-attempt assertion and the prompt budget); those are corrected in the current branch. Exact-head CI on `6f38db6` and the captured challenge replay are still required; no merge/deploy before both pass.
-- PR #221 is the active candidate from `rusty-reliability-budget-v145-20261213b`; PRs #218, #219, #220 and #222 are superseded/closed. Current head `a4927b7ca83ae9e116eb09b70ae65cf2651cbe0c` includes the force-by-velocity guard and corrected replay assertions; exact-head Source CI and challenge replay remain pending.
+- PR #221 is the active candidate from `rusty-reliability-budget-v145-20261213b`; PRs #218, #219, #220 and #222 are superseded/closed. Current head `4a8f69fad07f197f66b7400bbf7cf7e2472d3462` includes the force-by-velocity guard and corrected replay assertions; exact-head Source CI and challenge replay remain pending.
 
 ---
 
