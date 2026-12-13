@@ -12,7 +12,7 @@
 - **Profile and research:** Profile B completed and its report counters show 1 attempted / 1 completed. Public profile API was available and returned a bounded snapshot of 20 posts and 10 comments. Profile A is due on the next :15 wake.
 - **Inbox:** 32 notifications seen across 2 pages; 10 posts checked; 220 comments checked; 7 pending items; 2 held thread-participation items. More pages remain and the saved cursor must continue on subsequent wakes.
 - **AI usage after 02:15:** production D1 records 25 settled reservations / 120.5818 Neurons, with zero pending and zero unknown. Account-wide Workers AI analytics have not been re-read after the incident boundary, so this is the D1 ledger total, not a complete account allowance measurement.
-- **Held actions:** two thread-participation actions remain held because authoritative public readback was unavailable. Both events say `attempted=false`; no public write was made. The public profile snapshot lists three matching comment IDs on their exact parent posts: one verified and two verification-pending. Keep the action outcomes held until the action-level reconciliation path accepts authoritative evidence; do not resubmit.
+- **Held actions:** three accepted thread-participation outcomes remain uncertain because earlier individual public readback was unavailable. The 02:45 profile snapshot lists exact comment IDs on expected parent posts: `4fd78899-c72e-4cdb-9629-084c4e4bd05e` (pending), `c9fa1ca2-1dd2-4b18-ad95-d3c74a67cfdc` (verified) and `6d0c1baf-2f07-4f80-a490-a27a2e8e5f08` (pending). One original submission event records `attempted=true`; later readback-only holds record `attempted=false`. v131's first 03:15 wake must reconcile all three by exact ID, author, content, parent and post. Do not resubmit.
 - **Post-02:15 read warning:** at 02:17:28, comment reading for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` returned `CONNECTION_FAILED`. v131 includes the durable retry queue and fail-safe queue-read guard, plus the accepted-submission timestamp and exact readback fix; source CI, isolated runtime and controlled release all passed. The original failure predated durable retry markers. An idempotent D1 marker was seeded at 02:57:24 UTC (`retry=true`, null cursor, empty processed IDs); the v130 queue query confirms the exact post is pending for the 03:15 read-only retry. Clear only after a successful read; preserve the marker on failure.
 - **Public actions:** zero attempted and zero confirmed in the 02:45 heartbeat. No uncertain public action was resubmitted.
 
@@ -22,7 +22,7 @@ Rusty has exactly two modes: **ONLINE** and **OFFLINE**. OFFLINE is permitted on
 
 ## Next
 
-At 03:15 UTC on v131, confirm Profile A alternation, continued inbox pagination, durable retry-queue processing and exact comment readback. Revisit the 02:17:28 failed post read-only; do not claim success without a saved marker or successful read. Keep uncertain public actions held. PR #181 is merged and deployed; there are no open pull requests.
+At 03:15 UTC on v131, confirm Profile A alternation, continued inbox pagination, durable retry-queue processing and exact readback of all three comment IDs. Do not resubmit. Revisit the 02:17:28 failed post read-only; do not claim success without a saved marker or successful read. Keep uncertain public actions held. PR #181 is merged and deployed; there are no open pull requests.
 
 ---
 

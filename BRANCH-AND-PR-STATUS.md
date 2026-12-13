@@ -8,7 +8,7 @@
 - D1 AI usage after 02:15: 25 settled reservations / 120.5818 Neurons, zero pending/unknown. Account-wide Workers AI analytics have not been refreshed after the incident boundary.
 - The 02:17:28 failed comment read for post `b69608f7-48de-4203-9d84-1d4f7c995cb4` now has an idempotent retry marker seeded at 02:57:24 UTC; the v130 queue query confirms it is pending. The 03:15 wake must read it without public writes and clear the marker only on success. v130 retains the cursor if the retry-queue read fails.
 - PR #175 was closed as superseded by PR #181. PR #181 is merged into release commit `cd26c17594a852fb165212e2180ce49423b7eec5` and deployed in v131. Exact PR-head source CI `49059722120` passed 980/980; challenge replay `49059722099` passed; two-version isolated restart proof `49059722171` passed. Release-branch source CI `49059883070` passed 980/980, isolated runtime `49059883105` passed, and controlled release `49060007048` succeeded. No pull requests remain open.
-- Two accepted thread-participation actions remain held pending authoritative readback. Both have `attempted=false`; do not resubmit. The next release candidate must prove exact-ID recovery against author, content, parent and post.
+- Three accepted thread-participation outcomes remain uncertain pending the first v131 live readback. The profile snapshot lists exact IDs `4fd78899-c72e-4cdb-9629-084c4e4bd05e` (pending), `c9fa1ca2-1dd2-4b18-ad95-d3c74a67cfdc` (verified) and `6d0c1baf-2f07-4f80-a490-a27a2e8e5f08` (pending). One initial attempt was recorded; later rechecks were `attempted=false`. Reconcile by exact ID, author, content, parent and post at 03:15; no resubmission.
 
 ## Immediate follow-up
 
