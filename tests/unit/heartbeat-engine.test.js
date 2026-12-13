@@ -2055,7 +2055,7 @@ test('fresh public comments run before a held thread-participation readback reco
   h.storage.outcomes.push({
     actionId: recoveryId, idempotencyKey: recoveryKey,
     transportOutcome: 'timeout', publicReadback: 'unavailable',
-    submissionEvidence: { remoteId: 'old-remote-post' },
+    submissionEvidence: { accepted: false, verificationRequired: false, verificationStatus: 'unknown', verified: false },
     resolution: { state: 'uncertain', retryable: false, reason: 'reused-reservation-readback-unavailable-or-not-authoritative' }
   });
   h.storage.getPublicActionIntent = async id => id === recoveryId ? recoveryIntent : null;
@@ -2063,7 +2063,7 @@ test('fresh public comments run before a held thread-participation readback reco
     id: recoveryId, idempotencyKey: recoveryKey, priority: 2,
     state: 'held', reason: 'reused-reservation-readback-unavailable-or-not-authoritative',
     nextAttemptAt: '2026-12-13T14:45:00.000Z',
-    kind: 'post', sourceId: 'old-readback-thread',
+    kind: 'thread-participation', sourceId: 'old-readback-thread',
     payload: recoveryPayload, scheduledAt: '2026-12-13T14:00:00.000Z',
     createdAt: '2026-12-13T14:00:00.000Z'
   });
