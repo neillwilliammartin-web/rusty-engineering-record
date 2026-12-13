@@ -121,6 +121,7 @@ export function createMoltbookReadClient({
   fetchImpl = globalThis.fetch,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES,
+  // The retry loop below is GET-only; keep its default ceiling aligned with validation.
   connectionRetries = 2,
   retryDelayMs = 200
 } = {}) {
