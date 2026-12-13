@@ -432,7 +432,7 @@ test('scheduled steps recover stale queued public actions before acquiring a new
     scheduledTime: Date.parse(clock.now())
   });
 
-  assert.equal(result.staleRunRecovery.released, true);
+  assert.equal(result.staleRunRecovery.released, true, JSON.stringify(result.staleRunRecovery));
   assert.deepEqual(readbacks, [job.id]);
   assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
   assert.equal((await runtime.repository.getPublicOutcome(job.id)).resolution.state, 'uncertain');
