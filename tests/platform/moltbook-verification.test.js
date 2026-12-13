@@ -607,7 +607,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.match(prompt, /never guess or mix dimensions/iu);
  assert.match(prompt, /Keep compounds whole/u);
  assert.match(prompt, /Factor of N means multiply/u);
- assert.match(prompt, /A speed change explicitly phrased as accelerates\/slows by X may inherit one unambiguous speed unit/u);
+ assert.match(prompt, /An explicit accelerates\/slows by X may inherit one unambiguous speed unit/u);
  assert.match(prompt, /finite numeric operands/u);
  assert.ok(prompt.length <= 2_300, `verification prompt was ${prompt.length} characters`);
 });
