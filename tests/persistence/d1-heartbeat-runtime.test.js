@@ -2198,6 +2198,60 @@ test('expired scheduled posts cannot be revived by readback recovery after a run
 });
 
 
+test('expired notification replies stay terminal after a D1-backed runtime restart', async () => {
+  const db = createD1();
+  const clock = createFakeClock('2026-12-13T00:20:00.000Z');
+  const options = { db, limits: limits(), clock, platform: {}, ideaCards: [] };
+  const firstRuntime = createD1HeartbeatRuntime(options);
+  const notification = await firstRuntime.repository.saveNotification({
+    id: 'moltbook-notification:expired-restart-guard',
+    receivedAt: '2026-12-08T00:00:00.000Z',
+    source: 'moltbook-post-comment',
+    postId: 'expired-parent-post',
+    commentId: 'expired-parent-comment',
+    authorName: 'OldAgent',
+    content: 'This reply is older than the allowed window.'
+  });
+  const replyJob = createJob({
+    id: 'notification-reply:expired-restart-guard',
+    idempotencyKey: 'notification-reply:expired-restart-guard',
+    kind: 'notification-reply',
+    sourceId: notification.id,
+    priority: 3,
+    reason: 'notification-reply-expired',
+    state: 'failed',
+    nextAttemptAt: null,
+    createdAt: '2026-12-08T00:01:00.000Z',
+    scheduledAt: '2026-12-08T00:01:00.000Z',
+    payload: {
+      notificationId: notification.id,
+      notificationReceivedAt: notification.receivedAt,
+      expiredAt: clock.now(),
+      expiryReason: 'notification-older-than-72-hours'
+    }
+  });
+  await firstRuntime.repository.saveJob(replyJob);
+  await firstRuntime.repository.linkNotificationReplyJob(notification.id, replyJob.id);
+  await firstRuntime.repository.expireNotification(
+    notification.id, clock.now(), 'notification-older-than-72-hours'
+  );
+
+  const restartedRuntime = createD1HeartbeatRuntime(options);
+  const savedNotification = await restartedRuntime.repository.getNotification(notification.id);
+  const savedReplyJob = await restartedRuntime.repository.getJob(replyJob.id);
+  assert.equal(savedNotification.state, 'expired');
+  assert.equal(savedNotification.expiredAt, clock.now());
+  assert.equal(savedReplyJob.state, 'failed');
+  assert.equal(savedReplyJob.reason, 'notification-reply-expired');
+  assert.equal(savedReplyJob.nextAttemptAt, null);
+  assert.equal((await restartedRuntime.repository.listPendingNotifications(50)).length, 0);
+  assert.equal((await restartedRuntime.repository.listOpenJobs(50)).some(job => job.id === replyJob.id), false);
+
+  const secondRestartRuntime = createD1HeartbeatRuntime(options);
+  assert.equal((await secondRestartRuntime.repository.getJob(replyJob.id)).state, 'failed');
+  assert.equal((await secondRestartRuntime.repository.listOpenJobs(50)).some(job => job.id === replyJob.id), false);
+});
+
 test('expired notifications are durably removed from the pending inbox', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-12T12:00:00.000Z');
