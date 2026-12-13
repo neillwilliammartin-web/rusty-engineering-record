@@ -933,14 +933,21 @@ test('conversation follow-up budget denial is persisted as a pre-inference failu
     } }), { status: 200, headers: { 'content-type': 'application/json' } });
     throw new Error(`unexpected fake read: ${value}`);
   };
-  const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
+  const database = createD1();
+  database.prepare(`INSERT INTO rusty_usage_reservations
+    (id, bucket, chain_json, estimate, actual, job_id, day_utc, status, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .bind(
+      'historical-conversation-budget-exhaustion',
+      'aiConversationReturns',
+      JSON.stringify(['aiConversationReturns', 'aiNeurons']),
+      765, 765, 'historical-conversation-budget-exhaustion',
+      '2026-12-08', 'settled', now, now
+    ).run();
+  const runtime = createRustyWorkerRuntime(env({ DB: database, AI: { async run(model, input) {
     aiCalls.push({ model, input });
     return { response: 'A useful private recommendation.', usage: { neurons: 4 } };
   } } }), { fetchImpl: fakeFetch, clock: { now: () => now } });
-  const reserveUsage = runtime.repository.reserveUsage.bind(runtime.repository);
-  runtime.repository.reserveUsage = async (bucket, ...args) => bucket === 'aiConversationReturns'
-    ? { ok: false, reason: 'exhausted' }
-    : reserveUsage(bucket, ...args);
   for (const lane of ['agents', 'discussions', 'feeds']) await runtime.researchRepository.setSchedule(lane, '2026-12-09T00:00:00.000Z');
   await runtime.researchRepository.saveResearchRecord({
     id: 'conversation:runtime-thread', kind: 'joined-conversation', lane: 'moltbook',
