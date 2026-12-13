@@ -611,7 +611,8 @@ export async function runHeartbeat(input, ports) {
   const heldReadbackRecoveryIds = new Set();
   if (typeof ports.storage.getPublicActionIntent === 'function') {
     for (const candidate of input.jobs) {
-      if (candidate.state !== 'held' || candidate.reason !== 'public-action-intent-conflict' ||
+      if (!['queued', 'deferred', 'held'].includes(candidate.state) ||
+          (candidate.state === 'held' && candidate.reason !== 'public-action-intent-conflict') ||
           !['post', 'ordinary-comment', 'notification-reply'].includes(candidate.kind) ||
           !isDue({ ...candidate, state: 'queued' }, nowMs)) continue;
       try {
@@ -751,7 +752,12 @@ export async function runHeartbeat(input, ports) {
     // notification replies, then lower-priority work. Notification capacity
     // remains protected in its separate AI budget; it does not jump ahead of
     // community comments in the public-action queue.
-    return sortWorkByPriority(input.jobs.filter(isRunnableNow))[0] ?? null;
+    const runnable = input.jobs.filter(isRunnableNow);
+    // A saved-intent recovery is readback-only and must not consume the action
+    // slot while any unrelated fresh public action is ready, regardless of
+    // the old reservation's retained priority number.
+    const fresh = runnable.filter(candidate => !isReadbackRecoveryJob(candidate));
+    return sortWorkByPriority(fresh.length ? fresh : runnable)[0] ?? null;
   };
   const refreshOpenJobs = async () => {
     if (typeof ports.storage.listOpenJobs !== 'function') return;
