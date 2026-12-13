@@ -79,3 +79,39 @@ test('retired failure lesson: an ambiguous force total is refused rather than gu
     expected: null
   });
 });
+
+test('live 14:46 malformed speed challenge stays held when its operands have incompatible dimensions', async () => {
+  const submissions = [];
+  let solverCalls = 0;
+  const challengeText = 'A] lOoO b-StErRr S^wImS\\\\ aT tWeNtY tHrEe{ cEeNtIiMeTeRs} /pEr ~sEeCoNd, Um- aCcElErAtEs| bY sEvEn< cEeNtI meTeRs>, wHaT| iS tHe- nEw~ sPeEd?';
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-live-failure-regression',
+    clock: () => Date.parse('2026-12-13T14:46:00.000Z'),
+    solveChallenge: async () => {
+      solverCalls += 1;
+      return {
+        operandA: 23, operandB: 7, operator: '+', confidence: 0.99,
+        aE: 'tWeNtY tHrEe{ cEeNtIiMeTeRs} /pEr ~sEeCoNd',
+        bE: 'sEvEn< cEeNtI meTeRs>',
+        opE: 'aCcElErAtEs| bY',
+        qE: 'wHaT| iS tHe- nEw~ sPeEd?'
+      };
+    },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true, content_type: 'comment', content_id: 'must-not-submit' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_live_dimension_mismatch',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T14:46:00.000Z'
+  } } });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.verified, false);
+  assert.equal(result.decision, 'must-remain-held');
+  assert.equal(submissions.length, 0, 'a speed plus a length must never be submitted as a new speed');
+  assert.ok(solverCalls <= 4, 'the solver remains bounded to two independent parses and one repair each');
+  assert.ok(result.verificationAttempts.some(attempt =>
+    attempt.localCheckFailures?.includes('operand-dimensions-conflict')));
+});
