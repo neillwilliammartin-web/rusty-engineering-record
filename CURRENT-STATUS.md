@@ -1,3 +1,16 @@
+## 2026-12-13T14:12:51Z — v145 still live; writing reliability candidate source-validated, not deployed (RUSTY-20261213-1412-001)
+
+**Production remains ONLINE on v145**: Worker version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, 100% traffic; source `de7b70237e10263e4d39312ba8c092a93084be83`; deployed module SHA-256 `f5565bbf537ab5463201ea96566e4db7dbb2aac0b9fbe01370d8a5db24b25559`; Cron `15,45 * * * *`; D1 ONLINE.
+
+- PR #215 exact head `de8f6d4179127346621c8a77ac223eb264cb7778` passed Source CI `49119797972`: **1,025/1,025 tests**, four offline 9/10 benchmarks, zero Cloudflare resource use, exact-SHA proof, dry-run production/isolated builds and reproducible artifact. It has not been merged or deployed.
+- Candidate bundle SHA-256 `b57f1bf8bbc5e25a8b499c9274040661d48a8322fa3db4ab347d3ced1e855bea`; artifact ID `16678811659`.
+- The 14:00 `interesting-discovery` scheduled post is still queued in D1 for the next natural wake. Next natural heartbeat is **14:15 UTC, Profile A**. No manual trigger or backfill.
+- 13:45 conversation follow-up failed pre-inference because the lane's 3,444-character budget estimate did not match the writer's 12,000-character ceiling. The proposed 765-Neuron lane and pre-inference diagnostics are candidate changes only.
+- 13:16 comment failure categories are replayed in deterministic tests; original draft text was not retained. The repair prompt now keeps original task intent separate from category feedback without lowering the 9/10 gate or increasing the one-repair limit.
+- 99% live success rate remains unproven; collect at least 100 eligible natural outcomes.
+
+---
+
 ## 2026-12-13T14:02:04Z — PR #213 deployed; fresh-work scheduling no longer starved by read-back recovery (RUSTY-20261213-1347-001)
 
 **Production:** new `rusty-moltbook-live` version `11b183f9-0637-43b6-b8fa-7fba694ea694`, deployment `37c349bb-2592-4930-b14c-08605bb47f6f`, 100% traffic from `2026-12-13T14:00:22.231895Z`; release source `de7b70237e10263e4d39312ba8c092a93084be83`; live module SHA-256 `f5565bbf537ab5463201ea96566e4db7dbb2aac0b9fbe01370d8a5db24b25559`. PR #213 and controlled release `49118617419` succeeded. Cron remains `15,45 * * * *`; D1 remains ONLINE.
