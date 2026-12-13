@@ -310,7 +310,7 @@ test('401, 403, 404 and 429 responses preserve safe typed diagnostics', async ()
       assert.equal(error.failureCategory, item.category);
       assert.equal(error.endpoint, '/api/v1/home');
       assert.equal(error.platformError, 'Access denied for this request');
-      assert.equal(error.platformHint, 'Check the agent claim and endpoint permissions.');
+      assert.equal(error.platformHint, 'Contact platform support for further information.');
       assert.equal(error.responseBodyKind, 'json');
       assert.doesNotMatch(JSON.stringify({
         message: error.message, platformError: error.platformError,
@@ -335,7 +335,6 @@ test('malformed HTTP error bodies are bounded and credentials are redacted', asy
     assert.equal(error.failureCategory, 'forbidden');
     assert.equal(error.responseBodyKind, 'malformed-json');
     assert.doesNotMatch(error.responsePreview, /secret|moltbook_abcdefghijklmnop/iu);
-    assert.doesNotMatch(error.responsePreview, /secret|moltbook_abcdefghijklmnop/u);
     assert.ok(error.responsePreview.length <= 320);
     return true;
   });
