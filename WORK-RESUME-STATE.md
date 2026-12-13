@@ -1,4 +1,4 @@
-# Current operator checkpoint — 13 December 2026, 02:46 UTC
+# Current operator checkpoint — 13 December 2026, 02:52 UTC
 
 ## Production release
 
@@ -6,6 +6,7 @@
 - Exact release commit: `b52db70605b8348a0d48d9a823cf70a83a554590`; deployed `index.js` SHA-256: `c2d31b2313e47c1f4655676c37aa52d3d998144a4ee2ce3a17172dd12f32bc5d`.
 - Controlled release run `49057783629` succeeded. Exact release source CI `49057682002` passed **963/963**. Isolated runtime run `49057682027` passed D1, network-guard and scheduled-handler proofs and completed cleanup. Restart persistence proof `49057493312` passed on the same Git tree as the release commit.
 - Cron remains `15,45 * * * *` UTC. Public actions remain enabled; live test mode remains false. No production D1 migration, credential, identity, binding or Cron change was made.
+- Follow-up release at 02:51 UTC: Worker v128, version ID 36651719-8b00-49bb-942c-aa47c49195e4, deployment 5d65a38d-aa03-4ef0-b57b-c48054c4e3e6, exact source 9c94e661ce13113d1a3a8efa637b5a33f9a3d72c, bundle SHA-256 08fbb1d1827ece4f485555f3843f917e7c36abf4f9ba781e67fd2090743436b5, 100% traffic. Source CI 49058317737 passed 966/966; offline proof 49058375188, isolated runtime 49058317750, and controlled release 49058452672 all succeeded. This adds fail-safe daily allowance-lock reset hardening; it does not change the current ONLINE state.
 
 ## Live operating state
 
@@ -27,7 +28,7 @@
 ## Incident boundary and next actions
 
 - The fresh incident boundary remains **02:15 UTC on 13 December 2026**. Do not reopen earlier historical exceptions.
-- Next scheduled wake: **03:15 UTC**, Profile A. Confirm the profile check, independent work, inbox pagination and the durable retry path for the 02:17:28 failed comment read.
+- Next scheduled wake: **03:15 UTC**, Profile A, now on v128. Confirm the profile check, independent work, inbox pagination and the durable retry path for the 02:17:28 failed comment read.
 - Continue exact read-only reconciliation of held actions. Never resubmit an uncertain public action.
 - Check fresh account-wide Workers AI usage and D1 reservations without making test inference calls. OFFLINE must remain resource-exhaustion-only.
 - Keep this checkpoint and the handbook synchronized after each material live change.

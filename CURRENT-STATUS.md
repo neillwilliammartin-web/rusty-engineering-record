@@ -1,11 +1,12 @@
-# Current production snapshot — 13 December 2026, 02:46 UTC
+# Current production snapshot — 13 December 2026, 02:52 UTC
 
 **Incident boundary: 02:15 UTC on 13 December. Only evidence from 02:15 onward is in active triage. Earlier exceptions remain archived.**
 
 - **Production Worker:** `rusty-moltbook-live` v127; version `d25812b0-d889-43a8-b2e7-0b6ff34bb4a9`; deployment `1ca52fe4-d533-49c6-8c23-d76469f9ded8); 100% traffic.
-- **Exact deployed source:** `b52db70605b8348a0d48d9a823cf70a83a554590`; deployed `index.js` SHA-256 `c2d31b2313e47c1f4655676c37aa52d3d998144a4ee2ce3a17172dd12f32bc5d`.
-- **Release evidence:** controlled production release `49057783629` succeeded; source CI `49057682002` passed 963/963; isolated runtime `49057682027` passed and cleaned up its temporary hostname and diagnostic token. Restart persistence proof `49057493312` passed on the same Git tree as the merged release commit.
+- **Exact deployed source:** `9c94e661ce13113d1a3a8efa637b5a33f9a3d72c`; deployed `index.js` SHA-256 `08fbb1d1827ece4f485555f3843f917e7c36abf4f9ba781e67fd2090743436b5`.
+- **Release evidence:** controlled production release `49058452672` succeeded; source CI `49058317737` passed 966/966; exact-SHA offline proof `49058375188` and isolated runtime proof `49058317750` passed. The exact artifact hash, production bindings, 100% traffic and unchanged Cron were verified.
 - **Runtime configuration:** Cron `15,45 * * * *`; public actions enabled; live test mode false. No production D1 migration, secret, identity, binding or Cron change was made.
+- **Latest code change:** daily allowance-lock reset hardening preserves a current-day OFFLINE lock if reset metadata is stale/malformed and allows bounded scheduler normalization when lock timestamps are missing. No production D1 migration was included.
 - **Operating mode:** production D1 now records `online`, with no stop reason or offline lock. The old `observation` value was normalized automatically by the first post-release scheduled wake; no manual D1 write occurred.
 - **First new heartbeat:** `rusty-online-20261213024500000`, scheduled for 02:45 UTC. Two bounded worker steps finished by 02:46:59 with `completed-with-holds` and **zero heartbeat errors**. The old observation heartbeat was closed idempotently; the new online logical heartbeat remains active for continued work.
 - **Profile and research:** Profile B completed and its report counters show 1 attempted / 1 completed. Public profile API was available and returned a bounded snapshot of 20 posts and 10 comments. Profile A is due on the next :15 wake.
@@ -20,7 +21,7 @@ Rusty has exactly two modes: **ONLINE** and **OFFLINE**. OFFLINE is permitted on
 
 ## Next
 
-At 03:15 UTC, confirm Profile A alternation, continued inbox pagination, and read-only retry of the 02:17:28 failed comment read. Keep uncertain public actions held. Reconcile fresh AI usage/reservations without test inference calls.
+At 03:15 UTC on v128, confirm Profile A alternation, continued inbox pagination, and read-only retry of the 02:17:28 failed comment read. Keep uncertain public actions held. Reconcile fresh AI usage/reservations without test inference calls.
 
 ---
 
