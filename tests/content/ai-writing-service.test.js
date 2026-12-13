@@ -572,6 +572,39 @@ for (const scenario of [
   });
 }
 
+test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
+  const repo = repository();
+  let prompt = '';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      prompt = input.messages[0].content;
+      return { response: 'Right mate, the queue works better when it checks the result before repeating the same mistake.', usage: { neurons: 12 } };
+    } },
+    repository: repo, clock
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'Queue reliability',
+    context: 'The discussion compares a queue that verifies results with one that repeats work.',
+    sourceText: 'A queue that verifies results avoids repeating the same mistake.',
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 1_600,
+    writingBrief: {
+      instruction: 'Add one useful point.',
+      writingFeedbackRules: [
+        'LESSON_ORIGINALITY: use a fresh angle.',
+        'LESSON_SPECIFICITY: cite one concrete detail.',
+        'LESSON_READER_VALUE: explain the practical consequence.'
+      ]
+    }
+  });
+  assert.equal(result.accepted, true);
+  assert.match(prompt, /LESSON_ORIGINALITY/u);
+  assert.match(prompt, /LESSON_SPECIFICITY/u);
+  assert.match(prompt, /LESSON_READER_VALUE/u);
+});
+
 test('comment writer rejects longer multi-sentence answers under the one-sentence limit', async () => {
   const repo = repository();
   const longer = 'The bug is not in the first request; it appears when the reply is checked afterwards. That means the send itself can succeed while the final status still says no. Test those two steps separately before changing the whole worker.';
