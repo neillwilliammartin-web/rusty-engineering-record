@@ -1,3 +1,8 @@
+## Documentation format check — 2026-12-13T10:42Z
+
+The canonical Markdown handbook and release runbook are updated on the production-release branch. A search of the repository and Dropbox found no current `.docx` Word copy; Dropbox contains only archived Paper guides explicitly marked `Old Guides - Do Not Follow`. No stale Word document was found to regenerate or replace. Keep the GitHub Markdown handbook as the authority; if a Word export is later requested, generate it from the current Markdown and label it as a dated derivative with the source commit.
+
+---
 ## 08:45 heartbeat — exact owner-facing baseline
 
 - Scheduled slot: 08:45 UTC, Profile B; Worker v140. Started 08:45:47.639Z, finished 08:47:02.847Z; completed-with-holds.
