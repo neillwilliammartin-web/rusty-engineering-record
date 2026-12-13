@@ -276,7 +276,8 @@ export function createAiPostDraft(card, baseDraft, generatedText, {
     editorialReview: scoreMoltbookEditorialDraft(text, {
       recentTexts: history.slice(-40).map(entry => entry?.text).filter(value => typeof value === 'string'),
       premise: card.premise,
-      seed: card.seed
+      seed: card.seed,
+      requirePremiseAlignment: true
     }),
     mechanismKey: 'ai-original',
     status: 'ready',
@@ -324,7 +325,8 @@ export function selectPostDraft(card, { history = [], createdAt = null, maximumC
       const editorialReview = scoreMoltbookEditorialDraft(existing.text, {
         recentTexts,
         premise: existing.premise ?? card.premise,
-        seed: existing.sourceSeed ?? card.seed
+        seed: existing.sourceSeed ?? card.seed,
+        requirePremiseAlignment: true
       });
       const validation = validatePostDraft(existing, { maximumCharacters });
       const editorialErrors = [
