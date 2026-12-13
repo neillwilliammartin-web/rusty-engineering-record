@@ -16,11 +16,12 @@ function nextUtcMidnight(nowMs) {
 function activeDailyAllowanceLock(state, nowMs) {
   if (state?.stopReason !== 'allowance-exhausted') return null;
   const resetMs = Date.parse(state.offUntil ?? '');
-  const stoppedAtMs = Date.parse(state.stoppedAt ?? '');
+  const stoppedAtMs = Date.parse(state.stoppedAt ?? state.pausedAt ?? '');
   const resetAt = Number.isFinite(resetMs)
     ? new Date(resetMs).toISOString()
     : Number.isFinite(stoppedAtMs) ? nextUtcMidnight(stoppedAtMs) : null;
-  if (!resetAt || Date.parse(resetAt) <= nowMs) return null;
+  if (!resetAt) return { resource: 'unknown', resetAt: null, uncertain: true };
+  if (Date.parse(resetAt) <= nowMs) return null;
   return {
     resource: 'Cloudflare Workers AI daily Neuron allowance',
     resetAt
@@ -32,33 +33,20 @@ function activeDailyAllowanceLock(state, nowMs) {
  * run. A stale pause, malformed row, or transient D1 read failure must not
  * manufacture an OFFLINE state.
  */
-function unavailablePreflight(reason) {
-  return {
-    skip: true,
-    result: {
-      ran: false,
-      action: 'wait-for-operation-mode',
-      operationMode: 'online',
-      heartbeatStatus: 'preflight-unavailable',
-      publicWrites: 0,
-      reason
-    }
-  };
-}
-
 export async function readOperationModePreflight({ env, now = Date.now() } = {}) {
   const nowMs = typeof now === 'number' ? now : Date.parse(now);
   if (!Number.isFinite(nowMs)) return null;
   const db = env?.DB;
-  if (!db || typeof db.prepare !== 'function') return unavailablePreflight('operation-mode-preflight-database-unavailable');
+  if (!db || typeof db.prepare !== 'function') return null;
   try {
     const row = await db.prepare(
       'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?'
     ).bind('operation_mode', 'singleton').first();
-    if (!row?.payload_json) return unavailablePreflight('operation-mode-state-not-found');
+    if (!row?.payload_json) return null;
     const state = JSON.parse(row.payload_json);
     const resourceLock = activeDailyAllowanceLock(state, nowMs);
     if (!resourceLock) return null;
+    if (resourceLock.uncertain) return unavailablePreflight('allowance-lock-reset-time-unknown');
     return {
       skip: true,
       result: {
@@ -73,9 +61,9 @@ export async function readOperationModePreflight({ env, now = Date.now() } = {})
       }
     };
   } catch {
-    // Hold this invocation without changing the persisted ONLINE mode. A
-    // missing/unreadable control row is not proof of exhausted resources.
-    return unavailablePreflight('operation-mode-preflight-read-failed');
+    // The runtime will surface an infrastructure failure; do not relabel it
+    // as an exhausted-resource OFFLINE transition.
+    return null;
   }
 }
 

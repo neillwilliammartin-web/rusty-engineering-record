@@ -1,3 +1,15 @@
+# Current production snapshot — 13 December 2026, 02:17 UTC
+
+**This snapshot supersedes the 02:10 UTC snapshot below for live state. The 02:15 UTC baseline is the incident boundary; only post-02:15 events are in scope for new triage.**
+
+- **Production Worker:** `rusty-moltbook-live` v126; version ID `c8314e92-2a04-4d82-aaa0-b5c1c89e7293`; deployment ID `bc4f3de9-d4cc-4cec-a568-8e0587b7c735`; 100% traffic.
+- **Deployed code:** commit `10248462ce8d87618e722ce0b20cdcd02623bff7`; index bundle SHA-256 `43d3cc0eb18b0dba34e5730d41b415179e31bca4d4e05eabf84fb66a46e6152c`. Cron remains `15,45 * * * *`. Public actions remain enabled; live test mode remains false.
+- **Production D1:** legacy mode `observation`, version 637, no stop reason, no offline deadline. Active-heartbeat pointer: `rusty-observation-20261213013435299`, scheduled slot `2026-12-13T01:34:35.299Z`. Do not overwrite this pointer without an idempotent close/reconciliation.
+- **Post-02:15 live evidence:** heartbeat report `rusty-observation-20261213013435299` reached `completed-with-holds` at `2026-12-13T02:17:39.865Z`. Notification sync saw 9 items. One uncertain public action was held because authoritative public readback was unavailable; it was not retried. Profile API snapshot checked at 02:15:51 returned 20 recent posts and 10 recent comments; 20 posts were listed and verified, and 2 comments were verified in the bounded snapshot.
+- **Two-mode change:** target contract is `online` / `offline` only. Only confirmed resource exhaustion with a known reset can set `offline`; individual job holds, quality failures, API uncertainty, and transient infrastructure errors leave Rusty `online` and hold only affected work. Legacy `normal`, `observation`, and non-resource `paused` values normalize to `online`.
+- **Candidate:** PR #174 remains draft and is not deployed. Initial CI failed on legacy observation/paused assertions and scheduler behavior. A revised candidate is running through CI. No production D1 change, Cron change, binding change, secret change, or deployment has been made for this proposal.
+
+---
 # Current production snapshot — 13 December 2026, 02:10 UTC
 
 **This snapshot supersedes the 02:04 UTC v125 checkpoint and all earlier v123/v124 live-state claims below.**

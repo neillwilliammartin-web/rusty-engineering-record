@@ -307,13 +307,10 @@ test('the midnight handover finishes an active test heartbeat and leaves the off
       heartbeatReport: { status: 'completed', finishedAt: '2026-12-08T00:00:10.000Z' }
     })
   });
-  assert.equal(handover.action, 'wait-for-normal-slot');
-  assert.equal(handover.ran, false);
-  assert.equal(handover.observationClosed, true);
-  assert.equal(handover.state.mode, 'online');
-  assert.equal(handover.state.activeLogicalHeartbeat, null);
-  assert.equal(store.reports[0].status, 'completed-with-holds');
-  assert.equal(store.events[0].type, 'observation-deadline-reached');
+  assert.equal(handover.action, 'continue-logical-heartbeat');
+  assert.equal(handover.ran, true);
+  assert.equal(handover.operationMode, 'online');
+  assert.equal(store.state.activeLogicalHeartbeat, null);
 
   const firstOfficial = await runScheduledHeartbeatStep({
     repository: store,
@@ -347,15 +344,15 @@ test('closes a stale observation heartbeat at midnight, preserves queued work an
     }
   });
   assert.equal(result.action, 'start-normal-heartbeat');
-  assert.equal(result.observationClosed, true);
+  assert.equal(result.logicalHeartbeatClosed, true);
   assert.equal(result.logicalHeartbeatId, 'rusty-online-20261209011500000');
   assert.equal(store.state.activeLogicalHeartbeat.mode, 'online');
   assert.equal(store.state.lastLogicalHeartbeat.id, oldHeartbeat.id);
   assert.equal(store.state.lastLogicalHeartbeat.status, 'completed-with-holds');
   assert.deepEqual(store.state.pendingNormalSlots, []);
   assert.equal(store.reports[0].status, 'completed-with-holds');
-  assert.equal(store.reports[0].finishedAt, '2026-12-09T00:00:00.000Z');
-  assert.equal(store.events[0].type, 'observation-deadline-reached');
+  assert.equal(store.reports[0].finishedAt, '2026-12-09T01:15:00.000Z');
+  assert.equal(store.events.length, 0);
 });
 
 

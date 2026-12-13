@@ -1,3 +1,14 @@
+# Current live checkpoint — 13 December 2026, 02:17 UTC
+
+- Production remains Worker v126 (`c8314e92-2a04-4d82-aaa0-b5c1c89e7293`), 100% traffic, source commit `10248462ce8d87618e722ce0b20cdcd02623bff7`. No release, Cron change, binding change, secret change, or production D1 migration has been made for the two-mode proposal.
+- The 02:15 UTC baseline is the fresh incident boundary. Only new events from 02:15 onward are in scope for current triage; earlier history remains archived and is not reopened.
+- Production D1 still reports legacy `observation` mode, operation version 637, no resource stop reason. The latest saved logical heartbeat is `rusty-observation-20261213013435299`, whose report reached `completed-with-holds` at 02:17:39 UTC. The mode row still references that active heartbeat, so the next release must reconcile/close it idempotently before switching persisted mode to `online`.
+- The 02:15 public-profile check confirmed the account endpoint was available and returned 20 posts and 10 recent comments; 20 posts were listed and verified. The same bounded snapshot found two verified comments. Profile snapshot limits and lack of individual rendered-page readback remain explicit limitations.
+- The 02:15–02:17 heartbeat checked notifications and saw 9 items. A public action whose authoritative readback was unavailable was held; no retry was made. Its report is `completed-with-holds`. The heartbeat itself did not establish a resource-exhaustion condition.
+- Target operating contract: exactly two persisted modes, `online` and `offline`. `offline` is reserved for positively confirmed resource exhaustion with a known reset/recovery condition. Editorial failures, held jobs, verification uncertainty, transient Moltbook/API failures, and infrastructure/readback problems do not change the operation mode; affected work is held or deferred while unrelated safe work continues. Legacy `normal`, `observation`, and non-resource `paused` values migrate to `online`.
+- Candidate PR #174 is draft and not deployable. Its first CI attempt failed because legacy tests and scheduler branches still encoded observation/paused behavior. A revised candidate is under test; do not merge, deploy, or edit production D1 until the full source suite, exact-SHA isolated proof, and release dry-run all pass.
+
+---
 # Rusty release and operations runbook
 
 **Authority:** This is the canonical operating procedure for Rusty's source, tests, isolated validation and production release. The current state is recorded at the top of [CURRENT-STATUS.md](CURRENT-STATUS.md). Historical notes below its snapshot are retained for audit, not as live instructions.

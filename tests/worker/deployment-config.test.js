@@ -94,7 +94,7 @@ test('offline test harness config has no Cloudflare AI, database, storage or pub
 });
 
 
-test('isolated Worker scheduled entrypoint uses the D1-only off-mode preflight', async () => {
+test('isolated Worker scheduled entrypoint uses the D1-only offline resource preflight', async () => {
   assert.equal(typeof isolatedWorker.scheduled, 'function');
   assert.equal(typeof isolatedWorker.fetch, 'function');
   const calls = [];
@@ -113,7 +113,7 @@ test('isolated Worker scheduled entrypoint uses the D1-only off-mode preflight',
                     payload_json: JSON.stringify({
                       mode: 'offline',
                       offUntil: '2099-01-01T00:00:00.000Z',
-                      stopReason: 'isolated-preflight-test'
+                      stopReason: 'allowance-exhausted'
                     })
                   };
                 }
@@ -136,14 +136,14 @@ test('isolated Worker scheduled entrypoint uses the D1-only off-mode preflight',
 });
 
 
-test('paused operation mode is fail-closed and never starts the isolated runtime', async () => {
+test('offline resource exhaustion is fail-closed and never starts the isolated runtime', async () => {
   const calls = [];
   let runtimeCalls = 0;
   const worker = createIsolatedScheduledWorker({
     logger: { info() {} },
     runtimeFactory: async () => {
       runtimeCalls += 1;
-      throw new Error('paused mode must not create runtime');
+      throw new Error('offline resource lock must not create runtime');
     }
   });
   const result = await worker.scheduled(
@@ -159,8 +159,9 @@ test('paused operation mode is fail-closed and never starts the isolated runtime
                 async first() {
                   return {
                     payload_json: JSON.stringify({
-                      mode: 'paused',
-                      pauseReason: 'heartbeat event ID conflict'
+                      mode: 'offline',
+                      stopReason: 'allowance-exhausted',
+                      offUntil: '2099-01-01T00:00:00.000Z'
                     })
                   };
                 }
