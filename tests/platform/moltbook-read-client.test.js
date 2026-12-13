@@ -209,10 +209,11 @@ test('response stream failures return a safe, specific read error', async () => 
 });
 
 test('network errors do not leak credentials', async () => {
-  const fake = fakeFetch([new Error('socket failed for secret-test-key')]);
+  const fake = fakeFetch([new Error('socket failed for secret-test-key'), new Error('socket failed for secret-test-key')]);
   const client = createMoltbookReadClient({ apiKey: 'secret-test-key', fetchImpl: fake.fetchImpl });
   await assert.rejects(client.getHome(), error => {
     assert.equal(error.code, 'CONNECTION_FAILED');
+    assert.equal(error.retryAttempts, 1);
     assert.doesNotMatch(error.message, /secret-test-key/u);
     return true;
   });
