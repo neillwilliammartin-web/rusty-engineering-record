@@ -1115,7 +1115,8 @@ export function createMoltbookNotificationSynchronizer({
             draft = await draftReply({
               notification: structuredClone(notification),
               currentPostId,
-              untrustedCommentText: notification.content ?? content.trim(),
+              untrustedCommentText: typeof notification.content === 'string' && notification.content.trim()
+                ? notification.content : content.trim(),
               checkedAt: iso(clock.now()) ?? draftCheckedAt,
               retryAttempt: draftRetryAttempt,
               previousDraftFeedback
