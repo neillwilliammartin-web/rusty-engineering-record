@@ -17,6 +17,7 @@ test('community executor passes submission verification into readback and persis
       threadId: 'post-123',
       commentText: 'A useful contribution.',
       threadTitle: 'A discussion worth continuing',
+      submolt: 'technology',
       threadAuthorId: 'author-123',
       threadAuthorName: 'AnotherAgent',
       lastCommentCount: 1,
@@ -102,5 +103,6 @@ test('community executor passes submission verification into readback and persis
   });
   assert.equal(outcomes[0].publicReadbackEvidence.remoteId, 'comment-123');
   assert.equal(conversationRecords[0].ourCommentId, 'comment-123');
+  assert.equal(conversationRecords[0].submolt, 'technology');
   assert.equal(updatedJobs.at(-1).state, 'completed');
 });
