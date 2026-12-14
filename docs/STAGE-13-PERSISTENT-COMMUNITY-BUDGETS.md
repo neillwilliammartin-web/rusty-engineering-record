@@ -4,18 +4,18 @@ Date: 7 December 2026
 
 ## Current release update — 14 December 2026
 
-The live Worker had allowed joined-discussion reservations to reach a separate 30-action ceiling while leaving those actions out of the shared comment/reply total. The fix raises joined-discussion capacity to 45 and checks the combined ordinary/notification ledger plus joined-discussion reservations before any new public action. This lets joined discussions use otherwise-unused notification capacity without exceeding 45 total. If either durable counter cannot be read, Rusty holds the new action. The 15/day notification-reply lane cap and 3-per-heartbeat cap remain unchanged.
+Live D1 evidence from the 14 December 2026 17:15 heartbeat showed 30 joined-discussion reservations while the shared comment/reply counter showed only 1. The production Worker was therefore enforcing two separate ledgers instead of one shared 45-action ceiling. This release candidate removes that gap: joined discussions can use spare capacity, while an atomic D1 reservation check combines the ordinary/notification ledger with joined-discussion reservations and blocks action 46. It also checks the combined balance before spending AI on new discussion drafts. If either durable counter cannot be read, new joined-discussion work is held safely. The notification-reply lane cap of 15, the 3-per-heartbeat cap and the 21-second public-write gap remain unchanged. This candidate is not yet deployed to production.
 
 ## What is built
 
 A durable reservation design now exists for the two independent community-action budgets:
 
 - **Following:** maximum 3 per UTC day.
-- **Joined discussion comments:** may use up to the shared 45-action daily ceiling. Notification replies retain a 15-action lane cap, but unused capacity is available to joined discussions.
+- **Joined discussion comments:** may use any remaining space within the shared 45-action daily ceiling. Notification replies retain a 15-action lane cap, but unused capacity is available to joined discussions.
 
 Notification replies retain their own 15-action cap. Joined discussions can use unused capacity, while the shared 45-action ceiling counts ordinary comments, notification replies and joined discussions together.
 
-The repository now supports reserving a slot, marking an uncertain send, settling a publicly verified action, releasing a slot only after public readback confirms the action is not visible, and reading the current UTC-day snapshot. The planner can read the saved snapshot before choosing jobs. If the budget store cannot be read or the snapshot is incomplete, planning fails closed.
+The repository supports reserving a slot, marking an uncertain send, settling a publicly verified action, releasing a slot only after public readback confirms the action is not visible, and reading the current UTC-day snapshot. Discussion planning subtracts ordinary comments and notification replies from joined-discussion capacity before drafting; the executor checks again immediately before sending. The D1 insert independently enforces the combined ceiling atomically, so a race cannot overrun it. Follow planning remains independent of comment-budget availability.
 
 ## Protection against duplicate and uncertain actions
 
@@ -38,19 +38,18 @@ The repository now supports reserving a slot, marking an uncertain send, settlin
 
 The schema stores one small record per attempted follow or ordinary comment, with an index on UTC day, budget bucket and status. Released records remain as an audit trail but no longer consume capacity.
 
-## Verification
+## Verification for this release candidate
 
-- Complete Node test suite: **139 passed, 0 failed, 0 skipped**.
-- All JavaScript files under `src` and `tests` pass `node --check`.
-- SQLite executed both migrations twice successfully and verified the actual conditional reservation SQL: follow cap 3/3, joined-discussion cap 45/45, uncertain/settled records remain counted, released records free capacity, and mismatched action/bucket combinations are rejected.
-- D1 adapter tests use a fake D1 binding; the SQLite proof runs the real schema and reservation SQL against a local in-memory SQLite database.
+- Regression coverage now checks borrowing unused notification capacity, stopping exactly at 45 combined actions, failing closed on missing/stale snapshots, avoiding AI drafting when the shared allowance is exhausted, and keeping follow planning independent.
+- The SQLite proof script now exercises the combined SQL against the actual migration schema, including 14 shared actions plus 31 joined actions and 15 shared actions plus 30 joined actions.
+- The exact-source CI, complete offline test suite, reproducible build and isolated runtime checks must all pass before production promotion. Results will be recorded here after CI completes.
 
 ## Heartbeat integration follow-on
 
 Stage 14 now connects these reservation operations to the offline heartbeat executor. See `docs/STAGE-14-HEARTBEAT-COMMUNITY-ACTION-EXECUTOR.md`. The executor still uses the in-memory repository and a fake community-action port in tests; the D1 adapter is not yet composed into a live runtime.
 
-## Not yet live
+## Production status
 
-No Cloudflare D1 database was created, no migration was applied to the user's Cloudflare account, and no live query was made. Shared Cloudflare Free account usage/headroom is still unverified. Therefore this is a tested D1-ready persistence implementation, not yet an active production budget guard. Do not connect or provision it until account-wide Free usage is checked and at least 25% safety headroom is proved.
+The production D1 database and community-action reservation table already exist; a read-only D1 inspection confirmed the 17:15 UTC accounting mismatch. No production code has been changed by this release candidate yet. The current Worker remains live and unchanged until exact-source tests, the reproducible build and isolated runtime validation all pass. No schema migration or paid Cloudflare feature is required for this correction.
 
-No heartbeat executor, Moltbook POST transport, live following or public commenting is connected in this stage. The heartbeat executor now saves the intent, reserves a slot immediately before sending, keeps the 21-second write gap, settles only after public visibility is confirmed, and preserves uncertainty without blind retry. Its current tests use an in-memory store and fake action port. Scheduled posts and notification replies retain their higher priority.
+The live heartbeat executor already saves the intent, reserves a slot immediately before sending, keeps the 21-second write gap, settles only after public visibility is confirmed, and preserves uncertainty without blind retry. This change corrects the shared daily budget accounting around those existing protections.
