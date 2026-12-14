@@ -2062,7 +2062,7 @@ function buildCompactVerificationLearningGuidance(records = []) {
     .flatMap(record => (Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
       .flatMap(item => Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : []))
     .filter(check => knownChecks.has(check)));
-  // The core prompt carries the full safety rules. Keep every distinct recorded failure as a terse rule; never silently discard a learned failure.
+  // The core prompt carries every safety invariant; add only the five most recent distinct failure lessons to stay within the fixed prompt budget.
   const lessons = failedChecks.size
     ? [...failedChecks].slice(0, 5).map(check => 'Rule: ' + (compactRules[check] ?? VERIFICATION_LESSON_GUIDANCE[check]))
     : [
