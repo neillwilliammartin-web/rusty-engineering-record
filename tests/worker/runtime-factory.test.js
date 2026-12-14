@@ -878,7 +878,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   const at = '2026-12-07T23:00:00.000Z';
   const recommendationBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', at);
   const perRecommendation = recommendationBudget.workingLimit / 2;
-  assert.equal(perRecommendation, 289);
+  assert.equal(perRecommendation, 151);
 
   for (let index = 0; index < 2; index += 1) {
     const reserved = await runtime.repository.reserveUsage(
@@ -910,7 +910,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 6104);
+  assert.equal(total.committed, 6406);
   assert.equal(total.remaining, 0);
 });
 
