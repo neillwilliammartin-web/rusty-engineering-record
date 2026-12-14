@@ -507,3 +507,43 @@ test('genuine heartbeat errors receive stable plain-English codes while safe hol
   assert.equal(unknown.details.errorCode, 'RST-UNK-001');
   assert.match(unknown.details.errorDescription, /does not identify its exact cause/);
 });
+
+
+test('historical fault events are classified by evidence and normal holds stay out of the error count', () => {
+  const blocked = createHeartbeatEvent({
+    id: 'historic-blocked', heartbeatId: 'hb-history',
+    at: '2026-12-14T19:15:00.000Z', type: 'notification-inbox-unavailable',
+    description: 'Moltbook refused the request.',
+    details: { reason: 'FORBIDDEN', errorCode: 'FORBIDDEN', errorStatus: 403, failureCategory: 'geo_blocked' }
+  });
+  assert.equal(blocked.details.errorCode, 'RST-PLAT-001');
+  assert.match(blocked.details.errorDescription, /did not try to bypass/);
+
+  const identity = createHeartbeatEvent({
+    id: 'historic-identity', heartbeatId: 'hb-history',
+    at: '2026-12-14T19:15:01.000Z', type: 'profile-check-unavailable',
+    description: 'Profile identity mismatch.',
+    details: { reason: 'profile-name-does-not-match-configured-rusty-account' }
+  });
+  assert.equal(identity.details.errorCode, 'RST-CFG-002');
+
+  const ai = createHeartbeatEvent({
+    id: 'historic-ai', heartbeatId: 'hb-history',
+    at: '2026-12-14T19:15:02.000Z', type: 'worker-step-finished',
+    description: 'Draft provider error.',
+    details: { reason: 'ai-post-ai-provider-error' }
+  });
+  assert.equal(ai.details.errorCode, 'RST-AI-002');
+
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-history', startedAt: '2026-12-14T19:15:00.000Z',
+    updatedAt: '2026-12-14T19:16:00.000Z', status: 'in-progress',
+    events: [blocked, identity, ai, {
+      id: 'historic-hold', heartbeatId: 'hb-history',
+      at: '2026-12-14T19:15:03.000Z', type: 'public-action-held',
+      description: 'Public action held pending readback.',
+      details: { reason: 'public-readback-unavailable' }
+    }]
+  });
+  assert.equal(report.counts.errors, 3);
+});
