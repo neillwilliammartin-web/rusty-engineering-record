@@ -195,19 +195,33 @@ jobs:
           # First prove that the authenticated path reaches the Worker. GET is expected
           # to return the Worker's deliberate 405; a Cloudflare 1042 here means
           # the request never reached the Worker route.
-          route_status="$(curl -sS -D "$RUNNER_TEMP/isolated-route-headers.txt" -o "$RUNNER_TEMP/isolated-route.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/version-probe")"
-          echo "Authenticated route preflight HTTP $route_status (expected 405)"
+          # Cloudflare may serve the health route before the newly deployed
+          # diagnostic path is visible at every workers.dev edge. Retry only
+          # this side-effect-free authenticated preflight; never replay a D1
+          # proof or scheduled handler as part of the retry.
+          route_status=""
+          for attempt in $(seq 1 6); do
+            route_status="$(curl -sS --max-time 10 -D "$RUNNER_TEMP/isolated-route-headers.txt" -o "$RUNNER_TEMP/isolated-route.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/version-probe")"
+            echo "Authenticated route preflight attempt $attempt: HTTP $route_status (expected 405)"
+            [[ "$route_status" == "405" ]] && break
+            sleep 5
+          done
           if [[ "$route_status" != "405" ]]; then
-            echo "::error::Authenticated route preflight did not reach the Worker."
+            echo "::error::Authenticated diagnostic route did not become available after bounded propagation retries."
             cat "$RUNNER_TEMP/isolated-route-headers.txt" || true
             cat "$RUNNER_TEMP/isolated-route.json" || true
             exit 1
           fi
 
-          status="$(curl -sS -D "$RUNNER_TEMP/isolated-version-headers.txt" -o "$RUNNER_TEMP/isolated-version.json" -w '%{http_code}' -X POST -H "$user_agent" -H "$header" "$base/version-probe")"
-          echo "Version probe HTTP $status"
+          status=""
+          for attempt in $(seq 1 3); do
+            status="$(curl -sS --max-time 10 -D "$RUNNER_TEMP/isolated-version-headers.txt" -o "$RUNNER_TEMP/isolated-version.json" -w '%{http_code}' -X POST -H "$user_agent" -H "$header" "$base/version-probe")"
+            echo "Version probe attempt $attempt: HTTP $status (expected 204)"
+            [[ "$status" == "204" ]] && break
+            sleep 5
+          done
           [[ "$status" == "204" ]] || {
-            echo "::error::Version probe failed; response headers follow."
+            echo "::error::Version probe did not confirm the deployed diagnostic version after bounded retries."
             cat "$RUNNER_TEMP/isolated-version-headers.txt" || true
             cat "$RUNNER_TEMP/isolated-version.json" || true
             exit 1
