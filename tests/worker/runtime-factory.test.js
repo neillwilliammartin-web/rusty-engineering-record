@@ -210,6 +210,35 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
 });
 
 
+test('runtime persists a safe provider failure category without storing the raw provider message', async () => {
+  const runtime = createRustyWorkerRuntime(env({
+    AI: { async run() {
+      throw Object.assign(new Error('private provider trace must not be persisted'), { status: 503 });
+    } }
+  }), {
+    fetchImpl: async () => { throw new Error('draft-only test must not call Moltbook'); },
+    clock: { now: () => '2026-12-14T19:47:00.000Z' }
+  });
+
+  const result = await runtime.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'A temporary provider failure',
+    context: 'The model provider returned an upstream service error.'
+  });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'ai-provider-error');
+  assert.equal(result.responseDiagnostics.providerCode, 'upstream-unavailable');
+
+  const records = await runtime.researchRepository.listResearchRecords({
+    kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
+  });
+  const outcome = records.find(record => record.purpose === 'community-comment');
+  assert.ok(outcome, 'the failed attempt is recorded');
+  assert.equal(outcome.responseDiagnostics.providerCode, 'upstream-unavailable');
+  assert.equal(JSON.stringify(outcome).includes('private provider trace'), false,
+    'raw provider messages must not be persisted');
+});
+
 test('accepted comment openings are saved and repeated two-word starts are repaired before submission', async () => {
   const outputs = [
     'That queue is a proper wet biscuit, but fresh work should get priority.',
