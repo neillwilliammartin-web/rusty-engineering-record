@@ -87,14 +87,14 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   const conversationBudget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', '2026-12-07T23:00:00.000Z');
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
-  assert.equal(researchBudget.dailyLimit, 528);
-  assert.equal(researchBudget.workingLimit, 528);
-  assert.equal(conversationBudget.dailyLimit, 765);
-  assert.equal(conversationBudget.workingLimit, 765);
+  assert.equal(researchBudget.dailyLimit, 302);
+  assert.equal(researchBudget.workingLimit, 302);
+  assert.equal(conversationBudget.dailyLimit, 426);
+  assert.equal(conversationBudget.workingLimit, 426);
   // All 170 core calls plus two separately reserved private recommendations
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 9423);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 577);
+  assert.equal(totalAiBudget.workingLimit, 5656);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 4344);
   assert.equal(requests, 0);
 });
 
@@ -480,7 +480,7 @@ test('a deferred scheduled post expires after its London slot day and cannot pub
   await runtimeBeforeReset.repository.saveJob(job);
 
   const exhaustedLane = await runtimeBeforeReset.repository.reserveUsage(
-    'aiScheduledPosts', 500, 'replay-exhaust-scheduled-post-lane', start
+    'aiScheduledPosts', 300, 'replay-exhaust-scheduled-post-lane', start
   );
   assert.equal(exhaustedLane.ok, true);
 
@@ -1005,10 +1005,10 @@ test('the exact 13:45 production conversation balance now admits the full-size f
   const legacyRemaining = 228 - historicalUsed;
   assert.ok(reservationEstimate > legacyRemaining,
     'the exact draft must exceed the old 228-Neuron lane’s 156.7-Neuron remaining balance');
-  assert.ok(reservationEstimate <= 765 - historicalUsed,
-    'the same draft must fit the corrected 765-Neuron lane');
+  assert.ok(reservationEstimate <= 426 - historicalUsed,
+    'the same draft must fit the corrected 426-Neuron lane');
   const budget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', now);
-  assert.equal(budget.workingLimit, 765);
+  assert.equal(budget.workingLimit, 426);
   assert.ok(budget.remaining >= 0);
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.purposes['conversation-follow-ups'].calls, 1);
