@@ -1106,6 +1106,11 @@ function deriveExplicitScalarMultiplier(challengeText) {
 
 function normaliseForceSourceEntity(value) {
   return collapseRepeatedLetters(normalizeEvidence(String(value ?? '')))
+    // OCR can duplicate a whole named source token ("lobsterlobster").
+    // Collapse only adjacent copies of this explicit source noun for entity
+    // comparison; all counts, operands, units, operations and raw evidence
+    // remain independently checked against the challenge text.
+    .replace(/^(lobster)(?:lobster)+s?$/u, '$1')
     .replace(/lobors?$/u, 'lobster')
     .replace(/lobsterr$/u, 'lobster')
     .replace(/s$/u, '');
