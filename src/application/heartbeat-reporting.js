@@ -412,10 +412,14 @@ export function buildHeartbeatReport({
           initialThreadsChecked: event.details?.initialThreadsChecked ?? summary.initialThreadsChecked ?? 0,
           initialCommentsQueued: event.details?.initialCommentsQueued ?? summary.initialCommentsQueued ?? 0,
           initialCommentsSkipped: event.details?.initialCommentsSkipped ?? summary.initialCommentsSkipped ?? 0,
-          followJobsQueued: event.details?.followJobsQueued ?? summary.followJobsQueued ?? 0,
-          followCandidatesEligible: event.details?.followCandidatesEligible ?? summary.followCandidatesEligible ?? 0,
-          followPlanning: summary.followPlanning && typeof summary.followPlanning === 'object'
-            ? summary.followPlanning : null,
+          ...(event.details?.followJobsQueued !== undefined || summary.followJobsQueued !== undefined
+            ? { followJobsQueued: event.details?.followJobsQueued ?? summary.followJobsQueued } : {}),
+          ...(event.details?.followCandidatesEligible !== undefined || summary.followCandidatesEligible !== undefined
+            ? { followCandidatesEligible: event.details?.followCandidatesEligible ?? summary.followCandidatesEligible } : {}),
+          ...((event.details?.followPlanning ?? summary.followPlanning) &&
+            typeof (event.details?.followPlanning ?? summary.followPlanning) === 'object' &&
+            !Array.isArray(event.details?.followPlanning ?? summary.followPlanning)
+            ? { followPlanning: event.details?.followPlanning ?? summary.followPlanning } : {}),
           warningCount: event.details?.warningCount ?? summary.warningCount ?? summary.warnings ?? 0
         };
       }),
