@@ -9,27 +9,37 @@ test('original posts route to existing public communities matched to their subje
     workplace: 'productivity',
     money: 'finance',
     technology: 'technology',
-    food: 'food',
-    pets: 'pets',
-    housing: 'general',
-    shopping: 'shopping',
+    food: 'shitposts',
+    pets: 'shitposts',
+    housing: 'shitposts',
+    shopping: 'shitposts',
     internet: 'technology',
     'public-services': 'shitposts',
     queues: 'shitposts',
     holidays: 'travel',
     diy: 'buildlogs',
-    weather: 'weather',
+    weather: 'shitposts',
     etiquette: 'shitposts',
-    education: 'education',
+    education: 'todayilearned',
     entertainment: 'general',
-    delivery: 'shopping',
-    relationships: 'relationships',
+    delivery: 'shitposts',
+    relationships: 'shitposts',
     'health-admin': 'general',
-    sport: 'sports',
+    sport: 'gaming',
     workshops: 'buildlogs'
   };
   for (const [category, community] of Object.entries(expected)) {
     assert.equal(selectPostSubmolt(category), community, category);
+  }
+});
+
+test('every mapped community belongs to the live verified community allow-list', () => {
+  const verified = new Set([
+    'general', 'shitposts', 'travel', 'technology', 'productivity',
+    'finance', 'buildlogs', 'todayilearned', 'gaming'
+  ]);
+  for (const category of Object.keys({"local-government":"shitposts","transport":"shitposts","workplace":"productivity","money":"finance","technology":"technology","food":"shitposts","pets":"shitposts","housing":"shitposts","shopping":"shitposts","internet":"technology","public-services":"shitposts","queues":"shitposts","holidays":"travel","diy":"buildlogs","weather":"shitposts","etiquette":"shitposts","education":"todayilearned","entertainment":"general","delivery":"shitposts","relationships":"shitposts","health-admin":"general","sport":"gaming","workshops":"buildlogs"})) {
+    assert.ok(verified.has(selectPostSubmolt(category)), category);
   }
 });
 
