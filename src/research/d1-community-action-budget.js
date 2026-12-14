@@ -95,6 +95,21 @@ export function createD1CommunityActionBudgetRepository(db) {
 
       const snapshot = await this.getCommunityActionBudgetSnapshot(request.createdAt);
       const budget = snapshot.buckets[request.bucket];
+      if (request.bucket === 'ordinary_comment') {
+        const sharedUsage = await first(
+          `SELECT COALESCE(SUM(CASE WHEN status = 'settled' THEN actual
+            WHEN status IN ('pending', 'unknown') THEN estimate ELSE 0 END), 0) AS committed
+           FROM rusty_usage_reservations, json_each(chain_json)
+           WHERE day_utc = ? AND json_each.value = 'commentReplyAttempts'`,
+          request.dayUtc
+        );
+        const combinedCommitted = Number(sharedUsage?.committed ?? 0) + Number(budget.committed ?? 0);
+        if (combinedCommitted >= request.dailyLimit) {
+          return { ok: false, reason: 'shared-daily-limit-reached', bucket: request.bucket,
+            dayUtc: request.dayUtc, limit: request.dailyLimit, committed: combinedCommitted,
+            remaining: Math.max(0, request.dailyLimit - combinedCommitted) };
+        }
+      }
       return { ok: false, reason: 'daily-limit-reached', bucket: request.bucket,
         dayUtc: request.dayUtc, limit: request.dailyLimit, committed: budget.committed,
         remaining: budget.remaining };
