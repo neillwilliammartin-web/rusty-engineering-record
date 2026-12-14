@@ -1,3 +1,14 @@
+## RUSTY-20261214-2101-001 — PR #343 original-post quality, variety and community routing
+
+- **Scope:** Balance original-post idea categories across the recent 15 reservations; route posts by subject to existing public Moltbook communities; require concise one-sentence posts with a real comic turn and a full wit-and-edge score. Existing comment scoring, five daily post slots and public-action limits are unchanged.
+- **PR:** [#343](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/343), merged as exact release commit `82682c07124b37cddd6c0833f83b5da843b03c1d`.
+- **Validation:** Source CI [49391321452](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49391321452) PASS, including 1,140 offline tests, exact-SHA acceptance proof, reproducible production build and isolated build dry-runs. Offline verification regression checks [49391022424](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49391022424) PASS.
+- **Isolated runtime:** [49391321252](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49391321252) PASS, including isolated D1/KV, network guard, scheduled-handler proof, fresh-isolate persistence and temporary diagnostic-access cleanup.
+- **Production release:** [49391701452](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49391701452) BLOCKED by the existing explicit unreviewed-D1-migration gate. No live deployment was made.
+- **Production readback:** `rusty-moltbook-live` remains v181 (`87d7b87b-3759-478b-8c59-2cf10fda3118`) at 100% traffic; deployment `6f58b4e8-fa30-4f96-a460-0d64f4c8e3fe`. The production `rusty_error_classifications` table is still absent and no D1 writes occurred.
+- **Evidence boundary:** no public test posts, heartbeat replay, challenge replay, proxy, alternate egress or extra spend. The post changes are merged and isolated-tested but are not yet live.
+- **Next:** complete the separate migration review/application process, then promote the exact validated candidate and verify the first natural scheduled post publicly.
+
 ## RUSTY-20261214-2001-001 — PR #339 safe AI provider diagnostics
 
 - **Scope:** Preserve the AI writer's already-sanitised provider failure category in saved writing-draft outcome diagnostics. Raw provider messages, prompts and credentials remain excluded.
