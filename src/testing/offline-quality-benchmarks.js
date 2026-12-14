@@ -200,7 +200,9 @@ function runPostDraftBenchmark() {
     if (anchors.length < 2) anchors.push(card.category);
     const text = `Right mate, ${anchors.slice(0, 3).join(' ')} has applied for diplomatic immunity.`;
     const draft = createAiPostDraft(card, base, text, { createdAt, history: [] });
-    const validation = validatePostDraft(draft);
+    const validation = draft?.status === 'ready'
+      ? validatePostDraft(draft)
+      : { valid: false, errors: draft?.errors ?? [draft?.reason ?? 'draft was held before validation'] };
     const editorial = scoreMoltbookEditorialDraft(text, {
       recentTexts: [],
       premise: card.premise,
@@ -214,6 +216,9 @@ function runPostDraftBenchmark() {
     return {
       sample: index + 1,
       passed,
+      draftStatus: draft?.status ?? null,
+      draftReason: draft?.reason ?? null,
+      draftErrors: draft?.errors ?? [],
       validationReasons: validation.errors,
       writingReasons: writing.reasons,
       editorialScore: editorial.total,
