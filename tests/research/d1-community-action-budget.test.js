@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createD1CommunityActionBudgetRepository } from '../../src/research/d1-community-action-budget.js';
 
-function fakeD1() {
+function fakeD1({ sharedCommitted = 0 } = {}) {
   const rows = new Map();
   const calls = [];
   const committed = (dayUtc, bucket) => [...rows.values()]
@@ -19,7 +19,12 @@ function fakeD1() {
             if (sql.startsWith('SELECT *')) return rows.get(values[0]) ?? null;
             if (sql.startsWith('INSERT INTO rusty_community_action_reservations')) {
               const [key, dayUtc, bucket, actionType, createdAt, updatedAt, checkDay, checkBucket, limit, checkKey] = values;
-              if (rows.has(checkKey) || committed(checkDay, checkBucket) + 1 > limit) return null;
+              const sharedDay = values[10];
+              const joinedDay = values[11];
+              const sharedLimit = values[12];
+              if (rows.has(checkKey) || committed(checkDay, checkBucket) + 1 > limit ||
+                  (sharedDay !== dayUtc || joinedDay !== dayUtc ||
+                    sharedCommitted + committed(joinedDay, 'ordinary_comment') + 1 > sharedLimit)) return null;
               const row = { idempotency_key: key, day_utc: dayUtc, bucket, action_type: actionType, amount: 1, status: 'pending', created_at: createdAt, updated_at: updatedAt, settled_at: null };
               rows.set(key, row);
               return row;
@@ -89,6 +94,36 @@ test('D1 adapter allows up to 45 joined discussion reservations', async () => {
     assert.equal(result.ok, true);
   }
   const blocked = await repository.reserveCommunityAction({ idempotencyKey: 'joined-overflow', actionType: 'thread-participation', now });
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.limit, 45);
+});
+
+test('D1 joined discussions can borrow unused notification capacity but stop at 45 combined actions', async () => {
+  const repository = createD1CommunityActionBudgetRepository(fakeD1({ sharedCommitted: 14 }));
+  for (let i = 0; i < 31; i++) {
+    const result = await repository.reserveCommunityAction({
+      idempotencyKey: 'borrowed-' + i, actionType: 'thread-participation', now
+    });
+    assert.equal(result.ok, true);
+  }
+  const blocked = await repository.reserveCommunityAction({
+    idempotencyKey: 'borrowed-overflow', actionType: 'thread-participation', now
+  });
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.limit, 45);
+});
+
+test('D1 joined discussions stop when notification replies have already used the shared 15 slots', async () => {
+  const repository = createD1CommunityActionBudgetRepository(fakeD1({ sharedCommitted: 15 }));
+  for (let i = 0; i < 30; i++) {
+    const result = await repository.reserveCommunityAction({
+      idempotencyKey: 'reserved-' + i, actionType: 'thread-participation', now
+    });
+    assert.equal(result.ok, true);
+  }
+  const blocked = await repository.reserveCommunityAction({
+    idempotencyKey: 'reserved-overflow', actionType: 'thread-participation', now
+  });
   assert.equal(blocked.ok, false);
   assert.equal(blocked.limit, 45);
 });
