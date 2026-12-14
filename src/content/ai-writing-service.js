@@ -943,7 +943,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     if (criticalQualityReasons.length) {
       const diagnostics = { ...qualityDiagnostics, reasons: criticalQualityReasons };
       const repaired = kind === 'comment'
-        ? await retryCommentOnce(diagnostics, 'writing-quality-rejected')
+        ? await retryCommentOnce(diagnostics, 'writing-quality-rejected', undefined, text)
         : await retryPostOnce(diagnostics, 'writing-quality-rejected');
       if (repaired) return repaired;
       return { accepted: false, reason: 'writing-quality-rejected', neurons: settled, wordCount,
