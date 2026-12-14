@@ -468,10 +468,10 @@ function numericEvidenceOccursInSource(source, evidence) {
     suffixWords.every(word => Boolean(canonicalUnitWord(word)) || word === 'per');
   const tokens = normalizeCueTokens(source);
   const wholeSourceUnits = unitSignature(source);
-  const forceQuestion = normalizeEvidence(source);
+  const normalizedSource = normalizeEvidence(source);
   const forceDimension = physicalDimension(source) === 'force';
   const asksResultingForce = /(?:newforce|newtotal|totalforce|remaining|left|reduced|decreased|resultingforce)/u
-    .test(forceQuestion);
+    .test(normalizedSource);
   const explicitForceDelta = forceDimension && asksResultingForce && (
     operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\w+more)/u, source) ||
     operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, source) ||
@@ -488,24 +488,24 @@ function numericEvidenceOccursInSource(source, evidence) {
       matches += 1;
       continue;
     }
-    const sourcePhrase = tokens.slice(start, start + number.size).join(' ');
-    const sourceUnits = unitSignatureAfterEvidence(source, sourcePhrase);
-    // A unitless force delta may inherit the one unique force unit only for
-    // an explicit gain/loss/scale question asking for the resulting force.
-    if (evidenceUnits && suffixIsOnlyUnits &&
-        (sourceUnits === evidenceUnits || (!sourceUnits && oneGroundedForceUnit === evidenceUnits))) {
-      matches += 1;
-      continue;
-    }
     let joined = '';
-    for (let size = 1; size <= 8 && start + number.size + size <= tokens.length; size += 1) {
+    let canonicalUnitMatch = false;
+    for (let size = 1; size <= 3 && start + number.size + size <= tokens.length; size += 1) {
       joined += tokens[start + number.size + size - 1];
+      const sourcePhrase = tokens.slice(start, start + number.size + size).join(' ');
+      if (evidenceUnits && suffixIsOnlyUnits && unitSignature(sourcePhrase) === evidenceUnits) {
+        canonicalUnitMatch = true;
+        break;
+      }
       const normalized = normalizeEvidence(joined);
       if (normalized === suffix) {
-        matches += 1;
+        canonicalUnitMatch = true;
         break;
       }
       if (normalized.length > suffix.length + 3) break;
+    }
+    if (canonicalUnitMatch || (evidenceUnits && suffixIsOnlyUnits && oneGroundedForceUnit === evidenceUnits)) {
+      matches += 1;
     }
   }
   return matches === 1;
