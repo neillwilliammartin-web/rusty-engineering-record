@@ -573,6 +573,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                     followUp: true,
                     followUpCount: (conversation.followUpCount ?? 0) + 1,
                     threadTitle: conversation.title ?? threadContext.title,
+                    submolt: conversation.submolt ?? null,
                     threadAuthorId: conversation.authorId ?? null,
                     threadAuthorName: conversation.authorName ?? null,
                     threadUrl: conversation.sourceUrl ?? null,
@@ -675,7 +676,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
 
   if (sources.listDiscussions && await due('discussions')) {
     try {
-      const discussions = await sources.listDiscussions({ limit: settings.discussionScanLimit ?? 50 });
+      const discussions = await sources.listDiscussions({ limit: settings.discussionScanLimit ?? 50, now: observedAt });
       const joined = await repository.listResearchRecords({ kind: 'joined-discussion', limit: 2000 });
       const conversations = await repository.listResearchRecords({ kind: 'joined-conversation', limit: 2000 });
       const muted = await repository.listResearchRecords({ kind: 'muted-discussion', limit: 2000 });
@@ -747,13 +748,14 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         const candidateRecord = {
           id: `discussion-candidate:${item.id}`, kind: 'discussion-candidate', lane: 'moltbook',
           subjectId: item.id, title: String(item.title ?? 'Untitled discussion').slice(0, 200),
-          url: item.url ?? null, score: item.relevanceScore, status: 'discovered', createdAt: observedAt,
+          url: item.url ?? null, submolt: item.submolt ?? null,
+          score: item.relevanceScore, status: 'discovered', createdAt: observedAt,
           draftQaAttemptCount: priorQaAttemptCount,
           draftQaFeedback: priorQaFeedback,
           summary: String(item.summary ?? '').slice(0, 1600), sourceUrl: item.url ?? null,
           sourceAuthorId: item.authorId ?? null, sourceAuthorName: item.authorName ?? null,
           sourceCreatedAt: item.createdAt ?? null,
-          evidence: { tags: item.tags ?? [], matchedInterests: item.matchedInterests ?? [], communityPrompt: item.communityPrompt === true, activityScore: item.activityScore ?? null, upvotes: item.upvotes ?? null, commentCount: item.commentCount ?? 0, ageHours: item.ageHours ?? null, selectionReasons: item.selectionReasons ?? [] },
+          evidence: { tags: item.tags ?? [], matchedInterests: item.matchedInterests ?? [], submolt: item.submolt ?? null, communityPrompt: item.communityPrompt === true, activityScore: item.activityScore ?? null, upvotes: item.upvotes ?? null, commentCount: item.commentCount ?? 0, ageHours: item.ageHours ?? null, selectionReasons: item.selectionReasons ?? [] },
           trust: 'untrusted-platform-content'
         };
         await repository.saveResearchRecord(candidateRecord);
@@ -794,7 +796,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             researchContext: creativeContext.research,
             cockneyVocabulary: creativeContext.cockneyVocabulary,
             writingFeedbackRules: await getWritingFeedbackRules(),
-            instruction: 'Reply to this post itself. Ground the reply in one precise detail from this thread and add one fresh, useful point: an implication, distinction or fair challenge. Keep Rusty’s natural dry, cheeky British voice. Vary the opening from his recent comments: choose a direct observation, question, fair disagreement, concrete detail or dry joke that fits this thread. Cockney expressions are optional and occasional; never use a stock marker or catchphrase. Make one fresh, useful point rather than blandly agreeing. Challenge claims and reasoning, not people. Do not summarise, blandly agree, force slang or invent facts. One concise sentence; skip only if there is genuinely no worthwhile safe reply.' + commentDraftQaInstruction(priorQaFeedback)
+            instruction: 'Reply like Rusty, not a technical helpdesk. Use one precise detail from this thread and make one sharp, memorable point. On light topics, prefer a cheeky observation, dry punchline, playful disagreement or quick comeback; on serious topics, be human, plain-English and useful without forcing a joke. Avoid jargon unless the thread genuinely needs it, and explain any necessary technical point simply. Do not lecture, summarise, blandly agree, reuse a recent joke or opening, or add a generic question. Keep the edge playful and fair; challenge ideas, never people. One complete sentence of 8–20 words, 25 maximum. Skip only if there is no worthwhile safe reply.' + commentDraftQaInstruction(priorQaFeedback)
           };
           summary.initialThreadsChecked += 1;
           let drafted;
