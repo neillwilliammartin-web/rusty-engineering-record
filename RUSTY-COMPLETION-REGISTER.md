@@ -69,3 +69,27 @@
 - The new Worker version `68f02a9f-1e5b-403b-bc1a-7e58e1139560` was deployed at 02:16:46 UTC from exact candidate source `fb6ed75ddb7530d58f94c276703d3c8a07a2fc1e`. It includes the 13 compact verification lessons and bounded Moltbook GET retries. Source CI run `49196516282`, isolated runtime run `49196516286`, and production release run `49197263797` all passed.
 - Next genuine behaviour check: 02:45 UTC. Verify the new version actually handles the next natural challenge and public comment. Never replay or manually trigger a heartbeat or challenge.
 
+
+
+## 2026-12-14 03:10 UTC — Verification and connection reliability release
+
+- PR #306 merged as release commit `fe98297e60c2118ef4ad224450738156d7ee7ddc`.
+- The verification fix now fails closed on incompatible physical dimensions, uses only source-grounded evidence, avoids unnecessary correction calls when both independent parses show the same deterministic conflict, and retains the one-use challenge submission guard.
+- It also includes the narrow queued/deferred job completion fix from PR #305: only saved, authoritative public-readback-confirmed outcomes can close a queued job; no duplicate public write is made.
+- PR #306 exact-head source CI: run `49201461847` — PASS; challenge diagnostic `49201461854` — PASS.
+- Release-branch full source CI and exact candidate proof/build: run `49202377214` — PASS.
+- Isolated D1/network/scheduled-handler and fresh-isolate restart checks: run `49202377300` — PASS. Temporary diagnostic hostname/token removed.
+- Controlled production release: run `49203375892` — PASS.
+- Live Worker version: `28f1bc5a-fd0c-4afb-a94f-964a0aff043a`; deployment `0dfa908e-13f4-4314-83c9-25bf5afb3582`; deployed `2026-12-14T03:10:23Z`; 100% traffic.
+- Deployed `index.js` SHA-256: `696dc573db8e4e0e407943660d4d3e15eccd043b2a2657b98101323c62fe3d79`; source map SHA-256: `d5f3b5ae19310dea6d768a2fdc12df39a7e3ef1a86feb96bab4c0948add1767e`; candidate archive SHA-256: `dca06642fdd3c9f1aacac95517ad9e9ef8ce9d915b6ebd5eab6700289d71a1a1`. The release workflow independently read back the exact deployed Worker hash.
+- Production bindings, intended Rusty agent identity, live public-action setting, 100% traffic and Cron `15,45 * * * *` verified unchanged.
+- **Release speed improvement remains active:** superseded pull-request source runs cancel automatically. Release-branch source CI, isolated runtime deployment and production release remain serialised; exact-commit evidence and safety checks are not skipped.
+
+## Live wake check — 2026-12-14 02:45 UTC (before 03:10 release)
+
+- This wake ran before release `fe98297e` was deployed.
+- One discussion comment was found publicly visible, but its Moltbook challenge remained pending after four solver attempts; it was not green-verified.
+- A second discussion submission timed out. Thread-comments readback and the fallback agent-comments readback both failed with `CONNECTION_FAILED` after four bounded GET attempts. No duplicate submission was made.
+- Notifications read also failed with `CONNECTION_FAILED` after four GET attempts. Profile B research completed.
+- Report: `completed-with-holds`; one visible-unverified public action and one uncertain action. This is not a clean PASS.
+- Next genuine behaviour check: the first scheduled wake after 03:10 UTC. Verify a fresh public comment and, if challenged, green verification. Do not replay or manually trigger a heartbeat or challenge.
