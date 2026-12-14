@@ -110,7 +110,7 @@ export function validateIdeaBank(cards, { minimumCards = 300 } = {}) {
   return { valid: errors.length === 0, errors };
 }
 
-export function selectFreshIdea(cards, history = [], { maximumSimilarity = 0.64, excludedCardIds = [], theme = null, similarityHistoryLimit = 100, categoryHistoryLimit = 15, categoryCooldown = 3 } = {}) {
+export function selectFreshIdea(cards, history = [], { maximumSimilarity = 0.64, excludedCardIds = [], theme = null, similarityHistoryLimit = 5000, categoryHistoryLimit = 15, categoryCooldown = 3 } = {}) {
   const excluded = new Set([...excludedCardIds, ...history.map((item) => item.cardId).filter(Boolean)]);
   if (!Number.isInteger(similarityHistoryLimit) || similarityHistoryLimit < 1) throw new TypeError('similarityHistoryLimit must be a positive integer');
   if (!Number.isInteger(categoryHistoryLimit) || categoryHistoryLimit < 1) throw new TypeError('categoryHistoryLimit must be a positive integer');
