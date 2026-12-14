@@ -63,16 +63,24 @@ SET payload_json = json_set(
   payload_json,
   '$.details.error', json('true'),
   '$.details.errorCode',
-    CASE json_extract(payload_json,'$.details.reason')
-      WHEN 'profile-name-does-not-match-configured-rusty-account' THEN 'RST-CFG-002'
+    CASE
+      WHEN json_extract(payload_json,'$.details.failureCategory') IN ('geo_blocked','forbidden')
+        OR (json_extract(payload_json,'$.details.errorCode')='FORBIDDEN'
+            AND json_extract(payload_json,'$.details.errorStatus')=403)
+        THEN 'RST-PLAT-001'
+      WHEN json_extract(payload_json,'$.details.reason')='profile-name-does-not-match-configured-rusty-account' THEN 'RST-CFG-002'
       WHEN 'rendered-profile-identity-mismatch' THEN 'RST-CFG-003'
       WHEN 'public-profile-identity-metadata-mismatch' THEN 'RST-CFG-003'
       WHEN 'rendered-profile-posts-tab-missing' THEN 'RST-PUB-003'
       ELSE 'RST-PUB-002'
     END,
   '$.details.errorDescription',
-    CASE json_extract(payload_json,'$.details.reason')
-      WHEN 'profile-name-does-not-match-configured-rusty-account'
+    CASE
+      WHEN json_extract(payload_json,'$.details.failureCategory') IN ('geo_blocked','forbidden')
+        OR (json_extract(payload_json,'$.details.errorCode')='FORBIDDEN'
+            AND json_extract(payload_json,'$.details.errorStatus')=403)
+        THEN 'Moltbook refused this request because access is restricted. Rusty did not try to bypass the restriction.'
+      WHEN json_extract(payload_json,'$.details.reason')='profile-name-does-not-match-configured-rusty-account'
         THEN 'The public profile name did not match the Rusty account configured for this worker.'
       WHEN 'rendered-profile-identity-mismatch'
         THEN 'The public profile identity did not match the expected Rusty account.'
@@ -83,9 +91,19 @@ SET payload_json = json_set(
       ELSE 'Rusty could not verify the public profile.'
     END,
   '$.details.errorCategory',
-    CASE WHEN json_extract(payload_json,'$.details.reason')='rendered-profile-posts-tab-missing'
-      THEN 'public-readback' ELSE 'configuration' END,
-  '$.details.severity', 'error',
+    CASE
+      WHEN json_extract(payload_json,'$.details.failureCategory') IN ('geo_blocked','forbidden')
+        OR (json_extract(payload_json,'$.details.errorCode')='FORBIDDEN'
+            AND json_extract(payload_json,'$.details.errorStatus')=403)
+        THEN 'platform-access'
+      WHEN json_extract(payload_json,'$.details.reason')='rendered-profile-posts-tab-missing'
+        THEN 'public-readback' ELSE 'configuration' END,
+  '$.details.severity',
+    CASE
+      WHEN json_extract(payload_json,'$.details.failureCategory') IN ('geo_blocked','forbidden')
+        OR (json_extract(payload_json,'$.details.errorCode')='FORBIDDEN'
+            AND json_extract(payload_json,'$.details.errorStatus')=403)
+        THEN 'warning' ELSE 'error' END,
   '$.details.retryable', json('false')
 )
 WHERE record_type='heartbeat_event'
