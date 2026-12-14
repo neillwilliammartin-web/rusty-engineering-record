@@ -688,6 +688,7 @@ export async function runHeartbeat(input, ports) {
         errorMessage,
         retryAttempts: Number.isSafeInteger(error?.retryAttempts) && error.retryAttempts >= 0
           ? error.retryAttempts : null,
+        fallbackHostTried: error?.fallbackHostTried === true,
         errorStatus: Number.isInteger(error?.status) ? error.status : null,
         failureCategory: typeof error?.failureCategory === 'string' ? error.failureCategory : null,
         errorEndpoint: typeof error?.endpoint === 'string' ? error.endpoint : null,
@@ -737,7 +738,8 @@ export async function runHeartbeat(input, ports) {
             responseBodyKind: notificationSync.responseBodyKind ?? null,
             responsePreview: notificationSync.responsePreview ?? null,
             retryAttempts: Number.isSafeInteger(notificationSync.retryAttempts) && notificationSync.retryAttempts >= 0
-              ? notificationSync.retryAttempts : null
+              ? notificationSync.retryAttempts : null,
+            fallbackHostTried: notificationSync.fallbackHostTried === true
           }
         });
       }
