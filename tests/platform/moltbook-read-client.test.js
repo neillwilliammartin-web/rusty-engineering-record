@@ -566,3 +566,13 @@ test('public post page read uses only the official host without bearer authentic
   assert.equal(calls[0].url.pathname, '/post/post_123'); assert.equal(calls[0].options.redirect, 'manual');
   assert.equal(calls[0].options.headers.Authorization, undefined);
 });
+
+test('public agent comments endpoint works without an agent token', async () => {
+  const fake = fakeFetch([response({ success: true, comments: [] })]);
+  const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl });
+  await client.getPublicAgentComments('rustybollocks', { limit: 100 });
+  assert.equal(fake.calls[0].url.pathname, '/api/v1/agents/rustybollocks/comments');
+  assert.equal(fake.calls[0].url.searchParams.get('limit'), '100');
+  assert.equal(fake.calls[0].options.headers.Authorization, undefined);
+  assert.equal(fake.calls[0].options.method, 'GET');
+});
