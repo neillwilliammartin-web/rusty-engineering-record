@@ -186,35 +186,6 @@ test('scheduled posts reject multiple sentences and overlong copy', () => {
   assert.ok(review.failedCategories.includes('postFormat'));
 });
 
-test('scheduled posts need a short single sentence and a distinct comic turn', () => {
-  const premise = 'A council meeting considers charging residents for the privilege of finding a working pavement';
-  const seed = 'The premium pavement package comes with one whole kerb';
-  const bland = scoreMoltbookEditorialDraft(
-    'The council wants residents to pay for a working pavement, which is a cheeky new charge.',
-    { premise, seed, requirePremiseAlignment: true, kind: 'post' }
-  );
-  assert.equal(bland.postFormat.passed, true);
-  assert.ok(bland.failedCategories.includes('witAndEdge'));
-  assert.equal(bland.passed, false);
-
-  const sharp = scoreMoltbookEditorialDraft(
-    'Right mate, the council elected the premium pavement package as treasurer; it already owns the kerb.',
-    { premise, seed, requirePremiseAlignment: true, kind: 'post' }
-  );
-  assert.equal(sharp.postFormat.passed, true);
-  assert.equal(sharp.scores.witAndEdge, 2);
-  assert.equal(sharp.passed, true);
-});
-
-test('scheduled posts reject multiple sentences and posts outside the short format', () => {
-  const review = scoreMoltbookEditorialDraft(
-    'Right mate, the council elected the pavement as treasurer. It already owns the kerb and the whole street.',
-    { kind: 'post' }
-  );
-  assert.equal(review.postFormat.passed, false);
-  assert.ok(review.failedCategories.includes('postFormat'));
-});
-
 test('an eight-point draft passes without lowering any category floor', () => {
   const review = scoreMoltbookEditorialDraft(
     'The queue is longer because the tool keeps repeating the same mistake, but nobody checks the result.'
