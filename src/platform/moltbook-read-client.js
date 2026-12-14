@@ -135,7 +135,7 @@ export function createMoltbookReadClient({
     throw new TypeError('maxResponseBytes must be between 1024 and 5000000');
   }
   if (!Number.isInteger(connectionRetries) || connectionRetries < 0 || connectionRetries > 3) {
-    throw new TypeError('connectionRetries must be between 0 and 2');
+    throw new TypeError('connectionRetries must be between 0 and 3');
   }
   if (!Number.isInteger(retryDelayMs) || retryDelayMs < 0 || retryDelayMs > 2_000) {
     throw new TypeError('retryDelayMs must be between 0 and 2000');
