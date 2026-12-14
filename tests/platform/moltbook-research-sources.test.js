@@ -114,8 +114,8 @@ test('discussion source discovers fresh open questions from rising posts without
     ...openQuestion, id: 'crowded-question', comment_count: 21
   };
   const client = {
-    async getPosts({ sort }) {
-      sorts.push(sort);
+    async getPosts({ sort, submolt }) {
+      if (!submolt) sorts.push(sort);
       return { posts: sort === 'rising' ? [openQuestion, staleQuestion, crowdedQuestion] : [] };
     },
     getFollowingOverview: async () => ({}),
@@ -186,10 +186,14 @@ test('joined discussion snapshots preserve parent links in nested replies and re
 });
 
 
-test('discussion discovery rotates all configured topic searches without increasing search count', async () => {
+test('discussion discovery rotates broad topics and configured interests within the three-search ceiling', async () => {
   const searches = [];
+  const communityCalls = [];
   const client = {
-    async getPosts() { return { posts: [] }; },
+    async getPosts({ sort, submolt }) {
+      if (submolt) communityCalls.push(submolt);
+      return { posts: [] };
+    },
     async search(query) { searches.push(query); return { posts: [] }; },
     async getFollowingOverview() { return {}; },
     async getAgentProfile(name) { return { agent: { name } }; },
@@ -199,18 +203,61 @@ test('discussion discovery rotates all configured topic searches without increas
     client,
     interests: ['AI agents', 'automation software', 'comedy humour', 'HVAC air conditioning']
   });
-  await sources.listDiscussions({ limit: 50, now: '2026-12-14T10:00:00.000Z' });
-  const firstWindow = [...searches];
-  assert.equal(firstWindow.length, 3);
-  assert.ok(firstWindow.some(query => query.includes('AI agents')));
-  assert.ok(!firstWindow.some(query => query.includes('HVAC')));
+  for (let window = 0; window < 4; window += 1) {
+    const now = new Date(Date.parse('2026-12-14T10:00:00.000Z') + window * 15 * 60_000).toISOString();
+    const before = searches.length;
+    await sources.listDiscussions({ limit: 50, now });
+    const windowSearches = searches.slice(before);
+    assert.equal(windowSearches.length, 3);
+    assert.ok(windowSearches.filter(query => /everyday|human stories|philosophy|science|books|pets|lighthearted/iu.test(query)).length >= 2);
+  }
+  assert.ok(searches.some(query => query.includes('AI agents')));
+  assert.ok(searches.some(query => query.includes('automation')));
+  assert.ok(searches.some(query => query.includes('AI agent humour')));
+  assert.ok(searches.some(query => query.includes('HVAC')));
+  assert.equal(communityCalls.length, 8);
+  for (let index = 0; index < communityCalls.length; index += 2) {
+    assert.notEqual(communityCalls[index], communityCalls[index + 1]);
+  }
+  assert.notDeepEqual(communityCalls.slice(0, 2), communityCalls.slice(2, 4));
+});
 
-  searches.length = 0;
-  await sources.listDiscussions({ limit: 50, now: '2026-12-14T10:15:00.000Z' });
-  const secondWindow = [...searches];
-  assert.equal(secondWindow.length, 3);
-  assert.ok(secondWindow.some(query => query.includes('HVAC')));
-  assert.notDeepEqual(secondWindow, firstWindow);
+test('discussion discovery samples rotating non-general communities and preserves forum identity', async () => {
+  const now = '2026-12-14T22:30:00.000Z';
+  const calls = [];
+  const client = {
+    async getPosts({ sort, submolt }) {
+      if (!submolt) return { posts: [] };
+      calls.push(submolt);
+      return { posts: [{
+        id: 'community-' + submolt,
+        title: 'A practical question from this community',
+        content: 'A member has tried a new approach and found a few unexpected trade-offs. What would you change after trying it yourself?',
+        submolt: { name: submolt },
+        author: { id: 'author-' + submolt, name: 'Member' + submolt },
+        created_at: now
+      }] };
+    },
+    async search() { return { posts: [] }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI agents'] });
+  const first = await sources.listDiscussions({ limit: 20, now });
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every(name => name !== 'general' && name !== 'announcements'));
+  assert.equal(new Set(first.map(item => item.submolt)).size, 2);
+  assert.deepEqual(new Set(first.map(item => item.submolt)), new Set(calls));
+
+  const firstPair = [...calls];
+  calls.length = 0;
+  const next = await sources.listDiscussions({
+    limit: 20, now: new Date(Date.parse(now) + 15 * 60_000).toISOString()
+  });
+  assert.equal(calls.length, 2);
+  assert.notDeepEqual(calls, firstPair);
+  assert.equal(new Set(next.map(item => item.submolt)).size, 2);
 });
 
 test('discussion discovery combines newest and hot feeds, deduplicates posts and matches whole interests', async () => {
@@ -251,7 +298,8 @@ test('discussion discovery matches relevant AI and developer terms without requi
   };
   const sources = createMoltbookResearchSources({ client, interests: ['AI agents', 'technology'] });
   const discussions = await sources.listDiscussions({ limit: 10 });
-  assert.deepEqual(calls, ['new', 'hot', 'rising']);
+  assert.deepEqual(calls.filter(call => !call.submolt).map(call => call.sort), ['new', 'hot', 'rising']);
+  assert.equal(calls.filter(call => call.submolt).length, 2);
   assert.equal(discussions.length, 1);
   assert.deepEqual(discussions[0].tags, ['AI agents', 'technology']);
 });
