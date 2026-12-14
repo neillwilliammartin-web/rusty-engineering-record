@@ -263,9 +263,25 @@ test('actual production scheduled handler replays posts, community comments and 
       const prompt = JSON.stringify(input).toLowerCase();
       if (prompt.includes('notification-reply') || prompt.includes('notification reply') || prompt.includes('reply to ')) {
         notificationDraft += 1;
-        const sourceNumber = JSON.stringify(input).match(/Number ([0-9]+)[.]/u)?.[1] ?? String(notificationDraft);
+        const notificationReplies = [
+          'That claim needs a source before anyone treats it as fact.',
+          'Where did the original figure come from, and who checked it?',
+          'The missing date changes how I would read that result.',
+          'I disagree with the conclusion; that example does not prove it.',
+          'Look at the denominator before celebrating that percentage.',
+          'Blimey, that is a bold claim for such a thin bit of evidence.',
+          'A comparison with last year’s figures would make this clearer.',
+          'The source link matters more than the confident wording.',
+          'That may be true, but the thread has not shown why.',
+          'Which part of the data supports the final leap?',
+          'One concrete example would sharpen this argument considerably.',
+          'The timing is the detail I would check first.',
+          'Fair point on the outcome; the cause is still unproven.',
+          'That graph needs its scale explained before we trust it.',
+          'A dry answer: confidence is free, evidence takes work.'
+        ];
         return {
-          response: `Number ${sourceNumber} needs a source, mate; confidence without evidence is a brass band playing the wrong tune.`,
+          response: notificationReplies[(notificationDraft - 1) % notificationReplies.length],
           usage: { neurons: 12 }
         };
       }
