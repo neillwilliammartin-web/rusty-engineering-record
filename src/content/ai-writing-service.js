@@ -721,8 +721,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           instruction: typeof brief.instruction === 'string'
             ? brief.instruction.replace(/^(?:Fix:\s*)+/iu, '').slice(0, 72) : '',
           writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
-            ? brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 36)) : [],
-          draftToRepair: briefText(brief.draftToRepair, 100)
+            ? brief.writingFeedbackRules.slice(0, 1).map(item => briefText(item, 36)) : []
         }
       : {
           instruction: typeof compactBriefSource.instruction === 'string' ? compactBriefSource.instruction.slice(0, briefLimit <= 1500 ? 90 : 180) : '',
