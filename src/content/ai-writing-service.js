@@ -209,7 +209,8 @@ function briefStrings(value, maxItems, maxChars) {
 }
 
 function fitCompactWritingBrief(value, maxChars, {
-  instructionLimit = 72, repairInstructionLimit = 180, feedbackLimit = 60, feedbackItems = 3, preserveFeedback = false
+  instructionLimit = 72, repairInstructionLimit = 180, feedbackLimit = 60, feedbackItems = 3,
+  recentHistoryItems = 1, recentHistoryTextChars = 24, preserveFeedback = false
 } = {}) {
   const source = value && typeof value === 'object' ? value : {};
   const compact = {
@@ -234,17 +235,17 @@ function fitCompactWritingBrief(value, maxChars, {
       meaning: briefText(item?.meaning, 18)
     })) : [],
     ideaPromptPool: Array.isArray(source.ideaPromptPool) ? source.ideaPromptPool.slice(0, 1).map(item => ({ premise: briefText(item?.premise, 36) })).filter(item => item.premise) : [],
-    recentHistory: Array.isArray(source.recentHistory) ? source.recentHistory.slice(0, 1).map(item => ({
-      text: briefText(item?.text, 24)
+    recentHistory: Array.isArray(source.recentHistory) ? source.recentHistory.slice(0, recentHistoryItems).map(item => ({
+      text: briefText(item?.text, recentHistoryTextChars)
     })).filter(item => item.text) : []
   };
   // Keep actionable editorial feedback and the repair instruction intact.
   // History, vocabulary and inspiration yield before those protected fields.
-  if (JSON.stringify(compact).length > maxChars) delete compact.recentHistory;
   if (JSON.stringify(compact).length > maxChars) delete compact.cockneyVocabulary;
   if (JSON.stringify(compact).length > maxChars) delete compact.inspiration;
   if (JSON.stringify(compact).length > maxChars) delete compact.ideaPromptPool;
   if (JSON.stringify(compact).length > maxChars) compact.research = compact.research.map(item => ({ title: briefText(item.title, 64), summary: briefText(item.summary, 24) }));
+  if (JSON.stringify(compact).length > maxChars) delete compact.recentHistory;
   if (JSON.stringify(compact).length > maxChars) compact.rules = briefStrings(compact.rules, 1, 24);
   if (JSON.stringify(compact).length > maxChars && !preserveFeedback) delete compact.writingFeedbackRules;
   return compact;
@@ -306,13 +307,13 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
   }
 
   if (Array.isArray(source.recentHistory)) {
-    compact.recentHistory = source.recentHistory.slice(0, compactMode ? 1 : 4).map(item => ({
+    compact.recentHistory = source.recentHistory.slice(0, compactScheduledPostPrompt ? 6 : compactMode ? 1 : 4).map(item => ({
       ...(!compactMode ? {
         topicKey: briefText(item?.topicKey, 48),
         structureKey: briefText(item?.structureKey, 48),
         openingKey: briefText(item?.openingKey, 48)
       } : {}),
-      text: briefText(item?.text, compactNotificationPrompt ? 40 : compactDiscussionPrompt ? 40 : 160)
+      text: briefText(item?.text, compactScheduledPostPrompt ? 120 : compactNotificationPrompt ? 40 : compactDiscussionPrompt ? 40 : 160)
     }));
   }
 
@@ -563,7 +564,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : ''
     };
     const retainedWritingFeedbackRules = (compactDiscussionPrompt || compactScheduledPostPrompt) && Array.isArray(rawBrief.writingFeedbackRules)
-      ? rawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 180) : compactDiscussionPrompt ? 180 : 110)).filter(Boolean)
+      ? rawBrief.writingFeedbackRules.slice(0, compactScheduledPostPrompt ? 2 : 4).map(item => briefText(item, compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 120) : compactDiscussionPrompt ? 180 : 110)).filter(Boolean)
       : compactNotificationPrompt && Array.isArray(rawBrief.writingFeedbackRules)
         ? rawBrief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 60)).filter(Boolean)
         : [];
@@ -585,7 +586,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             repairAttempt > 0 ? 260 : 72,
         repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
         feedbackLimit: compactDiscussionPrompt ? 180 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 180) : 60,
-        feedbackItems: compactScheduledPostPrompt && inputLimit <= 2_000 ? 4 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
+        feedbackItems: compactScheduledPostPrompt ? 2 : compactDiscussionPrompt ? 4 : 3,
+        recentHistoryItems: compactScheduledPostPrompt ? 6 : 1,
+        recentHistoryTextChars: compactScheduledPostPrompt ? 120 : 24,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt
       });
       // Learned editorial rules are protected; optional inspiration and history yield.
