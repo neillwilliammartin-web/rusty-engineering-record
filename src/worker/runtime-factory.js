@@ -267,7 +267,7 @@ export function createRustyWorkerRuntime(env, {
     sharedDraftHistoryPromise ??= (async () => {
       try {
         return typeof runtime.repository.listPostDraftHistory === 'function'
-          ? await runtime.repository.listPostDraftHistory(40) : [];
+          ? await runtime.repository.listPostDraftHistory(5000) : [];
       } catch { return []; }
     })();
     sharedPublicActionHistoryPromise ??= (async () => {
