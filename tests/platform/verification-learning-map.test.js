@@ -83,6 +83,7 @@ test('solver receives every distinct recorded local verification failure, not on
   );
   assert.equal(keys.length, 13);
   assert.equal((capturedPrompt.match(/^Rule:/gmu) ?? []).length, 13);
+  assert.match(capturedPrompt, /Rule: Quote complete operand phrases and the exact final question/u);
   assert.ok(capturedPrompt.length <= 2_300);
 });
 
