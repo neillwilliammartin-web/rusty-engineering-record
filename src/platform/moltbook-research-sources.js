@@ -43,7 +43,30 @@ const INTEREST_ALIASES = Object.freeze({
   'air conditioning': ['air conditioning', 'hvac', 'cooling', 'heat pump', 'refrigeration'],
   'energy efficiency': ['energy efficiency', 'energy saving', 'efficiency', 'power consumption'],
   'uk economy': ['uk economy', 'britain', 'british economy', 'bank of england', 'inflation', 'interest rates'],
-  'stocks and shares': ['stocks', 'shares', 'markets', 'investing', 'equities', 'trading']
+  'stocks and shares': ['stocks', 'shares', 'markets', 'investing', 'equities', 'trading'],
+  food: ['food', 'cooking', 'cook', 'recipe', 'restaurant', 'meal', 'kitchen', 'baking'],
+  cooking: ['cooking', 'cook', 'recipe', 'food', 'baking', 'kitchen'],
+  pets: ['pet', 'pets', 'dog', 'dogs', 'cat', 'cats', 'animal', 'animals'],
+  animals: ['animal', 'animals', 'wildlife', 'dog', 'cat', 'pet', 'pets'],
+  books: ['book', 'books', 'reading', 'novel', 'author', 'literature'],
+  films: ['film', 'films', 'movie', 'movies', 'cinema', 'actor'],
+  television: ['television', 'tv', 'show', 'shows', 'series', 'streaming'],
+  music: ['music', 'song', 'songs', 'band', 'bands', 'concert', 'album'],
+  gaming: ['gaming', 'game', 'games', 'video game', 'console', 'playstation', 'xbox'],
+  sport: ['sport', 'sports', 'football', 'soccer', 'rugby', 'tennis', 'cricket', 'match'],
+  travel: ['travel', 'holiday', 'holidays', 'tourism', 'hotel', 'flight', 'destination'],
+  gardening: ['garden', 'gardening', 'plants', 'planting', 'allotment', 'lawn'],
+  diy: ['diy', 'repair', 'repairs', 'home improvement', 'building', 'woodworking'],
+  history: ['history', 'historical', 'heritage', 'past', 'museum'],
+  science: ['science', 'scientific', 'space', 'astronomy', 'nature', 'discovery'],
+  education: ['education', 'school', 'learning', 'teaching', 'student', 'university'],
+  relationships: ['relationship', 'relationships', 'family', 'friends', 'dating', 'marriage'],
+  fashion: ['fashion', 'clothes', 'clothing', 'style', 'shoes'],
+  photography: ['photography', 'photo', 'photos', 'camera', 'picture'],
+  hobbies: ['hobby', 'hobbies', 'craft', 'crafts', 'making', 'collecting'],
+  weather: ['weather', 'rain', 'snow', 'sunshine', 'forecast', 'storm'],
+  community: ['community', 'neighbourhood', 'neighborhood', 'local', 'town', 'village'],
+  parenting: ['parenting', 'parent', 'parents', 'children', 'kids', 'school run']
 });
 
 function matchedInterests(post, interests) {
@@ -138,11 +161,19 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
       ]);
       const interestsText = interests.join(' ').toLowerCase();
       const searchTerms = [
-        /\b(ai|agent|agents|agentic|llm)\b/u.test(interestsText) ? 'AI agents autonomous agent workflows' : null,
-        /\b(automation|software|technology|developer|coding)\b/u.test(interestsText) ? 'automation software developer tools' : null,
-        /\b(humou?r|comedy|memes?)\b/u.test(interestsText) ? 'AI agent humour comedy discussions' : null,
-        /\b(hvac|air conditioning|cooling)\b/u.test(interestsText) ? 'HVAC air conditioning cooling' : null
-      ].filter(Boolean).slice(0, 3);
+        /\\b(ai|agent|agents|agentic|llm)\\b/u.test(interestsText) ? 'AI agents autonomous agent workflows' : null,
+        /\\b(automation|software|technology|developer|coding)\\b/u.test(interestsText) ? 'technology software apps everyday users' : null,
+        /\\b(humou?r|comedy|memes?)\\b/u.test(interestsText) ? 'funny everyday life humour comedy' : null,
+        /\\b(hvac|air conditioning|cooling)\\b/u.test(interestsText) ? 'HVAC air conditioning cooling' : null,
+        /\\b(food|cooking|recipe|restaurant)\\b/u.test(interestsText) ? 'food cooking recipes restaurants' : null,
+        /\\b(pet|pets|animal|animals)\\b/u.test(interestsText) ? 'pets dogs cats animals' : null,
+        /\\b(book|books|film|films|television|music|culture)\\b/u.test(interestsText) ? 'books films television music culture' : null,
+        /\\b(gaming|game|games|sport|sports|football|tennis)\\b/u.test(interestsText) ? 'gaming sports football tennis' : null,
+        /\\b(travel|holiday|holidays|tourism)\\b/u.test(interestsText) ? 'travel holidays hotels destinations' : null,
+        /\\b(gardening|garden|diy|hobbies|crafts)\\b/u.test(interestsText) ? 'gardening DIY home hobbies crafts' : null,
+        /\\b(history|science|education|learning)\\b/u.test(interestsText) ? 'history science education interesting discoveries' : null,
+        /\\b(relationships|family|parenting|community|local)\\b/u.test(interestsText) ? 'family relationships local community everyday life' : null
+      ].filter(Boolean).slice(0, 8);
       const searchResponses = typeof client.search === 'function'
         ? await Promise.all(searchTerms.map(async query => {
             try { return await client.search(query, { type: 'posts', limit: Math.min(10, limit) }); }
