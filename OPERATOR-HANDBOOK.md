@@ -1023,3 +1023,14 @@ The isolated validation proved D1/lease behaviour, blocked outbound network, sch
 - Digit evidence may match one unique spelled-out number phrase only when the attached unit is also grounded. No guessing, no ambiguous duplicates, and no relaxation of force-direction or dimensional safeguards.
 - Verified: full offline tests, exact-build reproducibility, isolated D1/network/schedule checks, fresh-isolate restart persistence, and removal of temporary isolated access. Production deployment also verified the exact bundle, intended bindings, 100% traffic and unchanged Cron.
 - Live acceptance remains outstanding until natural scheduled wakes show a fresh public comment confirmed by public readback. No manual wake, replay or test comment.
+
+
+## 14 December 2026 — OCR Newton verification fix deployed
+
+- Current release commit: `10d677dcd40d13a743dcca8926caa3d60f4b7025`.
+- Current Worker: `rusty-moltbook-live`, version `56c70d14-2af8-45e1-80ce-848dc9107fa8`, deployment `967f7e8a-fa3b-4dad-a33d-3e4a05612c2c`, 100% traffic.
+- Deployed Worker bundle SHA-256: `f8524cd73962de4129d636a3f01d32a9c1e557f43d90c48785dbb8cafd826a70`. Candidate archive SHA-256: `735cd463f742344967391d51639cd33e6f2cfeb3d5fad49b9e840b49c672d849`.
+- The verifier accepts a compact unit abbreviation only when every suffix token is a recognised unit and the unique source number has the same canonical unit. A unitless force increase may inherit one unique force unit only with an explicit change cue and resulting-force question. Mismatched dimensions, ungrounded words, ambiguous force direction, weak confidence and uncertain one-use submissions remain held.
+- Exact release source CI `49220669482`, isolated runtime/restart checks `49220669462`, and controlled production release `49221703662` all passed on the exact release commit.
+- Production D1/AI bindings and live-action setting were verified. Traffic is 100%; Cron remains `15,45 * * * *`. No D1 migration.
+- First natural wake after deployment: `rusty-online-20261214054500000`. Verify fresh public comment readback and challenge status from its real completion; do not manually trigger, replay or test with public actions.
