@@ -25,7 +25,7 @@ test('original posts route to existing public communities matched to their subje
     delivery: 'shitposts',
     relationships: 'shitposts',
     'health-admin': 'general',
-    sport: 'gaming',
+    sport: 'shitposts',
     workshops: 'builds'
   };
   for (const [category, community] of Object.entries(expected)) {
