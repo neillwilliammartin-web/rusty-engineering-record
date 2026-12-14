@@ -457,7 +457,7 @@ function numericEvidenceOccursInSource(source, evidence) {
   // Models often render a spelled-out source number as digits ("twenty five"
   // -> "25"). Accept that representation only when one exact source number
   // phrase has the same value and its attached unit text also matches.
-  const match = String(evidence ?? '').trim().match(/^([+-]?\\d[\\d,]*(?:\\.\\d+)?)(.*)$/u);
+  const match = String(evidence ?? '').trim().match(/^([+-]?\d[\d,]*(?:\.\d+)?)(.*)$/u);
   if (!match) return false;
   const expected = Number(match[1].replace(/,/gu, ''));
   if (!Number.isFinite(expected)) return false;
@@ -501,7 +501,7 @@ function evidenceOccursInSource(source, evidence) {
       if (joined.length > phrase.length + 4) break;
     }
   }
-  return false;
+  return numericEvidenceOccursInSource(source, evidence);
 }
 
 function containsNoisyTerm(value, terms) {
