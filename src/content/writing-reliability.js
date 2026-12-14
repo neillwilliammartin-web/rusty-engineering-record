@@ -32,6 +32,8 @@ export function classifyWritingDraftOutcome(result, kind) {
     qualityCheckPassed: result?.accepted === true,
     outcomeClass,
     sloEligible,
-    sloPass: sloEligible && result?.accepted === true
+    sloPass: sloEligible && result?.accepted === true,
+    sloTargetPercent: 99,
+    sloVersion: 2
   });
 }
