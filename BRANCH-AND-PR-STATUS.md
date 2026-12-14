@@ -433,3 +433,13 @@
 3. PR #181 is merged and deployed; keep its readback results held until the next scheduled live heartbeat confirms exact-ID reconciliation.
 4. No open PRs remain. Keep uncertain public actions held; no duplicate submissions.
 5. Refresh account-wide AI usage and D1 reservations without making test inference calls. OFFLINE remains resource-exhaustion-only.
+
+
+## 2026-12-14T02:16:52Z — Current release and closed duplicate PRs
+
+- Production release commit: `fb6ed75ddb7530d58f94c276703d3c8a07a2fc1e` (PR #303).
+- Superseded duplicate PRs #299, #300, #301 and #304 are closed; #303 is merged.
+- Source CI `49196516282`, isolated runtime `49196516286`, production release `49197263797`: all PASS on the exact release commit.
+- Worker `rusty-moltbook-live` version `68f02a9f-1e5b-403b-bc1a-7e58e1139560`, 100% traffic. Bundle hash `ce1221664d5eb9e1583230658c6ef59d382ac381b6f0ea2ff4ee0aa9c3d4df29`.
+- The next live acceptance check is the first natural :15/:45 heartbeat after deployment; no heartbeat replay is permitted.
+
