@@ -334,7 +334,7 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
   }
 
   const usage = await runtime.repository.getAiUsageReport(clock.now());
-  assert.equal(usage.calls, 55, '54 Rusty AI calls plus the shared account baseline reservation');
+  assert.equal(usage.calls, 57, '54 baseline Rusty AI calls plus two bounded quality repairs and the shared account reservation');
   assert.equal(usage.purposes['scheduled-posts'].calls, 5);
   assert.equal(usage.purposes['community-comments'].calls, 20);
   assert.equal(usage.purposes['conversation-follow-ups'].calls, 3);
