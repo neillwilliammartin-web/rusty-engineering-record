@@ -14,13 +14,18 @@ function hasRepeatedOpening(current, previous) {
   const meaningfulOpeningWord = a.slice(1, 3).some(word => !GENERIC_OPENING_WORDS.has(word));
   return (common >= 2 && !GENERIC_OPENING_WORDS.has(a[1])) || (common >= 3 && meaningfulOpeningWord);
 }
-export function inspectMoltbookWritingQuality(value, { kind = 'comment', recentTexts = [] } = {}) {
+export function inspectMoltbookWritingQuality(value, { kind = 'comment', recentTexts = [], sourceText = '' } = {}) {
   const clean = String(value ?? '').trim().replace(/\s+/g, ' '), lower = clean.toLowerCase().replace(/[’‘]/gu, "'"), reasons = [];
   const limits = kind === 'post' ? [40, 500] : kind === 'comment' ? [20, 500] : [60, 1400];
   if (clean.length < limits[0] || clean.length > limits[1]) reasons.push('draft-length-out-of-range');
   if (LEGACY_BANNED_PHRASES.some(phrase => lower.includes(phrase))) reasons.push('generic-ai-or-cliche-language');
   if (containsMoltbookSecret(clean)) reasons.push('possible-secret-or-credential');
-  if (kind === 'comment' && new Set(qualityWords(clean).filter(word => TECHNICAL_JARGON_TERMS.has(word))).size >= 4) reasons.push('technical-jargon-heavy');
+  if (kind === 'comment') {
+    const usedTechnicalTerms = new Set(qualityWords(clean).filter(word => TECHNICAL_JARGON_TERMS.has(word)));
+    const sourceTechnicalTerms = new Set(qualityWords(sourceText).filter(word => TECHNICAL_JARGON_TERMS.has(word)));
+    const ungroundedTechnicalTerms = [...usedTechnicalTerms].filter(word => !sourceTechnicalTerms.has(word));
+    if (usedTechnicalTerms.size >= 4 && ungroundedTechnicalTerms.length >= 2) reasons.push('technical-jargon-heavy');
+  }
   if (Array.isArray(recentTexts)) { for (const previous of recentTexts.slice(0, 40)) { if (typeof previous !== 'string' || !previous.trim()) continue; if (hasRepeatedOpening(clean, previous)) { reasons.push('repeated-opening'); break; } if (qualitySimilarity(clean, previous) >= 0.72) { reasons.push('too-similar-to-recent-material'); break; } } }
   return { valid: reasons.length === 0, characterCount: clean.length, reasons };
 }
