@@ -797,7 +797,7 @@ test('follow planning skips an agent positively observed in the partial followin
   assert.equal(profileReads, 0);
 });
 
-test('follow planning safely defers when the current following feed is unavailable', async t => {
+test('follow planning queues eligible candidates when the following feed is unavailable and relies on idempotent follow confirmation', async t => {
   const { repository: researchRepository } = await temporaryRepository(t);
   const jobs = [];
   const repository = {
@@ -840,14 +840,13 @@ test('follow planning safely defers when the current following feed is unavailab
     settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxFollowsPerDay: 3 },
     sources, repository, ownAgentName: 'Rusty'
   });
-  assert.equal(result.followJobsQueued ?? 0, 0);
-  assert.equal(jobs.length, 0);
-  assert.equal(profileReads, 0, 'do not profile-check or queue a speculative follow without a readable following list');
-  assert.equal(result.followPlanning.status, 'deferred');
-  assert.equal(result.followPlanning.reason, 'following-state-unavailable');
-  assert.equal(result.followPlanning.retryAt, '2026-12-14T12:15:00.000Z');
-  assert.ok(result.warnings.some(warning => warning.includes('following-read')));
-  assert.equal(await repository.getSchedule('follow-planning'), '2026-12-14T12:15:00.000Z');
+  assert.equal(result.followJobsQueued, 1);
+  assert.equal(jobs.length, 1);
+  assert.equal(profileReads, 1, 'the candidate profile is still checked before an idempotent follow action is queued');
+  assert.equal(result.followPlanning.status, 'checked');
+  assert.equal(result.followPlanning.jobsQueued, 1);
+  assert.ok(result.warnings.some(warning => warning.includes('following-read-failed')));
+
 });
 
 test('a conversation is closed naturally when the AI judges the exchange finished', async t => {
