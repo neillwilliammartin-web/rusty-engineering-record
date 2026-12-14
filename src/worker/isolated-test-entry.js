@@ -417,6 +417,7 @@ export default {
             ).bind('heartbeat_report', heartbeatId).first();
             try { savedReport = row?.payload_json ? JSON.parse(row.payload_json) : null; }
             catch { savedReport = null; }
+            if (savedReport) console.log('ISOLATED_SAVED_REPORT_DEBUG', JSON.stringify({id: heartbeatId, counts: savedReport.counts, events: savedReport.events?.map(event => ({type:event.type,description:event.description,details:event.details}))}));
           }
           scheduledProofSteps.push({
             ran: step?.ran === true,
