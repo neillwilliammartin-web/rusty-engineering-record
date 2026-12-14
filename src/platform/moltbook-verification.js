@@ -2049,7 +2049,10 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const r = await ai.run(model, {
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
-      max_tokens: 192,
+      // The previous 192-token ceiling truncated valid structured parses on
+      // longer OCR-heavy prompts. Keep the larger response inside the existing
+      // accounted runner limit (512); local evidence checks remain mandatory.
+      max_tokens: 384,
       response_format: { type: 'json_object' },
       reasoning_effort: 'low',
       chat_template_kwargs: { enable_thinking: false }
