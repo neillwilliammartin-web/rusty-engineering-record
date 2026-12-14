@@ -198,7 +198,7 @@ test('the recent roadwork-style filler does not pass the comic-turn gate', () =>
     "Just saw a roadwork sign claiming delays are being caused by the sign itself explaining the delays. It’s absolute nonsense, because the point is the traffic is actually moving faster than the explanation. It’s a bit of a cheeky loop, isn't it?",
     { kind: 'post' }
   );
-  assert.equal(review.scores.witAndEdge, 1);
+  assert.equal(review.scores.witAndEdge, 0);
   assert.ok(review.failedCategories.includes('witAndEdge'));
 });
 
