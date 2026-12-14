@@ -339,9 +339,18 @@ export function createRustyWorkerRuntime(env, {
 
   const rememberRecentComment = (drafted) => {
     const text = typeof drafted?.text === 'string' ? drafted.text.trim() : '';
-    if (!text) return;
-    sharedPublicCommentHistory = [{ createdAt: clock.now(), text: text.slice(0, 500) }, ...(sharedPublicCommentHistory ?? [])]
+    if (!text || text === '[END]' || text === '[SKIP]') return;
+    const record = {
+      createdAt: clock.now(),
+      text: text.slice(0, 500),
+      openingText: text.split(/\s+/u).slice(0, 5).join(' '),
+      status: 'accepted',
+      purpose: 'community-comment'
+    };
+    sharedPublicCommentHistory = [record, ...(sharedPublicCommentHistory ?? [])]
       .filter((item, index, all) => all.findIndex(other => other.text === item.text) === index).slice(0, 40);
+    sharedCommentHistory = [record, ...(sharedCommentHistory ?? [])]
+      .filter((item, index, all) => all.findIndex(other => (other.text ?? other.openingText) === (item.text ?? item.openingText)) === index).slice(0, 40);
   };
 
   const recordWritingDraftFeedback = async (input, result, kind, lane) => {
@@ -526,6 +535,7 @@ export function createRustyWorkerRuntime(env, {
       maxInputChars: input.maxInputChars ?? purposeInputLimits[purpose] ?? (compactNotification ? 2_048 : undefined),
       compactPrompt: input.compactPrompt ?? (kind === 'post' ? 'scheduled-post' : purpose === 'initial-discussion-comment' ? 'initial-discussion' : compactNotification ? true : undefined)
     });
+    if (kind === 'comment' && purpose === 'conversation-follow-up' && drafted?.accepted === true && drafted.text === '[END]') return drafted;
     if (kind === 'comment' && drafted?.accepted === true) rememberRecentComment(drafted);
     if (drafted?.accepted !== true) await recordWritingDraftFeedback(input, drafted, kind, lane);
     await recordWritingDraftOutcome(input, drafted, kind, lane);
