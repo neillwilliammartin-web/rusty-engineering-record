@@ -152,7 +152,7 @@ const variedComments = [
       context: 'Read the earlier exchange and respond directly to the new point.', writingBrief: commentBrief
     }));
   }
-  for (let index = 0; index < 12; index += 1) {
+  for (let index = 0; index < 10; index += 1) {
     accepted.push(await runtime.writing.draftComment({
       purpose: 'initial-discussion-comment', maxOutputTokens: 120,
       subject: `First comment ${index + 1}`, sourceText: 'A new discussion with a clear point.',
@@ -162,7 +162,7 @@ const variedComments = [
 
   // Ten notification replies use the same adapter as the live inbox path.
   const notificationWriter = createMoltbookCommentDraftAdapter(input => runtime.writing.draftComment(input));
-  for (let index = 0; index < 10; index += 1) {
+  for (let index = 0; index < 12; index += 1) {
     accepted.push(await notificationWriter({
       purpose: 'notification-reply', subject: `Notification ${index + 1}`,
       sourceText: `A person replied to Rusty on thread ${index + 1}.`,
