@@ -738,7 +738,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
               ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 60)) : [],
             recentHistory: Array.isArray(brief.recentHistory)
-              ? brief.recentHistory.slice(-1).map(item => briefText(item?.text, 40)).filter(Boolean) : []
+              ? brief.recentHistory.slice(0, 1).map(item => briefText(item?.text, 40)).filter(Boolean) : []
           }
         : {
             instruction: typeof compactBriefSource.instruction === 'string' ? compactBriefSource.instruction.slice(0, briefLimit <= 1500 ? 90 : 180) : '',
