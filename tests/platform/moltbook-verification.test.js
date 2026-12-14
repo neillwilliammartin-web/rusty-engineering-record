@@ -688,7 +688,7 @@ test('challenge solver distinguishes an identical-force-source count from vector
   assert.equal(prompts.length, 2);
   for (const prompt of prompts) {
     assert.match(prompt, /In opE quote only the source words or symbol proving/u);
-    assert.match(prompt, /each lobster has N newtons of claw force and M lobsters push together means N × M/iu);
+    assert.match(prompt, /A count of identical force sources is a scalar multiplier, not vector addition/iu);
     assert.match(prompt, /count only the same named source/iu);
     assert.match(prompt, /Quote “thirty two”, not 32/iu);
     assert.match(prompt, /Separate force vectors require explicit same\/opposite direction; scalar counts of identical sources do not/u);
