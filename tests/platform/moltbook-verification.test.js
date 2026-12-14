@@ -127,6 +127,8 @@ test('one transient solver-provider failure gets one bounded internal retry befo
   assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_claw_scalar_retry', answer: '60.00' }]);
   assert.ok(saved.some(record => record.status === 'failed' && record.reason === 'challenge-solver-failed'));
   assert.equal(saved.at(-1).status, 'verified');
+  assert.equal(saved.at(-1).challengeSloVersion, 3);
+  assert.equal(saved.at(-1).challengeSloTargetPercent, 99);
   assert.deepEqual(saved.at(-1).verifiedInterpretation.solverPasses, [1, 6]);
 });
 
