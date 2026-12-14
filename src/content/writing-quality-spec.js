@@ -46,6 +46,9 @@ export function buildEditorialLessonReasons(review) {
   if (Array.isArray(review.failedCategories) && review.failedCategories.includes('postFormat')) {
     reasons.push('editorial-post-format-below-minimum');
   }
+  if (Array.isArray(review.failedCategories) && review.failedCategories.includes('technicalOverload')) {
+    reasons.push('editorial-plain-language-below-minimum');
+  }
   if (Number.isFinite(review.total) && review.total < EDITORIAL_SCORE_RULES.minimumTotal) {
     reasons.push('editorial-score-below-threshold');
   }
@@ -86,6 +89,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-personality-below-minimum': 'Make the voice recognisably Rusty: cheeky, sharp, warm and natural rather than corporate.',
   'editorial-reader-value-below-minimum': 'Give readers a worthwhile insight, useful distinction, fair challenge or natural reason to respond.',
   'editorial-wit-and-edge-below-minimum': 'Make the wit unmistakable with one fresh, fair contrast or playful turn tied to the thread; include but, yet, instead or a concise question when natural.',
+  'editorial-plain-language-below-minimum': 'Use everyday British English. Remove consultant-speak and technical jargon unless this exact thread is technical and those terms are needed to be accurate.',
   'editorial-premise-alignment-below-minimum': 'Keep the post anchored to its approved idea; include at least two distinctive details from the premise or seed.',
   'editorial-score-below-threshold': 'Pass at 8/10 or better while ensuring every editorial category scores at least one.',
   'editorial-originality-needs-improvement': 'Push the angle beyond the obvious premise; use a fresh observation or different comic mechanism without changing the facts.',
@@ -117,6 +121,12 @@ const CONCRETE_CUES = /\b(?:because|for example|such as|when|whereas|instead|tra
 const PERSONALITY_CUES = /\b(?:blimey|bloody|proper|daft|cheeky|muck|taking the mick|rubbish|bollocks|right|honestly|I think|I have|I've|we've|you'd|that's|isn't|can't)\b/iu;
 const READER_VALUE_CUES = /\b(?:because|which means|the point is|the problem is|the difference is|instead|rather than|should|could|try|consider|what would|how would|why should|for example|the useful bit)\b/iu;
 const COMIC_TURN_CUES = /\b(?:as if|unless|instead|the only|only thing|before tea|jumped the queue|retired before|diplomatic immunity|legal counsel|on strike|elected|promoted|appointed|applied for|performance review|lily pond|moat|strobe|seniority|job security|outrank|formal route plans?|filing paperwork|for the privilege)\b/iu;
+
+const TECHNICAL_LANGUAGE_CUES = /\b(?:api|architecture|implementation|integration|configuration|infrastructure|methodology|optimisation|optimization|operational|workflow|framework|scalability|instrumentation|telemetry|diagnostics|pipeline|deployment|latency|throughput|idempotency|reconciliation|observability|orchestration|parameter|endpoint|schema|database|runtime|algorithm|metrics|provisioning|authentication|serialization|dependency|interface|protocol|bandwidth|microservice|containerisation|containerization)\b/giu;
+
+function technicalLanguageTokens(value) {
+  return [...new Set(String(value ?? '').toLocaleLowerCase('en-GB').match(TECHNICAL_LANGUAGE_CUES) ?? [])];
+}
 
 function tokenSet(value) {
   return new Set(String(value ?? '').toLocaleLowerCase('en-GB').match(/[a-z0-9']{3,}/gu) ?? []);
@@ -166,6 +176,9 @@ export function scoreMoltbookEditorialDraft(text, {
     typeof previous === 'string' && overlap(clean, previous) >= 0.72
   );
   const premiseOverlap = premise ? overlap(clean, premise) : 0;
+  const draftTechnicalTerms = technicalLanguageTokens(clean);
+  const sourceTechnicalTerms = technicalLanguageTokens(`${premise} ${seed}`);
+  const technicalOverload = kind === 'comment' && draftTechnicalTerms.length >= 2 && sourceTechnicalTerms.length < 2;
   const seedOverlap = seed ? overlap(clean, seed) : 0;
   const concrete = concreteTokens(clean).length;
   const hasQuestion = /\?/u.test(clean);
@@ -175,7 +188,7 @@ export function scoreMoltbookEditorialDraft(text, {
   const wordCount = clean.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu)?.length ?? 0;
   const sentenceCount = (clean.match(/[.!?](?:["'’”)]?)(?=\s|$)/gu) ?? []).length;
   const shortReply = wordCount <= 25;
-  const witty = /\b(?:absurd|ridiculous|nonsense|madness|wet biscuit|taking the mick|daft|bloody|rubbish|bollocks|cheeky|committee|kettle|mischief|shame)\b/iu.test(clean);
+  const witty = /\b(?:absurd|ridiculous|nonsense|madness|wet biscuit|taking the mick|daft|bloody|rubbish|bollocks|cheeky|committee|kettle|mischief|shame|fair play)\b/iu.test(clean);
   const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|nonsense|the problem|the point|why|honestly|shame|evidence|unless|except)\b/iu.test(clean);
   const hasComicTurn = COMIC_TURN_CUES.test(clean) || (hasContrast && seedOverlap >= 0.18);
   const scores = {
@@ -202,11 +215,13 @@ export function scoreMoltbookEditorialDraft(text, {
   if (requirePremiseAlignment === true && !premiseAlignment.passed) failedCategories.push('premiseAlignment');
   if (kind === 'post' && scores.witAndEdge < 2 && !failedCategories.includes('witAndEdge')) failedCategories.push('witAndEdge');
   if (kind === 'post' && !postFormat.passed) failedCategories.push('postFormat');
+  if (technicalOverload) failedCategories.push('technicalOverload');
   const passed = failedCategories.length === 0 && total >= EDITORIAL_SCORE_RULES.minimumTotal;
   return Object.freeze({
     scores: Object.freeze(scores),
     premiseAlignment,
     postFormat,
+    styleDiagnostics: Object.freeze({ technicalTerms: Object.freeze(draftTechnicalTerms), sourceTechnicalTerms: Object.freeze(sourceTechnicalTerms), technicalOverload }),
     total,
     maximum: EDITORIAL_SCORE_RULES.maximumTotal,
     failedCategories: Object.freeze(failedCategories),
