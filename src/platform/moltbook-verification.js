@@ -1105,9 +1105,9 @@ function deriveExplicitScalarMultiplier(challengeText) {
 
 
 function normaliseForceSourceEntity(value) {
-  return String(value ?? '')
-    .replace(/loobster/gu, 'lobster')
+  return collapseRepeatedLetters(normalizeEvidence(String(value ?? '')))
     .replace(/lobors?$/u, 'lobster')
+    .replace(/lobsterr$/u, 'lobster')
     .replace(/s$/u, '');
 }
 
