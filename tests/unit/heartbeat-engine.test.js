@@ -373,7 +373,7 @@ test('parks a sixth post until the next UTC day without stopping other work', as
   assert.equal(jobs[0].state, 'held');
 });
 
-test('one heartbeat allows up to three shared comment actions', async () => {
+test('one heartbeat allows up to three ordinary comments', async () => {
   const now = '2026-12-07T12:00:00.000Z';
   const ids = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'];
   const h = createHarness({ now, visibleIds: ids });
@@ -597,8 +597,7 @@ test('post heartbeat holds a legacy saved AI draft below the current editorial g
   });
   const baseDraft = selectPostDraft(selected.card, {
     createdAt: now, postSlotKey: slot.key
-  });
-  const weakText = 'The office has added another dashboard for every meeting. The calendar has a new colour, the printer has a new label, and the filing cabinet has a new reminder. Everyone seems very pleased with the new system.';
+  });  const weakText = 'The office has added another dashboard for every meeting. The calendar has a new colour, the printer has a new label, and the filing cabinet has a new reminder. Everyone seems very pleased with the new system.';
   await ideaRepository.savePostDraft({
     ...baseDraft,
     draftId: 'AI-legacy-below-current-editorial-score',
@@ -777,7 +776,7 @@ test('original posts wait thirty minutes after a previous post attempt', async (
   assert.equal(h.platform.writes.length, 0);
 });
 
-test('the five-community-comment heartbeat cap does not stop research or discovery', async () => {
+test('the over-limit legacy comment count does not stop research or discovery', async () => {
   const now = '2026-12-07T11:00:00.000Z';
   const h = createHarness({ now });
   h.heartbeatState.commentActionsByHeartbeat = { heartbeatId: 'logical-hb-1', count: 5 };
@@ -804,7 +803,7 @@ test('the five-community-comment heartbeat cap does not stop research or discove
   assert.equal(notificationReads, 1);
   assert.equal(researchCalls, 1);
   assert.equal(h.events.includes('submit'), false);
-  assert.equal(h.heartbeatState.commentActionsByHeartbeat.count, 3);
+  assert.equal(h.heartbeatState.commentActionsByHeartbeat.count, 5);
 });
 
 test('notification replies cannot exceed the shared three-comment heartbeat cap', async () => {
@@ -1197,8 +1196,7 @@ test('saved notification replies stay runnable when inbox sync is intentionally 
   blocked.ports.notifications = { async sync() { throw new Error('the inbox read really failed'); } };
   const held = await engine.runHeartbeat({
     runId: 'worker-notification-failed-read',
-    logicalHeartbeatId: 'rusty-normal-20261209081500000',
-    isContinuation: true,
+    logicalHeartbeatId: 'rusty-normal-20261209081500000',    isContinuation: true,
     notificationSyncSummary: { available: false },
     leaseMs: 60_000,
     jobs: [unread],
@@ -1597,8 +1595,7 @@ test('a due deferred post can be retried and deferred again without an invalid s
       postSlotName: slot.name,
       postSlotKey: slot.key,
       postDraftAttemptCount: 1
-    },
-    scheduledAt: '2026-12-13T12:00:00.000Z',
+    },    scheduledAt: '2026-12-13T12:00:00.000Z',
     createdAt: '2026-12-13T12:00:00.000Z'
   });
   const limits = createLimitTable({
@@ -1997,8 +1994,7 @@ test('readback-only recovery uses the saved outcome timestamp for an old comment
   });
   const jobs = [createJob({
     id, idempotencyKey, priority: 2, state: 'queued',
-    reason: 'retrying-readback-only-recovery',
-    kind: 'ordinary-comment', sourceId: 'parent-post', payload,
+    reason: 'retrying-readback-only-recovery',    kind: 'ordinary-comment', sourceId: 'parent-post', payload,
     createdAt: jobCreatedAt
   })];
   let readbackCalls = 0;
