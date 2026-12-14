@@ -593,6 +593,62 @@ test('an explicit verification-required flag without a challenge is held and rec
   assert.equal(saved.reason, 'challenge-object-missing');
 });
 
+
+test('grounds a noisy compound speed phrase split across many OCR fragments', async () => {
+  const challengeText = String.raw`A] lO-bS tEr S^wImS| aT/ tW]eN-tY ThR eE MeTeRs~ PeR< SeCoNd, Um- bUt^ sLoW s| By/ SeV eN MeTeRs- PeR\\ SeCoNd, WhA{t Is- ThE} nEw~ SpEeD?`;
+  const passes = [];
+  const submissions = [];
+  const interpretation = {
+    operandA: 23, operandB: 7, operator: '-', confidence: 1,
+    aE: 'twentythree', bE: 'seven', opE: 'slows by', qE: 'What is the new speed?'
+  };
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-14T03:15:50.000Z'),
+    solveChallenge: async (_text, { pass }) => { passes.push(pass); return interpretation; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_noisy_compound_speed',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T03:20:00.000Z'
+  } } });
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.deepEqual(passes, [1, 2]);
+  assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_noisy_compound_speed', answer: '16.00' }]);
+});
+
+test('accepts the source-grounded torque force-times-distance formula', async () => {
+  const challengeText = String.raw`A] lO b-StEr^ ClAw] ExErTs- FiFtEeN ]nEu- ToNs^ aNd/ lEvEr- ArM Is- ThReE {mEtErS,} HoW/ mUcH- ToRqUe^ (fOrCe*DiStAnCe)~ iS tHe- reSuLt? umm lxobqstwer`;
+  const passes = [];
+  const submissions = [];
+  const interpretation = {
+    operandA: 15, operandB: 3, operator: '*', confidence: 0.95,
+    aE: 'fifteen newtons', bE: 'three meters',
+    opE: 'force*distance', qE: 'How much torque (force*distance) is the result?'
+  };
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-14T03:16:00.000Z'),
+    solveChallenge: async (_text, { pass }) => { passes.push(pass); return interpretation; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_torque_formula',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T03:20:00.000Z'
+  } } });
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.deepEqual(passes, [1, 2]);
+  assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_torque_formula', answer: '45.00' }]);
+});
+
 test('failed answer is not retried',async()=>{
  let writes=0;
  const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:59:00Z'),
