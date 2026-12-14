@@ -76,7 +76,7 @@ test('AI writer reserves before inference and settles measured neurons', async (
     assert.ok(input.messages[0].content.includes('wet biscuit'));
     assert.equal(input.reasoning_effort, 'low');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
-    return { response: "That queue's a wet biscuit, but tracking arrivals beats another meeting about delays, mate.", usage: { neurons: 23.75 } };
+    return { response: "That queue's applied for witness protection; log arrivals before the next meeting.", usage: { neurons: 23.75 } };
   } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'comment', subject: 'A thread about queue delays and repeated meetings', context: 'The queue keeps backing up because no one tracks arrival times.', sourceText: 'The thread discusses queue delays, arrival times and repeated meetings.' });
   assert.equal(called, true);
@@ -365,7 +365,7 @@ test('the live editorial policy applies to original posts and allows one bounded
   const repo = repository();
   const outputs = [
     { response: 'A plain report about the weather and a routine day at work. The self-checkout asks customers for a reference before scanning their shopping. There is not much else to say about it.', usage: { neurons: 9 } },
-    { response: 'The self-checkout wants a character reference; even the biscuits need a witness.', usage: { neurons: 11 } }
+    { response: 'The self-checkout has called a solicitor; the biscuits are refusing to testify.', usage: { neurons: 11 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { return outputs.shift(); } },
@@ -437,9 +437,9 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   const draftArgs = {
     kind: 'post',
     purpose: 'scheduled-post',
-    subject: 'A harmless everyday observation',
-    context: 'A plain everyday observation can be made useful and funny without inventing facts.',
-    sourceText: 'People walked along the street and the shops opened as usual.',
+    subject: 'The self-checkout asks for a character reference',
+    context: 'The self-checkout asks customers for a reference before scanning their shopping.',
+    sourceText: 'The self-checkout asks customers for a reference before scanning their shopping.',
     writingBrief,
     compactPrompt: 'scheduled-post',
     maxInputChars: 1_800
@@ -452,8 +452,8 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   assert.equal(inputs.length, 2);
   for (const input of inputs) {
     const prompt = input.messages.map(message => message.content).join('\n');
-    assert.ok(prompt.includes('A harmless everyday observation'), 'request must retain its subject');
-    assert.ok(prompt.includes('People walked along the street'), 'request must retain grounded source material');
+    assert.ok(prompt.includes('The self-checkout asks for a character reference'), 'request must retain its subject');
+    assert.ok(prompt.includes('The self-checkout asks customers for a reference'), 'request must retain grounded source material');
     for (const lesson of lessons) assert.ok(prompt.includes(lesson), `missing protected lesson: ${lesson}`);
     assert.ok(input.messages.reduce((sum, message) => sum + message.content.length, 0) <= 1_800);
   }
@@ -468,7 +468,7 @@ test('scheduled-post compact prompt carries the ten newest creative fingerprints
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
-      return { response: 'The office kettle's called an emergency meeting; tea breaks are now on the agenda.', usage: { neurons: 14 } };
+      return { response: 'The office kettle's called an emergency meeting; tea breaks now require board approval.', usage: { neurons: 14 } };
     } },
     repository: repo, clock, enforceEditorialScore: true
   });
