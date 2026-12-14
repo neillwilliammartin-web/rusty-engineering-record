@@ -752,6 +752,9 @@ for (const scenario of [
     assert.match(firstPrompt, /challenge claims and reasoning/i);
     assert.match(firstPrompt, /adult humour, innuendo and natural swearing/i);
     assert.match(firstPrompt, /no threats, harassment, hateful slurs/i);
+    assert.match(firstPrompt, /Vary the opening from recent comments/i);
+    assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
+    assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from this thread/i);
       assert.match(firstPrompt, /Use dry wit or a playful turn only when it naturally fits/i);
@@ -760,6 +763,7 @@ for (const scenario of [
       assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
+    assert.match(repairPrompt, /Vary the opening from recent comments/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(repairPrompt, /Use one precise detail from the thread/i);
       assert.match(repairPrompt, /do not bolt on a joke or formulaic contrast/i);
