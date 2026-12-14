@@ -1298,9 +1298,10 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.match(prompt, /one precise thread detail/i);
   assert.match(prompt, /retain distinctive subject terms/i);
   assert.match(prompt, /one useful point/i);
-  assert.match(prompt, /Make one useful point,? (?:not a summary or bland agreement|rather than summarising or blandly agreeing); add a fresh implication/i);
-  assert.match(prompt, /thread-specific dry cue/i);
-  assert.match(prompt, /never force a joke, contrast, question, slang or catchphrase/i);
+  assert.match(prompt, /one fresh point in plain, everyday English/i);
+  assert.match(prompt, /Avoid technical jargon unless the thread genuinely needs it/i);
+  assert.match(prompt, /cheeky observation or dry punchline when it fits/i);
+  assert.match(prompt, /never bolt on a joke or formulaic contrast/i);
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
   assert.ok(prompt.length + userPrompt.length <= 5_200);
 });
@@ -1533,7 +1534,7 @@ for (const historical of [
       assert.match(prompts[0].messages[0].content, /8\/10/u);
     } else {
     const repairPrompt = prompts[1].messages[0].content;
-    assert.match(repairPrompt, /two precise details from the thread/u);
+    assert.match(repairPrompt, /one precise detail from this thread/u);
     assert.match(repairPrompt, /dry observation or playful turn/u);
     assert.match(repairPrompt, /natural, dry British voice/u);
     assert.match(repairPrompt, /Apply the failed-category lessons in Brief without turning the reply into a checklist/u);
