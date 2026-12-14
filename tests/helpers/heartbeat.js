@@ -1,6 +1,6 @@
 import { createFakeClock, createFakePlatform, createFakeStorage } from './fakes.js';
 import { createLimitTable } from '../../src/domain/limits.js';
-import { createResourceLedger } from '../../src/domain/resource-ledger.js';
+import { createResourceLedger, getBudgetDecision } from '../../src/domain/resource-ledger.js';
 
 export function createHarness({ now, visibleIds = [], saveIntent = true } = {}) {
   const clock = createFakeClock(now);
@@ -37,6 +37,7 @@ export function createHarness({ now, visibleIds = [], saveIntent = true } = {}) 
     commentReplyAttempts: { dailyLimit: 45 }
   });
   const ledger = createResourceLedger(limits, { clock });
+  storage.getBudgetSnapshot = async (bucket, at) => getBudgetDecision(ledger, bucket, at ?? clock.now());
   const nextHeartbeatAt = new Date(Date.parse(now) + 15 * 60_000).toISOString();
   const heartbeatState = {
     activeRun: null,
