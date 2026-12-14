@@ -112,6 +112,40 @@ test('the live 14:46 OCR challenge with an explicit length-versus-speed mismatch
     .every(attempt => attempt.localCheckFailures.includes('operand-dimensions-conflict')));
 });
 
+
+test('recognises the live OCR challenge as a length/speed conflict when the model abbreviates its evidence', async () => {
+  const challengeText = String.raw`A] lOoO b-StErRr S^wImS\\\\ aT tWeNtY tHrEe{ cEeNtIiMeTeRs} /pEr ~sEeCoNd, Um- aCcElErAtEs| bY sEvEn< cEeNtI meTeRs>, wHaT| iS tHe- nEw~ sPeEd?`;
+  const parses = [];
+  const submissions = [];
+  const interpretation = {
+    operandA: 23, operandB: 7, operator: '+', confidence: 0.95,
+    aE: '23cM/s', bE: '7cM/s',
+    opE: 'aCcElErAtEs| bY', qE: 'wHaT| iS tHe- nEw~ sPeEd?'
+  };
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-14T02:16:10.000Z'),
+    solveChallenge: async (_text, context) => { parses.push(context.pass); return interpretation; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_live_ocr_abbreviated',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T02:30:00.000Z'
+  } } }, { actionId: 'live-ocr-abbreviated-evidence', kind: 'thread-participation' });
+
+  assert.equal(out.status, 'quarantined');
+  assert.equal(out.reason, 'challenge-solution-failed-local-checks');
+  assert.equal(out.verificationAttemptCount, 2);
+  assert.deepEqual(parses, [1, 2], 'the same source-grounded dimension conflict stops further AI attempts');
+  assert.equal(submissions.length, 0, 'distance must never be added to speed');
+  assert.ok(out.verificationAttempts.every(attempt =>
+    attempt.localCheckFailures.includes('operand-dimensions-conflict')));
+});
+
 test('a definite failed challenge submission is recorded once and is never retried', async () => {
   const submissions = [];
   const saved = [];
