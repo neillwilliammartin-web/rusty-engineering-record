@@ -651,7 +651,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             ? { writingFeedbackRules: repairLessonsForRetry } : {})
         },
         maxOutputTokens: Math.min(repairOutputTokens, boundedRepairTokens),
-        maxInputChars: communityRepair ? 900 : inputLimit,
+        maxInputChars: communityRepair ? 1_400 : inputLimit,
         compactPrompt: communityRepair ? 'community-repair' : compactPrompt,
         repairAttempt: repairAttempt + 1 });
       return { ...repaired, repairAttempts: repairAttempt + 1, firstAttemptFailure: failureReason, firstAttemptDiagnostics: { reasons } };
