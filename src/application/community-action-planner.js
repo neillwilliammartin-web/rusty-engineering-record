@@ -8,7 +8,6 @@ const FOLLOW_EVIDENCE_DAYS = 2;
 const FOLLOW_MIN_SCORE = 5;
 const THREAD_MIN_SCORE = 4;
 const MAX_FOLLOWS_PER_DAY = 3;
-const MAX_ORDINARY_COMMENTS_PER_DAY = 45;
 
 const cleanText = (value, field, max = 2_000) => {
   if (typeof value !== 'string' || !value.trim() || value.length > max) {
@@ -125,11 +124,9 @@ export function planCommunityActionJobs({
   mutedThreadIds = [],
   existingIdempotencyKeys = [],
   followsToday = 0,
-  ordinaryCommentsToday = 0,
   sharedCommentRepliesToday = 0,
   budgetSnapshot = null,
   maxFollowsPerDay = MAX_FOLLOWS_PER_DAY,
-  maxOrdinaryCommentsPerDay = MAX_ORDINARY_COMMENTS_PER_DAY,
   now
 } = {}) {
   const observedAt = nowIso(now);
@@ -138,7 +135,6 @@ export function planCommunityActionJobs({
   const existing = new Set(uniqueStrings(existingIdempotencyKeys));
   if (!Array.isArray(followCandidates) || !Array.isArray(discussions)) throw new TypeError('followCandidates and discussions must be arrays');
   const followLimit = Math.min(MAX_FOLLOWS_PER_DAY, count(maxFollowsPerDay, 'maxFollowsPerDay'));
-  const commentLimit = Math.min(MAX_ORDINARY_COMMENTS_PER_DAY, count(maxOrdinaryCommentsPerDay, 'maxOrdinaryCommentsPerDay'));
   if (budgetSnapshot !== null && budgetSnapshot.dayUtc !== observedAt.slice(0, 10)) throw new Error('community action budget snapshot is for a different UTC day');
   const persistedFollowCount = budgetSnapshot === null ? followsToday : budgetSnapshot.buckets?.follow?.committed;
   const followSlots = Math.max(0, followLimit - count(persistedFollowCount, 'persisted follow count'));
@@ -146,7 +142,7 @@ export function planCommunityActionJobs({
   // comments and notification replies. Subtracting the joined sub-bucket again
   // would recreate the very hidden 30-action ceiling this planner must avoid.
   const sharedCount = count(sharedCommentRepliesToday, 'shared comment/reply count');
-  const commentSlots = Math.max(0, Math.min(commentLimit, COMMENT_POLICY.PER_DAY) - sharedCount);
+  const commentSlots = Math.max(0, COMMENT_POLICY.PER_DAY - sharedCount);
   const jobs = [];
   const held = [];
 
