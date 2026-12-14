@@ -1270,12 +1270,12 @@ function normalizeChallengeSolverOutput(value) {
 function deriveRepeatedForceSourceSolution(challengeText, questionEvidence = null) {
   const normalizedSource = normalizeEvidence(challengeText);
   const derivedQuestion = deriveQuestionEvidence(challengeText);
-  const rawQuestion = String(challengeText ?? '').match(/what[^?]*\\?/iu)?.[0] ?? null;
+  const rawQuestion = String(challengeText ?? '').match(/what[^?]*\?/iu)?.[0] ?? null;
   const question = rawQuestion || derivedQuestion || questionEvidence;
   const numberWords = [...new Set([...NUMBER_WORD_VALUES.keys()].map(normalizeEvidence))]
     .sort((left, right) => right.length - left.length)
-    .map(word => word.replace(/[.*+?^${}()|[\\]\\\\]/gu, '\\\\$&'));
-  const numberPattern = '(?:' + numberWords.join('|') + '|\\\\d+(?:\\\\.\\\\d+)?)';
+    .map(word => word.replace(/[.*+?^${}()|[\]\\]/gu, '\\    .map(word => word.replace(/[.*+?^${}()|[\\]\\\\]/gu, '\\\\$&'));'));
+  const numberPattern = '(?:' + numberWords.join('|') + '|\\d+(?:\\.\\d+)?)';
   const structure = new RegExp('eachlobster(?:um)?has(' + numberPattern +
     ')newtons?clawforceand(' + numberPattern + ')lobster.*?pushtogether', 'u');
   const match = structure.exec(normalizedSource);
