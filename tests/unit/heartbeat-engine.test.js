@@ -807,24 +807,23 @@ test('the five-community-comment heartbeat cap does not stop research or discove
   assert.equal(h.heartbeatState.commentActionsByHeartbeat.count, 5);
 });
 
-test('a notification reply can still run after the five community-comment slots are used', async () => {
+test('notification replies cannot exceed the shared three-comment heartbeat cap', async () => {
   const now = '2026-12-07T11:15:00.000Z';
   const h = createHarness({ now, visibleIds: ['notification-at-cap'] });
   h.heartbeatState.commentActionsByHeartbeat = { heartbeatId: 'logical-hb-1', count: 3 };
 
   const result = await engine.runHeartbeat({
-    runId: 'run-notification-separate-cap',
+    runId: 'run-notification-shared-cap',
     logicalHeartbeatId: 'logical-hb-1',
     leaseMs: 60_000,
     jobs: [job('notification-at-cap', 'notification-reply', 3, now)],
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(result.status, 'processed');
-  assert.equal(result.job.kind, 'notification-reply');
-  assert.equal(h.events.includes('submit'), true);
+  assert.equal(result.status, 'idle');
+  assert.equal(h.events.includes('submit'), false);
   assert.equal(h.heartbeatState.commentActionsByHeartbeat.count, 3);
-  assert.equal(h.heartbeatState.notificationReplyActionsByHeartbeat.count, 1);
+  assert.equal(h.heartbeatState.notificationReplyActionsByHeartbeat?.count ?? 0, 0);
 });
 
 test('a ready community discussion takes priority over a waiting notification reply', async () => {
