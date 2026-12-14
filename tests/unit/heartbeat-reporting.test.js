@@ -555,7 +555,7 @@ test('an expected offline test adapter does not turn an unavailable inbox into a
     id: 'offline-inbox', heartbeatId: 'hb-offline',
     at: '2026-12-14T20:00:00.000Z', type: 'notification-inbox-unavailable',
     description: 'The isolated test has no external network.',
-    details: { reason: 'offline-no-network' }
+    details: { reason: 'isolated-network-disabled' }
   });
   assert.equal(Object.hasOwn(event.details, 'errorCode'), false);
   const report = buildHeartbeatReport({
