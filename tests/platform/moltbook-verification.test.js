@@ -900,7 +900,7 @@ test('controlled correction prompt includes the current local-check lesson and a
   });
   assert.match(prompt, /Correct once from source/iu);
   assert.match(prompt, /full number phrase verbatim(?: despite OCR noise)?, including attached units or counted nouns/iu);
-  assert.match(prompt, /quote each full number phrase verbatim.*attached units or counted nouns/iu);
+  assert.ok(captured.input.messages[0].content.includes('In aE/bE quote each full number phrase verbatim, including attached units or counted nouns, despite OCR noise.'));
   assert.match(prompt, /exact final question in qE/iu);
   assert.match(prompt, /return fresh JSON/iu);
 });
