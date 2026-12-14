@@ -422,7 +422,8 @@ test('runtime verification challenge charges both AI parses to the shared daily 
     payload: { text: 'A test-only post body.', submolt: 'general' }
   });
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].input.max_tokens, 192, 'the runtime bounds verification solver output to the configured token budget');
+  assert.equal(aiCalls[0].input.max_tokens, 320, 'the runtime allows the complete structured solver response');
+  assert.equal(aiCalls[0].model, '@cf/openai/gpt-oss-20b');
   assert.equal(result.published, true);
   assert.equal(fetchCalls.filter((call) => call.url.endsWith('/api/v1/verify')).length, 1);
   const report = await runtime.repository.getAiUsageReport(clock.now());
@@ -1040,7 +1041,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 6406);
+  assert.equal(total.committed, 8782);
   assert.equal(total.remaining, 0);
 });
 
