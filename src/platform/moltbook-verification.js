@@ -1274,7 +1274,7 @@ function deriveRepeatedForceSourceSolution(challengeText, questionEvidence = nul
   const question = rawQuestion || derivedQuestion || questionEvidence;
   const numberWords = [...new Set([...NUMBER_WORD_VALUES.keys()].map(normalizeEvidence))]
     .sort((left, right) => right.length - left.length)
-    .map(word => word.replace(/[.*+?^${}()|[\]\\]/gu, '\\    .map(word => word.replace(/[.*+?^${}()|[\\]\\\\]/gu, '\\\\$&'));'));
+    .map(word => word.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'));
   const numberPattern = '(?:' + numberWords.join('|') + '|\\d+(?:\\.\\d+)?)';
   const structure = new RegExp('eachlobster(?:um)?has(' + numberPattern +
     ')newtons?clawforceand(' + numberPattern + ')lobster.*?pushtogether', 'u');
@@ -1291,17 +1291,12 @@ function deriveRepeatedForceSourceSolution(challengeText, questionEvidence = nul
       !sourceUnits.startsWith('*') || sourceUnits !== operandUnits) return null;
 
   return {
-    operandA,
-    operandB,
-    operator: '*',
-    confidence: 0.99,
-    aE: match[1] + ' newtons',
-    bE: match[2] + ' lobster',
-    opE: 'push together',
-    qE: question,
-    _evidenceDerivedFromSource: true
+    operandA, operandB, operator: '*', confidence: 0.99,
+    aE: match[1] + ' newtons', bE: match[2] + ' lobster',
+    opE: 'push together', qE: question, _evidenceDerivedFromSource: true
   };
 }
+
 function deriveGroundedEvidence(value, challengeText) {'));
   const numberPattern = '(?:' + numberWords.join('|') + '|\\d+(?:\\.\\d+)?)';
   const structure = new RegExp('eachlobster(?:um)?has(' + numberPattern +
