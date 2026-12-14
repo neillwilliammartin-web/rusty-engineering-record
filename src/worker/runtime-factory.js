@@ -68,17 +68,14 @@ const AI_FREE_DAILY_LIMIT = 10_000;
 // expected daily call count and output-token ceiling for that work lane.
 const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiScheduledPosts', purpose: 'scheduled-posts', model: DEFAULT_WRITING_MODEL, calls: 5, maxInputChars: 4_299, maxOutputTokens: 320 },
-  { bucket: 'aiCommunityComments', purpose: 'community-comments', model: DEFAULT_WRITING_MODEL, calls: 20, maxInputChars: 689, maxOutputTokens: 192 },
+  { bucket: 'aiCommunityComments', purpose: 'community-comments', model: DEFAULT_WRITING_MODEL, calls: 20, maxInputChars: 1_600, maxOutputTokens: 192 },
   { bucket: 'aiCommunityCommentRepairs', purpose: 'community-comment-repair', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 689, maxOutputTokens: 512 },
-  // Conversation follow-ups use the writer's real 12,000-character service ceiling.
-  // The former 3,444-character estimate underfunded this lane and caused D1 to
-  // reject valid drafts before inference once the measured balance fell below
-  // the larger prompt reservation. Keep the actual 120-token comment ceiling.
+  // Conversation follow-ups use a bounded 3,444-character prompt and 120-token ceiling.
   { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 3_444, maxOutputTokens: 120 },
   { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: DEFAULT_WRITING_MODEL, calls: 12, maxInputChars: 1_600, maxOutputTokens: 192 },
   { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 10, maxInputChars: 2_048, maxOutputTokens: 112 },
   // The one controlled community-comment repair uses the compact 689-character prompt and its full 512-token output reservation.
-  // Up to thirty-six daily verification challenges receive two independent parses each.
+  // Budget twelve daily challenges with two independent parses each; excess work is held before free Neurons are exhausted.
   { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 24, maxInputChars: 2_500, maxOutputTokens: 192 },
   // Reserve two low-priority private recommendations separately so they cannot
   // consume capacity already allocated to the scheduled public work lanes.
@@ -455,7 +452,7 @@ export function createRustyWorkerRuntime(env, {
 
   const purposeInputLimits = Object.freeze({
     'scheduled-post': 4_299,
-    'community-comment': 689,
+    'community-comment': 1_600,
     'community-comment-repair': 689,
     'conversation-follow-up': 3_444,
     'initial-discussion-comment': 1_600,
@@ -464,7 +461,7 @@ export function createRustyWorkerRuntime(env, {
   });
   const purposeOutputLimits = Object.freeze({
     'scheduled-post': 320,
-    'community-comment': 512,
+    'community-comment': 192,
     'community-comment-repair': 512,
     'conversation-follow-up': 120,
     'initial-discussion-comment': 192,
