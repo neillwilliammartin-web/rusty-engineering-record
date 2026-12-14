@@ -45,9 +45,16 @@ function verificationAnswer(input) {
   if (prompt.includes('Solve the final arithmetic question')) {
     return '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}';
   }
-  let subject = '';
-  try { subject = JSON.parse(String(input.messages?.[1]?.content ?? '')).subject ?? ''; } catch { /* Keep the generic fixture for non-comment prompts. */ }
-  const threadKey = subject.match(/(?:community|notification)-[0-9]+(?:-[a-z]+)?/iu)?.[0];
+  let payload = {};
+  try { payload = JSON.parse(String(input.messages?.[1]?.content ?? '')); } catch { /* Keep the generic fixture for non-JSON prompts. */ }
+  let taskContext = {};
+  try {
+    const outerContext = JSON.parse(String(payload.context ?? '{}'));
+    const nestedContext = outerContext.taskContext ?? outerContext;
+    taskContext = typeof nestedContext === 'string' ? JSON.parse(nestedContext) : nestedContext;
+  } catch { /* The subject remains a safe unique fixture key. */ }
+  const threadKey = String(taskContext.threadId ?? payload.subject ?? '')
+    .match(/(?:community|notification)-[0-9]+(?:-[a-z]+)?/iu)?.[0];
   return threadKey
     ? `That ${threadKey} detail deserves a proper test, mate; evidence beats confident guesses.`
     : 'That reliability claim needs a real-world failure rate, mate; otherwise it is confidence wearing a lab coat.';
