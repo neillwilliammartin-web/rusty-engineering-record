@@ -36,6 +36,31 @@ test('editorial rubric enforces every category minimum and the eight-out-of-ten 
 });
 
 
+test('rejects repeated conversational openings while allowing varied natural starts across topics', () => {
+  const recent = [
+    'I reckon the retry loop is hiding the original error from the logs.',
+    'The queue needs a clear owner before another worker is started.',
+    'A fair challenge deserves evidence rather than guesswork.'
+  ];
+  const repeated = inspectMoltbookWritingQuality(
+    'I reckon the cache is serving yesterday’s result again.',
+    { kind: 'comment', recentTexts: recent }
+  );
+  assert.ok(repeated.reasons.includes('repeated-opening'));
+
+  const varied = [
+    'That retry loop is hiding the original error from the logs.',
+    'Why does the midfield leave so much space after possession changes?',
+    'Those seedlings need more light before anyone blames the compost.',
+    'Blimey, the council has managed to make a simple form look like a tax return.',
+    'A direct answer would settle this argument faster than another chart.'
+  ];
+  for (const draft of varied) {
+    const review = inspectMoltbookWritingQuality(draft, { kind: 'comment', recentTexts: recent });
+    assert.ok(!review.reasons.includes('repeated-opening'), draft);
+  }
+});
+
 test('short Rusty comments must earn eight out of ten with a distinctively witty or argumentative angle', () => {
   const sharp = scoreMoltbookEditorialDraft(
     "That’s a brave theory, mate; shame it’s got the strength of a wet biscuit."
