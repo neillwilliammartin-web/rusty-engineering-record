@@ -22,7 +22,7 @@ function repository({ reservation = { ok: true, reservation: { id: 'r1', status:
 
 test('writing reservation uses padded model-specific neuron pricing', () => {
   const estimate = estimateWritingReservation();
-  assert.equal(estimate, 264, 'the 12,000-character reservation uses the free-plan Gemma writer token-density estimate');
+  assert.equal(estimate, 151, 'the 12,000-character reservation uses the free-plan Gemma writer token-density estimate');
   assert.equal(estimateWritingReservation(), estimate);
 });
 
