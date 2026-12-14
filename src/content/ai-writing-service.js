@@ -833,7 +833,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                   text: briefText(item?.text, 40)
                 }))
               : selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map(item => ({
-                  text: briefText(item?.text, 32),
+                  text: briefText(item?.text, 60),
                   category: briefText(item?.category ?? item?.topicKey, 18),
                   jokeMechanism: briefText(item?.jokeMechanism, 18),
                   structureKey: briefText(item?.structureKey ?? item?.structure, 16),
