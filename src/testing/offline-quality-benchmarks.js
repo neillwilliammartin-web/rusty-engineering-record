@@ -183,8 +183,8 @@ function evaluateShortDrafts(samples, kind) {
     attempts: results.length,
     passed,
     failed: results.length - passed,
-    minimumPassed: 10,
-    meetsTarget: results.length === 10 && passed === 10,
+    minimumPassed: 99,
+    meetsTarget: results.length === 100 && passed >= 99,
     failures: results.filter(item => !item.passed)
   };
 }
@@ -232,8 +232,8 @@ function runPostDraftBenchmark() {
     attempts: results.length,
     passed,
     failed: results.length - passed,
-    minimumPassed: 9,
-    meetsTarget: results.length === 10 && passed >= 9,
+    minimumPassed: 10,
+    meetsTarget: results.length === 10 && passed === 10,
     failures: results.filter(item => !item.passed)
   };
 }
