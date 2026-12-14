@@ -614,8 +614,8 @@ test('the solver prompt warns against repeating an answer from a recorded failur
       platformFeedback: { hint: 'The candidate answer failed the local evidence check.' }
     }]
   });
-  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
-  assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
+  assert.match(prompt, /Rule: Force direction explicit/iu);
+  assert.match(prompt, /Rule: One cue; conflicts hold/iu);
   assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
   assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
   assert.equal(prompt.includes('99.00'), false);
@@ -650,8 +650,8 @@ test('challenge solver distinguishes an identical-force-source count from vector
   for (const prompt of prompts) {
     assert.match(prompt, /shortest source phrase proving the operation/u);
     assert.match(prompt, /each engine has twelve newtons and three engines push together means 12 × 3, not vector addition/iu);
-    assert.match(prompt, /Count only the same clearly named source/iu);
-    assert.match(prompt, /if text says “thirty two”, quote “thirty two”, not 32/iu);
+    assert.match(prompt, /count only the same named source/iu);
+    assert.match(prompt, /Quote “thirty two”, not 32/iu);
     assert.match(prompt, /Separate force vectors require explicit same\/opposite direction; scalar counts of identical sources do not/u);
     assert.doesNotMatch(prompt, /total force still requires explicit direction/u);
   }
@@ -1551,7 +1551,7 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.input.max_tokens, 192);
   assert.match(captured.input.messages[0].content, /finite numeric operands/u);
   assert.match(captured.input.messages[0].content, /no nested objects/iu);
-  assert.match(captured.input.messages[0].content, /random case, punctuation, spacing and repeated-letter noise/iu);
+  assert.match(captured.input.messages[0].content, /despite OCR noise; include attached units or counted nouns/iu);
   assert.match(captured.input.messages[0].content, /Quote full numeric phrases exactly in aE\/bE/iu);
 });
 
