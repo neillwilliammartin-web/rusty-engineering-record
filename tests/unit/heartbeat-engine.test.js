@@ -5,6 +5,7 @@ import { createPublicActionIntent } from '../../src/domain/public-actions.js';
 import * as engine from '../../src/application/heartbeat-engine.js';
 import { createHarness } from '../helpers/heartbeat.js';
 import { makePremiseAlignedPost } from '../helpers/fakes.js';
+import { selectPostCommunity } from '../../src/content/post-community.js';
 
 function job(id, kind, priority, now, scheduledAt = null) {
   return createJob({
@@ -577,23 +578,29 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.equal(result.status, 'processed');
   assert.equal(h.platform.writes.length, 1);
   assert.equal(h.events.includes('save-intent'), true);
+  const [savedIdea] = await ideaRepository.listIdeaHistory(10);
+  const [savedIntent] = h.storage.intents;
+  const selectedCard = ideaCards.find(card => card.id === savedIdea.cardId);
+  assert.ok(selectedCard);
+  assert.equal(savedIntent.payload.ideaCategory, selectedCard.category);
+  assert.equal(savedIntent.payload.submolt, selectPostCommunity(selectedCard));
   const [savedDraft] = await ideaRepository.listPostDraftHistory(10);
   assert.equal(savedDraft.status, 'ready');
   assert.equal(savedDraft.aiGenerated, true);
   assert.equal(savedDraft.text, expectedText);
   assert.equal(writingInput.writingBrief.kind, 'post');
   assert.equal(writingInput.writingBrief.themes.length, 5);
-  assert.ok(writingInput.writingBrief.rules.some(rule => rule.includes('180–350 characters')));
-  assert.match(writingInput.writingBrief.instruction, /180–350 characters \(roughly 30–55 words\)/u);
-  assert.match(writingInput.writingBrief.instruction, /Keep the approved idea’s central premise and key details/u);
-  assert.match(writingInput.writingBrief.instruction, /fresh, fair, dry turn/u);
+  assert.ok(writingInput.writingBrief.rules.some(rule => rule.includes('80 and 500 characters')));
+  assert.match(writingInput.writingBrief.instruction, /80–500 characters \(roughly 120–320 is a useful target\)/u);
+  assert.match(writingInput.writingBrief.instruction, /Keep the approved premise and its key details/u);
+  assert.match(writingInput.writingBrief.instruction, /do not explain the punchline/u);
   assert.ok(writingInput.sharedCreativeContext);
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.writingFeedbackRules));
   assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, [
     'Pass at 8/10 or better while ensuring every editorial category scores at least one.',
-    'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
-    'Make the point distinctive with a dry observation or fair challenge when it fits; avoid forced jokes.'
+    'Give readers a fresh angle, memorable specific observation or worthwhile distinction; let the meaning emerge naturally instead of explaining the joke.',
+    'Land one surprising, concrete dry turn tied to the premise; do not label the punchline or bolt on a familiar contrast.'
   ]);
   assert.equal(Object.hasOwn(savedDraft, 'reviewStatus'), false);
 });
