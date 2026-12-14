@@ -1,5 +1,6 @@
 import { fetchMoltbookApi } from './moltbook-fetch.js';
 const API_ORIGIN = 'https://www.moltbook.com';
+const API_FALLBACK_ORIGIN = 'https://moltbook.com';
 const API_BASE = API_ORIGIN + '/api/v1';
 const DEFAULT_TIMEOUT_MS = 12_000;
 const DEFAULT_MAX_RESPONSE_BYTES = 1_000_000;
@@ -100,7 +101,8 @@ export class MoltbookReadError extends Error {
     platformHint = null,
     responseBodyKind = null,
     responsePreview = null,
-    retryAttempts = 0
+    retryAttempts = 0,
+    fallbackHostTried = false
   } = {}) {
     super(message);
     this.name = 'MoltbookReadError';
@@ -114,6 +116,7 @@ export class MoltbookReadError extends Error {
     this.responseBodyKind = responseBodyKind;
     this.responsePreview = responsePreview;
     this.retryAttempts = retryAttempts;
+    this.fallbackHostTried = fallbackHostTried;
   }
 }
 
@@ -151,10 +154,13 @@ export function createMoltbookReadClient({
     }
 
     let response;
+    let requestUrl = url;
     let retryAttempts = 0;
+    let retriesOnCurrentHost = 0;
+    let fallbackHostTried = false;
     for (;;) {
       try {
-        response = await fetchMoltbookApi(fetchImpl, url, {
+        response = await fetchMoltbookApi(fetchImpl, requestUrl, {
           method: 'GET',
           headers: {
             ...(authenticated ? { Authorization: 'Bearer ' + key } : {}),
@@ -169,24 +175,45 @@ export function createMoltbookReadClient({
             code: 'REDIRECT_REJECTED',
             failureCategory: 'redirect',
             endpoint: url.pathname,
-            retryAttempts
+            retryAttempts,
+            fallbackHostTried
           });
         }
         const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
         // GET is idempotent: retry transient connection failures and timeouts.
         // Redirects and HTTP denials are not retried; writes use a separate client.
-        if (retryAttempts < connectionRetries) {
+        if (retriesOnCurrentHost < connectionRetries) {
+          retriesOnCurrentHost += 1;
           retryAttempts += 1;
-          const delay = Math.min(2_000, retryDelayMs * (2 ** (retryAttempts - 1)));
+          const delay = Math.min(2_000, retryDelayMs * (2 ** (retriesOnCurrentHost - 1)));
           if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
           continue;
         }
-        throw new MoltbookReadError(timedOut ? 'Moltbook read timed out.' : 'Moltbook read could not connect.', {
-          code: timedOut ? 'TIMEOUT' : 'CONNECTION_FAILED',
-          failureCategory: timedOut ? 'timeout' : 'network',
-          endpoint: url.pathname,
-          retryAttempts
-        });
+        // A small number of Worker-to-www connection failures have persisted
+        // across the bounded retries. Try the other official Moltbook hostname
+        // once for this idempotent GET only. The fetch wrapper still validates
+        // the destination before forwarding the bearer key. Public writes and
+        // one-use verification submissions never use this client.
+        if (!fallbackHostTried && requestUrl.hostname === 'www.moltbook.com') {
+          fallbackHostTried = true;
+          requestUrl = new URL(url.href);
+          requestUrl.hostname = new URL(API_FALLBACK_ORIGIN).hostname;
+          retryAttempts += 1;
+          retriesOnCurrentHost = connectionRetries;
+          continue;
+        }
+        throw new MoltbookReadError(
+          fallbackHostTried
+            ? (timedOut ? 'Moltbook read timed out on both official hosts.' : 'Moltbook read could not connect through either official host.')
+            : (timedOut ? 'Moltbook read timed out.' : 'Moltbook read could not connect.'),
+          {
+            code: timedOut ? 'TIMEOUT' : 'CONNECTION_FAILED',
+            failureCategory: timedOut ? 'timeout' : 'network',
+            endpoint: url.pathname,
+            retryAttempts,
+            fallbackHostTried
+          }
+        );
       }
     }
 
