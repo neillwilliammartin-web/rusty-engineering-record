@@ -688,8 +688,12 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       if (!value || typeof value !== 'object') return value;
       const keys = ['title', 'name', 'kind', 'technique', 'guidance', 'summary', 'source', 'phrase', 'meaning', 'premise', 'category', 'prompt', 'text'];
       return Object.fromEntries(keys.filter(key => typeof value[key] === 'string')
-        .slice(0, 5).map(key => [key, value[key].slice(0, 110)]));
+        .slice(0, 2).map(key => [key, value[key].slice(0, 70)]));
     };
+    const inspirationItems = Array.isArray(compactBriefSource.inspiration) && compactBriefSource.inspiration.length
+      ? compactBriefSource.inspiration : Array.isArray(compactBriefSource.creativeIngredients) ? compactBriefSource.creativeIngredients : [];
+    const researchItems = Array.isArray(compactBriefSource.research) && compactBriefSource.research.length
+      ? compactBriefSource.research : Array.isArray(compactBriefSource.researchContext) ? compactBriefSource.researchContext : [];
     const compactBrief = compactCommunityRepairPrompt
       ? {
           instruction: typeof brief.instruction === 'string' ? brief.instruction.slice(0, 90) : '',
