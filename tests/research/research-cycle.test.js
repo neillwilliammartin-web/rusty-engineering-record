@@ -396,10 +396,13 @@ test('AI decides to skip a new discussion and the same candidate is not repeated
   assert.equal(first.initialCommentsSkipped, 1, JSON.stringify(first));
   const candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
   assert.equal(candidate.status, 'ai-skipped');
-  assert.equal(candidate.skipUntil, '2026-12-09T04:00:00.000Z');
+  assert.equal(candidate.terminalSkip, true);
+  assert.equal(candidate.skipUntil, null);
   const second = await runAutonomousResearchCycle({ now: '2026-12-08T04:30:00Z', settings: { interests: ['AI'] }, sources, writing, repository: repo });
+  const nextDay = await runAutonomousResearchCycle({ now: '2026-12-09T04:01:00Z', settings: { interests: ['AI'] }, sources, writing, repository: repo });
   assert.equal(second.initialThreadsChecked, 0);
-  assert.equal(writerCalls, 1);
+  assert.equal(nextDay.initialThreadsChecked, 0);
+  assert.equal(writerCalls, 1, 'a terminal no-worthy-contribution skip must not be redrafted after the cooldown');
 });
 
 test('return visits get first call on the shared AI budget before new discussion discovery', async t => {
