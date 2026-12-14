@@ -255,6 +255,8 @@ export function createRustyWorkerRuntime(env, {
     ? createAccountedAiWritingService({ ai: env.AI, repository: runtime.repository, clock, maxOutputTokens: 512, enforceEditorialScore })
     : null;
   let sharedDraftHistoryPromise;
+  let sharedPublicActionHistoryPromise;
+  let sharedRecentCommentHistory;
   let sharedResearchRecordsPromise;
   let sharedCommentHistoryPromise;
   let sharedCommentHistory;
@@ -266,6 +268,12 @@ export function createRustyWorkerRuntime(env, {
       try {
         return typeof runtime.repository.listPostDraftHistory === 'function'
           ? await runtime.repository.listPostDraftHistory(40) : [];
+      } catch { return []; }
+    })();
+    sharedPublicActionHistoryPromise ??= (async () => {
+      try {
+        return typeof runtime.repository.listPublicActionHistory === 'function'
+          ? await runtime.repository.listPublicActionHistory(40) : [];
       } catch { return []; }
     })();
     sharedResearchRecordsPromise ??= (async () => {
@@ -280,12 +288,24 @@ export function createRustyWorkerRuntime(env, {
           ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 40 }) : [];
       } catch { return []; }
     })();
-    const [history, researchRecords, commentHistory] = await Promise.all([
+    const [history, publicActionHistory, researchRecords, commentHistory] = await Promise.all([
       sharedDraftHistoryPromise,
+      sharedPublicActionHistoryPromise,
       sharedResearchRecordsPromise,
       sharedCommentHistoryPromise
     ]);
     sharedCommentHistory ??= commentHistory.filter(item => item?.status === 'accepted' && typeof item.openingText === 'string' && item.openingText.trim()).slice(0, 40);
+    const recentComments = publicActionHistory
+      .filter(item => ['ordinary-comment', 'thread-participation', 'notification-reply', 'comment'].includes(item?.kind))
+      .filter(item => item?.transportOutcome === 'accepted' || item?.publicReadback?.visible === true)
+      .filter(item => typeof item.publicText === 'string' && item.publicText.trim())
+      .sort((a, b) => Date.parse(b.createdAt ?? 0) - Date.parse(a.createdAt ?? 0))
+      .slice(0, 4)
+      .map(item => ({ text: item.publicText.slice(0, 220) }));
+    const fallbackCommentHistory = sharedCommentHistory.map(item => ({ text: item.openingText }));
+    sharedRecentCommentHistory ??= [...recentComments, ...fallbackCommentHistory]
+      .filter((item, index, all) => all.findIndex(other => other.text === item.text) === index)
+      .slice(0, 4);
     sharedCreativeHistory ??= [...history, ...researchRecords.filter(item => item.kind === 'creative-use' && item.status === 'used')];
     sharedWritingLessons ??= researchRecords.filter(item => item.kind === 'writing-draft-learning' && item.status === 'rejected').slice(0, 12);
     const creative = buildInspirationContext({
@@ -306,14 +326,17 @@ export function createRustyWorkerRuntime(env, {
       cockneyVocabulary: creative.cockneyVocabulary.slice(0, limits.maxVocabulary ?? 3).map(item => ({ phrase: String(item.phrase ?? '').slice(0, 30), meaning: String(item.meaning ?? '').slice(0, 35), category: item.category ?? null })),
       ideaPromptPool: creative.ideaPromptPool.slice(0, limits.maxIdeaPromptPool ?? 1).map(item => ({ id: item.id, premise: String(item.premise ?? '').slice(0, 100), category: item.category ?? null })),
       recentHistory: lane.includes('comment') || lane.includes('reply')
-        ? sharedCommentHistory.slice(0, 40).map(item => ({ text: item.openingText }))
-        : [
-            ...sharedCommentHistory.slice(0, 36).map(item => ({ text: item.openingText })),
-            ...history.filter(item => typeof item?.text === 'string' && item.text.trim())
-              .slice(0, 4).map(item => ({ text: item.text.slice(0, 220) }))
-          ],
+        ? sharedRecentCommentHistory
+        : lane === 'research-recommendation' ? []
+          : creative.recentHistory,
       writingFeedbackRules: buildWritingQualityFeedbackRules(sharedWritingLessons)
     };
+  };
+
+  const rememberRecentComment = (drafted) => {
+    const text = typeof drafted?.text === 'string' ? drafted.text.trim() : '';
+    if (!text) return;
+    sharedRecentCommentHistory = [{ text: text.slice(0, 220) }, ...(sharedRecentCommentHistory ?? [])].slice(0, 4);
   };
 
   const recordWritingDraftFeedback = async (input, result, kind, lane) => {
@@ -432,7 +455,10 @@ export function createRustyWorkerRuntime(env, {
       ? (sharedCreativeContext.recentHistory ?? []).slice(0, 4)
       : sharedCreativeContext.recentHistory;
     const recentCommentHistoryForQuality = kind === 'comment'
-      ? (sharedCreativeContext.recentHistory ?? []).slice(0, 40)
+      ? [
+          ...(sharedCreativeContext.recentHistory ?? []),
+          ...(sharedCommentHistory ?? []).map(item => ({ text: item.openingText }))
+        ].filter((item, index, all) => all.findIndex(other => other.text === item.text) === index).slice(0, 40)
       : sharedCreativeContext.recentHistory;
     const sharedCreativeContextForWriting = kind === 'comment'
       ? { ...sharedCreativeContext, recentHistory: recentCommentHistoryForPrompt }
@@ -470,6 +496,7 @@ export function createRustyWorkerRuntime(env, {
       maxOutputTokens: input.maxOutputTokens ?? (kind === 'post' ? 320 : lane === 'community-comment' ? 512 : 400),
       compactPrompt: input.compactPrompt ?? (kind === 'post' ? 'scheduled-post' : undefined)
     });
+    if (kind === 'comment' && drafted?.accepted === true) rememberRecentComment(drafted);
     if (drafted?.accepted !== true) await recordWritingDraftFeedback(input, drafted, kind, lane);
     await recordWritingDraftOutcome(input, drafted, kind, lane);
     return drafted;
@@ -538,6 +565,7 @@ export function createRustyWorkerRuntime(env, {
         rules: (input.writingBrief?.rules ?? []).slice(0, 5)
       }
     });
+    if (drafted?.accepted === true) rememberRecentComment(drafted);
     // Persist sanitised QA lessons so later notification and ordinary writing routes improve too.
     if (!drafted || drafted.accepted !== true) {
       await recordWritingDraftFeedback(input, drafted, 'comment', 'notification-reply');
