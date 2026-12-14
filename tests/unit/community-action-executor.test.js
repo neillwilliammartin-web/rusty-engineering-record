@@ -463,7 +463,7 @@ test('no community action is attempted when the persistent budget store or actio
   assert.equal(job.state, 'queued');
 });
 
-test('a follow with stale per-agent following-state evidence is held without a public write', async () => {
+test('a follow with stale candidate eligibility evidence is held without a public write', async () => {
   const h = createHarness({ now });
   const { ports, calls } = communityPorts(h);
   const staleStateAt = new Date(Date.parse(now) - 7 * 60 * 60 * 1000).toISOString();
@@ -474,7 +474,7 @@ test('a follow with stale per-agent following-state evidence is held without a p
     runId: 'stale-follow-state', leaseMs: 60_000, jobs: [follow], heartbeatState: h.heartbeatState
   }, ports);
   assert.equal(result.job.state, 'held');
-  assert.equal(result.reason, 'follow-state-evidence-stale');
+  assert.equal(result.reason, 'follow-eligibility-evidence-stale');
   assert.equal(calls.submits.length, 0);
   assert.equal(h.platform.writes.length, 0);
 });
