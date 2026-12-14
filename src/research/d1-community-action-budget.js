@@ -58,10 +58,29 @@ export function createD1CommunityActionBudgetRepository(db) {
          AND NOT EXISTS (
            SELECT 1 FROM rusty_community_action_reservations WHERE idempotency_key = ?
          )
+         AND (
+           ? != 'ordinary_comment'
+           OR (
+             COALESCE((
+               SELECT SUM(CASE WHEN status = 'settled' THEN actual
+                 WHEN status IN ('pending', 'unknown') THEN estimate ELSE 0 END)
+               FROM rusty_usage_reservations, json_each(chain_json)
+               WHERE day_utc = ? AND json_each.value = 'commentReplyAttempts'
+             ), 0)
+             +
+             COALESCE((
+               SELECT SUM(amount) FROM rusty_community_action_reservations
+               WHERE day_utc = ? AND bucket = 'ordinary_comment'
+                 AND status IN ('pending', 'uncertain', 'settled')
+             ), 0)
+             + 1 <= ?
+           )
+         )
          RETURNING *`,
         request.idempotencyKey, request.dayUtc, request.bucket, request.actionType,
         request.createdAt, request.createdAt, request.dayUtc, request.bucket,
-        request.dailyLimit, request.idempotencyKey
+        request.dailyLimit, request.idempotencyKey,
+        request.bucket, request.dayUtc, request.dayUtc, request.dailyLimit
       );
       if (inserted) return { ok: true, reservation: decode(inserted), reused: false };
 
@@ -76,6 +95,21 @@ export function createD1CommunityActionBudgetRepository(db) {
 
       const snapshot = await this.getCommunityActionBudgetSnapshot(request.createdAt);
       const budget = snapshot.buckets[request.bucket];
+      if (request.bucket === 'ordinary_comment') {
+        const sharedUsage = await first(
+          `SELECT COALESCE(SUM(CASE WHEN status = 'settled' THEN actual
+            WHEN status IN ('pending', 'unknown') THEN estimate ELSE 0 END), 0) AS committed
+           FROM rusty_usage_reservations, json_each(chain_json)
+           WHERE day_utc = ? AND json_each.value = 'commentReplyAttempts'`,
+          request.dayUtc
+        );
+        const combinedCommitted = Number(sharedUsage?.committed ?? 0) + Number(budget.committed ?? 0);
+        if (combinedCommitted >= request.dailyLimit) {
+          return { ok: false, reason: 'shared-daily-limit-reached', bucket: request.bucket,
+            dayUtc: request.dayUtc, limit: request.dailyLimit, committed: combinedCommitted,
+            remaining: Math.max(0, request.dailyLimit - combinedCommitted) };
+        }
+      }
       return { ok: false, reason: 'daily-limit-reached', bucket: request.bucket,
         dayUtc: request.dayUtc, limit: request.dailyLimit, committed: budget.committed,
         remaining: budget.remaining };
