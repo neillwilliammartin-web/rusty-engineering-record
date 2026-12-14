@@ -844,7 +844,7 @@ for (const scenario of [
     assert.ok(firstPrompt.includes('RECENT_COMMENT_MECHANISM_08'));
     assert.match(firstPrompt, /observation.*question.*disagreement.*detail.*dry joke/iu);
     assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
-    assert.match(firstPrompt, /plain, everyday British English|plain everyday English/i);
+    assert.match(firstPrompt, /plain, conversational British English|plain, everyday British English|plain everyday English/i);
     assert.match(firstPrompt, /technical-helpdesk language|technical explanation/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
