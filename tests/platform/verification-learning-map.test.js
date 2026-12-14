@@ -113,7 +113,7 @@ test('learning guidance keeps distinct failure classes instead of repeating the 
   const prompt = buildVerificationLearningGuidance(records);
   assert.match(prompt, /finite numeric operands/u);
   assert.match(prompt, /Force vectors need explicit same\/opposite direction/u);
-  assert.match(prompt, /distance-only amount complete to the unique source speed unit/u);
+  assert.match(prompt, /unitless speed-change amount may inherit the established speed unit only for a clear new-speed question/u);
   assert.ok(prompt.length <= 700);
 });
 
