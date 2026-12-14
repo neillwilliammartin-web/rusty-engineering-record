@@ -149,5 +149,6 @@ See `RUSTY-COMPLETION-REGISTER.md` for the dated release and live-evidence histo
 - The new topic rotation, one-line humour gate and subject-based community routing are **not yet live**.
 - Controlled production release run [49391701452](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49391701452) stopped at the explicit unreviewed-D1-migration gate associated with the earlier PR #340 work.
 - Production remains on Worker v181 at 100% traffic. No production D1 migration or Worker deployment occurred.
+- Documentation-only commits have since advanced the release branch beyond the tested PR #343 merge SHA. Any future production promotion must rerun source CI and isolated runtime validation against the exact current branch head.
 - Do not claim the new post style or community routing is active until the migration review is completed, the exact release passes the production gate, and Cloudflare readback confirms the new Worker version.
 
