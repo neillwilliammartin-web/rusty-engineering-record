@@ -22,7 +22,7 @@ function fakeFetch(queue) {
   return { fetchImpl, calls };
 }
 
-test('all Moltbook requests are GET-only, pinned to www and use the bearer key', async () => {
+test('Moltbook reads use www as the primary GET host and send the bearer key', async () => {
   const fake = fakeFetch([response({ success: true, agent: { name: 'Rusty' } }), response({ success: true, data: { notifications: [] } })]);
   const client = createMoltbookReadClient({ apiKey: 'secret-test-key', fetchImpl: fake.fetchImpl });
   await client.getOwnProfile();
@@ -428,6 +428,7 @@ test('403 diagnostics distinguish account restrictions from endpoint permissions
       assert.equal(error.status, 403);
       assert.equal(error.failureCategory, item.expected);
       assert.equal(error.endpoint, '/api/v1/notifications');
+      assert.equal(fake.calls.length, 1, 'HTTP denials must not trigger host fallback');
       return true;
     });
   }
