@@ -54,6 +54,7 @@ function submissionEvidenceOf(submission, observedAt = null) {
     verificationStatus: typeof submission?.verificationStatus === 'string'
       ? submission.verificationStatus.slice(0, 40) : 'unknown',
     verified: submission?.verified === true,
+    ...(submission?.alreadyFollowing === true ? { alreadyFollowing: true } : {}),
     ...(submission?.verificationReason ? { verificationReason: String(submission.verificationReason).slice(0, 120) } : {}),
     ...(Number.isInteger(submission?.verificationAttemptCount)
       ? { verificationAttemptCount: submission.verificationAttemptCount } : {}),
