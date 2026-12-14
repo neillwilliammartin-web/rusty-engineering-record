@@ -22,4 +22,8 @@ test('completed public draft checks report the 99 percent target without countin
   assert.equal(skip.sloEligible, false);
   assert.equal(skip.outcomeClass, 'skipped');
   assert.equal(skip.sloTargetPercent, 99);
+
+  const privateRecommendation = classifyWritingDraftOutcome({ accepted: true }, 'recommendation');
+  assert.equal(privateRecommendation.sloEligible, false);
+  assert.equal(privateRecommendation.sloPass, false);
 });
