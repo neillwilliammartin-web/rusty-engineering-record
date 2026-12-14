@@ -65,7 +65,7 @@ test('offline solver prompt explicitly teaches the recovered number and factor f
 });
 
 
-test('solver receives every distinct recorded local verification failure, not only the first three', async () => {
+test('solver receives the five-rule cap of distinct verification lessons rather than an unbounded prompt', async () => {
   let capturedPrompt = '';
   const solver = createWorkersAiChallengeSolver({
     run: async (_model, request) => {
@@ -85,8 +85,8 @@ test('solver receives every distinct recorded local verification failure, not on
     { previousFailures: [{ status: 'failed', solverAttempts: [{ localCheckFailures: keys }] }] }
   );
   assert.equal(keys.length, 13);
-  assert.equal((capturedPrompt.match(/^Rule:/gmu) ?? []).length, 13);
-  assert.equal(parsed._responseDiagnostics.learningRuleCount, 13);
+  assert.equal((capturedPrompt.match(/^Rule:/gmu) ?? []).length, 5);
+  assert.equal(parsed._responseDiagnostics.learningRuleCount, 5);
   assert.match(capturedPrompt, /Failure lesson: Force needs direction/u);
   assert.ok(capturedPrompt.length <= 2_800);
 });
@@ -113,7 +113,7 @@ test('learning guidance keeps distinct failure classes instead of repeating the 
   const prompt = buildVerificationLearningGuidance(records);
   assert.match(prompt, /finite numeric operands/u);
   assert.match(prompt, /Force vectors need explicit same\/opposite direction/u);
-  assert.match(prompt, /distance-only amount complete to the unique source speed unit/u);
+  assert.match(prompt, /unitless speed-change amount may inherit the established speed unit/u);
   assert.ok(prompt.length <= 700);
 });
 
