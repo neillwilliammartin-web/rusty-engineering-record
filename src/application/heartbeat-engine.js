@@ -1080,6 +1080,7 @@ export async function runHeartbeat(input, ports) {
           topicKey: item.topicKey, category: item.category,
           premise: String(item.premise ?? '').slice(0, 100),
           angle: String(item.angle ?? '').slice(0, 80),
+          angleKey: String(item.angleKey ?? '').slice(0, 32),
           jokeMechanism: String(item.jokeMechanism ?? '').slice(0, 60),
           openingPattern: String(item.openingPattern ?? '').slice(0, 48),
           structureKey: String(item.structureKey ?? '').slice(0, 32),
