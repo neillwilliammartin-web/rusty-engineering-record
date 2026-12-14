@@ -471,16 +471,24 @@ function numericEvidenceOccursInSource(source, evidence) {
       matches += 1;
       continue;
     }
+    const numberPhrase = tokens.slice(start, start + number.size).join(' ');
+    const sourceUnits = unitSignatureAfterEvidence(source, numberPhrase);
+    const evidenceUnits = unitSignature(evidence);
     let joined = '';
+    let matched = false;
     for (let size = 1; size <= 8 && start + number.size + size <= tokens.length; size += 1) {
       joined += tokens[start + number.size + size - 1];
       const normalized = normalizeEvidence(joined);
       if (normalized === suffix) {
-        matches += 1;
+        matched = true;
         break;
       }
       if (normalized.length > suffix.length + 3) break;
     }
+    // Accept compact unit notation (for example 25N) only when the unit
+    // attached to the unique spelled-out source number canonicalises to the
+    // exact same physical unit. Never infer or substitute a different unit.
+    if (matched || (evidenceUnits && sourceUnits === evidenceUnits)) matches++;
   }
   return matches === 1;
 }
