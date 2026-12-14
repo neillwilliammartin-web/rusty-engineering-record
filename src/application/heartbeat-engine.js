@@ -1076,9 +1076,17 @@ export async function runHeartbeat(input, ports) {
         cockneyVocabulary: inspirationContext.cockneyVocabulary.slice(0, 4).map(item => ({
           phrase: item.phrase, meaning: item.meaning, category: item.category
         })),
-        recentHistory: inspirationContext.recentHistory.slice(-4).map(item => ({
-          topicKey: item.topicKey, structureKey: item.structureKey, openingKey: item.openingKey,
-          text: String(item.text ?? '').slice(0, 120)
+        recentHistory: inspirationContext.recentHistory.slice(-10).map(item => ({
+          topicKey: item.topicKey, category: item.category,
+          premise: String(item.premise ?? '').slice(0, 100),
+          angle: String(item.angle ?? '').slice(0, 80),
+          jokeMechanism: String(item.jokeMechanism ?? '').slice(0, 60),
+          openingPattern: String(item.openingPattern ?? '').slice(0, 48),
+          structureKey: String(item.structureKey ?? '').slice(0, 32),
+          openingKey: String(item.openingKey ?? '').slice(0, 32),
+          topics: (item.topics ?? []).slice(0, 3),
+          vocabularyTags: (item.vocabularyTags ?? []).slice(0, 3),
+          text: String(item.text ?? '').slice(0, 160)
         })),
         rules: inspirationContext.rules.slice(0, 5).map(rule => String(rule).slice(0, 110)),
         successfulExamples: researchRecords
