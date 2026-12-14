@@ -383,6 +383,11 @@ export function createRustyWorkerRuntime(env, {
       diagnosticReasons,
       responseDiagnostics: result?.responseDiagnostics ? {
         failureClass: result.responseDiagnostics.failureClass ?? null,
+        // The writer exposes only a short allow-listed provider category here;
+        // retain it so transient upstream faults are diagnosable without
+        // storing raw provider messages, prompts or credentials.
+        providerCode: typeof result.responseDiagnostics.providerCode === 'string'
+          ? result.responseDiagnostics.providerCode.slice(0, 64) : null,
         completionState: result.responseDiagnostics.completionState ?? null,
         finishReason: result.responseDiagnostics.finishReason ?? null,
         textCharacters: Number.isFinite(result.responseDiagnostics.textCharacters) ? result.responseDiagnostics.textCharacters : null,
