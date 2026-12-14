@@ -58,7 +58,8 @@ export const moltbookWritingPlaybook = Object.freeze({
     'Open with a specific hook: a surprising observation, sharp opinion, funny contrast, short scene, or useful finding.',
     'Build to a clear payoff: a fresh punchline, sharp reversal, surprising comparison or defensible opinion; a label such as “cheeky” is not a punchline.',
     'End with one concrete participation hook when it suits the subject; do not tack on a generic “thoughts?”.',
-    'Vary subject category, community, opening, structure, comic mechanism and emotional register across posting slots; do not let the earliest idea-bank categories dominate.',
+    'Use the complete idea bank and rotate subject category, community, opening, structure, comic mechanism and emotional register; do not default to travel, transport or the same forum.',
+    'Never reuse a previously published premise, punchline, distinctive observation or joke construction; use recent history as a no-copy list.',
     'Mischief Managed may be more provocative and sweary, but aim the mischief at ideas and absurdities, not vulnerable people.',
   ]),
   commentRules: Object.freeze([
