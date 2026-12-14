@@ -1186,30 +1186,6 @@ function normalizeChallengeSolverOutput(value) {
   };
 }
 
-export function debugRepeatedForceSourceChallenge(challengeText, questionEvidence = null) {
-  const normalizedSource = normalizeEvidence(challengeText);
-  const question = deriveQuestionEvidence(challengeText) || questionEvidence;
-  const numberWords = [...new Set([...NUMBER_WORD_VALUES.keys()].map(normalizeEvidence))]
-    .sort((left, right) => right.length - left.length);
-  const numberPattern = '(?:' + numberWords.join('|') + '|\\d+(?:\\.\\d+)?)';
-  const structure = new RegExp('eachlobster(?:um)?has(' + numberPattern +
-    ')newtons?clawforceand(' + numberPattern + ')lobster.*?pushtogether', 'u');
-  const match = structure.exec(normalizedSource);
-  const numberMatches = normalizedSource.match(new RegExp(numberPattern, 'gu')) ?? [];
-  return {
-    normalizedSource,
-    question,
-    hasTotal: Boolean(question && containsNoisyTerm(question, ['total'])),
-    hasForce: Boolean(question && containsNoisyTerm(question, ['force'])),
-    numberMatches,
-    match: match ? { whole: match[0], a: match[1], b: match[2] } : null,
-    parsedA: match ? parseLeadingNumberEvidence(match[1]) : null,
-    parsedB: match ? parseLeadingNumberEvidence(match[2]) : null,
-    forceUnit: unitSignature(match ? match[1] + ' newtons' : '32 newtons'),
-    sourceUnitSignature: unitSignature(challengeText)
-  };
-}
-
 function deriveRepeatedForceSourceSolution(challengeText, questionEvidence = null) {
   const normalizedSource = normalizeEvidence(challengeText);
   const derivedQuestion = deriveQuestionEvidence(challengeText);
