@@ -1,3 +1,11 @@
+## RUSTY-20261214-1935-001 — canonical Moltbook hostname credential hardening
+
+- Based directly on current production release head `fc47fa7749afeefd93f89c404506d812cd27756b`.
+- Restrict authenticated API fetches and manually followed redirects to `https://www.moltbook.com`. Remove the bare-host fallback so the bearer key is never sent to `https://moltbook.com`.
+- Preserve bounded idempotent GET retries on the canonical host. HTTP denials, redirects, public writes and one-use verification submissions remain non-retried.
+- Regression tests cover canonical-host retries, bearer-token destination and rejection of redirects to the bare hostname.
+- **Validation/release:** pending exact-head Source CI, isolated runtime/restart/cleanup proof, PR review and controlled promotion. Production remains unchanged. This hardens credential destination; it does not resolve Moltbook `403 geo_blocked`.
+
 ## RUSTY-20261214-0050-001 — PR #288 production release
 
 ## RUSTY-20261214-0125-001 — PR #293 verification learning and read recovery
