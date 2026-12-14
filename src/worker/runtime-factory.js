@@ -366,6 +366,7 @@ export function createRustyWorkerRuntime(env, {
       createdAt, status: result?.accepted === true ? 'accepted' : 'rejected',
       outcomeClass,
       sloVersion: 2,
+      sloTarget: 0.99,
       sloEligible,
       sloPass,
       qualityCheckCompleted,
