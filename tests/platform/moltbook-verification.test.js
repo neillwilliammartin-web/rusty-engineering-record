@@ -694,6 +694,7 @@ test('challenge solver distinguishes an identical-force-source count from vector
     assert.match(prompt, /In opE quote only the source words or symbol proving/u);
     assert.match(prompt, /A count of identical force sources is a scalar multiplier, not vector addition/iu);
     assert.match(prompt, /sources are identical/u);
+    assert.match(prompt, /Count only the same named source; different source nouns are not interchangeable/u);
     assert.match(prompt, /Quote “thirty two”, not 32/iu);
     assert.match(prompt, /Separate force vectors require explicit same\/opposite direction; scalar counts of identical sources do not/u);
     assert.doesNotMatch(prompt, /total force still requires explicit direction/u);
