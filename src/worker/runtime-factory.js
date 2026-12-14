@@ -397,13 +397,11 @@ export function createRustyWorkerRuntime(env, {
         ...input.writingBrief,
         // Reserve explicit creative evidence for the routes that need it.
         // Ordinary comments keep their smaller, measured prompt budget.
-        ...(includeSharedBrief ? {
-          inspiration: sharedCreativeContext.inspiration,
-          research: sharedCreativeContext.research,
-          cockneyVocabulary: sharedCreativeContext.cockneyVocabulary,
-          ideaPromptPool: sharedCreativeContext.ideaPromptPool,
-          writingFeedbackRules
-        } : {}),
+        inspiration: sharedCreativeContext.inspiration,
+        research: sharedCreativeContext.research,
+        cockneyVocabulary: sharedCreativeContext.cockneyVocabulary,
+        ideaPromptPool: sharedCreativeContext.ideaPromptPool,
+        writingFeedbackRules,
         // Keep learned editorial feedback explicit for every compact writing lane.
         // Scheduled-post prompts retain this field separately from general rules.
         writingFeedbackRules,
