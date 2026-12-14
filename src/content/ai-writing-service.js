@@ -232,8 +232,8 @@ function fitCompactWritingBrief(value, maxChars, {
       meaning: briefText(item?.meaning, 18)
     })) : [],
     ideaPromptPool: Array.isArray(source.ideaPromptPool) ? source.ideaPromptPool.slice(0, 1).map(item => ({ premise: briefText(item?.premise, 36) })).filter(item => item.premise) : [],
-    recentHistory: Array.isArray(source.recentHistory) ? source.recentHistory.slice(-1).map(item => ({
-      text: briefText(item?.text, 24)
+    recentHistory: Array.isArray(source.recentHistory) ? source.recentHistory.slice(0, 4).map(item => ({
+      text: briefText(item?.text, 110)
     })).filter(item => item.text) : []
   };
   // Keep actionable editorial feedback and the repair instruction intact.
