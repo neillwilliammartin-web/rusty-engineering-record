@@ -147,7 +147,7 @@ export function planCommunityActionJobs({
   const sharedCount = count(sharedCommentRepliesToday, 'shared comment/reply count');
   const commentSlots = Math.min(
     Math.max(0, commentLimit - persistedJoinedCount),
-    Math.max(0, COMMENT_POLICY.PER_DAY - sharedCount - persistedJoinedCount)
+    Math.max(0, COMMENT_POLICY.PER_DAY - sharedCount)
   );
   const jobs = [];
   const held = [];
