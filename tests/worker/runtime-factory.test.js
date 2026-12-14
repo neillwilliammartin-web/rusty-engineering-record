@@ -1004,7 +1004,7 @@ test('the exact 13:45 production conversation balance now admits the full-size f
   const reservationEstimate = reservations.results[0].estimate;
   assert.ok(reservationEstimate * 3 > 228,
     'the three full-size daily follow-ups must exceed the former 228-Neuron lane');
-  assert.ok(reservationEstimate * 3 <= 840,
+  assert.ok(reservationEstimate * 3 <= 426,
     'all three full-size daily follow-ups must fit the corrected 426-Neuron lane');
   assert.ok(reservationEstimate <= 426 - historicalUsed,
     'the current production follow-up must fit the remaining corrected lane');
