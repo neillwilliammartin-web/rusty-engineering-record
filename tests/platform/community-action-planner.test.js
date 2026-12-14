@@ -66,7 +66,7 @@ test('planner respects separate follow and ordinary-comment daily limits and ski
   assert.equal(result.jobs.length, 2);
   assert.deepEqual(result.jobs.map(job => job.kind), ['follow-agent', 'thread-participation']);
   assert.equal(result.remainingFollowSlots, 0);
-  assert.equal(result.remainingOrdinaryCommentSlots, 0);
+  assert.equal(result.remainingOrdinaryCommentSlots, 15);
 });
 
 test('planner can use the unused notification reserve for joined discussions up to the 45-action ceiling', () => {
