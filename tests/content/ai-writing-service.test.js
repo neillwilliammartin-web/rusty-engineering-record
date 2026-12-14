@@ -433,6 +433,47 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
 });
 
 
+test('scheduled-post compact prompt carries the ten newest creative fingerprints, not the oldest entry', async () => {
+  const repo = repository();
+  const inputs = [];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      inputs.push(input);
+      return { response: 'Right mate, the kettle has promoted the work calendar to tea-break supervisor.', usage: { neurons: 14 } };
+    } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const recentHistory = Array.from({ length: 12 }, (_, index) => {
+    const n = String(index + 1).padStart(2, '0');
+    return {
+      text: `RECENT_POST_TEXT_${n}`,
+      category: `RECENT_CATEGORY_${n}`,
+      jokeMechanism: `RECENT_MECHANISM_${n}`,
+      structureKey: `RECENT_STRUCTURE_${n}`,
+      openingKey: `RECENT_OPENING_${n}`
+    };
+  });
+  const premise = 'The kettle has more authority than the work calendar because it knows when everyone needs a proper break.';
+  const result = await writer.draft({
+    kind: 'post', purpose: 'scheduled-post', compactPrompt: 'scheduled-post',
+    maxInputChars: 12_000,
+    writingBrief: { kind: 'post', instruction: premise, recentHistory },
+    subject: premise,
+    context: 'The approved idea is that a kettle respects breaks better than the work calendar.',
+    sourceText: JSON.stringify({ ideaPremise: premise, ideaCategory: 'observational-comedy', ideaSeed: 'kettle respects breaks; calendar schedules meetings' })
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(inputs.length, 1);
+  const prompt = inputs[0].messages.map(message => message.content).join('\\n');
+  assert.ok(prompt.includes('RECENT_POST_TEXT_03'));
+  assert.ok(prompt.includes('RECENT_POST_TEXT_12'));
+  assert.ok(!prompt.includes('RECENT_POST_TEXT_01'));
+  assert.ok(prompt.includes('RECENT_CATEGORY_12'));
+  assert.ok(prompt.includes('RECENT_MECHANISM_12'));
+  assert.ok(prompt.includes('RECENT_STRUCTURE_12'));
+  assert.ok(prompt.includes('RECENT_OPENING_12'));
+});
+
 test('scheduled-post first pass can pass all five categories without a repair', async () => {
   const repo = repository();
   const inputs = [];
@@ -737,7 +778,19 @@ for (const scenario of [
       context: 'The thread says a worker repeats the same API action because nobody checks whether the first result was saved.',
       sourceText: 'The worker repeats the same API action because nobody checks whether the first result was saved.',
       ...(scenario.purpose === 'initial-discussion-comment' ? { discussionContext: { post: { id: 'discussion-1', title: 'An unchecked API response causes duplicate actions', content: 'The worker repeats the same API action because nobody checks whether the first result was saved.' }, comments: [] } } : {}),
-      writingBrief: { instruction: 'Answer the actual point in one useful sentence.' },
+      writingBrief: {
+        instruction: 'Answer the actual point in one useful sentence.',
+        recentHistory: Array.from({ length: 8 }, (_, index) => {
+          const n = String(index + 1).padStart(2, '0');
+          return {
+            text: `RECENT_COMMENT_TEXT_${n}`,
+            category: `RECENT_COMMENT_CATEGORY_${n}`,
+            jokeMechanism: `RECENT_COMMENT_MECHANISM_${n}`,
+            structureKey: `RECENT_COMMENT_STRUCTURE_${n}`,
+            openingKey: `RECENT_COMMENT_OPENING_${n}`
+          };
+        })
+      },
       compactPrompt: scenario.compactPrompt,
       maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280
     });
@@ -753,6 +806,9 @@ for (const scenario of [
     assert.match(firstPrompt, /adult humour, innuendo and natural swearing/i);
     assert.match(firstPrompt, /no threats, harassment, hateful slurs/i);
     assert.match(firstPrompt, /Vary the opening(?: from recent comments)?:/i);
+    assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_08'));
+    assert.ok(firstPrompt.includes('RECENT_COMMENT_CATEGORY_08'));
+    assert.ok(firstPrompt.includes('RECENT_COMMENT_MECHANISM_08'));
     assert.match(firstPrompt, /observation.*question.*disagreement.*detail.*dry joke/iu);
     assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
     assert.match(firstPrompt, /plain, everyday British English|plain everyday English/i);
