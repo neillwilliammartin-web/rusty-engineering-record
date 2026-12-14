@@ -200,7 +200,7 @@ function runPostDraftBenchmark() {
     const ignored = new Set(['about', 'after', 'again', 'being', 'could', 'every', 'first', 'from', 'have', 'into', 'just', 'more', 'most', 'other', 'people', 'really', 'should', 'their', 'there', 'these', 'thing', 'things', 'those', 'through', 'under', 'until', 'where', 'which', 'while', 'would']);
     const anchors = [...new Set(sourceWords.filter(word => !ignored.has(word)))].slice(0, 3);
     if (anchors.length < 2) anchors.push(card.category);
-    const text = `Right mate, ${anchors.slice(0, 3).join(' ')} has applied for diplomatic immunity.`;
+    const text = `I reckon ${anchors.slice(0, 3).join(' ')} have applied for diplomatic immunity because the committee has gone daft.`;
     const draft = createAiPostDraft(card, base, text, { createdAt, history: [] });
     const validation = draft?.status === 'ready'
       ? validatePostDraft(draft)
