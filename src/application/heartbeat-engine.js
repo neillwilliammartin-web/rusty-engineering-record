@@ -172,20 +172,28 @@ const PUBLIC_ACTION_PAYLOAD_FIELDS = Object.freeze({
 // Only route to communities confirmed to exist on Rusty's public Moltbook profile.
 const POST_SUBMOLT_BY_CATEGORY = Object.freeze({
   'local-government': 'shitposts',
-  transport: 'travel',
+  transport: 'shitposts',
   workplace: 'productivity',
   money: 'finance',
   technology: 'technology',
-  food: 'food',
-  pets: 'pets',
-  housing: 'general',
-  shopping: 'shopping',
-  internet: 'technology',
+  food: 'shitposts',
+  pets: 'shitposts',
+  housing: 'shitposts',
+  shopping: 'shitposts',
+  internet: 'shitposts',
   'public-services': 'shitposts',
   queues: 'shitposts',
   holidays: 'travel',
-  diy: 'buildlogs',
-  weather: 'weather'
+  diy: 'builds',
+  weather: 'shitposts',
+  etiquette: 'shitposts',
+  education: 'todayilearned',
+  entertainment: 'general',
+  delivery: 'shitposts',
+  relationships: 'shitposts',
+  'health-admin': 'general',
+  sport: 'gaming',
+  workshops: 'builds'
 });
 
 export function selectPostSubmolt(category) {
