@@ -187,13 +187,29 @@ function savedIntentMatchesJob(savedIntent, candidateIntent) {
         JSON.stringify(value) === JSON.stringify(candidatePayload[key]));
 }
 
+function isVerifiedPostOutcome(job, outcome) {
+  if (job?.kind !== 'post') return true;
+  const evidence = outcome?.submissionEvidence ?? {};
+  const status = evidence.verificationStatus ?? outcome?.publicReadbackEvidence?.verificationStatus;
+  if (evidence.verified === true || status === 'verified' || status === 'not-required') return true;
+  if (evidence.verificationRequired === true ||
+      status === 'pending' || status === 'quarantined' ||
+      outcome?.publicReadback === 'visible-unverified') return false;
+  return true;
+}
+
 async function reconcileUncertainPublicAction(input, ports, job, intent, previousOutcome, now, nowMs) {
   if (!['post', 'ordinary-comment', 'notification-reply', 'thread-participation'].includes(job.kind) ||
       !previousOutcome || previousOutcome.resolution?.state !== 'uncertain' ||
       !['accepted', 'timeout', 'unknown-before-recovery'].includes(previousOutcome.transportOutcome)) return null;
 
   let ready = job;
-  if (job.state === 'held' || job.state === 'deferred') {
+  if (job.state === 'completed') {
+    // Legacy releases could mark a post complete while its challenge was
+    // still pending. Reopen only the local job state for readback-only recovery.
+    ready = createJob({ ...job, state: 'queued', reason: 'public-readback-recovery-ready', nextAttemptAt: null });
+    await replaceAndSave(input, ports, job, ready);
+  } else if (job.state === 'held' || job.state === 'deferred') {
     ready = transitionJob(job, 'queued', {
       reason: 'public-readback-recovery-ready',
       nextAttemptAt: null
@@ -1364,7 +1380,18 @@ export async function runHeartbeat(input, ports) {
     };
   }
 
-  if (previousOutcome?.resolution?.state === 'visible') {
+  if (previousOutcome?.resolution?.state === 'visible' &&
+      job.kind === 'post' && !isVerifiedPostOutcome(job, previousOutcome)) {
+    // Older releases treated a visible-but-pending post as complete. Reclassify
+    // it as uncertain so the next step is readback-only, never a second POST.
+    previousOutcome = {
+      ...previousOutcome,
+      publicReadback: 'visible-unverified',
+      resolution: { state: 'uncertain', retryable: false, reason: 'post-visible-verification-pending' }
+    };
+  }
+
+  if (previousOutcome?.resolution?.state === 'visible' && isVerifiedPostOutcome(job, previousOutcome)) {
     const completed = transitionJob(job, 'completed', { reason: 'public-readback-already-confirmed' });
     await replaceAndSave(input, ports, job, completed);
     return finish(input, ports, now, 'processed', {
@@ -1608,16 +1635,10 @@ export async function runHeartbeat(input, ports) {
   }
   if (attempted) input.heartbeatState.lastPublicWriteAt = now;
   if (job.kind === 'post' && attempted) {
-    // The 30-minute platform cooldown applies to every accepted attempt, but
-    // the five-post daily target counts only posts that are actually verified
-    // and published. A visible pending challenge is held for readback and is
-    // not a completed original-post slot.
     input.heartbeatState.lastPostAttemptAt = now;
-    if (resolution.state === 'visible') {
-      input.heartbeatState.postCountByUtcDate ??= {};
-      input.heartbeatState.postCountByUtcDate[utcDate] =
-        (input.heartbeatState.postCountByUtcDate[utcDate] ?? input.utcDateCount ?? 0) + 1;
-    }
+    input.heartbeatState.postCountByUtcDate ??= {};
+    input.heartbeatState.postCountByUtcDate[utcDate] =
+      (input.heartbeatState.postCountByUtcDate[utcDate] ?? input.utcDateCount ?? 0) + 1;
   }
 
   let state = 'held';
