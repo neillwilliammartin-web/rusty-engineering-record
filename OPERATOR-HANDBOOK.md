@@ -1003,3 +1003,12 @@ The isolated validation proved D1/lease behaviour, blocked outbound network, sch
 - The 03:45 wake on the prior version recorded one visible-but-unverified comment, one uncertain timed-out write with failed readbacks, and one notification continuation read failure. The next genuine wake after this deployment is the acceptance check; require a fresh visible comment and green verification if challenged.
 - Release speed-up remains enabled: superseded PR-only source checks cancel; release-branch tests, isolated runtime and production deployment stay serialised. Do not skip exact-commit full tests, artifact provenance, isolated restart checks or final live hash/binding/traffic/Cron readback.
 - Cron remains `15,45 * * * *`. Never manually trigger or replay a production heartbeat or challenge.
+
+
+## Live acceptance check — 04:15 UTC, 14 December 2026
+
+- The 04:15 natural wake ran both worker steps. One public comment was confirmed visible; its force-total challenge was held because direction was not stated. A second accepted comment remained uncertain because public readback failed; no duplicate write was attempted.
+- The two challenge failures were saved as verification-learning records. One teaches that force totals need explicit same/opposite direction. The other records an ungrounded operand/question; do not force an answer.
+- Notifications were read successfully in both steps (17 items across two pages), and the profile check succeeded. The remaining connection issue is intermittent comment readback, not a blanket Moltbook outage.
+- Heartbeat status: `completed-with-holds`, problem `public-readback-unavailable`; do not call this a PASS.
+- The guarded distance-only speed rule has not yet been exercised by a natural live challenge.
