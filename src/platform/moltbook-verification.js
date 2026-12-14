@@ -1185,6 +1185,9 @@ function deriveCountedForceSourceScale(challengeText) {
 }
 
 function hasMismatchedCountedForceSource(challengeText) {
+  // If the strict source parser already proves a same-entity count, preserve it;
+  // OCR can distort the same noun differently in its two appearances.
+  if (deriveCountedForceSourceScale(challengeText)) return false;
   const source = normalizeEvidence(challengeText);
   const eachIndex = source.indexOf('each');
   if (eachIndex < 0 || source.indexOf('each', eachIndex + 4) >= 0) return false;
