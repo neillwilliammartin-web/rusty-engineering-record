@@ -445,7 +445,7 @@ test('saved heartbeat progress keeps daily activity counts in the persisted repo
 
   assert.equal(savedReport.dailyActivity.originalPosts.used, 5);
   assert.equal(savedReport.dailyActivity.communityComments.used, 30);
-  assert.match(result.text, /used all 5 original post slots and all 30 community-comment slots/i);
+  assert.match(result.text, /used all 5 original post slots and all 30 ordinary community-comment slots/i);
 });
 
 
