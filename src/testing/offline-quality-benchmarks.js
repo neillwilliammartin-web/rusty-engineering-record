@@ -79,7 +79,7 @@ const EVERYDAY_COMMENT_SCENES = Object.freeze([
   'the pub quiz banned common sense; that committee has gone too far',
   'the hedge claimed the pavement; cheeky little shrub needs a permit',
   'the dog reviewed the sofa; fair play, the critique was brutal, but the daft mutt gave itself five stars',
-  'the calendar booked another meeting; block the hour it stole for actual work',
+  'the calendar booked another meeting; cheeky thing should do the actual work instead, for once',
   'the sat-nav declared an emergency; the daft thing missed the roundabout',
   'the washing machine formed a union; the cheeky drum wants better hours'
 ]);
