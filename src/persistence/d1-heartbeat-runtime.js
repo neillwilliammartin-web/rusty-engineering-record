@@ -270,7 +270,10 @@ export function createD1HeartbeatRuntime({
         inspection.staleRun.actions.filter(action => action.intent).map(action => action.jobId)
       );
       for (const reservation of inspection.staleRun.pendingReservations) {
-        if (actionJobIds.has(reservation.job_id)) continue;
+        const ownerId = String(reservation.job_id ?? '');
+        // Only accounted AI calls can be orphaned without a public action
+        // intent. Other resource reservations remain a hard release blocker.
+        if (actionJobIds.has(ownerId) || !ownerId.startsWith('ai-')) continue;
         if (!Number.isFinite(reservation.estimate)) {
           throw new Error('stale-run-usage-estimate-unavailable');
         }
