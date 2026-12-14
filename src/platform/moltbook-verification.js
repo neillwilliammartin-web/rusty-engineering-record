@@ -478,7 +478,24 @@ function numericEvidenceOccursInSource(source, evidence) {
     if (evidenceUnits) {
       const sourcePhrase = tokens.slice(start, start + number.size).join(' ');
       const sourceUnits = unitSignatureAfterEvidence(source, sourcePhrase);
-      if (sourceUnits === evidenceUnits) matches += 1;
+      const wholeSourceUnits = unitSignature(source);
+      const forceQuestion = physicalDimension(source) === 'force';
+      const asksResultingForce = /(?:newforce|newtotal|totalforce|remaining|left|reduced|decreased|resultingforce)/u
+        .test(normalizeEvidence(source));
+      const explicitForceDelta = forceQuestion && asksResultingForce && (
+        operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\w+more)/u, source) ||
+        operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, source) ||
+        operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, source)
+      );
+      const oneGroundedForceUnit = explicitForceDelta &&
+        wholeSourceUnits.split('|').length === 1 && wholeSourceUnits.startsWith('*')
+        ? wholeSourceUnits : '';
+      // A unitless force change may inherit the one unique force unit only
+      // for an explicit gain/loss/scale question asking for the resulting force.
+      // Any unit stated beside the number must match directly; direction and
+      // arithmetic safeguards still run in checkedSolution.
+      if (sourceUnits === evidenceUnits ||
+          (!sourceUnits && oneGroundedForceUnit === evidenceUnits)) matches += 1;
       continue;
     }
     let joined = '';
