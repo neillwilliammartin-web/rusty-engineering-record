@@ -89,6 +89,11 @@ WHERE NOT EXISTS (
   WHERE cap.limit_value IS NOT NULL AND COALESCE(used.committed,0)+? > cap.limit_value
 )
 AND COALESCE((
+  SELECT SUM(CASE WHEN status='settled' THEN actual
+    WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END)
+  FROM rusty_usage_reservations,json_each(chain_json)
+  WHERE day_utc=? AND json_each.value='commentReplyAttempts'
+),0) + COALESCE((
   SELECT SUM(amount) FROM rusty_community_action_reservations
   WHERE day_utc=? AND bucket='ordinary_comment'
     AND status IN ('pending','uncertain','settled')
@@ -107,7 +112,7 @@ def reserve_usage(key, day, bucket):
     cap_args = [value for cap in caps for value in cap]
     cursor = connection.execute(usage_reserve_sql, (
         key, bucket, json.dumps(chain), 1, key, day, now, now,
-        *cap_args, day, 1, day, 1, 45
+        *cap_args, day, 1, day, day, 1, 45
     ))
     return cursor.rowcount == 1
 
