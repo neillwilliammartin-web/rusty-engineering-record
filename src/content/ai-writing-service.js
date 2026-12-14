@@ -246,7 +246,10 @@ function fitCompactWritingBrief(value, maxChars, {
       phrase: briefText(item?.phrase, 14),
       meaning: briefText(item?.meaning, 18)
     })) : [],
-    ideaPromptPool: Array.isArray(source.ideaPromptPool) ? source.ideaPromptPool.slice(0, 1).map(item => ({ premise: briefText(item?.premise, 36) })).filter(item => item.premise) : [],
+    ideaPromptPool: Array.isArray(source.ideaPromptPool) ? source.ideaPromptPool.slice(0, 1).map(item => source.kind === 'post'
+      ? { premise: briefText(item?.premise, 36) }
+      : { category: briefText(item?.category, 24), guidance: 'Use the category only; never reuse the card premise, joke or wording.' }
+    ).filter(item => item.premise || item.category) : [],
     recentHistory: Array.isArray(source.recentHistory) ? selectRecentWritingHistory(source.recentHistory,
       source.kind === 'comment' ? (maxChars <= 600 ? 2 : 6) : maxChars <= 600 ? 2 : maxChars <= 1_200 ? 5 : 10
     ).map(item => ({
@@ -550,7 +553,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       cockneyVocabulary: (writingBrief?.cockneyVocabulary ?? []).slice(0, 1)
         .map(item => ({ phrase: briefText(item.phrase, 24), meaning: briefText(item.meaning, 32) })),
       ideaPromptPool: (writingBrief?.ideaPromptPool ?? []).slice(0, 1)
-        .map(item => ({ premise: briefText(item.premise, 70), category: briefText(item.category, 20) })),
+        .map(item => ({
+          category: briefText(item.category, 20),
+          guidance: 'Use the category only; never reuse the card premise, joke or wording.'
+        })).filter(item => item.category),
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 3)
         .map(item => briefText(item, 180)).filter(Boolean),
       recentHistory: selectRecentWritingHistory(writingBrief?.recentHistory, 1).map(item => ({
@@ -583,7 +589,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       cockneyVocabulary: (writingBrief?.cockneyVocabulary ?? []).slice(0, 1)
         .map(item => ({ phrase: briefText(item.phrase, 24), meaning: briefText(item.meaning, 32) })),
       ideaPromptPool: (writingBrief?.ideaPromptPool ?? []).slice(0, 1)
-        .map(item => ({ premise: briefText(item.premise, 70), category: briefText(item.category, 20) })),
+        .map(item => ({
+          category: briefText(item.category, 20),
+          guidance: 'Use the category only; never reuse the card premise, joke or wording.'
+        })).filter(item => item.category),
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 4)
         .map(item => briefText(item, 110)).filter(Boolean),
       recentHistory: selectRecentWritingHistory(writingBrief?.recentHistory, 4).map(item => ({
@@ -802,8 +811,6 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             cockneyVocabulary: Array.isArray(compactBriefSource.cockneyVocabulary)
               ? compactBriefSource.cockneyVocabulary.slice(0, 1).map(compactItem) : [],
             inspiration: inspirationItems.slice(0, 1).map(compactItem),
-            ideaPromptPool: Array.isArray(compactBriefSource.ideaPromptPool)
-              ? compactBriefSource.ideaPromptPool.slice(0, 1).map(compactItem) : [],
             research: researchItems.slice(0, 1).map(item => ({
               title: briefText(item?.title, 36),
               summary: briefText(item?.summary, 44)
@@ -818,8 +825,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               ? brief.writingFeedbackRules.slice(0, 2).map(item => briefText(item, 60)) : [],
             ideaPromptPool: Array.isArray(compactBriefSource.ideaPromptPool)
               ? compactBriefSource.ideaPromptPool.slice(0, 1).map(item => ({
-                  premise: briefText(item?.premise, 52), category: briefText(item?.category, 18)
-                })).filter(item => item.premise || item.category) : [],
+                  category: briefText(item?.category, 18),
+                  guidance: 'Use the category only; never reuse the card premise, joke or wording.'
+                })).filter(item => item.category) : [],
             recentHistory: selectRecentWritingHistory(brief.recentHistory, 3).map((item, index) => ({
               ...(index === 0 ? { text: briefText(item?.text, 32) } : {}),
               category: briefText(item?.category ?? item?.topicKey, 18),
@@ -835,7 +843,14 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             inspiration: inspirationItems.slice(0, 1).map(compactItem),
             research: researchItems.slice(0, 1).map(compactItem),
             cockneyVocabulary: Array.isArray(compactBriefSource.cockneyVocabulary) ? compactBriefSource.cockneyVocabulary.slice(0, 1).map(compactItem) : [],
-            ideaPromptPool: briefLimit <= 1500 ? [] : Array.isArray(compactBriefSource.ideaPromptPool) ? compactBriefSource.ideaPromptPool.slice(0, 1).map(compactItem) : [],
+            ideaPromptPool: compactScheduledPostPrompt
+              ? (briefLimit <= 1500 ? [] : Array.isArray(compactBriefSource.ideaPromptPool)
+                ? compactBriefSource.ideaPromptPool.slice(0, 1).map(item => ({ premise: briefText(item?.premise, 36) })).filter(item => item.premise) : [])
+              : Array.isArray(compactBriefSource.ideaPromptPool)
+                ? compactBriefSource.ideaPromptPool.slice(0, 1).map(item => ({
+                    category: briefText(item?.category, 18),
+                    guidance: 'Use the category only; never reuse the card premise, joke or wording.'
+                  })).filter(item => item.category) : [],
             writingFeedbackRules: Array.isArray(compactBriefSource.writingFeedbackRules) ? compactBriefSource.writingFeedbackRules.slice(0, briefLimit <= 1500 ? 1 : 3).map(value => String(value).slice(0, briefLimit <= 1500 ? 80 : 110)) : [],
             recentHistory: Array.isArray(compactBriefSource.recentHistory)
               ? selectRecentWritingHistory(compactBriefSource.recentHistory, kind === 'post' ? 10 : 4).map(item => ({
