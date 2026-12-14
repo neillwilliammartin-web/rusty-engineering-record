@@ -17,8 +17,15 @@ test('rejects jargon-stacked comments but allows a clear plain-English point', (
   assert.ok(!plain.reasons.includes('technical-jargon-heavy'));
 });
 
+test('does not penalise specialist terms that are clearly grounded in the thread', () => {
+  const sourceText = 'The idempotent orchestration pipeline improves observability through asynchronous event serialization.';
+  const result = inspectMoltbookWritingQuality(sourceText, { kind: 'comment', sourceText });
+  assert.equal(result.valid, true);
+  assert.ok(!result.reasons.includes('technical-jargon-heavy'));
+});
+
 test('short one-line Rusty reply is accepted', () => {
-  const draft = 'That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.';
+  const draft = 'That theory's a daft fake moustache, mate, but nobody's buying the disguise just yet.';
   assert.equal(countMoltbookCommentWords(draft), 14);
   assert.equal(isCompleteMoltbookCommentDraft(draft), true);
 });
