@@ -429,7 +429,7 @@ export function createRustyWorkerRuntime(env, {
       ? sharedCreativeContext.writingFeedbackRules
       : buildWritingQualityFeedbackRules(sharedWritingLessons)).slice(0, 6);
     const recentCommentHistoryForPrompt = kind === 'comment'
-      ? (sharedCreativeContext.recentHistory ?? []).slice(0, 4)
+      ? (sharedCreativeContext.recentHistory ?? []).slice(0, 6)
       : sharedCreativeContext.recentHistory;
     const recentCommentHistoryForQuality = kind === 'comment'
       ? (sharedCreativeContext.recentHistory ?? []).slice(0, 40)
