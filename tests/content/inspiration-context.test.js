@@ -73,13 +73,16 @@ test('creative history is ordered by time before recent inspiration is excluded'
   const context = buildInspirationContext({
     now: '2026-12-08T04:00:00.000Z',
     history: [
-      { createdAt: '2026-12-08T03:00:00.000Z', text: 'newest published item', inspirationIds: ['used-new'] },
-      { createdAt: '2026-12-08T01:00:00.000Z', text: 'older published item', inspirationIds: ['used-old'] }
+      { createdAt: '2026-12-08T03:00:00.000Z', text: 'newest published item', topicKey: 'food', category: 'food', jokeMechanism: 'absurd comparison', structureKey: 'mock announcement', openingKey: 'fake official statement', inspirationIds: ['used-new'] },
+      { createdAt: '2026-12-08T01:00:00.000Z', text: 'older published item', topicKey: 'travel', category: 'travel', jokeMechanism: 'bureaucratic absurdity', structureKey: 'setup reversal', openingKey: 'direct observation', inspirationIds: ['used-old'] }
     ],
     research: [], ideaCards: [], library, maxInspiration: 3, maxResearch: 0
   });
   assert.deepEqual(context.inspiration.map(item => item.id), ['fresh']);
   assert.deepEqual(context.recentHistory.map(item => item.text), ['older published item', 'newest published item']);
+  assert.equal(context.recentHistory[1].category, 'food');
+  assert.equal(context.recentHistory[1].jokeMechanism, 'absurd comparison');
+  assert.equal(context.recentHistory[1].openingKey, 'fake official statement');
 });
 
 
