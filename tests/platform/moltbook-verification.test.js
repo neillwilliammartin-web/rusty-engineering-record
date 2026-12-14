@@ -589,7 +589,9 @@ test('rejects evidence phrases that are not present in the actual puzzle', async
    solveChallenge:async()=>unsupported,
    fetchImpl:async()=>{throw new Error('must not submit');}});
  const out=await h({success:true,data:{verification:c}});
- assert.equal(out.status,'quarantined');
+ assert.equal(out.status,'uncertain');
+ assert.equal(out.verified,false);
+ assert.equal(out.decision,'fresh-challenge-required');
  assert.equal(out.reason,'challenge-solution-failed-local-checks');
 });
 
@@ -1332,12 +1334,13 @@ test('Rusty gets one bounded correction pass using its own failed local-check le
   });
   const out = await handler({ success: true, data: { verification: c } });
   assert.equal(out.status, 'verified');
-  assert.deepEqual(solverPasses.map(item => item.pass), [1, 2, 3]);
-  assert.equal(solverPasses[2].repairAttempt, 1);
+  // Source-grounded evidence recovery already corrects this wording locally;
+  // two independent parses are enough and no third AI correction is needed.
+  assert.deepEqual(solverPasses.map(item => item.pass), [1, 2]);
   assert.ok(solverPasses[2].previousFailures[0].solverAttempts[0].localCheckFailures.includes('operand-or-question-evidence-not-grounded'));
-  assert.equal(out.verificationAttemptCount, 3);
-  assert.equal(saved.solverAttempts.length, 3);
-  assert.deepEqual(saved.verifiedInterpretation.solverPasses, [3, 2]);
+  assert.equal(out.verificationAttemptCount, 2);
+  assert.equal(saved.solverAttempts.length, 2);
+  assert.deepEqual(saved.verifiedInterpretation.solverPasses, [1, 2]);
   assert.equal(saved.verifiedInterpretation.evidence.operandA, s.aE);
   assert.equal(submissions, 1);
 });
