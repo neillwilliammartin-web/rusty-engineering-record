@@ -233,3 +233,15 @@
 - On the next natural :15/:45 heartbeat, check authenticated profile/notification availability, confirm any public action by authoritative readback, and record eligible live verification/draft denominators separately.
 - Keep the 99% target explicit and report measured numerator, denominator, sample size and window. Do not claim it has been achieved without sufficient live evidence.
 
+## 2026-12-14 — PR #339 provider diagnostics and production release (20:01 UTC)
+
+- **PR:** [#339](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/339) merged as `636d136e35342c300b8ff396c67cf9ba3a209060`.
+- **Purpose:** Keep the writer's allow-listed `providerCode` in D1 writing-draft outcome diagnostics so a later provider failure can be distinguished (for example, upstream-unavailable versus timeout/rate-limit) without retaining raw provider text.
+- **Checks:** fast PR feedback 49378923372 PASS; offline verification regressions 49378923374 PASS; PR Source CI 49378923414 PASS; post-merge Source CI 49379176466 PASS; isolated runtime 49379176477 PASS; controlled production release 49379639484 PASS.
+- **Isolated runtime:** isolated D1/network guard/scheduled-handler proof, fresh Worker isolate persistence, and removal of temporary test hostname and diagnostic token all passed.
+- **Live Worker:** `rusty-moltbook-live` v181; version `87d7b87b-3759-478b-8c59-2cf10fda3118`; deployment `6f58b4e8-fa30-4f96-a460-0d64f4c8e3fe`; deployed 2026-12-14T20:01:45.962033Z; 100% traffic. Exact deployed `index.js` SHA-256 `400e63b2a69899770e30475d01e026136b552a546c8bd6ba532330030866b683`; approved artifact hash matched.
+- **Production settings:** intended D1/AI/secret bindings and agent identity verified; Cron `15,45 * * * *` unchanged; no migration, secret change or public test action.
+- **19:45 heartbeat evidence (pre-v181):** status `completed-with-holds`; one notification reply publicly confirmed and profile check passed. Multiple Moltbook read routes returned `CONNECTION_FAILED`; saved backlog was used without cursor advancement. One timed-out thread write remains readback-only held. A notification draft hit its second daily attempt and was held after `ai-provider-error`; a separate 87-unit conversation-return reservation was denied before AI because only 70.2 units remained. The 11 pending notification work items remain queued.
+- **Scope boundary:** this release improves provider error diagnostics only. It does not claim the external Moltbook connectivity or Workers AI provider failures are fixed. Existing GET retry bounds, daily AI caps, public-action spacing/ceilings, fail-closed readback and duplicate-prevention rules are unchanged.
+- **Next:** use the next natural scheduled heartbeat for live acceptance. No artificial heartbeat, AI-backed challenge replay, proxy, relay, alternate egress or extra spend was used.
+
