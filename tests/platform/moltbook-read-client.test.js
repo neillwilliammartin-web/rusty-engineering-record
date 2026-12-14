@@ -241,33 +241,31 @@ test('network errors do not leak credentials', async () => {
   assert.equal(fake.calls[1].url.origin, 'https://moltbook.com');
 });
 
-test('a failed primary host falls back once to the other official host for GET only', async () => {
+test('a failed primary host gets one retry before falling back to the other official host for GET only', async () => {
   const fake = fakeFetch([
-    new TypeError('temporary network failure'),
-    new TypeError('temporary network failure'),
-    new TypeError('temporary network failure'),
-    new TypeError('temporary network failure'),
+    new TypeError('primary connection failed'),
+    new TypeError('primary connection failed again'),
     response({ success: true, notifications: [] })
   ]);
   const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl, retryDelayMs: 0 });
   const result = await client.getNotifications();
   assert.equal(result.success, true);
-  assert.equal(fake.calls.length, 5);
-  assert.ok(fake.calls.slice(0, 4).every(call => call.url.origin === 'https://www.moltbook.com'));
-  assert.equal(fake.calls[4].url.origin, 'https://moltbook.com');
-  assert.equal(fake.calls[4].url.pathname, '/api/v1/notifications');
-  assert.equal(fake.calls[4].options.method, 'GET');
-  assert.equal(fake.calls[4].options.headers.Authorization, 'Bearer secret');
+  assert.equal(fake.calls.length, 3);
+  assert.ok(fake.calls.slice(0, 2).every(call => call.url.origin === 'https://www.moltbook.com'));
+  assert.equal(fake.calls[2].url.origin, 'https://moltbook.com');
+  assert.equal(fake.calls[2].url.pathname, '/api/v1/notifications');
+  assert.equal(fake.calls[2].options.method, 'GET');
+  assert.equal(fake.calls[2].options.headers.Authorization, 'Bearer secret');
 });
 
 
-test('retries transient failures on the fallback official host before giving up', async () => {
+test('shares bounded retries across both official hosts and gives fallback the remaining attempts', async () => {
   const fake = fakeFetch([
     new Error('primary connection failed 1'),
     new Error('primary connection failed 2'),
-    new Error('primary connection failed 3'),
-    new Error('primary connection failed 4'),
-    new Error('fallback connection failed once'),
+    new Error('fallback connection failed 1'),
+    new Error('fallback connection failed 2'),
+    new Error('fallback connection failed 3'),
     response({ success: true, data: { notifications: [] } })
   ]);
   const client = createMoltbookReadClient({
@@ -276,8 +274,8 @@ test('retries transient failures on the fallback official host before giving up'
   const result = await client.getNotifications();
   assert.equal(result.success, true);
   assert.equal(fake.calls.length, 6);
-  assert.ok(fake.calls.slice(0, 4).every(call => call.url.origin === 'https://www.moltbook.com'));
-  assert.ok(fake.calls.slice(4).every(call => call.url.origin === 'https://moltbook.com'));
+  assert.ok(fake.calls.slice(0, 2).every(call => call.url.origin === 'https://www.moltbook.com'));
+  assert.ok(fake.calls.slice(2).every(call => call.url.origin === 'https://moltbook.com'));
   assert.ok(fake.calls.every(call => call.options.method === 'GET'));
 });
 
