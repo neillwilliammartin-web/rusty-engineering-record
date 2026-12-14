@@ -157,7 +157,7 @@ export function buildInspirationContext({
     }))),
     recentHistory: Object.freeze(recent.slice(-20).map(item => Object.freeze({
       text: clean(item.text), topicKey: item.topicKey, category: item.category ?? item.topicKey ?? null,
-      premise: item.premise ?? null, angle: item.angle ?? null,
+      premise: item.premise ?? null, angle: item.angle ?? null, angleKey: item.angleKey ?? null,
       jokeMechanism: item.jokeMechanism ?? null, openingPattern: item.openingPattern ?? null,
       structureKey: item.structureKey ?? item.structure ?? null,
       openingKey: item.openingKey ?? null, topics: item.topics ?? [],
