@@ -42,6 +42,37 @@ test('recovers the 07:45 noisy same-lobster force multiplier from exact source e
   assert.ok(out.verificationAttempts.every(attempt => attempt.evidenceDerivedFromSource));
 });
 
+test('normalizes only the observed OCR forms twoo and neewtons while retaining force-direction checks', async () => {
+  const challengeText = 'A] LoO-bBsSt-Er] ClAaW^ FoRrCe] Is] ThIrTy] TwOo] NeOwOtOnS] aNd] iT]s] OxThEr] ClAaW] Is] SeVeNtEeN] NeEwToNs] AcTiNg] iN] ThE] SaMe] DiReCtIoN] {] -] WhAaT] IiS] ThE] ToTaAal] FoRcCe] < > ?';
+  const interpretation = {
+    operandA: 32, operandB: 17, operator: '+', confidence: 0.99,
+    aE: 'thirty two neowotons', bE: 'seventeen neewtons',
+    opE: 'same direction', qE: 'what is the totaal force'
+  };
+  const calls = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-14T08:00:00Z'),
+    solveChallenge: async () => interpretation,
+    fetchImpl: async (_url, init) => {
+      calls.push(JSON.parse(init.body));
+      return response({ success: true, content_type: 'post', content_id: 'ocr-force-proof' });
+    }
+  });
+  const result = await handler({
+    success: true,
+    data: { verification: {
+      verification_code: 'moltbook_verify_ocr_force',
+      challenge_text: challengeText,
+      expires_at: '2026-12-14T09:00:00Z'
+    } }
+  });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].answer, '49.00');
+  assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+});
+
 test('extracts challenge and treats absent challenge as none',()=>{
  assert.equal(extractMoltbookVerificationChallenge({data:{verification:c}}).verificationCode,c.verification_code);
  assert.equal(extractMoltbookVerificationChallenge({data:{id:'p1'}}),null);
@@ -1547,7 +1578,7 @@ test('verification AI output has enough room for complete JSON and requests nume
  assert.equal(result.confidence, s.confidence);
  assert.ok(result._rawResponse.includes('operandA'));
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
-  assert.equal(captured.model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(captured.model, '@cf/openai/gpt-oss-120b');
   assert.equal(captured.input.max_tokens, 192);
   assert.match(captured.input.messages[0].content, /finite numeric operands/u);
   assert.match(captured.input.messages[0].content, /no nested objects/iu);
