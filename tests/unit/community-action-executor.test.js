@@ -68,6 +68,48 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
   return { ports: { ...h.ports, storage, communityActions }, repository, calls, conversationRecords };
 }
 
+test('joined discussions borrow unused notification capacity but cannot exceed 45 combined actions', async () => {
+  const h = createHarness({ now });
+  const { ports, repository, calls } = communityPorts(h, { visible: ['community-shared-cap'] });
+  for (let i = 0; i < 30; i++) {
+    const key = 'joined-existing-' + i;
+    await repository.reserveCommunityAction({ idempotencyKey: key, actionType: 'thread-participation', now });
+    await repository.settleCommunityAction(key, { now, verifiedVisible: true });
+  }
+  for (let i = 0; i < 15; i++) {
+    const reserved = await ports.storage.reserveUsage('notificationReplies', 1, 'notification-existing-' + i, now);
+    assert.equal(reserved.ok, true);
+    await ports.storage.settleUsage(reserved.reservation.id, 1);
+  }
+  const result = await runHeartbeat({
+    runId: 'joined-shared-daily-cap', leaseMs: 60_000,
+    jobs: [makeJob('thread-participation', 'community-shared-cap')],
+    heartbeatState: h.heartbeatState
+  }, ports);
+  assert.equal(result.status, 'deferred');
+  assert.equal(result.reason, 'shared-comment-reply-daily-limit');
+  assert.equal(calls.submits.length, 0);
+});
+
+test('joined discussions can continue beyond 30 when the notification reserve is unused', async () => {
+  const h = createHarness({ now });
+  const { ports, repository, calls } = communityPorts(h, { visible: ['community-borrowed-capacity'] });
+  for (let i = 0; i < 30; i++) {
+    const key = 'joined-borrowed-' + i;
+    await repository.reserveCommunityAction({ idempotencyKey: key, actionType: 'thread-participation', now });
+    await repository.settleCommunityAction(key, { now, verifiedVisible: true });
+  }
+  const result = await runHeartbeat({
+    runId: 'joined-borrowed-capacity', leaseMs: 60_000,
+    jobs: [makeJob('thread-participation', 'community-borrowed-capacity')],
+    heartbeatState: h.heartbeatState
+  }, ports);
+  assert.equal(result.job.state, 'completed');
+  assert.equal(calls.submits.length, 1);
+  const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
+  assert.equal(snapshot.buckets.ordinary_comment.committed, 31);
+});
+
 test('heartbeat executes a self-checked discussion job with intent-before-send, readback and saved budget', async () => {
   const h = createHarness({ now, visibleIds: [] });
   const { ports, repository, calls, conversationRecords } = communityPorts(h, { visible: ['community-1'] });
