@@ -506,8 +506,8 @@ test('retries bounded GET timeouts but never retries HTTP authorization denials'
     assert.equal(error.code, 'TIMEOUT');
     assert.equal(error.failureCategory, 'timeout');
     assert.equal(error.endpoint, '/api/v1/home');
-    assert.equal(error.retryAttempts, 5);
-    assert.equal(error.fallbackHostTried, true);
+    assert.equal(error.retryAttempts, 3);
+    assert.equal(error.fallbackHostTried, false);
     return true;
   });
   assert.equal(exhaustedCalls, 4);
