@@ -797,7 +797,7 @@ test('follow planning skips an agent positively observed in the partial followin
   assert.equal(profileReads, 0);
 });
 
-test('follow planning fails closed and retries soon when the following feed cannot be read', async t => {
+test('follow planning uses saved eligibility and endpoint idempotency when the partial following feed is unavailable', async t => {
   const { repository: researchRepository } = await temporaryRepository(t);
   const jobs = [];
   const repository = {
@@ -836,11 +836,13 @@ test('follow planning fails closed and retries soon when the following feed cann
     settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxFollowsPerDay: 3 },
     sources, repository, ownAgentName: 'Rusty'
   });
-  assert.equal(result.followJobsQueued ?? 0, 0);
-  assert.equal(jobs.length, 0);
-  assert.equal(profileReads, 0);
-  assert.ok(result.warnings.some(warning => warning.includes('follow-planning-following-read-failed')));
-  assert.equal(await repository.getSchedule('follow-planning'), '2026-12-14T12:15:00.000Z');
+  assert.equal(result.followJobsQueued, 1);
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0].kind, 'follow-agent');
+  assert.equal(jobs[0].payload.eligibilityObservedAt, '2026-12-14T12:00:00.000Z');
+  assert.equal(profileReads, 1);
+  assert.ok(result.warnings.some(warning => warning.includes('following-read')));
+  assert.equal(await repository.getSchedule('follow-planning'), '2026-12-14T14:00:00.000Z');
 });
 
 test('a conversation is closed naturally when the AI judges the exchange finished', async t => {
