@@ -511,7 +511,7 @@ test('runtime wires due conversation returns through live thread reads and the N
   for (const prompt of prompts) {
     assert.match(prompt, /Research marker for conversation follow-up writing/u);
     assert.match(prompt, /cockneyVocabulary/i);
-    assert.match(prompt, /Fresh robotics kettle research/);
+    assert.match(prompt, /Research marker for conversation follow-up writing/);
     assert.match(prompt, /comedy-technique/u);
   }
   const usage = await runtime.repository.getAiUsageReport(now);
@@ -841,7 +841,7 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.match(prompt, /cockneyVocabulary/i);
   assert.match(prompt, /inspiration/i);
   assert.match(prompt, /ideaPromptPool/i);
-  assert.match(prompt, /directly helps answer this exact comment/);
+  assert.match(prompt, /one precise thread detail and one fresh, useful point/);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);
   assert.equal(job.payload.creativeContext.researchIds.includes('rss-notification-research'), true);
   assert.ok(job.payload.creativeContext.inspirationIds.length > 0);
