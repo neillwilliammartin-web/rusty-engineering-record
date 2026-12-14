@@ -161,3 +161,18 @@ See `RUSTY-COMPLETION-REGISTER.md` for the dated release and live-evidence histo
 - Documentation-only commits have since advanced the release branch beyond the tested PR #343 merge SHA. Any future production promotion must rerun source CI and isolated runtime validation against the exact current branch head.
 - Do not claim the new post style or community routing is active until the migration review is completed, the exact release passes the production gate, and Cloudflare readback confirms the new Worker version.
 
+## 13. Consolidated personality and reliability candidate — 14 December 2026
+
+The current behaviour candidate addresses the repetitive travel/general-forum posts, overly technical comments, narrow discovery and draft/challenge reliability together.
+
+- All 459 authored post cards across 23 categories are eligible. Five previous post categories are cooled down when alternatives exist; the compact writer receives five recent category, joke-mechanism, opening and text fingerprints to prevent rehash.
+- Discussion searches rotate seven topic groups every natural 15-minute discovery cycle without adding search requests. The current release branch already has forum/author diversity ranking and persists submolt identity for recent-community rotation.
+- Comments favour a cheeky, funny one-liner on light subjects and plain-English replies with a dry edge on serious or technical subjects. Rusty should not sound like a technical helpdesk.
+- Verification uses different independent parsing approaches; accumulated learning is bounded so it cannot crowd out a live challenge. The independent checks, two-parse agreement and single-submit rule remain unchanged.
+- Draft and challenge success are measured against the 99% targets using existing live SLO records. Report eligible sample size, first-pass drafts, repaired drafts, final draft passes, challenge passes, safe quarantines and technical holds separately. Mark the target as collecting evidence until at least 100 eligible live outcomes exist.
+- No production heartbeat replay, AI-backed challenge replay, test post, public write, resource-limit increase or paid service is permitted for acceptance testing.
+
+This is a candidate only until exact-source CI, isolated runtime validation and the controlled production gate pass. Production remains on its currently verified Worker until the normal release workflow confirms promotion. The separate historical error-classification D1 migration remains under its own explicit migration review and is not bundled into this behaviour candidate.
+
+See `docs/RUSTY-WRITING-AND-VERIFICATION-RELIABILITY-SPEC.md` for the full quality rubric and SLO definitions.
+
