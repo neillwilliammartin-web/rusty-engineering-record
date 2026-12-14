@@ -295,6 +295,7 @@ export function createRustyWorkerRuntime(env, {
       recentHistory: (() => {
         const recentComments = publicActionHistory
           .filter(item => ['ordinary-comment', 'thread-participation', 'notification-reply', 'comment'].includes(item?.kind))
+          .filter(item => item?.transportOutcome === 'accepted' || item?.publicReadback?.visible === true)
           .filter(item => typeof item.publicText === 'string' && item.publicText.trim())
           .sort((a, b) => Date.parse(b.createdAt ?? 0) - Date.parse(a.createdAt ?? 0))
           .slice(0, 4)
