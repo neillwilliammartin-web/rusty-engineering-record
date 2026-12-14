@@ -451,7 +451,7 @@ test('notification inbox read failure preserves the bounded retry count', async 
   const repository = makeRepository();
   const failure = Object.assign(new Error('temporary network failure'), {
     code: 'CONNECTION_FAILED', failureCategory: 'network',
-    endpoint: '/api/v1/notifications', retryAttempts: 2
+    endpoint: '/api/v1/notifications', retryAttempts: 2, fallbackHostTried: true
   });
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty',
@@ -465,6 +465,7 @@ test('notification inbox read failure preserves the bounded retry count', async 
   const result = await sync.sync();
   assert.equal(result.available, false);
   assert.equal(result.retryAttempts, 2);
+  assert.equal(result.fallbackHostTried, true);
   assert.equal(result.errorEndpoint, '/api/v1/notifications');
   assert.equal(repository.jobs.size, 0);
 });
