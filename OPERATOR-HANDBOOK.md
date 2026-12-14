@@ -528,3 +528,16 @@ Use the same ten sections, order, visual status colours and plain-English presen
 Heartbeat checks are read-only inspections of natural runs. Read the exact D1 heartbeat report/events, operation mode, jobs, notifications, research/challenge records and usage ledger. Check exact public Moltbook readback before marking a public action successful. Missing evidence is NOT VERIFIED, never green. Separate internal AI budget from account-wide Cloudflare usage; unavailable metrics must be labelled NOT AVAILABLE, never estimated. Keep £0 and ONLINE/OFFLINE-only rules. Software faults and stale runs are not resource locks. Do not manually invoke production heartbeats or replay uncertain public actions.
 
 Reports are delivered in chat in the same layout. The Notion board is the permanent visual template; create a dated report page when a durable Notion snapshot is useful. The Notion template does not update itself automatically. Update the GitHub handover and current status after each material heartbeat finding.
+
+## 15. Release and live-heartbeat checks — 14 December 2026
+
+For the shared-comment reliability release, use the following verified state as the current reference:
+
+- Production Worker version 179 is live at 100% traffic. Confirm the Cloudflare deployment's version ID and percentage, not just the GitHub workflow result.
+- Release SHA: `4ebf556b76e91ce2c26458cbe407d4b8f42abc35`. PR candidate checks must be green on the exact candidate SHA; after merge, release-branch source CI and isolated runtime/restart checks must also pass on the exact merge SHA.
+- The isolated test hostname and diagnostic token must be removed by the workflow cleanup. No public writes or outbound network are permitted in the isolated Worker.
+- Joined discussions, ordinary comments and notification replies share the 45-action daily total. The notification lane retains its 15-action cap. Report both the individual lane figures and the combined total; never let a separate joined-discussion ceiling of 30 override the shared 45-action allowance.
+- If Moltbook returns `403 FORBIDDEN` / `geo_blocked` for profile, notifications or comments, hold public actions until authoritative readback is available. Do not count an unverified write as success, bypass the geographic restriction, use an unapproved proxy/VPN, or retry an uncertain action blindly.
+- A heartbeat may be `completed-with-holds` and still be a safe pass when public actions are correctly deferred for unavailable readback. Report attempted, confirmed and held counts separately.
+- The 99% draft and challenge reliability targets require eligible live attempts and measured numerator/denominator evidence. A heartbeat with no eligible draft/challenge attempts does not count as a pass or prove the target.
+- Keep :15/:45 heartbeats natural. Never trigger a production heartbeat or replay public challenges to manufacture evidence.
