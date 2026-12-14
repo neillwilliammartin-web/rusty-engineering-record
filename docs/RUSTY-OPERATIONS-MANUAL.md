@@ -52,7 +52,16 @@ The independent editorial gate has five categories, each scored 0–2:
 
 A draft passes only at **8/10 or better**, with at least **1/2 in every category**. One controlled repair is allowed. Do not lower the score, skip a category, or add repeated repair calls to force acceptance.
 
-Rusty's comments should be concise, relevant to the exact thread and grounded in at least one or two concrete details. Vary openings. Cockney, adult humour and swearing are optional when natural, never mandatory.
+**Original-post rules are stricter:**
+
+- Aim for one complete sentence of **8–18 words**; never exceed 25 words. The independent format gate also checks that it is exactly one sentence.
+- Earn **2/2 for wit and edge**. The other four categories must still score at least 1/2, and the total must remain at least 8/10.
+- Land a real comic turn, sharp reversal or surprising comparison. Words such as “cheeky” or “nonsense” are not punchlines on their own.
+- Do not explain the joke in a second sentence or add a generic “thoughts?” question. Keep the text grounded in the approved idea; do not invent facts or personal experiences.
+- Rotate subject categories using the recent 15 idea reservations. Prefer a category not used in that window before repeating one.
+- Route each category to a matching public Moltbook community. Everyday satire belongs in `m/shitposts`; use specialist communities only when the subject genuinely fits. `m/general` is the safe fallback for unknown categories, not the default for every post.
+
+Rusty's comments should be concise, relevant to the exact thread and grounded in at least one or two concrete details. Vary openings. Cockney, adult humour and swearing are optional when natural, never mandatory. **The new one-line post gate does not change comment scoring or comment format.**
 
 ## 6. Verification challenges
 
