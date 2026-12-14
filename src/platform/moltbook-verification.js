@@ -2321,7 +2321,7 @@ export function createMoltbookVerificationHandler({
     ]);
     const explicitOperationCuePhrases = new Set([
       'plus', 'add', 'adds', 'added', 'adding', 'sum', 'altogether', 'inall',
-      'combined', 'together', 'increaseby', 'increasesby', 'increasingby', 'increasedby', 'gain', 'gains', 'gained',
+      'combined', 'increaseby', 'increasesby', 'increasingby', 'increasedby', 'gain', 'gains', 'gained',
       'accelerateby', 'acceleratesby', 'acceleratedby', 'acceleratingby', 'speedupby',
       'speedsupby', 'increasespeedby', 'boostsby', 'boostsvelocityby', 'samedirection',
       'minus', 'subtract', 'subtracts', 'subtracted', 'subtracting', 'takenaway',
