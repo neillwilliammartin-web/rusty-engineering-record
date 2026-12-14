@@ -746,13 +746,13 @@ for (const scenario of [
     assert.equal(result.repairAttempts, 1);
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
-    assert.match(firstPrompt, /Editorial target: at least 8\/10/iu);
+    assert.match(firstPrompt, /Target 8\/10 or better/iu);
     assert.match(firstPrompt, /every category must score at least one/iu);
     assert.match(firstPrompt, /sharp, proportionate comeback/i);
     assert.match(firstPrompt, /challenge claims and reasoning/i);
     assert.match(firstPrompt, /adult humour, innuendo and natural swearing/i);
     assert.match(firstPrompt, /no threats, harassment, hateful slurs/i);
-    assert.match(firstPrompt, /Change the first two or three words and choose a different opening approach from recent comments/i);
+    assert.match(firstPrompt, /Vary the opening(?: from recent comments)?:/i);\n    assert.match(firstPrompt, /observation.*question.*disagreement.*detail.*dry joke/iu);
     assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
