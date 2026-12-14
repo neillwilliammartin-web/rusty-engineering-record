@@ -702,7 +702,7 @@ test('challenge solver distinguishes an identical-force-source count from vector
 
 
 test('same-source force-count repair refuses different source nouns and keeps the 95 percent confidence floor', async () => {
-  const base = 'Each lobster has thirty two newtons claw force and two crabs push together, what is the total force?';
+  const base = 'Each lobsterum has thirty two newtons claw force and two crabs push together, what is the total force?';
   const differentSource = {
     operandA: 32, operandB: 2, operator: '+', confidence: 0.99,
     aE: 'thirty two newtons', bE: 'two crabs',
