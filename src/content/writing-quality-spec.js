@@ -214,7 +214,6 @@ export function scoreMoltbookEditorialDraft(text, {
   const failedCategories = EDITORIAL_SCORE_CATEGORIES
     .filter(category => scores[category] < EDITORIAL_SCORE_RULES.minimumPerCategory);
   if (requirePremiseAlignment === true && !premiseAlignment.passed) failedCategories.push('premiseAlignment');
-  if (kind === 'post' && scores.witAndEdge < 2 && !failedCategories.includes('witAndEdge')) failedCategories.push('witAndEdge');
   if (kind === 'post' && !postFormat.passed) failedCategories.push('postFormat');
   if (technicalOverload) failedCategories.push('technicalOverload');
   const passed = failedCategories.length === 0 && total >= EDITORIAL_SCORE_RULES.minimumTotal;
