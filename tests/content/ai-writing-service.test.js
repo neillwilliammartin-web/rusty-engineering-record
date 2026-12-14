@@ -737,7 +737,15 @@ for (const scenario of [
       context: 'The thread says a worker repeats the same API action because nobody checks whether the first result was saved.',
       sourceText: 'The worker repeats the same API action because nobody checks whether the first result was saved.',
       ...(scenario.purpose === 'initial-discussion-comment' ? { discussionContext: { post: { id: 'discussion-1', title: 'An unchecked API response causes duplicate actions', content: 'The worker repeats the same API action because nobody checks whether the first result was saved.' }, comments: [] } } : {}),
-      writingBrief: { instruction: 'Answer the actual point in one useful sentence.' },
+      writingBrief: {
+        instruction: 'Answer the actual point in one useful sentence.',
+        recentHistory: [
+          { text: 'The queue needs a clear owner before another worker starts.' },
+          { text: 'That retry loop hides the original error.' },
+          { text: 'Why does the alert fire after the service is healthy?' },
+          { text: 'The calendar has somehow become the busiest member of staff.' }
+        ]
+      },
       compactPrompt: scenario.compactPrompt,
       maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280
     });
@@ -755,6 +763,9 @@ for (const scenario of [
     assert.match(firstPrompt, /Vary the opening(?: from recent comments)?:/i);
     assert.match(firstPrompt, /observation.*question.*disagreement.*detail.*dry joke/iu);
     assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
+    assert.match(firstPrompt, /plain, conversational British English|plain-spoken British English/i);
+    assert.match(firstPrompt, /jargon stacks|avoid jargon stacks/i);
+    assert.match(firstPrompt, /The queue needs a clear owner before another worker starts/iu);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /two precise details from this thread/i);
