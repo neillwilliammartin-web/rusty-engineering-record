@@ -100,6 +100,67 @@ test('recovers the 14:46 live speed-change challenge only from its unique matchi
   assert.equal(saved.at(-1).verifiedInterpretation.operandB, 7);
 });
 
+
+test('recovers the 05:45 live speed delta when the solver writes the amount as digits', async () => {
+  const replay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS.find(item => item.id === 'live-speed-delta-20261214-0545');
+  assert.ok(replay);
+  const passes = [];
+  const submissions = [];
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-live-numeric-speed-delta',
+    clock: () => Date.parse('2026-12-14T05:46:30.000Z'),
+    solveChallenge: async (_text, context) => {
+      passes.push(context.pass);
+      return { ...replay.observedSolverShape };
+    },
+    saveAttempt: async record => { saved.push(record); return true; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true, content_type: 'comment', content_id: 'offline-speed-delta' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_offline_numeric_speed_delta',
+    challenge_text: replay.challengeText,
+    expires_at: '2026-12-14T05:51:00.000Z'
+  } } }, { actionId: replay.id, kind: 'thread-participation' });
+
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(result.verified, true);
+  assert.deepEqual(passes, [1, 2]);
+  assert.deepEqual(submissions, [{
+    verification_code: 'moltbook_verify_offline_numeric_speed_delta',
+    answer: '30.00'
+  }]);
+  assert.equal(saved.at(-1).verifiedInterpretation.operandA, 23);
+  assert.equal(saved.at(-1).verifiedInterpretation.operandB, 7);
+});
+
+test('does not inherit the speed numerator when the same numeric distance appears twice', async () => {
+  const replay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS.find(item => item.id === 'live-speed-delta-20261214-0545');
+  assert.ok(replay);
+  const challengeText = replay.challengeText.replace(
+    'wHaT| iS tHe- nEw~ sPeEd?',
+    'aNd sEvEn cEeNtI meTeRs aGaIn; wHaT| iS tHe- nEw~ sPeEd?'
+  );
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-ambiguous-speed-delta',
+    clock: () => Date.parse('2026-12-14T05:46:30.000Z'),
+    solveChallenge: async () => ({ ...replay.observedSolverShape }),
+    fetchImpl: async () => { submissions += 1; throw new Error('ambiguous source amount must never submit'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_offline_ambiguous_speed_delta',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T05:51:00.000Z'
+  } } });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.verified, false);
+  assert.equal(submissions, 0);
+});
+
 test('does not submit a distance-only speed delta when the independent parse disagrees', async () => {
   const replay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS.find(item => item.id === 'live-speed-unit-conflict-20261213-1446');
   const calls = [];
