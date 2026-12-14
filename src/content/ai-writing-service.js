@@ -306,7 +306,7 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
   }
 
   if (Array.isArray(source.recentHistory)) {
-    compact.recentHistory = source.recentHistory.slice(0, compactMode ? 1 : 4).map(item => ({
+    compact.recentHistory = source.recentHistory.slice(0, source.kind === 'comment' ? 4 : compactMode ? 1 : 4).map(item => ({
       ...(!compactMode ? {
         topicKey: briefText(item?.topicKey, 48),
         structureKey: briefText(item?.structureKey, 48),
@@ -608,7 +608,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           instruction: brief.instruction,
           rules: [(brief.rules ?? []).slice(0, 4).join(' ')].filter(Boolean),
           writingFeedbackRules: retainedWritingFeedbackRules,
-          ...(brief.recentHistory?.length ? { recentHistory: brief.recentHistory.slice(0, 1) } : {}),
+          ...(brief.recentHistory?.length ? { recentHistory: brief.recentHistory.slice(0, 4) } : {}),
           ...(brief.research?.length ? { research: brief.research.slice(0, 1) } : {}),
           ...(brief.inspiration?.length ? { inspiration: brief.inspiration.slice(0, 1) } : {}),
           ...(brief.cockneyVocabulary?.length ? { cockneyVocabulary: brief.cockneyVocabulary.slice(0, 1) } : {}),
