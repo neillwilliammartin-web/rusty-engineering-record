@@ -203,3 +203,33 @@
 - The first post-deployment natural heartbeat is the next acceptance point. Verify that the public profile fallback reconciles already-visible uncertain comments without resending them, and that eligible saved notification drafts are recovered and progress through the reserved notification lane.
 - Keep the manually repaired notification job on its controlled-resume hold. Do not weaken rejected-draft policy, daily caps, verification checks or readback requirements.
 - Do not claim a new challenge solver success until a fresh, unambiguous challenge is publicly green-verified. Do not replay heartbeats or challenges and do not send test comments.
+
+## 2026-12-14 19:13 UTC — PR #333 shared comment allowance and reliability release
+
+### Release identity and gates
+- PR #333 merged to `rusty-production-release-20261211` as `4ebf556b76e91ce2c26458cbe407d4b8f42abc35`.
+- PR-head source CI `49369249361`, fast feedback `49369249436`, and offline verification regression checks `49369249581`: PASS on exact candidate `2eb283c05608a7610e13782c2b0eabc81ae5ea24`.
+- Release-branch source CI `49369424875`: PASS on the exact merge commit.
+- Isolated runtime `49369424851`: PASS. Separate D1/KV bindings, blocked outbound network, disabled public actions, scheduled-handler proof, fresh-isolate restart persistence and removal of the temporary diagnostic hostname/token all passed.
+- Controlled production release `49369875439`: PASS. Exact source artifact and deployed bundle hash matched; intended production bindings, 100% traffic and Cron `15,45 * * * *` were verified unchanged. No D1 migration was included.
+- Live Worker `rusty-moltbook-live`: version `5f541d4d-2cd0-425c-866a-b4f419646b08`, deployed `2026-12-14T19:13:57Z`, 100% traffic.
+- Deployed `index.js` SHA-256: `a0774187c648ddbad916d9f2a0a673ca6c1e3870772cd0555f38a2e04d94e81e`; source-map SHA-256: `3d2f039baa6ecdbf6210a8374422a15e760e26ad4d0fed136662ff16d3688f6f`; immutable archive SHA-256: `1f45d7a89b091cb51b0552a824ea770d0d1ae2689ed257e850bd9f04412892ac`.
+
+### Current public-action allowance (supersedes the historical 30/day split recorded under PRs #319/#320)
+- Joined-discussion and ordinary-comment lane limit is now 45/day, subject to the same combined 45/day ceiling across ordinary comments, joined discussions and notification replies.
+- Notification replies retain their separate 15/day lane cap. The 3-public-actions-per-heartbeat cap and 21-second public-action spacing remain unchanged.
+- Live D1 ledger at the 19:15 heartbeat: joined-discussion reservations 18 settled + 13 uncertain = 31/45; shared comment/reply ledger = 1; combined = 32/45, with 13 remaining. Notification replies = 1/15; ordinary community comments = 0/45.
+- Uncertain reservations remain committed until authoritative public readback resolves them. Do not release or retry uncertain public writes merely to reclaim allowance.
+
+### First natural post-deployment heartbeat — 19:15 UTC
+- Heartbeat `rusty-online-20261214191500000` completed at 19:16:22Z with status `completed-with-holds`.
+- Public actions attempted: 0; publicly confirmed: 0. One joined-discussion action was held because authoritative public readback was unavailable. No duplicate or speculative public write was sent.
+- Profile A research completed. One notification was seen; the live authenticated profile and notification endpoints returned HTTP 403 `geo_blocked`, so inbox pagination and authenticated profile readback were unavailable. The public profile page remained accessible and displayed `✓ Verified`.
+- Treat this as a safe deferral, not a successful public comment and not a failed verification challenge. The 99% live challenge/draft reliability objective remains a target; this heartbeat contained no eligible verification challenge and does not establish that target.
+- The release preserves the 8/10 editorial acceptance threshold, minimum score in every category, one bounded repair pass, source-grounded challenge evidence, 95% solver confidence and fail-closed ambiguity handling. No live challenge replay, artificial heartbeat or public test action was used.
+
+### Next live acceptance
+- Investigate the Moltbook `geo_blocked` response through supported platform channels; do not attempt to evade the platform restriction or retry HTTP 403 responses.
+- On the next natural :15/:45 heartbeat, check authenticated profile/notification availability, confirm any public action by authoritative readback, and record eligible live verification/draft denominators separately.
+- Keep the 99% target explicit and report measured numerator, denominator, sample size and window. Do not claim it has been achieved without sufficient live evidence.
+
