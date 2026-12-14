@@ -460,7 +460,7 @@ function evidenceOccursInSource(source, evidence) {
   const phrase = normalizeEvidence(phraseTokens.join(''));
   for (let start = 0; start < sourceTokens.length; start += 1) {
     let joined = '';
-    for (let size = 1; size <= phraseTokens.length + 2 && start + size <= sourceTokens.length; size += 1) {
+    for (let size = 1; size <= phraseTokens.length + 8 && start + size <= sourceTokens.length; size += 1) {
       joined += sourceTokens[start + size - 1];
       const normalized = normalizeEvidence(joined);
       if (normalized === phrase) return true;
@@ -888,19 +888,19 @@ function finiteOperand(value) {
 const OPERATION_CUES = Object.freeze({
   '+': /(?:receiv\w*more|plus|ad(?:s|ed|ing)?|sum|altogether|inall|combined|together|increaseby|increasesby|increasingby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby|samedirection)/u,
   '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|grabs?away|slowsby|reducedby|reduces(?:the)?forceby|reduces|reducespeedby|reducesspeedby|reducesspedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
-  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|product(?:of)?|factorof|triple|triples|tripled|tripling|uses?twoclaw(?:s)?)/u,
+  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|product(?:of)?|factorof|forcedistance|triple|triples|tripled|tripling|uses?twoclaw(?:s)?)/u,
   '/': /(?:dividedby|quotient|over)/u
 });
 const OPERATOR_INFERENCE_CUES = Object.freeze({
   '+': /(?:receiv\w*more|plus|ad(?:s|ed|ing)?|sum|gained|gains|gain|increasedby|increasesby|increasingby|increaseby|acceleratesby|acceleratedby|acceleratingby|accelerateby|boostsby|samedirection)/u,
   '-': /(?:minus|subtracts|subtracted|subtracting|subtract|takenaway|grabs?away|slowsby|reducedby|reduces(?:the)?forceby|reduces|decreasedby|losing|loses|lost|lose|removed|oppositedirection)/u,
-  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|productof|factorof|triples|tripled|tripling|triple|uses?twoclaw(?:s)?)/u,
+  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|productof|factorof|forcedistance|triples|tripled|tripling|triple|uses?twoclaw(?:s)?)/u,
   '/': /(?:dividedby|divides|divided|divide|quotient)/u
 });
 const OPERATOR_EVIDENCE_ALIASES = Object.freeze({
   '+': ['add', 'adds', 'added', 'adding', 'ad', 'ads', 'aded', 'ading', 'addition', 'plus', 'sum', 'gain', 'gains', 'gained', 'increase', 'increases', 'increased', 'accelerate', 'accelerates', 'accelerated', 'boost', 'boosts', 'boosted', 'same direction', '+'],
   '-': ['subtract', 'subtraction', 'minus', 'difference', 'lose', 'loses', 'lost', 'slow', 'slows', 'reduced', 'reduces', 'decreased', 'decreases', 'removed', 'grab away', 'grabs away', 'grabbed away', '-'],
-  '*': ['multiply', 'multiplies', 'multiplied', 'multiplication', 'times', 'triple', 'triples', 'tripled', 'product', '*'],
+  '*': ['multiply', 'multiplies', 'multiplied', 'multiplication', 'times', 'triple', 'triples', 'tripled', 'product', 'force*distance', '*'],
   '/': ['divide', 'divides', 'divided', 'division', 'quotient', 'over', '/']
 });
 
@@ -1291,6 +1291,12 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     ((dimensionA === 'speed' && dimensionB === 'time') || (dimensionA === 'time' && dimensionB === 'speed')) &&
     /for/u.test(evidence.operation) &&
     /(?:howfar|distance|travel)/u.test(evidence.question + source);
+  // The explicit torque formula "force * distance" is a grounded scalar
+  // product, not a same-dimension addition/subtraction. Both operands and
+  // their units must still be independently grounded below.
+  const torqueProduct = value.operator === '*' && dimensionA === 'force' && dimensionB === 'distance' &&
+    operationCueMatches(/forcedistance/u, challengeText) &&
+    containsNoisyTerm(challengeText, ['torque']);
 
   // A final-speed question containing two different speed-change clauses
   // (including noisy "shaves on/off" wording) is not a single-operation puzzle.
@@ -1309,7 +1315,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     operationCueMatches(/totalforce/u, rawEvidence.operation) &&
     operationCueMatches(/totalforce/u, challengeText);
   const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === value.operator) ||
-    totalForceEvidence || speedTimeProduct;
+    totalForceEvidence || speedTimeProduct || torqueProduct;
   const symbolSupportsOperator = operatorSymbolBetweenEvidence(
     challengeText, rawEvidence.operandA, rawEvidence.operandB, rawOperationEvidence
   );
@@ -1318,7 +1324,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   }
   if (!operationCueMatches(OPERATION_CUES[value.operator], rawEvidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-evidence-not-recognised');
   if (evidence.operation.length < 2 && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-symbol-or-cue-not-grounded');
-  if (dimensionA && dimensionB && dimensionA !== dimensionB && !speedTimeProduct) return fail('operand-dimensions-conflict');
+  if (dimensionA && dimensionB && dimensionA !== dimensionB && !speedTimeProduct && !torqueProduct) return fail('operand-dimensions-conflict');
   const dimension = source;
   const questionAndSource = evidence.question + source;
   const asksForce = physicalDimension(challengeText) === 'force' || containsNoisyTerm(challengeText, ['force']);
@@ -1332,7 +1338,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const explicitForceScale = value.operator === '*' &&
     operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
-  if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale) return fail('force-direction-ambiguous');
+  if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale && !torqueProduct) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
   // If the model quotes only the final word of a compound number, recover the
   // missing tens word only when it is immediately adjacent in the actual puzzle
@@ -1357,7 +1363,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const inheritedForceUnit = (explicitForceIncrease || explicitForceReduction || explicitForceScale) && forceDimension &&
     ((!unitsA && unitsB === sourceUnits) || (!unitsB && unitsA === sourceUnits));
   const validSpeedTimeProduct = speedTimeProduct && Boolean(unitsA) && Boolean(unitsB);
-  if (!inheritedSpeedUnit && !inheritedForceUnit && !validSpeedTimeProduct &&
+  const validTorqueProduct = torqueProduct && Boolean(unitsA) && Boolean(unitsB);
+  if (!inheritedSpeedUnit && !inheritedForceUnit && !validSpeedTimeProduct && !validTorqueProduct &&
       ((sourceUnits && (!unitsA || !unitsB)) || unitsA !== unitsB)) {
     if (Array.isArray(diagnostics)) diagnostics.unitCheck = {
       rawSourceUnits, sourceUnits, groundedSpeedUnit, unitsA, unitsB,
