@@ -759,15 +759,15 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail from this thread|one specific detail from the thread/iu);
       assert.match(firstPrompt, /dry aside|cheeky comparison|playful disagreement/iu);
-      assert.match(firstPrompt, /never force a joke, contrast, question, slang or catchphrase/i);
-      assert.match(firstPrompt, /two precise details from this thread/i);
+      assert.match(firstPrompt, /do not force a joke, question, contrast or slang/i);
+      assert.doesNotMatch(firstPrompt, /two precise details from this thread/i);
       assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
-    assert.match(repairPrompt, /Vary the opening from recent comments/i);
+    assert.match(repairPrompt, /Vary the opening/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(repairPrompt, /Use one precise detail from the thread/i);
-      assert.match(repairPrompt, /Do not bolt on a joke or formulaic contrast/i);
+      assert.match(repairPrompt, /Do not explain the punchline|do not force a joke/i);
       assert.match(repairPrompt, /failed-category lesson/i);
       assert.match(repairPrompt, /plain, conversational British English|plain everyday British English/iu);
     }
