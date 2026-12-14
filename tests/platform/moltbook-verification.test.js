@@ -1481,8 +1481,8 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.input.max_tokens, 192);
   assert.match(captured.input.messages[0].content, /finite numeric operands/u);
   assert.match(captured.input.messages[0].content, /no nested objects/iu);
-  assert.match(captured.input.messages[0].content, /random capitals, inserted punctuation, spacing and repeated letters/iu);
-  assert.match(captured.input.messages[0].content, /keep aE\/bE as the exact original words/iu);
+  assert.match(captured.input.messages[0].content, /random case, punctuation, spacing and repeated-letter noise/iu);
+  assert.match(captured.input.messages[0].content, /Quote full numeric phrases exactly in aE\/bE/iu);
 });
 
 test('normalises unambiguous Workers AI scalar and evidence wrappers without weakening local checks', async () => {
