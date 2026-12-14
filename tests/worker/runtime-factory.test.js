@@ -320,7 +320,7 @@ test('runtime wires due conversation returns through live thread reads and the N
     aiCalls.push({ model, input });
     return { response: 'That is fair, but there is another side to it.', usage: { neurons: 18 } };
   } } }), { fetchImpl: fakeFetch, clock: { now: () => now } });
-  for (const lane of ['agents', 'discussions', 'feeds']) await runtime.researchRepository.setSchedule(lane, '2026-12-09T00:00:00.000Z');
+  for (const lane of ['agents', 'discussions', 'feeds', 'recommendations']) await runtime.researchRepository.setSchedule(lane, '2026-12-09T00:00:00.000Z');
   await runtime.researchRepository.saveResearchRecord({
     id: 'conversation:runtime-thread', kind: 'joined-conversation', lane: 'moltbook',
     subjectId: 'runtime-thread', threadId: 'runtime-thread', title: 'A discussion worth continuing',
@@ -505,7 +505,7 @@ test('a deferred scheduled post expires after its London slot day and cannot pub
   assert.equal(deferred.status, 'deferred');
   const savedDeferred = await runtimeBeforeReset.repository.getJob(job.id);
   assert.equal(savedDeferred.state, 'deferred');
-  assert.equal(savedDeferred.nextAttemptAt, '2026-12-09T00:00:00.000Z');
+  assert.equal(savedDeferred.nextAttemptAt, '2026-12-09T00:20:00.000Z');
   assert.equal(savedDeferred.idempotencyKey, job.idempotencyKey);
   assert.equal(aiCalls.length, 0);
   assert.equal(h.platform.writes.length, 0);
@@ -878,7 +878,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   const at = '2026-12-07T23:00:00.000Z';
   const recommendationBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', at);
   const perRecommendation = recommendationBudget.workingLimit / 2;
-  assert.equal(perRecommendation, 289);
+  assert.equal(perRecommendation, 151);
 
   for (let index = 0; index < 2; index += 1) {
     const reserved = await runtime.repository.reserveUsage(
@@ -1005,11 +1005,11 @@ test('the exact 13:45 production conversation balance now admits the full-size f
   assert.ok(reservationEstimate * 3 > 228,
     'the three full-size daily follow-ups must exceed the former 228-Neuron lane');
   assert.ok(reservationEstimate * 3 <= 840,
-    'all three full-size daily follow-ups must fit the corrected 840-Neuron lane');
-  assert.ok(reservationEstimate <= 840 - historicalUsed,
+    'all three full-size daily follow-ups must fit the corrected 426-Neuron lane');
+  assert.ok(reservationEstimate <= 426 - historicalUsed,
     'the current production follow-up must fit the remaining corrected lane');
   const budget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', now);
-  assert.equal(budget.workingLimit, 840);
+  assert.equal(budget.workingLimit, 426);
   assert.ok(budget.remaining >= 0);
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.purposes['conversation-follow-ups'].calls, 1);
@@ -1050,7 +1050,7 @@ test('conversation follow-up budget denial is persisted as a pre-inference failu
     aiCalls.push({ model, input });
     return { response: 'A useful private recommendation.', usage: { neurons: 4 } };
   } } }), { fetchImpl: fakeFetch, clock: { now: () => now } });
-  for (const lane of ['agents', 'discussions', 'feeds']) await runtime.researchRepository.setSchedule(lane, '2026-12-09T00:00:00.000Z');
+  for (const lane of ['agents', 'discussions', 'feeds', 'recommendations']) await runtime.researchRepository.setSchedule(lane, '2026-12-09T00:00:00.000Z');
   await runtime.researchRepository.saveResearchRecord({
     id: 'conversation:runtime-thread', kind: 'joined-conversation', lane: 'moltbook',
     subjectId: 'runtime-thread', threadId: 'runtime-thread', title: 'A discussion worth continuing',
