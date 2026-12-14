@@ -247,6 +247,16 @@ export function createMoltbookCommunityActionClient({
       return { accepted: true, rejected: false, alreadyVoted: true, voteAccepted: false,
         status: response.status, code: data.error ?? 'ALREADY_VOTED' };
     }
+    const followRoute = /\/agents\/[^/]+\/follow$/u.test(url.pathname);
+    const conflictText = [data.error, data.message, data.hint]
+      .filter(value => typeof value === 'string').join(' ').toLowerCase();
+    if (followRoute && response.status === 409 &&
+        /already[\s_-]*follow(?:ing|ed)?/u.test(conflictText)) {
+      return {
+        accepted: true, rejected: false, alreadyFollowing: true,
+        status: response.status, code: 'ALREADY_FOLLOWING', result: data
+      };
+    }
     if (response.status === 429) {
       const retryHeader = Number(response.headers?.get?.('Retry-After'));
       const retryBody = Number(data.retry_after_seconds ?? data.retryAfterSeconds);
@@ -381,6 +391,13 @@ export function createMoltbookCommunityActionClient({
     const submissionVerified = noChallengeRequired || challengeVerified;
     try {
       if (intent.kind === 'follow-agent') {
+        if (submission?.alreadyFollowing === true) {
+          return {
+            available: true, authoritative: true, visible: true, verified: true,
+            alreadyFollowing: true,
+            evidence: 'follow-endpoint-confirmed-already-following'
+          };
+        }
         const overview = await readClient.getFollowingOverview({ limit: 50 });
         const observed = Array.isArray(overview?.observedAgentNames) ? overview.observedAgentNames : [];
         const visible = observed.some(name => typeof name === 'string' && name.toLowerCase() === String(intent.payload?.agentName ?? '').toLowerCase());
