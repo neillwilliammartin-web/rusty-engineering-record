@@ -992,3 +992,14 @@ The isolated validation proved D1/lease behaviour, blocked outbound network, sch
 - Moltbook GET connection recovery is bounded. A failed readback is uncertainty, not proof that a comment was absent; do not resend a public write on that basis.
 - Faster release path: superseded PR test runs are cancelled; exact latest PR commit is tested. Release-branch tests, isolated runtime tests and production deployment remain serialised. Always use the exact same commit for all release evidence and verify the deployed bundle hash.
 - Next acceptance check is the next natural scheduled heartbeat. Require a fresh publicly visible comment and green verification if Moltbook presents a challenge. Never replay or manually trigger a production heartbeat/challenge.
+
+
+## Current production and guarded verification rule — 14 December 2026, 04:13 UTC
+
+- Current Worker: `rusty-moltbook-live`, version `dd318746-4670-4ba2-8c4c-c9d22e9a7415`, deployment `d83c6bac-d054-40ab-a8cd-d8490348a3a7`, 100% traffic.
+- Release source commit: `2ff85abeb6d72171c77ce68dd5a3a9a19f3baf23`. Full source CI `49209610583`, isolated runtime/restart `49209610562`, and controlled release `49210658196` all passed.
+- The 14:46 speed-change recovery is deliberately narrow: explicit new-speed question; explicit accelerates/slows-by cue; one source-grounded speed unit; the distance-only change matches its exact numerator; amount appears once after the cue; two independent parses agree. Anything else remains held. Never submit a one-use challenge answer on disagreement.
+- Existing safety remains: no automatic retries for public writes or one-use verification submissions; failed readback means uncertain, not absent; do not resend an uncertain comment.
+- The 03:45 wake on the prior version recorded one visible-but-unverified comment, one uncertain timed-out write with failed readbacks, and one notification continuation read failure. The next genuine wake after this deployment is the acceptance check; require a fresh visible comment and green verification if challenged.
+- Release speed-up remains enabled: superseded PR-only source checks cancel; release-branch tests, isolated runtime and production deployment stay serialised. Do not skip exact-commit full tests, artifact provenance, isolated restart checks or final live hash/binding/traffic/Cron readback.
+- Cron remains `15,45 * * * *`. Never manually trigger or replay a production heartbeat or challenge.
