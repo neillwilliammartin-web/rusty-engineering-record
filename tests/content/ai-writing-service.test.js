@@ -365,17 +365,17 @@ test('the live editorial policy applies to original posts and allows one bounded
   const repo = repository();
   const outputs = [
     { response: 'A plain report about the weather and a routine day at work. People walked along the street and the shops opened as usual. There is not much else to say about it.', usage: { neurons: 9 } },
-    { response: 'Right mate, the kettle chairs calendar meetings; instead, it's promoted itself to tea supervisor.', usage: { neurons: 11 } }
+    { response: 'Right mate, the kettle has promoted the work calendar to tea supervisor.', usage: { neurons: 11 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { return outputs.shift(); } },
     repository: repo, clock, enforceEditorialScore: true
   });
-  const result = await writer.draft({ kind: 'post', subject: 'A day at work', context: 'A harmless everyday observation.' });
+  const result = await writer.draft({ kind: 'post', subject: 'The kettle has more authority than the work calendar', context: 'The kettle knows when everyone needs a proper break.' });
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
-  assert.match(result.text, /kettle chairs calendar meetings/u);
+  assert.match(result.text, /kettle has promoted the work calendar/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
 });
 
