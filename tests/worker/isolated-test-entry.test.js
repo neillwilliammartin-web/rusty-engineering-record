@@ -35,6 +35,23 @@ test('isolated version probe confirms the secret-bearing Worker receives POST wi
   assert.equal(await authorised.text(), '');
 });
 
+test('D1 replay path probe confirms the exact diagnostic route before any database writes', async () => {
+  const env = { RUSTY_ISOLATED_TEST_TOKEN: 'test-only-token' };
+  const url = 'https://isolated.test/d1-replay-probe';
+  const unauthorised = await isolatedWorker.fetch(new Request(url, { method: 'POST' }), env);
+  assert.equal(unauthorised.status, 404);
+  const wrongMethod = await isolatedWorker.fetch(new Request(url, {
+    headers: { 'x-rusty-isolated-test-token': 'test-only-token' }
+  }), env);
+  assert.equal(wrongMethod.status, 405);
+  const authorised = await isolatedWorker.fetch(new Request(url, {
+    method: 'POST',
+    headers: { 'x-rusty-isolated-test-token': 'test-only-token' }
+  }), env);
+  assert.equal(authorised.status, 204);
+  assert.equal(await authorised.text(), '');
+});
+
 // Challenge-solving AI is observed in live operation; this harness deliberately has no replay fixture or endpoint.
 test('isolated D1 replay executes a fresh proof for its supplied run id', async () => {
   const env = {
