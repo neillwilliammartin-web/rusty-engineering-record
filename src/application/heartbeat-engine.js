@@ -1377,7 +1377,10 @@ export async function runHeartbeat(input, ports) {
   );
   if (recoveredAction) return finish(input, ports, now, recoveredAction.status, recoveredAction);
 
-  if (bucket) {
+  // Prefer the durable combined snapshot when the adapter exposes it. The
+  // subsequent reserveUsage write remains the atomic authority; lightweight
+  // ledger-only adapters can safely rely on that write for their own tests.
+  if (bucket && typeof ports.storage.getBudgetSnapshot === 'function') {
     const sharedBudget = await getSharedCommentReplyBudget(ports.storage, now);
     if (!sharedBudget.ok) {
       const held = transitionJob(job, 'held', { reason: 'shared-comment-reply-budget-unavailable' });
