@@ -127,6 +127,7 @@ test('comment QA catches repeated two-word openings even when the third word cha
   const occasional = inspectMoltbookWritingQuality(candidate, { recentTexts: [] });
   assert.equal(occasional.reasons.includes('repeated-opening'), false,
     'I reckon remains available when it is not being repeated');
+  assert.doesNotMatch(WRITING_LESSON_GUIDANCE['editorial-personality-needs-improvement'], /reckon/iu);
 });
 
 test('comment QA compares meaningful opening words and avoids generic two-word false positives', () => {
