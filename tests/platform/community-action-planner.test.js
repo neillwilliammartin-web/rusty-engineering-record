@@ -66,17 +66,37 @@ test('planner respects separate follow and ordinary-comment daily limits and ski
   assert.equal(result.jobs.length, 2);
   assert.deepEqual(result.jobs.map(job => job.kind), ['follow-agent', 'thread-participation']);
   assert.equal(result.remainingFollowSlots, 0);
-  assert.equal(result.remainingOrdinaryCommentSlots, 0);
+  assert.equal(result.remainingOrdinaryCommentSlots, 15);
 });
 
-test('planner never borrows notification replies for ordinary discussion comments', () => {
-  const result = planCommunityActionJobs({
-    discussions: [discussion()],
-    commentDraftsByThreadId: { 'thread-1': 'A good reply.' },
-    ordinaryCommentsToday: 30,
+test('planner can use unused notification capacity for joined discussions up to 45 total', () => {
+  const discussions = Array.from({ length: 15 }, (_, index) => discussion('borrowed-' + index));
+  const commentDraftsByThreadId = Object.fromEntries(discussions.map(item => [item.id, 'A specific useful reply.']));
+  const proof = { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true };
+  const aiWritingByThreadId = Object.fromEntries(discussions.map(item => [item.id, proof]));
+  const result = planCommunityActionJobs({ discussions, commentDraftsByThreadId, aiWritingByThreadId, ordinaryCommentsToday: 30, now });
+  assert.equal(result.jobs.length, 15);
+  assert.equal(result.remainingOrdinaryCommentSlots, 0);
+  const capped = planCommunityActionJobs({
+    discussions: [discussion('at-total-cap')],
+    commentDraftsByThreadId: { 'at-total-cap': 'A good reply.' },
+    ordinaryCommentsToday: 45,
     now
   });
-  assert.equal(result.jobs.length, 0);
+  assert.equal(capped.jobs.length, 0);
+  assert.equal(capped.remainingOrdinaryCommentSlots, 0);
+});
+
+test('planner subtracts existing ordinary and notification activity from joined-discussion capacity', () => {
+  const discussions = Array.from({ length: 10 }, (_, index) => discussion('shared-used-' + index));
+  const commentDraftsByThreadId = Object.fromEntries(discussions.map(item => [item.id, 'A specific useful reply.']));
+  const proof = { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true };
+  const aiWritingByThreadId = Object.fromEntries(discussions.map(item => [item.id, proof]));
+  const result = planCommunityActionJobs({
+    discussions, commentDraftsByThreadId, aiWritingByThreadId,
+    ordinaryCommentsToday: 30, sharedCommentRepliesToday: 10, now
+  });
+  assert.equal(result.jobs.length, 5);
   assert.equal(result.remainingOrdinaryCommentSlots, 0);
 });
 
@@ -99,16 +119,20 @@ test('planner rejects invalid daily counters rather than accidentally opening th
 });
 
 test('planner reads durable daily counts and fails closed when the stored budget cannot be read', async () => {
-  const repository = { getCommunityActionBudgetSnapshot: async () => ({
-    dayUtc: '2026-12-07',
-    buckets: { follow: { committed: 3 }, ordinary_comment: { committed: 29 } }
-  }) };
+  const repository = {
+    getCommunityActionBudgetSnapshot: async () => ({
+      dayUtc: '2026-12-07',
+      buckets: { follow: { committed: 3 }, ordinary_comment: { committed: 29 } }
+    }),
+    getBudgetSnapshot: async () => ({ committed: 0, dayUtc: '2026-12-07' })
+  };
   const result = await planCommunityActionJobsFromRepository({
     repository, followCandidates: [candidate()], profilesByAgentId: { 'agent-1': profile },
     discussions: [discussion()], commentDraftsByThreadId: { 'thread-1': 'A good reply.' }, aiWritingByThreadId: { 'thread-1': { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }, now
   });
   assert.equal(result.jobs.length, 1);
   assert.equal(result.jobs[0].kind, 'thread-participation');
-  await assert.rejects(() => planCommunityActionJobsFromRepository({ repository: { getCommunityActionBudgetSnapshot: async () => { throw new Error('store-unavailable'); } }, now }), /store-unavailable/u);
-  await assert.rejects(() => planCommunityActionJobsFromRepository({ repository: { getCommunityActionBudgetSnapshot: async () => ({ dayUtc: '2026-12-06', buckets: { follow: { committed: 0 }, ordinary_comment: { committed: 0 } } }) }, now }), /incomplete|different UTC day/u);
+  await assert.rejects(() => planCommunityActionJobsFromRepository({ repository: { getCommunityActionBudgetSnapshot: async () => { throw new Error('store-unavailable'); }, getBudgetSnapshot: async () => ({ committed: 0, dayUtc: '2026-12-07' }) }, now }), /store-unavailable/u);
+  await assert.rejects(() => planCommunityActionJobsFromRepository({ repository: { getCommunityActionBudgetSnapshot: async () => ({ dayUtc: '2026-12-06', buckets: { follow: { committed: 0 }, ordinary_comment: { committed: 0 } } }), getBudgetSnapshot: async () => ({ committed: 0, dayUtc: '2026-12-07' }) }, now }), /incomplete|different UTC day/u);
+  await assert.rejects(() => planCommunityActionJobsFromRepository({ repository: { getCommunityActionBudgetSnapshot: async () => ({ dayUtc: '2026-12-07', buckets: { follow: { committed: 0 }, ordinary_comment: { committed: 0 } } }) }, now }), /incomplete/u);
 });
