@@ -528,6 +528,10 @@ test('a definite failed challenge submission is recorded once and is never retri
   assert.equal(saved.at(-1).status, 'failed');
   assert.equal(saved.at(-1).answerSubmitted, '15.00');
   assert.equal(saved.at(-1).platformFeedback.statusCode, 400);
+  assert.equal(saved.at(-1).challengeReliabilityClass, 'failed');
+  assert.equal(saved.at(-1).challengeSloEligible, true,
+    'a definite platform rejection is an eligible challenge attempt');
+  assert.equal(saved.at(-1).challengeSloPass, false);
   assert.equal(submissions.length, 1, 'a rejected one-use challenge must not be blindly submitted again');
 });
 
@@ -2336,7 +2340,14 @@ test('verification decision requires complete grounded evidence, fresh challenge
     localChecksPassed: true, independentParsesAgree: true
   });
   assert.equal(stale.decision, 'fresh-challenge-required');
+  assert.equal(stale.reason, 'challenge-expired');
   assert.equal(stale.submitAllowed, false);
+  const tooClose = classifyVerificationDecision({
+    solution, expiresAt: '2026-12-08T01:59:03Z', now,
+    localChecksPassed: true, independentParsesAgree: true
+  });
+  assert.equal(tooClose.decision, 'fresh-challenge-required');
+  assert.equal(tooClose.reason, 'challenge-too-close-to-expiry');
   const uncertain = classifyVerificationDecision({
     solution, expiresAt: '2026-12-08T02:00:00Z', now, submissionState: 'timeout',
     localChecksPassed: true, independentParsesAgree: true
@@ -2362,9 +2373,11 @@ test('verification decision requires complete grounded evidence, fresh challenge
 test('an expired but recoverable challenge requests a fresh challenge without submitting its old code', async () => {
   let solverCalls = 0;
   let submissions = 0;
+  const records = [];
   const handler = createMoltbookVerificationHandler({
     apiKey: 'k',
     clock: () => Date.parse('2026-12-08T02:01:00Z'),
+    saveAttempt: async record => { records.push(record); return true; },
     solveChallenge: async () => { solverCalls += 1; return s; },
     fetchImpl: async () => { submissions += 1; return new Response('{"success":true}', { status: 200 }); }
   });
@@ -2376,14 +2389,18 @@ test('an expired but recoverable challenge requests a fresh challenge without su
   assert.equal(result.submitAllowed, false);
   assert.equal(solverCalls, 2);
   assert.equal(submissions, 0, 'the expired one-use code must never be submitted');
+  assert.equal(records.at(-1).challengeReliabilityClass, 'ineligible');
+  assert.equal(records.at(-1).challengeSloEligible, false);
 });
 
 test('an uncertain verification submission is never repeated and requires reconciliation', async () => {
   let solverCalls = 0;
   let submissions = 0;
+  const records = [];
   const handler = createMoltbookVerificationHandler({
     apiKey: 'k',
     clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    saveAttempt: async record => { records.push(record); return true; },
     solveChallenge: async () => { solverCalls += 1; return s; },
     fetchImpl: async () => { submissions += 1; throw new Error('connection reset'); }
   });

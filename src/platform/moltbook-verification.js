@@ -1674,12 +1674,20 @@ export function classifyVerificationDecision({
       reason: 'challenge-expiry-is-unknown'
     };
   }
+  if (expiry <= now) {
+    return {
+      decision: 'fresh-challenge-required',
+      submitAllowed: false,
+      reconciliationRequired: false,
+      reason: 'challenge-expired'
+    };
+  }
   if (expiry <= now + 5000) {
     return {
       decision: 'fresh-challenge-required',
       submitAllowed: false,
       reconciliationRequired: false,
-      reason: 'challenge-expired-or-too-close-to-expiry'
+      reason: 'challenge-too-close-to-expiry'
     };
   }
   return {
@@ -2150,7 +2158,9 @@ export function createMoltbookVerificationHandler({
       const ineligibleChallengeReasons = new Set([
         'challenge-object-missing',
         'challenge-shape-invalid',
-        'challenge-expiry-unknown'
+        'challenge-expiry-unknown',
+        'challenge-expiry-is-unknown',
+        'challenge-expired'
       ]);
       const attemptFailures = verificationAttempts.map(item =>
         Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : []
@@ -2160,8 +2170,10 @@ export function createMoltbookVerificationHandler({
           (attemptFailures.length >= 2 &&
             attemptFailures.every(failures => failures.length > 0 &&
               failures.every(reason => safeAmbiguityReasons.has(reason)))));
-      const challengeIneligible = ineligibleChallengeReasons.has(result.reason) ||
-        result.status === 'fresh-challenge-required';
+      // A fresh challenge may be required after a definite rejection or an
+      // uncertain transport outcome. Those are eligible attempts without a
+      // confirmed pass, so count them as failures; exclude only invalid/stale input.
+      const challengeIneligible = ineligibleChallengeReasons.has(result.reason);
       const challengeReliabilityClass = result.status === 'verified'
         ? 'passed'
         : challengeIneligible
