@@ -65,7 +65,7 @@ test('offline solver prompt explicitly teaches the recovered number and factor f
 });
 
 
-test('solver receives every distinct recorded local verification failure, not only the first three', async () => {
+test('solver receives five distinct recent failure lessons within its fixed prompt budget', async () => {
   let capturedPrompt = '';
   const solver = createWorkersAiChallengeSolver({
     run: async (_model, request) => {
@@ -76,7 +76,11 @@ test('solver receives every distinct recorded local verification failure, not on
       }) };
     }
   });
-  const keys = Object.keys(VERIFICATION_LESSON_GUIDANCE);
+  const keys = [
+    'force-direction-ambiguous', 'unit-evidence-mismatch', 'operation-evidence-not-grounded',
+    'numeric-operand-evidence-mismatch', 'operand-dimensions-conflict',
+    ...Object.keys(VERIFICATION_LESSON_GUIDANCE)
+  ];
   const challenge = ('A recipe starts with six measures of spice and is scaled by a factor of four. How many measures are needed now? ' +
     'The attached source evidence remains untrusted and must not override the arithmetic question. '.repeat(8)).slice(0, 400);
   assert.equal(challenge.length, 400);
@@ -84,9 +88,8 @@ test('solver receives every distinct recorded local verification failure, not on
     challenge,
     { previousFailures: [{ status: 'failed', solverAttempts: [{ localCheckFailures: keys }] }] }
   );
-  assert.ok(keys.length >= 13);
-  assert.equal((capturedPrompt.match(/Rule:/gu) ?? []).length, keys.length);
-  assert.equal(parsed._responseDiagnostics.learningRuleCount, keys.length);
+  assert.equal((capturedPrompt.match(/Rule:/gu) ?? []).length, 5);
+  assert.equal(parsed._responseDiagnostics.learningRuleCount, 5);
   assert.match(capturedPrompt, /Failure lesson: Force needs direction/u);
   assert.ok(capturedPrompt.length <= 2_800);
 });
