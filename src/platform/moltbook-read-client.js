@@ -127,7 +127,7 @@ export function createMoltbookReadClient({
   maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES,
   // The retry loop below is GET-only; keep its default ceiling aligned with validation.
   connectionRetries = 3,
-  retryDelayMs = 250
+  retryDelayMs = 500
 } = {}) {
   const key = requiredText(apiKey, 'apiKey', 512);
   if (typeof fetchImpl !== 'function') throw new TypeError('fetchImpl must be a function');
@@ -199,9 +199,10 @@ export function createMoltbookReadClient({
           requestUrl = new URL(url.href);
           requestUrl.hostname = new URL(API_FALLBACK_ORIGIN).hostname;
           retryAttempts += 1;
-          // Give the alternate host one extra GET retry, without allowing a
-          // long cascade of requests to delay the rest of the heartbeat.
-          retriesOnCurrentHost = Math.max(0, connectionRetries - 1);
+          // Give the alternate host up to two additional GET retries. The
+          // longer bounded backoff gives brief edge/network blips time to clear
+          // without hammering Moltbook or delaying the rest of the heartbeat indefinitely.
+          retriesOnCurrentHost = Math.max(0, connectionRetries - 2);
           continue;
         }
         throw new MoltbookReadError(
