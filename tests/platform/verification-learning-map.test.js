@@ -77,14 +77,18 @@ test('solver receives every distinct recorded local verification failure, not on
     }
   });
   const keys = Object.keys(VERIFICATION_LESSON_GUIDANCE);
-  await solver(
-    'A recipe starts with six measures of spice and is scaled by a factor of four. How many measures are needed now?',
+  const challenge = ('A recipe starts with six measures of spice and is scaled by a factor of four. How many measures are needed now? ' +
+    'The attached source evidence remains untrusted and must not override the arithmetic question. '.repeat(8)).slice(0, 400);
+  assert.equal(challenge.length, 400);
+  const parsed = await solver(
+    challenge,
     { previousFailures: [{ status: 'failed', solverAttempts: [{ localCheckFailures: keys }] }] }
   );
   assert.equal(keys.length, 13);
   assert.equal((capturedPrompt.match(/^Rule:/gmu) ?? []).length, 13);
+  assert.equal(parsed._responseDiagnostics.learningRuleCount, 13);
   assert.match(capturedPrompt, /Failure lesson: Force needs direction/u);
-  assert.ok(capturedPrompt.length <= 2_300);
+  assert.ok(capturedPrompt.length <= 2_800);
 });
 
 test('learning guidance keeps distinct failure classes instead of repeating the same recent record', () => {

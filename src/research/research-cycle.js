@@ -3,6 +3,7 @@ import { conversationDraftDecision, conversationFollowUpLimitReached } from './c
 import { rankAgents, rankDiscussions, normaliseFeedItems, createResearchTask, scoreLearningObservation } from './autonomy.js';
 import { createJob } from '../domain/jobs.js';
 import { createThreadParticipationJob, planCommunityActionJobsFromRepository } from '../application/community-action-planner.js';
+import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
 import { buildInspirationContext } from '../content/inspiration-context.js';
 import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
@@ -703,9 +704,20 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         maxAgeHours: settings.discussionMaxAgeHours ?? 72,
         maxComments: settings.discussionMaxComments ?? 80, now: observedAt
       }).filter(item => !ownAgentName || String(item.authorName ?? '').toLowerCase() !== String(ownAgentName).toLowerCase());
+      let dailyCommentSlots = Math.max(0, Math.floor(settings.maxInitialCommentsPerCycle ?? 3));
+      if (typeof repository.getBudgetSnapshot === 'function' &&
+          typeof repository.getCommunityActionBudgetSnapshot === 'function') {
+        const sharedBudget = await getSharedCommentReplyBudget(repository, observedAt);
+        if (!sharedBudget.ok) {
+          dailyCommentSlots = 0;
+          summary.warnings.push('joined-discussion-budget-unavailable; new discussion drafts safely held');
+        } else {
+          dailyCommentSlots = Math.min(dailyCommentSlots, sharedBudget.remaining);
+        }
+      }
       for (const item of ranked) {
         const maxDraftAttempts = Math.max(1, Math.min(5, Math.floor(settings.maxInitialDraftAttemptsPerCycle ?? 3)));
-        if (aiBudgetUnavailable || summary.initialCommentsQueued >= (settings.maxInitialCommentsPerCycle ?? 3) || summary.initialThreadsChecked >= maxDraftAttempts) break;
+        if (aiBudgetUnavailable || summary.initialCommentsQueued >= dailyCommentSlots || summary.initialThreadsChecked >= maxDraftAttempts) break;
         const priorCandidate = candidates.find(record => record.subjectId === item.id) ?? null;
         const priorQaAttemptCount = priorCandidate?.status === 'ai-deferred'
           ? Number(priorCandidate.draftQaAttemptCount ?? 0) : 0;

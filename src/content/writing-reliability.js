@@ -1,0 +1,37 @@
+/**
+ * Keep editorial quality outcomes separate from provider/resource holds.
+ * The draft SLO measures completed independent checks, not whether the model
+ * provider was available to produce or repair a candidate.
+ */
+export function classifyWritingDraftOutcome(result, kind) {
+  const responseFailureClass = result?.responseDiagnostics?.failureClass ?? null;
+  const skipped = result?.reason === 'no-worthy-contribution' ||
+    responseFailureClass === 'skip' || result?.text === '[SKIP]';
+  const finalEditorialReview = result?.editorialReview ??
+    result?.draftDiagnostics?.editorialReview ?? null;
+  const finalDraftDiagnostics = result?.draftDiagnostics &&
+    typeof result.draftDiagnostics === 'object' &&
+    (typeof result.draftDiagnostics.valid === 'boolean' ||
+      Array.isArray(result.draftDiagnostics.reasons));
+  const qualityCheckCompleted = result?.accepted === true ||
+    Boolean(finalDraftDiagnostics) ||
+    Boolean(finalEditorialReview && typeof finalEditorialReview === 'object');
+  const candidateProduced = (typeof result?.text === 'string' && result.text.trim().length > 0) ||
+    Boolean(result?.firstAttemptDiagnostics && typeof result.firstAttemptDiagnostics === 'object') ||
+    Boolean(finalDraftDiagnostics) ||
+    Boolean(finalEditorialReview && typeof finalEditorialReview === 'object');
+  const outcomeClass = result?.accepted === true ? 'passed'
+    : skipped ? 'skipped'
+      : qualityCheckCompleted ? 'quality-failure'
+        : 'technical-failure';
+  const sloEligible = ['comment', 'post'].includes(kind) && qualityCheckCompleted && !skipped;
+  return Object.freeze({
+    candidateProduced,
+    skipped,
+    qualityCheckCompleted,
+    qualityCheckPassed: result?.accepted === true,
+    outcomeClass,
+    sloEligible,
+    sloPass: sloEligible && result?.accepted === true
+  });
+}
