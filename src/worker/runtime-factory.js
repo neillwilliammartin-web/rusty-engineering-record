@@ -368,7 +368,8 @@ export function createRustyWorkerRuntime(env, {
   const draftWithSharedWritingMaterials = async (input = {}, kind, lane) => {
     const { sharedCreativeContext: precomputedContext, ...draftInput } = input;
     const includeSharedBrief = input.compactPrompt === 'initial-discussion' ||
-      input.purpose === 'conversation-follow-up';
+      input.purpose === 'conversation-follow-up' ||
+      input.purpose === 'research-recommendation';
     const sharedCreativeContext = precomputedContext && typeof precomputedContext === 'object'
       ? precomputedContext
       : await buildSharedWritingMaterials(input, lane, includeSharedBrief
