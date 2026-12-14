@@ -843,7 +843,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           }
           const discussion = {
             ...item, id: item.id, title: postTitle, url: item.url ?? null,
-            submolt: item.submolt ?? item.community ?? null,
+            submolt: item.submolt ?? item.community ?? item.communityName ?? null,
             authorId, authorName, relevanceScore: item.relevanceScore
           };
           const baseJob = createThreadParticipationJob({
