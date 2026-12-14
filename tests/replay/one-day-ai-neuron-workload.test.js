@@ -33,7 +33,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
     const systemText = String(input.messages?.[0]?.content ?? '');
     const isComment = /comment|reply/iu.test(systemText) || input.max_tokens === 120;
     const prompt = String(input.messages?.[1]?.content ?? '');
-    const repairSubject = [...repairSubjects].find(subject => prompt.includes(subject));
+    const repairSubject = [...repairSubjects].find(subject => prompt.includes('"subject":' + JSON.stringify(subject)));
     if (repairSubject && !repairFirstAttempts.has(repairSubject)) {
       repairFirstAttempts.add(repairSubject);
       return { response: 'That is a fair', finish_reason: 'length', usage: { neurons: measuredNeurons(input, model) } };
