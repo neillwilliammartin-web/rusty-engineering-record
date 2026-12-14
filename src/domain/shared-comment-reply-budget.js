@@ -4,6 +4,7 @@ import { COMMENT_POLICY } from './comment-policy.js';
  * Both D1 and in-memory repositories expose commentReplyAttempts as the
  * combined ordinary-comment, notification-reply and joined-discussion total.
  * Reading it once avoids double-counting the joined-discussion sub-bucket.
+ * Atomic reservation writers on both sides enforce the same 45-action ceiling.
  */
 export async function getSharedCommentReplyBudget(storage, now) {
   if (typeof storage?.getBudgetSnapshot !== 'function') {
