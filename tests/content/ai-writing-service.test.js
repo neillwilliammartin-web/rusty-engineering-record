@@ -703,7 +703,7 @@ test('notification replies have the same strict short-comment limit', async () =
     maxInputChars: 1_280
   });
   assert.deepEqual(requests.map(request => request.max_tokens), [192, 320]);
-  assert.match(requests[0].messages[0].content, /Return exactly one complete sentence of 4–25 words/u);
+  assert.match(requests[0].messages[0].content, /Exactly one complete 4–25-word sentence/u);
   assert.match(requests[1].messages[0].content, /Stay within the task word limit/u);
   assert.match(requests[1].messages[0].content, /Use exactly one complete sentence for a notification reply/u);
   assert.equal(result.accepted, false);
@@ -752,7 +752,7 @@ for (const scenario of [
     assert.match(firstPrompt, /challenge claims and reasoning/i);
     assert.match(firstPrompt, /adult humour, innuendo and natural swearing/i);
     assert.match(firstPrompt, /no threats, harassment, hateful slurs/i);
-    assert.match(firstPrompt, /Vary the opening from recent comments/i);
+    assert.match(firstPrompt, /Change the first two or three words and choose a different opening approach from recent comments/i);
     assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
