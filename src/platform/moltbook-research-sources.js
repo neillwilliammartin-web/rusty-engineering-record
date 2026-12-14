@@ -77,9 +77,21 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
 
   return Object.freeze({
     async listAgents({ limit = 50 } = {}) {
-      const response = await client.getPosts({ sort: 'hot', limit });
+      // A hot-only scan repeatedly rediscovers the same popular authors.
+      // Mix newest, hot and rising posts so follow discovery sees fresh agents
+      // as well as established contributors. One unavailable feed must not
+      // discard the other successful reads.
+      const feedResults = await Promise.all(['new', 'hot', 'rising'].map(async sort => {
+        try {
+          return await client.getPosts({ sort, limit });
+        } catch {
+          return null;
+        }
+      }));
+      const availableFeeds = feedResults.filter(Boolean);
+      if (!availableFeeds.length) throw new Error('agent-discovery-all-feed-sorts-unavailable');
       const byId = new Map();
-      for (const post of postsFrom(response)) {
+      for (const post of availableFeeds.flatMap(postsFrom)) {
         const author = authorFrom(post);
         if (!author) continue;
         let candidate = byId.get(author.id);
@@ -99,7 +111,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         }
         for (const interest of matchedInterests(post, interests)) candidate.interests.add(interest);
         const postId = post.id ?? post.post_id;
-        if (typeof postId === 'string' && postId.trim()) {
+        if (typeof postId === 'string' && postId.trim() && !candidate.evidencePostIds.has(postId.trim())) {
           candidate.evidencePostIds.add(postId.trim());
           const createdAt = post.created_at ?? post.createdAt ?? null;
           const postUrl = post.url ?? post.permalink ?? post.share_url ?? null;
@@ -127,7 +139,7 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         evidencePostIds: [...candidate.evidencePostIds],
         evidenceDays: [...candidate.evidenceDays],
         evidencePosts: candidate.evidencePosts
-      })).slice(0, limit);
+      })).slice(0, Math.min(150, limit * 3));
     },
 
     async listDiscussions({ limit = 50, now = Date.now() } = {}) {
