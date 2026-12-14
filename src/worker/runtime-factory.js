@@ -71,7 +71,7 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiCommunityComments', purpose: 'community-comments', model: DEFAULT_WRITING_MODEL, calls: 20, maxInputChars: 1_600, maxOutputTokens: 192 },
   { bucket: 'aiCommunityCommentRepairs', purpose: 'community-comment-repair', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 1_800, maxOutputTokens: 512 },
   // Conversation follow-ups use a bounded 3,444-character prompt and 120-token ceiling.
-  { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 3_444, maxOutputTokens: 120 },
+  { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 3_280, maxOutputTokens: 120 },
   { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: DEFAULT_WRITING_MODEL, calls: 10, maxInputChars: 1_800, maxOutputTokens: 192 },
   { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 12, maxInputChars: 1_800, maxOutputTokens: 112 },
   // The one controlled community-comment repair has its own 1,800-character prompt and full 512-token output reservation.
@@ -454,7 +454,7 @@ export function createRustyWorkerRuntime(env, {
     'scheduled-post': 4_299,
     'community-comment': 1_600,
     'community-comment-repair': 1_800,
-    'conversation-follow-up': 3_444,
+    'conversation-follow-up': 3_280,
     'initial-discussion-comment': 1_800,
     'notification-reply': 1_800,
     'research-recommendation': 2_048
