@@ -47,8 +47,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: rusty-source-ci-${{ github.event.pull_request.head.sha || github.sha }}
-  cancel-in-progress: false
+  group: rusty-source-ci-${{ github.event.pull_request.number || github.sha }}
+  # Superseded PR commits are stale; cancel only their PR runs. Release-branch runs stay serialized.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test-and-dry-run:
@@ -160,6 +161,11 @@ jobs:
 
           with Path(".github/workflows/rusty-source-ci.yml").open(encoding="utf-8") as stream:
               source_ci = yaml.load(stream, Loader=yaml.BaseLoader)
+          source_concurrency = source_ci.get("concurrency", {})
+          if source_concurrency.get("group") != "rusty-source-ci-" + "$" + "{{ github.event.pull_request.number || github.sha }}":
+              raise SystemExit("Source CI must keep PR commits grouped together and release pushes grouped by exact SHA.")
+          if source_concurrency.get("cancel-in-progress") != "$" + "{{ github.event_name == 'pull_request' }}":
+              raise SystemExit("Source CI must cancel superseded PR runs but never cancel release-branch runs.")
           source_steps = source_ci["jobs"]["test-and-dry-run"]["steps"]
           source_step_names = [step.get("name", "") for step in source_steps]
           proof_step = "Verify exact-commit offline acceptance proof generation"
