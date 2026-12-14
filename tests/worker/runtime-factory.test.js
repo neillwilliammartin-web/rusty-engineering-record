@@ -258,12 +258,23 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     fetchImpl: async () => { throw new Error('draft-only test must not call Moltbook'); },
     clock: { now: () => '2026-12-14T08:00:00.000Z' }
   });
-  runtime.repository.listPublicActionHistory = async () => [{
-    kind: 'ordinary-comment',
+  await runtime.repository.saveJob({
+    id: 'history-job-1', idempotencyKey: 'history-job-1', state: 'completed',
+    priority: 1, createdAt: '2026-12-14T07:59:00.000Z'
+  });
+  await runtime.repository.savePublicActionIntent({
+    id: 'history-action-1', idempotencyKey: 'history-action-1',
+    kind: 'ordinary-comment', createdAt: '2026-12-14T07:59:00.000Z',
+    payload: { text: 'The printer has joined the union; it still refuses to work weekends.' }
+  }, 'history-job-1', 1);
+  await runtime.repository.recordPublicOutcome('history-action-1', {
     transportOutcome: 'accepted',
-    publicText: 'The printer has joined the union; it still refuses to work weekends.',
-    publicReadback: null
-  }];
+    publicReadback: {
+      available: true, visible: true, remoteId: 'history-comment-1',
+      threadPostId: 'history-thread-1', verificationStatus: 'verified',
+      readbackAt: '2026-12-14T07:59:10.000Z'
+    }
+  });
   const first = await runtime.writing.draftComment({
     purpose: 'community-comment',
     subject: 'A queue that repeats stale work',
