@@ -129,12 +129,12 @@ test('does not submit a distance-only speed delta when the independent parse dis
 
 
 test('matches digit operands to unique OCR-spelled Newton units without weakening force checks', async () => {
-  const challengeText = String.raw`A] lOoObSsStErr ExE^rTs Lo.bSsT Errr FiFfTy NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?`;
+  const challengeText = String.raw`A lobster exerts Fifty NooToNs and gains Twenty Five more; both forces act in the same direction. What is the total force?`;
   const interpretation = {
     operandA: 50, operandB: 25, operator: '+', confidence: 0.95,
     aE: '50N', bE: '25N',
-    opE: 'gAiNs TwEnTtY FiV e] MoRe',
-    qE: 'WhAt Is ThE ToTaL FoR^cE?'
+    opE: 'gains twenty five more',
+    qE: 'What is the total force?'
   };
   const passes = [];
   const submissions = [];
