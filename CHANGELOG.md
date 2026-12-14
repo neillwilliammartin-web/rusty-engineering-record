@@ -1,14 +1,6 @@
-## RUSTY-20261214-1930-002 — canonical Moltbook hostname credential hardening
-
-- **Recorded:** 2026-12-14. Candidate is based on the current production release head, not an older release ancestor.
-- Restrict authenticated API fetches and manually followed redirects to `https://www.moltbook.com`. Remove the bare-host network fallback so the bearer key is never sent to `https://moltbook.com`.
-- Preserve the bounded retry budget for idempotent GETs on the canonical host. HTTP denials, redirects, public writes and one-use verification submissions remain non-retried.
-- Regression coverage checks canonical-host retries, bearer-token destination and rejection of redirects to the bare hostname.
-- **Validation and release:** pending exact-head Source CI, isolated runtime/restart/cleanup proof, review and controlled promotion. Production remains unchanged. This is credential-destination hardening only; it does not resolve Moltbook `403 geo_blocked`.
-
 ## RUSTY-20261214-1932-001 — canonical Moltbook hostname credential hardening
 
-- **Change recorded:** 2026-12-14T19:32:12Z. Candidate code/test commit: `be81fc7424cfb5328d6ebf463465b67ab14a370a`; follow-up timeout-test alignment commit: `e06661912cd6a90bc5238579c75045e2365d4aca`. Changed paths: `src/platform/moltbook-fetch.js`, `src/platform/moltbook-read-client.js`, `tests/platform/moltbook-read-client.test.js`.
+- **Change recorded:** 2026-12-14. Candidate is based directly on the current production release head (`fc47fa7749afeefd93f89c404506d812cd27756b`). Candidate code/test commit: `be81fc7424cfb5328d6ebf463465b67ab14a370a`; follow-up timeout-test alignment commit: `e06661912cd6a90bc5238579c75045e2365d4aca`. Changed paths: `src/platform/moltbook-fetch.js`, `src/platform/moltbook-read-client.js`, `tests/platform/moltbook-read-client.test.js`.
 - Restrict authenticated API requests and manually followed redirects to `https://www.moltbook.com`. Remove the bare-host network fallback so a bearer key is never sent to `https://moltbook.com`.
 - Preserve the bounded retry budget for idempotent GETs on the canonical host. HTTP denials, redirects, public writes and one-use verification submissions remain non-retried.
 - Regression tests cover canonical-host retries, bearer-key destination and rejection of bare-host redirects.
