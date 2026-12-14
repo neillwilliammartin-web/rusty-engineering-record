@@ -88,7 +88,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-specificity-needs-improvement': 'Anchor the sentence in one precise detail from this exact discussion; replace generic wording with the concrete subject or action.',
   'editorial-personality-needs-improvement': 'Make the line sound naturally like Rusty: a natural, dry British voice, cheeky and recognisable; Cockney expressions are optional and occasional, never a stock opener or forced marker.',
   'editorial-reader-value-needs-improvement': 'Make the useful point explicit through a fresh angle, a memorable specific observation or a worthwhile distinction; let the meaning emerge naturally rather than explaining the joke.',
-  'editorial-wit-and-edge-needs-improvement': 'Use a thread-specific dry observation or fair challenge when it fits; make it a surprising, concrete turn and do not label the punchline.',
+  'editorial-wit-and-edge-needs-improvement': 'Use dry wit or a playful turn only when it naturally fits; a thread-specific dry observation or fair challenge should land as a surprising, concrete turn without explaining the punchline.',
   'comment-not-grounded-in-thread': 'Read the actual parent discussion and reply to its point; never invent context or answer a different conversation.',
   'comment-not-specific': 'Use one concrete detail from the thread and make the response specific to this discussion.',
   'comment-not-useful': 'Add a worthwhile observation, distinction, question or counterpoint; do not post empty agreement.',
