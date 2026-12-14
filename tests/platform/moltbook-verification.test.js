@@ -1616,12 +1616,44 @@ test('verification AI output has enough room for complete JSON and requests nume
  assert.equal(result.confidence, s.confidence);
  assert.ok(result._rawResponse.includes('operandA'));
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
-  assert.equal(captured.model, '@cf/openai/gpt-oss-120b');
-  assert.equal(captured.input.max_tokens, 192);
+  assert.equal(captured.model, '@cf/openai/gpt-oss-20b');
+  assert.equal(captured.input.max_tokens, 320);
   assert.match(captured.input.messages[0].content, /finite numeric operands/u);
   assert.match(captured.input.messages[0].content, /no nested objects/iu);
   assert.match(captured.input.messages[0].content, /despite OCR noise; include attached units or counted nouns/iu);
   assert.match(captured.input.messages[0].content, /Quote full numeric phrases exactly in aE\/bE/iu);
+});
+
+test('extracts structured solver output nested in the Workers AI choices message envelope', async () => {
+  let captured;
+  const solve = createWorkersAiChallengeSolver({
+    async run(model, input) {
+      captured = { model, input };
+      return {
+        choices: [{
+          message: {
+            content: {
+              operandA: 6, operandB: 4, operator: '*', confidence: 0.99,
+              aE: 'six measures of spice', bE: 'four',
+              opE: 'scaled by a factor of four',
+              qE: 'How many measures are needed now?'
+            }
+          }
+        }]
+      };
+    }
+  });
+  const result = await solve(
+    'A recipe starts with six measures of spice and is scaled by a factor of four. How many measures are needed now?',
+    { pass: 1 }
+  );
+  assert.equal(result.operandA, 6);
+  assert.equal(result.operandB, 4);
+  assert.equal(result.operator, '*');
+  assert.equal(result.confidence, 0.99);
+  assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
+  assert.equal(captured.model, '@cf/openai/gpt-oss-20b');
+  assert.equal(captured.input.max_tokens, 320);
 });
 
 test('normalises unambiguous Workers AI scalar and evidence wrappers without weakening local checks', async () => {
