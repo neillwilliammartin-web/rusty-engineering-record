@@ -1674,12 +1674,20 @@ export function classifyVerificationDecision({
       reason: 'challenge-expiry-is-unknown'
     };
   }
+  if (expiry <= now) {
+    return {
+      decision: 'fresh-challenge-required',
+      submitAllowed: false,
+      reconciliationRequired: false,
+      reason: 'challenge-expired'
+    };
+  }
   if (expiry <= now + 5000) {
     return {
       decision: 'fresh-challenge-required',
       submitAllowed: false,
       reconciliationRequired: false,
-      reason: 'challenge-expired-or-too-close-to-expiry'
+      reason: 'challenge-too-close-to-expiry'
     };
   }
   return {
@@ -2004,7 +2012,11 @@ function findStructuredSolverPayload(value, depth = 0) {
   // Skip wrapper objects with placeholder operand keys; stop only at a
   // payload with two unambiguous operands and an explicit operation.
   if (hasOperandA && hasOperandB && hasOperator) return record;
-  const envelopeKeys = ['response', 'result', 'data', 'output', 'content', 'parsed', 'json'];
+  const choiceContent = record.choices?.[0]?.message?.content;
+  const choicePayload = choiceContent && typeof choiceContent === 'object'
+    ? findStructuredSolverPayload(choiceContent, depth + 1) : null;
+  if (choicePayload) return choicePayload;
+  const envelopeKeys = ['response', 'result', 'data', 'output', 'content', 'parsed', 'json', 'message'];
   const candidates = envelopeKeys
     .filter(key => Object.hasOwn(record, key))
     .map(key => findStructuredSolverPayload(record[key], depth + 1))
@@ -2033,7 +2045,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Compounds stay whole (twenty-five=25); Factor of N means multiply; total alone is not an operation cue. Quote “thirty two”, not 32.',
       'Only an explicit accelerates/slows-by new-speed question may complete a distance-only change to the unique speed unit when its numerator matches.',
       'Missing or conflicting cues: hold; confidence below 0.95. Never guess or mix dimensions; never inflate confidence.',
-      'JSON only: finite numeric operands; operator + - * /; numeric confidence; string aE, bE, opE, qE; no nested objects.',
+      'Return one compact JSON object only: finite numeric operands, operator + - * /, numeric confidence, and short exact source quotes in aE, bE, opE, qE. No explanation or extra keys.',
       'After rejection, re-parse the full source and derive again; never repeat an earlier rejected answer.',
       correction,
       'Puzzle:', JSON.stringify(puzzle)
@@ -2049,7 +2061,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const r = await ai.run(model, {
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
-      max_tokens: 192,
+      max_tokens: repairAttempt === 1 ? 512 : 384,
       response_format: { type: 'json_object' },
       reasoning_effort: 'low',
       chat_template_kwargs: { enable_thinking: false }
@@ -2086,6 +2098,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const responseDiagnostics = {
       responseShape: typeof r === 'string' ? ['string'] : Object.keys(obj(r) ?? {}).slice(0, 8),
       messageContentType: Array.isArray(messageContent) ? 'array' : typeof messageContent,
+      messageContentKeys: obj(messageContent) ? Object.keys(obj(messageContent)).slice(0, 12) : [],
       rawResponseLength: raw.length,
       responsePayloadType: Array.isArray(r?.response) ? 'array' : r?.response === null ? 'null' : typeof r?.response,
       structuredPayloadFound: Boolean(structuredPayload),
@@ -2151,7 +2164,9 @@ export function createMoltbookVerificationHandler({
       const ineligibleChallengeReasons = new Set([
         'challenge-object-missing',
         'challenge-shape-invalid',
-        'challenge-expiry-unknown'
+        'challenge-expiry-unknown',
+        'challenge-expiry-is-unknown',
+        'challenge-expired'
       ]);
       const attemptFailures = verificationAttempts.map(item =>
         Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : []
@@ -2161,8 +2176,9 @@ export function createMoltbookVerificationHandler({
           (attemptFailures.length >= 2 &&
             attemptFailures.every(failures => failures.length > 0 &&
               failures.every(reason => safeAmbiguityReasons.has(reason)))));
-      const challengeIneligible = ineligibleChallengeReasons.has(result.reason) ||
-        result.status === 'fresh-challenge-required';
+      // Definite rejections and current challenges too close to expiry count as failures.
+      // Exclude only malformed, unknown-expiry or already-expired challenge inputs.
+      const challengeIneligible = ineligibleChallengeReasons.has(result.reason);
       const challengeReliabilityClass = result.status === 'verified'
         ? 'passed'
         : challengeIneligible
@@ -2182,7 +2198,7 @@ export function createMoltbookVerificationHandler({
           challengeReliabilityClass,
           challengeSloEligible,
           challengeSloPass: challengeReliabilityClass === 'passed',
-          challengeSloVersion: 2,
+          challengeSloVersion: 3,
           reconciliationRequired: result.reconciliationRequired === true,
           reason: result.reason ?? null,
           ...(result.sourceUnitDiagnostics ? { sourceUnitDiagnostics: result.sourceUnitDiagnostics } : {}),
