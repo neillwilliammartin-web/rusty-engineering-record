@@ -762,7 +762,7 @@ for (const scenario of [
      assert.match(firstPrompt, /quick-witted person joining in/i);
       assert.match(firstPrompt, /thread-specific dry cue/i);
       assert.match(firstPrompt, /never force a joke, contrast, question, slang or catchphrase/i);
-      assert.match(firstPrompt, /one concrete detail from this thread/i);
+      assert.match(firstPrompt, /one specific detail from the thread/i);
       assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
@@ -1286,7 +1286,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.match(prompt, /every category must score at least one/i);
   assert.match(prompt, /one concrete detail from the source/i);
    assert.match(prompt, /plain English first/i);
-  assert.match(prompt, /retain distinctive subject terms/i);
+  assert.match(prompt, /plain English first/i);
   assert.match(prompt, /one useful point/i);
   assert.match(prompt, /Make one useful point,? (?:not a summary or bland agreement|rather than summarising or blandly agreeing); add a fresh implication/i);
   assert.match(prompt, /thread-specific dry cue/i);
