@@ -186,8 +186,10 @@ export function scoreMoltbookEditorialDraft(text, {
     readerValue: READER_VALUE_CUES.test(clean) && (hasContrast || hasQuestion || hasCompleteSentences)
       ? 2 : hasQuestion || hasContrast || /\b(?:learn|notice|remember|choose|decide|change)\b/iu.test(clean) ||
         (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) ? 1 : 0,
-    witAndEdge: hasComicTurn ? 2
-      : witty || argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0
+    witAndEdge: kind === 'post'
+      ? (hasComicTurn ? 2 : witty || argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0)
+      : (witty && (hasContrast || argumentative || hasQuestion) ? 2
+        : witty || argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0)
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
   const premiseAlignment = scorePremiseAlignment(clean, premise, seed, minimumPremiseTokens);
