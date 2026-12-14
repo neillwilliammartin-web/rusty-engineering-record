@@ -449,26 +449,44 @@ test('preserves endpoint and retry count when both read-only connection retries 
   assert.equal(calls, 3);
 });
 
-test('does not retry timeouts or HTTP authorization denials', async () => {
+test('retries bounded GET timeouts but never retries HTTP authorization denials', async () => {
   let timeoutCalls = 0;
   const timeoutClient = createMoltbookReadClient({
     apiKey: 'secret',
     retryDelayMs: 0,
     fetchImpl: async () => {
       timeoutCalls += 1;
+      if (timeoutCalls < 3) {
+        const error = new Error('timed out');
+        error.name = 'TimeoutError';
+        throw error;
+      }
+      return response({ success: true, data: {} });
+    }
+  });
+  const recovered = await timeoutClient.getHome();
+  assert.equal(recovered.success, true);
+  assert.equal(timeoutCalls, 3);
+
+  let exhaustedCalls = 0;
+  const exhaustedClient = createMoltbookReadClient({
+    apiKey: 'secret',
+    retryDelayMs: 0,
+    fetchImpl: async () => {
+      exhaustedCalls += 1;
       const error = new Error('timed out');
       error.name = 'TimeoutError';
       throw error;
     }
   });
-  await assert.rejects(timeoutClient.getHome(), error => {
+  await assert.rejects(exhaustedClient.getHome(), error => {
     assert.equal(error.code, 'TIMEOUT');
     assert.equal(error.failureCategory, 'timeout');
     assert.equal(error.endpoint, '/api/v1/home');
-    assert.equal(error.retryAttempts, 0);
+    assert.equal(error.retryAttempts, 3);
     return true;
   });
-  assert.equal(timeoutCalls, 1);
+  assert.equal(exhaustedCalls, 4);
 
   let deniedCalls = 0;
   const deniedClient = createMoltbookReadClient({
