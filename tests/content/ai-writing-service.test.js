@@ -344,7 +344,7 @@ test('the live editorial policy accepts a passing Rusty comment and rejects blan
   const outputs = [
     { response: "That’s a bold plan; even the pigeons have requested a risk assessment.", usage: { neurons: 9 } },
     { response: 'Interesting point, I disagree.', usage: { neurons: 8 } },
-    { response: "That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.", usage: { neurons: 10 } }
+    { response: "That theory's a daft fake moustache, mate, but nobody's buying the disguise.", usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { calls += 1; return outputs.shift(); } },
