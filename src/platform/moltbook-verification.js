@@ -454,15 +454,32 @@ function collapseRepeatedLetters(value) {
 }
 
 function numericEvidenceOccursInSource(source, evidence) {
-  // Models often render a spelled-out source number as digits ("twenty five"
-  // -> "25"). Accept that representation only when one exact source number
-  // phrase has the same value and its attached unit text also matches.
-  const match = String(evidence ?? '').trim().match(/^([+-]?\d[\d,]*(?:\.\d+)?)(.*)$/u);
+  // Models may render a spelled-out number as digits and a standard unit
+  // abbreviation. Accept only one unique source number with the same
+  // canonical physical unit; never substitute a different source unit.
+  const match = String(evidence ?? '').trim().match(/^([+-]?\\d[\\d,]*(?:\\.\\d+)?)(.*)$/u);
   if (!match) return false;
   const expected = Number(match[1].replace(/,/gu, ''));
   if (!Number.isFinite(expected)) return false;
   const suffix = normalizeEvidence(match[2]);
+  const evidenceUnits = unitSignature(evidence);
+  const suffixWords = match[2].toLocaleLowerCase('en-US').match(/[a-z]+/gu) ?? [];
+  const suffixIsOnlyUnits = suffixWords.length > 0 &&
+    suffixWords.every(word => Boolean(canonicalUnitWord(word)) || word === 'per');
   const tokens = normalizeCueTokens(source);
+  const wholeSourceUnits = unitSignature(source);
+  const normalizedSource = normalizeEvidence(source);
+  const forceDimension = physicalDimension(source) === 'force';
+  const asksResultingForce = /(?:newforce|newtotal|totalforce|remaining|left|reduced|decreased|resultingforce)/u
+    .test(normalizedSource);
+  const explicitForceDelta = forceDimension && asksResultingForce && (
+    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\w+more)/u, source) ||
+    operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, source) ||
+    operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, source)
+  );
+  const oneGroundedForceUnit = explicitForceDelta &&
+    wholeSourceUnits.split('|').length === 1 && wholeSourceUnits.startsWith('*')
+    ? wholeSourceUnits : '';
   let matches = 0;
   for (let start = 0; start < tokens.length; start += 1) {
     const number = numberWordMatch(tokens, start);
@@ -471,42 +488,24 @@ function numericEvidenceOccursInSource(source, evidence) {
       matches += 1;
       continue;
     }
-    // Model evidence may use a standard abbreviation ("50N") while OCR
-    // spells the same unit noisily ("FiiiFty NooToNs"). Compare canonical
-    // physical-unit signatures, but still require one unique source phrase.
-    const evidenceUnits = unitSignature(evidence);
-    if (evidenceUnits) {
-      const sourcePhrase = tokens.slice(start, start + number.size).join(' ');
-      const sourceUnits = unitSignatureAfterEvidence(source, sourcePhrase);
-      const wholeSourceUnits = unitSignature(source);
-      const forceQuestion = physicalDimension(source) === 'force';
-      const asksResultingForce = /(?:newforce|newtotal|totalforce|remaining|left|reduced|decreased|resultingforce)/u
-        .test(normalizeEvidence(source));
-      const explicitForceDelta = forceQuestion && asksResultingForce && (
-        operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\w+more)/u, source) ||
-        operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, source) ||
-        operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, source)
-      );
-      const oneGroundedForceUnit = explicitForceDelta &&
-        wholeSourceUnits.split('|').length === 1 && wholeSourceUnits.startsWith('*')
-        ? wholeSourceUnits : '';
-      // A unitless force change may inherit the one unique force unit only
-      // for an explicit gain/loss/scale question asking for the resulting force.
-      // Any unit stated beside the number must match directly; direction and
-      // arithmetic safeguards still run in checkedSolution.
-      if (sourceUnits === evidenceUnits ||
-          (!sourceUnits && oneGroundedForceUnit === evidenceUnits)) matches += 1;
-      continue;
-    }
     let joined = '';
-    for (let size = 1; size <= 8 && start + number.size + size <= tokens.length; size += 1) {
+    let canonicalUnitMatch = false;
+    for (let size = 1; size <= 3 && start + number.size + size <= tokens.length; size += 1) {
       joined += tokens[start + number.size + size - 1];
+      const sourcePhrase = tokens.slice(start, start + number.size + size).join(' ');
+      if (evidenceUnits && suffixIsOnlyUnits && unitSignature(sourcePhrase) === evidenceUnits) {
+        canonicalUnitMatch = true;
+        break;
+      }
       const normalized = normalizeEvidence(joined);
       if (normalized === suffix) {
-        matches += 1;
+        canonicalUnitMatch = true;
         break;
       }
       if (normalized.length > suffix.length + 3) break;
+    }
+    if (canonicalUnitMatch || (evidenceUnits && suffixIsOnlyUnits && oneGroundedForceUnit === evidenceUnits)) {
+      matches += 1;
     }
   }
   return matches === 1;
