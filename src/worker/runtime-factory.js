@@ -377,7 +377,10 @@ export function createRustyWorkerRuntime(env, {
       candidateProduced,
       contentType: kind, purpose: input.purpose ?? lane,
       ...(kind === 'comment' && result?.accepted === true && typeof result.text === 'string' && result.text.trim()
-        ? { openingText: result.text.trim().split(/\s+/u).slice(0, 5).join(' ').slice(0, 80) } : {}),
+        ? {
+            text: result.text.trim().replace(/\s+/gu, ' ').slice(0, 500),
+            openingText: result.text.trim().split(/\s+/u).slice(0, 5).join(' ').slice(0, 80)
+          } : {}),
       attemptCount: candidateProduced ? repairAttempts + 1 : 0,
       firstPass: result?.accepted === true && repairAttempts === 0,
       finalPass: result?.accepted === true,
