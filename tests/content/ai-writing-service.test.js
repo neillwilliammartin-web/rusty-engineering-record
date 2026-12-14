@@ -558,7 +558,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   const prompts = [];
   const outputs = [
     { response: 'Today I noticed the kettle. It boils water when you switch it on. That is useful for making tea.', usage: { neurons: 8 } },
-    { response: 'The self-checkout wants a character reference, but its biscuits think that's daft.', usage: { neurons: 10 } }
+    { response: "The self-checkout wants a character reference, but its biscuits think that is daft.", usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
