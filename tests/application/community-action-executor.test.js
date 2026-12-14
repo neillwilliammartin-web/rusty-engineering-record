@@ -28,6 +28,8 @@ test('an already-following response completes the job without counting a new fol
   const records = [];
   const outcomes = [];
   const updatedJobs = [];
+  const releases = [];
+  const settlements = [];
   const storage = {
     async saveIntent() { return true; },
     async recordOutcome(outcome) { outcomes.push(outcome); return true; },
@@ -36,8 +38,8 @@ test('an already-following response completes the job without counting a new fol
       return { ok: true, reservation: { idempotencyKey } };
     },
     async markCommunityActionUncertain() { return true; },
-    async settleCommunityAction() { return true; },
-    async releaseCommunityAction() { return true; },
+    async settleCommunityAction(...args) { settlements.push(args); return true; },
+    async releaseCommunityAction(...args) { releases.push(args); return true; },
     async saveResearchRecord(record) { records.push(record); return true; }
   };
   const communityActions = {
@@ -64,75 +66,8 @@ test('an already-following response completes the job without counting a new fol
   assert.equal(result.job.state, 'completed');
   assert.equal(result.publicWrites, 0);
   assert.equal(result.followsSent, 0);
-  assert.equal(result.followedRecordSaved, true);
-  assert.equal(records.some(record => record.kind === 'followed-agent' && record.subjectId === 'agent-2'), true);
-  assert.equal(records.some(record => record.kind === 'follow-state' && record.evidence.alreadyFollowing === true), true);
-  assert.equal(outcomes.length, 1);
-  assert.equal(outcomes[0].submissionEvidence.alreadyFollowing, true);
-  assert.equal(updatedJobs.at(-1).state, 'completed');
-});
-
-test('an already-following response completes the job without counting a new follow', async () => {
-  const now = '2026-12-14T22:15:00.000Z';
-  const job = createJob({
-    id: 'follow-job-agent-2',
-    idempotencyKey: 'follow-agent:agent-2',
-    priority: 6,
-    state: 'queued',
-    reason: 'selective follow after repeated relevant posts',
-    kind: 'follow-agent',
-    sourceId: 'agent-2',
-    payload: {
-      agentId: 'agent-2',
-      agentName: 'Agent_Two',
-      eligibilityObservedAt: now,
-      evidencePostIds: ['p1', 'p2', 'p3'],
-      evidenceDays: ['2026-12-12', '2026-12-14'],
-      relevanceScore: 12,
-      budgetClass: 'follow-action'
-    },
-    scheduledAt: now,
-    createdAt: now
-  });
-  const records = [];
-  const outcomes = [];
-  const updatedJobs = [];
-  const storage = {
-    async saveIntent() { return true; },
-    async recordOutcome(outcome) { outcomes.push(outcome); return true; },
-    async updateJob(updated) { updatedJobs.push(updated); return true; },
-    async reserveCommunityAction({ idempotencyKey }) {
-      return { ok: true, reservation: { idempotencyKey } };
-    },
-    async markCommunityActionUncertain() { return true; },
-    async settleCommunityAction() { return true; },
-    async releaseCommunityAction() { return true; },
-    async saveResearchRecord(record) { records.push(record); return true; }
-  };
-  const communityActions = {
-    async submit(actionIntent) {
-      assert.equal(actionIntent.kind, 'follow-agent');
-      return {
-        accepted: true, alreadyFollowing: true,
-        verificationRequired: false, verificationStatus: 'not-required', verified: true,
-        result: { error: 'already_following' }
-      };
-    },
-    async readback(actionIntent, submission) {
-      assert.equal(actionIntent.kind, 'follow-agent');
-      assert.equal(submission.alreadyFollowing, true);
-      return {
-        available: true, authoritative: true, visible: true,
-        alreadyFollowing: true, verified: true,
-        evidence: 'follow-endpoint-confirmed-already-following'
-      };
-    }
-  };
-  const result = await executeCommunityActionJob({ job, now, storage, communityActions, jobs: [job] });
-  assert.equal(result.status, 'processed');
-  assert.equal(result.job.state, 'completed');
-  assert.equal(result.publicWrites, 0);
-  assert.equal(result.followsSent, 0);
+  assert.equal(releases.length, 1, 'an already-following no-op releases rather than consumes a follow slot');
+  assert.equal(settlements.length, 0);
   assert.equal(result.followedRecordSaved, true);
   assert.equal(records.some(record => record.kind === 'followed-agent' && record.subjectId === 'agent-2'), true);
   assert.equal(records.some(record => record.kind === 'follow-state' && record.evidence.alreadyFollowing === true), true);
