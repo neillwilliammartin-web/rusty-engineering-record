@@ -251,8 +251,8 @@ test('the solver prompt warns against repeating an answer from a recorded failur
       platformFeedback: { hint: 'The candidate answer failed the local evidence check.' }
     }]
   });
-  assert.match(prompt, /Failure lesson: Force direction must be explicit/iu);
-  assert.match(prompt, /Failure lesson: Use one complete operation cue; conflicts hold/iu);
+  assert.match(prompt, /Failure lesson: Force needs direction/iu);
+  assert.match(prompt, /Failure lesson: One clear operation only/iu);
   assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
   assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
   assert.equal(prompt.includes('99.00'), false);
