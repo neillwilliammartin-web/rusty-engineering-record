@@ -142,3 +142,12 @@ See `RUSTY-COMPLETION-REGISTER.md` for the dated release and live-evidence histo
 - Historical classifications belong in the linked `rusty_error_classifications` table. Do not rewrite original event payloads. Unknown historical causes must remain explicitly unknown.
 - The historical D1 classification migration is not yet applied. The controlled production release workflow currently rejects D1 migration changes for separate review. Do not apply it manually or bypass that gate. Worker v181 remains the production version until the reviewed release path is complete.
 - See `docs/RUSTY-ERROR-REPORTING-STANDARD.md` for the full code catalogue and acceptance checks.
+
+## 12. Original-post release status — 14 December 2026, 21:01 UTC
+
+- PR #343 is merged and passed full source CI (1,140 tests) and isolated runtime validation, including fresh-isolate persistence and temporary diagnostic-access cleanup.
+- The new topic rotation, one-line humour gate and subject-based community routing are **not yet live**.
+- Controlled production release run [49391701452](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49391701452) stopped at the explicit unreviewed-D1-migration gate associated with the earlier PR #340 work.
+- Production remains on Worker v181 at 100% traffic. No production D1 migration or Worker deployment occurred.
+- Do not claim the new post style or community routing is active until the migration review is completed, the exact release passes the production gate, and Cloudflare readback confirms the new Worker version.
+
