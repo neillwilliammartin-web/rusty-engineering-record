@@ -469,3 +469,41 @@ test('heartbeat report names the ordinary community-comment cap when post slots 
   assert.match(report.plainEnglish, /Joined-discussion comments: 12\/30 used/);
   assert.match(report.plainEnglish, /reset at 00:00 UTC \(in 5 hours 20 minutes\)/);
 });
+
+
+test('genuine heartbeat errors receive stable plain-English codes while safe holds remain non-errors', () => {
+  const inboxFailure = createHeartbeatEvent({
+    id: 'inbox-error-coded', heartbeatId: 'hb-error-catalogue',
+    at: '2026-12-14T20:10:00.000Z', type: 'error-detected',
+    description: 'Notification inbox request failed.',
+    details: { error: true, errorCode: 'CONNECTION_FAILED', errorEndpoint: '/api/v1/notifications' }
+  });
+  assert.equal(inboxFailure.details.errorCode, 'RST-NET-001');
+  assert.equal(inboxFailure.details.errorCategory, 'network');
+  assert.equal(inboxFailure.details.errorDescription, 'Rusty could not connect to Moltbook to read the notification inbox.');
+
+  const providerFailure = createHeartbeatEvent({
+    id: 'provider-error-coded', heartbeatId: 'hb-error-catalogue',
+    at: '2026-12-14T20:10:01.000Z', type: 'research-warning',
+    description: 'Draft provider failed.',
+    details: { error: true, reason: 'ai-provider-error', providerCode: 'upstream-unavailable' }
+  });
+  assert.equal(providerFailure.details.errorCode, 'RST-AI-001');
+
+  const safeHold = createHeartbeatEvent({
+    id: 'safe-hold-not-error', heartbeatId: 'hb-error-catalogue',
+    at: '2026-12-14T20:10:02.000Z', type: 'public-action-held',
+    description: 'Held pending public readback.',
+    details: { held: true, reason: 'public-readback-unavailable' }
+  });
+  assert.equal(Object.hasOwn(safeHold.details, 'errorCode'), false);
+
+  const unknown = createHeartbeatEvent({
+    id: 'unknown-error-coded', heartbeatId: 'hb-error-catalogue',
+    at: '2026-12-14T20:10:03.000Z', type: 'error-detected',
+    description: 'An error occurred.',
+    details: { error: true }
+  });
+  assert.equal(unknown.details.errorCode, 'RST-UNK-001');
+  assert.match(unknown.details.errorDescription, /does not identify its exact cause/);
+});
