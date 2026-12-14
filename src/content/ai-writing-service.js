@@ -234,19 +234,26 @@ function fitCompactWritingBrief(value, maxChars, {
       meaning: briefText(item?.meaning, 18)
     })) : [],
     ideaPromptPool: Array.isArray(source.ideaPromptPool) ? source.ideaPromptPool.slice(0, 1).map(item => ({ premise: briefText(item?.premise, 36) })).filter(item => item.premise) : [],
-    recentHistory: Array.isArray(source.recentHistory) ? source.recentHistory.slice(source.kind === 'comment' ? -4 : 0, source.kind === 'comment' ? undefined : 1).map(item => ({
-      text: briefText(item?.text, 110)
-    })).filter(item => item.text) : []
+    recentHistory: Array.isArray(source.recentHistory) ? source.recentHistory.slice(-(
+      source.kind === 'comment' ? 6 : maxChars <= 600 ? 2 : maxChars <= 1_200 ? 5 : 10
+    )).map(item => ({
+      text: briefText(item?.text, maxChars <= 600 ? 42 : 72),
+      category: briefText(item?.category ?? item?.topicKey, 18),
+      jokeMechanism: briefText(item?.jokeMechanism, 20),
+      structureKey: briefText(item?.structureKey, 20),
+      openingKey: briefText(item?.openingKey, 20)
+    })).filter(item => item.text || item.category || item.jokeMechanism || item.structureKey || item.openingKey) : []
   };
-  // Keep actionable editorial feedback and the repair instruction intact.
-  // History, vocabulary and inspiration yield before those protected fields.
-  if (JSON.stringify(compact).length > maxChars) delete compact.recentHistory;
+  // Keep editorial feedback, task instructions and recent creative fingerprints.
+  // Optional research, vocabulary and inspiration yield before the anti-repetition record.
   if (JSON.stringify(compact).length > maxChars) delete compact.cockneyVocabulary;
   if (JSON.stringify(compact).length > maxChars) delete compact.inspiration;
   if (JSON.stringify(compact).length > maxChars) delete compact.ideaPromptPool;
-  if (JSON.stringify(compact).length > maxChars) compact.research = compact.research.map(item => ({ title: briefText(item.title, 64), summary: briefText(item.summary, 24) }));
+  if (JSON.stringify(compact).length > maxChars) compact.research = compact.research.map(item => ({ title: briefText(item.title, 48), summary: briefText(item.summary, 16) }));
+  if (JSON.stringify(compact).length > maxChars && compact.recentHistory.length > 2) compact.recentHistory = compact.recentHistory.slice(-2);
   if (JSON.stringify(compact).length > maxChars) compact.rules = briefStrings(compact.rules, 1, 24);
   if (JSON.stringify(compact).length > maxChars && !preserveFeedback) delete compact.writingFeedbackRules;
+  if (JSON.stringify(compact).length > maxChars) delete compact.recentHistory;
   return compact;
 }
 
@@ -306,14 +313,15 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
   }
 
   if (Array.isArray(source.recentHistory)) {
-    compact.recentHistory = source.recentHistory.slice(0, source.kind === 'comment' ? 4 : compactMode ? 1 : 4).map(item => ({
-      ...(!compactMode ? {
-        topicKey: briefText(item?.topicKey, 48),
-        structureKey: briefText(item?.structureKey, 48),
-        openingKey: briefText(item?.openingKey, 48)
-      } : {}),
-      text: briefText(item?.text, compactNotificationPrompt ? 40 : compactDiscussionPrompt ? 40 : 160)
-    }));
+    const historyLimit = source.kind === 'comment' ? (compactNotificationPrompt ? 3 : 6)
+      : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 4 : 10) : compactMode ? 6 : 10;
+    compact.recentHistory = source.recentHistory.slice(-historyLimit).map(item => ({
+      text: briefText(item?.text, compactScheduledPostPrompt && inputLimit <= 2_000 ? 42 : compactDiscussionPrompt ? 64 : 72),
+      category: briefText(item?.category ?? item?.topicKey, 18),
+      jokeMechanism: briefText(item?.jokeMechanism, 20),
+      structureKey: briefText(item?.structureKey, 20),
+      openingKey: briefText(item?.openingKey, 20)
+    })).filter(item => item.text || item.category || item.jokeMechanism || item.structureKey || item.openingKey);
   }
 
   const research = source.research ?? source.researchContext;
@@ -472,7 +480,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : repairAttempt > 0 ? repairedCommentOutputLimit : baseCommentOutputLimit, requestedLimit)
       : requestedLimit;
     const recentTextsForQuality = kind === 'comment' && Array.isArray(writingBrief?.recentHistory)
-      ? writingBrief.recentHistory.slice(0, 40).map(item => briefText(item?.text, 120)).filter(Boolean)
+      ? writingBrief.recentHistory.slice(-40).map(item => briefText(item?.text, 120)).filter(Boolean)
       : [];
     const rawBrief = compactCommunityRepairPrompt ? {
       version: 'moltbook-community-comment-repair-compact-v1',
@@ -505,7 +513,14 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       ideaPromptPool: (writingBrief?.ideaPromptPool ?? []).slice(0, 1)
         .map(item => ({ premise: briefText(item.premise, 70), category: briefText(item.category, 20) })),
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 3)
-        .map(item => briefText(item, 180)).filter(Boolean)
+        .map(item => briefText(item, 180)).filter(Boolean),
+      recentHistory: (writingBrief?.recentHistory ?? []).slice(-3).map(item => ({
+        text: briefText(item?.text, 72),
+        category: briefText(item?.category ?? item?.topicKey, 18),
+        jokeMechanism: briefText(item?.jokeMechanism, 20),
+        structureKey: briefText(item?.structureKey, 20),
+        openingKey: briefText(item?.openingKey, 20)
+      }))
     } : compactDiscussionPrompt ? {
       version: 'moltbook-initial-discussion-comment-compact-v1',
       kind: 'comment',
@@ -531,7 +546,14 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       ideaPromptPool: (writingBrief?.ideaPromptPool ?? []).slice(0, 1)
         .map(item => ({ premise: briefText(item.premise, 70), category: briefText(item.category, 20) })),
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 4)
-        .map(item => briefText(item, 110)).filter(Boolean)
+        .map(item => briefText(item, 110)).filter(Boolean),
+      recentHistory: (writingBrief?.recentHistory ?? []).slice(-6).map(item => ({
+        text: briefText(item?.text, 72),
+        category: briefText(item?.category ?? item?.topicKey, 18),
+        jokeMechanism: briefText(item?.jokeMechanism, 20),
+        structureKey: briefText(item?.structureKey, 20),
+        openingKey: briefText(item?.openingKey, 20)
+      }))
     } : compactScheduledPostPrompt && writingBrief && typeof writingBrief === 'object'
       ? sanitizeWritingBriefValue(writingBrief)
       : writingBrief && typeof writingBrief === 'object' ? writingBrief : {
@@ -608,7 +630,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           instruction: brief.instruction,
           rules: [(brief.rules ?? []).slice(0, 4).join(' ')].filter(Boolean),
           writingFeedbackRules: retainedWritingFeedbackRules,
-          ...(brief.recentHistory?.length ? { recentHistory: brief.recentHistory.slice(0, 4) } : {}),
+          ...(brief.recentHistory?.length ? { recentHistory: brief.recentHistory.slice(-6) } : {}),
           ...(brief.research?.length ? { research: brief.research.slice(0, 1) } : {}),
           ...(brief.inspiration?.length ? { inspiration: brief.inspiration.slice(0, 1) } : {}),
           ...(brief.cockneyVocabulary?.length ? { cockneyVocabulary: brief.cockneyVocabulary.slice(0, 1) } : {}),
