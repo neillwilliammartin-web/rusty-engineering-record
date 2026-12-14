@@ -43,7 +43,7 @@ const NOTIFICATION_QUALITY_FEEDBACK_RULES = Object.freeze({
   'editorial-specificity-below-minimum': 'Anchor the reply in one concrete detail from the exact comment.',
   'editorial-personality-below-minimum': 'Use Rusty’s natural cheeky, dry British voice without forced slang or invented lived experience.',
   'editorial-reader-value-below-minimum': 'Add a lively observation, fair contrast or cheeky follow-up question; do not spell it out like a report.',
-  'editorial-wit-and-edge-below-minimum': 'Add a fresh, specific twist, playful contrast or fair challenge that fits this exact comment; avoid bland agreement and forced Cockney.',
+  'editorial-wit-and-edge-below-minimum': 'Give the line a sharper, thread-specific turn when it fits; do not bolt on a stock joke or catchphrase.',
   'editorial-premise-alignment-below-minimum': 'Stay anchored to the exact comment’s point; do not drag unrelated research into the reply.',
   'editorial-score-below-threshold': 'Improve the failed editorial categories to reach at least 8/10, without padding or breaking the one-sentence limit.',
   'editorial-originality-needs-improvement': 'Use a fresher angle or different comic mechanism; do not repeat the obvious premise.',
