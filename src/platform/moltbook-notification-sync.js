@@ -589,6 +589,21 @@ export function createMoltbookNotificationSynchronizer({
         notificationInboxReadErrorCode: notificationInboxReadError?.code ?? null,
         notificationInboxRetryAttempts: notificationInboxReadError?.retryAttempts ?? null,
         notificationInboxFallbackHostTried: notificationInboxReadError?.fallbackHostTried === true,
+        // Keep stable, explicit error fields for heartbeat diagnostics and callers.
+        ...(notificationInboxReadFailed ? {
+          reason: notificationInboxReadError?.code === 'INVALID_RESPONSE'
+            ? 'moltbook-notifications-response-had-no-valid-list'
+            : 'moltbook-notifications-read-failed',
+          errorCode: notificationInboxReadError?.code ?? 'unknown',
+          errorStatus: notificationInboxReadError?.status ?? null,
+          failureCategory: notificationInboxReadError?.failureCategory ?? null,
+          errorEndpoint: notificationInboxReadError?.endpoint ?? null,
+          platformError: notificationInboxReadError?.platformError ?? null,
+          platformHint: notificationInboxReadError?.platformHint ?? null,
+          responseBodyKind: notificationInboxReadError?.responseBodyKind ?? null,
+          retryAttempts: notificationInboxReadError?.retryAttempts ?? null,
+          fallbackHostTried: notificationInboxReadError?.fallbackHostTried === true
+        } : {}),
         homeActivityCommentsReported: homeActivityRows.reduce((total, row) => total + row.newNotificationCount, 0),
         commentsRecoveredFromHomeActivity: 0,
         draftAttempts: 0,
