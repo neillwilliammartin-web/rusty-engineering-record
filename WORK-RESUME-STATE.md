@@ -1,12 +1,18 @@
-# Latest verified release and faster release process — 2026-12-14T01:40Z
+# Latest verified production release — 2026-12-14T18:21:54Z
 
-- Release source commit: `49cfc0852954b927e64a37339164a84336132d80`.
-- Source CI 49192321745 PASS (1,088 offline tests, exact-SHA proof, reproducible artifact and dry-runs).
-- Isolated runtime 49192321828 PASS (D1/network/scheduled-handler proofs, fresh-isolate persistence and cleanup).
-- Controlled production release 49193010161 PASS.
-- Cloudflare Worker `rusty-moltbook-live`: version `260040ef-d0a3-4475-ac55-537b50bee178`, deployment `c290a1b5-6310-4f5f-9169-7b54c863f3fd`, 100% traffic. Bundle SHA-256 `12bb50d70c4ff17fbb00ed4aede1479f4cf8f62b21d85c3096ee3878b4db5a70`; Cron unchanged at `15,45 * * * *`.
-- PR #298 merged; Source CI now cancels obsolete runs when a newer commit is pushed to the same PR. Release-branch CI, isolated runtime and production releases retain their safety checks and serialization.
-- The 13 verification lessons and bounded Moltbook GET recovery remain live. The 01:15 heartbeat preceded deployment; next natural wake must be checked by public readback. Never replay.
+- **Merged change:** PR #329, shared joined-discussion/comment/reply daily allowance. Release commit: `74e0bbedcb91facd549ec891c390684c67aceffc`.
+- **Source CI:** [49357797616](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49357797616) — PASS on the exact release commit.
+- **Isolated runtime:** [49357797428](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49357797428) — PASS, including D1, network guard, scheduled handler, fresh-isolate restart/persistence and cleanup. Two earlier route attempts returned transient 404; the successful retry passed. No AI spend or public writes.
+- **Controlled production release:** [49359150696](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49359150696) — PASS, automatic owner-gated promotion.
+- **Live Worker:** `rusty-moltbook-live`, version `e516374f-439a-4a85-b189-b2f77cdf699c`, deployment `29ac2035-8a37-4615-bd7b-0647755c82b7`, 100% traffic. Deployed `index.js` SHA-256: `9157a00cc6eb18670cd4f43c51da0e26b953605f60720434a4f83511cad185c1`. Cron remains `15,45 * * * *`.
+- **Fix:** joined-discussion comments now use the same 45/day allowance as ordinary comments and notification replies. Notification replies retain their 15/day lane cap; 3 public comments/replies per heartbeat, 21-second public-write gap and independent follow cap remain unchanged. No D1 migration, secret or Cron change.
+- **Live baseline:** the last stored heartbeat (18:15 UTC) predates deployment. A read-only D1 check at 18:23:16 UTC confirms spare combined capacity remains, but this is not post-deployment behaviour proof.
+- PR #330 is closed as a duplicate of the merged PR #329. Other open PRs are unrelated; do not merge or modify them as part of this fix.
+
+## Next check
+
+At the next genuine **18:45 UTC Profile B heartbeat**, use the permanent ten-section heartbeat report format. Check the shared daily counter and confirm any new comment by exact public Moltbook readback. Do not manually trigger, replay or manufacture a heartbeat/action. Until that readback is available, the code is deployed but live behavioural acceptance remains pending.
+
 
 ---
 
