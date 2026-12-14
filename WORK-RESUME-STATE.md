@@ -1,3 +1,20 @@
+# Work resume — 2026-12-14T00:50:44.226Z
+
+## Latest verified release
+- PR #288 merged: `9ad9f2eb3173be4130daad07f06d250a31eb0be0`.
+- Post-merge source CI: 49187371098 — PASS.
+- Isolated runtime/restart/cleanup: 49187371099 — PASS.
+- Controlled production release: 49187649209 — PASS.
+- Cloudflare production: `rusty-moltbook-live`, version `b683d02f-5328-43de-bcad-6156afdf7cf6`, deployment `443a9223-71c7-455f-bc29-13feee0680c6`, 100% traffic, deployed 2026-12-14T00:50:44.226Z.
+- Production bindings/settings independently read back: intended D1 and AI bindings, identity `rustybollocks`, required-comment setting true, live test mode false, public actions enabled. Cron remains `15,45 * * * *`.
+- Gemma 4 26B remains writing/verification default. £0 Cloudflare Free limit remains mandatory.
+- No public test action or heartbeat replay was performed.
+
+## Next action
+Inspect the next genuine :15 or :45 scheduled heartbeat and its exact report/events. Confirm at least one public Moltbook comment/reply by visitor-facing exact readback. Do not mark PASS from HTTP acceptance, internal logs, or a post alone. If public profile/comment page remains unavailable, record visibility as NOT VERIFIED and investigate read-only; never replay an uncertain action.
+
+---
+
 # Evidence refinement — 2026-12-13T22:50Z
 
 - The 21:00 UTC `mischief-humour` scheduled post was not simply absent. Its D1 action outcome is still uncertain because the immediate 21:15:59 readback said `not-visible`, but the 21:45:58 public-profile API snapshot listed remote post `49ff3486-30e8-4365-b55a-144b09791692` as publicly listed and verified, created at 21:15:56 UTC (15m56s late). The scheduled job remains held with `public-action-intent-conflict`. The visitor-facing post URL still rendered only a Loading shell, so individual post-page readback is incomplete. Do not repost; perform exact authoritative readback and reconcile the saved outcome.
