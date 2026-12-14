@@ -300,7 +300,7 @@ export function createRustyWorkerRuntime(env, {
       .filter(item => item?.transportOutcome === 'accepted' || item?.publicReadback?.visible === true)
       .filter(item => typeof item.publicText === 'string' && item.publicText.trim())
       .slice(0, 40)
-      .map(item => ({ text: item.publicText.slice(0, 220) }));
+      .map(item => ({ createdAt: item.createdAt ?? item.recordedAt ?? null, text: item.publicText.slice(0, 500) }));
     sharedCreativeHistory ??= [...history, ...researchRecords.filter(item => item.kind === 'creative-use' && item.status === 'used')];
     sharedWritingLessons ??= researchRecords.filter(item => item.kind === 'writing-draft-learning' && item.status === 'rejected').slice(0, 12);
     const creative = buildInspirationContext({
@@ -323,14 +323,19 @@ export function createRustyWorkerRuntime(env, {
       recentHistory: lane.includes('comment') || lane.includes('reply')
         ? [
             ...sharedPublicCommentHistory,
-            ...sharedCommentHistory.map(item => ({ text: item.openingText }))
+            ...sharedCommentHistory.map(item => ({
+              createdAt: item.createdAt ?? null,
+              text: String(item.text ?? item.openingText ?? '').slice(0, 500)
+            }))
           ].filter((item, index, all) => item.text && all.findIndex(other => other.text === item.text) === index).slice(0, 40)
-        : [
-            ...sharedPublicCommentHistory.slice(0, 36),
-            ...sharedCommentHistory.slice(0, 4).map(item => ({ text: item.openingText })),
-            ...history.filter(item => typeof item?.text === 'string' && item.text.trim())
-              .slice(0, 4).map(item => ({ text: item.text.slice(0, 220) }))
-          ].filter((item, index, all) => item.text && all.findIndex(other => other.text === item.text) === index),
+        : creative.recentHistory.slice(-10).map(item => ({
+            createdAt: item.createdAt ?? null, text: item.text,
+            topicKey: item.topicKey, category: item.category,
+            premise: item.premise, angle: item.angle, angleKey: item.angleKey,
+            jokeMechanism: item.jokeMechanism, openingPattern: item.openingPattern,
+            structureKey: item.structureKey, openingKey: item.openingKey,
+            topics: item.topics, vocabularyTags: item.vocabularyTags
+          })),
       writingFeedbackRules: buildWritingQualityFeedbackRules(sharedWritingLessons)
     };
   };
@@ -338,7 +343,7 @@ export function createRustyWorkerRuntime(env, {
   const rememberRecentComment = (drafted) => {
     const text = typeof drafted?.text === 'string' ? drafted.text.trim() : '';
     if (!text) return;
-    sharedPublicCommentHistory = [{ text: text.slice(0, 220) }, ...(sharedPublicCommentHistory ?? [])]
+    sharedPublicCommentHistory = [{ createdAt: clock.now(), text: text.slice(0, 500) }, ...(sharedPublicCommentHistory ?? [])]
       .filter((item, index, all) => all.findIndex(other => other.text === item.text) === index).slice(0, 40);
   };
 
@@ -403,7 +408,10 @@ export function createRustyWorkerRuntime(env, {
       candidateProduced,
       contentType: kind, purpose: input.purpose ?? lane,
       ...(kind === 'comment' && result?.accepted === true && typeof result.text === 'string' && result.text.trim()
-        ? { openingText: result.text.trim().split(/\s+/u).slice(0, 5).join(' ').slice(0, 80) } : {}),
+        ? {
+            text: result.text.trim().replace(/\s+/gu, ' ').slice(0, 500),
+            openingText: result.text.trim().split(/\s+/u).slice(0, 5).join(' ').slice(0, 80)
+          } : {}),
       attemptCount: candidateProduced ? repairAttempts + 1 : 0,
       firstPass: result?.accepted === true && repairAttempts === 0,
       finalPass: result?.accepted === true,
