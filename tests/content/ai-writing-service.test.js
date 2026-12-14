@@ -772,7 +772,7 @@ for (const scenario of [
       assert.match(repairPrompt, /two precise details from the thread/i);
     }
     assert.match(repairPrompt, /8\/10/iu);
-    assert.match(repairPrompt, /every category at least one/iu);
+    assert.match(repairPrompt, /every category (?:must score )?at least one/iu);
     assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280));
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
@@ -1284,7 +1284,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.match(prompt, /two precise details from this thread/i);
   assert.match(prompt, /retain distinctive subject terms/i);
   assert.match(prompt, /one useful point/i);
-  assert.match(prompt, /Make one useful point rather than summarising or blandly agreeing; add a fresh implication/i);
+  assert.match(prompt, /Make one useful point,? (?:not a summary or bland agreement|rather than summarising or blandly agreeing); add a fresh implication/i);
   assert.match(prompt, /thread-specific dry cue/i);
   assert.match(prompt, /never force a joke, contrast, question, slang or catchphrase/i);
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
@@ -1375,7 +1375,7 @@ for (const historical of [
       assert.deepEqual(result.firstAttemptDiagnostics.reasons, historical.reasons);
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /8\/10/u);
-      assert.match(repairPrompt, /every category at least one/u);
+      assert.match(repairPrompt, /every category (?:must score )?at least one/u);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /naturally like Rusty/u);
       }
