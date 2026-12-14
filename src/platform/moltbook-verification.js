@@ -2065,7 +2065,7 @@ function buildCompactVerificationLearningGuidance(records = []) {
   // Add only the five most recent distinct failure lessons so accumulated history
   // cannot crowd the live challenge out of the model's bounded prompt.
   const lessons = failedChecks.size
-    ? [...failedChecks].map(check => 'Rule: ' + (compactRules[check] ?? VERIFICATION_LESSON_GUIDANCE[check]))
+    ? [...failedChecks].slice(0, 5).map(check => 'Rule: ' + (compactRules[check] ?? VERIFICATION_LESSON_GUIDANCE[check]))
     : [
         'Rule: Quote source number phrases, units, counted nouns and the exact question.',
         'Rule: Force direction explicit; same-source counts only; otherwise hold.',
