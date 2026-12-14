@@ -1,3 +1,20 @@
+## 2026-12-14T19:40:48.0918858Z — PR #337 deployed as v180; canonical Moltbook host enforced
+
+**Production is ONLINE** on Worker `rusty-moltbook-live`, version `e0719087-159a-4d1a-a376-895e0454c694` (v180), deployment `8897b480-f1ca-438d-b330-f837e229de03`, at 100% traffic. Exact release source commit `b1d34f622bc42d8d6870bc3aa7415dd3ddab3b83`.
+
+- PR #337 merged at 2026-12-14T19:38:29Z. PR-head fast feedback and Source CI both passed on `0198cd62065f06a744e787a04718d9c6e7a09e2c`.
+- Post-merge Source CI [49375028780](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49375028780) passed 1,127 tests, exact-SHA acceptance proof, reproducible builds and immutable artifact checks.
+- Isolated runtime [49375028678](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49375028678) passed isolated D1, blocked network, scheduled handler, second-version fresh-isolate restart/persistence and cleanup. Temporary hostname disabled and diagnostic token removed.
+- Automatic controlled production release [49375388267](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49375388267) passed the owner-gated workflow. It verified the exact release head, artifact/proof, migration policy, deployed Worker bundle hash, production bindings, 100% traffic and unchanged Cron.
+- Approved artifact digest `sha256:b579e6fbb29ec913e77063b572bc6631b7e33fab81ea90f340fd50b5edc8baae`; candidate bundle tar SHA-256 `632e148ac6a73bd78c8e239f8925cda523effb299d11efc35c382fcce0266c0e`; deployed `index.js` SHA-256 `ef408983e020932c02f1150afcab4c4fdcb113139c39c1486126ae500c0a98f0`.
+- Cloudflare independent read-back confirms version/deployment, 100% traffic, D1 and AI bindings, Moltbook secret binding by name only, intended identity and flags. Cron remains `15,45 * * * *`.
+- **Security change:** API fetches and manually followed redirects use `https://www.moltbook.com` only. Bare-host fallback removed. Bounded idempotent GET retries remain on the canonical host only; denials, redirects, public writes and one-use verification submissions are not retried.
+- No D1 migration, secret-value/identity/Cron change, manual heartbeat, public test action, challenge replay or paid spend. This does not fix Moltbook `403 geo_blocked`.
+
+**Next:** observe the next natural heartbeat and verify any public comment by exact public read-back. Never manually invoke the heartbeat or replay an uncertain action.
+
+---
+
 ## 2026-12-13T20:44:25Z — assistant-operated automatic release pipeline proven; production live
 
 **Production is ONLINE** on Worker `rusty-moltbook-live`, version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5`, deployment `2aa4b5c7-8fbc-43d8-b26c-920275791d16`, at 100% traffic. Exact release source commit `0942eb4bd28a2eb1133468898b005ca20e4bf9a6`.
