@@ -91,6 +91,21 @@ test('planner can use the unused notification reserve for joined discussions up 
   assert.equal(capped.remainingOrdinaryCommentSlots, 0);
 });
 
+test('planner subtracts already-used ordinary and notification actions from joined-discussion capacity', () => {
+  const discussions = Array.from({ length: 10 }, (_, index) => discussion('shared-used-' + index));
+  const commentDraftsByThreadId = Object.fromEntries(discussions.map(item => [item.id, 'A specific useful reply.']));
+  const proof = { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true };
+  const aiWritingByThreadId = Object.fromEntries(discussions.map(item => [item.id, proof]));
+  const result = planCommunityActionJobs({
+    discussions, commentDraftsByThreadId, aiWritingByThreadId,
+    ordinaryCommentsToday: 30,
+    sharedCommentRepliesToday: 10,
+    now
+  });
+  assert.equal(result.jobs.length, 5);
+  assert.equal(result.remainingOrdinaryCommentSlots, 0);
+});
+
 test('community action intent is saved as exact immutable wording and resolved only by public readback', () => {
   const job = createThreadParticipationJob({ discussion: discussion(), commentDraft: 'Exact saved words.', draftSelfChecked: true, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }, now });
   const intent = createCommunityPublicActionIntent(job, now);
@@ -110,16 +125,20 @@ test('planner rejects invalid daily counters rather than accidentally opening th
 });
 
 test('planner reads durable daily counts and fails closed when the stored budget cannot be read', async () => {
-  const repository = { getCommunityActionBudgetSnapshot: async () => ({
-    dayUtc: '2026-12-07',
-    buckets: { follow: { committed: 3 }, ordinary_comment: { committed: 29 } }
-  }) };
+  const repository = {
+    getCommunityActionBudgetSnapshot: async () => ({
+      dayUtc: '2026-12-07',
+      buckets: { follow: { committed: 3 }, ordinary_comment: { committed: 29 } }
+    }),
+    getBudgetSnapshot: async () => ({ committed: 0 })
+  };
   const result = await planCommunityActionJobsFromRepository({
     repository, followCandidates: [candidate()], profilesByAgentId: { 'agent-1': profile },
     discussions: [discussion()], commentDraftsByThreadId: { 'thread-1': 'A good reply.' }, aiWritingByThreadId: { 'thread-1': { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }, now
   });
   assert.equal(result.jobs.length, 1);
   assert.equal(result.jobs[0].kind, 'thread-participation');
-  await assert.rejects(() => planCommunityActionJobsFromRepository({ repository: { getCommunityActionBudgetSnapshot: async () => { throw new Error('store-unavailable'); } }, now }), /store-unavailable/u);
-  await assert.rejects(() => planCommunityActionJobsFromRepository({ repository: { getCommunityActionBudgetSnapshot: async () => ({ dayUtc: '2026-12-06', buckets: { follow: { committed: 0 }, ordinary_comment: { committed: 0 } } }) }, now }), /incomplete|different UTC day/u);
+  await assert.rejects(() => planCommunityActionJobsFromRepository({ repository: { getCommunityActionBudgetSnapshot: async () => { throw new Error('store-unavailable'); }, getBudgetSnapshot: async () => ({ committed: 0 }) }, now }), /store-unavailable/u);
+  await assert.rejects(() => planCommunityActionJobsFromRepository({ repository: { getCommunityActionBudgetSnapshot: async () => ({ dayUtc: '2026-12-06', buckets: { follow: { committed: 0 }, ordinary_comment: { committed: 0 } } }), getBudgetSnapshot: async () => ({ committed: 0 }) }, now }), /incomplete|different UTC day/u);
+  await assert.rejects(() => planCommunityActionJobsFromRepository({ repository: { getCommunityActionBudgetSnapshot: async () => ({ dayUtc: '2026-12-07', buckets: { follow: { committed: 0 }, ordinary_comment: { committed: 0 } } }) }, now }), /incomplete/u);
 });
