@@ -339,9 +339,16 @@ export function createRustyWorkerRuntime(env, {
       Boolean(result?.firstAttemptDiagnostics && typeof result.firstAttemptDiagnostics === 'object');
     const skipped = result?.reason === 'no-worthy-contribution' ||
       responseFailureClass === 'skip' || result?.text === '[SKIP]';
+    const finalEditorialReview = result?.editorialReview ??
+      result?.draftDiagnostics?.editorialReview ?? null;
+    const qualityCheckCompleted = result?.accepted === true ||
+      (result?.draftDiagnostics && typeof result.draftDiagnostics === 'object' &&
+        (typeof result.draftDiagnostics.valid === 'boolean' ||
+          Array.isArray(result.draftDiagnostics.reasons))) ||
+      Boolean(finalEditorialReview && typeof finalEditorialReview === 'object');
     const outcomeClass = result?.accepted === true ? 'passed'
       : skipped ? 'skipped'
-        : candidateProduced ? 'quality-failure'
+        : qualityCheckCompleted ? 'quality-failure'
           : 'technical-failure';
     const editorialReview = result?.editorialReview ??
       result?.draftDiagnostics?.editorialReview ??
@@ -363,8 +370,10 @@ export function createRustyWorkerRuntime(env, {
       kind: 'writing-draft-outcome', lane: 'writing-quality', subjectId: null,
       createdAt, status: result?.accepted === true ? 'accepted' : 'rejected',
       outcomeClass,
-      sloVersion: 1,
-      sloEligible: ['comment', 'post'].includes(kind) && candidateProduced && !skipped,
+      sloVersion: 2,
+      sloEligible: ['comment', 'post'].includes(kind) && qualityCheckCompleted && !skipped,
+      sloPass: qualityCheckCompleted && result?.accepted === true,
+      qualityCheckCompleted,
       qualityCheckPassed: result?.accepted === true,
       candidateProduced,
       contentType: kind, purpose: input.purpose ?? lane,
