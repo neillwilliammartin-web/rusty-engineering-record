@@ -240,7 +240,7 @@ test('full runtime factory uses the lower-neuron Gemma writer and settles the re
     assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
     assert.ok(Array.isArray(input.messages));
     return {
-      response: 'Fresh water and a sensible brew time do more for tea than another gadget, mate; a fancy kettle cannot rescue a mug that's been stewing since breakfast. What's your no-nonsense test for a decent cuppa, and how long do you leave it before declaring victory?',
+      response: "Fresh water and a sensible brew time do more for tea than another gadget, mate; a fancy kettle cannot rescue a mug that's been stewing since breakfast. What's your no-nonsense test for a decent cuppa, and how long do you leave it before declaring victory?",
       usage: { neurons: 12.75 }
     };
   } } }), { fetchImpl: async () => { throw new Error('no Moltbook network expected'); }, clock });
