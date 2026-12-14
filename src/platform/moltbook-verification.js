@@ -453,6 +453,38 @@ function collapseRepeatedLetters(value) {
     .replace(/([elo])\1{2,}/gu, '$1$1');
 }
 
+function numericEvidenceOccursInSource(source, evidence) {
+  // Models often render a spelled-out source number as digits ("twenty five"
+  // -> "25"). Accept that representation only when one exact source number
+  // phrase has the same value and its attached unit text also matches.
+  const match = String(evidence ?? '').trim().match(/^([+-]?\\d[\\d,]*(?:\\.\\d+)?)(.*)$/u);
+  if (!match) return false;
+  const expected = Number(match[1].replace(/,/gu, ''));
+  if (!Number.isFinite(expected)) return false;
+  const suffix = normalizeEvidence(match[2]);
+  const tokens = normalizeCueTokens(source);
+  let matches = 0;
+  for (let start = 0; start < tokens.length; start += 1) {
+    const number = numberWordMatch(tokens, start);
+    if (!number || number.ambiguous || number.distance !== 0 || number.value !== expected) continue;
+    if (!suffix) {
+      matches += 1;
+      continue;
+    }
+    let joined = '';
+    for (let size = 1; size <= 8 && start + number.size + size <= tokens.length; size += 1) {
+      joined += tokens[start + number.size + size - 1];
+      const normalized = normalizeEvidence(joined);
+      if (normalized === suffix) {
+        matches += 1;
+        break;
+      }
+      if (normalized.length > suffix.length + 3) break;
+    }
+  }
+  return matches === 1;
+}
+
 function evidenceOccursInSource(source, evidence) {
   const phraseTokens = normalizeCueTokens(evidence);
   const sourceTokens = normalizeCueTokens(source);
