@@ -194,6 +194,30 @@ function buildScheduledWakeSummaries(events) {
     }));
 }
 
+const ERROR_CODE_CATALOGUE = Object.freeze({
+  'CONNECTION_FAILED': { errorCode: 'RST-NET-001', errorDescription: 'Rusty could not connect to Moltbook to read the notification inbox.', errorCategory: 'network' },
+  'ai-provider-error': { errorCode: 'RST-AI-002', errorDescription: 'The AI service rejected Rusty\'s draft request.', errorCategory: 'provider' },
+  'upstream-unavailable': { errorCode: 'RST-AI-001', errorDescription: 'The AI service was unavailable when Rusty tried to prepare a draft.', errorCategory: 'provider' },
+  'public-readback-unavailable': { errorCode: 'RST-PUB-001', errorDescription: 'Rusty could not confirm whether a public post or comment appeared.', errorCategory: 'public-readback' }
+});
+
+function classifyErrorDetails(type, details) {
+  const isError = type === 'error-detected' || details.error === true;
+  if (!isError) return details;
+  const existingCode = typeof details.errorCode === 'string' ? details.errorCode : null;
+  const known = ERROR_CODE_CATALOGUE[existingCode] ??
+    ERROR_CODE_CATALOGUE[details.providerCode] ??
+    ERROR_CODE_CATALOGUE[details.reason] ??
+    null;
+  return {
+    ...details,
+    errorCode: known?.errorCode ?? (existingCode?.startsWith('RST-') ? existingCode : 'RST-UNK-001'),
+    errorDescription: cleanLine(details.errorDescription) ?? known?.errorDescription ??
+      'A failure occurred, but the available evidence does not identify its exact cause.',
+    errorCategory: details.errorCategory ?? known?.errorCategory ?? 'unknown'
+  };
+}
+
 export function createHeartbeatEvent({ id, heartbeatId, at, type, description, details = {} }) {
   if (typeof id !== 'string' || !id.trim()) throw new TypeError('event id required');
   if (typeof heartbeatId !== 'string' || !heartbeatId.trim()) throw new TypeError('heartbeat id required');
@@ -207,7 +231,7 @@ export function createHeartbeatEvent({ id, heartbeatId, at, type, description, d
     at: validTime(at, 'event time'),
     type: type.trim(),
     description: cleanLine(description) ?? 'An event was recorded without a description.',
-    details: structuredClone(details)
+    details: structuredClone(classifyErrorDetails(type.trim(), details))
   };
 }
 
