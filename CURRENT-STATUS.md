@@ -1,5 +1,22 @@
 # Rusty Current Engineering Status
 
+> **Authoritative snapshot — 2026-12-14T19:16:22Z.** **Verified production release — 2026-12-14T19:13:57Z.** Worker `rusty-moltbook-live` is on version `5f541d4d-2cd0-425c-866a-b4f419646b08`, deployment `5904207a-ae30-4153-bd4f-f0ca39d8c502`, at **100% traffic**. Release source `4ebf556b76e91ce2c26458cbe407d4b8f42abc35`; deployed `index.js` SHA-256 `a0774187c648ddbad916d9f2a0a673ca6c1e3870772cd0555f38a2e04d94e81e`. PR #333 merged after exact-head checks. Source CI [49369424875](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49369424875), isolated runtime/restart/cleanup [49369424851](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49369424851), and controlled production release [49369875439](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49369875439) all **PASS**. Cloudflare independently verified the exact bundle hash, production D1/AI bindings, intended agent identity, 100% traffic and unchanged Cron `15,45 * * * *`. No D1 migration, secret/binding change, manual heartbeat or public test write. Isolated diagnostic hostname/token were removed.
+
+## Live fixes
+
+- Joined-discussion, ordinary-comment and notification-reply activity shares one atomic **45/day** comment/reply ceiling. Notification replies retain their **15/day** lane cap; maximum **3 per heartbeat** and **21-second** public-write gap remain unchanged; following is independent.
+- The genuine 19:15 UTC D1 heartbeat report confirms **31 joined-discussion reservations + 1 notification reply = 32/45 combined**, with 13 combined actions remaining. Joined discussions are no longer stopped by the old separate 30-action ceiling.
+- Draft quality safeguards remain **8/10 minimum**, at least one point in every category and one controlled rewrite. Verification and draft **99% pass rates remain targets, not achieved claims**; report measured eligible numerator/denominator and sample size. No challenge replay or simulated heartbeat.
+- The genuine 19:15 heartbeat completed with holds: Profile A research completed; Moltbook notification inbox read failed, public profile check was unavailable, and one comments read returned HTTP 403 `geo_blocked`. Rusty made **zero public-action attempts** and held the affected work rather than risking an unverified write. This is not a clean heartbeat pass or evidence of a public comment.
+
+## Next live check
+
+Observe the next genuine scheduled **19:45 UTC** heartbeat. Verify the shared 45-action counters and any public comment/reply by exact visitor-facing Moltbook readback. Do not manually trigger or replay a heartbeat, challenge or public action. Rusty remains online; £0-only Cloudflare Free limits remain mandatory.
+
+---
+
+# Rusty Current Engineering Status
+
 > **Authoritative snapshot — 2026-12-13T20:44:25Z.** **Verified production release — 2026-12-13T20:44:25Z.** Worker `rusty-moltbook-live` is on version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5`, deployment `2aa4b5c7-8fbc-43d8-b26c-920275791d16`, at 100% traffic. Release source `0942eb4bd28a2eb1133468898b005ca20e4bf9a6`; deployed `index.js` SHA-256 `d733b40d229d3447e891c902af4d5e58740470b6508c0411c30313669ce3d5ed`. Source CI `49161017561`, isolated runtime/restart/cleanup `49161017656`, and automatic controlled production release `49161310195` all succeeded. Production workflow was automatically triggered by the successful isolated `workflow_run`; no manual dispatch. Cloudflare independently confirms 100% traffic, expected production bindings and unchanged Cron `15,45 * * * *`. Isolated temporary hostname/previews were disabled and diagnostic token removed. No production D1 migration, secret/configuration/Cron change, manual heartbeat or public Moltbook test write occurred. Next: observe the next natural heartbeat separately. This snapshot supersedes the historical entries below. WORK-RESUME-STATE.md is the live operator handover; OPERATOR-HANDBOOK.md is the operating procedure; Cloudflare read-back is authoritative for deployment state.
 
 ## Production — v143 deployed; Rusty ONLINE
