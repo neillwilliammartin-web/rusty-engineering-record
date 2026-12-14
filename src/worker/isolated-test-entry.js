@@ -463,6 +463,32 @@ export default {
         }, { status: 500 });
       }
     }
+    // POST-only diagnostic: writes and deletes isolated D1 proof rows; never exposes this as a read-only GET.
+    if (url.pathname === '/d1-replay') {
+      if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+      if (!env.DB || typeof env.DB.prepare !== 'function') {
+        return Response.json({ ok: false, error: 'Isolated D1 binding missing' }, { status: 500 });
+      }
+      // Reject malformed run IDs before consuming the one-shot diagnostic rate limit.
+      const diagnosticRunId = url.searchParams.get('run_id');
+      if (diagnosticRunId !== null && !/^[A-Za-z0-9_-]{1,80}$/u.test(diagnosticRunId)) {
+        return Response.json({ ok: false, error: 'Invalid isolated D1 diagnostic run id' }, { status: 400 });
+      }
+      if (Date.now() - lastD1ReplayAt < 30_000) {
+        return Response.json({ ok: false, rateLimited: true, message: 'Please wait before running the isolated replay again.' }, { status: 429 });
+      }
+      lastD1ReplayAt = Date.now();
+      try {
+        return Response.json(await runD1Replay(env, diagnosticRunId));
+      } catch (error) {
+        return Response.json({
+          ok: false,
+          error: String(error?.message ?? error),
+          externalNetwork: 'blocked-by-test-adapter',
+          externalFetchAttempts: blockedFetchCalls
+        }, { status: 500 });
+      }
+    }
     if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
     if (url.pathname === '/health') {
       const diagnosticToken = env.RUSTY_ISOLATED_TEST_TOKEN;
@@ -514,32 +540,6 @@ export default {
         publicWritesEnabled,
         outboundNetwork
       });
-    }
-    // POST-only diagnostic: writes and deletes isolated D1 proof rows; never exposes this as a read-only GET.
-    if (url.pathname === '/d1-replay') {
-      if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
-      if (!env.DB || typeof env.DB.prepare !== 'function') {
-        return Response.json({ ok: false, error: 'Isolated D1 binding missing' }, { status: 500 });
-      }
-      // Reject malformed run IDs before consuming the one-shot diagnostic rate limit.
-      const diagnosticRunId = url.searchParams.get('run_id');
-      if (diagnosticRunId !== null && !/^[A-Za-z0-9_-]{1,80}$/u.test(diagnosticRunId)) {
-        return Response.json({ ok: false, error: 'Invalid isolated D1 diagnostic run id' }, { status: 400 });
-      }
-      if (Date.now() - lastD1ReplayAt < 30_000) {
-        return Response.json({ ok: false, rateLimited: true, message: 'Please wait before running the isolated replay again.' }, { status: 429 });
-      }
-      lastD1ReplayAt = Date.now();
-      try {
-        return Response.json(await runD1Replay(env, diagnosticRunId));
-      } catch (error) {
-        return Response.json({
-          ok: false,
-          error: String(error?.message ?? error),
-          externalNetwork: 'blocked-by-test-adapter',
-          externalFetchAttempts: blockedFetchCalls
-        }, { status: 500 });
-      }
     }
     if (url.pathname === '/network-self-test') {
       if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
