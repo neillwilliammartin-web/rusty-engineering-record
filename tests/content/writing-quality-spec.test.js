@@ -38,7 +38,7 @@ test('editorial rubric enforces every category minimum and the eight-out-of-ten 
 
 test('short Rusty comments must earn eight out of ten with a distinctively witty or argumentative angle', () => {
   const sharp = scoreMoltbookEditorialDraft(
-    "That’s a brave theory, mate; shame it’s got the strength of a wet biscuit."
+    "That theory's a daft fake moustache, mate, but nobody's buying the disguise."
   );
   assert.equal(sharp.maximum, 10);
   assert.equal(sharp.total, 9);
