@@ -84,9 +84,9 @@ test('solver receives every distinct recorded local verification failure, not on
     challenge,
     { previousFailures: [{ status: 'failed', solverAttempts: [{ localCheckFailures: keys }] }] }
   );
-  assert.equal(keys.length, 13);
-  assert.equal((capturedPrompt.match(/^Rule:/gmu) ?? []).length, 13);
-  assert.equal(parsed._responseDiagnostics.learningRuleCount, 13);
+  assert.ok(keys.length >= 13);
+  assert.equal((capturedPrompt.match(/^Rule:/gmu) ?? []).length, keys.length);
+  assert.equal(parsed._responseDiagnostics.learningRuleCount, keys.length);
   assert.match(capturedPrompt, /Failure lesson: Force needs direction/u);
   assert.ok(capturedPrompt.length <= 2_800);
 });
