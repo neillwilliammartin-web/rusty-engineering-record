@@ -667,7 +667,10 @@ test('same-source force-count repair refuses different source nouns and keeps th
   };
   for (const [challenge, answer, code] of [
     [base, differentSource, 'moltbook_verify_different_force_sources'],
-    [String.raw`Each lobster has thirty two newtons claw force and two lobsters push together, what is the total force?`, lowConfidence, 'moltbook_verify_low_confidence_force_count']
+    [String.raw`Each lobster has thirty two newtons claw force and two lobsters push together, what is the total force?`, lowConfidence, 'moltbook_verify_low_confidence_force_count'],
+    ['One lobster claw force is thirty newtons and it uses two claws, what is the total force?',
+      { operandA: 30, operandB: 2, operator: '*', confidence: 0.99, aE: 'thirty newtons', bE: 'two claws', opE: 'uses two claws', qE: 'what is the total force?' },
+      'moltbook_verify_unproven_two_claw_force']
   ]) {
     const submissions = [];
     const handler = createMoltbookVerificationHandler({
