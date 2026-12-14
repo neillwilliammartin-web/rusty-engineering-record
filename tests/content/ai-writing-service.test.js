@@ -412,7 +412,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   const repo = repository();
   const inputs = [];
   const outputs = [
-    { response: 'The self-checkout wants a character reference, but its biscuits think that's daft.', usage: { neurons: 10 } },
+    { response: "The self-checkout wants a character reference, but its biscuits think that's daft.", usage: { neurons: 10 } },
     { response: "The self-checkout has called a solicitor; the biscuits are refusing to testify.", usage: { neurons: 11 } }
   ];
   const lessons = [
