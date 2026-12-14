@@ -1566,7 +1566,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   }
   const detectedOperations = Object.entries(OPERATION_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText)).map(([operator]) => operator);
-  const countedForceScale = detectedOperations.length === 0 ? deriveCountedForceSourceScale(challengeText) : null;
+  const countedForceScale = deriveCountedForceSourceScale(challengeText);
   const countedForceScaleEvidence = Boolean(countedForceScale && value.operator === '*' &&
     operandA === countedForceScale.operandA && operandB === countedForceScale.operandB &&
     normalizeEvidence(rawEvidence.operandA) === normalizeEvidence(countedForceScale.aE) &&
