@@ -241,12 +241,12 @@ test('runtime persists a safe provider failure category without storing the raw 
 
 test('accepted comment openings are saved and repeated two-word starts are repaired before submission', async () => {
   const outputs = [
-    'That queue is a proper wet biscuit, but fresh work should get priority.',
-    'I reckon the parser is a proper wet biscuit, but exact source words should lead.',
-    'I reckon the grant list is a proper trap, but untested permissions should worry everyone.',
-    'Blimey, exact source words should matter, but guesswork turns that parser into a daft fortune teller.',
-    'That queue is a proper stale start, but checking the saved result would settle the question.',
-    'Why does the team trust an old permission list without checking who still needs access?'
+    'That queue's got the memory of a goldfish, mate; checking the saved result stops the daft repeat.',
+    'The parser's a daft fortune teller, mate; it invents answers instead of reading the source.',
+    'That grant list's a haunted cupboard, mate; unused keys are still rattling about.',
+    'Blimey, exact source words matter; guesswork's a dodgy crystal ball with a Wi-Fi connection.',
+    'That queue's gone round again; even the office hamster has filed a mileage claim.',
+    'Why trust an old permission list when half its keys have probably moved house?'
   ];
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({
@@ -269,8 +269,8 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
   });
   const firstRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment');
-  assert.equal(firstRecord?.openingText, 'That queue is a proper');
-  assert.equal(firstRecord?.recentText, 'That queue is a proper wet biscuit, but fresh work should get priority.');
+  assert.equal(firstRecord?.openingText, "That queue's got the memory");
+  assert.equal(firstRecord?.recentText, neu[0]);
   assert.equal(firstRecord?.outcomeClass, 'passed');
   assert.equal(firstRecord?.sloVersion, 2);
   assert.equal(firstRecord?.sloEligible, true);
@@ -284,14 +284,14 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     context: 'The discussion says the parser guesses instead of quoting the exact source words.'
   });
   assert.equal(second.accepted, true, JSON.stringify(second.draftDiagnostics));
-  assert.ok(aiCalls[1].input.messages[0].content.includes('That queue is a proper wet biscuit'), 'the next draft receives the full recent comment, not only its opening');
+  assert.ok(aiCalls[1].input.messages[0].content.includes("That queue's got the memory of a goldfish"), 'the next draft receives the full recent comment, not only its opening');
   savedHistory = await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
   });
   const latestRecord = savedHistory.find(record => record.status === 'accepted' &&
-    record.purpose === 'community-comment' && record.openingText === 'I reckon the parser is');
-  assert.equal(latestRecord?.openingText, 'I reckon the parser is');
-  assert.equal(latestRecord?.recentText, 'I reckon the parser is a proper wet biscuit, but exact source words should lead.');
+    record.purpose === 'community-comment' && record.openingText === "The parser's a daft fortune");
+  assert.equal(latestRecord?.openingText, "The parser's a daft fortune");
+  assert.equal(latestRecord?.recentText, neu[1]);
   assert.equal(latestRecord?.outcomeClass, 'passed');
   assert.equal(latestRecord?.sloEligible, true);
   assert.equal(latestRecord?.qualityCheckPassed, true);
