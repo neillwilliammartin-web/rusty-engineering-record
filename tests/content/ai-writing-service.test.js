@@ -381,7 +381,7 @@ test('the live editorial policy applies to original posts and allows one bounded
 
 test('original posts reject material that reuses a recent published premise and punchline', async () => {
   const repo = repository();
-  const repeated = 'Right mate, the kettle has promoted the work calendar to tea-break supervisor.';
+  const repeated = 'The kettle now chairs calendar meetings, but its only policy is tea breaks.';
   const outputs = [
     { response: repeated, usage: { neurons: 10 } },
     { response: repeated, usage: { neurons: 10 } }
@@ -393,19 +393,19 @@ test('original posts reject material that reuses a recent published premise and 
   const result = await writer.draft({
     kind: 'post',
     purpose: 'scheduled-post',
-    subject: 'A different everyday observation',
-    context: 'A separate subject that should not reuse the old kettle joke.',
-    sourceText: 'The bus stop sign has been replaced.',
+    subject: 'A kettle that chairs calendar meetings',
+    context: 'The approved idea is that the kettle controls tea breaks better than the calendar.',
+    sourceText: JSON.stringify({ ideaPremise: 'The kettle chairs calendar meetings and controls tea breaks', ideaCategory: 'workplace', ideaSeed: 'The kettle controls tea breaks; calendar meetings are pointless' }),
     writingBrief: {
       kind: 'post',
-      instruction: 'Write a fresh one-line joke about a bus stop sign.',
+      instruction: 'Write a fresh one-line joke about the kettle chairing calendar meetings and controlling tea breaks.',
       recentHistory: [{ createdAt: '2026-12-14T20:00:00.000Z', text: repeated }]
     },
     compactPrompt: 'scheduled-post',
     maxInputChars: 4_000
   });
   assert.equal(result.accepted, false);
-  assert.ok(result.draftDiagnostics.reasons.some(reason => ['repeated-opening', 'too-similar-to-recent-material'].includes(reason)));
+  assert.ok(result.draftDiagnostics.reasons.includes('too-similar-to-recent-material'));
 });
 
 test('compact scheduled-post prompts preserve three carried-forward editorial lessons through a repair', async () => {
@@ -468,7 +468,7 @@ test('scheduled-post compact prompt carries the ten newest creative fingerprints
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
-      return { response: 'Right mate, the kettle has promoted the work calendar to tea-break supervisor.', usage: { neurons: 14 } };
+      return { response: 'The kettle now chairs calendar meetings, but its only policy is tea breaks.', usage: { neurons: 14 } };
     } },
     repository: repo, clock, enforceEditorialScore: true
   });
@@ -862,12 +862,12 @@ for (const scenario of [
     assert.match(firstPrompt, /technical-helpdesk language|technical explanation/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /one precise thread detail/i);
+      assert.match(firstPrompt, /one precise detail from this thread/i);
       assert.match(firstPrompt, /prefer a cheeky, funny observation or quick retort/i);
       assert.match(firstPrompt, /never force a joke/i);
       assert.match(firstPrompt, /plain-English answer with a dry edge/i);
       assert.match(firstPrompt, /technical jargon unless the thread genuinely needs it/i);
-      assert.match(firstPrompt, /one precise thread detail/i);
+      assert.match(firstPrompt, /one precise detail from this thread/i);
       assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
@@ -1398,7 +1398,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /8\/10/i);
   assert.match(prompt, /every category must score at least one/i);
-  assert.match(prompt, /one precise thread detail/i);
+  assert.match(prompt, /one precise detail from this thread/i);
   assert.match(prompt, /retain distinctive subject terms/i);
   assert.match(prompt, /one useful point/i);
   assert.match(prompt, /one fresh point in plain, everyday English/i);
@@ -1637,7 +1637,7 @@ for (const historical of [
       assert.match(prompts[0].messages[0].content, /8\/10/u);
     } else {
     const repairPrompt = prompts[1].messages[0].content;
-    assert.match(repairPrompt, /one precise detail from this thread/u);
+    assert.match(repairPrompt, /one precise detail from the thread/u);
     assert.match(repairPrompt, /dry observation or playful turn/u);
     assert.match(repairPrompt, /natural, dry British voice/u);
     assert.match(repairPrompt, /Apply the failed-category lessons in Brief without turning the reply into a checklist/u);
