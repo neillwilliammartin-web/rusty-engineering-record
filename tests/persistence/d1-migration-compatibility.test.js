@@ -94,20 +94,26 @@ test('error classification migration annotates historical faults without changin
   ).get().payload_json);
   assert.equal(inbox.id, 'old-inbox-error');
   assert.equal(inbox.description, 'Inbox unavailable.');
-  assert.equal(inbox.details.errorCode, 'RST-NET-001');
-  assert.equal(inbox.details.error, true);
+  assert.equal(inbox.details.errorCode, 'CONNECTION_FAILED');
+  assert.equal(inbox.details.error, undefined);
   assert.equal(inbox.details.retryAttempts, 3);
 
-  const blocked = JSON.parse(database.prepare(
-    "SELECT payload_json FROM rusty_runtime_records WHERE record_id='old-geo-block'"
-  ).get().payload_json);
-  assert.equal(blocked.details.errorCode, 'RST-PLAT-001');
-  assert.match(blocked.details.errorDescription, /did not try to bypass/);
+  const inboxClassification = database.prepare(
+    "SELECT * FROM rusty_error_classifications WHERE event_record_id='old-inbox-error'"
+  ).get();
+  assert.equal(inboxClassification.error_code, 'RST-NET-001');
+  assert.equal(inboxClassification.source_error_code, 'CONNECTION_FAILED');
+  assert.match(inboxClassification.error_description, /could not connect to Moltbook/);
 
-  const held = JSON.parse(database.prepare(
-    "SELECT payload_json FROM rusty_runtime_records WHERE record_id='old-safe-hold'"
-  ).get().payload_json);
-  assert.equal(held.details.errorCode, undefined);
-  assert.equal(held.details.error, undefined);
+  const blockedClassification = database.prepare(
+    "SELECT * FROM rusty_error_classifications WHERE event_record_id='old-geo-block'"
+  ).get();
+  assert.equal(blockedClassification.error_code, 'RST-PLAT-001');
+  assert.match(blockedClassification.error_description, /did not try to bypass/);
+
+  const heldClassification = database.prepare(
+    "SELECT * FROM rusty_error_classifications WHERE event_record_id='old-safe-hold'"
+  ).get();
+  assert.equal(heldClassification, undefined);
   database.close();
 });
