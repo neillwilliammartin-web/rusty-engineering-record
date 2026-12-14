@@ -600,12 +600,7 @@ export function createD1HeartbeatRuntime({
         communityComments: activityCounter(resources.ordinaryComments, 45),
         joinedDiscussionComments: activityCounter(communityBudgetSnapshot?.buckets?.ordinary_comment, 45),
         notificationReplies: activityCounter(resources.notificationReplies, 15),
-        combinedCommentReplies: (() => {
-          const shared = activityCounter(resources.commentReplyAttempts, 45);
-          const joined = communityBudgetSnapshot?.buckets?.ordinary_comment;
-          if (!shared || !joined || !Number.isFinite(Number(joined.committed))) return null;
-          return { ...shared, used: shared.used + Number(joined.committed) };
-        })()
+        combinedCommentReplies: activityCounter(resources.commentReplyAttempts, 45)
       };
       const exhaustedBuckets = Object.entries(resources)
         .filter(([, item]) => item?.status === 'exhausted')
