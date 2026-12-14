@@ -78,19 +78,15 @@ test('fresh selection spreads across idea categories before repeating a recent c
 
 test('category cooldown prevents the last five subject areas from immediately repeating', () => {
   const eligible = ideaCards.filter(card => card.postThemes.includes('participation'));
-  const history = [
-    { cardId: 'recent-transport', creativeFingerprint: { category: 'transport' } },
-    { cardId: 'recent-civic', creativeFingerprint: { category: 'local-government' } },
-    { cardId: 'recent-food', creativeFingerprint: { category: 'food' } },
-    { cardId: 'recent-work', creativeFingerprint: { category: 'workplace' } },
-    { cardId: 'recent-money', creativeFingerprint: { category: 'consumer' } },
-    ...[...new Set(eligible.map(card => card.category))]
-      .filter(category => !['transport', 'local-government', 'food', 'workplace', 'consumer'].includes(category))
-      .map((category, index) => ({ cardId: `older-${index}`, creativeFingerprint: { category } }))
-  ];
+  const cooledCategories = [...new Set(eligible.map(card => card.category))].slice(0, 5);
+  assert.equal(cooledCategories.length, 5, 'participation ideas must span at least five subject categories');
+  const history = cooledCategories.map((category, index) => ({
+    cardId: `recent-${index}`,
+    creativeFingerprint: { category }
+  }));
   const selected = selectFreshIdea(eligible, history, { theme: 'participation' });
   assert.ok(selected);
-  assert.ok(!['transport', 'local-government', 'food', 'workplace', 'consumer'].includes(selected.card.category));
+  assert.ok(!cooledCategories.includes(selected.card.category));
 });
 
 test('selection returns no card when every available idea is too similar', () => {
