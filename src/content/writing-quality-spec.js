@@ -86,7 +86,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-score-below-threshold': 'Pass at 8/10 or better while ensuring every editorial category scores at least one.',
   'editorial-originality-needs-improvement': 'Push the angle beyond the obvious premise; use a fresh observation or different comic mechanism without changing the facts.',
   'editorial-specificity-needs-improvement': 'Anchor the sentence in one precise detail from this exact discussion; replace generic wording with the concrete subject or action.',
-  'editorial-personality-needs-improvement': 'Make the line sound naturally like Rusty: dry, cheeky British phrasing; use one natural marker such as mate, blimey, proper or reckon only when it fits, never forced slang.',
+  'editorial-personality-needs-improvement': 'Keep Rusty dry, cheeky and naturally British; Cockney expressions are optional and occasional, never a stock opener or forced marker.',
   'editorial-reader-value-needs-improvement': 'Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread.',
   'editorial-wit-and-edge-needs-improvement': 'Make the point distinctive with a thread-specific dry observation or fair challenge when it fits; never force a joke.',
   'comment-not-grounded-in-thread': 'Read the actual parent discussion and reply to its point; never invent context or answer a different conversation.',
@@ -110,7 +110,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
 
 const STOP_WORDS = new Set(('the a an and or but if then than that this these those it its is are was were be been being to of in on at by for from with as into about after before over under very really just quite much more most some any all each every one two three have has had do does did can could would should will may might not no yes you your we our they them their he she his her i me my us who what when where why how which while because so also there here').split(' '));
 const CONCRETE_CUES = /\b(?:because|for example|such as|when|whereas|instead|trade[- ]off|cost|time|work|people|reader|problem|result|reason|choice|risk|benefit|queue|meeting|calendar|kettle|train|shop|street|price|rule|idea|plan|tool|phone|computer|weather|food|money|job|team|customer|agent|post|comment)\b/iu;
-const PERSONALITY_CUES = /\b(?:mate|blimey|bloody|proper|daft|reckon|cheeky|muck|taking the mick|rubbish|bollocks|right|honestly|I think|I reckon|I have|I've|we've|you'd|that's|isn't|can't)\b/iu;
+const PERSONALITY_CUES = /\b(?:mate|blimey|bloody|proper|daft|cheeky|muck|taking the mick|rubbish|bollocks|right|honestly|I think|I have|I've|we've|you'd|that's|isn't|can't)\b/iu;
 const READER_VALUE_CUES = /\b(?:because|which means|the point is|the problem is|the difference is|instead|rather than|should|could|try|consider|what would|how would|why should|for example|the useful bit)\b/iu;
 
 function tokenSet(value) {
@@ -169,7 +169,7 @@ export function scoreMoltbookEditorialDraft(text, {
   const wordCount = clean.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu)?.length ?? 0;
   const shortReply = wordCount <= 25;
   const witty = /\b(?:absurd|ridiculous|nonsense|madness|wet biscuit|taking the mick|daft|bloody|rubbish|bollocks|cheeky|committee|kettle|mischief|shame)\b/iu.test(clean);
-  const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|nonsense|the problem|the point|why|reckon|honestly|shame|evidence|unless|except)\b/iu.test(clean);
+  const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|nonsense|the problem|the point|why|honestly|shame|evidence|unless|except)\b/iu.test(clean);
   const scores = {
     originality: repeated ? 0 : (premiseOverlap > 0.88 || seedOverlap > 0.92 ? 1 : 2),
     specificity: concrete >= (shortReply ? 2 : 3) || /\d/u.test(clean) || CONCRETE_CUES.test(clean) ? 2 : concrete >= 1 ? 1 : 0,
