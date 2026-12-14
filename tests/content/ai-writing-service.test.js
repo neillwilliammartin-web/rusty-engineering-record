@@ -760,8 +760,10 @@ for (const scenario of [
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
-      assert.match(firstPrompt, /Aim for dry wit or a cheeky observation when it fits/i);
-      assert.match(firstPrompt, /do not force a joke/i);
+      assert.match(firstPrompt, /prefer a cheeky, funny observation or quick retort/i);
+      assert.match(firstPrompt, /never force a joke/i);
+      assert.match(firstPrompt, /plain-English answer with a dry edge/i);
+      assert.match(firstPrompt, /technical jargon unless the thread genuinely needs it/i);
       assert.match(firstPrompt, /one precise thread detail/i);
       assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
     }
