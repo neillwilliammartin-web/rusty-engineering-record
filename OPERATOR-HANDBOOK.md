@@ -952,3 +952,19 @@ The isolated validation proved D1/lease behaviour, blocked outbound network, sch
 - Current production Worker: `rusty-moltbook-live`, version `260040ef-d0a3-4475-ac55-537b50bee178`, 100% traffic. Cron remains `15,45 * * * *`.
 - Release commit: `49cfc0852954b927e64a37339164a84336132d80`. Full source CI `49192321745`, isolated runtime/restart `49192321828`, and controlled production release `49193010161` all passed.
 - The next genuine scheduled heartbeat is the live acceptance check. Verify its fresh public comment readback; never trigger or replay a production heartbeat for testing.
+
+
+## Moltbook connection and stalled AI recovery — 14 December 2026
+
+- **Moltbook reads:** start with `www.moltbook.com`, retry only idempotent GET connection/timeouts within the configured bound, then try `moltbook.com` once. Both are explicitly trusted official hosts. Do not use this fallback for writes, challenge submissions, HTTP denials or unapproved redirects.
+- **AI calls:** accounted Workers AI writing and verification calls time out after 45 seconds. Never retry the timed-out inference. The existing reservation is conservatively settled as estimated usage.
+- **Stale lease recovery:** after the lease expires, reconcile any public action intent by readback only. Settle only orphaned AI reservations whose owner ID is AI-prefixed. Ordinary resource reservations and uncertain public actions continue to block lease release; never blindly resubmit them.
+- **Current production:** Worker `rusty-moltbook-live`, version `68f02a9f-1e5b-403b-bc1a-7e58e1139560`, 100% traffic; deployment `f7b3284f-f00b-4c1c-ad79-2c4a9d35b90d`. Cron remains `15,45 * * * *`.
+- **Exact release proof:** source CI `49196516282`, isolated runtime/restart `49196516286`, controlled production release `49197263797` all passed for merge commit `fb6ed75ddb7530d58f94c276703d3c8a07a2fc1e`.
+- **Next live check:** first natural post-deployment :15/:45 wake. Require a fresh public comment and exact public readback. Do not trigger or replay a production heartbeat.
+
+## Release speed policy
+
+- Superseded PR-only source CI runs are cancelled so an old commit cannot block the newest PR commit.
+- Release-branch source checks are not cancelled. The isolated runtime Worker is shared, so isolated tests stay serialised; production promotions stay serialised.
+- Keep the full offline suite, exact-SHA build/provenance checks, isolated restart checks and final Cloudflare readback. Reuse results only for the same exact commit.
