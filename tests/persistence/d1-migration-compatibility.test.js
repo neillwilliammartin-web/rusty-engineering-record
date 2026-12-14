@@ -79,6 +79,11 @@ test('error classification migration annotates historical faults without changin
     type: 'notification-inbox-unavailable', description: 'Access refused.',
     details: { reason: 'FORBIDDEN', errorCode: 'FORBIDDEN', errorStatus: 403, failureCategory: 'geo_blocked' }
   }));
+  insert.run('old-profile-network-error', JSON.stringify({
+    id: 'old-profile-network-error', heartbeatId: 'hb-migration', at: '2026-12-14T19:45:03.000Z',
+    type: 'profile-check-unavailable', description: 'Profile check unavailable.',
+    details: { reason: 'public-profile-check-failed', errorCode: 'CONNECTION_FAILED', failureCategory: 'network' }
+  }));
   insert.run('old-safe-hold', JSON.stringify({
     id: 'old-safe-hold', heartbeatId: 'hb-migration', at: '2026-12-14T19:45:02.000Z',
     type: 'public-action-held', description: 'Held pending readback.',
@@ -110,6 +115,12 @@ test('error classification migration annotates historical faults without changin
   ).get();
   assert.equal(blockedClassification.error_code, 'RST-PLAT-001');
   assert.match(blockedClassification.error_description, /did not try to bypass/);
+
+  const profileClassification = database.prepare(
+    "SELECT * FROM rusty_error_classifications WHERE event_record_id='old-profile-network-error'"
+  ).get();
+  assert.equal(profileClassification.error_code, 'RST-PUB-002');
+  assert.match(profileClassification.error_description, /verify the public profile/);
 
   const heldClassification = database.prepare(
     "SELECT * FROM rusty_error_classifications WHERE event_record_id='old-safe-hold'"
