@@ -17,6 +17,7 @@ function fakeD1({ sharedCommitted = 0 } = {}) {
         return {
           async first() {
             if (sql.startsWith('SELECT *')) return rows.get(values[0]) ?? null;
+            if (sql.includes('FROM rusty_usage_reservations')) return { committed: sharedCommitted };
             if (sql.startsWith('INSERT INTO rusty_community_action_reservations')) {
               const [key, dayUtc, bucket, actionType, createdAt, updatedAt, checkDay, checkBucket, limit, checkKey] = values;
               const sharedBucket = values[10];
@@ -115,6 +116,9 @@ test('D1 joined discussions can borrow unused notification capacity but stop at 
   });
   assert.equal(blocked.ok, false);
   assert.equal(blocked.limit, 45);
+  assert.equal(blocked.reason, 'shared-daily-limit-reached');
+  assert.equal(blocked.committed, 45);
+  assert.equal(blocked.remaining, 0);
 });
 
 test('D1 joined discussions stop when notification replies have already used the shared 15 slots', async () => {
@@ -130,6 +134,9 @@ test('D1 joined discussions stop when notification replies have already used the
   });
   assert.equal(blocked.ok, false);
   assert.equal(blocked.limit, 45);
+  assert.equal(blocked.reason, 'shared-daily-limit-reached');
+  assert.equal(blocked.committed, 45);
+  assert.equal(blocked.remaining, 0);
 });
 
 test('D1 adapter preserves pending and uncertain charges and only releases on confirmed absence', async () => {
