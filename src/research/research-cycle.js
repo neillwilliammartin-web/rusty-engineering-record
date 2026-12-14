@@ -696,8 +696,17 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const muted = await repository.listResearchRecords({ kind: 'muted-discussion', limit: 2000 });
       const candidates = await repository.listResearchRecords({ kind: 'discussion-candidate', limit: 2000 });
       const nowMs = Date.parse(observedAt);
+      const terminalSkipReasons = new Set([
+        'no-worthy-contribution', 'comment-self-check-failed',
+        'writing-quality-rejected', 'comment-incomplete-or-unpunctuated',
+        'comment-too-long'
+      ]);
+      const isTerminallySkippedCandidate = item => item.terminalSkip === true ||
+        (item.status === 'ai-skipped' &&
+          (Number(item.draftQaAttemptCount ?? 0) > 0 || terminalSkipReasons.has(item.lastDraftReason)));
       const temporarilySkipped = candidates.filter(item =>
         item.status === 'join-queued' ||
+        isTerminallySkippedCandidate(item) ||
         (item.status === 'ai-skipped' && item.skipUntil && Date.parse(item.skipUntil) > nowMs) ||
         (item.status === 'ai-deferred' && item.nextAttemptAt && Date.parse(item.nextAttemptAt) > nowMs) ||
         (item.status === 'ai-deferred' && Number(item.draftQaAttemptCount ?? 0) > 0 &&
@@ -710,11 +719,33 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         ...joined.map(item => item.subjectId), ...conversations.map(item => item.threadId ?? item.subjectId),
         ...muted.map(item => item.subjectId), ...temporarilySkipped, ...openThreadKeys
       ].filter(Boolean))];
+      const forumHistoryByThread = new Map();
+      const addForumHistory = (threadId, submolt, usedAt) => {
+        const forum = typeof submolt === 'string' ? submolt.trim() : '';
+        const thread = typeof threadId === 'string' ? threadId : '';
+        if (!forum || !thread) return;
+        const timestamp = Date.parse(usedAt ?? '') || 0;
+        const previous = forumHistoryByThread.get(thread);
+        if (!previous || timestamp > previous.timestamp) forumHistoryByThread.set(thread, { forum, timestamp });
+      };
+      for (const conversation of conversations) {
+        addForumHistory(conversation.threadId ?? conversation.subjectId, conversation.submolt,
+          conversation.joinedAt ?? conversation.createdAt);
+      }
+      for (const candidate of candidates) {
+        if (!['join-queued', 'ai-skipped', 'ai-deferred'].includes(candidate.status)) continue;
+        addForumHistory(candidate.subjectId, candidate.submolt,
+          candidate.joinDraftedAt ?? candidate.lastDraftAttemptAt ?? candidate.createdAt);
+      }
+      const recentCommunityHistory = [...forumHistoryByThread.values()]
+        .sort((a, b) => b.timestamp - a.timestamp)
+        .slice(0, 15).map(item => item.forum);
       const ranked = rankDiscussions(discussions, {
         interests: settings.interests ?? [], joinedThreadIds: blockedThreadIds,
         mutedThreadIds: muted.map(item => item.subjectId), ownAgentId: settings.ownAgentId ?? null,
-        // Inspect a wider ranked shortlist so one rejected draft cannot end the heartbeat's only chance to comment.
-        // Public queueing remains capped separately below.
+        recentCommunityHistory,
+        // Inspect a wider ranked shortlist so rejected drafts do not end the only chance to comment.
+        // The selector balances that shortlist across communities and authors.
         maxPerHeartbeat: Math.min(settings.discussionCandidatesPerCycle ?? 5, 10),
         maxAgeHours: settings.discussionMaxAgeHours ?? 72,
         maxComments: settings.discussionMaxComments ?? 80, now: observedAt
