@@ -2151,7 +2151,10 @@ export function createMoltbookVerificationHandler({
       const ineligibleChallengeReasons = new Set([
         'challenge-object-missing',
         'challenge-shape-invalid',
-        'challenge-expiry-unknown'
+        'challenge-expiry-unknown',
+        'challenge-expired',
+        'challenge-too-close-to-expiry',
+        'challenge-expired-or-too-close-to-expiry'
       ]);
       const attemptFailures = verificationAttempts.map(item =>
         Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : []
@@ -2161,8 +2164,10 @@ export function createMoltbookVerificationHandler({
           (attemptFailures.length >= 2 &&
             attemptFailures.every(failures => failures.length > 0 &&
               failures.every(reason => safeAmbiguityReasons.has(reason)))));
-      const challengeIneligible = ineligibleChallengeReasons.has(result.reason) ||
-        result.status === 'fresh-challenge-required';
+      // A fresh challenge is sometimes requested after an eligible failed or
+      // uncertain solve. Keep those outcomes in the denominator; exclude only
+      // malformed, stale or genuinely ambiguous source challenges.
+      const challengeIneligible = ineligibleChallengeReasons.has(result.reason);
       const challengeReliabilityClass = result.status === 'verified'
         ? 'passed'
         : challengeIneligible
@@ -2183,6 +2188,7 @@ export function createMoltbookVerificationHandler({
           challengeSloEligible,
           challengeSloPass: challengeReliabilityClass === 'passed',
           challengeSloVersion: 2,
+          challengeSloTarget: 0.99,
           reconciliationRequired: result.reconciliationRequired === true,
           reason: result.reason ?? null,
           ...(result.sourceUnitDiagnostics ? { sourceUnitDiagnostics: result.sourceUnitDiagnostics } : {}),
@@ -2289,7 +2295,7 @@ export function createMoltbookVerificationHandler({
         // Both verified successes and failures are useful learning evidence.
         // The solver prompt receives only sanitised interpretations/diagnostics.
         previousFailures = Array.isArray(records)
-          ? records.filter(record => record && typeof record === 'object').slice(0, 32) : [];
+          ? records.filter(record => record && typeof record === 'object').slice(0, 64) : [];
       } catch {
         previousFailures = [];
       }
