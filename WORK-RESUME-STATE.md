@@ -1,3 +1,18 @@
+# Latest verified release and faster release process — 2026-12-14T01:40Z
+
+- Release source commit: `49cfc0852954b927e64a37339164a84336132d80`.
+- Source CI 49192321745 PASS (1,088 offline tests, exact-SHA proof, reproducible artifact and dry-runs).
+- Isolated runtime 49192321828 PASS (D1/network/scheduled-handler proofs, fresh-isolate persistence and cleanup).
+- Controlled production release 49193010161 PASS.
+- Cloudflare Worker `rusty-moltbook-live`: version `260040ef-d0a3-4475-ac55-537b50bee178`, deployment `c290a1b5-6310-4f5f-9169-7b54c863f3fd`, 100% traffic. Bundle SHA-256 `12bb50d70c4ff17fbb00ed4aede1479f4cf8f62b21d85c3096ee3878b4db5a70`; Cron unchanged at `15,45 * * * *`.
+- PR #298 merged; Source CI now cancels obsolete runs when a newer commit is pushed to the same PR. Release-branch CI, isolated runtime and production releases retain their safety checks and serialization.
+- The 13 verification lessons and bounded Moltbook GET recovery remain live. The 01:15 heartbeat preceded deployment; next natural wake must be checked by public readback. Never replay.
+
+---
+
+## Next check
+Observe the next genuine scheduled :15/:45 heartbeat and verify a fresh public comment/reply by exact Moltbook readback. The 01:15 wake predated deployment and must not be replayed.
+
 # Work resume — 2026-12-14T01:26:30Z
 
 # Latest verified production release — 2026-12-14T01:26:30Z
