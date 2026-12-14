@@ -1558,12 +1558,10 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const groundedSpeedUnit = singleGroundedSpeedUnitSignature(challengeText);
   const explicitOperandUnitsA = unitSignature(rawEvidence.operandA);
   const explicitOperandUnitsB = unitSignature(rawEvidence.operandB);
-  const speedNumeratorUnit = groundedSpeedUnit?.split('|').find(component => component.startsWith('*')) ?? '';
   const operationPosition = source.indexOf(evidence.operation);
   const speedDeltaPosition = uniqueNumericEvidencePosition(source, challengeText, rawEvidence.operandB);
-  // Complete a distance-only change to speed only for a clear speed-change
-  // question, matching the one grounded speed numerator and a change amount
-  // that follows the operation cue. This does not permit general unit mixing.
+  // Only a unitless speed-change amount may inherit the established speed unit.
+  // An explicitly stated distance must never be converted into speed.
   const speedDeltaUnitCompletion = Boolean(
     ['+', '-'].includes(value.operator) &&
     speedMagnitudeChange &&
@@ -1572,8 +1570,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     groundedSpeedUnit &&
     groundedSpeedUnit.split('|').length === 2 &&
     explicitOperandUnitsA === groundedSpeedUnit &&
-    explicitOperandUnitsB === speedNumeratorUnit &&
-    speedNumeratorUnit &&
+    !explicitOperandUnitsB &&
     operationPosition >= 0 &&
     speedDeltaPosition > operationPosition &&
     speedDeltaPosition >= 0
@@ -1885,7 +1882,7 @@ function summarizePlatformFeedback(body, statusCode) {
 export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'operand-or-question-evidence-not-grounded': 'Quote complete source number phrases verbatim, not converted digits; include the attached unit or counted noun and exact final question. Never infer missing words.',
   'numeric-operand-evidence-mismatch': 'Keep compound numbers whole and match each value to its exact source phrase, unit or counted object.',
-  'unit-evidence-mismatch': 'Only for an explicit accelerates/slows-by new-speed question may a distance-only amount complete to the unique source speed unit, and only when it matches that speed unit’s sole numerator; never inherit across unrelated quantities or mixed units.',
+  'unit-evidence-mismatch': 'A unitless speed-change amount may inherit the established speed unit only for a clear new-speed question; an explicitly stated distance unit must never be converted into speed.',
   'operand-dimensions-conflict': 'Reject operands whose physical dimensions differ, even when their arithmetic looks plausible.',
   'multiple-or-conflicting-operation-cues': 'Use one complete, unambiguous operation cue. Ignore unrelated names, OCR fragments and partial-word coincidences; conflicting cues mean hold.',
   'operation-evidence-not-grounded': 'Quote the operation cue exactly from the challenge; never substitute a paraphrase that is absent from the source.',
@@ -2109,7 +2106,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'A count of identical force sources is a scalar multiplier, not vector addition. If each lobster has N newtons of claw force and M lobsters push together, derive N × M only when the source explicitly says the sources are identical and asks for total force.',
       'Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.',
       'Compounds stay whole (twenty-five=25); Factor of N means multiply; total alone is not an operation cue. Quote “thirty two”, not 32.',
-      'Only an explicit accelerates/slows-by new-speed question may complete a distance-only change to the unique speed unit when its numerator matches.',
+      'Only a unitless accelerates/slows-by amount may inherit the established speed unit; never convert an explicitly stated distance unit into speed.',
       'Missing or conflicting cues: hold; confidence below 0.95. Never guess or mix dimensions; never inflate confidence.',
       'JSON only: finite numeric operands; operator + - * /; numeric confidence; string aE, bE, opE, qE; no nested objects.',
       'After rejection, re-parse the full source and derive again; never repeat an earlier rejected answer.',
