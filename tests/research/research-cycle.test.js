@@ -330,6 +330,91 @@ test('default initial-discussion drafting capacity is three while preserving the
   assert.equal(new Set(queued.map(job => job.payload.threadUrl)).size, 3);
 });
 
+test('joined discussion drafting borrows unused notification capacity from the shared 45-action allowance', async t => {
+  const { repository } = await temporaryRepository(t);
+  const discussions = Array.from({ length: 4 }, (_, index) => ({
+    id: 'shared-budget-thread-' + index,
+    title: 'AI agent memory and useful discussion ' + index,
+    summary: 'A detailed discussion about agent memory, returning to threads and keeping context between separate conversations.',
+    tags: ['AI', 'agents'], activityScore: 9, createdAt: '2026-12-14T03:30:00Z',
+    commentCount: 1, authorId: 'human', authorName: 'Human'
+  }));
+  let writerCalls = 0;
+  const queued = [];
+  const budgetRepository = {
+    ...repository,
+    async getBudgetSnapshot(bucket, now) {
+      assert.equal(bucket, 'commentReplyAttempts');
+      return { dayUtc: '2026-12-14', committed: 1, status: 'available' };
+    },
+    async getCommunityActionBudgetSnapshot() {
+      return { dayUtc: '2026-12-14', buckets: {
+        follow: { committed: 0 }, ordinary_comment: { dayUtc: '2026-12-14', committed: 30 }
+      } };
+    },
+    async saveJob(job) { queued.push(job); }
+  };
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-14T04:00:00Z',
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' },
+    sources: {
+      async listDiscussions() { return discussions; },
+      async getDiscussionThread(id) {
+        const item = discussions.find(discussion => discussion.id === id);
+        return { available: true, post: { id, title: item.title, content: item.summary,
+          author_id: item.authorId, author_name: item.authorName }, comments: [] };
+      }
+    },
+    writing: { async draftComment() {
+      writerCalls += 1;
+      return { accepted: true, text: 'A specific useful contribution that advances this discussion.',
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+          neurons: 12, reservationId: 'shared-budget-' + writerCalls, usageVerified: true } };
+    } },
+    repository: budgetRepository
+  });
+  assert.equal(result.initialCommentsQueued, 3);
+  assert.equal(writerCalls, 3);
+  assert.equal(queued.length, 3);
+});
+
+test('joined discussion drafting stops before spending AI when all 45 shared actions are committed', async t => {
+  const { repository } = await temporaryRepository(t);
+  let writerCalls = 0;
+  let threadReads = 0;
+  const discussion = {
+    id: 'shared-budget-exhausted', title: 'AI agent memory and reliable notes',
+    summary: 'A detailed discussion about agent memory, returning to threads and keeping context between separate conversations.',
+    tags: ['AI', 'agents'], activityScore: 9, createdAt: '2026-12-14T03:30:00Z',
+    commentCount: 1, authorId: 'human', authorName: 'Human'
+  };
+  const budgetRepository = {
+    ...repository,
+    async getBudgetSnapshot() { return { dayUtc: '2026-12-14', committed: 15, status: 'available' }; },
+    async getCommunityActionBudgetSnapshot() {
+      return { dayUtc: '2026-12-14', buckets: {
+        follow: { committed: 0 }, ordinary_comment: { dayUtc: '2026-12-14', committed: 30 }
+      } };
+    },
+    async saveJob() { throw new Error('no discussion job should be queued'); }
+  };
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-14T04:00:00Z',
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' },
+    sources: {
+      async listDiscussions() { return [discussion]; },
+      async getDiscussionThread() { threadReads += 1; return { available: true, post: discussion, comments: [] }; }
+    },
+    writing: { async draftComment() { writerCalls += 1; throw new Error('must not draft'); } },
+    repository: budgetRepository
+  });
+  assert.equal(result.discussionsFound, 1);
+  assert.equal(result.initialThreadsChecked, 0);
+  assert.equal(result.initialCommentsQueued, 0);
+  assert.equal(writerCalls, 0);
+  assert.equal(threadReads, 0);
+});
+
 test('explicit initial-discussion drafting capacity overrides the default of three', async t => {
   const { repository } = await temporaryRepository(t);
   const discussions = Array.from({ length: 4 }, (_, index) => ({
