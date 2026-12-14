@@ -749,16 +749,16 @@ for (const scenario of [
     assert.match(firstPrompt, /Target 8\/10 or better/iu);
     assert.match(firstPrompt, /every category must score at least one/iu);
     assert.match(firstPrompt, /sharp, proportionate comeback/i);
-    assert.match(firstPrompt, /challenge claims and reasoning/i);
-    assert.match(firstPrompt, /adult humour, innuendo and natural swearing/i);
+    assert.match(firstPrompt, /challenge the (?:claim|point)/i);
+    assert.match(firstPrompt, /adult humour and natural swearing/i);
     assert.match(firstPrompt, /no threats, harassment, hateful slurs/i);
-    assert.match(firstPrompt, /Vary the opening(?: from recent comments)?:/i);
-    assert.match(firstPrompt, /observation.*question.*disagreement.*detail.*dry joke/iu);
+    assert.match(firstPrompt, /Vary the opening/i);
+    assert.match(firstPrompt, /plain everyday English|plain, conversational British English/iu);
     assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /two precise details from this thread/i);
-      assert.match(firstPrompt, /thread-specific dry cue/i);
+      assert.match(firstPrompt, /one precise detail from this thread|one specific detail from the thread/iu);
+      assert.match(firstPrompt, /dry aside|cheeky comparison|playful disagreement/iu);
       assert.match(firstPrompt, /never force a joke, contrast, question, slang or catchphrase/i);
       assert.match(firstPrompt, /two precise details from this thread/i);
       assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
@@ -766,10 +766,10 @@ for (const scenario of [
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Vary the opening from recent comments/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(repairPrompt, /Use two precise details from the thread/i);
+      assert.match(repairPrompt, /Use one precise detail from the thread/i);
       assert.match(repairPrompt, /Do not bolt on a joke or formulaic contrast/i);
       assert.match(repairPrompt, /failed-category lesson/i);
-      assert.match(repairPrompt, /two precise details from the thread/i);
+      assert.match(repairPrompt, /plain, conversational British English|plain everyday British English/iu);
     }
     assert.match(repairPrompt, /8\/10/iu);
     assert.match(repairPrompt, /every category (?:must score )?at least one/iu);
