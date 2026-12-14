@@ -199,7 +199,7 @@ export function createMoltbookReadClient({
           requestUrl = new URL(url.href);
           requestUrl.hostname = new URL(API_FALLBACK_ORIGIN).hostname;
           retryAttempts += 1;
-          retriesOnCurrentHost = 0;
+          retriesOnCurrentHost = connectionRetries;
           continue;
         }
         throw new MoltbookReadError(
