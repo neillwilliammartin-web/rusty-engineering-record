@@ -613,7 +613,7 @@ test('challenge solver distinguishes an identical-force-source count from vector
   assert.equal(prompts.length, 2);
   for (const prompt of prompts) {
     assert.match(prompt, /shortest source phrase proving the operation/u);
-    assert.match(prompt, /Each identical force source count is a scalar multiplier, not vector addition/u);
+    assert.match(prompt, /A per-claw force multiplied by the stated number of claws is N × C, not N + C; counts of identical force sources are scalar multipliers, not vector addition/u);
     assert.match(prompt, /not vector addition/u);
     assert.match(prompt, /Separate force vectors require explicit same\/opposite direction; scalar counts of identical sources do not/u);
     assert.doesNotMatch(prompt, /total force still requires explicit direction/u);
@@ -828,7 +828,7 @@ test('controlled correction prompt includes the current local-check lesson and a
     }]
   });
   assert.match(prompt, /Correct once from source/iu);
-  assert.ok(prompt.includes('Quote full numeric phrases and attached units in aE/bE; read through case, inserted punctuation and OCR noise; never use unit names or dimension labels as operands.'));
+  assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE; include only attached units. Read through case, inserted punctuation and OCR noise; never use unit names or dimension labels as operands.'));
   assert.match(prompt, /exact final question in qE/iu);
   assert.match(prompt, /return fresh JSON/iu);
 });
@@ -956,11 +956,11 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.equal(parsed.operandA,20);
  assert.match(prompt,/distractor/iu);
  assert.match(prompt,/compatible dimensions. An explicit scalar count may multiply one physical quantity/iu);
- assert.ok(prompt.includes('Only an explicit accelerates/slows-by new-speed question may complete a distance-only change to the unique speed unit when its numerator matches'));
+ assert.ok(prompt.includes('Only a clear accelerates/slows-by new-speed question may inherit the matching speed unit'));
  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
  assert.match(prompt,/Missing or conflicting cues/iu);
- assert.ok(prompt.includes('Quote full numeric phrases and attached units in aE/bE; read through case, inserted punctuation and OCR noise; never use unit names or dimension labels as operands.'));
+ assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE; include only attached units. Read through case, inserted punctuation and OCR noise; never use unit names or dimension labels as operands.'));
  assert.match(prompt,/confidence below 0.95/iu);
  assert.ok(prompt.length <= 2_300, `verification prompt was ${prompt.length} characters`);
 });
@@ -986,7 +986,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
      }]
    }]
  });
- assert.ok(prompt.includes('Quote full numeric phrases and attached units in aE/bE; read through case, inserted punctuation and OCR noise; never use unit names or dimension labels as operands.'));
+ assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE; include only attached units. Read through case, inserted punctuation and OCR noise; never use unit names or dimension labels as operands.'));
  assert.match(prompt, /compatible dimensions. An explicit scalar count may multiply one physical quantity/iu);
  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only'));
@@ -994,7 +994,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.match(prompt, /never guess or mix dimensions/iu);
  assert.match(prompt, /Compounds stay whole \(twenty-five=25\)/u);
  assert.match(prompt, /Factor of N means multiply/u);
- assert.ok(prompt.includes('Only an explicit accelerates/slows-by new-speed question may complete a distance-only change to the unique speed unit when its numerator matches'));
+ assert.ok(prompt.includes('Only a clear accelerates/slows-by new-speed question may inherit the matching speed unit'));
  assert.match(prompt, /finite numeric operands/u);
  assert.ok(prompt.length <= 2_300, `verification prompt was ${prompt.length} characters`);
 });
