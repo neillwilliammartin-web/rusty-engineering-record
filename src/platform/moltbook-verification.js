@@ -1647,7 +1647,7 @@ const VERIFICATION_PROMPT_LESSONS = Object.freeze({
   'operation-evidence-not-grounded': 'Quote cue verbatim.',
   'operation-evidence-not-recognised': 'Require a clear cue.',
   'operation-symbol-or-cue-not-grounded': 'Total is not a cue.',
-  'force-direction-ambiguous': 'Force direction explicit.',
+  'force-direction-ambiguous': 'Force needs direction; totals do not show it.',
   'same-operand-evidence-not-distinct': 'Operands must be distinct.',
   'invalid-operands-operator-or-confidence': 'Finite values; confidence >=0.95.',
   'solver-output-not-object': 'Return JSON object only.',
@@ -1658,7 +1658,8 @@ function buildCompactVerificationLearningGuidance(records = []) {
   const source = Array.isArray(records) ? records.slice(0, 64) : [];
   // Every distinct known failure is included, in a compact form that fits the
   // existing model-input budget without weakening any local validation.
-  const lessons = new Set(Object.values(VERIFICATION_PROMPT_LESSONS).map(lesson => 'Rule: ' + lesson));
+  const lessons = new Set(Object.values(VERIFICATION_PROMPT_LESSONS).map(lesson =>
+    lesson.startsWith('Force needs direction') ? 'Failure lesson: ' + lesson : 'Rule: ' + lesson));
   for (const record of source) {
     if (!record || record.status === 'verified') continue;
     for (const check of (Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
@@ -1737,7 +1738,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
   return async (challengeText, { pass = 1, previousFailures = [], repairAttempt = 0 } = {}) => {
     const independent = 'Solve the final arithmetic question; do not copy.';
     const correction = repairAttempt === 1
-      ? 'Correct once from source; return fresh JSON.'
+      ? 'One controlled correction pass: correct from source; return fresh JSON.'
       : null;
     const lessons = buildCompactVerificationLearningGuidance(previousFailures);
     const hasLearning = lessons.length > 0;
