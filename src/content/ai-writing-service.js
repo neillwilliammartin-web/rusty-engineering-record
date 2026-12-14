@@ -311,12 +311,11 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
 
   if (Array.isArray(source.recentHistory)) {
     compact.recentHistory = source.recentHistory.slice(-4).map(item => ({
-      ...(!compactMode ? {
-        topicKey: briefText(item?.topicKey, 48),
-        structureKey: briefText(item?.structureKey, 48),
-        openingKey: briefText(item?.openingKey, 48)
-      } : {}),
-      text: briefText(item?.text, compactNotificationPrompt || compactDiscussionPrompt ? 100 : 160)
+      text: briefText(item?.text, compactNotificationPrompt || compactDiscussionPrompt ? 100 : 160),
+      category: briefText(item?.category ?? item?.topicKey, 28),
+      jokeMechanism: briefText(item?.jokeMechanism, 28),
+      structureKey: briefText(item?.structureKey, 24),
+      openingKey: briefText(item?.openingKey, 24)
     }));
   }
 
