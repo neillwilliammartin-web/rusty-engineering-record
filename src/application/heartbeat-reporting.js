@@ -210,9 +210,13 @@ const ERROR_CODE_CATALOGUE = Object.freeze({
 
 function isGenuineErrorEvent(type, details) {
   if (details.error === true || [
-    'error-detected', 'worker-step-failed', 'notification-inbox-unavailable',
-    'profile-check-unavailable', 'research-profile-failed', 'research-profile-execution-failed'
+    'error-detected', 'worker-step-failed', 'research-profile-failed', 'research-profile-execution-failed'
   ].includes(type)) return true;
+  const reason = typeof details.reason === 'string' ? details.reason : '';
+  const benignUnavailableReasons = new Set(['offline-no-network', 'isolated-no-network', 'test-no-network', 'offline-test']);
+  const hasFaultEvidence = Boolean(details.errorCode || details.failureCategory ||
+    (reason && !benignUnavailableReasons.has(reason)));
+  if (['notification-inbox-unavailable', 'profile-check-unavailable'].includes(type)) return hasFaultEvidence;
   if (type === 'research-profile-execution' &&
       (details.status === 'failed' || details.completed === false || details.outcome === 'failed')) return true;
   return type === 'worker-step-finished' && details.reason === 'ai-post-ai-provider-error';
@@ -238,6 +242,7 @@ function classifyErrorDetails(type, details) {
   return {
     ...details,
     errorCode: known?.errorCode ?? (sourceCode?.startsWith('RST-') ? sourceCode : 'RST-UNK-001'),
+    sourceErrorCode: details.sourceErrorCode ?? (sourceCode && !sourceCode.startsWith('RST-') ? sourceCode : null),
     errorDescription: cleanLine(details.errorDescription) ?? known?.errorDescription ??
       'A failure occurred, but the available evidence does not identify its exact cause.',
     errorCategory: details.errorCategory ?? known?.errorCategory ?? 'unknown',
@@ -351,6 +356,7 @@ export function buildHeartbeatReport({
         at: event.at,
         reason: event.details?.reason ?? null,
         errorCode: event.details?.errorCode ?? null,
+        sourceErrorCode: event.details?.sourceErrorCode ?? null,
         errorStatus: event.details?.errorStatus ?? null,
         failureCategory: event.details?.failureCategory ?? null,
         errorEndpoint: event.details?.errorEndpoint ?? null,
