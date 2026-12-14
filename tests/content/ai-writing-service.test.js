@@ -384,7 +384,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   const inputs = [];
   const outputs = [
     { response: 'Right mate, the kettle has promoted the work calendar to tea-break supervisor.', usage: { neurons: 10 } },
-    { response: 'Right mate, the kettle chairs calendar meetings; instead, it's promoted itself to tea supervisor.', usage: { neurons: 11 } }
+    { response: 'Right mate, the kettle has promoted the work calendar to tea supervisor.', usage: { neurons: 11 } }
   ];
   const lessons = [
     'LESSON_VALUE: show practical benefit.',
