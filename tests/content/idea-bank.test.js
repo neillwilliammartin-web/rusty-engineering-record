@@ -76,6 +76,30 @@ test('fresh selection spreads across idea categories before repeating a recent c
   assert.ok(!['local-government', 'transport'].includes(selected.card.category));
 });
 
+test('category cooldown breaks ties so recent subjects do not dominate a posting run', () => {
+  const eligible = ideaCards.filter(card => card.postThemes.includes('participation'));
+  const categories = [...new Set(eligible.map(card => card.category))];
+  const history = categories.map((category, index) => ({
+    cardId: `used-${index}`,
+    creativeFingerprint: { category }
+  }));
+  history.unshift(
+    { cardId: 'recent-transport', creativeFingerprint: { category: 'transport' } },
+    { cardId: 'recent-civic', creativeFingerprint: { category: 'local-government' } },
+    { cardId: 'recent-food', creativeFingerprint: { category: 'food' } }
+  );
+  const selected = selectFreshIdea(eligible, history, { theme: 'participation' });
+  assert.ok(selected);
+  assert.ok(!['transport', 'local-government', 'food'].includes(selected.card.category));
+});
+
+test('category cooldown must be a positive integer', () => {
+  assert.throws(
+    () => selectFreshIdea(ideaCards, [], { categoryCooldown: 0 }),
+    /categoryCooldown must be a positive integer/u
+  );
+});
+
 test('selection returns no card when every available idea is too similar', () => {
   const card = {
     id: 'one', kind: 'original_post_idea', premise: 'The same premise', angle: 'The same angle',
