@@ -12,7 +12,7 @@ import { commentActionsUsed } from '../../src/domain/comment-heartbeat-limit.js'
 const limits = createLimitTable({
   aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
   aiCalls: { dailyLimit: null },
-  ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+  ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
   notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
   commentReplyAttempts: { dailyLimit: 45 }
 });
@@ -44,6 +44,7 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
     ...h.ports.storage,
     async saveResearchRecord(record) { conversationRecords.push(structuredClone(record)); return record; },
     reserveCommunityAction: repository.reserveCommunityAction,
+    getCommunityActionReservation: repository.getCommunityActionReservation,
     markCommunityActionUncertain: repository.markCommunityActionUncertain,
     settleCommunityAction: repository.settleCommunityAction,
     releaseCommunityAction: repository.releaseCommunityAction,
@@ -127,7 +128,7 @@ test('publicly visible comments complete for the owner while retaining pending p
   const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
   assert.equal(snapshot.buckets.ordinary_comment.used, 1, 'the owner-visible action consumes its original reservation');
   assert.equal(snapshot.buckets.ordinary_comment.uncertain, 0);
-  assert.equal(snapshot.buckets.ordinary_comment.remaining, 29);
+  assert.equal(snapshot.buckets.ordinary_comment.remaining, 44);
 });
 
 test('a comment response that says already following records the author as followed', async () => {
