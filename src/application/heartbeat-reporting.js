@@ -79,7 +79,7 @@ function dailyActivityLines(report) {
     lines.push(`Rusty has used all ${activity.originalPosts.limit} original post slots and all ${activity.communityComments.limit} ordinary community-comment slots for today.`);
   } else {
     if (postsFull) lines.push(`Rusty has used all ${activity.originalPosts.limit} original post slots for today.`);
-    if (communityFull) lines.push(`Rusty has used all ${activity.communityComments.limit} community-comment slots for today.`);
+    if (communityFull) lines.push(`Rusty has used all ${activity.communityComments.limit} ordinary community-comment slots for today.`);
   }
   if (activity.joinedDiscussionComments?.remaining === 0) {
     lines.push(`Rusty has also used all ${activity.joinedDiscussionComments.limit} joined-discussion comment slots for today.`);
