@@ -977,6 +977,36 @@ function normalizeCueTokens(value) {
   return tokens.map(token => token.replace(/^acelerat(e|es|ed|ing)$/u, 'accelerat$1'));
 }
 
+function uniqueTokenPhraseSpan(source, phrase) {
+  const tokens = normalizeCueTokens(source);
+  const phraseTokens = normalizeCueTokens(phrase);
+  if (!tokens.length || !phraseTokens.length) return null;
+  const matches = [];
+  for (let start = 0; start + phraseTokens.length <= tokens.length; start += 1) {
+    if (phraseTokens.every((token, offset) => tokens[start + offset] === token)) {
+      matches.push({ start, end: start + phraseTokens.length });
+    }
+  }
+  return matches.length === 1 ? matches[0] : null;
+}
+
+function uniqueNumberWordSpan(source, expected) {
+  const tokens = normalizeCueTokens(source);
+  const matches = [];
+  for (let start = 0; start < tokens.length; start += 1) {
+    if (/^[+-]?\\d[\\d,]*(?:\\.\\d+)?$/u.test(tokens[start])) {
+      if (Number(tokens[start].replace(/,/gu, '')) === expected) {
+        matches.push({ start, end: start + 1 });
+      }
+      continue;
+    }
+    const match = numberWordMatch(tokens, start);
+    if (!match || match.ambiguous || match.distance !== 0 || match.value !== expected) continue;
+    matches.push({ start, end: start + match.size });
+  }
+  return matches.length === 1 ? matches[0] : null;
+}
+
 function deriveExplicitProductOperands(challengeText) {
   const tokens = normalizeCueTokens(challengeText);
   const timesIndexes = tokens.map((token, index) => token === 'times' ? index : -1).filter(index => index >= 0);
@@ -1349,8 +1379,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const explicitOperandUnitsA = unitSignature(rawEvidence.operandA);
   const explicitOperandUnitsB = unitSignature(rawEvidence.operandB);
   const speedNumeratorUnit = groundedSpeedUnit?.split('|').find(component => component.startsWith('*')) ?? '';
-  const operationPosition = source.indexOf(evidence.operation);
-  const speedDeltaPosition = source.lastIndexOf(evidence.operandB);
+  const operationSpan = uniqueTokenPhraseSpan(challengeText, rawEvidence.operation);
+  const speedDeltaSpan = uniqueNumberWordSpan(challengeText, operandB);
   // Complete a distance-only change to speed only for a clear speed-change
   // question, matching the one grounded speed numerator and a change amount
   // that follows the operation cue. This does not permit general unit mixing.
@@ -1364,9 +1394,9 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     explicitOperandUnitsA === groundedSpeedUnit &&
     explicitOperandUnitsB === speedNumeratorUnit &&
     speedNumeratorUnit &&
-    operationPosition >= 0 &&
-    speedDeltaPosition > operationPosition &&
-    countOccurrences(source, evidence.operandB) === 1
+    operationSpan !== null &&
+    speedDeltaSpan !== null &&
+    speedDeltaSpan.start >= operationSpan.end
   );
   const speedTimeProduct = value.operator === '*' &&
     ((dimensionA === 'speed' && dimensionB === 'time') || (dimensionA === 'time' && dimensionB === 'speed')) &&
