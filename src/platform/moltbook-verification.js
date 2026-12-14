@@ -1671,7 +1671,7 @@ function buildCompactVerificationLearningGuidance(records = []) {
       lessons.push('Failure lesson: ' + lesson);
     }
   }
-  return lessons.join('\\n');
+  return lessons.join('\n');
 }
 
 function sanitiseLearningAttempt(item) {
