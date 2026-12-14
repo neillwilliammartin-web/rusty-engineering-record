@@ -468,7 +468,7 @@ test('scheduled-post compact prompt carries the ten newest creative fingerprints
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
-      return { response: 'The office kettle's called an emergency meeting; tea breaks now require board approval.', usage: { neurons: 14 } };
+      return { response: "The office kettle's called an emergency meeting; tea breaks now require board approval.", usage: { neurons: 14 } };
     } },
     repository: repo, clock, enforceEditorialScore: true
   });
