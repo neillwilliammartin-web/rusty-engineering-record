@@ -16,10 +16,11 @@ test('recovers the 07:45 noisy same-lobster force multiplier from exact source e
     qE: "WhAt'S] ToTaL^ FoRcE?"
   };
   const calls = [];
+  let solverCalls = 0;
   const handler = createMoltbookVerificationHandler({
     apiKey: 'k',
     clock: () => Date.parse('2026-12-14T08:00:00Z'),
-    solveChallenge: async () => wrongFirstRead,
+    solveChallenge: async () => { solverCalls += 1; return wrongFirstRead; },
     fetchImpl: async (_url, init) => {
       calls.push(JSON.parse(init.body));
       return response({ success: true, content_type: 'comment', content_id: 'noisy-force-proof' });
@@ -34,8 +35,11 @@ test('recovers the 07:45 noisy same-lobster force multiplier from exact source e
     } }
   });
   assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.equal(solverCalls, 2, 'two independent parses are still required');
   assert.equal(calls.length, 1);
   assert.equal(calls[0].answer, '64.00');
+  assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+  assert.ok(out.verificationAttempts.every(attempt => attempt.evidenceDerivedFromSource));
 });
 
 test('extracts challenge and treats absent challenge as none',()=>{
@@ -653,39 +657,6 @@ test('challenge solver distinguishes an identical-force-source count from vector
   }
 });
 
-
-test('scrambled same-source force counts are reconstructed from grounded wording without relaxing confidence', async () => {
-  const challenge = String.raw`EaCh] LoOooB.StErR Um^ HaS/ tHiRtY TWo {nOoToNs} ClAw| FoRcE~ AnD- TwO <lo.bSt ErrR> LoBoRs/ PuSh\\ ToGeThEr, WhAt'S] ToTaL^ FoRcE?`;
-  const modelAnswer = {
-    operandA: 32, operandB: 2, operator: '+', confidence: 0.99,
-    aE: '32{nOoToNs}', bE: '2',
-    opE: 'two lobsters push together', qE: "What's total force?"
-  };
-  const submissions = [];
-  let solverCalls = 0;
-  const handler = createMoltbookVerificationHandler({
-    apiKey: 'k',
-    clock: () => Date.parse('2026-12-08T01:59:00.000Z'),
-    solveChallenge: async () => { solverCalls += 1; return modelAnswer; },
-    fetchImpl: async (_url, options) => {
-      submissions.push(JSON.parse(options.body));
-      return response({ success: true, content_type: 'comment', content_id: 'same-source-force-count' });
-    }
-  });
-  const result = await handler({ success: true, data: { verification: {
-    verification_code: 'moltbook_verify_same_source_force_count',
-    challenge_text: challenge,
-    expires_at: '2026-12-08T02:00:00.000Z'
-  } } });
-  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
-  assert.equal(solverCalls, 2, 'two independent parses are still required');
-  assert.deepEqual(submissions, [{
-    verification_code: 'moltbook_verify_same_source_force_count',
-    answer: '64.00'
-  }]);
-  assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
-  assert.ok(result.verificationAttempts.every(attempt => attempt.evidenceDerivedFromSource));
-});
 
 test('same-source force-count repair refuses different source nouns and keeps the 95 percent confidence floor', async () => {
   const base = 'Each lobster has thirty two newtons claw force and two crabs push together, what is the total force?';
