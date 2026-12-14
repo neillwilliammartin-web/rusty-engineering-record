@@ -1193,7 +1193,7 @@ function deriveRepeatedForceSourceSolution(challengeText) {
     .sort((left, right) => right.length - left.length)
     .map(word => word.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'));
   const numberPattern = '(?:' + numberWords.join('|') + '|\\d+(?:\\.\\d+)?)';
-  const structure = new RegExp('each[a-z]*has(' + numberPattern +
+  const structure = new RegExp('eachlobster(?:um)?has(' + numberPattern +
     ')newtons?clawforceand(' + numberPattern + ')lobster.*?pushtogether', 'u');
   const match = structure.exec(normalizedSource);
   if (!match || !question || !containsNoisyTerm(question, ['total']) ||
