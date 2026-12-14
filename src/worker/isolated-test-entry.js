@@ -424,6 +424,7 @@ export default {
             heartbeatId,
             reportStatus: savedReport?.status ?? step?.heartbeatStatus ?? null,
             errorCount: Number.isSafeInteger(savedReport?.counts?.errors) ? savedReport.counts.errors : null,
+            errorEvents: Array.isArray(savedReport?.events) ? savedReport.events.filter(event => event.details?.error === true || event.details?.errorCode).map(event => ({ type: event.type, reason: event.details?.reason, errorCode: event.details?.errorCode, errorDescription: event.details?.errorDescription })) : [],
             publicWrites: Number.isFinite(Number(step?.publicWrites)) ? Number(step.publicWrites) : 0
           });
         }
