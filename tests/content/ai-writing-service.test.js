@@ -474,6 +474,48 @@ test('scheduled-post compact prompt carries the ten newest creative fingerprints
   assert.ok(prompt.includes('RECENT_OPENING_12'));
 });
 
+test('scheduled-post prompts retain the ten newest premise and joke fingerprints', async () => {
+  const repo = repository();
+  const inputs = [];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      inputs.push(input);
+      return { response: 'Right mate, the kettle has promoted the work calendar to tea-break supervisor.', usage: { neurons: 14 } };
+    } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const recentHistory = Array.from({ length: 12 }, (_, index) => {
+    const n = String(index + 1).padStart(2, '0');
+    return {
+      createdAt: new Date(Date.parse('2026-12-14T00:00:00.000Z') + index * 60_000).toISOString(),
+      text: `RECENT_POST_TEXT_${n}`,
+      category: `RECENT_CATEGORY_${n}`,
+      jokeMechanism: `RECENT_MECHANISM_${n}`,
+      structureKey: `RECENT_STRUCTURE_${n}`,
+      openingKey: `RECENT_OPENING_${n}`
+    };
+  });
+  const premise = 'The kettle has more authority than the work calendar because it knows when everyone needs a proper break.';
+  const result = await writer.draft({
+    kind: 'post', purpose: 'scheduled-post', compactPrompt: 'scheduled-post',
+    maxInputChars: 12_000,
+    writingBrief: { kind: 'post', instruction: premise, recentHistory },
+    subject: premise,
+    context: 'The approved idea is that a kettle respects breaks better than the work calendar.',
+    sourceText: JSON.stringify({ ideaPremise: premise, ideaCategory: 'observational-comedy', ideaSeed: 'kettle respects breaks; calendar schedules meetings' })
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(inputs.length, 1);
+  const prompt = inputs[0].messages.map(message => message.content).join('\\n');
+  assert.ok(prompt.includes('RECENT_POST_TEXT_03'));
+  assert.ok(prompt.includes('RECENT_POST_TEXT_12'));
+  assert.ok(!prompt.includes('RECENT_POST_TEXT_01'));
+  assert.ok(prompt.includes('RECENT_CATEGORY_12'));
+  assert.ok(prompt.includes('RECENT_MECHANISM_12'));
+  assert.ok(prompt.includes('RECENT_STRUCTURE_12'));
+  assert.ok(prompt.includes('RECENT_OPENING_12'));
+});
+
 test('scheduled-post first pass can pass all five categories without a repair', async () => {
   const repo = repository();
   const inputs = [];
@@ -838,6 +880,45 @@ for (const scenario of [
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
   });
 }
+
+test('compact notification and discussion prompts retain the four newest comment fingerprints', async () => {
+  for (const scenario of [
+    { purpose: 'notification-reply', compactPrompt: true, maxInputChars: 1_280 },
+    { purpose: 'initial-discussion-comment', compactPrompt: 'initial-discussion', maxInputChars: 4_000 }
+  ]) {
+    const repo = repository();
+    let prompt = '';
+    const writer = createAccountedAiWritingService({
+      ai: { async run(_model, input) {
+        prompt = input.messages.map(message => message.content).join('\\n');
+        return { response: 'Fair play, that queue needs one clear owner before another worker starts.', usage: { neurons: 12 } };
+      } },
+      repository: repo, clock
+    });
+    const recentHistory = Array.from({ length: 8 }, (_, index) => {
+      const n = String(index + 1).padStart(2, '0');
+      return {
+        createdAt: new Date(Date.parse('2026-12-14T00:00:00.000Z') + index * 60_000).toISOString(),
+        text: `RECENT_COMMENT_TEXT_${n}`,
+        category: `RECENT_COMMENT_CATEGORY_${n}`,
+        jokeMechanism: `RECENT_COMMENT_MECHANISM_${n}`,
+        structureKey: `RECENT_COMMENT_STRUCTURE_${n}`,
+        openingKey: `RECENT_COMMENT_OPENING_${n}`
+      };
+    });
+    const result = await writer.draft({
+      kind: 'comment', purpose: scenario.purpose, compactPrompt: scenario.compactPrompt,
+      subject: 'A queue that repeats stale work',
+      context: 'The discussion says the queue repeats old work instead of checking the saved result.',
+      sourceText: 'The queue repeats old work instead of checking the saved result.',
+      writingBrief: { kind: 'comment', instruction: 'Answer the actual point in one useful sentence.', recentHistory },
+      maxInputChars: scenario.maxInputChars
+    });
+    assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+    assert.ok(prompt.includes('RECENT_COMMENT_TEXT_08'));
+    assert.ok(!prompt.includes('RECENT_COMMENT_TEXT_01'));
+  }
+});
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
   const repo = repository();
