@@ -270,8 +270,10 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   });
   const firstRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment');
   assert.equal(firstRecord?.openingText, 'That queue is a proper');
+  assert.equal(firstRecord?.sampleText, 'That queue is a proper wet biscuit, but fresh work should get priority.');
   assert.equal(firstRecord?.outcomeClass, 'passed');
   assert.equal(firstRecord?.sloVersion, 2);
+  assert.equal(firstRecord?.sloTarget, 0.99);
   assert.equal(firstRecord?.sloEligible, true);
   assert.equal(firstRecord?.qualityCheckPassed, true);
   assert.equal(firstRecord?.firstPass, true);
@@ -289,7 +291,11 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   const latestRecord = savedHistory.find(record => record.status === 'accepted' &&
     record.purpose === 'community-comment' && record.openingText === 'I reckon the parser is');
   assert.equal(latestRecord?.openingText, 'I reckon the parser is');
+  assert.equal(latestRecord?.sampleText, 'I reckon the parser is a proper wet biscuit, but exact source words should lead.');
+  assert.ok(JSON.stringify(aiCalls[1]?.input ?? {}).includes('That queue is a proper wet biscuit'),
+    'new drafts receive several recent full comment examples, not only their openings');
   assert.equal(latestRecord?.outcomeClass, 'passed');
+  assert.equal(latestRecord?.sloTarget, 0.99);
   assert.equal(latestRecord?.sloEligible, true);
   assert.equal(latestRecord?.qualityCheckPassed, true);
   assert.equal(latestRecord?.firstPass, true, 'the new opening is distinct from the first accepted comment');
