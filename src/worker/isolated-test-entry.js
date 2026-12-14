@@ -68,7 +68,7 @@ const scheduledAiStub = {
 function testRuntime(env, { offlineNotifications = false, clock = null, aiOverride = null, enforceEditorialScore = false } = {}) {
   const testAi = {
     async run(_model, input = {}) {
-      const reply = 'Fair point, mate; I would check the figures before calling that a win.';
+      const reply = 'Fair play, mate; that excuse is daft, but the dog looks unconvinced.';
       return {
         response: Number(input.max_tokens ?? 0) <= 192 ? reply :
           'The kettle elected itself tea boss, but management still wants minutes.',
