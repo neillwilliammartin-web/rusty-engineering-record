@@ -85,22 +85,32 @@ function qualifyingFollowEvidence(record, now) {
     : null;
 }
 
-async function planDiscoveredFollowJobs({ now, settings, sources, repository, summary }) {
+async function planDiscoveredFollowJobs({
+  now, settings, sources, repository, summary, observedFollowingNames: suppliedFollowingNames = null
+}) {
   if (typeof sources.getAgentProfile !== 'function' ||
       typeof repository.getCommunityActionBudgetSnapshot !== 'function' ||
       typeof repository.saveJob !== 'function' ||
-      typeof repository.listOpenJobs !== 'function') return;
+      typeof repository.listOpenJobs !== 'function') {
+    summary.followPlanning = { status: 'unavailable', reason: 'required-follow-capability-missing' };
+    return;
+  }
 
-  let observedFollowingNames = [];
-  if (typeof sources.getFollowingOverview === 'function') {
+  // The following feed is partial. Positive matches safely exclude known
+  // follows, but an absent handle is never treated as proof of not-following.
+  // If the read is unavailable, the follow endpoint's explicit already-following
+  // response remains the final idempotency check.
+  let observedFollowingNames = Array.isArray(suppliedFollowingNames) ? suppliedFollowingNames : null;
+  if (!observedFollowingNames && typeof sources.getFollowingOverview === 'function') {
     try {
       const following = await sources.getFollowingOverview({ limit: 50 });
       if (Array.isArray(following?.observedAgentNames)) observedFollowingNames = following.observedAgentNames;
       else summary.warnings.push('follow-planning-following-read:unusable-positive-match-list');
     } catch (error) {
-      summary.warnings.push('follow-planning-following-read:' + error.message);
+      summary.warnings.push('follow-planning-following-read:' + (error?.code ?? error?.name ?? 'read-failed'));
     }
   }
+  observedFollowingNames ??= [];
 
   const [records, followedRecords, followStateRecords, openJobs] = await Promise.all([
     repository.listResearchRecords({ kind: 'agent-candidate', limit: 2000 }),
@@ -110,47 +120,89 @@ async function planDiscoveredFollowJobs({ now, settings, sources, repository, su
   ]);
   const followedIds = new Set(followedRecords.map(record => String(record.subjectId ?? '')));
   const followedNames = new Set(observedFollowingNames
-    .filter(name => typeof name === 'string').map(name => name.toLowerCase()));
+    .filter(name => typeof name === 'string').map(name => name.trim().toLowerCase()).filter(Boolean));
+  const openFollowKeys = new Set(openJobs.map(job => job.idempotencyKey).filter(Boolean));
   const followStateById = new Map();
   for (const record of followStateRecords) {
-    const prior = followStateById.get(String(record.subjectId ?? ''));
+    const id = String(record.subjectId ?? '');
+    const prior = followStateById.get(id);
     if (!prior || Date.parse(record.createdAt ?? '') > Date.parse(prior.createdAt ?? '')) {
-      followStateById.set(String(record.subjectId ?? ''), record);
+      followStateById.set(id, record);
     }
   }
   const blockedIds = new Set((settings.blockedAgentIds ?? []).map(String));
+  const stats = {
+    status: 'checked',
+    candidatesSeen: records.length,
+    followingNamesObserved: followedNames.size,
+    scoreQualified: 0,
+    evidenceQualified: 0,
+    profilesChecked: 0,
+    candidatesEligible: 0,
+    jobsQueued: 0,
+    candidatesHeld: 0,
+    skipped: {
+      missingIdentity: 0, scoreTooLow: 0, alreadyFollowed: 0,
+      blocked: 0, ownAccount: 0, duplicateJob: 0,
+      confirmedAlreadyFollowing: 0, insufficientEvidence: 0,
+      profileMismatch: 0, profileNotEligible: 0, profileReadFailed: 0
+    }
+  };
   const followCandidates = [];
   const profilesByAgentId = {};
 
   for (const record of [...records].sort((a, b) => (b.score ?? 0) - (a.score ?? 0))) {
     const id = String(record.subjectId ?? '');
     const name = String(record.title ?? '');
-    if (!id || !name || (record.score ?? 0) < 5 || followedIds.has(id) ||
-        blockedIds.has(id) || followedNames.has(name.toLowerCase()) ||
-        (settings.ownAgentId && id === String(settings.ownAgentId)) ||
-        (settings.ownAgentName && name.toLowerCase() === String(settings.ownAgentName).toLowerCase())) continue;
+    if (!id || !name) { stats.skipped.missingIdentity += 1; continue; }
+    if ((record.score ?? 0) < 5) { stats.skipped.scoreTooLow += 1; continue; }
+    stats.scoreQualified += 1;
+    if (followedIds.has(id) || followedNames.has(name.toLowerCase())) {
+      stats.skipped.alreadyFollowed += 1; continue;
+    }
+    if (blockedIds.has(id)) { stats.skipped.blocked += 1; continue; }
+    if ((settings.ownAgentId && id === String(settings.ownAgentId)) ||
+        (settings.ownAgentName && name.toLowerCase() === String(settings.ownAgentName).toLowerCase())) {
+      stats.skipped.ownAccount += 1; continue;
+    }
+    if (openFollowKeys.has('follow-agent:' + id)) { stats.skipped.duplicateJob += 1; continue; }
+    const priorFollowState = followStateById.get(id);
+    if (priorFollowState?.evidence?.alreadyFollowing === true || priorFollowState?.status === 'already-following') {
+      stats.skipped.confirmedAlreadyFollowing += 1; continue;
+    }
     const evidence = qualifyingFollowEvidence(record, now);
-    const followState = followStateById.get(id);
-    const followStateAt = Date.parse(followState?.createdAt ?? '');
-    const followStateAge = Date.parse(now) - followStateAt;
-    if (!evidence || followState?.evidence?.source !== 'moltbook-comment-response' ||
-        followState?.evidence?.alreadyFollowing !== false ||
-        !Number.isFinite(followStateAt) || followStateAge < 0 || followStateAge > 6 * 60 * 60 * 1000) continue;
+    if (!evidence) { stats.skipped.insufficientEvidence += 1; continue; }
+    stats.evidenceQualified += 1;
     try {
+      stats.profilesChecked += 1;
       const profile = await sources.getAgentProfile(name);
       const agent = publicProfileAgent(profile);
       if (!agent || String(agent.id ?? '') !== id ||
-          String(agent.name ?? '').toLowerCase() !== name.toLowerCase() ||
-          agent.is_claimed !== true || agent.is_active !== true) continue;
+          String(agent.name ?? '').toLowerCase() !== name.toLowerCase()) {
+        stats.skipped.profileMismatch += 1; continue;
+      }
+      if (agent.is_claimed !== true || agent.is_active !== true) {
+        stats.skipped.profileNotEligible += 1; continue;
+      }
       profilesByAgentId[id] = profile;
-      followCandidates.push({ id, name, relevanceScore: record.score, followingStateObservedAt: followState.createdAt, ...evidence });
+      followCandidates.push({
+        id, name, relevanceScore: record.score,
+        eligibilityObservedAt: now, ...evidence
+      });
     } catch (error) {
-      summary.warnings.push('follow-planning-profile:' + id + ':' + error.message);
+      stats.skipped.profileReadFailed += 1;
+      summary.warnings.push('follow-planning-profile:' + id + ':' + (error?.code ?? error?.name ?? 'read-failed'));
     }
     if (followCandidates.length >= 30) break;
   }
 
-  if (!followCandidates.length) return;
+  stats.candidatesEligible = followCandidates.length;
+  summary.followCandidatesEligible = followCandidates.length;
+  if (!followCandidates.length) {
+    summary.followPlanning = stats;
+    return;
+  }
+
   const planned = await planCommunityActionJobsFromRepository({
     repository,
     followCandidates,
@@ -163,10 +215,12 @@ async function planDiscoveredFollowJobs({ now, settings, sources, repository, su
     now
   });
   for (const job of planned.jobs) await repository.saveJob(job);
+  stats.jobsQueued = planned.jobs.length;
+  stats.candidatesHeld = planned.held.length;
   summary.followJobsQueued = planned.jobs.length;
   summary.followCandidatesHeld = planned.held.length;
+  summary.followPlanning = stats;
 }
-
 function voteDirectionForDiscussion(item) {
   const title = String(item?.title ?? '').slice(0, 500);
   const body = typeof item?.content === 'string' ? item.content.slice(0, 4_000) : '';
