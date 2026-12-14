@@ -345,7 +345,7 @@ test('joined discussion drafting borrows unused notification capacity from the s
     ...repository,
     async getBudgetSnapshot(bucket, now) {
       assert.equal(bucket, 'commentReplyAttempts');
-      return { dayUtc: '2026-12-14', committed: 1, status: 'available' };
+      return { dayUtc: '2026-12-14', committed: 31, status: 'available' };
     },
     async getCommunityActionBudgetSnapshot() {
       return { dayUtc: '2026-12-14', buckets: {
@@ -390,7 +390,7 @@ test('joined discussion drafting stops before spending AI when all 45 shared act
   };
   const budgetRepository = {
     ...repository,
-    async getBudgetSnapshot() { return { dayUtc: '2026-12-14', committed: 15, status: 'available' }; },
+    async getBudgetSnapshot() { return { dayUtc: '2026-12-14', committed: 45, status: 'exhausted' }; },
     async getCommunityActionBudgetSnapshot() {
       return { dayUtc: '2026-12-14', buckets: {
         follow: { committed: 0 }, ordinary_comment: { dayUtc: '2026-12-14', committed: 30 }
