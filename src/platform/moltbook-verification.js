@@ -1990,7 +1990,7 @@ function buildCompactVerificationLearningGuidance(records = []) {
     'operation-symbol-or-cue-not-grounded': 'Ground the operation or symbol.',
     'force-direction-ambiguous': 'Force direction explicit; otherwise hold. Failure lesson: Force needs direction.',
     'same-operand-evidence-not-distinct': 'Use distinct source values.',
-    'invalid-operands-operator-or-confidence': 'Finite operands; confidence >=0.95.',
+    'invalid-operands-operator-or-confidence': 'Normalize obvious OCR; quote two finite operands and the exact operator; confidence >=0.95 or hold.',
     'solver-output-not-object': 'Return JSON only.',
     'answer-out-of-range': 'Check answer range.'
   };
