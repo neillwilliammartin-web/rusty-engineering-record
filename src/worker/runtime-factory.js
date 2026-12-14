@@ -252,7 +252,9 @@ export function createRustyWorkerRuntime(env, {
   let sharedDraftHistoryPromise;
   let sharedResearchRecordsPromise;
   let sharedCommentHistoryPromise;
+  let sharedPublicActionHistoryPromise;
   let sharedCommentHistory;
+  let sharedPublicCommentHistory;
   let sharedCreativeHistory;
   let sharedWritingLessons;
   const buildSharedWritingMaterials = async (input = {}, lane = 'community-writing', limits = {}) => {
@@ -275,12 +277,25 @@ export function createRustyWorkerRuntime(env, {
           ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 40 }) : [];
       } catch { return []; }
     })();
-    const [history, researchRecords, commentHistory] = await Promise.all([
+    sharedPublicActionHistoryPromise ??= (async () => {
+      try {
+        return typeof runtime.repository.listPublicActionHistory === 'function'
+          ? await runtime.repository.listPublicActionHistory(80) : [];
+      } catch { return []; }
+    })();
+    const [history, researchRecords, commentHistory, publicActionHistory] = await Promise.all([
       sharedDraftHistoryPromise,
       sharedResearchRecordsPromise,
-      sharedCommentHistoryPromise
+      sharedCommentHistoryPromise,
+      sharedPublicActionHistoryPromise
     ]);
     sharedCommentHistory ??= commentHistory.filter(item => item?.status === 'accepted' && typeof item.openingText === 'string' && item.openingText.trim()).slice(0, 40);
+    sharedPublicCommentHistory ??= publicActionHistory
+      .filter(item => ['ordinary-comment', 'thread-participation', 'notification-reply', 'comment'].includes(item?.kind))
+      .filter(item => item?.transportOutcome === 'accepted' || item?.publicReadback?.visible === true)
+      .filter(item => typeof item.publicText === 'string' && item.publicText.trim())
+      .slice(0, 40)
+      .map(item => ({ text: item.publicText.slice(0, 220) }));
     sharedCreativeHistory ??= [...history, ...researchRecords.filter(item => item.kind === 'creative-use' && item.status === 'used')];
     sharedWritingLessons ??= researchRecords.filter(item => item.kind === 'writing-draft-learning' && item.status === 'rejected').slice(0, 12);
     const creative = buildInspirationContext({
@@ -301,12 +316,16 @@ export function createRustyWorkerRuntime(env, {
       cockneyVocabulary: creative.cockneyVocabulary.slice(0, limits.maxVocabulary ?? 3).map(item => ({ phrase: String(item.phrase ?? '').slice(0, 30), meaning: String(item.meaning ?? '').slice(0, 35), category: item.category ?? null })),
       ideaPromptPool: creative.ideaPromptPool.slice(0, limits.maxIdeaPromptPool ?? 1).map(item => ({ id: item.id, premise: String(item.premise ?? '').slice(0, 100), category: item.category ?? null })),
       recentHistory: lane.includes('comment') || lane.includes('reply')
-        ? sharedCommentHistory.slice(0, 40).map(item => ({ text: item.openingText }))
+        ? [
+            ...sharedPublicCommentHistory,
+            ...sharedCommentHistory.map(item => ({ text: item.openingText }))
+          ].filter((item, index, all) => item.text && all.findIndex(other => other.text === item.text) === index).slice(0, 40)
         : [
-            ...sharedCommentHistory.slice(0, 36).map(item => ({ text: item.openingText })),
+            ...sharedPublicCommentHistory.slice(0, 36),
+            ...sharedCommentHistory.slice(0, 4).map(item => ({ text: item.openingText })),
             ...history.filter(item => typeof item?.text === 'string' && item.text.trim())
               .slice(0, 4).map(item => ({ text: item.text.slice(0, 220) }))
-          ],
+          ].filter((item, index, all) => item.text && all.findIndex(other => other.text === item.text) === index),
       writingFeedbackRules: buildWritingQualityFeedbackRules(sharedWritingLessons)
     };
   };
