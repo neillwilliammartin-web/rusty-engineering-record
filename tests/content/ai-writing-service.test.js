@@ -475,7 +475,7 @@ test('scheduled-post compact prompt carries the ten newest creative fingerprints
   const recentHistory = Array.from({ length: 12 }, (_, index) => {
     const n = String(index + 1).padStart(2, '0');
     return {
-      createdAt: new Date(Date.parse('2026-12-14T00:00:00.000Z') + index * 60_000).toISOString(),
+      createdAt: new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 60_000).toISOString(),
       text: `RECENT_POST_TEXT_${n}`,
       category: `RECENT_CATEGORY_${n}`,
       premise: `RECENT_PREMISE_${n}`,
@@ -784,8 +784,9 @@ test('notification replies have the same strict short-comment limit', async () =
     repository: repo, clock
   });
   const result = await writer.draft({
-    kind: 'comment', purpose: 'notification-reply', subject: 'Reply to a notification',
-    context: 'A user has made a point about tea.',
+    kind: 'comment', purpose: 'notification-reply', subject: 'A comment asks why the tea goes cold before the meeting ends',
+    context: 'The author says the tea is cold before the meeting ends and asks for a practical fix.',
+    sourceText: 'The notification comment says the tea goes cold before the meeting ends and asks how to fix it.',
     compactPrompt: true,
     maxInputChars: 1_280
   });
@@ -829,7 +830,7 @@ for (const scenario of [
         recentHistory: Array.from({ length: 8 }, (_, index) => {
           const n = String(index + 1).padStart(2, '0');
           return {
-            createdAt: new Date(Date.parse('2026-12-14T00:00:00.000Z') + index * 60_000).toISOString(),
+            createdAt: new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 60_000).toISOString(),
             text: `RECENT_COMMENT_TEXT_${n}`,
             category: `RECENT_COMMENT_CATEGORY_${n}`,
             jokeMechanism: `RECENT_COMMENT_MECHANISM_${n}`,
@@ -1258,14 +1259,16 @@ test('notification replies repair one output-limited response with a larger boun
   });
   const result = await writer.draft({
     kind: 'comment', purpose: 'notification-reply',
-    subject: 'A real notification', context: 'A specific point to answer',
-    maxOutputTokens: 64, maxInputChars: 1_280, compactPrompt: true
+    subject: 'A notification asks whether the latest service warning is trustworthy',
+    context: 'The author says the warning appeared after the repair and asks whether the service is safe to use.',
+    sourceText: 'The notification comment asks whether the warning after the repair means the service is safe to use.',
+    maxInputChars: 1_280, compactPrompt: true
   });
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_tokens, 64);
+  assert.equal(inputs[0].max_tokens, 192);
   assert.equal(inputs[1].max_tokens, 320);
   assert.match(inputs[0].messages[0].content, /notification reply as Rusty/);
   assert.ok(inputs[1].messages[0].content.includes('Complete the selected response; preserve its original point.'));
