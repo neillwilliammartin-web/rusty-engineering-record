@@ -128,6 +128,8 @@ export function makePremiseAlignedPost(input, variation = 0) {
   const seedText = clean(seed);
   const tokens = value => value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) ?? [];
   const premiseWords = tokens(premiseText).slice(0, 9);
-  const seedWords = tokens(seedText).slice(0, 3);
+  const allSeedWords = tokens(seedText);
+  const seedOffset = allSeedWords.length > 3 ? Math.abs(variation) % (allSeedWords.length - 2) : 0;
+  const seedWords = allSeedWords.slice(seedOffset, seedOffset + 3);
   return `Right mate, ${premiseWords.join(' ')} — daft, as if ${seedWords.join(' ')}.`;
 }
