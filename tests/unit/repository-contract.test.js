@@ -13,9 +13,9 @@ function fixture(now = '2026-12-07T12:00:00.000Z') {
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 25, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 25, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 50 }
+    ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 45 }
   });
   return { clock, repository: createInMemoryRepository({ clock, limits }) };
 }
@@ -231,7 +231,7 @@ test('heartbeat lease allows one owner and only that owner can release it', asyn
 test('resource reservations preserve separate limits and return a budget snapshot', async () => {
   const { repository } = fixture();
   const first = await repository.reserveUsage(
-    'ordinaryComments', 25, 'ordinary-batch', '2026-12-07T12:00:00.000Z'
+    'ordinaryComments', 30, 'ordinary-batch', '2026-12-07T12:00:00.000Z'
   );
   assert.equal(first.ok, true);
   const overflow = await repository.reserveUsage(
@@ -239,13 +239,13 @@ test('resource reservations preserve separate limits and return a budget snapsho
   );
   assert.equal(overflow.ok, false);
   const notification = await repository.reserveUsage(
-    'notificationReplies', 25, 'notification-batch', '2026-12-07T12:00:00.000Z'
+    'notificationReplies', 15, 'notification-batch', '2026-12-07T12:00:00.000Z'
   );
   assert.equal(notification.ok, true);
   const snapshot = await repository.getBudgetSnapshot(
     'commentReplyAttempts', '2026-12-07T12:00:00.000Z'
   );
-  assert.equal(snapshot.pending, 50);
+  assert.equal(snapshot.pending, 45);
   await repository.settleUsage(first.reservation.id, 30);
   assert.equal((await repository.getBudgetSnapshot(
     'ordinaryComments', '2026-12-07T12:00:00.000Z'
