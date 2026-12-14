@@ -558,5 +558,6 @@ for (const [category, topic, ideas] of collections) {
   }
 }
 
-const finalIdeaCards = ideaCards.slice(0, 300);
+// Keep every authored category available. The former 300-card slice silently removed the final eight categories.
+const finalIdeaCards = Object.freeze(ideaCards);
 export { finalIdeaCards as ideaCards };
