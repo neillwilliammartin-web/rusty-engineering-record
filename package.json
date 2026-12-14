@@ -7,8 +7,9 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "node --test",
-    "deploy:live": "wrangler deploy --config wrangler.production-live.jsonc"
+    "test": "node --test --test-skip-pattern='tests/replay/sixty-day-(content-selection|post-writing)\\\\.test\\\\.js'",
+    "deploy:live": "wrangler deploy --config wrangler.production-live.jsonc",
+    "test:long-replay": "node --test tests/replay/sixty-day-content-selection.test.js tests/replay/sixty-day-post-writing.test.js"
   },
   "devDependencies": {
     "wrangler": "4.172.1"
