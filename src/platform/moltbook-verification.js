@@ -1327,7 +1327,8 @@ function deriveRepeatedForceSourceSolution(challengeText, questionEvidence = nul
   if (!match || numberMatches.length !== 2 || !question ||
       !normalizedSource.includes('whatstotalforce')) return null;
   const operandA = parseLeadingNumberEvidence(match[1]);
-  const operandB = parseLeadingNumberEvidence(match[2]);
+  const countedAmountEvidence = match[2].replace(/(?:\\s*lobsters?)+$/iu, '').trim();
+  const operandB = parseLeadingNumberEvidence(countedAmountEvidence);
   const sourceUnits = unitSignature(challengeText);
   const operandUnits = unitSignature(match[1] + ' newtons');
   if (!Number.isFinite(operandA) || operandA <= 0 ||
@@ -1340,7 +1341,7 @@ function deriveRepeatedForceSourceSolution(challengeText, questionEvidence = nul
     operator: '*',
     confidence: 0.99,
     aE: match[1] + ' newtons',
-    bE: match[2] + ' lobster',
+    bE: countedAmountEvidence + ' lobster',
     opE: 'push together',
     qE: question,
     _evidenceDerivedFromSource: true
