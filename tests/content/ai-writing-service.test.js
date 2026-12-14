@@ -1081,7 +1081,7 @@ test('comment QA never performs more than one repair attempt', async () => {
     ai: { async run() { calls += 1; return { response: 'That sounds useful. I would try it.', usage: { neurons: 8 } }; } },
     repository: repo, clock
   });
-  const result = await writer.draft({ kind: 'comment', subject: 'A real discussion' });
+  const result = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A specific point to answer' });
   assert.equal(calls, 2);
   assert.equal(result.accepted, false);
   assert.equal(result.repairAttempts, 1);
