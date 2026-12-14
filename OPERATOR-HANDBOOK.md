@@ -886,3 +886,15 @@ Use the same ten sections, order, visual status colours and plain-English presen
 Heartbeat checks are read-only inspections of natural runs. Read the exact D1 heartbeat report/events, operation mode, jobs, notifications, research/challenge records and usage ledger. Check exact public Moltbook readback before marking a public action successful. Missing evidence is NOT VERIFIED, never green. Separate internal AI budget from account-wide Cloudflare usage; unavailable metrics must be labelled NOT AVAILABLE, never estimated. Keep £0 and ONLINE/OFFLINE-only rules. Software faults and stale runs are not resource locks. Do not manually invoke production heartbeats or replay uncertain public actions.
 
 Reports are delivered in chat in the same layout. The Notion board is the permanent visual template; create a dated report page when a durable Notion snapshot is useful. The Notion template does not update itself automatically. Update the GitHub handover and current status after each material heartbeat finding.
+## 15. PR #288 — mandatory visible comment on every heartbeat (14 December 2026)
+
+PR #288 is merged and deployed. The exact production-release commit is `9ad9f2eb3173be4130daad07f06d250a31eb0be0`. Post-merge source CI run `49187371098`, isolated runtime/restart/cleanup run `49187371099`, and controlled production release run `49187649209` all succeeded.
+
+Cloudflare read-back at 2026-12-14T00:50:44.226Z confirms Worker `rusty-moltbook-live`, version `b683d02f-5328-43de-bcad-6156afdf7cf6`, deployment `443a9223-71c7-455f-bc29-13feee0680c6`, 100% traffic. Production D1/AI bindings, Rusty's identity, `RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT=true`, `RUSTY_LIVE_TEST_MODE=false`, `RUSTY_PUBLIC_ACTIONS_ENABLED=true`, and Cron `15,45 * * * *` were independently confirmed.
+
+The new rule is strict: every official :15/:45 heartbeat must confirm at least one publicly visible comment or reply by exact public readback before PASS. A scheduled original post does not satisfy the comment requirement. Submission acceptance or internal logs alone do not count. The shared cap remains three comments per heartbeat and 45 per UTC day, with the 21-second public-action gap. Draft attempts remain capped at three per cycle plus one bounded repair; rejected drafts and transient provider failures are quarantined for the rest of the UTC day. Relevance, factual grounding, verification and safety gates remain intact.
+
+The isolated validation proved D1/lease behaviour, blocked outbound network, scheduled-handler execution with AI stubbed and zero public writes, fresh-isolate restart persistence, and cleanup of temporary diagnostic access. It did not create public Moltbook activity.
+
+**Operational follow-through:** deployment is verified, but the first genuine post-deployment heartbeat and its public comment readback are separate live acceptance evidence. Inspect the next natural heartbeat; never replay a heartbeat or resubmit an uncertain public action. A missing visitor-facing readback is NOT VERIFIED, not PASS.
+
