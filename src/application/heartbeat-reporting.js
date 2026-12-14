@@ -230,7 +230,9 @@ function classifyErrorDetails(type, details) {
     (sourceCode === 'FORBIDDEN' && details.errorStatus === 403);
   const known = blocked
     ? { errorCode: 'RST-PLAT-001', errorDescription: 'Moltbook refused this request because access is restricted. Rusty did not try to bypass the restriction.', errorCategory: 'platform-access' }
-    : ERROR_CODE_CATALOGUE[sourceCode] ?? ERROR_CODE_CATALOGUE[details.sourceErrorCode] ?? ERROR_CODE_CATALOGUE[details.providerCode] ??
+    : type === 'profile-check-unavailable' && ['CONNECTION_FAILED', 'HTTP_ERROR'].includes(sourceCode)
+      ? { errorCode: 'RST-PUB-002', errorDescription: 'Rusty could not connect to Moltbook to verify the public profile.', errorCategory: 'public-readback' }
+      : ERROR_CODE_CATALOGUE[sourceCode] ?? ERROR_CODE_CATALOGUE[details.sourceErrorCode] ?? ERROR_CODE_CATALOGUE[details.providerCode] ??
       ERROR_CODE_CATALOGUE[reason] ?? (reason === 'ai-post-ai-provider-error' ? ERROR_CODE_CATALOGUE['ai-provider-error'] : null) ??
       (type === 'notification-inbox-unavailable'
         ? { errorCode: 'RST-NET-002', errorDescription: 'Rusty could not read the Moltbook notification inbox.', errorCategory: 'network' }
