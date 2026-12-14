@@ -128,10 +128,10 @@ test('does not submit a distance-only speed delta when the independent parse dis
 });
 
 test('matches digit evidence to one exact spelled-out source number without repairing the parse', async () => {
-  const challengeText = String.raw`A] Lobster exerts TwEnTy FiVe] NeWtOnS~ PlUs+ FiFtEeN} NeWtOnS< during a fight. HoW^ MuCh] ToTaL} ClAw| FoRcE?`;
+  const challengeText = String.raw`ThIs] LoBbStEeR^ ExErTs/ TwEnTy FiVe] NeWtOnS~ PlUs+ FiFtEeN} NeWtOnS< DuRiNg| DoMiNaNcE- FiGhT, HoW^ MuCh] ToTaL} ClAw| FoRcE?`;
   const interpretation = {
     operandA: 25, operandB: 15, operator: '+', confidence: 1,
-    aE: '25 Newtons', bE: '15 Newtons', opE: 'plus',
+    aE: '25N', bE: '15N', opE: 'plus',
     qE: 'How much total claw force?'
   };
   const passes = [];
@@ -152,6 +152,54 @@ test('matches digit evidence to one exact spelled-out source number without repa
   assert.deepEqual(passes, [1, 2], 'identical grounded force-direction failures must not spend repair calls');
   assert.ok(result.verificationAttempts.every(attempt => attempt.localCheckFailures.includes('force-direction-ambiguous')));
   assert.equal(submissions, 0);
+});
+
+test('matches compact unit evidence to noisy spelled-out units but still requires force direction', async () => {
+  const challengeText = String.raw`ThIs] LoBbStEeR^ ExErTs/ TwEnTy FiVe] NeWtOnS~ PlUs+ FiFtEeN} NeWtOnS< DuRiNg| DoMiNaNcE- FiGhT, HoW^ MuCh] ToTaL} ClAw| FoRcE?`;
+  const interpretation = {
+    operandA: 25, operandB: 15, operator: '+', confidence: 1,
+    aE: '25N', bE: '15N', opE: 'plus',
+    qE: 'How much total claw force?'
+  };
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-compact-force-units',
+    clock: () => Date.parse('2026-12-14T05:00:00.000Z'),
+    solveChallenge: async () => interpretation,
+    fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_offline_compact_force_units',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T05:05:00.000Z'
+  } } });
+  assert.equal(result.status, 'quarantined');
+  assert.ok(result.verificationAttempts.every(attempt => attempt.localCheckFailures.includes('force-direction-ambiguous')));
+  assert.equal(submissions, 0);
+});
+
+test('accepts compact unit evidence only when the source explicitly establishes force direction', async () => {
+  const challengeText = String.raw`ThIs] LoBbStEeR^ ExErTs/ TwEnTy FiVe] NeWtOnS~ PlUs+ FiFtEeN} NeWtOnS<, BoTh FoRcEs AcT In ThE SaMe DiReCtIoN. HoW^ MuCh] ToTaL} ClAw| FoRcE?`;
+  const interpretation = {
+    operandA: 25, operandB: 15, operator: '+', confidence: 1,
+    aE: '25N', bE: '15N', opE: 'plus',
+    qE: 'How much total claw force?'
+  };
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-compact-force-units-same-direction',
+    clock: () => Date.parse('2026-12-14T05:00:00.000Z'),
+    solveChallenge: async () => interpretation,
+    fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_offline_compact_force_units_same_direction',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T05:05:00.000Z'
+  } } });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(result.verified, true);
+  assert.equal(submissions, 1);
 });
 
 test('matches numeric evidence to a spelled-out source value but keeps an incomplete force product held', async () => {
