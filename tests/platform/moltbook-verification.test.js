@@ -995,11 +995,9 @@ test('repairs one ungrounded operation phrase from the unique explicit source cu
    fetchImpl:async(_url)=>{calls.push('submit');return response({success:true});}});
  const out=await h({success:true,data:{verification:c}});
  assert.equal(out.status,'verified',JSON.stringify(out.verificationAttempts));
- assert.deepEqual(passes,[1,2,4]);
+ assert.deepEqual(passes,[1,2], 'the unique source cue repairs the bad quote without another model call');
  assert.equal(calls.length,1);
- assert.equal(out.verificationAttempts[0].acceptedByLocalChecks,true);
- assert.equal(out.verificationAttempts[1].acceptedByLocalChecks,false);
- assert.equal(out.verificationAttempts[2].acceptedByLocalChecks,true);
+ assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
 });
 
 test('replaces an unsupported operand quote only with the unique source-grounded phrase', async () => {
@@ -1014,6 +1012,73 @@ test('replaces an unsupported operand quote only with the unique source-grounded
  assert.equal(submissions.length,1);
  assert.equal(submissions[0].answer,'15.00');
  assert.ok(out.verificationAttempts.every(attempt=>attempt.acceptedByLocalChecks));
+});
+
+test('recovers a unique explicit multiplication cue and accepts a fully unit-grounded compound product', async () => {
+  const challengeText = 'A test force is thirty two newtons and the velocity is four metres per second; what is the multiplication product?';
+  const interpretation = {
+    operandA: 32, operandB: 4, operator: '*', confidence: 0.99,
+    aE: 'thirty two newtons', bE: 'four metres per second',
+    opE: 'thirty two newtons and four metres per second',
+    qE: 'what is the multiplication product?'
+  };
+  const passes = [];
+  const records = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-14T18:00:00Z'),
+    solveChallenge: async (_text, { pass }) => { passes.push(pass); return { ...interpretation }; },
+    saveAttempt: async record => { records.push(record); return true; },
+    fetchImpl: async (_url, init) => {
+      submissions += 1;
+      assert.equal(JSON.parse(init.body).answer, '128.00');
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_compound_product',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T18:05:00Z'
+  } } });
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.deepEqual(passes, [1, 2]);
+  assert.equal(submissions, 1);
+  const final = records.find(record => record.learningEventId === 'final');
+  assert.equal(final.challengeReliabilityClass, 'passed');
+  assert.equal(final.challengeSloEligible, true);
+  assert.equal(final.challengeSloPass, true);
+});
+
+test('classifies a source-grounded but direction-ambiguous total-force challenge as a safe SLO exclusion', async () => {
+  const challengeText = 'A lobster claw has thirty two newtons and the other claw has seventeen newtons; what is the total force?';
+  const interpretation = {
+    operandA: 32, operandB: 17, operator: '+', confidence: 0.99,
+    aE: 'thirty two newtons', bE: 'seventeen newtons',
+    opE: 'total force', qE: 'what is the total force?'
+  };
+  const records = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-14T18:00:00Z'),
+    solveChallenge: async () => ({ ...interpretation }),
+    saveAttempt: async record => { records.push(record); return true; },
+    fetchImpl: async () => { submissions += 1; throw new Error('ambiguous force must not submit'); }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_ambiguous_force',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T18:05:00Z'
+  } } });
+  assert.equal(out.status, 'quarantined');
+  assert.equal(out.verificationAttempts.every(attempt =>
+    attempt.localCheckFailures.includes('force-direction-ambiguous')), true);
+  assert.equal(submissions, 0);
+  const final = records.find(record => record.learningEventId === 'final');
+  assert.equal(final.challengeReliabilityClass, 'safe-quarantine');
+  assert.equal(final.challengeSloEligible, false);
+  assert.equal(final.challengeSloPass, false);
 });
 
 test('AI solver prompt includes the retired failure safeguards and asks for exact evidence', async () => {
