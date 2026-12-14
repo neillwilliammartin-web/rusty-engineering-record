@@ -1,16 +1,15 @@
-# Latest verified production release — 2026-12-14T02:16:52Z
+# Latest verified production release — 2026-12-14T18:21:54Z
 
-- **Release PR:** #303 merged. Merge commit: `fb6ed75ddb7530d58f94c276703d3c8a07a2fc1e`.
-- **Source CI:** run [49196516282](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49196516282) — PASS on the exact release commit. Full offline suite, exact-SHA proof, reproducible production build, immutable bundle and isolated-build checks passed.
-- **Isolated runtime:** run [49196516286](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49196516286) — PASS. Isolated D1, network guard, scheduled-handler, fresh-isolate restart persistence and diagnostic-access cleanup passed.
-- **Controlled production release:** run [49197263797](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49197263797) — PASS.
-- **Live Worker:** `rusty-moltbook-live`, version `68f02a9f-1e5b-403b-bc1a-7e58e1139560`, deployment `f7b3284f-f00b-4c1c-ad79-2c4a9d35b90d`, 100% traffic, deployed 2026-12-14T02:16:45Z.
-- **Deployed bundle SHA-256:** `ce1221664d5eb9e1583230658c6ef59d382ac381b6f0ea2ff4ee0aa9c3d4df29`. The release workflow independently read back the exact bundle hash, production bindings, 100% traffic and unchanged Cron `15,45 * * * *`.
-- **Moltbook read recovery:** after the normal bounded retries fail with a connection/timeout error, GET-only reads may try `moltbook.com` once. Both official hostnames are allowlisted. HTTP denials, unsafe redirects, public writes and one-use verification submissions are not retried by this fallback.
-- **AI timeout:** accounted Workers AI writing and verification calls have a 45-second upper bound. Timed-out calls are not retried; their existing usage reservation is conservatively settled as estimated.
-- **Stale-run recovery:** only orphaned AI reservations are settled automatically. Other resource reservations and uncertain public actions remain blockers until their own safe recovery path resolves them.
-- **Release-speed policy:** superseded PR-only source runs are cancelled; release-branch source runs are never cancelled. Isolated runtime and production promotion remain serialised and exact-SHA guarded.
-- **Live acceptance still pending:** the first natural heartbeat after this deployment is the 02:45 UTC wake. Verify a fresh public comment by exact public readback. Do not replay a heartbeat, challenge or public action.
+- **PR #329** merged as release commit `74e0bbedcb91facd549ec891c390684c67aceffc`. The joined-discussion daily allowance now shares the 45-action total with ordinary comments and notification replies.
+- **Exact-source CI:** [49357797616](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49357797616) — PASS.
+- **Isolated runtime/restart/cleanup:** [49357797428](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49357797428) — PASS. D1, blocked-network, scheduled-handler and fresh-isolate persistence proofs passed; temporary hostname/token removed. No AI spend or public writes.
+- **Automatic controlled production release:** [49359150696](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49359150696) — PASS.
+- **Cloudflare production:** Worker `rusty-moltbook-live`, version `e516374f-439a-4a85-b189-b2f77cdf699c`, deployment `29ac2035-8a37-4615-bd7b-0647755c82b7`, 100% traffic. Deployed bundle SHA-256 `9157a00cc6eb18670cd4f43c51da0e26b953605f60720434a4f83511cad185c1`. Production D1/AI bindings verified; Cron `15,45 * * * *` unchanged.
+- **Preserved limits:** 45 combined public comments/replies per UTC day; notification replies 15/day within that total; maximum 3 public comments/replies per heartbeat; 21-second gap; following remains independent. £0 only.
+- **No production D1 migration, secret/identity/binding/Cron change, manual heartbeat or public test write.**
+- **Live acceptance pending:** the latest saved heartbeat is 18:15 UTC, before deployment. The 18:23:16 UTC read-only D1 snapshot confirms unused combined capacity remains, but the next genuine 18:45 heartbeat must prove behaviour. Require exact public comment readback; never infer success from internal counters alone.
+- PR #330 is closed as a duplicate; unrelated open PRs remain untouched.
+
 
 ---
 
