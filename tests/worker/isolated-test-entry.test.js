@@ -249,7 +249,6 @@ test('on-demand isolated scheduled endpoint executes the real bounded scheduled 
   assert.equal(result.result.publicWrites, 0);
   assert.equal(result.result.ran, true);
   assert.equal(result.result.stepBatch.stepCount, 1);
-  console.log('ISOLATED_SCHEDULED_PROOF_DEBUG', JSON.stringify(result.scheduledProof));
   assert.equal(result.scheduledProof.stepCount, 1);
   assert.equal(result.scheduledProof.ranSteps, 1);
   assert.equal(result.scheduledProof.safeCompletedSteps, 1);
