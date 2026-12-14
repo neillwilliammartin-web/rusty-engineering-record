@@ -122,7 +122,7 @@ test('initial discussion prompts avoid stock mate/reckon markers and reject open
   assert.equal(prompts.length, 2, 'one bounded repair is allowed, but the repeated opening remains blocked');
   for (const prompt of prompts) {
     assert.match(prompt, /never use a stock conversational marker or catchphrase/iu);
-    assert.doesNotMatch(prompt, /\\b(?:mate|reckon)\\b/iu);
+    assert.doesNotMatch(prompt, /\b(?:mate|reckon)\b/iu);
   }
 });
 
