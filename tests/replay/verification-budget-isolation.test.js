@@ -23,11 +23,11 @@ test('exhausting verification-check AI allowance does not stop notification writ
   }, { clock, fetchImpl: async () => { throw new Error('offline test must not use network'); } });
 
   const verificationReservation = await runtime.repository.reserveUsage(
-    'aiVerificationChecks', 2_520, 'verification-budget-exhaustion-seed', now
+    'aiVerificationChecks', 3_240, 'verification-budget-exhaustion-seed', now
   );
   assert.equal(verificationReservation.ok, true);
-  const settledVerification = await runtime.repository.settleUsage(verificationReservation.reservation.id, 2_520, { usageSource: 'measured' });
-  assert.equal(settledVerification.actual, 2_520);
+  const settledVerification = await runtime.repository.settleUsage(verificationReservation.reservation.id, 3_240, { usageSource: 'measured' });
+  assert.equal(settledVerification.actual, 3_240);
 
   const notificationDraft = await runtime.writing.draftComment({
     kind: 'comment',
