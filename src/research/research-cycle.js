@@ -858,9 +858,17 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             // duplicates repair work, spends more Neurons and builds a stale backlog.
             const canRepair = false;
             const transientProviderFailure = ['ai-request-failed', 'ai-provider-error', 'ai-provider-timeout'].includes(reason);
+            const budgetDeferred = isAiBudgetUnavailable(reason);
+            const nextDraftAttemptCount = budgetDeferred ? priorDraftAttemptCount : priorDraftAttemptCount + 1;
+            // Only retry a definite transient provider outage once. Content that
+            // has no useful contribution or fails editorial/self-check is terminal.
+            const retryTransientOnce = transientProviderFailure && nextDraftAttemptCount <= 1;
+            const terminalSkip = !budgetDeferred && !retryTransientOnce;
             const updated = {
               ...candidateRecord,
-              status: canRepair || isAiBudgetUnavailable(reason) ? 'ai-deferred' : 'ai-skipped',
+              status: canRepair || budgetDeferred ? 'ai-deferred' : 'ai-skipped',
+              draftAttemptCount: nextDraftAttemptCount,
+              terminalSkip,
               lastDraftAttemptAt: observedAt,
               lastDraftReason: reason,
               ...(qaFailure ? {
@@ -869,11 +877,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               } : {}),
               nextAttemptAt: canRepair
                 ? new Date(nowMs + 30 * 60_000).toISOString()
-                : isAiBudgetUnavailable(reason)
+                : budgetDeferred
                   ? new Date(Math.floor(nowMs / 86_400_000) * 86_400_000 + 86_400_000).toISOString()
                   : null,
-              skipUntil: (qaFailure && !canRepair) || reason === 'no-worthy-contribution' || transientProviderFailure
-                ? new Date(nowMs + 24 * 60 * 60_000).toISOString() : null
+              skipUntil: retryTransientOnce ? new Date(nowMs + 24 * 60 * 60_000).toISOString() : null
             };
             await repository.saveResearchRecord(updated);
             summary.initialCommentsSkipped += 1;
@@ -885,7 +892,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             comments.some(comment => commentSimilarity(comment.text, commentText) >= 0.72) ||
             commentSimilarity(postBody, commentText) >= 0.82;
           if (duplicate || commentText === '[SKIP]') {
-            await repository.saveResearchRecord({ ...candidateRecord, status: 'ai-skipped', lastDraftAttemptAt: observedAt, lastDraftReason: 'comment-self-check-failed', skipUntil: new Date(nowMs + 24 * 60 * 60_000).toISOString() });
+            await repository.saveResearchRecord({ ...candidateRecord, status: 'ai-skipped', draftAttemptCount: priorDraftAttemptCount + 1, terminalSkip: true, lastDraftAttemptAt: observedAt, lastDraftReason: 'comment-self-check-failed', skipUntil: null });
             summary.initialCommentsSkipped += 1;
             continue;
           }
@@ -908,6 +915,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           await repository.saveJob(job);
           await repository.saveResearchRecord({
             ...candidateRecord, status: 'join-queued', joinJobId: job.id,
+            draftAttemptCount: priorDraftAttemptCount + 1, terminalSkip: false,
             joinDraftedAt: observedAt, joinDraftText: commentText,
             lastDraftReason: null, draftQaAttemptCount: 0, draftQaFeedback: null,
             nextAttemptAt: null, skipUntil: null
