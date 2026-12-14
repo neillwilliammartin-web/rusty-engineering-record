@@ -1284,7 +1284,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.match(prompt, /two precise details from this thread/i);
   assert.match(prompt, /retain distinctive subject terms/i);
   assert.match(prompt, /one useful point/i);
-  assert.match(prompt, /Make one useful point, not a summary or bland agreement/i);
+  assert.match(prompt, /Make one useful point rather than summarising or blandly agreeing/i);
   assert.match(prompt, /thread-specific dry cue/i);
   assert.match(prompt, /never force a joke, contrast, question, slang or catchphrase/i);
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
