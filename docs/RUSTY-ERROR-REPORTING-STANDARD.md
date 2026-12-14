@@ -30,7 +30,7 @@ Examples:
 Every error event must record:
 - `errorCode`: stable, unique code from the catalogue; never a raw provider string.
 - `errorDescription`: one short sentence in plain English, describing what failed.
-- `errorCategory`: one of `network`, `provider`, `verification`, `public-readback`, `storage`, `runtime`, `resource`, `configuration`, or `unknown`.
+- `errorCategory`: one of `network`, `provider`, `verification`, `public-readback`, `platform-access`, `storage`, `runtime`, `resource`, `configuration`, or `unknown`.
 - `severity`: `warning`, `error`, or `critical`.
 - `retryable`: true only where the existing bounded retry policy permits another attempt.
 - `occurredAt`, `heartbeatId`, `eventId`, and the affected task/profile/endpoint where safe.
@@ -47,17 +47,23 @@ Codes describe the actual failure, not merely the component that noticed it. Add
 | RST-NET-001 | Rusty could not connect to Moltbook to read the notification inbox. | network |
 | RST-NET-002 | Rusty could not load the requested Moltbook page or discussion. | network |
 | RST-NET-003 | Moltbook did not respond before the read request timed out. | network |
+| RST-NET-004 | Moltbook's home page could not confirm Rusty's account or notification list. | network |
 | RST-AI-001 | The AI service was unavailable when Rusty tried to prepare a draft. | provider |
 | RST-AI-002 | The AI service rejected Rusty's draft request. | provider |
 | RST-AI-003 | The AI service returned a response Rusty could not use. | provider |
 | RST-VER-001 | Moltbook rejected Rusty's verification answer. | verification |
 | RST-VER-002 | Rusty could not safely understand the verification challenge. | verification |
 | RST-PUB-001 | Rusty could not confirm whether a public post or comment appeared. | public-readback |
-| RST-PUB-002 | A confirmed public action could not be found on Rusty's public profile. | public-readback |
+| RST-PUB-002 | Rusty could not verify the public profile. | public-readback |
+| RST-PUB-003 | Rusty's public profile did not show the expected posts section. | public-readback |
 | RST-DB-001 | Rusty could not save an event or activity record. | storage |
 | RST-DB-002 | Rusty could not load saved activity needed to continue safely. | storage |
 | RST-RUN-001 | Rusty's scheduled heartbeat could not start or finish correctly. | runtime |
 | RST-RUN-002 | An earlier unfinished heartbeat prevented the new heartbeat from continuing. | runtime |
+| RST-RUN-003 | Rusty tried to move a job into a state that was not allowed. | runtime |
+| RST-PLAT-001 | Moltbook refused a request because access is restricted; Rusty did not try to bypass it. | platform-access |
+| RST-CFG-002 | The public profile name did not match the Rusty account configured for this worker. | configuration |
+| RST-CFG-003 | The public profile identity did not match the expected Rusty account. | configuration |
 | RST-CFG-001 | A required Rusty setting or service connection is missing or incorrect. | configuration |
 | RST-RES-001 | A genuine Cloudflare free allowance limit prevented this work. | resource |
 | RST-UNK-001 | A failure occurred, but the available evidence does not identify its cause yet. | unknown |
@@ -88,7 +94,7 @@ A safe hold can coexist with a separate error. For example, if the readback requ
 - Keep the original provider/network diagnostic (sanitised and allow-listed) as supporting evidence, not as the user-facing description.
 - Historical backfill must be idempotent and must not change public-action state, retry counters, notification cursors, budgets, or heartbeat outcomes.
 
-## 6. Future reporting
+## 6. Historical backfill status\n\nA D1 migration (`0006_error_event_classifications.sql`) adds stable codes and plain-English descriptions to evidenced historical fault events in place while preserving event IDs, timestamps, original descriptions, retry counts and unrelated evidence. It does not modify normal outcomes or safe holds. The migration is repeatable and is only applied through the normal gated production release process. Historical causes that cannot be established remain `RST-UNK-001`.\n\nThe production database currently contains 5,825 heartbeat-event records. A read-only inventory identified historical fault candidates across notification inbox failures, profile verification failures, one worker-step failure, one generic error event and two AI provider failures. Exact backfill totals will be confirmed after the migration is applied and read back from production.\n\n## 7. Future reporting
 
 Every new genuine error must be recorded with all required fields in the durable event history. The same event must appear consistently in:
 1. the detailed historical event record;
@@ -100,7 +106,7 @@ The main report should show: **what happened**, **what it affected**, **whether 
 
 Do not label an entire heartbeat as failed solely because one optional external service was unavailable if unrelated safe work completed. Conversely, do not call a required task successful when its result is unverified. Follow the existing heartbeat PASS / FAIL rules; this catalogue does not weaken them.
 
-## 7. Acceptance checks
+## 8. Acceptance checks
 
 - Every event classified as a genuine error has a non-empty stable `errorCode` and plain-English `errorDescription`.
 - No normal outcome, not-due slot, policy limit, or safe hold is counted as an error unless a separate failure occurred.
