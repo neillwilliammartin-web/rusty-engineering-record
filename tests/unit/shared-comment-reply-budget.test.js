@@ -10,6 +10,7 @@ test('shared daily budget uses the repository combined total including joined di
     async getBudgetSnapshot(bucket, at) {
       assert.equal(bucket, 'commentReplyAttempts');
       assert.equal(at, now);
+      // D1's commentReplyAttempts snapshot already includes joined-discussion reservations.
       return { dayUtc, committed: 31, status: 'available' };
     }
   };
