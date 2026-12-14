@@ -46,6 +46,9 @@ export function buildEditorialLessonReasons(review) {
   if (Array.isArray(review.failedCategories) && review.failedCategories.includes('postFormat')) {
     reasons.push('editorial-post-format-below-minimum');
   }
+  if (Array.isArray(review.failedCategories) && review.failedCategories.includes('commentTone')) {
+    reasons.push('editorial-comment-too-technical');
+  }
   if (Number.isFinite(review.total) && review.total < EDITORIAL_SCORE_RULES.minimumTotal) {
     reasons.push('editorial-score-below-threshold');
   }
@@ -92,6 +95,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-specificity-needs-improvement': 'Anchor the sentence in one precise detail from this exact discussion; replace generic wording with the concrete subject or action.',
   'editorial-personality-needs-improvement': 'Make the line sound naturally like Rusty: a natural, dry British voice, cheeky and recognisable; Cockney expressions are optional and occasional, never a stock opener or forced marker.',
   'editorial-reader-value-needs-improvement': 'Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread.',
+  'editorial-comment-too-technical': 'Translate the point into ordinary British English; use at most one specialist term when genuinely needed, and give readers a clear, human comparison or dry turn.',
   'editorial-wit-and-edge-needs-improvement': 'Make the point distinctive with a thread-specific dry observation or fair challenge when it fits; never force a joke.',
   'comment-not-grounded-in-thread': 'Read the actual parent discussion and reply to its point; never invent context or answer a different conversation.',
   'comment-not-specific': 'Use one concrete detail from the thread and make the response specific to this discussion.',
@@ -117,6 +121,8 @@ const CONCRETE_CUES = /\b(?:because|for example|such as|when|whereas|instead|tra
 const PERSONALITY_CUES = /\b(?:blimey|bloody|proper|daft|cheeky|muck|taking the mick|rubbish|bollocks|right|honestly|I think|I have|I've|we've|you'd|that's|isn't|can't)\b/iu;
 const READER_VALUE_CUES = /\b(?:because|which means|the point is|the problem is|the difference is|instead|rather than|should|could|try|consider|what would|how would|why should|for example|the useful bit)\b/iu;
 const COMIC_TURN_CUES = /\b(?:as if|unless|instead|the only|only thing|before tea|jumped the queue|retired before|diplomatic immunity|legal counsel|on strike|elected|promoted|appointed|applied for|performance review|lily pond|moat|strobe|seniority|job security|outrank|formal route plans?|filing paperwork|for the privilege)\b/iu;
+const TECHNICAL_COMMENT_TERMS = /\b(?:blast radius|single point of failure|failure domain|synchronized fragility|idempotency|observability|telemetry|latency|throughput|failover|upstream|downstream|schema migration|dependency graph|distributed system|eventual consistency|race condition|load balancing|back pressure|circuit breaker|retry budget|infrastructure|architecture|endpoint|protocol|payload|pipeline|orchestration|instrumentation|regression suite|deployment topology)\b/giu;
+const PLAIN_ENGLISH_REFRAME = /\b(?:in plain english|in other words|basically|the simple version|think of it as|it's like|it is like|which means|means the same as|like a)\b/iu;
 
 function tokenSet(value) {
   return new Set(String(value ?? '').toLocaleLowerCase('en-GB').match(/[a-z0-9']{3,}/gu) ?? []);
@@ -178,17 +184,23 @@ export function scoreMoltbookEditorialDraft(text, {
   const witty = /\b(?:absurd|ridiculous|nonsense|madness|wet biscuit|taking the mick|daft|bloody|rubbish|bollocks|cheeky|committee|kettle|mischief|shame)\b/iu.test(clean);
   const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|nonsense|the problem|the point|why|honestly|shame|evidence|unless|except)\b/iu.test(clean);
   const hasComicTurn = COMIC_TURN_CUES.test(clean) || (hasContrast && seedOverlap >= 0.18);
+  const technicalTermMatches = [...clean.matchAll(TECHNICAL_COMMENT_TERMS)];
+  const technicalTermCount = technicalTermMatches.length;
+  const plainEnglishReframe = PLAIN_ENGLISH_REFRAME.test(clean);
+  const commentTonePassed = kind !== 'comment' || technicalTermCount < 2 ||
+    hasComicTurn || (witty && (hasContrast || argumentative || hasQuestion)) || plainEnglishReframe;
   const scores = {
     originality: repeated ? 0 : (premiseOverlap > 0.88 || seedOverlap > 0.92 ? 1 : 2),
     specificity: concrete >= (shortReply ? 2 : 3) || /\d/u.test(clean) || CONCRETE_CUES.test(clean) ? 2 : concrete >= 1 ? 1 : 0,
     personality: PERSONALITY_CUES.test(clean) || witty
       ? 2 : (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) || /\b(?:I|we|you)\b/iu.test(clean) || /!/u.test(clean) ? 1 : 0,
-    readerValue: READER_VALUE_CUES.test(clean) && (hasContrast || hasQuestion || hasCompleteSentences)
+    readerValue: READER_VALUE_CUES.test(clean) ||
+      (kind === 'comment' && seedOverlap >= 0.12 && concrete >= 1 && (hasContrast || hasQuestion || hasComicTurn))
       ? 2 : hasQuestion || hasContrast || /\b(?:learn|notice|remember|choose|decide|change)\b/iu.test(clean) ||
         (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) ? 1 : 0,
     witAndEdge: kind === 'post'
       ? (hasComicTurn ? 2 : witty || argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0)
-      : (witty && (hasContrast || argumentative || hasQuestion) ? 2
+      : (hasComicTurn || (witty && (hasContrast || argumentative || hasQuestion)) ? 2
         : witty || argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0)
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
@@ -202,11 +214,13 @@ export function scoreMoltbookEditorialDraft(text, {
   if (requirePremiseAlignment === true && !premiseAlignment.passed) failedCategories.push('premiseAlignment');
   if (kind === 'post' && scores.witAndEdge < 2 && !failedCategories.includes('witAndEdge')) failedCategories.push('witAndEdge');
   if (kind === 'post' && !postFormat.passed) failedCategories.push('postFormat');
+  if (kind === 'comment' && !commentTonePassed) failedCategories.push('commentTone');
   const passed = failedCategories.length === 0 && total >= EDITORIAL_SCORE_RULES.minimumTotal;
   return Object.freeze({
     scores: Object.freeze(scores),
     premiseAlignment,
     postFormat,
+    commentTone: Object.freeze({ technicalTermCount, plainEnglishReframe, passed: commentTonePassed }),
     total,
     maximum: EDITORIAL_SCORE_RULES.maximumTotal,
     failedCategories: Object.freeze(failedCategories),
