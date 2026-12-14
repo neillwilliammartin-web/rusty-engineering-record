@@ -263,9 +263,9 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.equal(latestRecord?.outcomeClass, 'passed');
   assert.equal(latestRecord?.sloEligible, true);
   assert.equal(latestRecord?.qualityCheckPassed, true);
-  assert.equal(latestRecord?.firstPass, false);
+  assert.equal(latestRecord?.firstPass, true, 'the new opening is distinct from the first accepted comment');
   assert.equal(latestRecord?.finalPass, true);
-  assert.equal(latestRecord?.repairAttempts, 1);
+  assert.equal(latestRecord?.repairAttempts, 0);
 
   const third = await runtime.writing.draftComment({
     purpose: 'community-comment',
