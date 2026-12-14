@@ -1,6 +1,7 @@
 import { createJob, transitionJob } from '../domain/jobs.js';
 import { saveConfirmedConversationRecord } from './conversation-record.js';
 import { createPublicActionIntent, resolvePublicAction } from '../domain/public-actions.js';
+import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
 
 const WRITE_GAP_MS = 21_000;
 
@@ -162,7 +163,11 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     throw new TypeError('follow or thread participation job required');
   }
   const requiredMethods = ['saveIntent', 'recordOutcome', 'updateJob', 'reserveCommunityAction',
-    'markCommunityActionUncertain', 'settleCommunityAction', 'releaseCommunityAction'];
+    'markCommunityActionUncertain', 'settleCommunityAction', 'releaseCommunityAction',
+    'getCommunityActionReservation'];
+  if (job.kind === 'thread-participation') {
+    requiredMethods.push('getBudgetSnapshot', 'getCommunityActionBudgetSnapshot');
+  }
   const missingStorageMethods = requiredMethods.filter(method => typeof storage?.[method] !== 'function');
   if (!storage || missingStorageMethods.length) {
     return { status: 'safe-work-pending', reason: `community-action-budget-store-unavailable:${missingStorageMethods.join(',')}`, publicWrites: 0, ordinaryCommentsSent: 0 };
@@ -188,6 +193,32 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       const held = transitionJob(job, 'held', { reason: 'follow-state-evidence-stale' });
       await saveJob(held, storage, jobs);
       return { status: 'held', job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsSent: 0 };
+    }
+  }
+
+  const proposedReservationKey = reservationKey(job, observedAt);
+  let existingCommunityReservation = null;
+  try {
+    existingCommunityReservation = await storage.getCommunityActionReservation(proposedReservationKey);
+  } catch {
+    return { status: 'safe-work-pending', reason: 'community-action-budget-store-unavailable', publicWrites: 0, ordinaryCommentsSent: 0 };
+  }
+  if (job.kind === 'thread-participation' &&
+      (!existingCommunityReservation || existingCommunityReservation.status === 'released')) {
+    const sharedBudget = await getSharedCommentReplyBudget(storage, observedAt);
+    if (!sharedBudget.ok) {
+      const held = transitionJob(job, 'held', { reason: 'shared-comment-reply-budget-unavailable' });
+      await saveJob(held, storage, jobs);
+      return { status: 'held', job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsSent: 0 };
+    }
+    if (sharedBudget.committed >= sharedBudget.limit) {
+      const deferred = transitionJob(job, 'deferred', {
+        reason: 'shared-comment-reply-daily-limit',
+        nextAttemptAt: nextMidnight(observedAt)
+      });
+      await saveJob(deferred, storage, jobs);
+      return { status: 'deferred', job: deferred, reason: deferred.reason,
+        nextAttemptAt: deferred.nextAttemptAt, publicWrites: 0, ordinaryCommentsSent: 0 };
     }
   }
 
@@ -217,10 +248,8 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   let reserved;
   try {
     const stableKey = reservationKey(job, observedAt);
-    const existingReservation = typeof storage.getCommunityActionReservation === 'function'
-      ? await storage.getCommunityActionReservation(stableKey) : null;
-    if (existingReservation && existingReservation.status !== 'released') {
-      reserved = { ok: true, reservation: existingReservation, reused: true };
+    if (existingCommunityReservation && existingCommunityReservation.status !== 'released') {
+      reserved = { ok: true, reservation: existingCommunityReservation, reused: true };
     } else {
       reserved = await storage.reserveCommunityAction({
         idempotencyKey: stableKey,
