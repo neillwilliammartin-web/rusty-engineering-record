@@ -79,7 +79,7 @@ export function scoreRepetition(candidate, history = []) {
   return scorePrepared(prepareFingerprint(candidate), history.map(prepareFingerprint));
 }
 
-export function validateIdeaBank(cards, { minimumCards = 300 } = {}) {
+export function validateIdeaBank(cards, { minimumCards = 450 } = {}) {
   const errors = [];
   if (!Array.isArray(cards)) return { valid: false, errors: ['Idea bank must be a list'] };
   if (cards.length < minimumCards) errors.push(`Idea bank needs at least ${minimumCards} cards; found ${cards.length}`);
