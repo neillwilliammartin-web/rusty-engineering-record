@@ -772,7 +772,7 @@ test('imports sanitized coverage for every retired verification failure record',
   assert.equal(fixture.sanitisation.includes('Challenge text'), true);
   assert.match(fixture.sanitisation, /excluded/u);
   const coverage = {
-    'require-clear-evidence': 'rejects evidence phrases that are not present in the actual puzzle',
+    'require-clear-evidence': 'replaces an unsupported operand quote only with the unique source-grounded phrase',
     'operand-or-unit-selection-ambiguous': 'rejects mixed physical units when both quoted values are present',
     'total-request': 'explicit force totals pass when the same direction is stated',
     'operation-not-established': 'explicit force totals pass when the same direction is stated',
@@ -1343,7 +1343,7 @@ test('Rusty recovers a unique source-grounded operand without an extra correctio
   assert.equal(out.verificationAttemptCount, 2);
   assert.equal(saved.solverAttempts.length, 2);
   assert.deepEqual(saved.verifiedInterpretation.solverPasses, [1, 2]);
-  assert.equal(saved.verifiedInterpretation.evidence.operandA, s.aE);
+  assert.equal(saved.verifiedInterpretation.evidence.operandA, 'twenty');
   assert.equal(submissions, 1);
 });
 
