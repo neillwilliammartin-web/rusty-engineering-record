@@ -783,7 +783,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             : 'Write one original 8–18-word sentence, never more than 25 words, with terminal punctuation. Output only the comment.'
           : 'For comments, write one complete sentence, ideally 8–18 words and never more than 25. No multi-sentence exception, padding, waffle, therapist or lecturer voice, or forced slang; answer the actual point in Rusty’s cheeky, curious voice.';
     const briefLimit = Number.isFinite(Number(maxInputChars)) ? Number(maxInputChars) : 6_000;
-    const compactBriefSource = writingBrief && typeof writingBrief === 'object' ? writingBrief : brief;
+    const compactBriefSource = sanitizeWritingBriefValue(writingBrief && typeof writingBrief === 'object' ? writingBrief : brief);
     const compactItem = value => {
       if (typeof value === 'string') return value.slice(0, 140);
       if (!value || typeof value !== 'object') return value;
@@ -828,7 +828,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                   category: briefText(item?.category, 18),
                   guidance: 'Use the category only; never reuse the card premise, joke or wording.'
                 })).filter(item => item.category) : [],
-            recentHistory: selectRecentWritingHistory(brief.recentHistory, 4).map((item, index) => ({
+            recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map((item, index) => ({
               text: briefText(item?.text, 32),
               category: briefText(item?.category ?? item?.topicKey, 18),
               jokeMechanism: briefText(item?.jokeMechanism, 18),
