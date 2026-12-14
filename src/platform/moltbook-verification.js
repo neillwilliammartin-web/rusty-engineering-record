@@ -2172,12 +2172,15 @@ export function createMoltbookVerificationHandler({
     const sourceHasExplicitOperationCue = operationCuePhrases.some(phrase =>
       explicitOperationCuePhrases.has(phrase));
     const repeatedGroundedOperationFailure = Boolean(sharedDeterministicFailure) &&
-      (sharedDeterministicFailure === 'force-direction-ambiguous' || !sourceHasExplicitOperationCue) &&
       attempts[0].operandA === attempts[1].operandA &&
       attempts[0].operandB === attempts[1].operandB &&
       attempts[0].operator === attempts[1].operator &&
-      attempts[0].evidence?.operation === attempts[1].evidence?.operation &&
-      attempts[0].evidence?.question === attempts[1].evidence?.question;
+      attempts[0].evidence?.operandA === attempts[1].evidence?.operandA &&
+      attempts[0].evidence?.operandB === attempts[1].evidence?.operandB &&
+      (sharedDeterministicFailure === 'force-direction-ambiguous' ||
+        (!sourceHasExplicitOperationCue &&
+          attempts[0].evidence?.operation === attempts[1].evidence?.operation &&
+          attempts[0].evidence?.question === attempts[1].evidence?.question));
 
     // Rusty gets one bounded correction opportunity for correctable local
     // failures. The failed checks are fed back as learning guidance; no answer
