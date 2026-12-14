@@ -613,10 +613,77 @@ test('challenge solver distinguishes an identical-force-source count from vector
   assert.equal(prompts.length, 2);
   for (const prompt of prompts) {
     assert.match(prompt, /shortest source phrase proving the operation/u);
-    assert.match(prompt, /count of identical force sources multiplies the per-source magnitude as a dimensionless scalar/u);
-    assert.match(prompt, /not vector addition/u);
+    assert.match(prompt, /each engine has twelve newtons and three engines push together means 12 × 3, not vector addition/iu);
+    assert.match(prompt, /Count only the same clearly named source/iu);
+    assert.match(prompt, /if text says “thirty two”, quote “thirty two”, not 32/iu);
     assert.match(prompt, /Separate force vectors require explicit same\/opposite direction; scalar counts of identical sources do not/u);
     assert.doesNotMatch(prompt, /total force still requires explicit direction/u);
+  }
+});
+
+
+test('scrambled same-source force counts are reconstructed from grounded wording without relaxing confidence', async () => {
+  const challenge = String.raw`EaCh] LoOooB.StErR Um^ HaS/ tHiRtY TWo {nOoToNs} ClAw| FoRcE~ AnD- TwO <lo.bSt ErrR> LoBoRs/ PuSh\\ ToGeThEr, WhAt'S] ToTaL^ FoRcE?`;
+  const modelAnswer = {
+    operandA: 32, operandB: 2, operator: '+', confidence: 0.99,
+    aE: '32{nOoToNs}', bE: '2',
+    opE: 'two lobsters push together', qE: "What's total force?"
+  };
+  const submissions = [];
+  let solverCalls = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00.000Z'),
+    solveChallenge: async () => { solverCalls += 1; return modelAnswer; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true, content_type: 'comment', content_id: 'same-source-force-count' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_same_source_force_count',
+    challenge_text: challenge,
+    expires_at: '2026-12-08T02:00:00.000Z'
+  } } });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(solverCalls, 2, 'two independent parses are still required');
+  assert.deepEqual(submissions, [{
+    verification_code: 'moltbook_verify_same_source_force_count',
+    answer: '64.00'
+  }]);
+  assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+  assert.ok(result.verificationAttempts.every(attempt => attempt.evidenceDerivedFromSource));
+});
+
+test('same-source force-count repair refuses different source nouns and keeps the 95 percent confidence floor', async () => {
+  const base = 'Each lobster has thirty two newtons claw force and two crabs push together, what is the total force?';
+  const differentSource = {
+    operandA: 32, operandB: 2, operator: '+', confidence: 0.99,
+    aE: 'thirty two newtons', bE: 'two crabs',
+    opE: 'push together', qE: 'what is the total force?'
+  };
+  const lowConfidence = {
+    ...differentSource, bE: 'two lobsters', confidence: 0.90
+  };
+  for (const [challenge, answer, code] of [
+    [base, differentSource, 'moltbook_verify_different_force_sources'],
+    [String.raw`Each lobster has thirty two newtons claw force and two lobsters push together, what is the total force?`, lowConfidence, 'moltbook_verify_low_confidence_force_count']
+  ]) {
+    const submissions = [];
+    const handler = createMoltbookVerificationHandler({
+      apiKey: 'k',
+      clock: () => Date.parse('2026-12-08T01:59:00.000Z'),
+      solveChallenge: async () => answer,
+      fetchImpl: async (_url, options) => {
+        submissions.push(JSON.parse(options.body));
+        return response({ success: true, content_type: 'comment', content_id: 'must-not-submit' });
+      }
+    });
+    const result = await handler({ success: true, data: { verification: {
+      verification_code: code, challenge_text: challenge, expires_at: '2026-12-08T02:00:00.000Z'
+    } } });
+    assert.notEqual(result.status, 'verified');
+    assert.equal(submissions.length, 0, code + ' must remain safely held');
   }
 });
 
