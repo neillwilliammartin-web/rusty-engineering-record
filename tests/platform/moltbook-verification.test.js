@@ -615,6 +615,10 @@ test('a rejected answer and feedback are saved for the next independent solve', 
   assert.equal(saved.answerSubmitted, '15.00');
   assert.equal(saved.reason, 'moltbook-rejected-verification');
   assert.equal(saved.platformFeedback.hint, 'Check the operation.');
+  assert.equal(saved.challengeReliabilityClass, 'failed');
+  assert.equal(saved.challengeSloEligible, true);
+  assert.equal(saved.challengeSloPass, false);
+  assert.equal(saved.challengeSloTarget, 0.99);
   assert.equal(saved.solverAttempts.length, 2);
   assert.equal(Object.hasOwn(saved, 'verificationCode'), false);
   assert.equal(writes.length, 1, 'a rejected answer must not be blindly retried');
@@ -2692,6 +2696,10 @@ test('recovers the live 14:17 force-product challenge from two explicit numeric 
   assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_fixture', answer: '396.00' }]);
   assert.equal(saved.at(-1).verifiedInterpretation.operandA, 33);
   assert.equal(saved.at(-1).verifiedInterpretation.operandB, 12);
+  assert.equal(saved.at(-1).challengeReliabilityClass, 'passed');
+  assert.equal(saved.at(-1).challengeSloEligible, true);
+  assert.equal(saved.at(-1).challengeSloPass, true);
+  assert.equal(saved.at(-1).challengeSloTarget, 0.99);
   assert.equal(submissions[0].answer, '396.00', 'the verified one-use submission must contain the locally checked result');
   assert.equal(saved.at(-1).verifiedInterpretation.evidence.operandA, 'thirty three');
   assert.equal(saved.at(-1).verifiedInterpretation.evidence.operandB, 'twelve');
@@ -2727,6 +2735,9 @@ test('keeps the live 14:17 force-product challenge quarantined when the independ
     'the first high-confidence parse is recovered only from the exact numeric phrases');
   assert.equal(submissions, 0, 'one failed independent parse must prevent the one-use challenge submission');
   assert.equal(out.learningRecordSaved, true);
+  assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
+  assert.equal(saved.at(-1).challengeSloEligible, false);
+  assert.equal(saved.at(-1).challengeSloPass, false);
   assert.equal(saved.at(-1).challengeText, liveForceProductReplay.challengeText);
   assert.equal(Object.hasOwn(saved.at(-1), 'verificationCode'), false);
 });
