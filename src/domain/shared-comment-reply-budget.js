@@ -12,7 +12,9 @@ export async function getSharedCommentReplyBudget(storage, now) {
   try {
     const shared = await storage.getBudgetSnapshot('commentReplyAttempts', now);
     const committed = Number(shared?.committed);
-    if (!Number.isFinite(committed) || committed < 0 || shared?.status === 'unknown') {
+    const dayUtc = new Date(Date.parse(now)).toISOString().slice(0, 10);
+    if (shared?.dayUtc !== dayUtc || !Number.isFinite(committed) ||
+        committed < 0 || shared?.status === 'unknown') {
       return { ok: false, reason: 'shared-comment-reply-budget-snapshot-incomplete' };
     }
     return {
