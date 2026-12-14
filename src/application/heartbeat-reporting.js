@@ -412,6 +412,10 @@ export function buildHeartbeatReport({
           initialThreadsChecked: event.details?.initialThreadsChecked ?? summary.initialThreadsChecked ?? 0,
           initialCommentsQueued: event.details?.initialCommentsQueued ?? summary.initialCommentsQueued ?? 0,
           initialCommentsSkipped: event.details?.initialCommentsSkipped ?? summary.initialCommentsSkipped ?? 0,
+          followJobsQueued: event.details?.followJobsQueued ?? summary.followJobsQueued ?? 0,
+          followCandidatesEligible: event.details?.followCandidatesEligible ?? summary.followCandidatesEligible ?? 0,
+          followPlanning: summary.followPlanning && typeof summary.followPlanning === 'object'
+            ? summary.followPlanning : null,
           warningCount: event.details?.warningCount ?? summary.warningCount ?? summary.warnings ?? 0
         };
       }),
