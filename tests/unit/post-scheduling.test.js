@@ -96,6 +96,7 @@ test('an uncertain accepted scheduled post is held for readback and never requeu
     liveStartedAt: '2026-12-13T00:00:00.000Z'
   });
   assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.jobs.get(jobId).reason, 'post-visible-verification-pending');
   assert.equal(repository.slots.get(slot.key).state, 'held');
   assert.equal(repository.jobs.size, 5);
 });
@@ -107,7 +108,7 @@ test('a visible but unverified post remains held and cannot be mistaken for a co
   const payload = { text: 'Visible but still pending verification.' };
   const existingJob = createJob({
     id: jobId, idempotencyKey: 'post-slot:' + slot.key, priority: 1,
-    state: 'queued', reason: 'scheduled-original-post', kind: 'post',
+    state: 'completed', reason: 'public-readback-confirmed-verification-pending', kind: 'post',
     sourceId: slot.key, payload, scheduledAt: slot.scheduledAtUtc,
     createdAt: '2026-12-14T12:16:00.000Z'
   });
@@ -122,7 +123,7 @@ test('a visible but unverified post remains held and cannot be mistaken for a co
       transportOutcome: 'accepted', publicReadback: 'visible-unverified',
       submissionEvidence: { remoteId: 'pending-post-id', verificationRequired: true,
         verificationStatus: 'quarantined', verified: false },
-      resolution: { state: 'uncertain', retryable: false, reason: 'post-visible-verification-pending' }
+      resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed-verification-pending' }
     }]
   });
   await ensureDailyPostJobs({
