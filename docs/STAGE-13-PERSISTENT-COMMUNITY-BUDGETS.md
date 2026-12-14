@@ -2,6 +2,10 @@
 
 Date: 7 December 2026
 
+## Current release update — 14 December 2026
+
+The live Worker had allowed joined-discussion reservations to reach a separate 30-action ceiling while leaving those actions out of the shared comment/reply total. The current fix raises the joined-discussion allowance to 45 and checks the combined ordinary/notification ledger plus joined-discussion reservations before any new public action. This lets joined discussions use otherwise-unused notification capacity without exceeding 45 total. If either durable counter cannot be read, Rusty holds the new action. The 15/day notification-reply lane cap and 3-per-heartbeat cap remain unchanged.
+
 ## What is built
 
 A durable reservation design now exists for the two independent community-action budgets:
