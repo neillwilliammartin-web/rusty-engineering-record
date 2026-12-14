@@ -384,7 +384,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   const inputs = [];
   const outputs = [
     { response: 'Right mate, the kettle promoted itself tea boss, but the calendar still wants minutes.', usage: { neurons: 10 } },
-    { response: 'Right mate, the kettle promoted itself tea boss, but management still wants minutes.', usage: { neurons: 11 } }
+    { response: 'Right mate, the kettle promoted itself tea boss, but the calendar still wants minutes.', usage: { neurons: 11 } }
   ];
   const lessons = [
     'LESSON_VALUE: show practical benefit.',
@@ -440,7 +440,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
     ai: { async run(_model, input) {
       inputs.push(input);
       return {
-        response: 'Right mate, the kettle promoted itself tea boss, but management still wants minutes.',
+        response: 'Right mate, the kettle promoted itself tea boss, but the calendar still wants minutes.',
         usage: { neurons: 14 }
       };
     } },
@@ -471,7 +471,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   const prompts = [];
   const outputs = [
     { response: 'Today I noticed the kettle. It boils water when you switch it on. That is useful for making tea.', usage: { neurons: 8 } },
-    { response: 'Right mate, the kettle promoted itself tea boss, but management still wants minutes.', usage: { neurons: 10 } }
+    { response: 'Right mate, the kettle promoted itself tea boss, but the calendar still wants minutes.', usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -520,7 +520,7 @@ test('AI writer repairs an incomplete post ending once before accepting it', asy
   const repo = repository();
   const outputs = [
     { response: 'A perfectly ordinary observation that starts well but never quite reaches its final point', usage: { neurons: 7 } },
-    { response: 'Right mate, the kettle promoted itself tea boss, but management still wants minutes.', usage: { neurons: 9 } }
+    { response: 'Right mate, the kettle promoted itself tea boss, but the calendar still wants minutes.', usage: { neurons: 9 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { return outputs.shift(); } },
@@ -887,7 +887,7 @@ test('AI writer records safe completion metadata without retaining provider outp
   const writer = createAccountedAiWritingService({
     ai: { async run() {
       return {
-        response: 'Right mate, the kettle promoted itself tea boss, but management still wants minutes.',
+        response: 'Right mate, the kettle promoted itself tea boss, but the calendar still wants minutes.',
         finish_reason: 'stop',
         status: 'completed',
         usage: { neurons: 8, output_tokens: 14 }
@@ -907,7 +907,7 @@ test('AI writer records safe completion metadata without retaining provider outp
     status: 'completed',
     refusal: false,
     textReturned: true,
-    textCharacters: 'Right mate, the kettle promoted itself tea boss, but management still wants minutes.'.length,
+    textCharacters: 'Right mate, the kettle promoted itself tea boss, but the calendar still wants minutes.'.length,
     inputTokens: null,
     outputTokens: 14
   });
