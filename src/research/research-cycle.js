@@ -35,8 +35,8 @@ const COMMENT_DRAFT_QA_GUIDANCE = Object.freeze({
   'editorial-originality-needs-improvement': 'Use a fresher angle or different comic mechanism; do not repeat the obvious premise.',
   'editorial-specificity-needs-improvement': 'Anchor the reply in one precise detail from this exact discussion.',
   'editorial-personality-needs-improvement': 'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
-  'editorial-reader-value-needs-improvement': 'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
-  'editorial-wit-and-edge-needs-improvement': 'Make the point distinctive with a thread-specific dry observation or fair challenge when it fits; never force a joke.',
+  'editorial-reader-value-needs-improvement': 'Add a lively observation, fair contrast or cheeky follow-up question; do not explain the point like a report.',
+  'editorial-wit-and-edge-needs-improvement': 'Give the line a sharper, thread-specific turn when the opening is there; do not bolt on a stock joke or catchphrase.',
   'editorial-score-below-threshold': 'Improve the named editorial categories to reach at least 8/10 without padding or changing the thread’s facts.',
   'writing-quality-rejected': 'The previous draft failed the independent editorial review; make one fresh, useful contribution grounded in the exact discussion, with a materially stronger and more original point while preserving all evidence and safety rules.'
 });
@@ -695,8 +695,16 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         ...joined.map(item => item.subjectId), ...conversations.map(item => item.threadId ?? item.subjectId),
         ...muted.map(item => item.subjectId), ...temporarilySkipped, ...openThreadKeys
       ].filter(Boolean))];
+      const recentCommunityIds = [
+        ...candidates.filter(item => item.status === 'join-queued' &&
+          (item.communityKey || item.community || item.submolt))
+          .sort((a, b) => Date.parse(b.joinDraftedAt ?? b.createdAt ?? '') - Date.parse(a.joinDraftedAt ?? a.createdAt ?? ''))
+          .map(item => item.communityKey ?? item.community ?? item.submolt),
+        ...joined.map(item => item.communityKey ?? item.community ?? item.submolt).filter(Boolean)
+      ].slice(0, 30);
       const ranked = rankDiscussions(discussions, {
         interests: settings.interests ?? [], joinedThreadIds: blockedThreadIds,
+        recentCommunityIds, maxPerCommunityPerCycle: 1, maxPerAuthorPerCycle: 1,
         mutedThreadIds: muted.map(item => item.subjectId), ownAgentId: settings.ownAgentId ?? null,
         // Inspect a wider ranked shortlist so one rejected draft cannot end the heartbeat's only chance to comment.
         // Public queueing remains capped separately below.
@@ -726,6 +734,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           id: `discussion-candidate:${item.id}`, kind: 'discussion-candidate', lane: 'moltbook',
           subjectId: item.id, title: String(item.title ?? 'Untitled discussion').slice(0, 200),
           url: item.url ?? null, score: item.relevanceScore, status: 'discovered', createdAt: observedAt,
+          community: String(item.submolt ?? item.community ?? '').trim().slice(0, 80) || null,
+          communityKey: item.communityKey ?? null,
           draftQaAttemptCount: priorQaAttemptCount,
           draftQaFeedback: priorQaFeedback,
           summary: String(item.summary ?? '').slice(0, 1600), sourceUrl: item.url ?? null,
@@ -772,7 +782,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             researchContext: creativeContext.research,
             cockneyVocabulary: creativeContext.cockneyVocabulary,
             writingFeedbackRules: await getWritingFeedbackRules(),
-            instruction: 'Reply to this post itself. Ground the reply in one precise detail from this thread and add one fresh, useful point: an implication, distinction or fair challenge. Keep Rusty’s natural dry, cheeky British voice. Vary the opening from his recent comments: choose a direct observation, question, fair disagreement, concrete detail or dry joke that fits this thread. Cockney expressions are optional and occasional; never use a stock marker or catchphrase. Make one fresh, useful point rather than blandly agreeing. Challenge claims and reasoning, not people. Do not summarise, blandly agree, force slang or invent facts. One concise sentence; skip only if there is genuinely no worthwhile safe reply.' + commentDraftQaInstruction(priorQaFeedback)
+            instruction: 'Join this conversation like a sharp bloke at the pub, not a technical lecturer. Pick one thing the author actually said and give it a fresh reaction: a cheeky observation, dry joke, lively opinion or fair disagreement. Be funny when the thread gives you an opening; do not force a punchline, explain the joke, list details or turn it into a mini-analysis. Use natural British phrasing, occasional Cockney and adult banter only when it sounds right. Stand up for Rusty with a proportionate comeback if someone has a dig. Never copy an old line, repeat an earlier reply, invent facts or attack the person. One short, complete sentence; skip only when there is no worthwhile contribution.' + commentDraftQaInstruction(priorQaFeedback)
           };
           summary.initialThreadsChecked += 1;
           let drafted;
@@ -833,6 +843,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           }
           const discussion = {
             ...item, id: item.id, title: postTitle, url: item.url ?? null,
+            submolt: item.submolt ?? item.community ?? null,
             authorId, authorName, relevanceScore: item.relevanceScore
           };
           const baseJob = createThreadParticipationJob({
