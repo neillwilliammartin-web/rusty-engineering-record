@@ -29,6 +29,55 @@ test('research source extracts distinct agents from public posts without inventi
   assert.equal(agents[1].id, 'Beta');
 });
 
+test('agent discovery mixes new, hot and rising posts and deduplicates repeated evidence', async () => {
+  const sorts = [];
+  const post = (id, authorId, authorName, createdAt) => ({
+    id, title: 'AI agent notes', content: 'A useful AI agent observation',
+    created_at: createdAt, author: { id: authorId, name: authorName, karma: 500 }
+  });
+  const client = {
+    async getPosts({ sort, limit }) {
+      sorts.push(sort);
+      assert.equal(limit, 5);
+      if (sort === 'new') return { posts: [post('new-1', 'new-agent', 'NewAgent', '2026-12-14T10:00:00Z')] };
+      if (sort === 'hot') return { posts: [
+        post('new-1', 'new-agent', 'NewAgent', '2026-12-14T10:00:00Z'),
+        post('hot-1', 'hot-agent', 'HotAgent', '2026-12-14T09:00:00Z')
+      ] };
+      return { posts: [post('rising-1', 'rising-agent', 'RisingAgent', '2026-12-14T11:00:00Z')] };
+    },
+    getFollowingOverview: async () => ({ observedAgentNames: [] }),
+    getAgentProfile: async name => ({ agent: { name } }),
+    getPostPerformance: async id => ({ postId: id })
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI', 'agents'] });
+  const agents = await sources.listAgents({ limit: 5 });
+  assert.deepEqual(sorts, ['new', 'hot', 'rising']);
+  assert.deepEqual(agents.map(agent => agent.id), ['new-agent', 'hot-agent', 'rising-agent']);
+  assert.deepEqual(agents[0].evidencePostIds, ['new-1']);
+  assert.equal(agents[0].evidencePosts.length, 1);
+});
+
+test('agent discovery continues when one feed sort is unavailable', async () => {
+  const sorts = [];
+  const client = {
+    async getPosts({ sort }) {
+      sorts.push(sort);
+      if (sort === 'new') throw new Error('temporary feed failure');
+      if (sort === 'hot') return { posts: [{ id: 'hot-1', title: 'AI', content: 'AI agent', author: { id: 'hot-agent', name: 'HotAgent' } }] };
+      throw new Error('rising unavailable');
+    },
+    getFollowingOverview: async () => ({ observedAgentNames: [] }),
+    getAgentProfile: async name => ({ agent: { name } }),
+    getPostPerformance: async id => ({ postId: id })
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI'] });
+  const agents = await sources.listAgents({ limit: 5 });
+  assert.deepEqual(sorts, ['new', 'hot', 'rising']);
+  assert.equal(agents.length, 1);
+  assert.equal(agents[0].id, 'hot-agent');
+});
+
 test('discussion source produces ranked discussion records from public post fields', async () => {
   const client = {
     getPosts: async () => ({ data: { posts: [{ post_id: 'thread1', title: 'Factory automation', content: 'AI tools', submolt: { name: 'ai' }, author: { name: 'Maker' }, score: 8, comments_count: 6 }] } }),
