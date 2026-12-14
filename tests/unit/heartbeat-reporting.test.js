@@ -565,3 +565,21 @@ test('an expected offline test adapter does not turn an unavailable inbox into a
   });
   assert.equal(report.counts.errors, 0);
 });
+
+
+test('the isolated network-disabled profile check is a safe test outcome, not a production error', () => {
+  const event = createHeartbeatEvent({
+    id: 'isolated-profile-disabled', heartbeatId: 'hb-isolated',
+    at: '2026-12-10T19:45:00.000Z', type: 'profile-check-unavailable',
+    description: 'Rusty could not confirm his public profile in the isolated test.',
+    details: { reason: 'isolated-network-disabled', available: false }
+  });
+  assert.equal(Object.hasOwn(event.details, 'errorCode'), false);
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-isolated', startedAt: '2026-12-10T19:45:00.000Z',
+    updatedAt: '2026-12-10T19:46:00.000Z', status: 'completed',
+    events: [event]
+  });
+  assert.equal(report.counts.profileChecksUnavailable, 1);
+  assert.equal(report.counts.errors, 0);
+});
