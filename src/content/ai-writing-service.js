@@ -514,7 +514,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         .map(item => ({ premise: briefText(item.premise, 70), category: briefText(item.category, 20) })),
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 3)
         .map(item => briefText(item, 180)).filter(Boolean),
-      recentHistory: (writingBrief?.recentHistory ?? []).slice(-3).map(item => ({
+      recentHistory: (writingBrief?.recentHistory ?? []).slice(-4).map(item => ({
         text: briefText(item?.text, 72),
         category: briefText(item?.category ?? item?.topicKey, 18),
         jokeMechanism: briefText(item?.jokeMechanism, 20),
@@ -547,7 +547,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         .map(item => ({ premise: briefText(item.premise, 70), category: briefText(item.category, 20) })),
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 4)
         .map(item => briefText(item, 110)).filter(Boolean),
-      recentHistory: (writingBrief?.recentHistory ?? []).slice(-6).map(item => ({
+      recentHistory: (writingBrief?.recentHistory ?? []).slice(-4).map(item => ({
         text: briefText(item?.text, 72),
         category: briefText(item?.category ?? item?.topicKey, 18),
         jokeMechanism: briefText(item?.jokeMechanism, 20),
