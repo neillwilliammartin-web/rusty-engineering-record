@@ -163,10 +163,9 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     throw new TypeError('follow or thread participation job required');
   }
   const requiredMethods = ['saveIntent', 'recordOutcome', 'updateJob', 'reserveCommunityAction',
-    'markCommunityActionUncertain', 'settleCommunityAction', 'releaseCommunityAction',
-    'getCommunityActionReservation'];
+    'markCommunityActionUncertain', 'settleCommunityAction', 'releaseCommunityAction'];
   if (job.kind === 'thread-participation') {
-    requiredMethods.push('getBudgetSnapshot', 'getCommunityActionBudgetSnapshot');
+    requiredMethods.push('getCommunityActionReservation', 'getBudgetSnapshot', 'getCommunityActionBudgetSnapshot');
   }
   const missingStorageMethods = requiredMethods.filter(method => typeof storage?.[method] !== 'function');
   if (!storage || missingStorageMethods.length) {
@@ -196,12 +195,14 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     }
   }
 
-  const proposedReservationKey = reservationKey(job, observedAt);
   let existingCommunityReservation = null;
-  try {
-    existingCommunityReservation = await storage.getCommunityActionReservation(proposedReservationKey);
-  } catch {
-    return { status: 'safe-work-pending', reason: 'community-action-budget-store-unavailable', publicWrites: 0, ordinaryCommentsSent: 0 };
+  if (job.kind === 'thread-participation') {
+    const proposedReservationKey = reservationKey(job, observedAt);
+    try {
+      existingCommunityReservation = await storage.getCommunityActionReservation(proposedReservationKey);
+    } catch {
+      return { status: 'safe-work-pending', reason: 'community-action-budget-store-unavailable', publicWrites: 0, ordinaryCommentsSent: 0 };
+    }
   }
   if (job.kind === 'thread-participation' &&
       (!existingCommunityReservation || existingCommunityReservation.status === 'released')) {
