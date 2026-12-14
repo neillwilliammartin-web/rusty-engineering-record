@@ -549,7 +549,6 @@ test('conversation follow-up drafting is capped at three attempts per research c
 test('joined conversation checks rotate by overdue visit rather than repository creation order', async t => {
   const { repository } = await temporaryRepository(t);
   for (let index = 1; index <= 5; index += 1) {
-    const dayMinute = String(index).padStart(2, '0');
     await repository.saveResearchRecord({
       id: `conversation:fair-${index}`, kind: 'joined-conversation', lane: 'moltbook',
       subjectId: `fair-${index}`, threadId: `fair-${index}`,
