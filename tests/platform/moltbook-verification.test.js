@@ -2712,7 +2712,7 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   });
   await solver(liveForceProductReplay.challengeText);
   assert.match(prompt, /finite numeric operands/u);
-  assert.match(prompt, /with its unit or counted noun/u);
+  assert.match(prompt, /include attached units or counted nouns/u);
   assert.match(prompt, /Never use unit names or dimension labels as operands/u);
   assert.match(prompt, /explicit scalar count may multiply one physical quantity/u);
 });
@@ -2748,8 +2748,8 @@ test('challenge solver applies persisted OCR-evidence and total-force lessons fr
       'operand-or-question-evidence-not-grounded', 'operation-evidence-not-recognised'
     ] }] }]
   });
-  assert.ok(prompt.includes('exact noisy source spelling in aE/bE/qE'));
-  assert.ok(prompt.includes('Do not treat “total” or “total force” as an operation; require an explicit source cue.'));
+  assert.ok(prompt.includes('Quote the exact noisy source spelling in aE/bE/qE.'));
+  assert.ok(prompt.includes('Use a clear source operation cue; total force alone is not one.'));
 });
 
 test('normalises the live lobster-claw OCR spelling but still holds an unsigned total-force vector', async () => {
