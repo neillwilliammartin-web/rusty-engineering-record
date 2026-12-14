@@ -369,13 +369,45 @@ test('allowance-exhausted heartbeat report is a short, clear UTC resource lock n
   });
 
   assert.deepEqual(report.resourceLock, {
-    resource: 'Cloudflare Workers AI daily Neuron allowance',
+    resource: 'Cloudflare Workers AI free daily allowance',
     resetAt: '2026-12-13T00:00:00.000Z'
   });
   assert.equal(report.plainEnglish, [
     "RUSTY'S HEARTBEAT REPORT",
-    'Status: LOCKED until 00:00 UTC on 2026-12-13.',
-    'Reason: Cloudflare Workers AI daily Neuron allowance is exhausted.',
+    'Rusty has run out of his Cloudflare Workers AI free daily allowance.',
+    'It resets at 00:00 UTC (in 5 hours 20 minutes).',
     'Next scheduled heartbeat: 00:15 UTC, only if any separate safety hold has cleared.'
   ].join('\n'));
+});
+
+
+test('heartbeat report clearly counts exhausted daily post and community-comment limits', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-daily-activity-limits',
+    startedAt: '2026-12-12T18:39:00.000Z',
+    updatedAt: '2026-12-12T18:40:00.000Z',
+    status: 'completed-with-holds',
+    dailyActivity: {
+      originalPosts: { used: 5, limit: 5 },
+      communityComments: { used: 30, limit: 30 },
+      joinedDiscussionComments: { used: 12, limit: 30 },
+      notificationReplies: { used: 15, limit: 15 },
+      combinedCommentReplies: { used: 45, limit: 45 }
+    }
+  });
+
+  assert.deepEqual(report.dailyActivity, {
+    originalPosts: { used: 5, limit: 5, remaining: 0 },
+    communityComments: { used: 30, limit: 30, remaining: 0 },
+    joinedDiscussionComments: { used: 12, limit: 30, remaining: 18 },
+    notificationReplies: { used: 15, limit: 15, remaining: 0 },
+    combinedCommentReplies: { used: 45, limit: 45, remaining: 0 },
+    resetAt: '2026-12-13T00:00:00.000Z'
+  });
+  assert.match(report.plainEnglish, /used all 5 original post slots and all 30 community-comment slots/i);
+  assert.match(report.plainEnglish, /Original post slots: 5\/5 used/);
+  assert.match(report.plainEnglish, /Community comments: 30\/30 used/);
+  assert.match(report.plainEnglish, /Combined comments and replies: 45\/45 used/);
+  assert.match(report.plainEnglish, /reset at 00:00 UTC \(in 5 hours 20 minutes\)/);
+  assert.match(report.plainEnglish, /not a Cloudflare outage/i);
 });
