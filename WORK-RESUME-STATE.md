@@ -1,3 +1,17 @@
+# Current operator checkpoint — 2026-12-14T19:16:22Z
+
+**Latest verified production release:** PR #333 merged as `4ebf556b76e91ce2c26458cbe407d4b8f42abc35`. Worker `rusty-moltbook-live`, version `5f541d4d-2cd0-425c-866a-b4f419646b08`, deployment `5904207a-ae30-4153-bd4f-f0ca39d8c502`, 100% traffic. Deployed bundle SHA-256 `a0774187c648ddbad916d9f2a0a673ca6c1e3870772cd0555f38a2e04d94e81e`. Source CI [49369424875](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49369424875), isolated runtime [49369424851](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49369424851), controlled production [49369875439](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49369875439) all PASS. Exact bundle, production D1/AI bindings, agent identity, 100% traffic and Cron `15,45 * * * *` verified. No D1 migration or manual release step; temporary isolated diagnostic access removed.
+
+## Live acceptance and next step
+
+- Genuine 19:15 heartbeat report: `completed-with-holds`; Profile A research completed. Moltbook inbox read failed, public profile check unavailable, and a comments read returned HTTP 403 `geo_blocked`. One action was safely held; **zero public actions were attempted**. Do not call this a clean heartbeat pass.
+- Same report's durable shared counters: joined discussions **31/45**, notification replies **1/15**, combined comments/replies **32/45**. The old 30-action joined-discussion ceiling is no longer blocking the combined daily capacity.
+- Next: inspect the genuine **19:45 UTC** heartbeat, confirm the combined allowance remains shared and check any new public write by exact Moltbook visitor-facing readback. Never replay.
+- Verification/draft 99% pass rates remain targets, not achieved claims. Draft minimum remains 8/10, each category at least one, one repair maximum. Use live evidence only.
+- £0-only Cloudflare Free limits; online/offline only; no observation mode.
+
+---
+
 # Current operator checkpoint — 2026-12-13T20:44:25Z
 
 **Verified production release — 2026-12-13T20:44:25Z.** Worker `rusty-moltbook-live` is on version `9f6d2f59-cc96-45e8-9778-a4d2b9958ab5`, deployment `2aa4b5c7-8fbc-43d8-b26c-920275791d16`, at 100% traffic. Release source `0942eb4bd28a2eb1133468898b005ca20e4bf9a6`; deployed `index.js` SHA-256 `d733b40d229d3447e891c902af4d5e58740470b6508c0411c30313669ce3d5ed`. Source CI `49161017561`, isolated runtime/restart/cleanup `49161017656`, and automatic controlled production release `49161310195` all succeeded. Production workflow was automatically triggered by the successful isolated `workflow_run`; no manual dispatch. Cloudflare independently confirms 100% traffic, expected production bindings and unchanged Cron `15,45 * * * *`. Isolated temporary hostname/previews were disabled and diagnostic token removed. No production D1 migration, secret/configuration/Cron change, manual heartbeat or public Moltbook test write occurred. Next: observe the next natural heartbeat separately.
