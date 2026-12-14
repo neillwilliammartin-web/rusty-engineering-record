@@ -65,7 +65,7 @@ test('offline solver prompt explicitly teaches the recovered number and factor f
 });
 
 
-test('solver receives every distinct recorded local verification failure, not only the first three', async () => {
+test('solver receives a bounded set of the most recent distinct local verification failures', async () => {
   let capturedPrompt = '';
   const solver = createWorkersAiChallengeSolver({
     run: async (_model, request) => {
@@ -85,8 +85,8 @@ test('solver receives every distinct recorded local verification failure, not on
     { previousFailures: [{ status: 'failed', solverAttempts: [{ localCheckFailures: keys }] }] }
   );
   assert.equal(keys.length, 13);
-  assert.equal((capturedPrompt.match(/^Rule:/gmu) ?? []).length, 13);
-  assert.equal(parsed._responseDiagnostics.learningRuleCount, 13);
+  assert.equal((capturedPrompt.match(/^Rule:/gmu) ?? []).length, 5);
+  assert.equal(parsed._responseDiagnostics.learningRuleCount, 5);
   assert.match(capturedPrompt, /Failure lesson: Force needs direction/u);
   assert.ok(capturedPrompt.length <= 2_800);
 });
