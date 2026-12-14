@@ -1920,18 +1920,18 @@ function buildCompactVerificationLearningGuidance(records = []) {
   // Keep one short, complete rule for every distinct recorded failure.
   // The compact wording leaves room for the full puzzle and all evidence.
   const compactRules = {
-    'operand-or-question-evidence-not-grounded': 'Quote the exact noisy source spelling in aE/bE/qE.',
-    'numeric-operand-evidence-mismatch': 'Keep whole source numbers.',
+    'operand-or-question-evidence-not-grounded': 'Quote exact source phrases.',
+    'numeric-operand-evidence-mismatch': 'Match source numbers.',
     'unit-evidence-mismatch': 'Match units.',
     'operand-dimensions-conflict': 'Never mix dimensions.',
-    'multiple-or-conflicting-operation-cues': 'One cue; conflicts hold.',
-    'operation-evidence-not-grounded': 'Quote the operation cue.',
-    'operation-evidence-not-recognised': 'quote “total force” in opE; direction still must be explicit.',
-    'operation-symbol-or-cue-not-grounded': 'Ground the operation or symbol.',
-    'force-direction-ambiguous': 'Force direction explicit; otherwise hold. Failure lesson: Force needs direction.',
+    'multiple-or-conflicting-operation-cues': 'Conflicts: hold.',
+    'operation-evidence-not-grounded': 'Quote source operation.',
+    'operation-evidence-not-recognised': 'No total-only cue; quote exact op.',
+    'operation-symbol-or-cue-not-grounded': 'Ground operator.',
+    'force-direction-ambiguous': 'Force direction explicit or hold. Failure lesson: Force needs direction.',
     'same-operand-evidence-not-distinct': 'Use distinct source values.',
     'invalid-operands-operator-or-confidence': 'Finite operands; confidence >=0.95.',
-    'solver-output-not-object': 'Return JSON only.',
+    'solver-output-not-object': 'Return JSON object.',
     'answer-out-of-range': 'Check answer range.'
   };
   const lessons = failedChecks.size
