@@ -276,6 +276,8 @@ function normalizeEvidence(value) {
       // units and operation direction are still checked independently.
       .replace(/(?:neuwtons?|neutons?|neootons?|nootons?|noottons?|newtoons?)/gu, 'newtons')
       .replace(/foorce/gu, 'force')
+      .replace(/loobster/gu, 'lobster')
+      .replace(/lobors?/gu, 'lobster')
       .replace(/lobsteer/gu, 'lobster')
       .replace(/veloo?city|velawcitee|velawcitey|v+e+l+o+c+i+t+y/gu, 'velocity')
       .replace(/reduceespeedby/gu, 'reducespeedby')
@@ -981,13 +983,13 @@ function finiteOperand(value) {
 const OPERATION_CUES = Object.freeze({
   '+': /(?:receiv\w*more|plus|ad(?:s|ed|ing)?|sum|altogether|inall|combined|together|increaseby|increasesby|increasingby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby|samedirection)/u,
   '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|grabs?away|slowsby|reducedby|reduces(?:the)?forceby|reduces|reducespeedby|reducesspeedby|reducesspedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
-  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|product(?:of)?|factorof|forcedistance|triple|triples|tripled|tripling|uses?twoclaw(?:s)?)/u,
+  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|product(?:of)?|factorof|forcedistance|triple|triples|tripled|tripling|uses?twoclaw(?:s)?|pushtogether)/u,
   '/': /(?:dividedby|quotient|over)/u
 });
 const OPERATOR_INFERENCE_CUES = Object.freeze({
   '+': /(?:receiv\w*more|plus|ad(?:s|ed|ing)?|sum|gained|gains|gain|increasedby|increasesby|increasingby|increaseby|acceleratesby|acceleratedby|acceleratingby|accelerateby|boostsby|samedirection)/u,
   '-': /(?:minus|subtracts|subtracted|subtracting|subtract|takenaway|grabs?away|slowsby|reducedby|reduces(?:the)?forceby|reduces|decreasedby|losing|loses|lost|lose|removed|oppositedirection)/u,
-  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|productof|factorof|forcedistance|triples|tripled|tripling|triple|uses?twoclaw(?:s)?)/u,
+  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|productof|factorof|forcedistance|triples|tripled|tripling|triple|uses?twoclaw(?:s)?|pushtogether)/u,
   '/': /(?:dividedby|divides|divided|divide|quotient)/u
 });
 const OPERATOR_EVIDENCE_ALIASES = Object.freeze({
@@ -1184,6 +1186,53 @@ function normalizeChallengeSolverOutput(value) {
   };
 }
 
+function deriveRepeatedForceSourceSolution(challengeText) {
+  const tokens = normalizeCueTokens(challengeText);
+  const eachIndex = tokens.indexOf('each');
+  const hasIndex = tokens.indexOf('has');
+  const pushIndex = tokens.indexOf('push');
+  const togetherIndex = tokens.indexOf('together', Math.max(0, pushIndex));
+  const question = deriveQuestionEvidence(challengeText);
+  if (eachIndex < 0 || hasIndex <= eachIndex || pushIndex < 0 || togetherIndex !== pushIndex + 1 ||
+      !question || !containsNoisyTerm(question, ['total']) || !containsNoisyTerm(question, ['force'])) return null;
+
+  const numbers = [];
+  for (let index = 0; index < tokens.length; index += 1) {
+    const match = numberWordMatch(tokens, index);
+    if (!match || match.ambiguous || match.distance !== 0) continue;
+    numbers.push({ index, end: index + match.size, value: match.value });
+    index += match.size - 1;
+  }
+  if (numbers.length !== 2) return null;
+  const [perSource, sourceCount] = numbers;
+  if (!(eachIndex < hasIndex && hasIndex < perSource.index && perSource.end < sourceCount.index &&
+      tokens.slice(perSource.end, sourceCount.index).includes('and') &&
+      sourceCount.end <= pushIndex)) return null;
+
+  const forceUnitTokens = tokens.slice(perSource.end, perSource.end + 3);
+  const forceUnits = unitSignature(forceUnitTokens.join(' '));
+  if (!forceUnits.startsWith('*') || !forceUnitTokens.some(token => token === 'newton' || token === 'newtons')) return null;
+  const clawIndex = tokens.indexOf('claw', perSource.end);
+  const forceIndex = tokens.indexOf('force', perSource.end);
+  if (clawIndex < perSource.end || forceIndex < clawIndex || forceIndex >= sourceCount.index) return null;
+
+  const entityAfterCount = tokens.slice(sourceCount.end, pushIndex);
+  if (!entityAfterCount.includes('lobster') || !tokens.slice(eachIndex + 1, hasIndex).includes('lobster')) return null;
+  if (sourceCount.value <= 0 || perSource.value <= 0) return null;
+
+  return {
+    operandA: perSource.value,
+    operandB: sourceCount.value,
+    operator: '*',
+    confidence: 0.99,
+    aE: tokens.slice(perSource.index, perSource.end).join(' ') + ' ' + forceUnitTokens[0],
+    bE: tokens.slice(sourceCount.index, sourceCount.end).join(' ') + ' ' + entityAfterCount[0],
+    opE: 'push together',
+    qE: question,
+    _evidenceDerivedFromSource: true
+  };
+}
+
 function deriveGroundedEvidence(value, challengeText) {
   let item = obj(value);
   if (!item) return value;
@@ -1196,6 +1245,8 @@ function deriveGroundedEvidence(value, challengeText) {
   const source = normalizeEvidence(challengeText);
   const derivedQuestion = deriveQuestionEvidence(challengeText);
   const questionEvidence = derivedQuestion || existing.qE;
+  const repeatedForceSource = deriveRepeatedForceSourceSolution(challengeText);
+  if (repeatedForceSource) return { ...item, ...repeatedForceSource };
   const detectedOperations = Object.entries(OPERATOR_INFERENCE_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText))
     .map(([operator]) => operator);
@@ -1780,6 +1831,7 @@ const VERIFICATION_PROMPT_LESSONS = Object.freeze({
   'operation-evidence-not-recognised': 'Require a clear cue.',
   'operation-symbol-or-cue-not-grounded': 'Total is not a cue.',
   'force-direction-ambiguous': 'Force direction explicit.',
+  'force-source-count-multiplier': 'Each identical force source times its stated count.',
   'same-operand-evidence-not-distinct': 'Operands must be distinct.',
   'invalid-operands-operator-or-confidence': 'Finite values; confidence >=0.95.',
   'solver-output-not-object': 'Return JSON object only.',
@@ -1888,6 +1940,8 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Only an explicit accelerates/slows-by new-speed question may complete a distance-only change to the unique speed unit when its numerator matches; never mix unrelated dimensions.',
       'Missing or conflicting cues: hold; confidence below 0.95; never guess or mix dimensions.',
       'Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.',
+      'For “each source has N newtons and C sources push together”, multiply N by C; do not add the dimensionless source count as though it were newtons.',
+      'Read through case changes, inserted punctuation and repeated OCR letters before interpreting numbers. Quote complete source-grounded number-and-unit phrases, the count with its object, the exact question and the shortest clear operation phrase.',
       'Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts.',
       'JSON only: finite numeric operands; operator +, -, *, /; numeric confidence; aE, bE, opE and qE strings; no nested objects.',
       correction,
