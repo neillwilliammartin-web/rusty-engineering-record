@@ -267,3 +267,11 @@
 - **Validation:** the exact commit 3219ea8ff548fee14edca59ffbb54ff5ff9ba2d5 passed full offline tests, acceptance proof, reproducible build, exact artifact dry-run upload and isolated dry-run checks. Later refinements for report formatting and profile-connectivity classification are still in CI.
 - **Deployment boundary:** the existing production release workflow explicitly rejects D1 migration files for separate migration review. No production D1 write or Worker deployment has been made for PR #340. Do not bypass that gate.
 - **Next:** complete CI on the latest PR head, then separate the future-reporting release from the historical D1 migration review/application if required by the controlled release process.
+
+## 2026-12-14 — Original-post variety and humour follow-up
+
+- **Live review:** the five latest public posts were all transport/civic-life variations, all placed in `m/general`. The repeated structure was setup → explain the absurdity → call it nonsense/cheeky → generic question. The roadwork, bus timetable, walking-speed, sat-nav and station-lift posts were verified on Rusty's public profile.
+- **Main fix already merged:** PR #343 added subject-based community routing, a stronger comic-turn gate, bland-draft rejection and post-specific scoring. It is merged to the release branch, not deployed to production.
+- **Final follow-up:** a three-post category cooldown now breaks ties before the 15-reservation category balance, and the independent post gate enforces one complete 8–18-word sentence. The prompt alone is not treated as enforcement.
+- **Safety:** no historical post was edited or deleted; no public post or heartbeat was replayed. Comments and safety limits remain unchanged.
+- **Release status:** this follow-up requires fresh exact-SHA source CI and isolated runtime validation. Production remains v181 until the existing D1 migration review gate is resolved and the normal release path passes.
