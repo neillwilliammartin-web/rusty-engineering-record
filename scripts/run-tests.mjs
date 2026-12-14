@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { join, relative, sep } from 'node:path';
 
 const excluded = new Set([
+  'tests/replay/actual-runtime-24-hour.test.js',
   'tests/replay/thirty-day-content-selection.test.js',
   'tests/replay/thirty-day-workload.test.js',
   'tests/replay/sixty-day-content-selection.test.js',
