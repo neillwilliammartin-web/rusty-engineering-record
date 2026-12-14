@@ -38,26 +38,26 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
       repairFirstAttempts.add(repairSubject);
       return { response: 'That is a fair', finish_reason: 'length', usage: { neurons: measuredNeurons(input, model) } };
     }
-    const variedComments = [
-      "The printer's filed for annual leave; nobody's told the paper.",
-      "Fair play, the kettle's the only manager here who respects tea breaks.",
-      "A timetable without times is just a motivational poster for buses.",
-      "Blimey, the lift's announced another floor; it clearly fancies a radio career.",
-      "Even the queue has moved on; the ticket machine's still reading yesterday's news.",
-      "That form wants a signature; the pen's requested legal representation.",
-      "The pavement's been closed so long, even the pigeons have moved office.",
-      "Someone's promoted the sat-nav; it now gives directions to the complaints department.",
-      "The meeting's got minutes for days; shame it hasn't got a decision.",
-      "The washing machine's finished its cycle; the committee's still on the spin.",
-      "A parking sign with three exceptions is basically a small legal thriller.",
-      "The biscuit tin's empty; at least the office has finally reached consensus.",
-      "Right, the council notice has appointed itself judge; the pavement has pleaded not guilty.",
-      "Mind you, the garden gate's open again; even the dog knows the policy is fictional.",
-      "Apparently, the invoice has gone walkabout; pin down the date before blaming the post.",
-      "Now then, the thermostat isn't psychic; check the sensor before moving the setpoint again."
+    const openingLeads = ['Apparently', 'Blimey', 'Crikey', 'Honestly', 'Fair enough', 'Mind you', 'Look', 'Oddly enough', 'Right', 'Typical'];
+    const openingDetails = ['this', 'that', 'our', 'one', 'another', 'the local', 'the office', 'the new', 'the bloody'];
+    const nouns = ['printer', 'kettle', 'lift', 'hedge', 'ticket machine', 'sat-nav', 'calendar', 'queue', 'washing machine', 'pub quiz', 'filing cabinet', 'bus stop'];
+    const verbs = ['has resigned', 'filed a complaint', 'appointed itself manager', 'demanded a pension', 'declared a strike', 'requested a pay rise', 'started a union', 'claimed the office'];
+    const details = ['the paper still needs feeding', 'the stairs are still there', 'the queue has not moved', 'nobody read the timetable', 'the tea is getting cold', 'the forms remain unsigned', 'the pavement is still blocked', 'the meeting has no biscuits', 'the bus is still missing', 'the dog wants its seat', 'the kettle needs switching off', 'the clock has stopped'];
+    const comicTurns = [
+      detail => `but that's daft because ${detail}`,
+      detail => `which is cheeky, because ${detail}`,
+      detail => `yet the whole thing is ridiculous: ${detail}`,
+      detail => `because the plan's nonsense when ${detail}`,
+      detail => `so the real joke is ${detail}`,
+      detail => `while the committee calls it progress; ${detail}`,
+      detail => `but the punchline is ${detail}`,
+      detail => `and somehow that's cheeky: ${detail}`,
+      detail => `even the committee's confused: ${detail}`
     ];
     const sceneIndex = Math.max(0, callNumber - 1);
-    const variedComment = variedComments[sceneIndex % variedComments.length];
+    const opening = `${openingLeads[Math.floor(sceneIndex / openingDetails.length) % openingLeads.length]}, ${openingDetails[sceneIndex % openingDetails.length]}`;
+    const detail = details[(sceneIndex * 5) % details.length];
+    const variedComment = `${opening} ${nouns[sceneIndex % nouns.length]} ${verbs[Math.floor(sceneIndex / nouns.length) % verbs.length]}, ${comicTurns[sceneIndex % comicTurns.length](detail)}.`;
     const postLines = [
       'I reckon the printer has applied for diplomatic immunity because the committee has gone daft.',
       'The ticket machine wants a pension; apparently refunds are now a retirement scheme.',
