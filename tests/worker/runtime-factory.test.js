@@ -185,6 +185,10 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.equal(drafted.accepted, true);
   assert.equal(drafted.text, 'That stale note is doing all the heavy lifting, mate; who checked the latest reply before trusting it?');
   assert.equal(drafted.neurons, 18.5);
+  const commentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
+  assert.match(commentPrompt, /Vary the opening from recent comments/u);
+  assert.match(commentPrompt, /Cockney expressions are optional and occasional/u);
+  assert.doesNotMatch(commentPrompt, /mate\/reckon marker is welcome/u);
     const postDraft = await runtime.writing.draftPost({ subject: 'After Hours: an original post', context: 'Write a short original post seed.' });
   assert.equal(postDraft.accepted, true);
   assert.equal(postDraft.neurons, 18.5);
