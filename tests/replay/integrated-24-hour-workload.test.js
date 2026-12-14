@@ -250,6 +250,8 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
   assert.equal(writeLog.filter(item => item.kind === 'post').length, 5);
   assert.equal(writeLog.filter(item => item.kind === 'notification-reply').length, 15);
   assert.equal(writeLog.filter(item => ['ordinary-comment', 'conversation-follow-up', 'initial-discussion-comment'].includes(item.kind)).length, 30);
+  assert.equal(writeLog.filter(item => item.kind !== 'post' && item.kind !== 'verification').length, 45,
+    'the full-day plan must remain within the 45-comment UTC daily cap');
   assert.equal(writeLog.filter(item => item.kind === 'verification').length, 4);
   assert.equal(completed.size, 54);
   assert.equal(new Set(writeLog.map(item => item.id)).size, 54, 'no task is completed twice');
