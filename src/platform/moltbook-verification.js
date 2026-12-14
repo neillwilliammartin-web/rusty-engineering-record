@@ -1284,9 +1284,32 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const speedQuestionText = normalizeEvidence(evidence.question + source).replace(/n+e+w+/gu, 'new');
   const speedMagnitudeChange = (physicalDimension(challengeText) === 'speed' ||
     Boolean(singleGroundedSpeedUnitSignature(challengeText))) &&
-    /(?:acc?elerat\w*by|boost\w*by|slow\w*by|reduc\w*by|decreas\w*by|spe+ds?\w*by|speed\w*by|gain\w*by|lose\w*by|increase\w*by)/u.test(speedChangeText) &&
+    /(?:acc?elerat\\w*by|boost\\w*by|slow\\w*by|reduc\\w*by|decreas\\w*by|spe+ds?\\w*by|speed\\w*by|gain\\w*by|lose\\w*by|increase\\w*by)/u.test(speedChangeText) &&
     (/(?:new|total)(?:speed|velocity)/u.test(speedQuestionText) ||
       containsNoisyTerm(rawEvidence.question + ' ' + challengeText, ['speed', 'velocity']));
+  const groundedSpeedUnit = singleGroundedSpeedUnitSignature(challengeText);
+  const explicitOperandUnitsA = unitSignature(rawEvidence.operandA);
+  const explicitOperandUnitsB = unitSignature(rawEvidence.operandB);
+  const speedNumeratorUnit = groundedSpeedUnit?.split('|').find(component => component.startsWith('*')) ?? '';
+  const operationPosition = source.indexOf(evidence.operation);
+  const speedDeltaPosition = source.lastIndexOf(evidence.operandB);
+  // Complete a distance-only change to speed only for a clear speed-change
+  // question, matching the one grounded speed numerator and a change amount
+  // that follows the operation cue. This does not permit general unit mixing.
+  const speedDeltaUnitCompletion = Boolean(
+    ['+', '-'].includes(value.operator) &&
+    speedMagnitudeChange &&
+    dimensionA === 'speed' &&
+    dimensionB === 'distance' &&
+    groundedSpeedUnit &&
+    groundedSpeedUnit.split('|').length === 2 &&
+    explicitOperandUnitsA === groundedSpeedUnit &&
+    explicitOperandUnitsB === speedNumeratorUnit &&
+    speedNumeratorUnit &&
+    operationPosition >= 0 &&
+    speedDeltaPosition > operationPosition &&
+    countOccurrences(source, evidence.operandB) === 1
+  );
   const speedTimeProduct = value.operator === '*' &&
     ((dimensionA === 'speed' && dimensionB === 'time') || (dimensionA === 'time' && dimensionB === 'speed')) &&
     /for/u.test(evidence.operation) &&
@@ -1324,7 +1347,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   }
   if (!operationCueMatches(OPERATION_CUES[value.operator], rawEvidence.operation) && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-evidence-not-recognised');
   if (evidence.operation.length < 2 && !symbolSupportsOperator && !sourceCueSupportsOperator) return fail('operation-symbol-or-cue-not-grounded');
-  if (dimensionA && dimensionB && dimensionA !== dimensionB && !speedTimeProduct && !torqueProduct) return fail('operand-dimensions-conflict');
+  if (dimensionA && dimensionB && dimensionA !== dimensionB && !speedTimeProduct && !torqueProduct && !speedDeltaUnitCompletion) return fail('operand-dimensions-conflict');
   const dimension = source;
   const questionAndSource = evidence.question + source;
   const asksForce = physicalDimension(challengeText) === 'force' || containsNoisyTerm(challengeText, ['force']);
@@ -1347,14 +1370,14 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const parsedB = parseGroundedOperandEvidence(rawEvidence.operandB, operandB, source, challengeText);
   if (parsedA === null || parsedB === null) return fail('numeric-operand-evidence-mismatch');
   const rawSourceUnits = unitSignature(challengeText);
-  const groundedSpeedUnit = singleGroundedSpeedUnitSignature(challengeText);
   const sourceUnits = rawSourceUnits || groundedSpeedUnit;
   const unitsA = unitSignature(rawEvidence.operandA) || (speedMagnitudeChange ? '' : unitSignatureAfterEvidence(challengeText, rawEvidence.operandA) || unitSignatureBeforeEvidence(challengeText, rawEvidence.operandA));
   const unitsB = unitSignature(rawEvidence.operandB) || (speedMagnitudeChange ? '' : unitSignatureAfterEvidence(challengeText, rawEvidence.operandB) || unitSignatureBeforeEvidence(challengeText, rawEvidence.operandB));
+  const effectiveUnitsB = speedDeltaUnitCompletion ? groundedSpeedUnit : unitsB;
   const speedCueText = normalizeCueTokens(challengeText).join('');
   const inheritedSpeedUnit = Boolean(groundedSpeedUnit) &&
     (!unitsA || unitsA === groundedSpeedUnit) &&
-    (!unitsB || unitsB === groundedSpeedUnit) &&
+    (!effectiveUnitsB || effectiveUnitsB === groundedSpeedUnit) &&
     (speedMagnitudeChange || (
       /(?:spe+ds?\w*by|speed\w*by|acc?elerat\w*by|boost\w*by|slow\w*by|reduc\w*by|decreas\w*by|gain\w*by|lose\w*by|increase\w*by)/u.test(speedCueText) &&
       /(?:new|total)?(?:speed|velocity)/u.test(speedCueText)
@@ -1367,8 +1390,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   if (!inheritedSpeedUnit && !inheritedForceUnit && !validSpeedTimeProduct && !validTorqueProduct &&
       ((sourceUnits && (!unitsA || !unitsB)) || unitsA !== unitsB)) {
     if (Array.isArray(diagnostics)) diagnostics.unitCheck = {
-      rawSourceUnits, sourceUnits, groundedSpeedUnit, unitsA, unitsB,
-      speedMagnitudeChange, speedCueText, inheritedSpeedUnit
+      rawSourceUnits, sourceUnits, groundedSpeedUnit, unitsA, unitsB, effectiveUnitsB,
+      speedMagnitudeChange, speedDeltaUnitCompletion, speedCueText, inheritedSpeedUnit
     };
     return fail('unit-evidence-mismatch');
   }
@@ -1573,7 +1596,7 @@ function summarizePlatformFeedback(body, statusCode) {
 export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'operand-or-question-evidence-not-grounded': 'Quote the complete operand phrases and the exact final question from the current challenge; never infer missing words.',
   'numeric-operand-evidence-mismatch': 'Parse each number as a whole phrase and prove its value against the source.',
-  'unit-evidence-mismatch': 'Match both operands to the same physical unit; when wording explicitly says a speed changes by a value and exactly one speed unit is established in the challenge, that value inherits that unit. Never inherit across quantities or dimensions.',
+  'unit-evidence-mismatch': 'Only for an explicit accelerates/slows-by new-speed question may a distance-only amount complete to the unique source speed unit, and only when it matches that speed unit’s sole numerator; never inherit across unrelated quantities or mixed units.',
   'operand-dimensions-conflict': 'Reject operands whose physical dimensions differ, even when their arithmetic looks plausible.',
   'multiple-or-conflicting-operation-cues': 'Use one complete, unambiguous operation cue. Ignore unrelated names, OCR fragments and partial-word coincidences; conflicting cues mean hold.',
   'operation-evidence-not-grounded': 'Quote the operation cue exactly from the challenge; never substitute a paraphrase that is absent from the source.',
@@ -1657,7 +1680,7 @@ export function buildVerificationLearningGuidance(records = []) {
 const VERIFICATION_PROMPT_LESSONS = Object.freeze({
   'operand-or-question-evidence-not-grounded': 'Quote operands and question.',
   'numeric-operand-evidence-mismatch': 'Match each number phrase.',
-  'unit-evidence-mismatch': 'Units must match.',
+  'unit-evidence-mismatch': 'A distance-only speed change needs one matching source speed numerator and an explicit new-speed question.',
   'operand-dimensions-conflict': 'Never mix dimensions.',
   'multiple-or-conflicting-operation-cues': 'One cue; conflicts hold.',
   'operation-evidence-not-grounded': 'Quote cue verbatim.',
@@ -1702,6 +1725,8 @@ function sanitiseLearningAttempt(item) {
       unitsA: safeText(check.unitsA, 100),
       unitsB: safeText(check.unitsB, 100),
       speedMagnitudeChange: check.speedMagnitudeChange === true,
+      speedDeltaUnitCompletion: check.speedDeltaUnitCompletion === true,
+      effectiveUnitsB: safeText(check.effectiveUnitsB, 100),
       speedCueText: safeText(check.speedCueText, 160),
       inheritedSpeedUnit: check.inheritedSpeedUnit === true
     } : null
@@ -1767,7 +1792,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Quote full numeric phrases exactly in aE/bE; include only attached units. Never use unit names or dimension labels as operands.',
       'Quote the exact final question in qE and the shortest source phrase proving the operation in opE; if none, hold.',
       'Compounds stay whole (twenty-five=25); Factor of N means multiply; total alone is not an operation cue. A stated count of identical force sources multiplies the per-source magnitude as a dimensionless scalar; it is not vector addition. After rejection, re-parse the full challenge.',
-      'An explicit accelerates/slows by X may inherit one unambiguous speed unit; never across dimensions.',
+      'Only an explicit accelerates/slows-by new-speed question may complete a distance-only change to the unique speed unit when its numerator matches; never mix unrelated dimensions.',
       'Missing or conflicting cues: hold; confidence below 0.95; never guess or mix dimensions.',
       'Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.',
       'Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts.',
