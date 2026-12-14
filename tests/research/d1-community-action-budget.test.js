@@ -19,12 +19,14 @@ function fakeD1({ sharedCommitted = 0 } = {}) {
             if (sql.startsWith('SELECT *')) return rows.get(values[0]) ?? null;
             if (sql.startsWith('INSERT INTO rusty_community_action_reservations')) {
               const [key, dayUtc, bucket, actionType, createdAt, updatedAt, checkDay, checkBucket, limit, checkKey] = values;
-              const sharedDay = values[10];
-              const joinedDay = values[11];
-              const sharedLimit = values[12];
+              const sharedBucket = values[10];
+              const sharedDay = values[11];
+              const joinedDay = values[12];
+              const sharedLimit = values[13];
               if (rows.has(checkKey) || committed(checkDay, checkBucket) + 1 > limit ||
-                  (sharedDay !== dayUtc || joinedDay !== dayUtc ||
-                    sharedCommitted + committed(joinedDay, 'ordinary_comment') + 1 > sharedLimit)) return null;
+                  (sharedBucket === 'ordinary_comment' &&
+                    (sharedDay !== dayUtc || joinedDay !== dayUtc ||
+                      sharedCommitted + committed(joinedDay, 'ordinary_comment') + 1 > sharedLimit))) return null;
               const row = { idempotency_key: key, day_utc: dayUtc, bucket, action_type: actionType, amount: 1, status: 'pending', created_at: createdAt, updated_at: updatedAt, settled_at: null };
               rows.set(key, row);
               return row;
