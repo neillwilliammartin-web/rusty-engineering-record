@@ -309,13 +309,13 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
   }
 
   if (Array.isArray(source.recentHistory)) {
-    compact.recentHistory = source.recentHistory.slice(0, compactScheduledPostPrompt ? 6 : compactMode ? 1 : 4).map(item => ({
+    compact.recentHistory = source.recentHistory.slice(0, compactScheduledPostPrompt ? 5 : compactMode ? 1 : 4).map(item => ({
       ...(!compactMode ? {
         topicKey: briefText(item?.topicKey, 48),
         structureKey: briefText(item?.structureKey, 48),
         openingKey: briefText(item?.openingKey, 48)
       } : {}),
-      text: briefText(item?.text, compactScheduledPostPrompt ? 120 : compactNotificationPrompt ? 40 : compactDiscussionPrompt ? 40 : 160)
+      text: briefText(item?.text, compactScheduledPostPrompt ? 100 : compactNotificationPrompt ? 40 : compactDiscussionPrompt ? 40 : 160)
     }));
   }
 
@@ -587,12 +587,12 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           compactDiscussionPrompt ? repairAttempt > 0 ? 360 : 520 :
             repairAttempt > 0 ? 260 : 72,
         repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
-        feedbackLimit: compactDiscussionPrompt ? 180 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 180) : 60,
+        feedbackLimit: compactDiscussionPrompt ? 180 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 120) : 60,
         feedbackItems: compactScheduledPostPrompt ? 2 : compactDiscussionPrompt ? 4 : 3,
         ruleItems: compactDiscussionPrompt ? 1 : 2,
         ruleTextChars: compactDiscussionPrompt ? 460 : 48,
-        recentHistoryItems: compactScheduledPostPrompt ? 6 : 1,
-        recentHistoryTextChars: compactScheduledPostPrompt ? 120 : 24,
+        recentHistoryItems: compactScheduledPostPrompt ? 5 : 1,
+        recentHistoryTextChars: compactScheduledPostPrompt ? 100 : 24,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt
       });
       // Learned editorial rules are protected; optional inspiration and history yield.
