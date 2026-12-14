@@ -588,6 +588,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                     followUp: true,
                     followUpCount: (conversation.followUpCount ?? 0) + 1,
                     threadTitle: conversation.title ?? threadContext.title,
+                    submolt: conversation.submolt ?? null,
                     threadAuthorId: conversation.authorId ?? null,
                     threadAuthorName: conversation.authorName ?? null,
                     threadUrl: conversation.sourceUrl ?? null,
