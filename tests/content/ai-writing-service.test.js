@@ -475,6 +475,35 @@ test('scheduled-post compact prompt carries the ten newest creative fingerprints
   assert.ok(prompt.includes('RECENT_OPENING_12'));
 });
 
+test('jargon-heavy discussion drafts receive a plain-English repair without lowering the editorial standard', async () => {
+  const repo = repository();
+  const inputs = [];
+  const outputs = [
+    { response: 'The idempotent orchestration pipeline improves observability through asynchronous event serialization.', usage: { neurons: 12 } },
+    { response: 'That duplicate API call is a daft photocopier; checking the saved result stops it printing twice.', usage: { neurons: 12 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const result = await writer.draft({
+    kind: 'comment', purpose: 'initial-discussion-comment', compactPrompt: 'initial-discussion',
+    subject: 'An unchecked API response causes duplicate actions',
+    context: 'The thread says a worker repeats the same API action because nobody checks whether the first result was saved.',
+    sourceText: 'The worker repeats the same API action because nobody checks whether the first result was saved.',
+    discussionContext: { post: { id: 'discussion-jargon', title: 'An unchecked API response causes duplicate actions', content: 'The worker repeats the same API action because nobody checks whether the first result was saved.' }, comments: [] },
+    writingBrief: { instruction: 'Answer the actual point in one useful sentence.' },
+    maxInputChars: 4_000
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(result.repairAttempts, 1);
+  assert.ok(result.firstAttemptDiagnostics?.reasons?.includes('technical-jargon-heavy'));
+  assert.match(inputs[1].messages[0].content, /plain, conversational British English/u);
+  assert.match(inputs[1].messages[0].content, /remove jargon stacks/u);
+  assert.match(inputs[1].messages[0].content, /8\/10/iu);
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+});
+
 test('scheduled-post first pass can pass all five categories without a repair', async () => {
   const repo = repository();
   const inputs = [];
