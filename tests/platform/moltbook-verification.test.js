@@ -1834,7 +1834,7 @@ test('each failed verification interpretation is durably taught before its repai
     },
     solveChallenge: async (_text, context) => {
       sequence.push('solve:' + context.pass);
-      if (context.pass === 1) return { ...s, opE: 'unrelated unsupported wording' };
+      if (context.pass === 1) return { ...s, confidence: 0.5 };
       if (context.pass === 2) {
         await secondSolverGate;
         sequence.push('solve-finished:2');
