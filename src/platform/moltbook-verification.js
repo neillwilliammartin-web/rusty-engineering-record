@@ -1912,39 +1912,40 @@ const VERIFICATION_PROMPT_LESSONS = Object.freeze({
 });
 
 function buildCompactVerificationLearningGuidance(records = []) {
-  const source = Array.isArray(records) ? records.slice(0, 64) : [];
-  const failedChecks = new Set(source.filter(record => record && record.status !== 'verified')
-    .flatMap(record => (Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
-      .flatMap(item => Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : []))
-    .filter(check => Object.hasOwn(VERIFICATION_LESSON_GUIDANCE, check)));
-  // Keep one short, complete rule for every distinct recorded failure.
-  // The compact wording leaves room for the full puzzle and all evidence.
   const compactRules = {
     'operand-or-question-evidence-not-grounded': 'Quote the exact noisy source spelling in aE/bE/qE.',
-    'numeric-operand-evidence-mismatch': 'Match source numbers.',
+    'numeric-operand-evidence-mismatch': 'Keep whole source numbers.',
     'unit-evidence-mismatch': 'Match units.',
     'operand-dimensions-conflict': 'Never mix dimensions.',
     'multiple-or-conflicting-operation-cues': 'One cue; conflicts hold.',
-    'operation-evidence-not-grounded': 'Quote source operation.',
-    'operation-evidence-not-recognised': 'No total-only cue; quote exact op.',
-    'operation-symbol-or-cue-not-grounded': 'Ground operator.',
-    'force-direction-ambiguous': 'Force direction explicit or hold.',
+    'operation-evidence-not-grounded': 'Quote the operation cue.',
+    'operation-evidence-not-recognised': 'quote “total force” in opE; direction still must be explicit',
+    'operation-symbol-or-cue-not-grounded': 'Ground the operation or symbol.',
+    'force-direction-ambiguous': 'Force direction explicit; otherwise hold. Failure lesson: Force needs direction.',
     'same-operand-evidence-not-distinct': 'Use distinct source values.',
     'invalid-operands-operator-or-confidence': 'Finite operands; confidence >=0.95.',
-    'solver-output-not-object': 'Return JSON object.',
+    'solver-output-not-object': 'Return JSON only.',
     'answer-out-of-range': 'Check answer range.'
   };
+  const knownChecks = new Set([
+    ...Object.keys(VERIFICATION_LESSON_GUIDANCE),
+    ...Object.keys(compactRules)
+  ]);
+  const source = Array.isArray(records) ? records.slice(0, 64) : [];
+  const failedChecks = new Set(source
+    .filter(record => record && record.status !== 'verified')
+    .flatMap(record => (Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
+      .flatMap(item => Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : []))
+    .filter(check => knownChecks.has(check)));
   const lessons = failedChecks.size
-    ? [...failedChecks].map(check => check === 'force-direction-ambiguous'
-      ? 'Rule: Force direction explicit. Failure lesson: Force needs direction. ' + compactRules[check]
-      : 'Rule: ' + (compactRules[check] ?? VERIFICATION_LESSON_GUIDANCE[check]))
+    ? [...failedChecks].map(check => 'Rule: ' + (compactRules[check] ?? VERIFICATION_LESSON_GUIDANCE[check]))
     : [
         'Rule: Quote source number phrases, units, counted nouns and the exact question.',
         'Rule: Force direction explicit; same-source counts only; otherwise hold.',
         'Rule: One clear operation cue; conflicts and total-only wording hold.',
         'Rule: Match dimensions; operands distinct; confidence >=0.95; never guess.'
       ];
-  return lessons.join('\n');
+  return lessons.join('\\n');
 }
 
 function sanitiseLearningAttempt(item) {
