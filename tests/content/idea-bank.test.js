@@ -76,19 +76,6 @@ test('fresh selection spreads across idea categories before repeating a recent c
   assert.ok(!['local-government', 'transport'].includes(selected.card.category));
 });
 
-test('fresh idea selection prefers a category not used in the recent posting run', () => {
-  const eligible = ideaCards.filter(card => card.postThemes.includes('participation'));
-  const history = [
-    { cardId: 'used-local-1', creativeFingerprint: { category: 'local-government' } },
-    { cardId: 'used-local-2', creativeFingerprint: { category: 'local-government' } },
-    { cardId: 'used-transport', creativeFingerprint: { category: 'transport' } }
-  ];
-  const selected = selectFreshIdea(eligible, history, { theme: 'participation' });
-  assert.ok(selected);
-  assert.equal(selected.categoryUseCount, 0);
-  assert.ok(!['local-government', 'transport'].includes(selected.card.category));
-});
-
 test('selection returns no card when every available idea is too similar', () => {
   const card = {
     id: 'one', kind: 'original_post_idea', premise: 'The same premise', angle: 'The same angle',
