@@ -15,9 +15,13 @@ export async function getSharedCommentReplyBudget(storage, now) {
       storage.getBudgetSnapshot('commentReplyAttempts', now),
       storage.getCommunityActionBudgetSnapshot(now)
     ]);
+    const dayUtc = new Date(Date.parse(now)).toISOString().slice(0, 10);
     const sharedCommitted = Number(shared?.committed);
-    const joinedCommitted = Number(community?.buckets?.ordinary_comment?.committed);
-    if (!Number.isFinite(sharedCommitted) || sharedCommitted < 0 ||
+    const joined = community?.buckets?.ordinary_comment;
+    const joinedCommitted = Number(joined?.committed);
+    if (shared?.dayUtc !== dayUtc || community?.dayUtc !== dayUtc ||
+        joined?.dayUtc !== dayUtc ||
+        !Number.isFinite(sharedCommitted) || sharedCommitted < 0 ||
         !Number.isFinite(joinedCommitted) || joinedCommitted < 0) {
       return { ok: false, reason: 'shared-comment-reply-budget-snapshot-incomplete' };
     }
