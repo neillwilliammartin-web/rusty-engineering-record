@@ -965,21 +965,6 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         if (row.status === 'unknown') totals.uncertain += Number(row.amount ?? 0);
         totalsByBucket.set(row.bucket, totals);
       }
-      const communityRows = await all(`SELECT status,SUM(amount) AS amount
-        FROM rusty_community_action_reservations
-        WHERE day_utc=? AND bucket='ordinary_comment'
-          AND status IN ('pending','uncertain','settled')
-        GROUP BY status`, day);
-      for (const row of communityRows) {
-        const amount = Number(row.amount ?? 0);
-        for (const bucket of ['ordinaryComments', 'commentReplyAttempts']) {
-          const totals = totalsByBucket.get(bucket) ?? { used: 0, pending: 0, uncertain: 0 };
-          if (row.status === 'settled') totals.used += amount;
-          if (row.status === 'pending') totals.pending += amount;
-          if (row.status === 'uncertain') totals.uncertain += amount;
-          totalsByBucket.set(bucket, totals);
-        }
-      }
       const snapshots = {};
       for (const [bucket, limit] of Object.entries(limits)) {
         const totals = totalsByBucket.get(bucket) ?? { used: 0, pending: 0, uncertain: 0 };
@@ -1010,19 +995,6 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         if(row.status==='settled') totals.used+=row.amount??0;
         if(row.status==='pending') totals.pending+=row.amount??0;
         if(row.status==='unknown') totals.uncertain+=row.amount??0;
-      }
-      if (['ordinaryComments', 'commentReplyAttempts'].includes(bucket)) {
-        const communityRows = await all(`SELECT status,SUM(amount) AS amount
-          FROM rusty_community_action_reservations
-          WHERE day_utc=? AND bucket='ordinary_comment'
-            AND status IN ('pending','uncertain','settled')
-          GROUP BY status`, day);
-        for (const row of communityRows) {
-          const amount = Number(row.amount ?? 0);
-          if (row.status === 'settled') totals.used += amount;
-          if (row.status === 'pending') totals.pending += amount;
-          if (row.status === 'uncertain') totals.uncertain += amount;
-        }
       }
       const committed=totals.used+totals.pending+totals.uncertain;
       const remaining=limit.workingLimit===null?null:Math.max(0,limit.workingLimit-committed);
