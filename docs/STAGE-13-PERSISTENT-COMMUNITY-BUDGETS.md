@@ -2,14 +2,18 @@
 
 Date: 7 December 2026
 
+## Current release update — 14 December 2026
+
+The live Worker had allowed joined-discussion reservations to reach a separate 30-action ceiling while leaving those actions out of the shared comment/reply total. The fix raises joined-discussion capacity to 45 and checks the combined ordinary/notification ledger plus joined-discussion reservations before any new public action. This lets joined discussions use otherwise-unused notification capacity without exceeding 45 total. If either durable counter cannot be read, Rusty holds the new action. The 15/day notification-reply lane cap and 3-per-heartbeat cap remain unchanged.
+
 ## What is built
 
 A durable reservation design now exists for the two independent community-action budgets:
 
 - **Following:** maximum 3 per UTC day.
-- **Ordinary discussion comments:** maximum 30 per UTC day.
+- **Joined discussion comments:** may use up to the shared 45-action daily ceiling. Notification replies retain a 15-action lane cap, but unused capacity is available to joined discussions.
 
-Notification replies remain in their separate reserve and cannot be counted as ordinary discussion comments.
+Notification replies retain their own 15-action cap. Joined discussions can use unused capacity, while the shared 45-action ceiling counts ordinary comments, notification replies and joined discussions together.
 
 The repository now supports reserving a slot, marking an uncertain send, settling a publicly verified action, releasing a slot only after public readback confirms the action is not visible, and reading the current UTC-day snapshot. The planner can read the saved snapshot before choosing jobs. If the budget store cannot be read or the snapshot is incomplete, planning fails closed.
 
@@ -38,7 +42,7 @@ The schema stores one small record per attempted follow or ordinary comment, wit
 
 - Complete Node test suite: **139 passed, 0 failed, 0 skipped**.
 - All JavaScript files under `src` and `tests` pass `node --check`.
-- SQLite executed both migrations twice successfully and verified the actual conditional reservation SQL: follow cap 3/3, ordinary-comment cap 30/30, uncertain/settled records remain counted, released records free capacity, and mismatched action/bucket combinations are rejected.
+- SQLite executed both migrations twice successfully and verified the actual conditional reservation SQL: follow cap 3/3, joined-discussion cap 45/45, uncertain/settled records remain counted, released records free capacity, and mismatched action/bucket combinations are rejected.
 - D1 adapter tests use a fake D1 binding; the SQLite proof runs the real schema and reservation SQL against a local in-memory SQLite database.
 
 ## Heartbeat integration follow-on
