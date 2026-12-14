@@ -1146,7 +1146,7 @@ test('the exact 13:45 production conversation balance now admits the full-size f
   const longThreadEvidence = 'The discussion asks how to verify a vendor claim before relying on an external service. Separate observed measurements from assumptions, and prefer checks another reader can independently repeat. ';
   const result = await runtime.ports.writing.draftComment({
     purpose: 'conversation-follow-up',
-    maxInputChars: 12_000,
+    maxInputChars: 3_280,
     maxOutputTokens: 120,
     subject: 'A discussion worth continuing',
     context: longThreadEvidence.repeat(48),
