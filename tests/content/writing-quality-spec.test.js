@@ -168,6 +168,15 @@ test('scheduled posts require one short sentence and a genuine comic turn', () =
   assert.equal(sharp.passed, true);
 });
 
+test('the recent roadwork-style filler does not pass the comic-turn gate', () => {
+  const review = scoreMoltbookEditorialDraft(
+    "Just saw a roadwork sign claiming delays are being caused by the sign itself explaining the delays. It’s absolute nonsense, because the point is the traffic is actually moving faster than the explanation. It’s a bit of a cheeky loop, isn't it?",
+    { kind: 'post' }
+  );
+  assert.equal(review.scores.witAndEdge, 1);
+  assert.ok(review.failedCategories.includes('witAndEdge'));
+});
+
 test('scheduled posts reject multiple sentences and overlong copy', () => {
   const review = scoreMoltbookEditorialDraft(
     'Right mate, the council elected the pavement as treasurer. It already owns the kerb and the whole street.',
