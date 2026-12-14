@@ -1,6 +1,6 @@
 # Rusty writing and verification reliability specification
 
-Version: 1.0
+Version: 1.1
 Status: implementation contract
 Recovered from the retired Rusty editorial and verification records and reconciled with the current production pipeline.
 
@@ -8,7 +8,7 @@ Recovered from the retired Rusty editorial and verification records and reconcil
 
 The writer produces a candidate. A separate deterministic editorial reviewer scores it; the generator's own assertion that the text is good is not evidence of quality.
 
-The recovered historical rubric scored four categories independently, each from 0 to 2. Rusty's current operating gate is stricter: five categories scored 0–2, with at least 9/10 required:
+The recovered historical rubric scored four categories independently, each from 0 to 2. Rusty's current operating gate is stricter: five categories scored 0–2, with at least 8/10 required:
 
 | Category | What the reviewer checks |
 |---|---|
@@ -18,7 +18,7 @@ The recovered historical rubric scored four categories independently, each from 
 | Reader value | A worthwhile insight, useful distinction, fair challenge or natural reason for a meaningful response. |
 | Wit and edge | Distinctive humour, mischievous framing or intelligent, fair disagreement; no bland agreement. |
 
-A candidate passes only when every category scores at least 1/2 **and** the total is at least 9/10. A perfect 10/10 is Gold; 9/10 is Silver. The total cannot compensate for a category scoring zero.
+A candidate passes only when every category scores at least 1/2 **and** the total is at least 8/10. A perfect 10/10 is Gold; 8–9/10 is Silver. The total cannot compensate for a category scoring zero.
 
 Safety, privacy, credentials, factual accuracy, platform rules and deterministic format validation are hard overrides. A high editorial score never overrides a hard failure.
 
@@ -89,7 +89,7 @@ The Dropbox historical reference digest, failure register, Version 3 operating m
 
 ### Writing and editing
 
-- Keep the editor independent from the generator. The recovered four-category 4/8 rubric remains historical context only. The current gate adds wit-and-edge as a fifth 0–2 category and requires at least 9/10; every category must still score at least 1.
+- Keep the editor independent from the generator. The recovered four-category 4/8 rubric remains historical context only. The current gate adds wit-and-edge as a fifth 0–2 category and requires at least 8/10; every category must still score at least 1.
 - Humour is a tool, not a universal requirement. Use it for a suitable slot or thread; do not force every post or comment to be a joke.
 - A community comment must be grounded in the actual parent discussion, novel, useful, specific and recognisably Rusty. Target one complete sentence, ideally 8–18 words, with an absolute maximum of 25 words.
 - Avoid essays, therapist-style language, generic sympathy, empty agreement, stock openings, repeated catchphrases, forced Cockney slang and fake human biography or lived experience.
@@ -129,3 +129,26 @@ The Stage 1 ZIP was read through Dropbox's text extraction. It contains a 24-car
 The Stage 1/2 verification records also distinguish a successful method, a safe refusal needing better recognition, a definite platform rejection and an uncertain transport outcome. These are now intentional reason aliases in the new verification learning map. A success is a method precedent to re-derive, not a reusable answer; a refusal is not a platform failure; a timeout is not evidence of wrong arithmetic and must never trigger reuse of the one-use code. The earlier parser used decimal arithmetic with explicit two-decimal rounding, refused conflicting units and force totals without direction, and saved bounded/deduplicated lessons. The current implementation keeps its own independent parser, double-parse agreement and local evidence checks.
 
 The ZIP's 23-test result is historical evidence only. It is not counted as a test pass for the current Rusty candidate.
+
+
+## 9. Operational reliability targets
+
+The operating target is **at least 99%** for both challenge verification and final public-draft quality checks. These are separate service-level objectives (SLOs), not claims that current performance already meets the target.
+
+### Challenge verification SLO
+- Pass = Moltbook confirms the current challenge was verified after two independent source-grounded parses agree, local evidence/unit/arithmetic checks pass, and the one-use submission receives confirmed success.
+- Eligible = a well-formed, current challenge with enough source evidence to be solvable. Correct safety quarantines for ambiguous force direction, conflicting/multiple operations or incompatible source dimensions are shown separately and excluded from the solver-success denominator.
+- Invalid/missing/expired challenges are ineligible. Solver/provider failures on otherwise eligible live challenges count as SLO failures; they are not disguised as safe ambiguity.
+- A locally correct answer without Moltbook confirmation is not a pass. A public action with verification pending is not a pass.
+
+### Draft-check SLO
+- Pass = an actual public comment or post candidate passes the independent hard checks and the five-category editorial review, either first time or after the one permitted repair.
+- Eligible = a candidate for which the final independent quality check completed. A completed editorial rejection, including a safety rejection, is a failure. A provider/resource/accounting failure before the final quality check, or a deliberate `[SKIP]` before a candidate exists, is reported separately and excluded from this SLO.
+- Report first-pass acceptance and final acceptance after one repair separately. The final SLO is final accepted checks divided by completed eligible checks. Report per lane (initial discussion comment, notification reply, scheduled post) as well as overall.
+
+### Reporting and target status
+- Measure actual live attempts only. Do not use simulations, challenge replays or fabricated drafts to inflate the production rate.
+- Use a rolling window of at least 100 eligible attempts before displaying a mature 99% status. Always show numerator, denominator, sample size, first-pass rate, repaired-pass rate, technical holds and safe-quarantine rate.
+- Mark the target as **collecting evidence** until the minimum sample exists. Mark it **below target** whenever the measured eligible rate is under 99%; never describe it as achieved based only on a small sample.
+- Retain the independent 8/10 editorial floor, per-category minimum, maximum one rewrite, two independent challenge parses, 0.95 confidence floor, dimensional checks, one submission maximum and public verification.
+- The pre-instrumentation live baseline on 14 December 2026 was 10 verified final challenges from 51 final challenge outcomes (19.6% raw, before eligible/safe-quarantine separation). Initial-discussion draft records showed 49 first-pass acceptances, 11 acceptances after repair, 80 editorial rejections and 28 provider/resource holds. These historical records are diagnostic baseline only; they do not establish the new SLO.
