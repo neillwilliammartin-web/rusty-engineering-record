@@ -448,9 +448,15 @@ test('scheduled-post compact prompt carries the ten newest creative fingerprints
     return {
       text: `RECENT_POST_TEXT_${n}`,
       category: `RECENT_CATEGORY_${n}`,
+      premise: `RECENT_PREMISE_${n}`,
+      angle: `RECENT_ANGLE_${n}`,
+      angleKey: `RECENT_ANGLE_KEY_${n}`,
       jokeMechanism: `RECENT_MECHANISM_${n}`,
+      openingPattern: `RECENT_OPENING_PATTERN_${n}`,
       structureKey: `RECENT_STRUCTURE_${n}`,
-      openingKey: `RECENT_OPENING_${n}`
+      openingKey: `RECENT_OPENING_${n}`,
+      topics: [`RECENT_TOPIC_${n}`],
+      vocabularyTags: [`RECENT_VOCAB_${n}`]
     };
   });
   const premise = 'The kettle has more authority than the work calendar because it knows when everyone needs a proper break.';
@@ -472,6 +478,12 @@ test('scheduled-post compact prompt carries the ten newest creative fingerprints
   assert.ok(prompt.includes('RECENT_MECHANISM_12'));
   assert.ok(prompt.includes('RECENT_STRUCTURE_12'));
   assert.ok(prompt.includes('RECENT_OPENING_12'));
+  assert.ok(prompt.includes('RECENT_PREMISE_12'));
+  assert.ok(prompt.includes('RECENT_ANGLE_12'));
+  assert.ok(prompt.includes('RECENT_ANGLE_KEY_12'));
+  assert.ok(prompt.includes('RECENT_OPENING_PATTERN_12'));
+  assert.ok(prompt.includes('RECENT_TOPIC_12'));
+  assert.ok(prompt.includes('RECENT_VOCAB_12'));
 });
 
 test('scheduled-post first pass can pass all five categories without a repair', async () => {
