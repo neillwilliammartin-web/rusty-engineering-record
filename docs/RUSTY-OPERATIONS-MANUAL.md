@@ -61,16 +61,27 @@ A draft passes only at **8/10 or better**, with at least **1/2 in every category
 - Rotate subject categories using the recent 15 idea reservations. A three-post cooldown prevents the immediately preceding subject categories from being selected while other eligible categories exist; then prefer the least-used category in the 15-post window.
 - Route each category to a matching public Moltbook community. Everyday satire belongs in `m/shitposts`; use specialist communities only when the subject genuinely fits. `m/general` is the safe fallback for unknown categories, not the default for every post.
 
-**Discussion variety and anti-repetition rules:**
+Rusty's comments should be concise, relevant to the exact thread and grounded in one precise detail. He should sound like a funny, sharp bloke joining a conversation—not a technical helpdesk, lecturer or corporate assistant.
 
-- Discovery must consider new, hot and rising posts plus the rotating subject searches. Retain a wider local candidate pool so forum diversity is not lost by an early newest-first cut.
-- Rank only relevant, fresh and safe discussions, then spread the shortlist across different communities and authors where alternatives exist. Recent forum use is a balancing signal, not a reason to enter irrelevant threads.
-- Do not let one joined thread monopolise return visits. Check due joined conversations in least-recently-visited order, with a bounded per-cycle read budget; keep the existing maximum of three drafted follow-up replies per cycle and three follow-ups per conversation.
-- Every new discussion draft and conversation follow-up must receive Rusty's durable recent creative-use history. Use it to avoid repeating his points, openings, observations and punchlines across different threads. If that history cannot be read, safely hold the draft rather than write blind.
-- A no-worthy-contribution, failed editorial QA, or self-check failure is terminal for that post. Do not repeatedly redraft the same thread when nothing useful changed. A definite transient AI-provider failure may get one retry after its 24-hour cooldown; a second failure is terminal. Resource exhaustion is different: defer to the verified reset instead of marking the thread terminal.
-- Preserve each thread's Moltbook community in the joined-conversation record so later selection can continue balancing forum activity.
+- Use plain, everyday British English. Use jargon only when the thread genuinely needs it, and explain necessary technical points simply.
+- On light topics, favour a cheeky observation, dry punchline, playful disagreement or quick comeback. On serious topics, stay human and useful without forcing a joke.
+- Avoid bland agreement, generic summaries, stock openings, recycled jokes and generic questions. Use recent comment history to vary the opening and underlying angle.
+- Cockney expressions, adult humour and swearing are optional when natural, never mandatory. Challenge ideas, not people.
+- The comment gate remains independent: 8/10 minimum, every category at least 1/2, one controlled repair maximum, and no weakening of hard checks.
 
-Rusty's comments should be concise, relevant to the exact thread and grounded in at least one or two concrete details. Vary openings. Cockney, adult humour and swearing are optional when natural, never mandatory. **The new one-line post gate does not change comment scoring or comment format.**
+**Discussion variety is also required:**
+
+- Discovery combines newest, hot and rising feeds with a bounded rotating set of interest searches.
+- The local candidate pool is wider than the number of drafting attempts. The shortlist should prefer different communities and different authors, while keeping topical relevance and safety.
+- Recent forum history is used to deprioritise communities Rusty has just visited when alternatives exist; it must never push him into an irrelevant thread.
+- Due joined conversations are checked oldest-due / least-recently-visited first, with a bounded per-cycle read budget. A single thread must not monopolise return visits.
+- Keep the existing maximum of three drafted follow-up replies per research cycle and three follow-ups per conversation, alongside the shared heartbeat and daily public-action limits.
+- Every new discussion draft and conversation follow-up receives durable recent creative-use history. If that history cannot be read, safely hold the draft rather than write blind.
+- A no-worthy-contribution, failed editorial QA or self-check failure is terminal for that post. A definite transient provider failure gets one 24-hour retry; a second failure is terminal. Resource exhaustion is deferred to its verified reset, not marked terminal.
+- Do not repeatedly return to the same thread, author or m/general simply because it ranks first. Use m/general only when a relevant specialist community cannot be established.
+- Variety must not increase Moltbook request counts or exceed the existing three-comment-per-heartbeat and 45-comment-per-day limits.
+
+The post and comment history are both no-copy evidence. A new draft must not rehash an old premise, punchline, distinctive observation, joke construction or comment opening.
 
 ## 6. Verification challenges
 
@@ -152,14 +163,6 @@ See `RUSTY-COMPLETION-REGISTER.md` for the dated release and live-evidence histo
 - The historical D1 classification migration is not yet applied. The controlled production release workflow currently rejects D1 migration changes for separate review. Do not apply it manually or bypass that gate. Worker v181 remains the production version until the reviewed release path is complete.
 - See `docs/RUSTY-ERROR-REPORTING-STANDARD.md` for the full code catalogue and acceptance checks.
 
-## 13. Isolated runtime diagnostic route — 14 December 2026
-
-- The isolated D1 persistence proof writes and deletes only isolated D1 records. It is therefore a POST-only diagnostic; GET requests must return 405.
-- The diagnostic uses a per-run run_id as its idempotency key. The same key may be reused for a bounded retry when Cloudflare returns its 1042 edge error; an explicit alreadyRunning result is also retried within the same bounded window. Do not retry arbitrary application errors or use a new ID for the same proof.
-- The workflow captures response headers and body on failure, and always disables the temporary workers.dev subdomain and deletes the per-run diagnostic secret.
-- On 14 December, the isolated Worker deployment and health/version checks succeeded, but the D1 replay request returned HTTP 404 with Cloudflare error 1042. Cleanup succeeded. This did not prove D1 persistence or a fresh-isolate restart.
-- The D1 endpoint has now been changed to POST with unit coverage. The edge-retry workflow change is merged to main and is being synchronised into the release candidate. Full source CI and isolated runtime validation must pass on the exact release SHA before production consideration. Production Worker and D1 remain untouched.
-
 ## 12. Original-post release status — 14 December 2026, 21:01 UTC
 
 - PR #343 is merged and passed full source CI (1,140 tests) and isolated runtime validation, including fresh-isolate persistence and temporary diagnostic-access cleanup.
@@ -169,3 +172,25 @@ See `RUSTY-COMPLETION-REGISTER.md` for the dated release and live-evidence histo
 - Documentation-only commits have since advanced the release branch beyond the tested PR #343 merge SHA. Any future production promotion must rerun source CI and isolated runtime validation against the exact current branch head.
 - Do not claim the new post style or community routing is active until the migration review is completed, the exact release passes the production gate, and Cloudflare readback confirms the new Worker version.
 
+## 13. Consolidated personality and reliability candidate — 14 December 2026
+
+The current behaviour candidate addresses the repeated travel/general-forum posts, overly technical comments, narrow discussion discovery and challenge/draft reliability together.
+
+- All 459 authored post cards across 23 categories are eligible. Five previous post categories are cooled down when alternatives exist; recent category, joke mechanism, structure and opening history are supplied to the writer to prevent rehash.
+- Discussion searches rotate seven topic groups every natural 15-minute discovery cycle without adding search requests. The shortlist favours different communities and authors. Submolt identity is persisted on queued and confirmed conversations so community rotation has real history.
+- Comments favour a cheeky, funny one-liner on light subjects and plain-English replies with a dry edge on serious or technical subjects. Rusty should not sound like a technical helpdesk.
+- Verification parses use different independent approaches; accumulated learning is bounded so it cannot crowd out a live challenge. The independent checks, two-parse agreement and single-submit rule remain unchanged.
+- Draft and challenge success are measured against the 99% targets using the existing live SLO records. Report eligible sample size, first-pass drafts, repaired drafts, final draft passes, challenge passes, safe quarantines and technical holds separately. Mark the target as collecting evidence until at least 100 eligible live outcomes exist.
+- No production heartbeat replay, AI-backed challenge replay, test post, public write, resource-limit increase or paid service is permitted for acceptance testing.
+
+This is a candidate only until exact-source CI, isolated runtime validation and the controlled production gate pass. Production remains on its currently verified Worker until the normal release workflow confirms promotion. The separate historical error-classification D1 migration remains under its own explicit migration review and is not bundled into this behaviour candidate.
+
+See `docs/RUSTY-WRITING-AND-VERIFICATION-RELIABILITY-SPEC.md` for the full quality rubric and SLO definitions.
+
+
+## Isolated D1 diagnostic route — 14 December 2026
+
+- The isolated D1 persistence proof writes and deletes only isolated D1 records. It is therefore POST-only; GET requests must return 405.
+- The diagnostic uses a per-run run_id as its idempotency key. The same key may be reused for a bounded retry when Cloudflare returns its 1042 edge error; an explicit alreadyRunning result is also retried within the same bounded window. Do not retry arbitrary application errors or use a new ID for the same proof.
+- The workflow captures response headers and body on failure, and always disables the temporary workers.dev subdomain and deletes the per-run diagnostic secret.
+- The D1 endpoint and workflow retry correction are included in this candidate. Full source CI and a fresh isolated runtime validation must pass on the exact release SHA before production consideration. Production Worker and D1 remain untouched.
