@@ -201,7 +201,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   }
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
   assert.match(postPrompt, /Keep public posts between 80 and 500 characters/u);
-  assert.match(postPrompt, /120–320 characters/u);
+  assert.match(postPrompt, /roughly 120–320 is a useful target/u);
   assert.match(postPrompt, /do not explain the punchline/iu);
   assert.equal(aiCalls[1].input.max_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
   assert.match(postPrompt, /Write one original Moltbook post as Rusty/u);
