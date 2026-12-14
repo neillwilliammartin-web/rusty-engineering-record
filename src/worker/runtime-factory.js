@@ -326,7 +326,7 @@ export function createRustyWorkerRuntime(env, {
   };
 
   const recordWritingDraftOutcome = async (input, result, kind, lane) => {
-    if (kind !== 'comment' || typeof runtime.researchRepository?.saveResearchRecord !== 'function') return;
+    if (!['comment', 'post'].includes(kind) || typeof runtime.researchRepository?.saveResearchRecord !== 'function') return;
     const reasons = [
       ...(Array.isArray(result?.draftDiagnostics?.reasons) ? result.draftDiagnostics.reasons : []),
       ...(Array.isArray(result?.firstAttemptDiagnostics?.reasons) ? result.firstAttemptDiagnostics.reasons : [])
@@ -334,19 +334,53 @@ export function createRustyWorkerRuntime(env, {
     const allowed = Object.keys(NOTIFICATION_QUALITY_FEEDBACK_RULES);
     const diagnosticReasons = [...new Set(reasons.filter(reason => allowed.includes(reason)))].slice(0, 8);
     const repairAttempts = Number.isInteger(result?.repairAttempts) ? Math.max(0, Math.min(1, result.repairAttempts)) : 0;
+    const responseFailureClass = result?.responseDiagnostics?.failureClass ?? null;
+    const candidateProduced = (typeof result?.text === 'string' && result.text.trim().length > 0) ||
+      Boolean(result?.firstAttemptDiagnostics && typeof result.firstAttemptDiagnostics === 'object');
+    const skipped = result?.reason === 'no-worthy-contribution' ||
+      responseFailureClass === 'skip' || result?.text === '[SKIP]';
+    const outcomeClass = result?.accepted === true ? 'passed'
+      : skipped ? 'skipped'
+        : candidateProduced ? 'quality-failure'
+          : 'technical-failure';
+    const editorialReview = result?.editorialReview ??
+      result?.draftDiagnostics?.editorialReview ??
+      result?.firstAttemptDiagnostics?.editorialReview ?? null;
+    const editorialScores = editorialReview?.scores && typeof editorialReview.scores === 'object'
+      ? Object.fromEntries(['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']
+          .filter(key => Number.isFinite(editorialReview.scores[key]))
+          .map(key => [key, editorialReview.scores[key]]))
+      : null;
+    const firstEditorialReview = result?.firstAttemptDiagnostics?.editorialReview ?? null;
+    const firstAttemptEditorialScores = firstEditorialReview?.scores && typeof firstEditorialReview.scores === 'object'
+      ? Object.fromEntries(['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']
+          .filter(key => Number.isFinite(firstEditorialReview.scores[key]))
+          .map(key => [key, firstEditorialReview.scores[key]]))
+      : null;
     const createdAt = clock.now();
     const record = {
-      id: 'writing-draft-outcome:comment:' + crypto.randomUUID(),
+      id: 'writing-draft-outcome:' + kind + ':' + crypto.randomUUID(),
       kind: 'writing-draft-outcome', lane: 'writing-quality', subjectId: null,
       createdAt, status: result?.accepted === true ? 'accepted' : 'rejected',
-      contentType: 'comment', purpose: input.purpose ?? lane,
-      ...(result?.accepted === true && typeof result.text === 'string' && result.text.trim()
+      outcomeClass,
+      sloVersion: 1,
+      sloEligible: ['comment', 'post'].includes(kind) && candidateProduced && !skipped,
+      qualityCheckPassed: result?.accepted === true,
+      candidateProduced,
+      contentType: kind, purpose: input.purpose ?? lane,
+      ...(kind === 'comment' && result?.accepted === true && typeof result.text === 'string' && result.text.trim()
         ? { openingText: result.text.trim().split(/\s+/u).slice(0, 5).join(' ').slice(0, 80) } : {}),
-      attemptCount: repairAttempts + 1,
+      attemptCount: candidateProduced ? repairAttempts + 1 : 0,
       firstPass: result?.accepted === true && repairAttempts === 0,
+      finalPass: result?.accepted === true,
       repairAttempted: repairAttempts > 0,
+      repairAttempts,
       firstAttemptFailure: typeof result?.firstAttemptFailure === 'string' ? result.firstAttemptFailure.slice(0, 100) : null,
       rejection: result?.accepted === true ? null : String(result?.reason ?? 'draft-not-accepted').slice(0, 100),
+      editorialTotal: Number.isFinite(editorialReview?.total) ? editorialReview.total : null,
+      editorialScores,
+      firstAttemptEditorialTotal: Number.isFinite(firstEditorialReview?.total) ? firstEditorialReview.total : null,
+      firstAttemptEditorialScores,
       diagnosticReasons,
       responseDiagnostics: result?.responseDiagnostics ? {
         failureClass: result.responseDiagnostics.failureClass ?? null,
@@ -366,7 +400,9 @@ export function createRustyWorkerRuntime(env, {
         providerInvoked: result.reservationDiagnostics.providerInvoked === false ? false : null
       } : null
     };
-    if (record.status === 'accepted' && record.openingText) sharedCommentHistory = [record, ...(sharedCommentHistory ?? [])].slice(0, 40);
+    if (kind === 'comment' && record.status === 'accepted' && record.openingText) {
+      sharedCommentHistory = [record, ...(sharedCommentHistory ?? [])].slice(0, 40);
+    }
     try { await runtime.researchRepository.saveResearchRecord(record); } catch { /* Metrics must never block a safe draft or public-action checks. */ }
   };
 
