@@ -471,6 +471,16 @@ function numericEvidenceOccursInSource(source, evidence) {
       matches += 1;
       continue;
     }
+    // Model evidence may use a standard abbreviation ("50N") while OCR
+    // spells the same unit noisily ("FiiiFty NooToNs"). Compare canonical
+    // physical-unit signatures, but still require one unique source phrase.
+    const evidenceUnits = unitSignature(evidence);
+    if (evidenceUnits) {
+      const sourcePhrase = tokens.slice(start, start + number.size).join(' ');
+      const sourceUnits = unitSignatureAfterEvidence(source, sourcePhrase);
+      if (sourceUnits === evidenceUnits) matches += 1;
+      continue;
+    }
     let joined = '';
     for (let size = 1; size <= 8 && start + number.size + size <= tokens.length; size += 1) {
       joined += tokens[start + number.size + size - 1];
