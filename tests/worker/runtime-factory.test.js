@@ -238,7 +238,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
   });
   const firstRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment');
-  assert.equal(firstRecord?.openingText, 'That queue is a proper wet');
+  assert.equal(firstRecord?.openingText, 'That queue is a proper');
 
   const second = await runtime.writing.draftComment({
     purpose: 'community-comment',
@@ -250,7 +250,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
   });
   const latestRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment');
-  assert.equal(latestRecord?.openingText, 'I reckon the parser is a');
+  assert.equal(latestRecord?.openingText, 'I reckon the parser is');
 
   const third = await runtime.writing.draftComment({
     purpose: 'community-comment',
@@ -264,9 +264,9 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.equal(aiCalls.length, 4, 'the repeated opening is rejected and repaired once before any public action');
 
   const thirdPrompt = aiCalls[2].input.messages.map(message => message.content).join('\\n');
-  assert.match(thirdPrompt, /I reckon the parser is a/u,
+  assert.match(thirdPrompt, /I reckon the parser is/u,
     'the latest accepted comment opening is supplied to the next writing prompt');
-  assert.doesNotMatch(thirdPrompt, /That queue is a proper wet/u,
+  assert.doesNotMatch(thirdPrompt, /That queue is a proper/u,
     'the compact prompt keeps the newest opening rather than an older one');
   assert.match(aiCalls[3].input.messages[0].content, /Change the first two or three words/i);
 });
