@@ -1989,7 +1989,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Compounds stay whole (twenty-five=25). Example: each engine has twelve newtons and three engines push together means 12 × 3, not vector addition. Count only the same clearly named source. If text says “thirty two”, quote “thirty two”, not 32. Factor of N means multiply; total alone is not an operation cue. After rejection, re-parse the full challenge.',
       'Only an explicit accelerates/slows-by new-speed question may complete a distance-only change to the unique speed unit when its numerator matches; never mix unrelated dimensions.',
       'Missing or conflicting cues: hold; confidence below 0.95; never guess or mix dimensions.',
-      'Separate force vectors need explicit same/opposite direction; scalar counts of identical sources do not.',
+      'Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.',
       'Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts.',
       'JSON only: finite numeric operands; operator +, -, *, /; numeric confidence; aE, bE, opE and qE strings; no nested objects.',
       correction,
