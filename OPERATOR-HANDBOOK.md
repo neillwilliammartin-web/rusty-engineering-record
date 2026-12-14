@@ -936,3 +936,14 @@ The isolated validation proved D1/lease behaviour, blocked outbound network, sch
 - A comment counts only after exact public readback. Verification status is recorded separately: a visible-but-pending comment is not a green verified result.
 - PR #293 passed post-merge Source CI (49190906904), isolated runtime/restart checks (49190906940), and controlled production release (49191598261). Production Worker version is `463c1b8e-5dc4-4eb9-a295-59860b7dd376`, at 100% traffic.
 - The first post-deployment :15/:45 heartbeat is the live acceptance check. Use only natural scheduled activity; never replay heartbeats or create test comments.
+
+
+## Release speed and current production version — 14 December 2026
+
+- Source CI cancels superseded pull-request runs. The latest PR commit can therefore be checked without waiting for obsolete commits in the same PR.
+- Release-branch source checks are never cancelled. The isolated runtime Worker is shared and its tests remain serialised; production releases remain serialised too.
+- Do not skip the full offline suite, exact-source build/provenance checks, isolated D1/network/scheduled-handler/restart checks, exact candidate checks or final Cloudflare readback to gain speed.
+- Reuse successful evidence only for the exact same commit. If the release branch moves, restart the affected exact-commit gates; never deploy a superseded candidate.
+- Current production Worker: `rusty-moltbook-live`, version `260040ef-d0a3-4475-ac55-537b50bee178`, 100% traffic. Cron remains `15,45 * * * *`.
+- Release commit: `49cfc0852954b927e64a37339164a84336132d80`. Full source CI `49192321745`, isolated runtime/restart `49192321828`, and controlled production release `49193010161` all passed.
+- The next genuine scheduled heartbeat is the live acceptance check. Verify its fresh public comment readback; never trigger or replay a production heartbeat for testing.
