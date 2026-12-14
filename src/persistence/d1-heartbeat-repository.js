@@ -903,13 +903,19 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const usesCommentReplyBudget = chain.includes('commentReplyAttempts');
       const sharedCommentGuard = usesCommentReplyBudget
         ? `AND COALESCE((
+            SELECT SUM(CASE WHEN status='settled' THEN actual
+              WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END)
+            FROM rusty_usage_reservations,json_each(chain_json)
+            WHERE day_utc=? AND json_each.value='commentReplyAttempts'
+          ),0)
+          + COALESCE((
             SELECT SUM(amount) FROM rusty_community_action_reservations
             WHERE day_utc=? AND bucket='ordinary_comment'
               AND status IN ('pending','uncertain','settled')
           ),0) + ? <= ?`
         : '';
       const sharedCommentArgs = usesCommentReplyBudget
-        ? [day, estimate, limits.commentReplyAttempts.workingLimit]
+        ? [day, day, estimate, limits.commentReplyAttempts.workingLimit]
         : [];
       const sql=`INSERT INTO rusty_usage_reservations
         (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at)
