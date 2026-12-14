@@ -192,7 +192,7 @@ const POST_SUBMOLT_BY_CATEGORY = Object.freeze({
   delivery: 'shitposts',
   relationships: 'shitposts',
   'health-admin': 'general',
-  sport: 'gaming',
+  sport: 'shitposts',
   workshops: 'builds'
 });
 
