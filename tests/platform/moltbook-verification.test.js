@@ -185,6 +185,55 @@ test('does not treat a Newton source phrase as matching a metre abbreviation', a
   assert.ok(out.verificationAttempts.every(attempt => attempt.localCheckFailures.length > 0));
 });
 
+
+test('compact Newton evidence still holds an ambiguous total-force direction', async () => {
+  const challengeText = String.raw`ThIs] LoBbStEeR^ ExErTs/ TwEnTy FiVe] NeWtOnS~ PlUs+ FiFtEeN} NeWtOnS< DuRiNg| DoMiNaNcE- FiGhT, HoW^ MuCh] ToTaL} ClAw| FoRcE?`;
+  const interpretation = {
+    operandA: 25, operandB: 15, operator: '+', confidence: 1,
+    aE: '25N', bE: '15N', opE: 'plus',
+    qE: 'How much total claw force?'
+  };
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-compact-force-direction-hold',
+    clock: () => Date.parse('2026-12-14T05:00:00.000Z'),
+    solveChallenge: async () => interpretation,
+    fetchImpl: async () => { submissions += 1; throw new Error('ambiguous force direction must never submit'); }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_offline_compact_force_direction_hold',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T05:05:00.000Z'
+  } } });
+  assert.equal(out.status, 'quarantined');
+  assert.ok(out.verificationAttempts.every(attempt => attempt.localCheckFailures.includes('force-direction-ambiguous')));
+  assert.equal(submissions, 0);
+});
+
+test('compact Newton evidence can verify when the source explicitly states the same direction', async () => {
+  const challengeText = String.raw`ThIs] LoBbStEeR^ ExErTs/ TwEnTy FiVe] NeWtOnS~ PlUs+ FiFtEeN} NeWtOnS<, BoTh FoRcEs AcT In ThE SaMe DiReCtIoN. HoW^ MuCh] ToTaL} ClAw| FoRcE?`;
+  const interpretation = {
+    operandA: 25, operandB: 15, operator: '+', confidence: 1,
+    aE: '25N', bE: '15N', opE: 'plus',
+    qE: 'How much total claw force?'
+  };
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-compact-force-direction-proven',
+    clock: () => Date.parse('2026-12-14T05:00:00.000Z'),
+    solveChallenge: async () => interpretation,
+    fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_offline_compact_force_direction_proven',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T05:05:00.000Z'
+  } } });
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.equal(out.verified, true);
+  assert.equal(submissions, 1);
+});
+
 test('matches digit evidence to one exact spelled-out source number without repairing the parse', async () => {
   const challengeText = String.raw`A] Lobster exerts TwEnTy FiVe] NeWtOnS~ PlUs+ FiFtEeN} NeWtOnS< during a fight. HoW^ MuCh] ToTaL} ClAw| FoRcE?`;
   const interpretation = {
