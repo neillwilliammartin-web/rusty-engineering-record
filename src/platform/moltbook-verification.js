@@ -2011,7 +2011,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Missing or conflicting cues: hold; confidence below 0.95; never guess or mix dimensions; never inflate confidence.',
       'Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.',
       'Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts.',
-      'JSON only: finite numeric operands; operator +, -, *, /; numeric confidence; aE, bE, opE and qE strings.',
+      'JSON only: finite numeric operands; operator +, -, *, /; numeric confidence; aE, bE, opE and qE strings; no nested objects.',
       correction,
       'Puzzle:', JSON.stringify(puzzle)
     ].filter(Boolean);
