@@ -54,6 +54,9 @@ test('community executor passes submission verification into readback and persis
     async markCommunityActionUncertain() { return true; },
     async settleCommunityAction() { return true; },
     async releaseCommunityAction() { return true; },
+    async getCommunityActionReservation() { return null; },
+    async getBudgetSnapshot() { return { committed: 0 }; },
+    async getCommunityActionBudgetSnapshot() { return { buckets: { ordinary_comment: { committed: 0 } } }; },
     async saveResearchRecord(record) { conversationRecords.push(record); return true; }
   };
   const communityActions = {
