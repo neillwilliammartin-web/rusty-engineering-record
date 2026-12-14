@@ -160,7 +160,7 @@ test('scheduled posts require one short sentence and a genuine comic turn', () =
   assert.equal(bland.passed, false);
 
   const sharp = scoreMoltbookEditorialDraft(
-    'Right mate, the council elected the premium pavement package as treasurer; it already owns the kerb.',
+    'Right mate, the pavement elected itself treasurer, but the council still wants receipts.',
     { premise, seed, requirePremiseAlignment: true, kind: 'post' }
   );
   assert.equal(sharp.postFormat.passed, true);
