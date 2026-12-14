@@ -1053,12 +1053,30 @@ test('sanitised archive regressions accept a clear distractor-and-decimal case b
 });
 
 
+test('holds the exact 05:46 speed-versus-distance challenge without submitting it', async () => {
+ const challengeText = String.raw`A] lOoO b-StErRr S^wImS\\ aT tWeNtY tHrEe{ cEeNtIiMeTeRs} /pEr ~sEeCoNd, Um- aCcElErAtEs| bY sEvEn< cEeNtI meTeRs>, wHaT| iS tHe- nEw~ sPeEd?`;
+ const interpretation = {
+  operandA:23, operandB:7, operator:'+', confidence:0.95,
+  aE:'23cEeNtIiMeTeRs/pEr~sEeCoNd', bE:'7cEeNtImeTeRs',
+  opE:'aCcElErAtEs|bY', qE:'wHaT| iS tHe- nEw~ sPeEd?'
+ };
+ let submissions=0;
+ const handler=createMoltbookVerificationHandler({
+  apiKey:'offline-live-0546-mixed-speed-distance-hold',
+  clock:()=>Date.parse('2026-12-14T05:46:00.000Z'),
+  solveChallenge:async()=>interpretation,
+  fetchImpl:async()=>{submissions+=1;throw new Error('mixed speed and distance must not submit');}
+ });
+ const out=await handler({success:true,data:{verification:{...c,challenge_text:challengeText}}});
+ assert.equal(out.status,'quarantined',JSON.stringify(out.verificationAttempts));
+ assert.ok(out.verificationAttempts.every(attempt=>attempt.localCheckFailures.includes('operand-dimensions-conflict')));
+ assert.equal(submissions,0);
+});
+
 test('sanitised archive patterns fail closed on mixed physical dimensions and conflicting operation cues', async () => {
  const cases=[
   { challenge:'A swimmer travels 20 metres per second and gains 5 newtons. What is the new speed?',
     solution:{operandA:20,operator:'+',operandB:5,confidence:1,aE:'20 metres per second',bE:'5 newtons',opE:'gains',qE:'new speed'} },
-  { challenge:'A] lOoO b-StErRr S^wImS\\\\ aT tWeNtY tHrEe{ cEeNtIiMeTeRs} /pEr ~sEeCoNd, Um- aCcElErAtEs| bY sEvEn< cEeNtI meTeRs>, wHaT| iS tHe- nEw~ sPeEd?',
-    solution:{operandA:23,operator:'+',operandB:7,confidence:0.95,aE:'23cEeNtIiMeTeRs/pEr~sEeCoNd',bE:'7cEeNtImeTeRs',opE:'aCcElErAtEs|bY',qE:'wHaT| iS tHe- nEw~ sPeEd?'} },
   { challenge:'Twenty plus seven, then subtract three. What is the total?',
     solution:{operandA:20,operator:'+',operandB:7,confidence:1,aE:'Twenty',bE:'seven',opE:'plus',qE:'the total'} }
  ];
