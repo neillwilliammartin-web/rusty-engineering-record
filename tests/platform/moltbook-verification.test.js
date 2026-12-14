@@ -503,6 +503,10 @@ test('recovers exact source phrases when the live OCR speed challenge is returne
   assert.equal(submissions.length, 1);
   assert.equal(submissions[0].answer, '30.00');
   assert.ok(saved.some(record => record.status === 'verified'));
+  assert.equal(saved.at(-1).challengeSloVersion, 3);
+  assert.equal(saved.at(-1).challengeSloTargetPercent, 99);
+  assert.equal(saved.at(-1).challengeSloEligible, true);
+  assert.equal(saved.at(-1).challengeSloPass, true);
   assert.ok(saved.at(-1).solverAttempts.every(attempt => attempt.acceptedByLocalChecks));
 });
 
