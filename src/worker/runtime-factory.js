@@ -588,6 +588,7 @@ export function createRustyWorkerRuntime(env, {
     })
   }) : null;
   runtime.ports.writing = writing;
+  runtime.ports.defaultSubmolt = defaultSubmolt;
   runtime.ports.researchRepository = runtime.researchRepository;
   return Object.freeze({
     ...runtime,
