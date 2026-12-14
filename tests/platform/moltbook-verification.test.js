@@ -564,21 +564,32 @@ test('normalises compact solver aliases and accepts calibrated 0.95 confidence o
   assert.equal(saved.verifiedInterpretation.confidenceBasis, 'two-independent-parses-and-local-evidence-checks');
 });
 
-test('quarantines disagreement, low confidence, expired or missing solver without HTTP',async()=>{
+test('quarantines ambiguous and expired challenges while counting near-expiry as an eligible failure',async()=>{
  const cases=[
   [s,{...s,operandA:21},c.expires_at,'challenge-solution-failed-local-checks'],
   [{...s,confidence:.8},s,c.expires_at,'challenge-solution-failed-local-checks'],
-  [s,s,'2026-12-08T01:59:00Z','challenge-expired-or-too-close-to-expiry']
+  [s,s,'2026-12-08T01:58:55Z','challenge-expired'],
+  [s,s,'2026-12-08T01:59:00Z','challenge-too-close-to-expiry']
  ];
- for(const [a,b,expires,reason] of cases){let writes=0,i=0;
+ for(const [a,b,expires,reason] of cases){let writes=0,i=0;const records=[];
   const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:58:56Z'),
+   saveAttempt:async record=>{records.push(record);return true;},
    solveChallenge:async()=>[a,b][i++],fetchImpl:async()=>{writes++;return response({success:true});}});
   const out=await h({data:{verification:{...c,expires_at:expires}}});
-  assert.equal(out.status, reason === 'challenge-expired-or-too-close-to-expiry' ? 'fresh-challenge-required' : 'quarantined');
+  const needsFresh = ['challenge-expired','challenge-too-close-to-expiry'].includes(reason);
+  assert.equal(out.status, needsFresh ? 'fresh-challenge-required' : 'quarantined');
   assert.equal(out.reason,reason);assert.equal(writes,0);
-  if (reason === 'challenge-expired-or-too-close-to-expiry') {
+  const final = records.filter(record => record.learningEventId === 'final').at(-1);
+  if (reason === 'challenge-expired') {
+    assert.equal(final.challengeSloEligible, false);
+    assert.equal(final.challengeReliabilityClass, 'ineligible');
+  }
+  if (reason === 'challenge-too-close-to-expiry') {
+    assert.equal(final.challengeSloEligible, true);
+    assert.equal(final.challengeSloPass, false);
+    assert.equal(final.challengeReliabilityClass, 'failed');
     assert.equal(out.decision, 'fresh-challenge-required');
-    assert.equal(i, 2, 'recover both independent interpretations before requesting a fresh challenge');
+    assert.equal(i, 2, 'both independent interpretations are retained before requesting a fresh challenge');
   }
  }
 });
@@ -615,6 +626,10 @@ test('a rejected answer and feedback are saved for the next independent solve', 
   assert.equal(saved.answerSubmitted, '15.00');
   assert.equal(saved.reason, 'moltbook-rejected-verification');
   assert.equal(saved.platformFeedback.hint, 'Check the operation.');
+  assert.equal(saved.challengeReliabilityClass, 'failed');
+  assert.equal(saved.challengeSloEligible, true, 'a definite platform rejection is an eligible failure');
+  assert.equal(saved.challengeSloPass, false);
+  assert.equal(saved.challengeSloVersion, 3);
   assert.equal(saved.solverAttempts.length, 2);
   assert.equal(Object.hasOwn(saved, 'verificationCode'), false);
   assert.equal(writes.length, 1, 'a rejected answer must not be blindly retried');
@@ -1576,11 +1591,38 @@ test('verification AI output has enough room for complete JSON and requests nume
  assert.ok(result._rawResponse.includes('operandA'));
   assert.equal(captured.model, DEFAULT_CHALLENGE_SOLVER_MODEL);
   assert.equal(captured.model, '@cf/openai/gpt-oss-120b');
-  assert.equal(captured.input.max_tokens, 192);
+  assert.equal(captured.input.max_tokens, 384);
   assert.match(captured.input.messages[0].content, /finite numeric operands/u);
   assert.match(captured.input.messages[0].content, /no nested objects/iu);
   assert.match(captured.input.messages[0].content, /despite OCR noise; include attached units or counted nouns/iu);
   assert.match(captured.input.messages[0].content, /Quote full numeric phrases exactly in aE\/bE/iu);
+});
+
+test('verification solver reads structured JSON returned directly in message.content', async () => {
+  const solve = createWorkersAiChallengeSolver({
+    async run() {
+      return { choices: [{ message: { content: s } }], finish_reason: 'stop' };
+    }
+  });
+  const result = await solve(c.challenge_text, { pass: 1 });
+  assert.equal(result.operandA, s.operandA);
+  assert.equal(result.operandB, s.operandB);
+  assert.equal(result.operator, s.operator);
+  assert.equal(result.confidence, s.confidence);
+  assert.equal(result._parseFailed, undefined);
+});
+
+test('verification correction pass receives a larger output ceiling', async () => {
+  let captured = null;
+  const solve = createWorkersAiChallengeSolver({
+    async run(_model, input) {
+      captured = input;
+      return { response: JSON.stringify(s) };
+    }
+  });
+  await solve(c.challenge_text, { pass: 3, repairAttempt: 1 });
+  assert.equal(captured.max_tokens, 512);
+  assert.match(captured.messages[0].content, /compact JSON object only/u);
 });
 
 test('normalises unambiguous Workers AI scalar and evidence wrappers without weakening local checks', async () => {
