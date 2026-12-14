@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createD1CommunityActionBudgetRepository } from '../../src/research/d1-community-action-budget.js';
 
-function fakeD1() {
+function fakeD1({ sharedCommitted = 0 } = {}) {
   const rows = new Map();
   const calls = [];
   const committed = (dayUtc, bucket) => [...rows.values()]
@@ -19,11 +19,19 @@ function fakeD1() {
             if (sql.startsWith('SELECT *')) return rows.get(values[0]) ?? null;
             if (sql.startsWith('INSERT INTO rusty_community_action_reservations')) {
               const [key, dayUtc, bucket, actionType, createdAt, updatedAt, checkDay, checkBucket, limit, checkKey] = values;
-              if (rows.has(checkKey) || committed(checkDay, checkBucket) + 1 > limit) return null;
+              const sharedBucket = values[10];
+              const sharedDay = values[11];
+              const joinedDay = values[12];
+              const sharedLimit = values[13];
+              if (rows.has(checkKey) || committed(checkDay, checkBucket) + 1 > limit ||
+                  (sharedBucket === 'ordinary_comment' &&
+                    (sharedDay !== dayUtc || joinedDay !== dayUtc ||
+                      sharedCommitted + committed(joinedDay, 'ordinary_comment') + 1 > sharedLimit))) return null;
               const row = { idempotency_key: key, day_utc: dayUtc, bucket, action_type: actionType, amount: 1, status: 'pending', created_at: createdAt, updated_at: updatedAt, settled_at: null };
               rows.set(key, row);
               return row;
             }
+            if (sql.includes('FROM rusty_usage_reservations')) return { committed: sharedCommitted };
             return null;
           },
           async run() {
@@ -79,6 +87,8 @@ test('D1 adapter reserves capacity with one conditional INSERT statement', async
   assert.equal(results.filter(result => !result.ok).length, 2);
   const insert = db.calls.find(call => call.sql.startsWith('INSERT INTO rusty_community_action_reservations'));
   assert.match(insert.sql, /SUM\(amount\)/u);
+  assert.match(insert.sql, /rusty_usage_reservations/u);
+  assert.match(insert.sql, /commentReplyAttempts/u);
   assert.match(insert.sql, /RETURNING \*/u);
 });
 
@@ -91,6 +101,42 @@ test('D1 adapter allows up to 45 joined discussion reservations', async () => {
   const blocked = await repository.reserveCommunityAction({ idempotencyKey: 'joined-overflow', actionType: 'thread-participation', now });
   assert.equal(blocked.ok, false);
   assert.equal(blocked.limit, 45);
+});
+
+test('D1 joined discussions can borrow unused notification capacity but stop at 45 combined actions', async () => {
+  const repository = createD1CommunityActionBudgetRepository(fakeD1({ sharedCommitted: 14 }));
+  for (let i = 0; i < 31; i++) {
+    const result = await repository.reserveCommunityAction({
+      idempotencyKey: 'borrowed-' + i, actionType: 'thread-participation', now
+    });
+    assert.equal(result.ok, true);
+  }
+  const blocked = await repository.reserveCommunityAction({
+    idempotencyKey: 'borrowed-overflow', actionType: 'thread-participation', now
+  });
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.limit, 45);
+  assert.equal(blocked.reason, 'shared-daily-limit-reached');
+  assert.equal(blocked.committed, 45);
+  assert.equal(blocked.remaining, 0);
+});
+
+test('D1 joined discussions stop when notification replies have already used the shared 15 slots', async () => {
+  const repository = createD1CommunityActionBudgetRepository(fakeD1({ sharedCommitted: 15 }));
+  for (let i = 0; i < 30; i++) {
+    const result = await repository.reserveCommunityAction({
+      idempotencyKey: 'reserved-' + i, actionType: 'thread-participation', now
+    });
+    assert.equal(result.ok, true);
+  }
+  const blocked = await repository.reserveCommunityAction({
+    idempotencyKey: 'reserved-overflow', actionType: 'thread-participation', now
+  });
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.limit, 45);
+  assert.equal(blocked.reason, 'shared-daily-limit-reached');
+  assert.equal(blocked.committed, 45);
+  assert.equal(blocked.remaining, 0);
 });
 
 test('D1 adapter preserves pending and uncertain charges and only releases on confirmed absence', async () => {

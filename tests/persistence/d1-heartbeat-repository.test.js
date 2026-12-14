@@ -40,7 +40,7 @@ function fixture() {
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiVerificationChecks: { dailyLimit: 540, parent: 'aiNeurons' },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: 45 }
   });
@@ -630,6 +630,56 @@ test('resource reservations enforce parent buckets and settle once', async () =>
   assert.equal(snapshots.ordinaryComments.used, 27);
   assert.equal(snapshots.notificationReplies.used, 0);
   await assert.rejects(repository.settleUsage(a.reservation.id, 27), /not open/);
+});
+
+test('ordinary and notification reservations include joined-discussion reservations in the same 45-action cap', async () => {
+  const { repository } = fixture();
+  for (let i = 0; i < 30; i++) {
+    const joined = await repository.reserveCommunityAction({
+      idempotencyKey: 'joined-before-ordinary-' + i,
+      actionType: 'thread-participation',
+      now: '2026-12-07T12:00:00.000Z'
+    });
+    assert.equal(joined.ok, true);
+  }
+  for (let i = 0; i < 15; i++) {
+    const reply = await repository.reserveUsage(
+      i < 8 ? 'ordinaryComments' : 'notificationReplies',
+      1, 'shared-lane-' + i, '2026-12-07T12:01:00.000Z'
+    );
+    assert.equal(reply.ok, true);
+  }
+  const blocked = await repository.reserveUsage(
+    'notificationReplies', 1, 'shared-lane-overflow', '2026-12-07T12:02:00.000Z'
+  );
+  assert.deepEqual(blocked, { ok: false, reason: 'exhausted' });
+  const combined = await repository.getBudgetSnapshot(
+    'commentReplyAttempts', '2026-12-07T12:03:00.000Z'
+  );
+  assert.equal(combined.committed, 45);
+  assert.equal(combined.remaining, 0);
+});
+
+test('joined and ordinary reservations cannot race to overbook the final shared slot', async () => {
+  const { repository } = fixture();
+  for (let i = 0; i < 44; i++) {
+    const reserved = await repository.reserveUsage(
+      'ordinaryComments', 1, 'preloaded-ordinary-' + i, '2026-12-07T12:00:00.000Z'
+    );
+    assert.equal(reserved.ok, true);
+  }
+  const results = await Promise.all([
+    repository.reserveUsage('notificationReplies', 1, 'last-slot-notification', '2026-12-07T12:01:00.000Z'),
+    repository.reserveCommunityAction({
+      idempotencyKey: 'last-slot-joined', actionType: 'thread-participation',
+      now: '2026-12-07T12:01:00.000Z'
+    })
+  ]);
+  assert.equal(results.filter(result => result.ok).length, 1);
+  const combined = await repository.getBudgetSnapshot(
+    'commentReplyAttempts', '2026-12-07T12:02:00.000Z'
+  );
+  assert.equal(combined.committed, 45);
 });
 
 test('community action budgets remain separate from notification and ordinary usage buckets', async () => {

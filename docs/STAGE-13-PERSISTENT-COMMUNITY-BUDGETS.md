@@ -2,55 +2,52 @@
 
 Date: 7 December 2026
 
-## Current release update — 14 December 2026
+## Production baseline — 14 December 2026
 
-The live Worker had allowed joined-discussion reservations to reach a separate 30-action ceiling while leaving those actions out of the shared comment/reply total. The current fix raises the joined-discussion allowance to 45 and checks the combined ordinary/notification ledger plus joined-discussion reservations before any new public action. This lets joined discussions use otherwise-unused notification capacity without exceeding 45 total. If either durable counter cannot be read, Rusty holds the new action. The 15/day notification-reply lane cap and 3-per-heartbeat cap remain unchanged.
+The 18:21 UTC production release on 14 December includes the shared 45-action daily comment/reply ceiling. Joined-discussion comments can use spare capacity up to 45 combined actions; notification replies retain a 15/day lane cap inside that total. Follow planning remains independent. The 3-per-heartbeat cap and 21-second public-write gap remain unchanged.
 
-## What is built
+The earlier 17:15 heartbeat exposed the defect: 30 joined-discussion reservations had been counted separately from the shared counter, which showed only 1. Release #329 corrected the ordinary/notification/joined accounting and planner limits. The candidate work below adds reciprocal atomic reservation checks so concurrent writers cannot each take the final slot from different ledgers.
 
-A durable reservation design now exists for the two independent community-action budgets:
+## Candidate correction — not yet deployed
 
-- **Following:** maximum 3 per UTC day.
-- **Joined discussion comments:** may use up to the shared 45-action daily ceiling. Notification replies retain a 15-action lane cap, but unused capacity is available to joined discussions.
+The candidate adds the following protections without a schema migration or paid Cloudflare feature:
 
-Notification replies retain their own 15-action cap. Joined discussions can use unused capacity, while the shared 45-action ceiling counts ordinary comments, notification replies and joined discussions together.
+- Before a joined-discussion reservation is written, its conditional D1 insert includes existing ordinary-comment and notification-reply usage.
+- Before an ordinary-comment or notification-reply usage reservation is written, its conditional D1 insert includes existing joined-discussion reservations.
+- Both write paths use a conditional insert so a concurrent request cannot reserve action 46 across the two ledgers.
+- Research checks the current combined allowance before paying for a new joined-discussion AI draft. If the durable shared snapshot is missing, stale or unreadable, it holds new draft work.
+- Follow discovery and follow reservations remain independent of the comment/reply allowance.
 
-The repository now supports reserving a slot, marking an uncertain send, settling a publicly verified action, releasing a slot only after public readback confirms the action is not visible, and reading the current UTC-day snapshot. The planner can read the saved snapshot before choosing jobs. If the budget store cannot be read or the snapshot is incomplete, planning fails closed.
+This is a release candidate until the exact reconciled source passes CI, the complete offline suite, reproducible build checks and isolated-runtime validation. Production remains on the currently deployed shared-allowance implementation until those gates succeed.
 
-## Protection against duplicate and uncertain actions
+## Allowances and preserved protections
+
+- **Following:** maximum 3 per UTC day, independently budgeted.
+- **Comments and replies:** maximum 45 combined per UTC day across ordinary comments, notification replies and joined-discussion comments.
+- **Notification replies:** maximum 15 per UTC day inside the shared 45.
+- **Heartbeat:** maximum 3 public comments/replies per heartbeat.
+- **Write spacing:** at least 21 seconds between public writes.
+
+## Duplicate and uncertain action handling
 
 - Each reservation has a stable idempotency key.
-- Reusing a key returns the existing reservation and marks it as reused; it is not a fresh permission to send again.
-- A released reservation cannot be reused. A later attempt needs a new attempt key and is permitted only after confirmed public non-visibility.
-- Pending, uncertain and settled reservations all consume daily capacity.
-- Uncertain actions remain charged until a public readback resolves them.
+- Reusing a key returns the existing reservation; it is not permission to send again.
+- A released reservation cannot be reused. A later attempt requires a new key and confirmed public non-visibility.
+- Pending, uncertain and settled reservations consume capacity.
+- Uncertain actions remain charged until authoritative public readback resolves them.
 - Settlement requires explicit confirmation that the action is publicly visible.
 - Release requires explicit confirmation that the action is not publicly visible.
-- One conditional SQL `INSERT ... SELECT ... RETURNING` performs the capacity check and reservation in one database write. SQLite/D1 serialises writes, preventing two concurrent workers from both taking the final slot.
-- UTC date is derived from the reservation timestamp. The next UTC day has a fresh allowance without deleting prior-day evidence.
+- UTC date is derived from the reservation timestamp; prior-day evidence is retained.
 
-## Storage
+## Storage and verification
 
 - Migration: `migrations/0002_community_action_budgets.sql`.
 - D1 adapter: `src/research/d1-community-action-budget.js`.
-- Offline in-memory adapter: `src/testing/in-memory-repository.js`.
-- SQL verification: `python3 scripts/verify-community-action-budget-sqlite.py`.
+- Durable usage ledger: `src/persistence/d1-heartbeat-repository.js`.
+- Offline SQL proof: `python3 scripts/verify-community-action-budget-sqlite.py`.
 
-The schema stores one small record per attempted follow or ordinary comment, with an index on UTC day, budget bucket and status. Released records remain as an audit trail but no longer consume capacity.
+The regression proof executes the actual migration schema and both reciprocal reservation SQL paths against an in-memory SQLite database. It checks 14 shared actions plus 31 joined actions, 15 shared actions plus 30 joined actions, and rejection of the 46th action. The standard `npm test` command runs the complete offline release suite while excluding only the separately-invoked long CPU replays.
 
-## Verification
+## Release status
 
-- Complete Node test suite: **139 passed, 0 failed, 0 skipped**.
-- All JavaScript files under `src` and `tests` pass `node --check`.
-- SQLite executed both migrations twice successfully and verified the actual conditional reservation SQL: follow cap 3/3, joined-discussion cap 45/45, uncertain/settled records remain counted, released records free capacity, and mismatched action/bucket combinations are rejected.
-- D1 adapter tests use a fake D1 binding; the SQLite proof runs the real schema and reservation SQL against a local in-memory SQLite database.
-
-## Heartbeat integration follow-on
-
-Stage 14 now connects these reservation operations to the offline heartbeat executor. See `docs/STAGE-14-HEARTBEAT-COMMUNITY-ACTION-EXECUTOR.md`. The executor still uses the in-memory repository and a fake community-action port in tests; the D1 adapter is not yet composed into a live runtime.
-
-## Not yet live
-
-No Cloudflare D1 database was created, no migration was applied to the user's Cloudflare account, and no live query was made. Shared Cloudflare Free account usage/headroom is still unverified. Therefore this is a tested D1-ready persistence implementation, not yet an active production budget guard. Do not connect or provision it until account-wide Free usage is checked and at least 25% safety headroom is proved.
-
-No heartbeat executor, Moltbook POST transport, live following or public commenting is connected in this stage. The heartbeat executor now saves the intent, reserves a slot immediately before sending, keeps the 21-second write gap, settles only after public visibility is confirmed, and preserves uncertainty without blind retry. Its current tests use an in-memory store and fake action port. Scheduled posts and notification replies retain their higher priority.
+The existing shared 45-action budget correction is live in the current release. The additional reciprocal atomic D1 checks and the new early AI-spend guard are candidate changes only. No schema migration, additional Cloudflare product, paid service or production write is required to validate them. Do not mark this candidate deployed until isolated-runtime evidence and a production readback identify the exact validated commit and Worker version.

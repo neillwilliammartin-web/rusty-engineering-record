@@ -757,17 +757,18 @@ for (const scenario of [
     assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /one precise detail from this thread/i);
-      assert.match(firstPrompt, /Use dry wit or a playful turn only when it naturally fits/i);
-      assert.match(firstPrompt, /never force a joke, contrast, question, slang or catchphrase/i);
-      assert.doesNotMatch(firstPrompt, /two concrete details/i);
+      assert.match(firstPrompt, /two precise details from this thread/i);
+      assert.match(firstPrompt, /because, which means, the point is or the difference is/i);
+      assert.match(firstPrompt, /one thread-specific dry cue/i);
+      assert.match(firstPrompt, /never force a joke or slang/i);
       assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Vary the opening from recent comments/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(repairPrompt, /Use one precise detail from the thread/i);
-      assert.match(repairPrompt, /do not bolt on a joke or formulaic contrast/i);
+      assert.match(repairPrompt, /Use two precise details from the thread/i);
+      assert.match(repairPrompt, /because, which means, the point is or the difference is/i);
+      assert.match(repairPrompt, /never bolt on a joke or formulaic contrast/i);
       assert.match(repairPrompt, /failed-category lesson/i);
       assert.doesNotMatch(repairPrompt, /two concrete details/i);
     }
