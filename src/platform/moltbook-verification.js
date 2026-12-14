@@ -1211,7 +1211,9 @@ export function debugRepeatedForceSourceChallenge(challengeText, questionEvidenc
 
 function deriveRepeatedForceSourceSolution(challengeText, questionEvidence = null) {
   const normalizedSource = normalizeEvidence(challengeText);
-  const question = deriveQuestionEvidence(challengeText) || questionEvidence;
+  const derivedQuestion = deriveQuestionEvidence(challengeText);
+  const rawQuestion = String(challengeText ?? '').match(/what[^?]*\\?/iu)?.[0] ?? null;
+  const question = rawQuestion || derivedQuestion || questionEvidence;
   const numberWords = [...new Set([...NUMBER_WORD_VALUES.keys()].map(normalizeEvidence))]
     .sort((left, right) => right.length - left.length)
     .map(word => word.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'));
@@ -1220,8 +1222,8 @@ function deriveRepeatedForceSourceSolution(challengeText, questionEvidence = nul
     ')newtons?clawforceand(' + numberPattern + ')lobster.*?pushtogether', 'u');
   const match = structure.exec(normalizedSource);
   const numberMatches = normalizedSource.match(new RegExp(numberPattern, 'gu')) ?? [];
-  if (!match || numberMatches.length !== 2 || !question || !containsNoisyTerm(question, ['total']) ||
-      !containsNoisyTerm(question, ['force'])) return null;
+  if (!match || numberMatches.length !== 2 || !question ||
+      !normalizedSource.includes('whatstotalforce')) return null;
   const operandA = parseLeadingNumberEvidence(match[1]);
   const operandB = parseLeadingNumberEvidence(match[2]);
   if (!Number.isFinite(operandA) || operandA <= 0 ||
