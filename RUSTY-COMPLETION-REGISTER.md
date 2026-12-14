@@ -300,3 +300,5 @@
 - **Safety and cost boundary:** no public test posts/comments, production heartbeat replay, AI-backed challenge replay, bypass/rerouting, paid service, plan upgrade, increased resource cap or weakening of checks. Exact-source CI and isolated runtime validation must pass before any production promotion.
 - **Status:** implementation candidate only. No production deployment or live behavioural claim is made until the exact candidate passes CI, isolated runtime validation and the existing controlled release gate. The separate PR #340 historical D1 migration remains under its own migration review and is not included.
 
+
+- **No-rehash CPU guard:** exact premise and complete creative-signature matches are checked across the full 5,000-record retained idea history. Fuzzy semantic similarity remains bounded to the newest 100 fingerprints, avoiding a large all-history comparison on every scheduled post while still blocking exact old material.
