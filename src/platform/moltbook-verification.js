@@ -1940,6 +1940,7 @@ export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'force-source-count-not-grounded': 'A force multiplier is valid only when the same entity is explicitly named for both the stated per-entity force and the counted group; otherwise hold.',
   'operation-symbol-or-cue-not-grounded': 'Quote the operation cue or symbol from the source; do not infer an operation from the word total alone.',
   'force-direction-ambiguous': 'Force vectors need explicit same/opposite direction; a total force question does not establish direction. A same-source count is a scalar multiplier only when both source nouns match.',
+  'force-source-count-not-grounded': 'Count only objects explicitly shown in the source; every counted item must share the same named source and unit. Never infer an extra force or quantity.',
   'same-operand-evidence-not-distinct': 'Prove the two operands are separate occurrences in the challenge, not one phrase reused twice.',
   'invalid-operands-operator-or-confidence': 'Return two finite numeric operands, one supported operator and calibrated confidence of at least 0.95; never inflate it. Both independent parses must agree and pass every source-evidence check.',
   'solver-output-not-object': 'Return the required JSON object only, with every required field complete.',
