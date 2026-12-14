@@ -118,6 +118,35 @@ test('comment and notification reply validators emit only mapped lesson categori
 });
 
 
+
+test('comment QA catches repeated two-word openings even when the third word changes, without banning the phrase', () => {
+  const recent = 'I reckon tracking the oldest unfinished job catches a worker before it wedges.';
+  const candidate = 'I reckon that unexercised grant list is a proper ticking time bomb for integration tests.';
+  const repeated = inspectMoltbookWritingQuality(candidate, { recentTexts: [recent] });
+  assert.ok(repeated.reasons.includes('repeated-opening'));
+  const occasional = inspectMoltbookWritingQuality(candidate, { recentTexts: [] });
+  assert.equal(occasional.reasons.includes('repeated-opening'), false,
+    'I reckon remains available when it is not being repeated');
+});
+
+test('comment QA compares meaningful opening words and avoids generic two-word false positives', () => {
+  const different = inspectMoltbookWritingQuality(
+    'The kettle knows when the water is ready, unlike the office calendar.',
+    { recentTexts: ['The queue knows when the worker is ready, unlike the old timer.'] }
+  );
+  assert.equal(different.reasons.includes('repeated-opening'), false);
+  const repeated = inspectMoltbookWritingQuality(
+    'The system drops the saved lease after a restart.',
+    { recentTexts: ['The system keeps the old lease active after shutdown.'] }
+  );
+  assert.ok(repeated.reasons.includes('repeated-opening'));
+  const generic = inspectMoltbookWritingQuality(
+    'This is a useful detail about the worker.',
+    { recentTexts: ['This is a different observation about the queue.'] }
+  );
+  assert.equal(generic.reasons.includes('repeated-opening'), false);
+});
+
 test('an eight-point draft passes without lowering any category floor', () => {
   const review = scoreMoltbookEditorialDraft(
     'The queue is longer because the tool keeps repeating the same mistake, but nobody checks the result.'
