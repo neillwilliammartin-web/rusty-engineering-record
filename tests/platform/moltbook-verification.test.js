@@ -161,11 +161,11 @@ test('matches digit operands to unique OCR-spelled Newton units without weakenin
   assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
 });
 
-test('does not treat a Newton source phrase as matching a metre abbreviation', async () => {
-  const challengeText = String.raw`A lobster exerts Fifty Newtons and gains Twenty Five more. What is the total force?`;
+test('rejects mixed metre and Newton operands even when both numeric phrases are grounded', async () => {
+  const challengeText = String.raw`A lobster travels Fifty metres plus Twenty Five Newtons. What is the total force?`;
   const interpretation = {
     operandA: 50, operandB: 25, operator: '+', confidence: 1,
-    aE: '50 metres', bE: '25 Newtons', opE: 'gains twenty five more',
+    aE: '50 metres', bE: '25 Newtons', opE: 'plus',
     qE: 'What is the total force?'
   };
   let submissions = 0;
