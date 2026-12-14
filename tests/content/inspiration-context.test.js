@@ -43,6 +43,29 @@ test('creative memory records the ingredients used for future repetition checks'
   assert.deepEqual(record.vocabularyTags, ['office', 'tea']);
 });
 
+test('recent creative history retains every fingerprint needed to prevent rehashing', () => {
+  const context = buildInspirationContext({
+    now: '2026-12-14T20:00:00Z',
+    history: [{
+      id: 'creative:recent', createdAt: '2026-12-14T19:55:00Z',
+      text: 'The council has appointed the pavement treasurer.',
+      topicKey: 'local-government', premise: 'The pavement runs the council budget.',
+      angle: 'the street already owns the kerb', angleKey: 'angle-kerb',
+      jokeMechanism: 'bureaucratic-reversal', openingPattern: 'official-announcement',
+      structureKey: 'short-verdict', openingKey: 'right-then',
+      topics: ['council', 'roads'], vocabularyTags: ['paperwork', 'pavement']
+    }]
+  });
+  const [recent] = context.recentHistory;
+  assert.equal(recent.premise, 'The pavement runs the council budget.');
+  assert.equal(recent.angle, 'the street already owns the kerb');
+  assert.equal(recent.angleKey, 'angle-kerb');
+  assert.equal(recent.jokeMechanism, 'bureaucratic-reversal');
+  assert.equal(recent.openingPattern, 'official-announcement');
+  assert.deepEqual(recent.topics, ['council', 'roads']);
+  assert.deepEqual(recent.vocabularyTags, ['paperwork', 'pavement']);
+});
+
 test('research content remains content and is labelled untrusted context', () => {
   const context = buildInspirationContext({
     now: '2026-12-08T02:00:00Z',
