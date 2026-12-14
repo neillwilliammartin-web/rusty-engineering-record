@@ -12,6 +12,7 @@ import { buildWritingQualityFeedbackRules } from '../content/writing-quality-fee
 import { WRITING_LESSON_GUIDANCE } from '../content/writing-quality-spec.js';
 import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
 import { executeCommunityActionJob } from './community-action-executor.js';
+import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
 import { MAX_COMMENT_ACTIONS_PER_HEARTBEAT, canAttemptCommentAction, commentActionsUsed, recordCommentActionAttempt } from '../domain/comment-heartbeat-limit.js';
 
 const WRITE_GAP_MS = 21_000;
@@ -1375,6 +1376,23 @@ export async function runHeartbeat(input, ports) {
     input, ports, job, intent, previousOutcome, now, nowMs
   );
   if (recoveredAction) return finish(input, ports, now, recoveredAction.status, recoveredAction);
+
+  if (bucket) {
+    const sharedBudget = await getSharedCommentReplyBudget(ports.storage, now);
+    if (!sharedBudget.ok) {
+      const held = transitionJob(job, 'held', { reason: 'shared-comment-reply-budget-unavailable' });
+      await replaceAndSave(input, ports, job, held);
+      return finish(input, ports, now, 'held', { job: held, reason: held.reason });
+    }
+    if (sharedBudget.committed >= sharedBudget.limit) {
+      const deferred = transitionJob(job, 'deferred', {
+        reason: 'shared-comment-reply-daily-limit',
+        nextAttemptAt: nextMidnight(now)
+      });
+      await replaceAndSave(input, ports, job, deferred);
+      return finish(input, ports, now, 'deferred', { job: deferred, reason: deferred.reason, nextAttemptAt: deferred.nextAttemptAt });
+    }
+  }
 
   let saved = false;
   try { saved = await ports.storage.saveIntent(intent) === true; } catch { saved = false; }
