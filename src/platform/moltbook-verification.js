@@ -1,5 +1,5 @@
 import { fetchMoltbookApi } from './moltbook-fetch.js';
-export const DEFAULT_CHALLENGE_SOLVER_MODEL = '@cf/openai/gpt-oss-120b';
+export const DEFAULT_CHALLENGE_SOLVER_MODEL = '@cf/openai/gpt-oss-20b';
 const API_BASE = 'https://www.moltbook.com/api/v1';
 function obj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : null; }
 export function extractMoltbookVerificationChallenge(response) {
@@ -1986,8 +1986,13 @@ function sanitiseLearningAttempt(item) {
 }
 
 function findStructuredSolverPayload(value, depth = 0) {
+  if (depth >= 5) return null;
+  if (Array.isArray(value)) {
+    const candidates = value.map(item => findStructuredSolverPayload(item, depth + 1)).filter(Boolean);
+    return candidates.length === 1 ? candidates[0] : null;
+  }
   const record = obj(value);
-  if (!record || depth >= 4) return null;
+  if (!record) return null;
   const operandKeys = [
     'value', 'number', 'numericValue', 'numeric_value', 'number_value', 'amount',
     'magnitude', 'operand', 'scalar', 'result', 'answer', 'rawValue', 'raw_value'
@@ -2004,7 +2009,7 @@ function findStructuredSolverPayload(value, depth = 0) {
   // Skip wrapper objects with placeholder operand keys; stop only at a
   // payload with two unambiguous operands and an explicit operation.
   if (hasOperandA && hasOperandB && hasOperator) return record;
-  const envelopeKeys = ['response', 'result', 'data', 'output', 'content', 'parsed', 'json'];
+  const envelopeKeys = ['response', 'result', 'data', 'output', 'content', 'parsed', 'json', 'choices', 'message'];
   const candidates = envelopeKeys
     .filter(key => Object.hasOwn(record, key))
     .map(key => findStructuredSolverPayload(record[key], depth + 1))
@@ -2039,17 +2044,17 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Puzzle:', JSON.stringify(puzzle)
     ].filter(Boolean);
     const basePrompt = promptParts.join('\n');
-    if (basePrompt.length > 2_800) return null;
-    const lessonBudget = Math.max(0, 2_800 - basePrompt.length - 1);
+    if (basePrompt.length > 2_500) return null;
+    const lessonBudget = Math.max(0, 2_500 - basePrompt.length - 1);
     // Learned failure rules are safety-critical. Never omit them to fit a prompt.
     if (lessons.length > lessonBudget) return null;
     const completeLessons = lessons;
     const prompt = basePrompt.replace('\nPuzzle:', '\n' + completeLessons + '\nPuzzle:');
-    if (prompt.length > 2_800) return null;
+    if (prompt.length > 2_500) return null;
     const r = await ai.run(model, {
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
-      max_tokens: 192,
+      max_tokens: 320,
       response_format: { type: 'json_object' },
       reasoning_effort: 'low',
       chat_template_kwargs: { enable_thinking: false }
