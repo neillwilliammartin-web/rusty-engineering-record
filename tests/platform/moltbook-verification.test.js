@@ -132,8 +132,8 @@ test('recovers the live noisy one-claw force increase from compact Newton eviden
   const challengeText = String.raw`A] lOoObSsStErr ExE^rTs Lo.bSsT Errr FiFfTy NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?`;
   const interpretation = {
     operandA: 50, operandB: 25, operator: '+', confidence: 0.95,
-    aE: '50N', bE: '25N', opE: 'gAiNs TwEnTtY FiV e] MoRe',
-    qE: 'WhAt Is ThE ToTaL FoR^cE?'
+    aE: 'FiiiFty NooToNs', bE: 'TwEnTtY FiV e] MoRe',
+    opE: 'gAiNs TwEnTtY FiV e] MoRe', qE: 'WhAt Is ThE ToTaL FoR^cE?'
   };
   const passes = [];
   const submissions = [];
