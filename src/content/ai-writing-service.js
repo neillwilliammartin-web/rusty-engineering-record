@@ -474,7 +474,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? briefText(writingBrief.instruction, 90)
         : 'Repair the comment defect in one original 8–18-word sentence.',
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 2)
-        .map(item => briefText(item, 55)).filter(Boolean)
+        .map(item => briefText(item, 55)).filter(Boolean),
+      recentHistory: (writingBrief?.recentHistory ?? []).slice(-4)
+        .map(item => ({ text: briefText(item?.text, 100) })).filter(item => item.text)
     } : compactNotificationPrompt ? {
       version: 'moltbook-notification-reply-compact-v1',
       kind: 'comment',
@@ -497,7 +499,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       ideaPromptPool: (writingBrief?.ideaPromptPool ?? []).slice(0, 1)
         .map(item => ({ premise: briefText(item.premise, 70), category: briefText(item.category, 20) })),
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 3)
-        .map(item => briefText(item, 180)).filter(Boolean)
+        .map(item => briefText(item, 180)).filter(Boolean),
+      recentHistory: (writingBrief?.recentHistory ?? []).slice(-4)
+        .map(item => ({ text: briefText(item?.text, 100) })).filter(item => item.text)
     } : compactDiscussionPrompt ? {
       version: 'moltbook-initial-discussion-comment-compact-v1',
       kind: 'comment',
@@ -523,7 +527,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       ideaPromptPool: (writingBrief?.ideaPromptPool ?? []).slice(0, 1)
         .map(item => ({ premise: briefText(item.premise, 70), category: briefText(item.category, 20) })),
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 4)
-        .map(item => briefText(item, 110)).filter(Boolean)
+        .map(item => briefText(item, 110)).filter(Boolean),
+      recentHistory: (writingBrief?.recentHistory ?? []).slice(-4)
+        .map(item => ({ text: briefText(item?.text, 100) })).filter(item => item.text)
     } : compactScheduledPostPrompt && writingBrief && typeof writingBrief === 'object'
       ? sanitizeWritingBriefValue(writingBrief)
       : writingBrief && typeof writingBrief === 'object' ? writingBrief : {
