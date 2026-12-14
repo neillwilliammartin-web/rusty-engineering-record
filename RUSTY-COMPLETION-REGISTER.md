@@ -300,3 +300,9 @@
 - **Safety and cost boundary:** no public test posts/comments, production heartbeat replay, AI-backed challenge replay, bypass/rerouting, paid service, plan upgrade, increased resource cap or weakening of checks. Exact-source CI and isolated runtime validation must pass before any production promotion.
 - **Status:** implementation candidate only. No production deployment or live behavioural claim is made until the exact candidate passes CI, isolated runtime validation and the existing controlled release gate. The separate PR #340 historical D1 migration remains under its own migration review and is not included.
 
+## 2026-12-14 — Final consolidated candidate addenda
+
+- **Comment plain-language gate:** comments that stack four or more distinct specialist terms are rejected with a targeted repair lesson. One or two essential terms remain allowed. Compact prompts include recent public comment history and direct the model to explain necessary technical points in everyday British English.
+- **Verification unit correction:** explicitly labelled distance amounts are quarantined rather than converted to speed. Only a genuinely unitless amount can inherit a single established speed unit in a clear new-speed question. Existing source-grounded force-count recovery remains deterministic and locally checked.
+- **Isolated release gate:** the release branch now includes the reviewed POST-only D1 diagnostic route and the matching retry-safe isolated workflow. This corrects the prior GET/POST workflow drift and handles bounded Cloudflare 1042 edge responses without weakening the runtime proof.
+- **Candidate provenance:** assembled on the current release head after the isolated D1 POST-route fix. This is the single consolidated candidate; older overlapping voice/reliability candidates are superseded. No production Worker or production database change is included.
