@@ -789,7 +789,7 @@ test('imports sanitized coverage for every retired verification failure record',
     'require-independent-agreement': 'requires two matching confident parses and submits exactly one answer',
     'regression-suite-failure': 'imports sanitized coverage for every retired verification failure record',
     'block-submission': 'quarantines disagreement, low confidence, expired or missing solver without HTTP',
-    'insufficient-diagnostic-context': 'rejects evidence phrases that are not present in the actual puzzle',
+    'insufficient-diagnostic-context': 'replaces an unsupported operand quote only with the unique source-grounded phrase',
     'conservative-hold': 'quarantines disagreement, low confidence, expired or missing solver without HTTP'
   };
   const testSource = readFileSync(new URL('./moltbook-verification.test.js', import.meta.url), 'utf8');
