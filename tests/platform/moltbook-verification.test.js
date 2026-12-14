@@ -612,9 +612,9 @@ test('the solver prompt warns against repeating an answer from a recorded failur
     }]
   });
   assert.match(prompt, /Rule: Force direction explicit/iu);
-  assert.match(prompt, /Rule: One cue; conflicts and total-only wording hold/iu);
-  assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction; identical-source counts do not.'));
-  assert.ok(prompt.includes('Use one complete operation cue; ignore names and OCR fragments; hold conflicts'));
+  assert.match(prompt, /Rule: One cue; conflicts hold/iu);
+  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
+  assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts.'));
   assert.equal(prompt.includes('99.00'), false);
 });
 
@@ -653,8 +653,7 @@ test('challenge solver verifies only an explicitly repeated identical force sour
   assert.equal(saved.at(-1).challengeSloRepairedPass, false);
   for (const prompt of prompts) {
     assert.match(prompt, /In opE quote only the source words or symbol proving/u);
-    assert.match(prompt, /valid only for the same named source/iu);
-    assert.match(prompt, /valid only for the same named source/iu);
+    assert.match(prompt, /Count only the same named source/iu);
     assert.match(prompt, /Keep compound numbers whole (twenty-five=25)/iu);
     assert.match(prompt, /Separate force vectors require explicit same\/opposite direction; scalar counts of identical sources do not/u);
   }
@@ -1028,8 +1027,8 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.match(prompt,/distractor/iu);
  assert.match(prompt,/Addition\/subtraction require compatible dimensions; multiplication may combine two explicitly quoted units/iu);
  assert.ok(prompt.includes('Only a unitless accelerates/slows-by amount may inherit established speed units; never convert explicit distance units into speed.'));
- assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction; identical-source counts do not.'));
- assert.ok(prompt.includes('Use one complete operation cue; ignore names and OCR fragments; hold conflicts'));
+ assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
+ assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts.'));
  assert.match(prompt,/Hold missing/conflicting cues or confidence below 0.95/iu);
  assert.ok(prompt.includes('Use two finite source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including attached units or counted nouns.'));
  assert.match(prompt,/confidence below 0.95/iu);
@@ -1059,12 +1058,12 @@ test('learned verification failures never remove invariant evidence and ambiguit
  });
  assert.ok(prompt.includes('Use two finite source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including attached units or counted nouns.'));
  assert.match(prompt, /Addition\/subtraction require compatible dimensions; multiplication may combine two explicitly quoted units/iu);
- assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction; identical-source counts do not.'));
+ assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
  assert.ok(prompt.includes('Quote the exact final question in qE. In opE quote only the source words or symbol proving +, -, * or /.'));
- assert.ok(prompt.includes('Hold missing/conflicting cues or confidence below 0.95. Never guess, mix dimensions or inflate confidence.'));
- assert.match(prompt, /never guess, mix dimensions or inflate confidence/iu);
+ assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95. Never guess or mix dimensions; never inflate confidence.'));
+ assert.match(prompt, /never guess or mix dimensions; never inflate confidence/iu);
  assert.match(prompt, /Compounds stay whole \(twenty-five=25\)/u);
- assert.match(prompt, /factor of N means multiply/u);
+ assert.match(prompt, /Factor of N means multiply/u);
  assert.ok(prompt.includes('Only a unitless accelerates/slows-by amount may inherit established speed units; never convert explicit distance units into speed.'));
  assert.match(prompt, /finite source-grounded numeric operands/u);
  assert.ok(prompt.length <= 2_800, `verification prompt was ${prompt.length} characters`);
