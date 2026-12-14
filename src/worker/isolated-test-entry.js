@@ -417,8 +417,6 @@ export default {
             ).bind('heartbeat_report', heartbeatId).first();
             try { savedReport = row?.payload_json ? JSON.parse(row.payload_json) : null; }
             catch { savedReport = null; }
-            if (savedReport) console.log('ISOLATED_SAVED_REPORT_DEBUG', JSON.stringify({id: heartbeatId, counts: savedReport.counts, events: savedReport.events?.map(event => ({type:event.type,description:event.description,details:event.details}))}));
-            if (savedReport) { const eventRows = await env.DB.prepare('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND parent_id=? ORDER BY created_at').bind('heartbeat_event', heartbeatId).all(); console.log('ISOLATED_SAVED_EVENTS_DEBUG', JSON.stringify(eventRows.results?.map(item => { try { return JSON.parse(item.payload_json); } catch { return null; } }))); }
           }
           const eventRows = typeof heartbeatId === 'string' && heartbeatId
             ? await env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='heartbeat_event' AND parent_id=?").bind(heartbeatId).all()
