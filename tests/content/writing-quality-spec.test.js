@@ -20,6 +20,23 @@ test('jargon-heavy comment feedback teaches plain spoken wording without weakeni
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
 });
 
+test('nontechnical threads reject jargon-heavy replies while technical threads may use necessary terms', () => {
+  const ordinary = scoreMoltbookEditorialDraft(
+    'The API architecture needs idempotency before deployment, mate.',
+    { kind: 'comment', premise: 'The kettle has stopped working again.', seed: 'The kettle only boils when the handle is held down.' }
+  );
+  assert.equal(ordinary.styleDiagnostics.technicalOverload, true);
+  assert.ok(ordinary.failedCategories.includes('technicalOverload'));
+  assert.ok(buildEditorialLessonReasons(ordinary).includes('editorial-plain-language-below-minimum'));
+
+  const technical = scoreMoltbookEditorialDraft(
+    'The API needs idempotency before deployment, mate.',
+    { kind: 'comment', premise: 'The API architecture uses telemetry and deployment pipelines.', seed: 'The integration has a configuration issue.' }
+  );
+  assert.equal(technical.styleDiagnostics.technicalOverload, false);
+  assert.ok(!technical.failedCategories.includes('technicalOverload'));
+});
+
 test('editorial rubric enforces every category minimum and the eight-out-of-ten threshold', () => {
   assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
