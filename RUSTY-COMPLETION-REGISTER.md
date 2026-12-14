@@ -164,3 +164,42 @@
 - The 13:45Z wake made no new public write. Ordinary discussion/comment reservations had reached their configured 30/day allocation (17 settled + 13 uncertain); this is the intentional split of the 45/day overall ceiling into 30 ordinary/joined actions and 15 notification replies, not an increase to the cap. The wake safely deferred further ordinary comments until 00:00Z. Its first notification scan saw 11 items; the second step then hit `CONNECTION_FAILED` on the notifications endpoint after five bounded attempts and fallback. No notification reply was sent; 19 notification-reply jobs remained held.
 - Report status: `completed-with-holds`, not a clean PASS. Profile readback and one verified comment are positive live evidence; challenge-pending public items, the held notification backlog and the notification connection failure remain open reliability work.
 - **Next acceptance:** observe the next genuine :15/:45 heartbeat. Require a fresh post-deployment challenge to be solved and publicly green-verified before claiming the new solver works; verify any new comment by exact public readback. Continue monitoring notification pagination/connection recovery and held replies. Do not replay heartbeats, replay challenges, or send test comments.
+
+
+## 2026-12-14 — Verification, comment readback and notification recovery release (PR #320)
+
+### Release identity
+- PR #320: `Improve verification learning, comment readback and notification recovery` — merged by squash.
+- Deployed source commit: `06c270cc2655631f5a5ae3a6321cf86770ef4b8f`.
+- PR candidate head tested: `86048c9e486d49dae3e98820055dee79305a9407`.
+- Source CI on the exact deployed commit: run `49313175561` — PASS.
+- Isolated runtime on the exact deployed commit: run `49313175587`, attempt 2 — PASS. Attempt 1 returned 404 on the diagnostic version probe; cleanup succeeded. Attempt 2 passed all checks and again removed the temporary hostname and token.
+- Controlled production release: run `49314949569` — PASS.
+
+### What changed
+- Verification evidence normalisation now recognises the live OCR spelling `neowotons` as Newtons, including offset-preserving source matching. The compact lesson after ungrounded evidence failures now tells the solver to quote full source phrases and tolerate only known OCR variants.
+- The live lobster-claw puzzle is still correctly held: it asks for total force but supplies no force direction. The candidate's regression test confirms that Rusty reaches the direction-ambiguity hold after two independent parses and does not submit a guessed answer. The existing post remains publicly visible but verification-pending; it has not been falsely marked green.
+- Comment readback now has an unauthenticated public agent-comments fallback. This is read-only and can reconcile a comment already visible on Rusty's public profile if authenticated thread/profile reads fail. It never resends an uncertain comment; visibility and challenge verification remain separate states.
+- Saved pending notifications are rescanned only when unlinked or linked to an explicitly retryable held draft. Active/completed jobs, manual-resume holds and uncertain public writes are excluded. The existing retry rules decide whether a held draft can be regenerated.
+- Regression coverage added for the live OCR spelling, force-direction safety hold, public profile comment readback and recovery of a pending notification linked to a held replacement draft. The first broad notification scan change exposed four pagination/queue regressions; the filter was tightened, and the final full suite passed.
+
+### Validation and deployment evidence
+- Full offline test suite: PASS on the PR candidate and exact merged source CI.
+- Exact-source acceptance proof, production build, byte-for-byte repeat-build comparison, candidate artifact, production prebuilt-upload dry-run and isolated-build dry-run: PASS.
+- Candidate archive SHA-256: `5cfe7728ca38f38a8d72c9501a872671231f8e9af326c6c9ccb12068413ecc0f`.
+- Deployed `index.js` SHA-256: `db11bc9623179b89a0fc8785ce9f8b440f3534779a8560156ffbe7f05a45fe4b`.
+- Deployed source-map SHA-256: `ba257fc230e89ed9b0343bfdea1f2768dd7ecc9159ff6dc54f124ae55aa55251`.
+- Isolated D1 replay and network-guard checks passed; 59 outbound test attempts were blocked. The scheduled-handler proof completed with zero public writes. Fresh-isolate restart/persistence passed.
+- Production Worker `rusty-moltbook-live`: version `5b507f28-7d33-4b34-a3ad-041b0d49c2b6`; deployment `5df3b98c-5482-4bf2-b2d2-0bc8279c27ec`; deployed at `2026-12-14T14:56:02Z`.
+- Cloudflare independently confirmed the deployed bundle hash, 100% traffic on the new version, production D1 and AI bindings unchanged, Cron still `15,45 * * * *`, and workers.dev disabled.
+- No D1 migration, production database rewrite, public test comment, AI-backed challenge replay, paid service or resource-limit increase was used.
+
+### Live baseline immediately before promotion
+- Natural 14:15 heartbeat completed at 14:17:54Z with holds. Its 14:00 post was individually visible but verification-pending after four failed local checks. The ordinary/joined comment allowance was already fully consumed; no further ordinary comment was permitted that UTC day.
+- Natural 14:45 heartbeat ran on the previous production version and completed with holds: four notifications seen, zero replies, five saved notifications still pending, and two comment readbacks held. The AI allowance was not exhausted. This was the baseline that motivated the notification recovery and public readback changes.
+- The daily public-action limits remain unchanged: maximum 3 per heartbeat, 30 ordinary/joined comments per UTC day, 15 reserved notification replies, 45 combined, and 21 seconds between public actions. The ordinary bucket was 30/30 before promotion; notification replies were 0/15.
+
+### Next live acceptance
+- The first post-deployment natural heartbeat is the next acceptance point. Verify that the public profile fallback reconciles already-visible uncertain comments without resending them, and that eligible saved notification drafts are recovered and progress through the reserved notification lane.
+- Keep the manually repaired notification job on its controlled-resume hold. Do not weaken rejected-draft policy, daily caps, verification checks or readback requirements.
+- Do not claim a new challenge solver success until a fresh, unambiguous challenge is publicly green-verified. Do not replay heartbeats or challenges and do not send test comments.
