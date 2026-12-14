@@ -457,7 +457,7 @@ function numericEvidenceOccursInSource(source, evidence) {
   // Models may render a spelled-out number as digits and a standard unit
   // abbreviation. Accept only one unique source number with the same
   // canonical physical unit; never substitute a different source unit.
-  const match = String(evidence ?? '').trim().match(/^([+-]?\\d[\\d,]*(?:\\.\\d+)?)(.*)$/u);
+  const match = String(evidence ?? '').trim().match(/^([+-]?\d[\d,]*(?:\.\d+)?)(.*)$/u);
   if (!match) return false;
   const expected = Number(match[1].replace(/,/gu, ''));
   if (!Number.isFinite(expected)) return false;
@@ -473,7 +473,7 @@ function numericEvidenceOccursInSource(source, evidence) {
   const asksResultingForce = /(?:newforce|newtotal|totalforce|remaining|left|reduced|decreased|resultingforce)/u
     .test(normalizedSource);
   const explicitForceDelta = forceDimension && asksResultingForce && (
-    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\w+more)/u, source) ||
+    operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\w+more)/u, source) ||
     operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, source) ||
     operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, source)
   );
