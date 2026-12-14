@@ -85,7 +85,7 @@ test('solver receives every distinct recorded local verification failure, not on
     const instruction = VERIFICATION_LESSON_GUIDANCE[key];
     if (instruction.length < 90) assert.ok(capturedPrompt.includes(instruction.slice(0, 32)), key);
   }
-  assert.match(capturedPrompt, /Failure lesson:/u);
+  assert.equal((capturedPrompt.match(/Failure lesson:/gu) ?? []).length, 13);
   assert.ok(capturedPrompt.length <= 3_000);
 });
 
