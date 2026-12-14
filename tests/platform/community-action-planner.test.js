@@ -94,7 +94,7 @@ test('planner subtracts existing ordinary and notification activity from joined-
   const aiWritingByThreadId = Object.fromEntries(discussions.map(item => [item.id, proof]));
   const result = planCommunityActionJobs({
     discussions, commentDraftsByThreadId, aiWritingByThreadId,
-    ordinaryCommentsToday: 30, sharedCommentRepliesToday: 10, now
+    ordinaryCommentsToday: 30, sharedCommentRepliesToday: 40, now
   });
   assert.equal(result.jobs.length, 5);
   assert.equal(result.remainingOrdinaryCommentSlots, 0);
@@ -124,7 +124,7 @@ test('planner reads durable daily counts and fails closed when the stored budget
       dayUtc: '2026-12-07',
       buckets: { follow: { committed: 3 }, ordinary_comment: { committed: 29 } }
     }),
-    getBudgetSnapshot: async () => ({ committed: 0, dayUtc: '2026-12-07' })
+    getBudgetSnapshot: async () => ({ committed: 29, dayUtc: '2026-12-07' })
   };
   const result = await planCommunityActionJobsFromRepository({
     repository, followCandidates: [candidate()], profilesByAgentId: { 'agent-1': profile },
