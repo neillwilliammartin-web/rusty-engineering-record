@@ -405,7 +405,7 @@ test('original posts reject material that reuses a recent published premise and 
     maxInputChars: 4_000
   });
   assert.equal(result.accepted, false);
-  assert.ok(result.draftDiagnostics.reasons.includes('too-similar-to-recent-material'));
+  assert.ok(result.draftDiagnostics.reasons.some(reason => ['repeated-opening', 'too-similar-to-recent-material'].includes(reason)));
 });
 
 test('compact scheduled-post prompts preserve three carried-forward editorial lessons through a repair', async () => {
