@@ -137,6 +137,33 @@ test('joined discussion snapshots preserve parent links in nested replies and re
 });
 
 
+test('discussion discovery rotates all configured topic searches without increasing search count', async () => {
+  const searches = [];
+  const client = {
+    async getPosts() { return { posts: [] }; },
+    async search(query) { searches.push(query); return { posts: [] }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({
+    client,
+    interests: ['AI agents', 'automation software', 'comedy humour', 'HVAC air conditioning']
+  });
+  await sources.listDiscussions({ limit: 50, now: '2026-12-14T10:00:00.000Z' });
+  const firstWindow = [...searches];
+  assert.equal(firstWindow.length, 3);
+  assert.ok(firstWindow.some(query => query.includes('AI agents')));
+  assert.ok(!firstWindow.some(query => query.includes('HVAC')));
+
+  searches.length = 0;
+  await sources.listDiscussions({ limit: 50, now: '2026-12-14T10:15:00.000Z' });
+  const secondWindow = [...searches];
+  assert.equal(secondWindow.length, 3);
+  assert.ok(secondWindow.some(query => query.includes('HVAC')));
+  assert.notDeepEqual(secondWindow, firstWindow);
+});
+
 test('discussion discovery combines newest and hot feeds, deduplicates posts and matches whole interests', async () => {
   const calls = [];
   const client = {
