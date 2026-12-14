@@ -105,10 +105,11 @@ def reserve_usage(key, day, bucket):
     else:
         raise AssertionError('unsupported usage bucket')
     cap_args = [value for cap in caps for value in cap]
-    return connection.execute(usage_reserve_sql, (
+    cursor = connection.execute(usage_reserve_sql, (
         key, bucket, json.dumps(chain), 1, key, day, now, now,
         *cap_args, day, 1, day, 1, 45
-    )).fetchone()
+    ))
+    return cursor.rowcount == 1
 
 # 14 ordinary/notification actions plus 31 joined discussions = 45.
 seed_shared('2026-12-15', 14)
