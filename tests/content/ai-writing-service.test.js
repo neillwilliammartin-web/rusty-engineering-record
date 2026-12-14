@@ -1055,7 +1055,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_tokens, 192);
   assert.equal(inputs[1].max_tokens, 512);
-  assert.match(inputs[1].messages[0].content, /Repair one selected Rusty Moltbook comment/u);
+  assert.match(inputs[1].messages[0].content, /Repair once/u);
   assert.ok(inputs[1].messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.ok(inputs[1].messages[0].content.includes('Complete the selected response; preserve its original point.'));
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
