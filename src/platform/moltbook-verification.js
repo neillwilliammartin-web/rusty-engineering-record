@@ -1945,7 +1945,7 @@ function buildCompactVerificationLearningGuidance(records = []) {
         'Rule: One clear operation cue; conflicts and total-only wording hold.',
         'Rule: Match dimensions; operands distinct; confidence >=0.95; never guess.'
       ];
-  return lessons.join('\\n');
+  return lessons.join('\n');
 }
 
 function sanitiseLearningAttempt(item) {
