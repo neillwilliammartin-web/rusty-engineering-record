@@ -597,10 +597,15 @@ export function createD1HeartbeatRuntime({
       const postCount = Number(heartbeatState.postCountByUtcDate?.[utcDay] ?? 0);
       const dailyActivity = {
         originalPosts: { used: Number.isFinite(postCount) && postCount >= 0 ? postCount : 0, limit: 5 },
-        communityComments: activityCounter(resources.ordinaryComments, 30),
-        joinedDiscussionComments: activityCounter(communityBudgetSnapshot?.buckets?.ordinary_comment, 30),
+        communityComments: activityCounter(resources.ordinaryComments, 45),
+        joinedDiscussionComments: activityCounter(communityBudgetSnapshot?.buckets?.ordinary_comment, 45),
         notificationReplies: activityCounter(resources.notificationReplies, 15),
-        combinedCommentReplies: activityCounter(resources.commentReplyAttempts, 45)
+        combinedCommentReplies: (() => {
+          const shared = activityCounter(resources.commentReplyAttempts, 45);
+          const joined = communityBudgetSnapshot?.buckets?.ordinary_comment;
+          if (!shared || !joined || !Number.isFinite(Number(joined.committed))) return null;
+          return { ...shared, used: shared.used + Number(joined.committed) };
+        })()
       };
       const exhaustedBuckets = Object.entries(resources)
         .filter(([, item]) => item?.status === 'exhausted')
