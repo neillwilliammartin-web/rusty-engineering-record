@@ -87,19 +87,26 @@ function qualifyingFollowEvidence(record, now) {
 
 async function planDiscoveredFollowJobs({ now, settings, sources, repository, summary }) {
   if (typeof sources.getAgentProfile !== 'function' ||
+      typeof sources.getFollowingOverview !== 'function' ||
       typeof repository.getCommunityActionBudgetSnapshot !== 'function' ||
       typeof repository.saveJob !== 'function' ||
       typeof repository.listOpenJobs !== 'function') return;
 
-  let observedFollowingNames = [];
-  if (typeof sources.getFollowingOverview === 'function') {
-    try {
-      const following = await sources.getFollowingOverview({ limit: 50 });
-      if (Array.isArray(following?.observedAgentNames)) observedFollowingNames = following.observedAgentNames;
-      else summary.warnings.push('follow-planning-following-read:unusable-positive-match-list');
-    } catch (error) {
-      summary.warnings.push('follow-planning-following-read:' + error.message);
+  // The following feed is deliberately treated as partial. Positive matches
+  // are enough to skip an account; absence is never interpreted as proof that
+  // Rusty is not already following it. The follow endpoint's explicit
+  // already-following response safely handles that remaining ambiguity.
+  let observedFollowingNames;
+  try {
+    const following = await sources.getFollowingOverview({ limit: 50 });
+    if (!Array.isArray(following?.observedAgentNames)) {
+      summary.warnings.push('follow-planning-following-read:unusable-partial-following-list');
+      return;
     }
+    observedFollowingNames = following.observedAgentNames;
+  } catch (error) {
+    summary.warnings.push('follow-planning-following-read:' + error.message);
+    return;
   }
 
   const [records, followedRecords, followStateRecords, openJobs] = await Promise.all([
@@ -111,13 +118,9 @@ async function planDiscoveredFollowJobs({ now, settings, sources, repository, su
   const followedIds = new Set(followedRecords.map(record => String(record.subjectId ?? '')));
   const followedNames = new Set(observedFollowingNames
     .filter(name => typeof name === 'string').map(name => name.toLowerCase()));
-  const followStateById = new Map();
-  for (const record of followStateRecords) {
-    const prior = followStateById.get(String(record.subjectId ?? ''));
-    if (!prior || Date.parse(record.createdAt ?? '') > Date.parse(prior.createdAt ?? '')) {
-      followStateById.set(String(record.subjectId ?? ''), record);
-    }
-  }
+  const confirmedFollowStateIds = new Set(followStateRecords
+    .filter(record => record?.evidence?.alreadyFollowing === true || record?.status === 'already-following')
+    .map(record => String(record.subjectId ?? '')));
   const blockedIds = new Set((settings.blockedAgentIds ?? []).map(String));
   const followCandidates = [];
   const profilesByAgentId = {};
@@ -125,17 +128,13 @@ async function planDiscoveredFollowJobs({ now, settings, sources, repository, su
   for (const record of [...records].sort((a, b) => (b.score ?? 0) - (a.score ?? 0))) {
     const id = String(record.subjectId ?? '');
     const name = String(record.title ?? '');
-    if (!id || !name || (record.score ?? 0) < 5 || followedIds.has(id) ||
-        blockedIds.has(id) || followedNames.has(name.toLowerCase()) ||
+    if (!id || !name || (record.score ?? 0) < 8 || followedIds.has(id) ||
+        confirmedFollowStateIds.has(id) || blockedIds.has(id) ||
+        followedNames.has(name.toLowerCase()) ||
         (settings.ownAgentId && id === String(settings.ownAgentId)) ||
         (settings.ownAgentName && name.toLowerCase() === String(settings.ownAgentName).toLowerCase())) continue;
     const evidence = qualifyingFollowEvidence(record, now);
-    const followState = followStateById.get(id);
-    const followStateAt = Date.parse(followState?.createdAt ?? '');
-    const followStateAge = Date.parse(now) - followStateAt;
-    if (!evidence || followState?.evidence?.source !== 'moltbook-comment-response' ||
-        followState?.evidence?.alreadyFollowing !== false ||
-        !Number.isFinite(followStateAt) || followStateAge < 0 || followStateAge > 6 * 60 * 60 * 1000) continue;
+    if (!evidence) continue;
     try {
       const profile = await sources.getAgentProfile(name);
       const agent = publicProfileAgent(profile);
@@ -143,13 +142,17 @@ async function planDiscoveredFollowJobs({ now, settings, sources, repository, su
           String(agent.name ?? '').toLowerCase() !== name.toLowerCase() ||
           agent.is_claimed !== true || agent.is_active !== true) continue;
       profilesByAgentId[id] = profile;
-      followCandidates.push({ id, name, relevanceScore: record.score, followingStateObservedAt: followState.createdAt, ...evidence });
+      followCandidates.push({
+        id, name, relevanceScore: record.score,
+        eligibilityObservedAt: now, ...evidence
+      });
     } catch (error) {
       summary.warnings.push('follow-planning-profile:' + id + ':' + error.message);
     }
     if (followCandidates.length >= 30) break;
   }
 
+  summary.followCandidatesEligible = followCandidates.length;
   if (!followCandidates.length) return;
   const planned = await planCommunityActionJobsFromRepository({
     repository,
@@ -166,7 +169,6 @@ async function planDiscoveredFollowJobs({ now, settings, sources, repository, su
   summary.followJobsQueued = planned.jobs.length;
   summary.followCandidatesHeld = planned.held.length;
 }
-
 function voteDirectionForDiscussion(item) {
   const title = String(item?.title ?? '').slice(0, 500);
   const body = typeof item?.content === 'string' ? item.content.slice(0, 4_000) : '';
@@ -683,7 +685,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   if (workProfile !== 'b' && await due('follow-planning')) {
     try {
       await planDiscoveredFollowJobs({ now: observedAt, settings: { ...settings, ownAgentName }, sources, repository, summary });
-      await schedule('follow-planning', settings.followPlanningIntervalMs ?? 21600000);
+      await schedule('follow-planning', settings.followPlanningIntervalMs ?? 7200000);
     } catch (error) {
       summary.warnings.push('follow-planning:' + error.message);
     }
