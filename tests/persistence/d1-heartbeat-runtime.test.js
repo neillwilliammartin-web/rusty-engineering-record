@@ -2554,4 +2554,6 @@ test('heartbeat report reads joined-discussion usage from its separate D1 budget
   assert.equal(report.dailyActivity.joinedDiscussionComments.used, 1);
   assert.equal(report.dailyActivity.joinedDiscussionComments.limit, 45);
   assert.equal(report.dailyActivity.joinedDiscussionComments.remaining, 44);
+  assert.equal(report.dailyActivity.combinedCommentReplies.used, 1);
+  assert.equal(report.dailyActivity.combinedCommentReplies.limit, 45);
 });
