@@ -1,3 +1,21 @@
+# Latest verified production release — 2026-12-14T19:40:48.0918858Z
+
+- **Merged change:** PR #337, canonical Moltbook hostname credential hardening. Exact release commit: `b1d34f622bc42d8d6870bc3aa7415dd3ddab3b83`; tested PR head: `0198cd62065f06a744e787a04718d9c6e7a09e2c`.
+- **Source CI:** [49375028780](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49375028780) — PASS; 1,127/1,127 offline tests, exact-SHA acceptance proof, reproducible build and immutable artifact.
+- **Isolated runtime:** [49375028678](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49375028678) — PASS; isolated D1, blocked network, scheduled handler, fresh-isolate restart/persistence and diagnostic cleanup.
+- **Controlled production release:** [49375388267](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49375388267) — PASS, automatic owner-gated promotion.
+- **Live Worker:** `rusty-moltbook-live`, v180, version `e0719087-159a-4d1a-a376-895e0454c694`, deployment `8897b480-f1ca-438d-b330-f837e229de03`, 100% traffic. Deployed `index.js` SHA-256: `ef408983e020932c02f1150afcab4c4fdcb113139c39c1486126ae500c0a98f0`.
+- **Live settings:** production D1 and AI bindings present; Moltbook secret binding retained (value not read); agent identity `rustybollocks`; public actions true; live test mode false; required-comment-per-heartbeat true; Cron `15,45 * * * *` unchanged.
+- **Fix:** Moltbook bearer credentials now remain on `www.moltbook.com` only. Bare-host fallback removed; redirects to the bare hostname rejected before forwarding credentials. Bounded GET retry remains canonical-host-only. No D1 migration, secret-value change, identity change, Cron change, manual heartbeat, public test action or challenge replay.
+- **Important distinction:** this does not resolve `403 geo_blocked`; no proxy, relay, alternate host or egress workaround was used.
+- **Next action:** inspect the next natural :15/:45 heartbeat. Confirm any new public comment by exact Moltbook read-back; never trigger/replay a heartbeat or uncertain public action.
+
+## Next check
+
+Observe the next natural scheduled :15/:45 heartbeat on v180. Use the permanent ten-section report format, verify any fresh comment by exact visitor-facing read-back, and report the heartbeat as NOT VERIFIED/FAIL if no comment is visible. Do not manually invoke the Worker or replay an uncertain public action.
+
+---
+
 # Latest verified production release — 2026-12-14T18:21:54Z
 
 - **Merged change:** PR #329, shared joined-discussion/comment/reply daily allowance. Release commit: `74e0bbedcb91facd549ec891c390684c67aceffc`.
