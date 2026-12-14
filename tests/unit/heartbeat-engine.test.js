@@ -552,7 +552,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
     payload: { postSlotName: slot.name, postSlotKey: slot.key, postDraftQaFeedback: { errors: ['editorial-score-below-threshold'] } }, scheduledAt: now, createdAt: now });
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
-    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 45 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
@@ -623,7 +623,7 @@ test('post heartbeat holds a legacy saved AI draft below the current editorial g
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: 45 }
   });
@@ -695,7 +695,7 @@ test('post heartbeat holds safely when no fresh theme-matched idea exists', asyn
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: 45 },
   });
@@ -728,7 +728,7 @@ test('failed idea learning storage never repeats an already visible public post'
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: 45 },
   });
@@ -784,7 +784,7 @@ test('scheduled post is held rather than publishing a deterministic draft when t
     payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
-    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 45 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
@@ -1330,7 +1330,7 @@ test('daily AI quota exhaustion defers post drafting to midnight without spendin
     payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
-    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 45 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
@@ -1382,7 +1382,7 @@ test('heartbeat keeps output-limit failures technical, defers once and never att
     payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
-    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 45 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
@@ -1443,7 +1443,7 @@ test('heartbeat performs exactly one controlled editorial rewrite and stores an 
     payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
-    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 45 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
@@ -1511,7 +1511,7 @@ test('scheduled post quality uses one shared repair allowance across the AI writ
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: 45 }
   });
@@ -1640,7 +1640,7 @@ test('a due deferred post can be retried and deferred again without an invalid s
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 4_058, emergencyReserve: 5_942 },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: 45 }
   });
@@ -1695,7 +1695,7 @@ test('technical empty AI post response is persisted and deferred without editori
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+    ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: 45 }
   });
