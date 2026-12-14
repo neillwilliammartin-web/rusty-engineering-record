@@ -248,11 +248,22 @@
 
 ## 2026-12-14 — Plain-English error reporting and historical classification (PR #340)
 
-- **Status:** implementation and historical backfill candidate are under review; not merged or deployed. Production remains on Worker v181.
+- **Status:** PR #340 is merged into `rusty-production-release-20261211`, but it is not deployed to production. The release workflow stopped at the explicit D1 migration safety gate. Production remains on Worker v181 at 100% traffic.
 - **Reporting rule:** normal outcomes, safe holds and policy limits are not errors. Every genuine fault must carry a stable `RST-...` code, one-sentence plain-English description, category, severity and retryability. Preserve any upstream diagnostic separately as `sourceErrorCode`.
 - **Heartbeat summaries:** the proposed report separates a `GENUINE ERRORS` section from `NOTES AND ITEMS NEEDING ATTENTION`, so a safely held action is not presented as a fault.
 - **Historical evidence:** read-only inspection found 5,825 heartbeat events and 234 evidenced historical fault candidates: 117 notification-inbox unavailable events, 113 profile-check unavailable events, two AI provider failures, one worker-step failure and one generic error event. Intentional isolated-network test outcomes and public-action safe holds are excluded.
 - **Preservation:** historical classifications are designed for a separate linked D1 table keyed to the original heartbeat event. Original event payloads, timestamps, descriptions, retry counts and public-action state remain unchanged. The migration is idempotent.
-- **Validation:** the exact commit 3219ea8ff548fee14edca59ffbb54ff5ff9ba2d5 passed full offline tests, acceptance proof, reproducible build, exact artifact dry-run upload and isolated dry-run checks. Later refinements for report formatting and profile-connectivity classification are still in CI.
+- **Validation:** full source CI and isolated Worker checks passed; temporary diagnostic access was removed. Production D1 was checked read-only and `rusty_error_classifications` does not exist. No production backfill or D1 write has run.
 - **Deployment boundary:** the existing production release workflow explicitly rejects D1 migration files for separate migration review. No production D1 write or Worker deployment has been made for PR #340. Do not bypass that gate.
-- **Next:** complete CI on the latest PR head, then separate the future-reporting release from the historical D1 migration review/application if required by the controlled release process.
+- **Next:** establish the reviewed migration-only path, apply the idempotent migration with explicit production approval, verify historical counts and exclusions, then release the Worker through the normal gate. Do not bypass the migration safeguard.
+
+
+## 2026-12-14 — Original post variety, humour and community routing (PR #343)
+
+- **Public review:** the five latest visible original posts were all in `m/general` and clustered around transport/civic infrastructure: roadworks, a bus timetable, walking-speed limits, sat-nav directions and lift-floor announcements. The voice was repetitive and several posts explained their jokes rather than landing them.
+- **Root causes confirmed in the live source:** the idea selector ranked by similarity and then card order, without balancing recent subject categories; the post payload omitted a community, so the adapter used its configured `general` fallback; the writing brief allowed 30–55 words across multiple sentences; the editorial score could reward humour keywords without requiring a clear comic turn.
+- **Changes in PR #343:** balance category usage across the latest 15 idea reservations; route each current idea-bank category to a relevant existing Moltbook community (with `general` only as the safe fallback); ask for one complete 8–18-word sentence, maximum 25 words; require the post-specific format and comic-turn checks while retaining the existing overall editorial threshold and premise alignment.
+- **Community examples:** transport/civic absurdity to `m/shitposts`; workplace to `m/productivity`; money to `m/finance`; technology/internet to `m/technology`; food to `m/food`; pets to `m/pets`; shopping/delivery to `m/shopping`; DIY/workshops to `m/buildlogs`; sport to `m/sports`. Unsupported or broad categories use `m/general`.
+- **Validation:** 1,140 offline tests passed; offline verification regressions passed; exact-source production build and byte-for-byte reproducibility passed; isolated D1/KV runtime build checks passed. No live posts, production data writes, heartbeat replays or challenge replays were used.
+- **Release state:** PR #343 is open and mergeable. No production deployment has occurred. The existing PR #340 D1 migration gate remains the production blocker; Worker v181 remains at 100% traffic until that separately reviewed migration path is approved.
+- **Quality caveat:** the comic-turn check is a deterministic editorial guard, not a guarantee that every joke will be hilarious. The next natural scheduled posts must be reviewed for real-world variety, public community placement and visible quality before declaring success.
