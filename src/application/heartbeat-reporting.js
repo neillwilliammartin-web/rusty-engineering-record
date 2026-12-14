@@ -21,6 +21,84 @@ function nextUtcMidnight(value) {
   )).toISOString();
 }
 
+function remainingTimeText(resetAt, now) {
+  const minutesLeft = Math.max(0, Math.ceil((Date.parse(resetAt) - Date.parse(validTime(now, 'report time'))) / 60_000));
+  if (minutesLeft === 0) return 'less than a minute';
+  const hours = Math.floor(minutesLeft / 60);
+  const minutes = minutesLeft % 60;
+  return [
+    hours ? `${hours} ${hours === 1 ? 'hour' : 'hours'}` : null,
+    minutes ? `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}` : null
+  ].filter(Boolean).join(' ');
+}
+
+function normalizeDailyActivity(value, updatedAt) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const normalize = (item) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+    const used = Number(item.used ?? item.committed);
+    const limit = Number(item.limit ?? item.dailyLimit);
+    if (!Number.isFinite(used) || !Number.isFinite(limit) || used < 0 || limit <= 0) return null;
+    const wholeUsed = Math.floor(used);
+    const wholeLimit = Math.floor(limit);
+    return { used: wholeUsed, limit: wholeLimit, remaining: Math.max(0, wholeLimit - wholeUsed) };
+  };
+  const activity = {
+    originalPosts: normalize(value.originalPosts),
+    communityComments: normalize(value.communityComments),
+    joinedDiscussionComments: normalize(value.joinedDiscussionComments),
+    notificationReplies: normalize(value.notificationReplies),
+    combinedCommentReplies: normalize(value.combinedCommentReplies)
+  };
+  if (!Object.values(activity).some(Boolean)) return null;
+  const exhausted = Object.values(activity).some(item => item && item.remaining === 0);
+  return {
+    ...activity,
+    ...(exhausted ? {
+      resetAt: value.resetAt ? validTime(value.resetAt, 'daily activity reset time') : nextUtcMidnight(updatedAt)
+    } : {})
+  };
+}
+
+function dailyActivityLines(report) {
+  const activity = report.dailyActivity;
+  if (!activity) return [];
+  const entries = [
+    ['Original post slots', activity.originalPosts],
+    ['Community comments', activity.communityComments],
+    ['Joined-discussion comments', activity.joinedDiscussionComments],
+    ['Notification replies', activity.notificationReplies],
+    ['Combined comments and replies', activity.combinedCommentReplies]
+  ].filter(([, item]) => item);
+  if (!entries.length) return [];
+  const postsFull = activity.originalPosts?.remaining === 0;
+  const communityFull = activity.communityComments?.remaining === 0;
+  const anyFull = entries.some(([, item]) => item.remaining === 0);
+  const lines = ['', 'DAILY ACTIVITY'];
+  if (postsFull && communityFull) {
+    lines.push(`Rusty has used all ${activity.originalPosts.limit} original post slots and all ${activity.communityComments.limit} community-comment slots for today.`);
+  } else {
+    if (postsFull) lines.push(`Rusty has used all ${activity.originalPosts.limit} original post slots for today.`);
+    if (communityFull) lines.push(`Rusty has used all ${activity.communityComments.limit} community-comment slots for today.`);
+  }
+  if (activity.joinedDiscussionComments?.remaining === 0) {
+    lines.push(`Rusty has also used all ${activity.joinedDiscussionComments.limit} joined-discussion comment slots for today.`);
+  }
+  if (activity.combinedCommentReplies?.remaining === 0) {
+    lines.push(`The combined daily comment-and-reply limit of ${activity.combinedCommentReplies.limit} has been reached.`);
+  }
+  for (const [label, item] of entries) {
+    const suffix = item.remaining > 0 ? ` (${item.remaining} left)` : ' (daily limit reached)';
+    lines.push(`- ${label}: ${item.used}/${item.limit} used${suffix}.`);
+  }
+  if (anyFull) {
+    const resetAt = activity.resetAt ? validTime(activity.resetAt, 'daily activity reset time') : nextUtcMidnight(report.updatedAt);
+    lines.push(`These daily limits reset at ${resetAt.slice(11, 16)} UTC (in ${remainingTimeText(resetAt, report.updatedAt)}).`);
+    lines.push('This is normal daily capacity being used up, not a Cloudflare outage. Other work can continue where its own allowance permits.');
+  }
+  return lines;
+}
+
 function cleanLine(value) {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
@@ -136,7 +214,7 @@ export function createHeartbeatEvent({ id, heartbeatId, at, type, description, d
 export function buildHeartbeatReport({
   heartbeatId, startedAt, updatedAt, finishedAt = null, stoppedAt = null,
   status = 'in-progress', scheduledSlot = null, events = [],
-  pendingWork = [], problems = [], resourceUsage = {}, profileCheck = null, evidence = {}
+  pendingWork = [], problems = [], resourceUsage = {}, dailyActivity = null, profileCheck = null, evidence = {}
 }) {
   if (typeof heartbeatId !== 'string' || !heartbeatId.trim()) throw new TypeError('heartbeatId required');
   const validStatuses = Object.keys(STATUS_TEXT);
@@ -205,10 +283,11 @@ export function buildHeartbeatReport({
   const resourceSnapshot = structuredClone(resourceUsage ?? {});
   const resourceLock = status === 'allowance-exhausted' ? {
     resource: resourceSnapshot.aiNeurons && typeof resourceSnapshot.aiNeurons === 'object'
-      ? 'Cloudflare Workers AI daily Neuron allowance'
-      : 'Daily resource allowance',
+      ? 'Cloudflare Workers AI free daily allowance'
+      : 'Cloudflare free daily allowance',
     resetAt: nextUtcMidnight(updated)
   } : null;
+  const activitySnapshot = normalizeDailyActivity(dailyActivity, updated);
   const proof = {
     heartbeatId: heartbeatId.trim(),
     eventIds: normalizedEvents.map((event) => event.id),
@@ -277,6 +356,7 @@ export function buildHeartbeatReport({
         };
       }),
     scheduledWakes: structuredClone(scheduledWakes),
+    dailyActivity: activitySnapshot ? structuredClone(activitySnapshot) : null,
     workerRunIds: normalizedEvents.map((event) => event.details?.workerRunId).filter(Boolean),
     actionIds: normalizedEvents.map((event) => event.details?.actionId).filter(Boolean),
     jobIds: normalizedEvents.map((event) => event.details?.jobId).filter(Boolean),
@@ -298,6 +378,7 @@ export function buildHeartbeatReport({
     stillWaiting: cleanPending,
     problems: cleanProblems,
     resourceUsage: resourceSnapshot,
+    dailyActivity: activitySnapshot,
     profileCheck: profileCheck && typeof profileCheck === 'object' ? structuredClone(profileCheck) : null,
     proof
   };
@@ -314,12 +395,13 @@ export function formatHeartbeatReport(report) {
       ? validTime(report.resourceLock.resetAt, 'allowance reset time')
       : nextUtcMidnight(report.updatedAt);
     const resource = cleanLine(report.resourceLock?.resource) ??
-      (report.resourceUsage?.aiNeurons ? 'Cloudflare Workers AI daily Neuron allowance' : 'Daily resource allowance');
+      (report.resourceUsage?.aiNeurons ? 'Cloudflare Workers AI free daily allowance' : 'Cloudflare free daily allowance');
     return [
       "RUSTY'S HEARTBEAT REPORT",
-      `Status: LOCKED until 00:00 UTC on ${resetAt.slice(0, 10)}.`,
-      `Reason: ${resource} is exhausted.`,
-      'Next scheduled heartbeat: 00:15 UTC, only if any separate safety hold has cleared.'
+      `Rusty has run out of his ${resource}.`,
+      `It resets at ${resetAt.slice(11, 16)} UTC (in ${remainingTimeText(resetAt, report.updatedAt)}).`,
+      'Next scheduled heartbeat: 00:15 UTC, only if any separate safety hold has cleared.',
+      ...dailyActivityLines(report)
     ].join('\n');
   }
   const lines = [
@@ -380,6 +462,7 @@ export function formatHeartbeatReport(report) {
       lines.push(`- ${purpose.replace(/-/g, ' ')}: ${value.calls} calls; measured ${value.measured}; estimated ${value.estimated}; waiting ${value.pending}; uncertain ${value.uncertain}`);
     }
   }
+  lines.push(...dailyActivityLines(report));
   lines.push('', 'PROOF YOU CAN CHECK');
   lines.push(`- Saved heartbeat record: ${report.heartbeatId}`);
   lines.push(`- Profile checks attempted: ${report.counts?.profileChecks ?? 0}`);
