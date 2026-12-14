@@ -72,11 +72,11 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiCommunityCommentRepairs', purpose: 'community-comment-repair', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 1_800, maxOutputTokens: 512 },
   // Conversation follow-ups use a bounded 3,444-character prompt and 120-token ceiling.
   { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 3_444, maxOutputTokens: 120 },
-  { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: DEFAULT_WRITING_MODEL, calls: 12, maxInputChars: 1_800, maxOutputTokens: 192 },
+  { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: DEFAULT_WRITING_MODEL, calls: 10, maxInputChars: 2_300, maxOutputTokens: 192 },
   { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 10, maxInputChars: 1_800, maxOutputTokens: 112 },
   // The one controlled community-comment repair has its own 1,800-character prompt and full 512-token output reservation.
   // Budget ten daily challenges with two independent parses each; excess work is held before free Neurons are exhausted.
-  { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 20, maxInputChars: 1_600, maxOutputTokens: 192 },
+  { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 18, maxInputChars: 2_300, maxOutputTokens: 192 },
   // Reserve two low-priority research recommendations separately so they cannot
   // consume capacity already allocated to the scheduled public work lanes.
   { bucket: 'aiResearchRecommendations', purpose: 'research-recommendation', model: DEFAULT_WRITING_MODEL, calls: 2, maxInputChars: 2_048, maxOutputTokens: 400 }
@@ -455,13 +455,13 @@ export function createRustyWorkerRuntime(env, {
     'community-comment': 4_000,
     'community-comment-repair': 1_800,
     'conversation-follow-up': 3_444,
-    'initial-discussion-comment': 1_800,
+    'initial-discussion-comment': 2_300,
     'notification-reply': 1_800,
     'research-recommendation': 2_048
   });
   const purposeOutputLimits = Object.freeze({
     'scheduled-post': 320,
-    'community-comment': 192,
+    'community-comment': 512,
     'community-comment-repair': 512,
     'conversation-follow-up': 120,
     'initial-discussion-comment': 192,
