@@ -76,6 +76,21 @@ test('fresh selection spreads across idea categories before repeating a recent c
   assert.ok(!['local-government', 'transport'].includes(selected.card.category));
 });
 
+test('category cooldown prevents the last three subject areas from immediately repeating', () => {
+  const eligible = ideaCards.filter(card => card.postThemes.includes('participation'));
+  const history = [
+    { cardId: 'recent-transport', creativeFingerprint: { category: 'transport' } },
+    { cardId: 'recent-civic', creativeFingerprint: { category: 'local-government' } },
+    { cardId: 'recent-food', creativeFingerprint: { category: 'food' } },
+    ...[...new Set(eligible.map(card => card.category))]
+      .filter(category => !['transport', 'local-government', 'food'].includes(category))
+      .map((category, index) => ({ cardId: `older-${index}`, creativeFingerprint: { category } }))
+  ];
+  const selected = selectFreshIdea(eligible, history, { theme: 'participation' });
+  assert.ok(selected);
+  assert.ok(!['transport', 'local-government', 'food'].includes(selected.card.category));
+});
+
 test('selection returns no card when every available idea is too similar', () => {
   const card = {
     id: 'one', kind: 'original_post_idea', premise: 'The same premise', angle: 'The same angle',
