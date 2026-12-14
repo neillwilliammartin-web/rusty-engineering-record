@@ -411,6 +411,9 @@ export function createRustyWorkerRuntime(env, {
       sharedCommentHistory = [record, ...(sharedCommentHistory ?? [])].slice(0, 40);
     }
     try { await runtime.researchRepository.saveResearchRecord(record); } catch { /* Metrics must never block a safe draft or public-action checks. */ }
+    if (kind === 'comment' && result?.accepted === true && typeof record.recentText === 'string') {
+      sharedCommentHistory = [record, ...(sharedCommentHistory ?? [])].slice(0, 40);
+    }
   };
 
   const draftWithSharedWritingMaterials = async (input = {}, kind, lane) => {
