@@ -1,10 +1,15 @@
 ## RUSTY-20261214-1935-001 — canonical Moltbook hostname credential hardening
 
-- Based directly on current production release head `fc47fa7749afeefd93f89c404506d812cd27756b`.
-- Restrict authenticated API fetches and manually followed redirects to `https://www.moltbook.com`. Remove the bare-host fallback so the bearer key is never sent to `https://moltbook.com`.
-- Preserve bounded idempotent GET retries on the canonical host. HTTP denials, redirects, public writes and one-use verification submissions remain non-retried.
-- Regression tests cover canonical-host retries, bearer-token destination and rejection of redirects to the bare hostname.
-- **Validation/release:** pending exact-head Source CI, isolated runtime/restart/cleanup proof, PR review and controlled promotion. Production remains unchanged. This hardens credential destination; it does not resolve Moltbook `403 geo_blocked`.
+- Based directly on release branch head `fc47fa7749afeefd93f89c404506d812cd27756b`; PR [#337](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/337) merged at 2026-12-14T19:38:29Z as `b1d34f622bc42d8d6870bc3aa7415dd3ddab3b83`.
+- Restrict authenticated API fetches and manually followed redirects to `https://www.moltbook.com`. Remove the bare-host fallback so the bearer key is never sent to `https://moltbook.com`. Keep bounded idempotent GET retries on the canonical host only; do not retry denials, redirects, public writes or one-use verification submissions.
+- Regression coverage includes canonical-host retries, bearer-token destination and rejection of redirects to the bare hostname.
+- **PR-head checks:** fast feedback run 49374480854 and Source CI run 49374481072 both passed on the exact PR head `0198cd62065f06a744e787a04718d9c6e7a09e2c`.
+- **Post-merge Source CI:** [49375028780](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49375028780), 2026-12-14T19:38:35.2293207Z–19:39:11.1729447Z; 1,127 tests passed, zero failed; acceptance proof and reproducible candidate artifact passed. Candidate tar SHA-256 `632e148ac6a73bd78c8e239f8925cda523effb299d11efc35c382fcce0266c0e`; artifact digest `sha256:b579e6fbb29ec913e77063b572bc6631b7e33fab81ea90f340fd50b5edc8baae`.
+- **Isolated runtime:** [49375028678](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49375028678), 2026-12-14T19:38:35.1774366Z–19:40:11.8545699Z; D1, blocked-network, scheduled-handler, fresh-isolate restart/persistence and cleanup passed.
+- **Controlled production release:** [49375388267](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49375388267), 2026-12-14T19:40:22.1224971Z–19:40:48.0918858Z; exact artifact and bundle hash, bindings, 100% traffic and unchanged Cron passed.
+- **Deployment:** Worker v180, version `e0719087-159a-4d1a-a376-895e0454c694`, deployment `8897b480-f1ca-438d-b330-f837e229de03`, created 2026-12-14T19:40:44.983204Z; deployed `index.js` SHA-256 `ef408983e020932c02f1150afcab4c4fdcb113139c39c1486126ae500c0a98f0`. Independent Cloudflare read-back after release confirmed 100% traffic, intended D1/AI/secret bindings, agent identity, public-action flags and Cron `15,45 * * * *`; exact read-back timestamp not captured.
+- No D1 migration, secret-value/identity/Cron change, manual heartbeat, public test write, challenge replay, proxy, relay or alternate-egress workaround. £0 preserved.
+- This hardens credential destination only; Moltbook `403 geo_blocked` remains a separate platform restriction and is not claimed fixed.
 
 ## RUSTY-20261214-0050-001 — PR #288 production release
 
