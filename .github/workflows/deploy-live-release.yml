@@ -13,6 +13,13 @@ on:
         description: "Type DEPLOY- followed by the exact release SHA"
         required: true
         type: string
+  workflow_run:
+    workflows:
+      - Rusty isolated runtime deployment
+    types:
+      - completed
+    branches:
+      - rusty-production-release-20261211
 
 permissions:
   contents: read
@@ -26,7 +33,7 @@ concurrency:
 jobs:
   validate-and-deploy:
 # Isolated runtime success is evidence only; it must never approve production promotion.
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.name == 'Rusty isolated runtime deployment' && github.event.workflow_run.head_branch == 'rusty-production-release-20261211' && github.event.workflow_run.actor.login == 'neillwilliammartin-web') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: production
@@ -37,26 +44,39 @@ jobs:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
 
-      - name: Require explicit confirmation and exact current release-branch head
-        if: github.event_name == 'workflow_dispatch'
+      - name: Authorize the release event and verify the exact current release-branch head
         shell: bash
         env:
           RELEASE_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.release_sha || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
           CONFIRMATION: ${{ inputs.confirmation }}
+          UPSTREAM_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          UPSTREAM_NAME: ${{ github.event.workflow_run.name }}
+          UPSTREAM_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          UPSTREAM_ACTOR: ${{ github.event.workflow_run.actor.login }}
           RELEASE_BRANCH: rusty-production-release-20261211
         run: |
           set -euo pipefail
-          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "A full 40-character commit SHA is required."; exit 1; }
-          [[ "$CONFIRMATION" == "DEPLOY-$RELEASE_SHA" ]] || { echo "Confirmation must exactly match DEPLOY-$RELEASE_SHA."; exit 1; }
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::A full 40-character candidate SHA is required."; exit 1; }
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            [[ "$CONFIRMATION" == "DEPLOY-$RELEASE_SHA" ]] || { echo "::error::Manual confirmation must exactly match DEPLOY-$RELEASE_SHA."; exit 1; }
+          elif [[ "$GITHUB_EVENT_NAME" == "workflow_run" ]]; then
+            [[ "$UPSTREAM_CONCLUSION" == "success" ]] || { echo "::error::The isolated runtime workflow did not succeed."; exit 1; }
+            [[ "$UPSTREAM_NAME" == "Rusty isolated runtime deployment" ]] || { echo "::error::Unexpected upstream workflow."; exit 1; }
+            [[ "$UPSTREAM_BRANCH" == "$RELEASE_BRANCH" ]] || { echo "::error::Upstream run was not on the production release branch."; exit 1; }
+            [[ "$UPSTREAM_ACTOR" == "neillwilliammartin-web" ]] || { echo "::error::Release was not initiated by the authorised repository owner."; exit 1; }
+          else
+            echo "::error::Unsupported production release trigger: $GITHUB_EVENT_NAME"
+            exit 1
+          fi
           git fetch --no-tags origin "$RELEASE_BRANCH"
           branch_sha="$(git rev-parse FETCH_HEAD)"
           [[ "$RELEASE_SHA" == "$branch_sha" ]] || {
-            echo "Requested SHA is not the current release-branch head."
-            echo "Requested: $RELEASE_SHA"
+            echo "::error::Candidate is no longer the exact current release-branch head."
+            echo "Candidate: $RELEASE_SHA"
             echo "Current:   $branch_sha"
             exit 1
           }
-          echo "Explicit confirmation and exact branch-head identity verified: $RELEASE_SHA"
+          echo "Release trigger authorised and exact candidate still matches the current release-branch head: $RELEASE_SHA"
 
       - name: Require successful isolated runtime validation for this exact candidate
         shell: bash
