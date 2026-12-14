@@ -128,7 +128,7 @@ test('does not submit a distance-only speed delta when the independent parse dis
 });
 
 test('matches digit evidence to one exact spelled-out source number without repairing the parse', async () => {
-  const challengeText = String.raw`A] Lobster exerts ThIr.]tY FiVe] NeWtOnS~ PlUs+ FiFtEeN} NeWtOnS< during a fight. HoW^ MuCh] ToTaL} ClAw| FoRcE?`;
+  const challengeText = String.raw`A] Lobster exerts TwEnTy FiVe] NeWtOnS~ PlUs+ FiFtEeN} NeWtOnS< during a fight. HoW^ MuCh] ToTaL} ClAw| FoRcE?`;
   const interpretation = {
     operandA: 25, operandB: 15, operator: '+', confidence: 1,
     aE: '25 Newtons', bE: '15 Newtons', opE: 'plus',
