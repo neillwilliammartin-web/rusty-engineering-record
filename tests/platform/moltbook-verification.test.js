@@ -679,7 +679,7 @@ test('challenge solver distinguishes an identical-force-source count from vector
   assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
   assert.equal(prompts.length, 2);
   for (const prompt of prompts) {
-    assert.match(prompt, /shortest source phrase proving the operation/u);
+    assert.match(prompt, /In opE quote only the source words or symbol proving/u);
     assert.match(prompt, /each engine has twelve newtons and three engines push together means 12 × 3, not vector addition/iu);
     assert.match(prompt, /count only the same named source/iu);
     assert.match(prompt, /Quote “thirty two”, not 32/iu);
@@ -1026,11 +1026,10 @@ test('repairs one ungrounded operation phrase from the unique explicit source cu
    fetchImpl:async(_url)=>{calls.push('submit');return response({success:true});}});
  const out=await h({success:true,data:{verification:c}});
  assert.equal(out.status,'verified',JSON.stringify(out.verificationAttempts));
- assert.deepEqual(passes,[1,2,4]);
+ assert.deepEqual(passes,[1,2]);
  assert.equal(calls.length,1);
  assert.equal(out.verificationAttempts[0].acceptedByLocalChecks,true);
- assert.equal(out.verificationAttempts[1].acceptedByLocalChecks,false);
- assert.equal(out.verificationAttempts[2].acceptedByLocalChecks,true);
+ assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
 });
 
 test('replaces an unsupported operand quote only with the unique source-grounded phrase', async () => {
@@ -1056,7 +1055,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  const parsed=await solver(c.challenge_text,{pass:1});
  assert.equal(parsed.operandA,20);
  assert.match(prompt,/distractor/iu);
- assert.match(prompt,/compatible dimensions. An explicit scalar count may multiply one physical quantity/iu);
+ assert.match(prompt,/Addition\/subtraction require compatible dimensions; multiplication may combine two explicitly quoted units/iu);
  assert.match(prompt,/Only an explicit accelerates\/slows-by new-speed question may complete a distance-only change to the unique speed unit when its numerator matches/iu);
  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
@@ -1088,7 +1087,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
    }]
  });
  assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE'));
- assert.match(prompt, /compatible dimensions. An explicit scalar count may multiply one physical quantity/iu);
+ assert.match(prompt, /Addition\/subtraction require compatible dimensions; multiplication may combine two explicitly quoted units/iu);
  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only'));
  assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95'));
@@ -1413,11 +1412,9 @@ test('replaces an ungrounded operation phrase when the model chose the right ope
   });
   const out = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
   assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
-  assert.deepEqual(passes, [1, 2, 3, 4], 'both failed parses receive one bounded autonomous correction');
+  assert.deepEqual(passes, [1, 2], 'unique source cue repairs both parses without further model calls');
   assert.equal(submittedAnswer, '75.00');
-  assert.equal(out.verificationAttempts[0].acceptedByLocalChecks, false);
-  assert.equal(out.verificationAttempts[1].acceptedByLocalChecks, false);
-  assert.ok(out.verificationAttempts.slice(2).every(attempt => attempt.acceptedByLocalChecks));
+  assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
 });
 
 test('corrects a wrong model operation from the unique grounded gain cue without owner intervention', async () => {
