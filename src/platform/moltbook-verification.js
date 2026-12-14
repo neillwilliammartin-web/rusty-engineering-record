@@ -1639,16 +1639,16 @@ export function buildVerificationLearningGuidance(records = []) {
   return bounded.join('\n');
 }
 const VERIFICATION_PROMPT_LESSONS = Object.freeze({
-  'operand-or-question-evidence-not-grounded': 'Quote operands and question.',
-  'numeric-operand-evidence-mismatch': 'Match each number phrase.',
-  'unit-evidence-mismatch': 'Units must match.',
+  'operand-or-question-evidence-not-grounded': 'Quote complete operand phrases and the exact final question; infer no words.',
+  'numeric-operand-evidence-mismatch': 'Parse each number as a whole phrase; prove it against source.',
+  'unit-evidence-mismatch': 'Require matching physical units.',
   'operand-dimensions-conflict': 'Never mix dimensions.',
-  'multiple-or-conflicting-operation-cues': 'One cue; conflicts hold.',
-  'operation-evidence-not-grounded': 'Quote cue verbatim.',
-  'operation-evidence-not-recognised': 'Require a clear cue.',
-  'operation-symbol-or-cue-not-grounded': 'Total is not a cue.',
-  'force-direction-ambiguous': 'Force direction explicit.',
-  'same-operand-evidence-not-distinct': 'Operands must be distinct.',
+  'multiple-or-conflicting-operation-cues': 'One complete cue only; conflicts mean hold.',
+  'operation-evidence-not-grounded': 'Quote the exact operation cue; never paraphrase.',
+  'operation-evidence-not-recognised': 'Require an explicit operation or symbol.',
+  'operation-symbol-or-cue-not-grounded': 'A total alone never proves the operation.',
+  'force-direction-ambiguous': 'Force direction must be stated.',
+  'same-operand-evidence-not-distinct': 'Prove operands are separate source occurrences.',
   'invalid-operands-operator-or-confidence': 'Finite values; confidence >=0.95.',
   'solver-output-not-object': 'Return JSON object only.',
   'answer-out-of-range': 'Recalculate; check range.'
