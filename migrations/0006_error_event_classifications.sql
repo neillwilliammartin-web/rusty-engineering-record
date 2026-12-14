@@ -119,8 +119,19 @@ WHERE record_type='heartbeat_event'
   AND (
     json_extract(payload_json,'$.details.error')=1
     OR json_extract(payload_json,'$.type') IN (
-      'error-detected','worker-step-failed','notification-inbox-unavailable',
+      'error-detected','worker-step-failed',
       'research-profile-failed','research-profile-execution-failed'
+    )
+    OR (
+      json_extract(payload_json,'$.type')='notification-inbox-unavailable'
+      AND (
+        json_extract(payload_json,'$.details.error')=1
+        OR json_extract(payload_json,'$.details.errorCode') IS NOT NULL
+        OR json_extract(payload_json,'$.details.failureCategory') IS NOT NULL
+        OR json_extract(payload_json,'$.details.reason') NOT IN (
+          'isolated-network-disabled','offline-no-network','isolated-no-network','test-no-network','offline-test'
+        )
+      )
     )
     OR (
       json_extract(payload_json,'$.type')='profile-check-unavailable'
