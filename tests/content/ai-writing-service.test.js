@@ -446,6 +446,7 @@ test('scheduled-post compact prompt carries the ten newest creative fingerprints
   const recentHistory = Array.from({ length: 12 }, (_, index) => {
     const n = String(index + 1).padStart(2, '0');
     return {
+      createdAt: new Date(Date.parse('2026-12-14T00:00:00.000Z') + index * 60_000).toISOString(),
       text: `RECENT_POST_TEXT_${n}`,
       category: `RECENT_CATEGORY_${n}`,
       jokeMechanism: `RECENT_MECHANISM_${n}`,
@@ -783,6 +784,7 @@ for (const scenario of [
         recentHistory: Array.from({ length: 8 }, (_, index) => {
           const n = String(index + 1).padStart(2, '0');
           return {
+            createdAt: new Date(Date.parse('2026-12-14T00:00:00.000Z') + index * 60_000).toISOString(),
             text: `RECENT_COMMENT_TEXT_${n}`,
             category: `RECENT_COMMENT_CATEGORY_${n}`,
             jokeMechanism: `RECENT_COMMENT_MECHANISM_${n}`,
