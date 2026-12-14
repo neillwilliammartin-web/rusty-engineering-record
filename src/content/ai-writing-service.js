@@ -782,8 +782,18 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const availableUserChars = Math.max(0, inputLimit - systemPrompt.length - 64);
     const subjectShare = compactCommunityRepairPrompt ? 0.01 : compactNotificationPrompt ? 0.05 : compactScheduledPostPrompt ? 0.30 : compactDiscussionPrompt ? 0.05 : 0.08;
     const contextShare = compactCommunityRepairPrompt ? 0.98 : compactNotificationPrompt ? 0.10 : compactDiscussionPrompt ? 0.08 : kind === 'comment' ? 0.40 : 0.18;
+    // Context wrappers can carry creative history and research that are already
+    // supplied separately in the writing brief. Keep only the actual task
+    // context so an older opening cannot override the newest accepted history.
+    let contextForPrompt = context;
+    if (typeof context === 'string') {
+      try {
+        const parsedContext = JSON.parse(context);
+        if (typeof parsedContext?.taskContext === 'string') contextForPrompt = parsedContext.taskContext;
+      } catch { /* Plain discussion context is already suitable. */ }
+    }
     let cleanSubject = safeContext(subject, Math.floor(availableUserChars * subjectShare));
-    let cleanContext = safeContext(context, Math.floor(availableUserChars * contextShare));
+    let cleanContext = safeContext(contextForPrompt, Math.floor(availableUserChars * contextShare));
     let cleanSource = safeContext(sourceText,
       Math.max(0, availableUserChars - cleanSubject.length - cleanContext.length));
     let userPrompt = JSON.stringify({ subject: cleanSubject, discussionContext: cleanContext, sourceText: cleanSource });
