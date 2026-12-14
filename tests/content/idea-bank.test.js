@@ -93,6 +93,13 @@ test('category cooldown breaks ties so recent subjects do not dominate a posting
   assert.ok(!['transport', 'local-government', 'food'].includes(selected.card.category));
 });
 
+test('category cooldown must be a positive integer', () => {
+  assert.throws(
+    () => selectFreshIdea(ideaCards, [], { categoryCooldown: 0 }),
+    /categoryCooldown must be a positive integer/u
+  );
+});
+
 test('selection returns no card when every available idea is too similar', () => {
   const card = {
     id: 'one', kind: 'original_post_idea', premise: 'The same premise', angle: 'The same angle',
