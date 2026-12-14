@@ -516,6 +516,39 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
 
+test('scheduled-post compact prompts receive the ten newest post fingerprints, not the oldest entries', async () => {
+  const repo = repository();
+  let prompt = '';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      prompt = input.messages.map(message => message.content).join('\\n');
+      return { response: '[SKIP]', usage: { neurons: 1 } };
+    } },
+    repository: repo, clock
+  });
+  const recentHistory = Array.from({ length: 12 }, (_, index) => ({
+    text: `OLD_POST_MARKER_${index}`,
+    category: `CATEGORY_MARKER_${index}`,
+    jokeMechanism: `MECHANISM_MARKER_${index}`,
+    openingKey: `OPENING_MARKER_${index}`,
+    structureKey: `STRUCTURE_MARKER_${index}`
+  }));
+  await writer.draft({
+    kind: 'post',
+    purpose: 'scheduled-post',
+    subject: 'A fresh everyday subject',
+    context: 'A new original-post slot.',
+    compactPrompt: 'scheduled-post',
+    maxInputChars: 4_000,
+    writingBrief: { kind: 'post', version: 'history-test', recentHistory }
+  });
+  assert.match(prompt, /OLD_POST_MARKER_2/u);
+  assert.match(prompt, /OLD_POST_MARKER_11/u);
+  assert.doesNotMatch(prompt, /OLD_POST_MARKER_0/u);
+  assert.doesNotMatch(prompt, /OLD_POST_MARKER_1/u);
+  assert.match(prompt, /MECHANISM_MARKER_11/u);
+});
+
 test('AI writer repairs an incomplete post ending once before accepting it', async () => {
   const repo = repository();
   const outputs = [
