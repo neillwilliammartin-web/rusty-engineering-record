@@ -234,8 +234,8 @@ function fitCompactWritingBrief(value, maxChars, {
       meaning: briefText(item?.meaning, 18)
     })) : [],
     ideaPromptPool: Array.isArray(source.ideaPromptPool) ? source.ideaPromptPool.slice(0, 1).map(item => ({ premise: briefText(item?.premise, 36) })).filter(item => item.premise) : [],
-    recentHistory: Array.isArray(source.recentHistory) ? source.recentHistory.slice(0, 1).map(item => ({
-      text: briefText(item?.text, 24)
+    recentHistory: Array.isArray(source.recentHistory) ? source.recentHistory.slice(0, source.kind === 'comment' ? 4 : 1).map(item => ({
+      text: briefText(item?.text, source.kind === 'comment' ? 110 : 24)
     })).filter(item => item.text) : []
   };
   // Keep actionable editorial feedback and the repair instruction intact.
@@ -306,13 +306,13 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
   }
 
   if (Array.isArray(source.recentHistory)) {
-    compact.recentHistory = source.recentHistory.slice(0, compactMode ? 1 : 4).map(item => ({
+    compact.recentHistory = source.recentHistory.slice(0, source.kind === 'comment' ? 4 : compactMode ? 1 : 4).map(item => ({
       ...(!compactMode ? {
         topicKey: briefText(item?.topicKey, 48),
         structureKey: briefText(item?.structureKey, 48),
         openingKey: briefText(item?.openingKey, 48)
       } : {}),
-      text: briefText(item?.text, compactNotificationPrompt ? 40 : compactDiscussionPrompt ? 40 : 160)
+      text: briefText(item?.text, compactNotificationPrompt ? 110 : compactDiscussionPrompt ? 110 : 160)
     }));
   }
 
