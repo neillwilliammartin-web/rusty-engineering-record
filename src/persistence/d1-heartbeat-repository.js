@@ -500,7 +500,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     async listPublicActionHistory(limit = 50) {
       const bounded = positive(limit, 'limit', 200);
       const allowedKinds = new Set(['post', 'ordinary-comment', 'notification-reply', 'thread-participation', 'follow-agent', 'comment', 'follow']);
-      const records = await rows('action_intent', 'created_at DESC,record_id DESC', 2000);
+      // Writing only needs a short, recent comment sample. Avoid scanning every historical intent on each heartbeat.
+      const records = await rows('action_intent', 'created_at DESC,record_id DESC', Math.max(bounded * 2, 40));
       const history = [];
       for (const record of records) {
         const intent = record?.intent;
