@@ -1787,17 +1787,17 @@ function summarizePlatformFeedback(body, statusCode) {
 }
 
 export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
-  'operand-or-question-evidence-not-grounded': 'Quote the complete operand phrases and the exact final question from the current challenge; never infer missing words.',
-  'numeric-operand-evidence-mismatch': 'Parse each number as a whole phrase and prove its value against the source.',
+  'operand-or-question-evidence-not-grounded': 'Quote complete source number phrases verbatim, not converted digits; include the attached unit or counted noun and exact final question. Never infer missing words.',
+  'numeric-operand-evidence-mismatch': 'Keep compound numbers whole and match each value to its exact source phrase, unit or counted object.',
   'unit-evidence-mismatch': 'Only for an explicit accelerates/slows-by new-speed question may a distance-only amount complete to the unique source speed unit, and only when it matches that speed unit’s sole numerator; never inherit across unrelated quantities or mixed units.',
   'operand-dimensions-conflict': 'Reject operands whose physical dimensions differ, even when their arithmetic looks plausible.',
   'multiple-or-conflicting-operation-cues': 'Use one complete, unambiguous operation cue. Ignore unrelated names, OCR fragments and partial-word coincidences; conflicting cues mean hold.',
   'operation-evidence-not-grounded': 'Quote the operation cue exactly from the challenge; never substitute a paraphrase that is absent from the source.',
-  'operation-evidence-not-recognised': 'Use only an operation explicitly supported by the question wording or the symbol between the selected operands.',
+  'operation-evidence-not-recognised': 'Use only an operation supported by the wording or symbol. For “push together”, multiply only when the per-source noun and counted noun clearly match; otherwise hold.',
   'operation-symbol-or-cue-not-grounded': 'Quote the operation cue or symbol from the source; do not infer an operation from the word total alone.',
-  'force-direction-ambiguous': 'Force vectors need explicit same/opposite direction; a total force question does not establish direction. Multiplying one force magnitude by a dimensionless scalar is valid scaling.',
+  'force-direction-ambiguous': 'Force vectors need explicit same/opposite direction; a total force question does not establish direction. A same-source count is a scalar multiplier only when both source nouns match.',
   'same-operand-evidence-not-distinct': 'Prove the two operands are separate occurrences in the challenge, not one phrase reused twice.',
-  'invalid-operands-operator-or-confidence': 'Return two finite numeric operands, one supported operator and calibrated confidence of at least 0.95. Both independent parses must still agree and pass every source-evidence check.',
+  'invalid-operands-operator-or-confidence': 'Return two finite numeric operands, one supported operator and calibrated confidence of at least 0.95; never inflate it. Both independent parses must agree and pass every source-evidence check.',
   'solver-output-not-object': 'Return the required JSON object only, with every required field complete.',
   'answer-out-of-range': 'Recalculate locally and keep the result finite and within the supported range.'
 });
@@ -1871,16 +1871,16 @@ export function buildVerificationLearningGuidance(records = []) {
   return bounded.join('\n');
 }
 const VERIFICATION_PROMPT_LESSONS = Object.freeze({
-  'operand-or-question-evidence-not-grounded': 'Quote source number phrases and the question exactly.',
-  'scrambled-source-evidence': 'Read through OCR noise; quote raw source spans.',
-  'numeric-operand-evidence-mismatch': 'Match each full number phrase to its value and unit.',
+  'operand-or-question-evidence-not-grounded': 'Quote complete number phrases verbatim, not converted digits; include unit or counted noun and exact question.',
+  'scrambled-source-evidence': 'Read through OCR noise; preserve full number-word, unit and counted-noun spans.',
+  'numeric-operand-evidence-mismatch': 'Keep compound numbers whole; match each value to its source phrase and unit or counted object.',
   'unit-evidence-mismatch': 'Match units; never mix dimensions.',
   'operand-dimensions-conflict': 'Never mix dimensions.',
   'multiple-or-conflicting-operation-cues': 'One cue; conflicts hold.',
   'operation-evidence-not-grounded': 'Quote the source operation cue.',
-  'operation-evidence-not-recognised': 'Require a clear cue.',
+  'operation-evidence-not-recognised': 'For “push together”, count only the same clearly named source; otherwise hold.',
   'operation-symbol-or-cue-not-grounded': 'Total is not a cue.',
-  'force-direction-ambiguous': 'Force direction explicit.',
+  'force-direction-ambiguous': 'Force direction explicit; same-source counts multiply only when source nouns match.',
   'same-operand-evidence-not-distinct': 'Operands must be distinct.',
   'invalid-operands-operator-or-confidence': 'Finite values; confidence >=0.95; never inflate.',
   'solver-output-not-object': 'Return JSON only.',
@@ -1988,7 +1988,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Quote the exact final question in qE and the shortest source phrase proving the operation in opE; if none, hold.',
       'Compounds stay whole (twenty-five=25). Example: each engine has twelve newtons and three engines push together means 12 × 3, not vector addition. Count only the same clearly named source. If text says “thirty two”, quote “thirty two”, not 32. Factor of N means multiply; total alone is not an operation cue. After rejection, re-parse the full challenge.',
       'Only an explicit accelerates/slows-by new-speed question may complete a distance-only change to the unique speed unit when its numerator matches; never mix unrelated dimensions.',
-      'Missing or conflicting cues: hold; confidence below 0.95; never guess or mix dimensions.',
+      'Missing or conflicting cues: hold; confidence below 0.95; never guess, inflate confidence or mix dimensions.',
       'Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.',
       'Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts.',
       'JSON only: finite numeric operands; operator +, -, *, /; numeric confidence; aE, bE, opE and qE strings; no nested objects.',
