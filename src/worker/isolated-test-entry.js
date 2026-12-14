@@ -71,7 +71,7 @@ function testRuntime(env, { offlineNotifications = false, clock = null, aiOverri
       const reply = 'Fair point, mate; I would check the figures before calling that a win.';
       return {
         response: Number(input.max_tokens ?? 0) <= 192 ? reply :
-          `At ${env.RUSTY_TEST_NOW ?? new Date().toISOString()}, the office kettle submitted a formal complaint about being called a productivity tool. It says the humans have been outsourcing their thinking to machines while still forgetting to switch it off. The kettle requests a seat on the board and a proper tea break.`,
+          'The kettle elected itself tea boss, but management still wants minutes.',
         usage: { neurons: 12 }
       };
     }
