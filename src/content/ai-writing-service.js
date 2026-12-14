@@ -603,7 +603,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const boundedRepairTokens = communityRepair
         ? Math.min(maxOutputTokens, repairedCommunityCommentOutputLimit)
         : Math.min(maxOutputTokens, repairedCommentOutputLimit);
-      const repairLessonsForRetry = (compactDiscussionPrompt || compactNotificationPrompt)
+      const repairLessonsForRetry = (compactDiscussionPrompt || compactNotificationPrompt || communityRepair)
         ? reasons.map(reason => {
             if (compactDiscussionPrompt &&
                 ['editorial-wit-and-edge-needs-improvement', 'editorial-wit-and-edge-below-minimum'].includes(reason)) {
@@ -625,7 +625,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         writingBrief: {
           ...brief,
           instruction: repairInstruction,
-          ...((compactDiscussionPrompt || compactNotificationPrompt)
+          ...((compactDiscussionPrompt || compactNotificationPrompt || communityRepair)
             ? { writingFeedbackRules: repairLessonsForRetry } : {})
         },
         maxOutputTokens: Math.min(repairOutputTokens, boundedRepairTokens),
