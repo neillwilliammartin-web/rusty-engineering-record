@@ -1899,7 +1899,9 @@ function buildCompactVerificationLearningGuidance(records = []) {
   const lessons = failedChecks.size
     ? [...failedChecks].map(check => check === 'force-direction-ambiguous'
       ? 'Rule: Force direction explicit. Failure lesson: Force needs direction. ' + VERIFICATION_LESSON_GUIDANCE[check]
-      : 'Rule: ' + VERIFICATION_LESSON_GUIDANCE[check])
+      : check === 'multiple-or-conflicting-operation-cues'
+        ? 'Rule: One cue; conflicts hold. Failure lesson: ' + VERIFICATION_LESSON_GUIDANCE[check]
+        : 'Rule: ' + VERIFICATION_LESSON_GUIDANCE[check])
     : [
         'Rule: Quote complete number phrases and the final question; preserve number words, units and counted nouns through OCR.',
         'Rule: Force direction explicit; vectors need same/opposite direction; multiply only counts of the same named source.',
