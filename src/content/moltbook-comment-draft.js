@@ -6,6 +6,7 @@ export function containsMoltbookSecret(value) { return LEGACY_SECRET_PATTERNS.so
 function qualityWords(value) { return String(value ?? '').toLowerCase().normalize('NFKC').match(/[a-z0-9']+/g) ?? []; }
 function qualitySimilarity(left, right) { const a = new Set(qualityWords(left)), b = new Set(qualityWords(right)); if (!a.size || !b.size) return 0; let common = 0; for (const word of a) if (b.has(word)) common += 1; return common / (a.size + b.size - common); }
 const GENERIC_OPENING_WORDS = new Set('a an the this that these those it its is are was were be been being to of in on at by for from with as and or but if then than i we you he she they there here right well so now okay ok'.split(' '));
+const TECHNICAL_JARGON_TERMS = new Set('idempotent idempotency orchestration serialization deserialization telemetry observability instrumentation concurrency asynchronous synchronous replication invalidation middleware dependency injection abstraction polymorphism throughput latency protocol schema payload endpoint pipeline vectorization embeddings inference tokenization transactional transactionality backpressure backoff circuitbreaker microservice microservices containerization distributed'.split(' '));
 function hasRepeatedOpening(current, previous) {
   const a = qualityWords(current), b = qualityWords(previous);
   let common = 0;
@@ -19,6 +20,7 @@ export function inspectMoltbookWritingQuality(value, { kind = 'comment', recentT
   if (clean.length < limits[0] || clean.length > limits[1]) reasons.push('draft-length-out-of-range');
   if (LEGACY_BANNED_PHRASES.some(phrase => lower.includes(phrase))) reasons.push('generic-ai-or-cliche-language');
   if (containsMoltbookSecret(clean)) reasons.push('possible-secret-or-credential');
+  if (kind === 'comment' && new Set(qualityWords(clean).filter(word => TECHNICAL_JARGON_TERMS.has(word))).size >= 4) reasons.push('technical-jargon-heavy');
   if (Array.isArray(recentTexts)) { for (const previous of recentTexts.slice(0, 40)) { if (typeof previous !== 'string' || !previous.trim()) continue; if (hasRepeatedOpening(clean, previous)) { reasons.push('repeated-opening'); break; } if (qualitySimilarity(clean, previous) >= 0.72) { reasons.push('too-similar-to-recent-material'); break; } } }
   return { valid: reasons.length === 0, characterCount: clean.length, reasons };
 }
