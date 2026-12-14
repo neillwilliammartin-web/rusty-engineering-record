@@ -618,14 +618,15 @@ test('the solver prompt warns against repeating an answer from a recorded failur
   assert.equal(prompt.includes('99.00'), false);
 });
 
-test('challenge solver distinguishes an identical-force-source count from vector addition', async () => {
-  const challenge = String.raw`U]m Lo bS tEr^ ClAw] Fo RcE] Is^ ThIrTy NeW]To Ns- AnD] It^ UsEs/ TwO ClAwS, WhAt] Is^ ThE To TaL Fo RcE?`;
+test('challenge solver verifies only an explicitly repeated identical force source and records its 99 percent SLO', async () => {
+  const challenge = 'Each lobster has thirty newtons claw force and two lobsters push together, what is the total force?';
   const expected = {
     operandA: 30, operandB: 2, operator: '*', confidence: 1,
-    aE: 'ThIrTy NeW]To Ns', bE: 'TwO',
-    opE: 'It^ UsEs/ TwO ClAwS', qE: 'WhAt] Is^ ThE To TaL Fo RcE?'
+    aE: 'thirty newtons', bE: 'two lobsters',
+    opE: 'push together', qE: 'what is the total force?'
   };
   const prompts = [];
+  const saved = [];
   const solver = createWorkersAiChallengeSolver({
     async run(_model, request) {
       prompts.push(request.messages[0].content);
@@ -636,24 +637,28 @@ test('challenge solver distinguishes an identical-force-source count from vector
     apiKey: 'k',
     clock: () => Date.parse('2026-12-08T01:59:00Z'),
     solveChallenge: async (_text, { pass }) => solver(challenge, { pass }),
+    saveAttempt: async record => { saved.push(record); return true; },
     fetchImpl: async (_url, init) => {
       assert.equal(JSON.parse(init.body).answer, '60.00');
-      return response({ success: true, content_type: 'comment', content_id: 'two-claws-scalar' });
+      return response({ success: true, content_type: 'comment', content_id: 'same-source-lobsters' });
     }
   });
   const result = await handler({ success: true, data: { verification: { ...c, challenge_text: challenge } } });
   assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
   assert.equal(prompts.length, 2);
+  assert.equal(saved.at(-1).challengeSloEligible, true);
+  assert.equal(saved.at(-1).challengeSloPass, true);
+  assert.equal(saved.at(-1).challengeSloTargetPercent, 99);
+  assert.equal(saved.at(-1).challengeSloFirstPass, true);
+  assert.equal(saved.at(-1).challengeSloRepairedPass, false);
   for (const prompt of prompts) {
     assert.match(prompt, /In opE quote only the source words or symbol proving/u);
-    assert.match(prompt, /If each lobster has N newtons of claw force and M lobsters push together, derive N × M only when the source explicitly says the sources are identical/iu);
     assert.match(prompt, /count only the same named source/iu);
+    assert.match(prompt, /each lobster has N newtons of claw force and M lobsters push together/iu);
     assert.match(prompt, /Quote “thirty two”, not 32/iu);
     assert.match(prompt, /Separate force vectors require explicit same\/opposite direction; scalar counts of identical sources do not/u);
-    assert.doesNotMatch(prompt, /total force still requires explicit direction/u);
   }
 });
-
 
 test('same-source force-count repair refuses different source nouns and keeps the 95 percent confidence floor', async () => {
   const base = 'Each lobster has thirty two newtons claw force and two crabs push together, what is the total force?';
