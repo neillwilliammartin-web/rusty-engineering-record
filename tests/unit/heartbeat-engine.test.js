@@ -2263,7 +2263,8 @@ test('heartbeat fallback preserves retry count when notification sync throws', a
         code: 'CONNECTION_FAILED',
         failureCategory: 'network',
         endpoint: '/api/v1/notifications',
-        retryAttempts: 2
+        retryAttempts: 2,
+        fallbackHostTried: true
       });
     }
   };
@@ -2278,7 +2279,9 @@ test('heartbeat fallback preserves retry count when notification sync throws', a
   }, h.ports);
   const inboxEvent = h.storage.heartbeatEvents.find(item => item.type === 'notification-inbox-unavailable');
   assert.equal(inboxEvent.details.retryAttempts, 2);
+  assert.equal(inboxEvent.details.fallbackHostTried, true);
   assert.equal(result.notificationSync.retryAttempts, 2);
+  assert.equal(result.notificationSync.fallbackHostTried, true);
 });
 
 test('heartbeat persists typed Moltbook profile and notification access diagnostics without going offline', async () => {
