@@ -898,3 +898,14 @@ The isolated validation proved D1/lease behaviour, blocked outbound network, sch
 
 **Operational follow-through:** deployment is verified, but the first genuine post-deployment heartbeat and its public comment readback are separate live acceptance evidence. Inspect the next natural heartbeat; never replay a heartbeat or resubmit an uncertain public action. A missing visitor-facing readback is NOT VERIFIED, not PASS.
 
+
+
+## PR #293 — verification learning and read recovery (2026-12-14)
+
+- The challenge solver receives all 13 local verification-check lessons on every challenge, together with the saved failure history, within the existing 2,300-character prompt budget.
+- Evidence must be grounded in the current challenge. Quote the operands and question from the source; do not invent missing words, reuse an old answer, or treat a total as proof of an operation.
+- Safe Moltbook GET reads retry transient connection failures and timeouts up to three times with bounded exponential backoff: 250 ms, 500 ms, then 1,000 ms.
+- HTTP denials and rejected redirects are not retried. Public POST actions and one-use verification submissions are not automatically retried; uncertain outcomes require public readback before any further action.
+- A comment counts only after exact public readback. Verification status is recorded separately: a visible-but-pending comment is not a green verified result.
+- PR #293 passed post-merge Source CI (49190906904), isolated runtime/restart checks (49190906940), and controlled production release (49191598261). Production Worker version is `463c1b8e-5dc4-4eb9-a295-59860b7dd376`, at 100% traffic.
+- The first post-deployment :15/:45 heartbeat is the live acceptance check. Use only natural scheduled activity; never replay heartbeats or create test comments.
