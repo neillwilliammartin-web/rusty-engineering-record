@@ -1462,30 +1462,30 @@ test('an arithmetic symbol elsewhere in a puzzle cannot supply a missing operato
   assert.equal(submissions, 0);
 });
 
-test('corrects a wrong addition answer when noisy evidence explicitly says one lobster uses two claws', async () => {
-  const challengeText = 'U]m Lo bS tEr^ ClAw] Fo RcE] Is^ ThIrTy TwO NeW]To Ns- AnD] It^ UsEs/ TwO ClAwS, WhAt] Is^ ThE To TaL Fo RcE?';
+test('corrects Rusty’s failed 07:45 addition answer from the exact noisy two-lobster force challenge', async () => {
+  const challengeText = "EaCh] LoOooB.StErR Um^ HaS/ tHiRtY TWo {nOoToNs} ClAw| FoRce~ AnD- TwO <lo.bSt ErrR> LoBoRs/ PuSh\\\\ ToGeThEr, WhAt'S] ToTaL^ FoRcE?";
   const wrongModelAnswer = {
     operandA: 32,
     operandB: 2,
     operator: '+',
     confidence: 0.95,
-    aE: 'ThIrTy TwO NeW]To Ns',
-    bE: 'TwO ClAwS',
-    opE: 'It^ UsEs/ TwO ClAwS',
-    qE: 'WhAt] Is^ ThE To TaL Fo RcE?'
+    aE: '32{nOoToNs}',
+    bE: '2',
+    opE: 'TwO <lo.bSt ErrR> LoBoRs/ PuSh\\\\ ToGeThEr',
+    qE: "WhAt'S] ToTaL^ FoRcE?"
   };
   const submitted = [];
   const handler = createMoltbookVerificationHandler({
-    apiKey: 'offline-repeated-claw-force-regression',
+    apiKey: 'offline-actual-0745-two-lobster-force-regression',
     clock: () => Date.parse('2026-12-14T07:46:00.000Z'),
     solveChallenge: async () => wrongModelAnswer,
     fetchImpl: async (_url, init) => {
       submitted.push(JSON.parse(init.body));
-      return response({ success: true, content_type: 'comment', content_id: 'claw-force-regression' });
+      return response({ success: true, content_type: 'comment', content_id: 'actual-0745-force-regression' });
     }
   });
   const result = await handler({ success: true, data: { verification_required: true, verification: {
-    verification_code: 'moltbook_verify_repeated_claw_force',
+    verification_code: 'moltbook_verify_actual_0745_two_lobsters',
     challenge_text: challengeText,
     expires_at: '2026-12-14T08:00:00.000Z'
   } } });
