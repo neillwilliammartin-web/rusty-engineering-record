@@ -265,6 +265,8 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
         compactNotificationPrompt && repairAttempt > 0 ? 260 :
           compactNotificationPrompt ? 72 : compactDiscussionPrompt ? 140 :
             compactCommunityRepairPrompt ? 160 : kind === 'post' ? 500 : 220),
+    ...(compactCommunityRepairPrompt && typeof source.draftToRepair === 'string'
+      ? { draftToRepair: briefText(source.draftToRepair, 100) } : {}),
     ...(compactScheduledPostPrompt && typeof source.repairInstruction === 'string' && source.repairInstruction.trim()
       ? { repairInstruction: briefText(source.repairInstruction, compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 320) } : {}),
     // Preserve complete category lessons separately from the longer repair text.
@@ -476,7 +478,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? briefText(writingBrief.instruction, 90)
         : 'Repair the comment defect in one original 8–18-word sentence.',
       writingFeedbackRules: (writingBrief?.writingFeedbackRules ?? []).slice(0, 2)
-        .map(item => briefText(item, 55)).filter(Boolean)
+        .map(item => briefText(item, 55)).filter(Boolean),
+      draftToRepair: briefText(writingBrief?.draftToRepair, 100)
     } : compactNotificationPrompt ? {
       version: 'moltbook-notification-reply-compact-v1',
       kind: 'comment',
