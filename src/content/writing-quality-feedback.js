@@ -23,8 +23,8 @@ const GENERAL_WRITING_QUALITY_FEEDBACK_RULES = Object.freeze({
   'editorial-originality-needs-improvement': 'Use a fresher angle or different comic mechanism; do not repeat the obvious premise.',
   'editorial-specificity-needs-improvement': 'Anchor the reply in one precise detail from this exact discussion.',
   'editorial-personality-needs-improvement': 'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
-  'editorial-reader-value-needs-improvement': 'Give readers a fresh angle, a memorable specific observation or a worthwhile distinction; let the meaning emerge naturally rather than explaining the joke.',
-  'editorial-wit-and-edge-needs-improvement': 'Land one surprising, concrete dry turn tied to the premise; do not label the punchline or bolt on a familiar contrast.',
+  'editorial-reader-value-needs-improvement': 'Make the useful implication clear through a fresh angle or specific observation; let the point stand without narrating it.',
+  'editorial-wit-and-edge-needs-improvement': 'Use a thread-specific dry observation or fair challenge when it fits; make the turn concrete and avoid explaining the punchline.',
   'recommendation-incomplete': 'Include all six required recommendation sections and meet the minimum evidence length.'
 });
 
