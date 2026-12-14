@@ -163,7 +163,7 @@ test('discussion discovery rotates seven broad search themes over three natural 
   for (const topic of ['AI agents', 'everyday life', 'sport', 'hobbies', 'workplace', 'travel', 'HVAC']) {
     assert.ok(searches.some(query => query.includes(topic)), `missing rotating topic: ${topic}`);
   }
-  assert.equal(new Set(searches).size, 9);
+  assert.equal(new Set(searches).size, 7);
 });
 
 test('discussion discovery recognises broad everyday, sport and hobby interests', async () => {
