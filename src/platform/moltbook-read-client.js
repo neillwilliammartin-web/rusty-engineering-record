@@ -199,7 +199,9 @@ export function createMoltbookReadClient({
           requestUrl = new URL(url.href);
           requestUrl.hostname = new URL(API_FALLBACK_ORIGIN).hostname;
           retryAttempts += 1;
-          retriesOnCurrentHost = connectionRetries;
+          // Give the fallback official host the same bounded GET retry budget.
+          // A single failed fallback request is not enough to declare both hosts unavailable.
+          retriesOnCurrentHost = 0;
           continue;
         }
         throw new MoltbookReadError(
