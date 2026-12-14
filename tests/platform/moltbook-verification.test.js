@@ -1030,7 +1030,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Only a unitless accelerates/slows-by amount may inherit established speed units; never convert explicit distance units into speed.'));
  assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction; identical-source counts do not.'));
  assert.ok(prompt.includes('Use one complete operation cue; ignore names and OCR fragments; hold conflicts'));
- assert.match(prompt,/Missing or conflicting cues: hold/iu);
+ assert.match(prompt,/Hold missing/conflicting cues or confidence below 0.95/iu);
  assert.ok(prompt.includes('Use two finite source-grounded numeric operands. In aE/bE quote each full number phrase verbatim, including attached units or counted nouns.'));
  assert.match(prompt,/confidence below 0.95/iu);
  assert.ok(prompt.length <= 2_800, `verification prompt was ${prompt.length} characters`);
