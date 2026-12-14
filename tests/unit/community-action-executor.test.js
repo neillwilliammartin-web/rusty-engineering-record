@@ -90,7 +90,7 @@ test('joined discussions borrow unused notification capacity but stop at 45 comb
     heartbeatState: h.heartbeatState
   }, ports);
   assert.equal(result.status, 'deferred');
-  assert.equal(result.reason, 'shared-comment-reply-daily-limit');
+  assert.equal(result.reason, 'daily-limit-reached');
   assert.equal(calls.submits.length, 0);
 });
 
