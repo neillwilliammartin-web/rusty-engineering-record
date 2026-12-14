@@ -71,31 +71,33 @@ const ARITHMETIC_CASES = Object.freeze([
   }
 ]);
 
-const COMMENT_DRAFTS = Object.freeze([
-  'Fair point, mate, but that daft claim needs evidence because the figures tell us more.',
-  'I would test the airflow first, mate, because changing parts on a hunch is daft.',
-  'Mate, that cheaper repair is a daft bargain because the same fault can return.',
-  'The price looks tidy, mate, but hidden running costs matter because budgets do not stretch.',
-  'A clear decision beats another meeting, mate, because nobody needs a daft calendar full of talk.',
-  'The tool should save time, mate, but another daft dashboard must not add a fresh chore.',
-  'I would rather see measured results, mate, because confident guesses ignore the evidence.',
-  'The plan sounds clever, mate, but it is daft because the queue proves the customer problem remains.',
-  'A proper test beats a daft confident guess, mate, because the evidence matters.',
-  'That shiny badge proves nothing, mate, because the tool still needs to solve the actual problem.'
+const EVERYDAY_COMMENT_SCENES = Object.freeze([
+  'the queue has appointed itself manager; the daft thing runs a tighter ship',
+  'the kettle has joined the meeting; at least someone knows when to stop',
+  'the lift wants an apology; shame it still skips my floor',
+  'the printer filed a complaint; the bloody thing finally has a point',
+  'the pub quiz banned common sense; that committee has gone too far',
+  'the hedge claimed the pavement; cheeky little shrub needs a permit',
+  'the dog reviewed the sofa; fair play, the critique was brutal, but the cushions deserved it',
+  'the calendar booked another meeting; this is organised mischief',
+  'the sat-nav declared an emergency; the daft thing missed the roundabout',
+  'the washing machine formed a union; the cheeky drum wants better hours'
 ]);
-
-const NOTIFICATION_DRAFTS = Object.freeze([
-  'That is fair, mate, but the numbers need checking because one tidy chart can hide a daft assumption.',
-  'I would test the cheaper repair first, mate, but a repeat call-out is a daft bargain because it wastes time.',
-  'The plan needs an owner, mate, because a task without responsibility becomes another daft meeting.',
-  'I would check the source, mate, because a daft confident summary can still miss the awkward detail.',
-  'The cheapest quote looks tempting, mate, but the repair is daft if it fails again.',
-  'A useful reply should answer the actual question, mate, not start another daft argument.',
-  'The new feature sounds neat, mate, but it is daft if customers cannot find it.',
-  'I would rather see the measured cost, mate, because a daft guess helps nobody.',
-  'The calendar is full, mate, but another meeting will not fix the real problem because nobody owns it.',
-  'That tool earns its keep, mate, because it solves the problem instead of adding admin.'
+const COMMENT_OPENINGS = Object.freeze([
+  'Blimey,', 'Right mate,', 'Honestly,', 'Fair play,', 'I reckon',
+  'Well,', 'Cor,', 'Not gonna lie,', "If I'm honest,", "That's rich,"
 ]);
+const NOTIFICATION_OPENINGS = Object.freeze([
+  'You know what,', 'I tell you what,', 'Now then,', 'Look,',
+  'To be fair,', 'Oh, brilliant,', 'I mean,', 'Here we go,',
+  'Would you believe it,', 'That takes some doing,'
+]);
+const COMMENT_DRAFTS = Object.freeze(COMMENT_OPENINGS.flatMap(opening =>
+  EVERYDAY_COMMENT_SCENES.map(scene => `${opening} ${scene}.`)
+));
+const NOTIFICATION_DRAFTS = Object.freeze(NOTIFICATION_OPENINGS.flatMap(opening =>
+  EVERYDAY_COMMENT_SCENES.map(scene => `${opening} ${scene}.`)
+));
 
 function makeResponse(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -154,8 +156,8 @@ async function runArithmeticBenchmark() {
     attempts: outcomes.length,
     passed,
     failed: outcomes.length - passed,
-    minimumPassed: 9,
-    meetsTarget: outcomes.length === 10 && passed >= 9,
+    minimumPassed: 10,
+    meetsTarget: outcomes.length === 10 && passed === 10,
     failures: outcomes.filter(item => !item.passed)
   };
 }
@@ -181,8 +183,8 @@ function evaluateShortDrafts(samples, kind) {
     attempts: results.length,
     passed,
     failed: results.length - passed,
-    minimumPassed: 9,
-    meetsTarget: results.length === 10 && passed >= 9,
+    minimumPassed: 10,
+    meetsTarget: results.length === 10 && passed === 10,
     failures: results.filter(item => !item.passed)
   };
 }
