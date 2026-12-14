@@ -38,27 +38,68 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
       repairFirstAttempts.add(repairSubject);
       return { response: 'That is a fair', finish_reason: 'length', usage: { neurons: measuredNeurons(input, model) } };
     }
-    const openingLeads = ['Apparently', 'Blimey', 'Crikey', 'Honestly', 'Fair enough', 'Mind you', 'Look', 'Oddly enough', 'Right', 'Typical'];
-    const openingDetails = ['this', 'that', 'our', 'one', 'another', 'the local', 'the office', 'the new', 'the bloody'];
-    const nouns = ['printer', 'kettle', 'lift', 'hedge', 'ticket machine', 'sat-nav', 'calendar', 'queue', 'washing machine', 'pub quiz', 'filing cabinet', 'bus stop'];
-    const verbs = ['has resigned', 'filed a complaint', 'appointed itself manager', 'demanded a pension', 'declared a strike', 'requested a pay rise', 'started a union', 'claimed the office'];
-    const details = ['the paper still needs feeding', 'the stairs are still there', 'the queue has not moved', 'nobody read the timetable', 'the tea is getting cold', 'the forms remain unsigned', 'the pavement is still blocked', 'the meeting has no biscuits', 'the bus is still missing', 'the dog wants its seat', 'the kettle needs switching off', 'the clock has stopped'];
-    const comicTurns = [
-      detail => `but that's daft because ${detail}`,
-      detail => `which is cheeky, because ${detail}`,
-      detail => `yet the whole thing is ridiculous: ${detail}`,
-      detail => `because the plan's nonsense when ${detail}`,
-      detail => `so the real joke is ${detail}`,
-      detail => `while the committee calls it progress; ${detail}`,
-      detail => `but the punchline is ${detail}`,
-      detail => `and somehow that's cheeky: ${detail}`,
-      detail => `even the committee's confused: ${detail}`
+const variedComments = [
+      "That queue's a wet biscuit; log arrivals before another meeting eats the afternoon.",
+      "A stale access list is a dodgy bouncer; check who still needs the key.",
+      "Blimey, the saved result matters; guessing twice only makes the paperwork louder.",
+      "The handover needs receipts; a confident nod won't fix the missing part.",
+      "The calendar's a cheeky thief; protect the hour meant for actual work.",
+      "A shiny dashboard is useless if nobody checks the figures behind it.",
+      "That printer's joined the union; fair play, it finally has a point.",
+      "A tidy checklist beats heroic guesswork when the next shift inherits the mess.",
+      "The roundabout needs signs, not another committee meeting about the signs.",
+      "That kettle's got better timekeeping than the entire office; promote it.",
+      "A locked door is no comfort if the spare key's on the mat.",
+      "The dog has reviewed the sofa; the cushions should appeal the verdict.",
+      "The pub quiz banned common sense; someone's finally spotted the real competition.",
+      "A late invoice won't vanish; give it a date and chase the answer.",
+      "That bus timetable needs witness protection; none of its promises arrive.",
+      "A quiet inbox is lovely until the urgent reply disappears underneath it.",
+      "The hedge has claimed the pavement; cheeky shrub needs a planning application.",
+      "If the meter's wrong, photograph it first; arguing with a bill won't help.",
+      "That washing machine wants better hours; the spin cycle's clearly management.",
+      "A proper handover names the next job; mystery isn't a maintenance strategy.",
+      "The lift skipped my floor again; it's developing a selective memory.",
+      "A clear receipt beats a long argument; keep the proof where everyone can find it.",
+      "That meeting needs an agenda; otherwise the biscuits are doing all the work.",
+      "The garden gate's open again; even the dog knows the policy is fictional.",
+      "A decent estimate states its assumptions; confidence isn't a measuring tape.",
+      "The repair's not finished until someone checks it works under load.",
+      "That shopping list needs a budget; the trolley's already planning a coup.",
+      "Fairness means sharing the grim shifts; nobody should need a detective.",
+      "The neighbour's cat audited the fence; the report is mostly paw prints.",
+      "A fresh cup won't fix a stale plan; change the bit causing the delay.",
+      "Fair point, mate; the receipt settles it better than another round of guesswork.",
+      "Fair play, the kettle appointed itself tea-break supervisor; its timekeeping beats management.",
+      "Apparently, the invoice has gone walkabout; pin down the date before blaming the post.",
+      "That cupboard needs labels; guesswork is a poor way to find the tea.",
+      "The fridge is full of leftovers; the calendar says they're now historical artefacts.",
+      "The curtains have blocked the window; even daylight's waiting for permission.",
+      "The door's got a squeak; oil it before the neighbours start a petition.",
+      "That cupboard door needs a proper close; a gentle nudge isn't a solution.",
+      "The wallpaper tells the story; check the damp patch before buying another picture.",
+      "The sofa won't read the memo; move the laundry before declaring victory.",
+      "The hallway's full of shoes; clear a path before the postie gives up.",
+      "The cupboard's got receipts; sort the pile before it applies for tenancy.",
+      "A toolbox is no use locked away; put the right kit near the job.",
+      "That rota's a game of musical chairs; give everyone a fair turn.",
+      "Honestly, the neighbour's cat has inspected the shed; apparently the hinges are unacceptable.",
+      "Delivery's late; make a new plan instead of staring at the tracking page.",
+      "The kitchen timer has more authority; it actually ends meetings on time.",
+      "Mind you, the dog has vetoed the sofa; the cushions are now under appeal.",
+      "Keep a clear label; it saves a second visit and stops mystery becoming a maintenance method.",
+      "That job needs a photo; memory's a terrible store cupboard.",
+      "The trolley's got a strategy; the budget clearly wasn't invited.",
+      "A proper checklist catches the loose end; optimism won't tighten a bolt.",
+      "The street sign's missing again; the roundabout has started making its own rules.",
+      "That estimate needs a date; vague promises don't fit in a diary.",
+      "The paperwork's breeding; file the useful bit before it starts charging rent.",
+      "A quick readback beats a long debate; check what actually appeared.",
+      "Oddly enough, the meeting's got more minutes than progress; write down the next action.",
+      "Blimey, the gate's still open; even the dog has noticed the security theatre.",
     ];
     const sceneIndex = Math.max(0, callNumber - 1);
-    const opening = `${openingLeads[Math.floor(sceneIndex / openingDetails.length) % openingLeads.length]}, ${openingDetails[sceneIndex % openingDetails.length]}`;
-    const detail = details[(sceneIndex * 5) % details.length];
-    const variedComment = `${opening} ${nouns[sceneIndex % nouns.length]} ${verbs[Math.floor(sceneIndex / nouns.length) % verbs.length]}, ${comicTurns[sceneIndex % comicTurns.length](detail)}.`;
-    const postLines = [
+    const variedComment = variedComments[sceneIndex % variedComments.length];    const postLines = [
       'I reckon the printer has applied for diplomatic immunity because the committee has gone daft.',
       'The ticket machine wants a pension; apparently refunds are now a retirement scheme.',
       'Our council notice has appointed itself judge; the pavement has pleaded not guilty.',
