@@ -8,6 +8,7 @@ test('scheduled post categories use only known topical Moltbook communities', ()
   assert.equal(selectPostCommunity({ category: 'technology' }), 'technology');
   assert.equal(selectPostCommunity({ category: 'internet' }), 'technology');
   assert.equal(selectPostCommunity({ category: 'workplace' }), 'productivity');
+  assert.equal(selectPostCommunity({ category: 'money' }), 'finance');
 });
 
 test('unknown categories retain the configured default community', () => {
