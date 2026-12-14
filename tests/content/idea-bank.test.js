@@ -96,6 +96,33 @@ test('category cooldown prevents the last five subject areas from immediately re
   assert.ok(!['transport', 'local-government', 'food', 'holidays', 'workplace'].includes(selected.card.category));
 });
 
+test('an old published premise remains blocked beyond the recent similarity window', () => {
+  const card = ideaCards[0];
+  const history = Array.from({ length: 110 }, (_, index) => ({
+    cardId: `unrelated-${index}`,
+    creativeFingerprint: {
+      premise: `Unrelated premise number ${index}`,
+      angle: `unrelated angle ${index}`,
+      jokeMechanism: `unrelated mechanism ${index}`,
+      openingPattern: `unrelated opening ${index}`,
+      structure: `unrelated structure ${index}`,
+      category: 'unrelated'
+    }
+  }));
+  history.push({
+    cardId: 'older-different-card-id',
+    creativeFingerprint: {
+      premise: card.premise,
+      angle: card.angle,
+      jokeMechanism: card.jokeMechanism,
+      openingPattern: card.openingPattern,
+      structure: card.structure,
+      category: card.category
+    }
+  });
+  assert.equal(selectFreshIdea([card], history, { theme: card.postThemes[0] }), null);
+});
+
 test('selection returns no card when every available idea is too similar', () => {
   const card = {
     id: 'one', kind: 'original_post_idea', premise: 'The same premise', angle: 'The same angle',
