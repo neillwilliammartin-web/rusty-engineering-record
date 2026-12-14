@@ -1186,6 +1186,30 @@ function normalizeChallengeSolverOutput(value) {
   };
 }
 
+export function inspectRepeatedForceSourceChallenge(challengeText, questionEvidence = null) {
+  const normalizedSource = normalizeEvidence(challengeText);
+  const question = deriveQuestionEvidence(challengeText) || questionEvidence;
+  const numberWords = [...new Set([...NUMBER_WORD_VALUES.keys()].map(normalizeEvidence))]
+    .sort((left, right) => right.length - left.length)
+    .map(word => word.replace(/[.*+?^${}()|[\\]\\\\]/gu, '\\\\function deriveRepeatedForceSourceSolution(challengeText, questionEvidence = null) {'));
+  const numberPattern = '(?:' + numberWords.join('|') + '|\\\\d+(?:\\\\.\\\\d+)?)';
+  const structure = new RegExp('eachlobster(?:um)?has(' + numberPattern +
+    ')newtons?clawforceand(' + numberPattern + ')lobster.*?pushtogether', 'u');
+  const match = structure.exec(normalizedSource);
+  const numberMatches = normalizedSource.match(new RegExp(numberPattern, 'gu')) ?? [];
+  return {
+    normalizedSource,
+    question,
+    hasTotal: Boolean(question && containsNoisyTerm(question, ['total'])),
+    hasForce: Boolean(question && containsNoisyTerm(question, ['force'])),
+    numberMatches,
+    match: match ? { whole: match[0], a: match[1], b: match[2] } : null,
+    parsedA: match ? parseLeadingNumberEvidence(match[1]) : null,
+    parsedB: match ? parseLeadingNumberEvidence(match[2]) : null,
+    forceUnit: unitSignature('newtons')
+  };
+}
+
 function deriveRepeatedForceSourceSolution(challengeText, questionEvidence = null) {
   const normalizedSource = normalizeEvidence(challengeText);
   const question = deriveQuestionEvidence(challengeText) || questionEvidence;
@@ -1196,7 +1220,8 @@ function deriveRepeatedForceSourceSolution(challengeText, questionEvidence = nul
   const structure = new RegExp('eachlobster(?:um)?has(' + numberPattern +
     ')newtons?clawforceand(' + numberPattern + ')lobster.*?pushtogether', 'u');
   const match = structure.exec(normalizedSource);
-  if (!match || !question || !containsNoisyTerm(question, ['total']) ||
+  const numberMatches = normalizedSource.match(new RegExp(numberPattern, 'gu')) ?? [];
+  if (!match || numberMatches.length !== 2 || !question || !containsNoisyTerm(question, ['total']) ||
       !containsNoisyTerm(question, ['force'])) return null;
   const operandA = parseLeadingNumberEvidence(match[1]);
   const operandB = parseLeadingNumberEvidence(match[2]);
