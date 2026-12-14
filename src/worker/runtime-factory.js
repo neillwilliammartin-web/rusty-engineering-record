@@ -306,12 +306,16 @@ export function createRustyWorkerRuntime(env, {
       cockneyVocabulary: creative.cockneyVocabulary.slice(0, limits.maxVocabulary ?? 3).map(item => ({ phrase: String(item.phrase ?? '').slice(0, 30), meaning: String(item.meaning ?? '').slice(0, 35), category: item.category ?? null })),
       ideaPromptPool: creative.ideaPromptPool.slice(0, limits.maxIdeaPromptPool ?? 1).map(item => ({ id: item.id, premise: String(item.premise ?? '').slice(0, 100), category: item.category ?? null })),
       recentHistory: lane.includes('comment') || lane.includes('reply')
-        ? sharedCommentHistory.slice(0, 40).map(item => ({ text: item.openingText }))
-        : [
-            ...sharedCommentHistory.slice(0, 36).map(item => ({ text: item.openingText })),
-            ...history.filter(item => typeof item?.text === 'string' && item.text.trim())
-              .slice(0, 4).map(item => ({ text: item.text.slice(0, 220) }))
-          ],
+        ? sharedCommentHistory.slice(0, 40).reverse().map(item => ({
+            text: String(item.text ?? item.openingText ?? '').slice(0, 500),
+            openingText: item.openingText ?? null
+          }))
+        : creative.recentHistory.slice(-10).map(item => ({
+            text: item.text, category: item.category, topicKey: item.topicKey,
+            premise: item.premise, angle: item.angle, jokeMechanism: item.jokeMechanism,
+            openingPattern: item.openingPattern, structureKey: item.structureKey,
+            openingKey: item.openingKey, topics: item.topics, vocabularyTags: item.vocabularyTags
+          })),
       writingFeedbackRules: buildWritingQualityFeedbackRules(sharedWritingLessons)
     };
   };
@@ -429,7 +433,7 @@ export function createRustyWorkerRuntime(env, {
       ? sharedCreativeContext.writingFeedbackRules
       : buildWritingQualityFeedbackRules(sharedWritingLessons)).slice(0, 6);
     const recentCommentHistoryForPrompt = kind === 'comment'
-      ? (sharedCreativeContext.recentHistory ?? []).slice(0, 4)
+      ? (sharedCreativeContext.recentHistory ?? []).slice(-4)
       : sharedCreativeContext.recentHistory;
     const recentCommentHistoryForQuality = kind === 'comment'
       ? (sharedCreativeContext.recentHistory ?? []).slice(0, 40)
