@@ -1640,26 +1640,25 @@ export function buildVerificationLearningGuidance(records = []) {
 }
 const VERIFICATION_PROMPT_LESSONS = Object.freeze({
   'operand-or-question-evidence-not-grounded': 'Quote operands and question.',
-  'numeric-operand-evidence-mismatch': 'Match full number phrases.',
-  'unit-evidence-mismatch': 'Match physical units.',
-  'operand-dimensions-conflict': 'Reject mixed dimensions.',
-  'multiple-or-conflicting-operation-cues': 'One clear operation only.',
-  'operation-evidence-not-grounded': 'Quote operation evidence.',
-  'operation-evidence-not-recognised': 'Use explicit cues or symbols.',
-  'operation-symbol-or-cue-not-grounded': 'Total is not addition.',
-  'force-direction-ambiguous': 'Force needs direction.',
-  'same-operand-evidence-not-distinct': 'Prove distinct operands.',
+  'numeric-operand-evidence-mismatch': 'Match each number phrase.',
+  'unit-evidence-mismatch': 'Units must match.',
+  'operand-dimensions-conflict': 'Never mix dimensions.',
+  'multiple-or-conflicting-operation-cues': 'One cue; conflicts hold.',
+  'operation-evidence-not-grounded': 'Quote cue verbatim.',
+  'operation-evidence-not-recognised': 'Require a clear cue.',
+  'operation-symbol-or-cue-not-grounded': 'Total is not a cue.',
+  'force-direction-ambiguous': 'Force direction explicit.',
+  'same-operand-evidence-not-distinct': 'Operands must be distinct.',
   'invalid-operands-operator-or-confidence': 'Finite values; confidence >=0.95.',
-  'solver-output-not-object': 'Complete JSON only.',
-  'answer-out-of-range': 'Check arithmetic and range.'
+  'solver-output-not-object': 'Return JSON object only.',
+  'answer-out-of-range': 'Recalculate; check range.'
 });
 
 function buildCompactVerificationLearningGuidance(records = []) {
   const source = Array.isArray(records) ? records.slice(0, 64) : [];
   // Teach every known failed local check on every challenge, not just the
   // subset that happened to appear in the most recent saved records.
-  const lessons = Object.values(VERIFICATION_PROMPT_LESSONS)
-    .map(lesson => 'Failure lesson: ' + lesson);
+  const lessons = ['Failure lessons:', ...Object.values(VERIFICATION_PROMPT_LESSONS).map(lesson => '- ' + lesson)].join('\n');
   const seen = new Set(Object.values(VERIFICATION_PROMPT_LESSONS));
   for (const record of source) {
     if (!record || record.status === 'verified') continue;
@@ -1741,7 +1740,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
   return async (challengeText, { pass = 1, previousFailures = [], repairAttempt = 0 } = {}) => {
     const independent = 'Solve the final arithmetic question; do not copy.';
     const correction = repairAttempt === 1
-      ? 'One controlled correction pass: use source evidence; return a complete fresh JSON solution.'
+      ? 'Correct once from source; return fresh JSON.'
       : null;
     const lessons = buildCompactVerificationLearningGuidance(previousFailures);
     const hasLearning = lessons.length > 0;
@@ -1766,10 +1765,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     if (basePrompt.length > 2_300) return null;
     const lessonBudget = Math.max(0, 2_300 - basePrompt.length - 1);
     // Include whole lesson sentences only; never send misleading fragments.
-    const completeLessons = lessons.split('\n').reduce((kept, lesson) => {
-      const next = kept ? kept + '\n' + lesson : lesson;
-      return next.length <= lessonBudget ? next : kept;
-    }, '');
+    const completeLessons = lessons.length <= lessonBudget ? lessons : '';
     const prompt = completeLessons
       ? basePrompt.replace('\nPuzzle:', '\n' + completeLessons + '\nPuzzle:')
       : basePrompt;
