@@ -612,9 +612,9 @@ test('the solver prompt warns against repeating an answer from a recorded failur
     }]
   });
   assert.match(prompt, /Rule: Force direction explicit/iu);
-  assert.match(prompt, /Rule: One cue; conflicts hold/iu);
-  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
-  assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
+  assert.match(prompt, /Rule: One clear cue; conflicts hold/iu);
+  assert.ok(prompt.includes('Same named force sources counted together are a scalar multiplier; different force sources require explicit same/opposite direction. Ambiguity means hold.'));
+  assert.ok(prompt.includes('Quote the exact final question in qE and the exact source cue or symbol in opE. Ignore names, OCR fragments and partial words; hold conflicting cues.'));
   assert.equal(prompt.includes('99.00'), false);
 });
 
@@ -652,9 +652,9 @@ test('challenge solver verifies only an explicitly repeated identical force sour
   assert.equal(saved.at(-1).challengeSloFirstPass, true);
   assert.equal(saved.at(-1).challengeSloRepairedPass, false);
   for (const prompt of prompts) {
-    assert.match(prompt, /In opE quote only the source words or symbol proving/u);
-    assert.match(prompt, /count only the same named source/iu);
-    assert.match(prompt, /each lobster has N newtons of claw force and M lobsters push together/iu);
+    assert.match(prompt, /Quote the exact final question in qE and the exact source cue or symbol in opE/u);
+    assert.match(prompt, /same named force sources counted together are a scalar multiplier/iu);
+    assert.match(prompt, /same named force sources counted together are a scalar multiplier/iu);
     assert.match(prompt, /Quote “thirty two”, not 32/iu);
     assert.match(prompt, /Separate force vectors require explicit same\/opposite direction; scalar counts of identical sources do not/u);
   }
@@ -900,7 +900,7 @@ test('controlled correction prompt includes the current local-check lesson and a
     }]
   });
   assert.match(prompt, /Correct once from source/iu);
-  assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE'));
+  assert.ok(prompt.includes('Quote each complete number phrase in aE/bE with its unit or counted noun'));
   assert.match(prompt, /exact final question in qE/iu);
   assert.match(prompt, /return fresh JSON/iu);
 });
@@ -1027,11 +1027,11 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.equal(parsed.operandA,20);
  assert.match(prompt,/distractor/iu);
  assert.match(prompt,/Addition\/subtraction require compatible dimensions; multiplication may combine two explicitly quoted units/iu);
- assert.ok(prompt.includes('Only a unitless accelerates/slows-by amount may inherit the established speed unit; never convert an explicitly stated distance unit into speed'));
- assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
- assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
+ assert.ok(prompt.includes('Only a unitless speed-change amount may inherit the established speed unit; never convert an explicit distance unit into speed.'));
+ assert.ok(prompt.includes('Same named force sources counted together are a scalar multiplier; different force sources require explicit same/opposite direction. Ambiguity means hold.'));
+ assert.ok(prompt.includes('Quote the exact final question in qE and the exact source cue or symbol in opE. Ignore names, OCR fragments and partial words; hold conflicting cues.'));
  assert.match(prompt,/Missing or conflicting cues/iu);
- assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE'));
+ assert.ok(prompt.includes('Quote each complete number phrase in aE/bE with its unit or counted noun'));
  assert.match(prompt,/confidence below 0.95/iu);
  assert.ok(prompt.length <= 2_800, `verification prompt was ${prompt.length} characters`);
 });
@@ -1057,15 +1057,15 @@ test('learned verification failures never remove invariant evidence and ambiguit
      }]
    }]
  });
- assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE'));
+ assert.ok(prompt.includes('Quote each complete number phrase in aE/bE with its unit or counted noun'));
  assert.match(prompt, /Addition\/subtraction require compatible dimensions; multiplication may combine two explicitly quoted units/iu);
- assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
+ assert.ok(prompt.includes('Same named force sources counted together are a scalar multiplier; different force sources require explicit same/opposite direction. Ambiguity means hold.'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only'));
- assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95'));
- assert.match(prompt, /never guess or mix dimensions; never inflate confidence/iu);
+ assert.ok(prompt.includes('Hold missing or conflicting cues; confidence must be >=0.95. Never guess, mix dimensions or inflate confidence.'));
+ assert.match(prompt, /Never guess, mix dimensions or inflate confidence./iu);
  assert.match(prompt, /Compounds stay whole \(twenty-five=25\)/u);
  assert.match(prompt, /Factor of N means multiply/u);
- assert.ok(prompt.includes('Only a unitless accelerates/slows-by amount may inherit the established speed unit; never convert an explicitly stated distance unit into speed'));
+ assert.ok(prompt.includes('Only a unitless speed-change amount may inherit the established speed unit; never convert an explicit distance unit into speed.'));
  assert.match(prompt, /finite numeric operands/u);
  assert.ok(prompt.length <= 2_800, `verification prompt was ${prompt.length} characters`);
 });
@@ -1550,7 +1550,7 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.input.max_tokens, 192);
   assert.match(captured.input.messages[0].content, /finite numeric operands/u);
   assert.match(captured.input.messages[0].content, /no nested objects/iu);
-  assert.match(captured.input.messages[0].content, /despite OCR noise; include attached units or counted nouns/iu);
+  assert.match(captured.input.messages[0].content, /despite OCR noise; with its unit or counted noun/iu);
   assert.match(captured.input.messages[0].content, /Quote full numeric phrases exactly in aE\/bE/iu);
 });
 
@@ -2712,7 +2712,7 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   });
   await solver(liveForceProductReplay.challengeText);
   assert.match(prompt, /finite numeric operands/u);
-  assert.match(prompt, /include attached units or counted nouns/u);
+  assert.match(prompt, /with its unit or counted noun/u);
   assert.match(prompt, /Never use unit names or dimension labels as operands/u);
   assert.match(prompt, /explicit scalar count may multiply one physical quantity/u);
 });
@@ -2749,7 +2749,7 @@ test('challenge solver applies persisted OCR-evidence and total-force lessons fr
     ] }] }]
   });
   assert.ok(prompt.includes('exact noisy source spelling in aE/bE/qE'));
-  assert.ok(prompt.includes('quote “total force” in opE; direction still must be explicit'));
+  assert.ok(prompt.includes('Do not treat “total” or “total force” as an operation; require an explicit source cue.'));
 });
 
 test('normalises the live lobster-claw OCR spelling but still holds an unsigned total-force vector', async () => {
