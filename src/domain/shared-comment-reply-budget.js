@@ -15,6 +15,10 @@ export async function getSharedCommentReplyBudget(storage, now) {
       storage.getBudgetSnapshot('commentReplyAttempts', now),
       storage.getCommunityActionBudgetSnapshot(now)
     ]);
+    if (shared?.status === 'unknown' || community?.status === 'unknown' ||
+        community?.available === false) {
+      return { ok: false, reason: 'shared-comment-reply-budget-snapshot-unknown' };
+    }
     const sharedCommitted = Number(shared?.committed);
     const joinedCommitted = Number(community?.buckets?.ordinary_comment?.committed);
     if (!Number.isFinite(sharedCommitted) || sharedCommitted < 0 ||
