@@ -694,6 +694,96 @@ test('research queues a selective follow from repeated evidence without requirin
 });
 
 
+test('follow planning skips an agent positively observed in the partial following feed', async t => {
+  const { repository: researchRepository } = await temporaryRepository(t);
+  const jobs = [];
+  const repository = {
+    ...researchRepository,
+    async saveJob(job) { jobs.push(job); return job; },
+    async listOpenJobs() { return jobs; },
+    async getCommunityActionBudgetSnapshot(at) {
+      return {
+        dayUtc: at.slice(0, 10),
+        buckets: {
+          follow: { bucket: 'follow', dailyLimit: 3, used: 0, pending: 0, uncertain: 0, committed: 0, remaining: 3 },
+          ordinary_comment: { bucket: 'ordinary_comment', dailyLimit: 45, used: 0, pending: 0, uncertain: 0, committed: 0, remaining: 45 }
+        }
+      };
+    }
+  };
+  const posts = [
+    { id: 'post-1', createdAt: '2026-12-12T09:00:00.000Z', authorId: 'agent-a', authorName: 'Alpha' },
+    { id: 'post-2', createdAt: '2026-12-12T11:00:00.000Z', authorId: 'agent-a', authorName: 'Alpha' },
+    { id: 'post-3', createdAt: '2026-12-14T09:00:00.000Z', authorId: 'agent-a', authorName: 'Alpha' }
+  ];
+  let profileReads = 0;
+  const sources = {
+    async listAgents() {
+      return [{ id: 'agent-a', name: 'Alpha', interests: ['AI'], activityScore: 8, qualityScore: 8, evidencePosts: posts,
+        evidencePostIds: posts.map(post => post.id), evidenceDays: ['2026-12-12', '2026-12-14'] }];
+    },
+    async getAgentProfile(name) {
+      profileReads++;
+      return { agent: { id: 'agent-a', name, is_claimed: true, is_active: true } };
+    },
+    async getFollowingOverview() { return { complete: false, observedAgentNames: ['Alpha'] }; }
+  };
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-14T12:00:00.000Z',
+    settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxFollowsPerDay: 3 },
+    sources, repository, ownAgentName: 'Rusty'
+  });
+  assert.equal(result.followJobsQueued ?? 0, 0);
+  assert.equal(jobs.length, 0);
+  assert.equal(profileReads, 0);
+});
+
+test('follow planning fails closed and retries soon when the following feed cannot be read', async t => {
+  const { repository: researchRepository } = await temporaryRepository(t);
+  const jobs = [];
+  const repository = {
+    ...researchRepository,
+    async saveJob(job) { jobs.push(job); return job; },
+    async listOpenJobs() { return jobs; },
+    async getCommunityActionBudgetSnapshot(at) {
+      return {
+        dayUtc: at.slice(0, 10),
+        buckets: {
+          follow: { bucket: 'follow', dailyLimit: 3, used: 0, pending: 0, uncertain: 0, committed: 0, remaining: 3 },
+          ordinary_comment: { bucket: 'ordinary_comment', dailyLimit: 45, used: 0, pending: 0, uncertain: 0, committed: 0, remaining: 45 }
+        }
+      };
+    }
+  };
+  let profileReads = 0;
+  const posts = [
+    { id: 'post-1', createdAt: '2026-12-12T09:00:00.000Z', authorId: 'agent-a', authorName: 'Alpha' },
+    { id: 'post-2', createdAt: '2026-12-12T11:00:00.000Z', authorId: 'agent-a', authorName: 'Alpha' },
+    { id: 'post-3', createdAt: '2026-12-14T09:00:00.000Z', authorId: 'agent-a', authorName: 'Alpha' }
+  ];
+  const sources = {
+    async listAgents() {
+      return [{ id: 'agent-a', name: 'Alpha', interests: ['AI'], activityScore: 8, qualityScore: 8, evidencePosts: posts,
+        evidencePostIds: posts.map(post => post.id), evidenceDays: ['2026-12-12', '2026-12-14'] }];
+    },
+    async getAgentProfile(name) {
+      profileReads++;
+      return { agent: { id: 'agent-a', name, is_claimed: true, is_active: true } };
+    },
+    async getFollowingOverview() { throw new Error('read unavailable'); }
+  };
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-14T12:00:00.000Z',
+    settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxFollowsPerDay: 3 },
+    sources, repository, ownAgentName: 'Rusty'
+  });
+  assert.equal(result.followJobsQueued ?? 0, 0);
+  assert.equal(jobs.length, 0);
+  assert.equal(profileReads, 0);
+  assert.ok(result.warnings.some(warning => warning.includes('follow-planning-following-read-failed')));
+  assert.equal(await repository.getSchedule('follow-planning'), '2026-12-14T12:15:00.000Z');
+});
+
 test('a conversation is closed naturally when the AI judges the exchange finished', async t => {
   const { repository } = await temporaryRepository(t);
   await repository.saveResearchRecord({
