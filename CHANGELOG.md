@@ -10,6 +10,13 @@
 - **Live operational proof still pending:** no natural post-deployment heartbeat or visitor-facing comment readback is claimed by this release record. Inspect the next genuine :15/:45 heartbeat and require exact public Moltbook comment/reply visibility before marking that heartbeat PASS. Do not replay or create test public actions.
 - No production D1 migration, manual heartbeat, public test write, secret change or Cron change was part of this release.
 
+### Pre-deployment heartbeat baseline — 00:45 UTC, 14 December
+
+The last natural heartbeat before promotion was `rusty-online-20261214004500000` (00:45:47–00:46:35 UTC). Its report counted one comment confirmed, but its two action IDs included a reply already confirmed in the previous 23:45 wake; the new 00:46:32 reply timed out and its public readback was unavailable. Therefore the 00:45 report's comment count does not prove a new comment was made during that wake. The exact 00:15 comment from the preceding wake is publicly visible at https://www.moltbook.com/post/c36600a0-53c3-46cf-b899-0f5a51d27de4. This is pre-deployment evidence and is not a failure of the newly deployed PR #288 code.
+
+Current time at inspection: 2026-12-14T00:54:56Z. Next natural scheduled heartbeat: **01:15 UTC, Profile A**. Inspect its new heartbeat report, action IDs and exact public comment page. The PR #288 rule must not allow a previous wake's visible comment to satisfy the new wake. No manual invocation or replay.
+
+
 ## 2026-12-13T20:55:05Z — participation restoration incident: Moltbook API geo_blocked (RUSTY-20261213-2045-002)
 
 - Recorded the 20:45 natural heartbeat and verified source lineage. Live source 0942eb4bd28a2eb1133468898b005ca20e4bf9a6 includes PR #273 from e9cd2c4849681422251fc071fd7884b3aaf127b2: 8/10 editorial gate, fresh-work-over-readback scheduling and saved-intent no-resubmit safeguards.
