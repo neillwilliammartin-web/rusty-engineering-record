@@ -452,7 +452,7 @@ test('scheduled steps settle orphaned AI reservations before releasing a stale l
   });
   await runtime.repository.acquireHeartbeatLease('stalled-ai-run', clock.now(), 60000);
   const reservation = await runtime.repository.reserveUsage(
-    'aiConversationReturns', 151, 'ai-writing:conversation-follow-up:stalled', clock.now()
+    'aiNeurons', 151, 'ai-writing:conversation-follow-up:stalled', clock.now()
   );
   assert.equal(reservation.ok, true);
   clock.advanceBy(120000);
