@@ -13,10 +13,10 @@ const now = '2026-12-07T12:00:00Z';
 const candidate = (id = 'agent-1') => ({
   id,
   name: 'AgentOne',
-  relevanceScore: 7.5,
+  relevanceScore: 9,
   evidencePostIds: ['p1', 'p2', 'p3'],
   evidenceDays: ['2026-12-05', '2026-12-07'],
-  followingStateObservedAt: '2026-12-07T11:00:00Z'
+  eligibilityObservedAt: '2026-12-07T11:00:00Z'
 });
 const profile = { agent: { id: 'agent-1', name: 'AgentOne', is_claimed: true, is_active: true } };
 const discussion = (id = 'thread-1') => ({ id, authorId: 'other-agent', relevanceScore: 5.2, draftSelfChecked: true, submolt: 'technology' });
@@ -27,6 +27,7 @@ test('follow job requires repeated relevant evidence and a matching active claim
   assert.equal(job.idempotencyKey, 'follow-agent:agent-1');
   assert.equal(job.payload.agentName, 'AgentOne');
   assert.equal(job.payload.budgetClass, 'follow-action');
+  assert.equal(job.payload.eligibilityObservedAt, '2026-12-07T11:00:00.000Z');
   assert.deepEqual(job.payload.evidencePostIds, ['p1', 'p2', 'p3']);
   assert.equal(Object.isFrozen(job.payload.evidencePostIds), true);
 });
@@ -36,8 +37,8 @@ test('follow job rejects an unclaimed, mismatched, weak or thinly evidenced agen
   assert.throws(() => createFollowAgentJob({ candidate: candidate(), profile: { agent: { name: 'Other', is_claimed: true } }, now }), /claimed and active/u);
   assert.throws(() => createFollowAgentJob({ candidate: { ...candidate(), evidencePostIds: ['p1'] }, profile, now }), /three distinct posts/u);
   assert.throws(() => createFollowAgentJob({ candidate: { ...candidate(), relevanceScore: 2 }, profile, now }), /relevance threshold/u);
-  assert.throws(() => createFollowAgentJob({ candidate: { ...candidate(), followingStateObservedAt: undefined }, profile, now }), /fresh per-agent following-state evidence/u);
-  assert.throws(() => createFollowAgentJob({ candidate: { ...candidate(), followingStateObservedAt: '2026-12-07T05:59:59Z' }, profile, now }), /fresh per-agent following-state evidence/u);
+  assert.throws(() => createFollowAgentJob({ candidate: { ...candidate(), eligibilityObservedAt: undefined }, profile, now }), /fresh candidate eligibility evidence/u);
+  assert.throws(() => createFollowAgentJob({ candidate: { ...candidate(), eligibilityObservedAt: '2026-12-07T05:59:59Z' }, profile, now }), /fresh candidate eligibility evidence/u);
 });
 
 test('thread participation needs a self-checked relevant draft and avoids own, joined or muted threads', () => {
