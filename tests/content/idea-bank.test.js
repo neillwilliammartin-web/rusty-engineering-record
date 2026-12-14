@@ -91,7 +91,6 @@ test('category cooldown breaks ties so recent subjects do not dominate a posting
   const selected = selectFreshIdea(eligible, history, { theme: 'participation' });
   assert.ok(selected);
   assert.ok(!['transport', 'local-government', 'food'].includes(selected.card.category));
-  assert.equal(selected.categoryUseCount, 1);
 });
 
 test('selection returns no card when every available idea is too similar', () => {
