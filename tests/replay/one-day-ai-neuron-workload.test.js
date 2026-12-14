@@ -31,7 +31,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
     const callNumber = calls.length;
     const isVerification = String(input.messages?.[0]?.content ?? '').includes('Solve the final arithmetic question');
     const systemText = String(input.messages?.[0]?.content ?? '');
-    const isComment = /Moltbook comment|notification reply|discussion comment/iu.test(systemText);
+    const isComment = /comment|reply/iu.test(systemText) || input.max_tokens === 120;
     const prompt = String(input.messages?.[1]?.content ?? '');
     const repairSubject = [...repairSubjects].find(subject => prompt.includes(subject));
     if (repairSubject && !repairFirstAttempts.has(repairSubject)) {
