@@ -457,7 +457,7 @@ function numericEvidenceOccursInSource(source, evidence) {
   // Models may render a spelled-out number as digits and a standard unit
   // abbreviation. Accept only one unique source number with the same
   // canonical physical unit; never substitute a different source unit.
-  const match = String(evidence ?? '').trim().match(/^([+-]?\\d[\\d,]*(?:\\.\\d+)?)(.*)$/u);
+  const match = String(evidence ?? '').trim().match(/^([+-]?\d[\d,]*(?:\.\d+)?)(.*)$/u);
   if (!match) return false;
   const expected = Number(match[1].replace(/,/gu, ''));
   if (!Number.isFinite(expected)) return false;
