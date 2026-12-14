@@ -735,6 +735,12 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       : compactNotificationPrompt
         ? {
             instruction: briefText(brief.instruction, 90),
+            inspiration: inspirationItems.slice(0, 1).map(compactItem),
+            research: researchItems.slice(0, 1).map(compactItem),
+            cockneyVocabulary: Array.isArray(brief.cockneyVocabulary)
+              ? brief.cockneyVocabulary.slice(0, 1).map(compactItem) : [],
+            ideaPromptPool: Array.isArray(brief.ideaPromptPool)
+              ? brief.ideaPromptPool.slice(0, 1).map(compactItem) : [],
             writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
               ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 60)) : [],
             recentHistory: Array.isArray(brief.recentHistory)
