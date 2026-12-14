@@ -17,7 +17,7 @@ test('report gives a plain-English result with counts, pending work, allowance a
     createHeartbeatEvent({
       id: 'event-research-a', heartbeatId: 'hb-1', at: '2026-12-07T14:16:30.000Z',
       type: 'research-profile-completed', description: 'Rusty completed research Profile A.',
-      details: { workProfile: 'a', outcome: 'completed', workerRunId: 'worker-2', feedItemsFound: 12, discussionsFound: 2, initialCommentsQueued: 1, warningCount: 0 }
+      details: { workProfile: 'a', outcome: 'completed', workerRunId: 'worker-2', feedItemsFound: 12, discussionsFound: 2, initialCommentsQueued: 1, followJobsQueued: 1, followCandidatesEligible: 2, followPlanning: { status: 'checked', candidatesSeen: 7, candidatesEligible: 2, jobsQueued: 1, skipped: { alreadyFollowed: 3, insufficientEvidence: 2 } }, warningCount: 0 }
     }),
     createHeartbeatEvent({
       id: 'event-2', heartbeatId: 'hb-1', at: '2026-12-07T14:16:00.000Z',
@@ -39,7 +39,7 @@ test('report gives a plain-English result with counts, pending work, allowance a
   assert.deepEqual(report.proof.researchProfiles, [{
     profile: 'a', outcome: 'completed', workerRunId: 'worker-2',
     agentsFound: 0, feedItemsFound: 12, feedScans: 0, discussionsFound: 2,
-    initialThreadsChecked: 0, initialCommentsQueued: 1, initialCommentsSkipped: 0, warningCount: 0
+    initialThreadsChecked: 0, initialCommentsQueued: 1, initialCommentsSkipped: 0, followJobsQueued: 1, followCandidatesEligible: 2, followPlanning: { status: 'checked', candidatesSeen: 7, candidatesEligible: 2, jobsQueued: 1, skipped: { alreadyFollowed: 3, insufficientEvidence: 2 } }, warningCount: 0
   }]);
   assert.match(report.plainEnglish, /Rusty completed research Profile A/);
   assert.match(report.plainEnglish, /not finished yet/i);
