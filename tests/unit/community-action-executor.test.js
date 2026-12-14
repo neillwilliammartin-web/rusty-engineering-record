@@ -48,7 +48,14 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
     markCommunityActionUncertain: repository.markCommunityActionUncertain,
     settleCommunityAction: repository.settleCommunityAction,
     releaseCommunityAction: repository.releaseCommunityAction,
-    getCommunityActionBudgetSnapshot: repository.getCommunityActionBudgetSnapshot
+    getCommunityActionBudgetSnapshot: repository.getCommunityActionBudgetSnapshot,
+    async getBudgetSnapshot(bucket, at) {
+      const shared = await h.ports.storage.getBudgetSnapshot(bucket, at);
+      if (!['ordinaryComments', 'commentReplyAttempts'].includes(bucket)) return shared;
+      const community = await repository.getCommunityActionBudgetSnapshot(at);
+      const joined = community.buckets.ordinary_comment;
+      return { ...shared, committed: shared.committed + joined.committed };
+    }
   };
   const visibleIds = new Set(visible);
   const calls = { submits: [], readbacks: [], readbackSubmissions: [] };
