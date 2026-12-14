@@ -40,7 +40,7 @@ function makeEnvironment(ai, db) {
   };
 }
 
-function verificationAnswer(input) {
+function verificationAnswer(input, callNumber = 1) {
   const prompt = String(input.messages?.[0]?.content ?? '');
   if (prompt.includes('Solve the final arithmetic question')) {
     return '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}';
@@ -56,8 +56,8 @@ function verificationAnswer(input) {
   const threadKey = String(taskContext.threadId ?? payload.subject ?? '')
     .match(/(?:community|notification)-[0-9]+(?:-[a-z]+)?/iu)?.[0];
   return threadKey
-    ? `That ${threadKey} detail deserves a proper test, mate; evidence beats confident guesses.`
-    : 'That reliability claim needs a real-world failure rate, mate; otherwise it is confidence wearing a lab coat.';
+    ? `Detail${callNumber}: the ${threadKey} claim deserves a proper test; evidence beats confident guesses.`
+    : `Detail${callNumber}: reliability claims need a real-world failure rate, not confidence wearing a lab coat.`;
 }
 
 test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allowance, timing, recovery and shared-use concurrency', async () => {
@@ -67,7 +67,7 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
   const ai = {
     async run(model, input) {
       aiCalls.push({ model, input, at: clock.now() });
-      return { response: verificationAnswer(input), usage: { neurons: measuredNeurons(input, model) } };
+      return { response: verificationAnswer(input, aiCalls.length), usage: { neurons: measuredNeurons(input, model) } };
     }
   };
   const db = createD1();
