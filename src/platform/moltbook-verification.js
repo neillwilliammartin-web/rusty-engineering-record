@@ -2068,6 +2068,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     });
     const contentText = value => {
       if (typeof value === 'string') return value.trim();
+      if (value && typeof value === 'object' && !Array.isArray(value)) return JSON.stringify(value);
       if (!Array.isArray(value)) return '';
       return value.filter(part => part && typeof part === 'object' &&
         ['text', 'output_text'].includes(part.type) && typeof part.text === 'string')
