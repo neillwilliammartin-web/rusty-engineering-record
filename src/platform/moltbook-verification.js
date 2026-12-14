@@ -1447,14 +1447,12 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const groundedSpeedUnit = singleGroundedSpeedUnitSignature(challengeText);
   const explicitOperandUnitsA = unitSignature(rawEvidence.operandA);
   const explicitOperandUnitsB = unitSignature(rawEvidence.operandB);
-  const speedNumeratorUnit = groundedSpeedUnit?.split('|').find(component => component.startsWith('*')) ?? '';
   const accelerationWithDistanceOnly = dimensionB === 'distance' &&
     /accelerat\w*by/u.test(speedChangeText);
   const operationPosition = source.indexOf(evidence.operation);
   const speedDeltaPosition = uniqueNumericEvidencePosition(source, challengeText, rawEvidence.operandB);
-  // Complete a distance-only change to speed only for a clear speed-change
-  // question, matching the one grounded speed numerator and a change amount
-  // that follows the operation cue. This does not permit general unit mixing.
+  // A unitless speed-change amount may inherit the established speed unit.
+  // An explicitly stated distance unit must never be converted into speed.
   const speedDeltaUnitCompletion = Boolean(
     ['+', '-'].includes(value.operator) &&
     !accelerationWithDistanceOnly &&
@@ -1464,8 +1462,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     groundedSpeedUnit &&
     groundedSpeedUnit.split('|').length === 2 &&
     explicitOperandUnitsA === groundedSpeedUnit &&
-    explicitOperandUnitsB === speedNumeratorUnit &&
-    speedNumeratorUnit &&
+    !explicitOperandUnitsB &&
     operationPosition >= 0 &&
     speedDeltaPosition > operationPosition &&
     speedDeltaPosition >= 0
@@ -1756,7 +1753,7 @@ function summarizePlatformFeedback(body, statusCode) {
 export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'operand-or-question-evidence-not-grounded': 'Quote the complete operand phrases and the exact final question from the current challenge; never infer missing words.',
   'numeric-operand-evidence-mismatch': 'Parse each number as a whole phrase and prove its value against the source.',
-  'unit-evidence-mismatch': 'Only for an explicit accelerates/slows-by new-speed question may a distance-only amount complete to the unique source speed unit, and only when it matches that speed unit’s sole numerator; never inherit across unrelated quantities or mixed units.',
+  'unit-evidence-mismatch': 'A unitless speed-change amount may inherit the established speed unit only for a clear new-speed question; an explicitly stated distance unit must never be converted into speed.',
   'operand-dimensions-conflict': 'Reject operands whose physical dimensions differ, even when their arithmetic looks plausible.',
   'multiple-or-conflicting-operation-cues': 'Use one complete, unambiguous operation cue. Ignore unrelated names, OCR fragments and partial-word coincidences; conflicting cues mean hold.',
   'operation-evidence-not-grounded': 'Quote the operation cue exactly from the challenge; never substitute a paraphrase that is absent from the source.',
@@ -1840,7 +1837,7 @@ export function buildVerificationLearningGuidance(records = []) {
 const VERIFICATION_PROMPT_LESSONS = Object.freeze({
   'operand-or-question-evidence-not-grounded': 'Quote operands and question.',
   'numeric-operand-evidence-mismatch': 'Match each number phrase.',
-  'unit-evidence-mismatch': 'A distance-only speed change needs one matching source speed numerator and an explicit new-speed question.',
+  'unit-evidence-mismatch': 'A unitless speed-change amount needs one established source speed unit and an explicit new-speed question.',
   'operand-dimensions-conflict': 'Never mix dimensions.',
   'multiple-or-conflicting-operation-cues': 'One cue; conflicts hold.',
   'operation-evidence-not-grounded': 'Quote cue verbatim.',
@@ -1952,7 +1949,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Quote full numeric phrases exactly in aE/bE; include only attached units. Read through case, inserted punctuation and OCR noise; never use unit names or dimension labels as operands.',
       'Quote the exact final question in qE and the shortest source phrase proving the operation in opE; if none, hold.',
       'Compounds stay whole (twenty-five=25); Factor of N means multiply; total alone is not a cue. A per-claw force multiplied by the stated number of claws is N × C, not N + C; counts of identical force sources are scalar multipliers, not vector addition. Re-parse after rejection.',
-      'Only a clear accelerates/slows-by new-speed question may inherit the matching speed unit; never mix dimensions.',
+      'Only a unitless accelerates/slows-by amount may inherit the established speed unit; never convert an explicitly stated distance unit into speed.',
       'Missing or conflicting cues: hold; confidence below 0.95; never guess or mix dimensions.',
       'Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.',
       'Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts.',
