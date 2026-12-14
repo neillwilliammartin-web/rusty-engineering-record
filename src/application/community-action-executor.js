@@ -377,9 +377,14 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     });
   } catch { outcomeSaved = false; }
 
+  const alreadyFollowingNoOp = job.kind === 'follow-agent' && submitResponse?.alreadyFollowing === true;
   let budgetSaved = true;
   try {
-    if (resolution.state === 'visible') {
+    if (alreadyFollowingNoOp) {
+      // The endpoint has positively confirmed that no new follow was made.
+      // Release this attempt's reservation rather than charging the daily follow cap.
+      await storage.releaseCommunityAction(reserved.reservation.idempotencyKey, { now: observedAt, verifiedNotVisible: true });
+    } else if (resolution.state === 'visible') {
       await storage.settleCommunityAction(reserved.reservation.idempotencyKey, { now: observedAt, verifiedVisible: true });
     } else if (resolution.state === 'not-visible') {
       await storage.releaseCommunityAction(reserved.reservation.idempotencyKey, { now: observedAt, verifiedNotVisible: true });
@@ -388,7 +393,8 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     }
   } catch { budgetSaved = false; }
 
-  const attempted = !['not-sent', 'disabled'].includes(transportOutcome) || resolution.state === 'visible';
+  const attempted = !alreadyFollowingNoOp &&
+    (!['not-sent', 'disabled'].includes(transportOutcome) || resolution.state === 'visible');
   let conversationSaved = true;
   if (resolution.state === 'visible' && job.kind === 'thread-participation') {
     try { await saveConfirmedConversationRecord({ job, now: observedAt, readback, storage }); }
@@ -407,9 +413,21 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
         title: String(job.payload?.agentName ?? ''),
         status: 'confirmed',
         createdAt: observedAt,
-        evidence: { source: 'authoritative-following-readback', jobId: job.id }
+        evidence: { source: alreadyFollowingNoOp ? 'follow-endpoint-already-following' : 'authoritative-following-readback', jobId: job.id }
       });
       followedRecordSaved = true;
+      if (alreadyFollowingNoOp) {
+        await storage.saveResearchRecord({
+          id: 'follow-state:' + String(job.payload?.agentId ?? ''),
+          kind: 'follow-state',
+          lane: 'moltbook',
+          subjectId: String(job.payload?.agentId ?? ''),
+          title: String(job.payload?.agentName ?? ''),
+          status: 'already-following',
+          createdAt: observedAt,
+          evidence: { source: 'follow-endpoint-already-following', alreadyFollowing: true, jobId: job.id }
+        });
+      }
     } catch {
       followedRecordSaved = false;
     }
