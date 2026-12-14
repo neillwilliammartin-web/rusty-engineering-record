@@ -515,8 +515,9 @@ export default {
         outboundNetwork
       });
     }
-    // GET-only diagnostic: proves replay/idempotency and lease behavior against isolated D1; no public writes.
+    // POST-only diagnostic: writes and deletes isolated D1 proof rows; never exposes this as a read-only GET.
     if (url.pathname === '/d1-replay') {
+      if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
       if (!env.DB || typeof env.DB.prepare !== 'function') {
         return Response.json({ ok: false, error: 'Isolated D1 binding missing' }, { status: 500 });
       }
