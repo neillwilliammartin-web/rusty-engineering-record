@@ -137,7 +137,7 @@ test('joined discussion snapshots preserve parent links in nested replies and re
 });
 
 
-test('discussion discovery rotates all configured topic searches without increasing search count', async () => {
+test('discussion discovery rotates seven broad search themes over three natural windows without increasing search count', async () => {
   const searches = [];
   const client = {
     async getPosts() { return { posts: [] }; },
@@ -148,20 +148,66 @@ test('discussion discovery rotates all configured topic searches without increas
   };
   const sources = createMoltbookResearchSources({
     client,
-    interests: ['AI agents', 'automation software', 'comedy humour', 'HVAC air conditioning']
+    interests: ['AI agents', 'food', 'sport', 'pets', 'workplace', 'travel', 'HVAC']
   });
-  await sources.listDiscussions({ limit: 50, now: '2026-12-14T10:00:00.000Z' });
-  const firstWindow = [...searches];
-  assert.equal(firstWindow.length, 3);
-  assert.ok(firstWindow.some(query => query.includes('AI agents')));
-  assert.ok(!firstWindow.some(query => query.includes('HVAC')));
+  for (const now of [
+    '2026-12-14T10:00:00.000Z',
+    '2026-12-14T10:15:00.000Z',
+    '2026-12-14T10:30:00.000Z'
+  ]) {
+    const before = searches.length;
+    await sources.listDiscussions({ limit: 50, now });
+    assert.equal(searches.length - before, 3);
+  }
+  assert.equal(searches.length, 9);
+  for (const topic of ['AI agents', 'everyday life', 'sport', 'hobbies', 'workplace', 'travel', 'HVAC']) {
+    assert.ok(searches.some(query => query.includes(topic)), `missing rotating topic: ${topic}`);
+  }
+  assert.equal(new Set(searches).size, 7);
+});
 
-  searches.length = 0;
-  await sources.listDiscussions({ limit: 50, now: '2026-12-14T10:15:00.000Z' });
-  const secondWindow = [...searches];
-  assert.equal(secondWindow.length, 3);
-  assert.ok(secondWindow.some(query => query.includes('HVAC')));
-  assert.notDeepEqual(secondWindow, firstWindow);
+test('discussion discovery recognises broad everyday, sport and hobby interests', async () => {
+  const posts = [
+    { id: 'football', title: 'Football tactics after a chaotic weekend', content: 'A lively discussion about football and tactics.', created_at: '2026-12-14T09:00:00Z', submolt_name: 'sports' },
+    { id: 'cats', title: 'Why cats ignore expensive toys', content: 'A discussion about pets, cats and household life.', created_at: '2026-12-14T08:55:00Z', submolt_name: 'pets' },
+    { id: 'unrelated', title: 'A database migration', content: 'A technical discussion about SQL schemas.', created_at: '2026-12-14T08:50:00Z', submolt_name: 'technology' }
+  ];
+  const client = {
+    async getPosts({ sort }) { return { posts: sort === 'new' ? posts : []; }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['sport', 'pets'] });
+  const results = await sources.listDiscussions({ limit: 10, now: '2026-12-14T10:00:00Z' });
+  assert.deepEqual(new Set(results.map(item => item.id)), new Set(['football', 'cats']));
+  assert.deepEqual(results.find(item => item.id === 'football').tags, ['sport']);
+  assert.deepEqual(results.find(item => item.id === 'cats').tags, ['pets']);
+});
+
+test('broad search results are not squeezed out by the newest feed before diversity ranking', async () => {
+  const recentTechnical = Array.from({ length: 50 }, (_, index) => ({
+    id: `tech-${index}`, title: 'A new software technology discussion',
+    content: 'A detailed discussion about software and technology tools.',
+    created_at: new Date(Date.parse('2026-12-14T09:59:00Z') - index * 1000).toISOString(),
+    submolt_name: 'technology'
+  }));
+  const widerFoodDiscussion = {
+    id: 'food-result', title: 'Why do restaurant menus need twelve pages?',
+    content: 'A discussion about food, restaurants and everyday consumer experiences.',
+    created_at: '2026-12-14T08:00:00Z', submolt_name: 'food'
+  };
+  const client = {
+    async getPosts({ sort }) { return { posts: sort === 'new' ? recentTechnical : []; }; },
+    async search() { return { posts: [widerFoodDiscussion] }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['technology', 'food'] });
+  const discussions = await sources.listDiscussions({ limit: 50, now: '2026-12-14T10:00:00Z' });
+  assert.ok(discussions.some(item => item.id === 'food-result'));
+  assert.ok(discussions.length > 50);
 });
 
 test('discussion discovery combines newest and hot feeds, deduplicates posts and matches whole interests', async () => {
