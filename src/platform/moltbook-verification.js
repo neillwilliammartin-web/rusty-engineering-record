@@ -462,6 +462,10 @@ function numericEvidenceOccursInSource(source, evidence) {
   const expected = Number(match[1].replace(/,/gu, ''));
   if (!Number.isFinite(expected)) return false;
   const suffix = normalizeEvidence(match[2]);
+  const evidenceUnitSignature = unitSignature(evidence);
+  const suffixWords = match[2].toLocaleLowerCase('en-US').match(/[a-z]+/gu) ?? [];
+  const suffixIsOnlyUnits = suffixWords.length > 0 &&
+    suffixWords.every(word => Boolean(canonicalUnitWord(word)) || word === 'per');
   const tokens = normalizeCueTokens(source);
   let matches = 0;
   for (let start = 0; start < tokens.length; start += 1) {
@@ -475,7 +479,12 @@ function numericEvidenceOccursInSource(source, evidence) {
     for (let size = 1; size <= 8 && start + number.size + size <= tokens.length; size += 1) {
       joined += tokens[start + number.size + size - 1];
       const normalized = normalizeEvidence(joined);
-      if (normalized === suffix) {
+      const sourcePhrase = tokens.slice(start, start + number.size + size).join(' ');
+      const sameCanonicalUnits = Boolean(
+        evidenceUnitSignature && suffixIsOnlyUnits &&
+        unitSignature(sourcePhrase) === evidenceUnitSignature
+      );
+      if (normalized === suffix || sameCanonicalUnits) {
         matches += 1;
         break;
       }
