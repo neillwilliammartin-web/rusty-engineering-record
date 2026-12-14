@@ -11,7 +11,7 @@ export async function saveConfirmedConversationRecord({ job, now, readback, stor
   const record = {
     id: `conversation:${threadId}`,
     kind: 'joined-conversation', lane: 'moltbook', subjectId: threadId, threadId,
-    title: payload.threadTitle ?? '', authorId: payload.threadAuthorId ?? null,
+    title: payload.threadTitle ?? '', submolt: payload.submolt ?? null, authorId: payload.threadAuthorId ?? null,
     authorName: payload.threadAuthorName ?? null, sourceUrl: payload.threadUrl ?? null,
     joinedAt, lastCheckedAt: now,
     lastCommentCount: Number.isInteger(payload.lastCommentCount) ? payload.lastCommentCount + 1 : null,
