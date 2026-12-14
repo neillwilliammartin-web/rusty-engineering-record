@@ -100,6 +100,40 @@ test('an uncertain accepted scheduled post is held for readback and never requeu
   assert.equal(repository.jobs.size, 5);
 });
 
+test('a visible but unverified post remains held and cannot be mistaken for a completed slot', async () => {
+  const localDate = '2026-12-14';
+  const slot = createDailyPostSlots(localDate).find(item => item.name === 'provocative-opinion');
+  const jobId = 'scheduled-post:' + slot.key;
+  const payload = { text: 'Visible but still pending verification.' };
+  const existingJob = createJob({
+    id: jobId, idempotencyKey: 'post-slot:' + slot.key, priority: 1,
+    state: 'queued', reason: 'scheduled-original-post', kind: 'post',
+    sourceId: slot.key, payload, scheduledAt: slot.scheduledAtUtc,
+    createdAt: '2026-12-14T12:16:00.000Z'
+  });
+  const repository = createRepository({
+    existingSlots: [slot], existingJobs: [existingJob],
+    existingIntents: [{
+      id: jobId, idempotencyKey: existingJob.idempotencyKey,
+      kind: 'post', sourceId: slot.key, payload, createdAt: existingJob.createdAt
+    }],
+    existingOutcomes: [{
+      actionId: jobId, idempotencyKey: existingJob.idempotencyKey,
+      transportOutcome: 'accepted', publicReadback: 'visible-unverified',
+      submissionEvidence: { remoteId: 'pending-post-id', verificationRequired: true,
+        verificationStatus: 'quarantined', verified: false },
+      resolution: { state: 'uncertain', retryable: false, reason: 'post-visible-verification-pending' }
+    }]
+  });
+  await ensureDailyPostJobs({
+    repository, at: '2026-12-14T12:45:00.000Z',
+    liveStartedAt: '2026-12-14T00:00:00.000Z'
+  });
+  assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.slots.get(slot.key).state, 'held');
+  assert.equal(repository.jobs.size, 5);
+});
+
 test('an already-visible saved post completes its queued job instead of submitting again', async () => {
   const localDate = '2026-12-13';
   const slot = createDailyPostSlots(localDate).find(item => item.name === 'everyday-verdict');
