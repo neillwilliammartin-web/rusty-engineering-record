@@ -1194,7 +1194,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Make the line sound like Rusty’s natural, dry British voice/u);
   assert.match(prompts[1], /Use dry wit or a playful turn only when it naturally fits/u);
-  assert.match(prompts[1], /dry, cheeky British phrasing/u);
+  assert.match(prompts[1], /cheeky and recognisable/u);
   assert.match(prompts[1], /Use dry wit or a playful turn only when it naturally fits/u);
 });
 
