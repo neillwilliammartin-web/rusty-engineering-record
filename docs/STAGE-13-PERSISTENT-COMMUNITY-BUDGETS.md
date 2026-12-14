@@ -8,14 +8,13 @@ Live D1 evidence from the 14 December 2026 17:15 heartbeat showed 30 joined-disc
 
 ## What is built
 
-A durable reservation design now exists for the two independent community-action budgets:
+A durable reservation design now exists for following and public comment/reply actions:
 
-- **Following:** maximum 3 per UTC day.
-- **Joined discussion comments:** may use any remaining space within the shared 45-action daily ceiling. Notification replies retain a 15-action lane cap, but unused capacity is available to joined discussions.
+- **Following:** maximum 3 per UTC day, independently budgeted.
+- **Comments and replies:** maximum 45 combined per UTC day across ordinary comments, notification replies and joined-discussion comments.
+- **Notification replies:** retain a 15-action lane cap inside the shared 45; unused notification capacity is available to joined discussions and ordinary comments.
 
-Notification replies retain their own 15-action cap. Joined discussions can use unused capacity, while the shared 45-action ceiling counts ordinary comments, notification replies and joined discussions together.
-
-The repository supports reserving a slot, marking an uncertain send, settling a publicly verified action, releasing a slot only after public readback confirms the action is not visible, and reading the current UTC-day snapshot. Discussion planning subtracts ordinary comments and notification replies from joined-discussion capacity before drafting; the executor checks again immediately before sending. The D1 insert independently enforces the combined ceiling atomically, so a race cannot overrun it. Follow planning remains independent of comment-budget availability.
+The repository supports reserving a slot, marking an uncertain send, settling a publicly verified action, releasing a slot only after public readback confirms the action is not visible, and reading the current UTC-day snapshot. Discussion planning checks the combined total before spending AI on new drafts. Both D1 reservation paths enforce the same ceiling atomically: joined-discussion reservations count existing ordinary/notification usage, and ordinary/notification reservations count existing joined-discussion usage. This prevents a race from taking the final slot twice. Follow planning remains independent of comment-budget availability.
 
 ## Protection against duplicate and uncertain actions
 
@@ -26,7 +25,7 @@ The repository supports reserving a slot, marking an uncertain send, settling a 
 - Uncertain actions remain charged until a public readback resolves them.
 - Settlement requires explicit confirmation that the action is publicly visible.
 - Release requires explicit confirmation that the action is not publicly visible.
-- One conditional SQL `INSERT ... SELECT ... RETURNING` performs the capacity check and reservation in one database write. SQLite/D1 serialises writes, preventing two concurrent workers from both taking the final slot.
+- Conditional SQL `INSERT ... SELECT` statements perform each side's capacity check and reservation in one database write. SQLite/D1 serialises writes, preventing two concurrent workers from both taking the final slot.
 - UTC date is derived from the reservation timestamp. The next UTC day has a fresh allowance without deleting prior-day evidence.
 
 ## Storage
