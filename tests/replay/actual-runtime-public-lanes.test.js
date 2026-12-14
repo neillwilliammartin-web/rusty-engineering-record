@@ -173,7 +173,7 @@ test('actual D1 heartbeat runtime persists and reconciles all four public action
 
   const commentBudget = await runtime.repository.getBudgetSnapshot('ordinaryComments', '2026-12-09T01:45:00.000Z');
   const notificationBudget = await runtime.repository.getBudgetSnapshot('notificationReplies', '2026-12-09T01:45:00.000Z');
-  assert.equal(commentBudget.committed, 1);
+  assert.equal(commentBudget.committed, 2, 'ordinary-comment snapshot includes the joined-discussion reservation');
   assert.equal(notificationBudget.committed, 1);
   const communityBudget = await runtime.repository.getCommunityActionBudgetSnapshot('2026-12-09T01:45:00.000Z');
   assert.equal(communityBudget.buckets.follow.committed, 1);
