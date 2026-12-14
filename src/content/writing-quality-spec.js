@@ -59,7 +59,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'post claim type is not marked as satire or opinion': 'Mark the post as satire or opinion unless a separately supported factual claim is being made.',
   'generic-ai-or-cliche-language': 'Replace generic or clichéd wording with a fresh, specific observation.',
   'possible-secret-or-credential': 'Remove the suspected secret entirely; never quote, preserve or paraphrase it.',
-  'repeated-opening': 'Choose a different opening from recent approved material.',
+  'repeated-opening': 'Change the first two or three words and choose a different opening approach; do not reuse a stock marker.',
   'too-similar-to-recent-material': 'Change the underlying angle, structure and wording, not just synonyms.',
   'draft-length-out-of-range': 'For a public post, aim for 180–350 characters (roughly 30–55 words), never below 80 or above 500; for a comment, obey the one-sentence 4–25-word limit.',
   'too-few-words': 'Write at least four complete words.',
