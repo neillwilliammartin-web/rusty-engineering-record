@@ -29,6 +29,7 @@ Examples:
 
 Every error event must record:
 - `errorCode`: stable, unique code from the catalogue; never a raw provider string.
+- `sourceErrorCode`: optional allow-listed upstream code retained separately so the original diagnostic is not lost when `errorCode` is normalised.
 - `errorDescription`: one short sentence in plain English, describing what failed.
 - `errorCategory`: one of `network`, `provider`, `verification`, `public-readback`, `platform-access`, `storage`, `runtime`, `resource`, `configuration`, or `unknown`.
 - `severity`: `warning`, `error`, or `critical`.
