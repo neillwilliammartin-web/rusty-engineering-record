@@ -39,7 +39,7 @@ A candidate's offline test pass does not clear a production safety pause. After 
 
 ---
 
-*Engineering documentation. The dated live state snapshot is maintained at the top of CURRENT-STATUS.md; WORK-RESUME-STATE.md is the authoritative continuity record.*
+*Engineering documentation. The current live deployment and completion state is maintained in [RUSTY-COMPLETION-REGISTER.md](RUSTY-COMPLETION-REGISTER.md); RELEASE-RUNBOOK.md is the operating procedure. CURRENT-STATUS.md retains historical snapshots and must not override the newer completion register.*
 
 
 ## Heartbeat reporting
