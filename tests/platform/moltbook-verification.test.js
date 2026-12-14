@@ -42,6 +42,62 @@ test('recovers the 07:45 noisy same-lobster force multiplier from exact source e
   assert.ok(out.verificationAttempts.every(attempt => attempt.evidenceDerivedFromSource));
 });
 
+test('recovers noisy centimetres-per-second acceleration from exact OCR source evidence', async () => {
+  const challenge = String.raw`A] lOoObSsTtEeRr S^wImS[ aT/ tWeNtY tHrEe ~cMmEeTtEeRrS\pEr| sEcOnD, aCcElErAtEs- bY^ sEvEn {cMmEeTtEeRrS}/pEr SeCoNd, wHaT<s> iS- tHe^ nEw- vElAwCiTy?`;
+  const answer = {
+    operandA: 23, operandB: 7, operator: '+', confidence: 0.99,
+    aE: String.raw`tWeNtY tHrEe ~cMmEeTtEeRrS\pEr| sEcOnD`,
+    bE: String.raw`sEvEn {cMmEeTtEeRrS}/pEr SeCoNd`,
+    opE: 'aCcElErAtEs- bY^ sEvEn',
+    qE: 'wHaT<s> iS- tHe^ nEw- vElAwCiTy?'
+  };
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-14T08:00:00Z'),
+    solveChallenge: async () => answer,
+    fetchImpl: async (_url, init) => {
+      submissions.push(JSON.parse(init.body));
+      return response({ success: true, content_type: 'comment', content_id: 'noisy-speed-proof' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_noisy_speed',
+    challenge_text: challenge,
+    expires_at: '2026-12-14T09:00:00Z'
+  } } });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '30.00');
+});
+
+test('recovers a source-grounded force reduction after OCR punctuation noise', async () => {
+  const challenge = String.raw`A] LoB-StEr] ClAw^ FoRcE] oF/ ThIrTy] FiVe~ NeWtOnS| Is^ ReDuCeD] By/ TwElVe< AfTeR- MoLtiNg} Um, WhAt] Is^ ReMaInInG/ FoRcE?`;
+  const answer = {
+    operandA: 35, operandB: 12, operator: '-', confidence: 0.99,
+    aE: 'ThIrTy] FiVe~ NeWtOnS', bE: 'TwElVe',
+    opE: 'ReDuCeD] By/', qE: 'WhAt] Is^ ReMaInInG/ FoRcE?'
+  };
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-14T08:00:00Z'),
+    solveChallenge: async () => answer,
+    fetchImpl: async (_url, init) => {
+      submissions.push(JSON.parse(init.body));
+      return response({ success: true, content_type: 'comment', content_id: 'noisy-force-reduction-proof' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_noisy_reduction',
+    challenge_text: challenge,
+    expires_at: '2026-12-14T09:00:00Z'
+  } } });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '23.00');
+});
+
 test('normalizes only the observed OCR forms twoo and neewtons while retaining force-direction checks', async () => {
   const challengeText = 'A] LoO-bBsSt-Er] ClAaW^ FoRrCe] Is] ThIrTy] TwOo] NeOwOtOnS] aNd] iT]s] OxThEr] ClAaW] Is] SeVeNtEeN] NeEwToNs] AcTiNg] iN] ThE] SaMe] DiReCtIoN] {] -] WhAaT] IiS] ThE] ToTaAal] FoRcCe] < > ?';
   const interpretation = {
