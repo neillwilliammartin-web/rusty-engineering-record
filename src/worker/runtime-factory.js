@@ -285,7 +285,7 @@ export function createRustyWorkerRuntime(env, {
     sharedPublicActionHistoryPromise ??= (async () => {
       try {
         return typeof runtime.repository.listPublicActionHistory === 'function'
-          ? await runtime.repository.listPublicActionHistory(80) : [];
+          ? await runtime.repository.listPublicActionHistory(40) : [];
       } catch { return []; }
     })();
     const [history, researchRecords, commentHistory, publicActionHistory] = await Promise.all([
