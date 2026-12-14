@@ -213,7 +213,7 @@ function isGenuineErrorEvent(type, details) {
     'error-detected', 'worker-step-failed', 'research-profile-failed', 'research-profile-execution-failed'
   ].includes(type)) return true;
   const reason = typeof details.reason === 'string' ? details.reason : '';
-  const benignUnavailableReasons = new Set(['offline-no-network', 'isolated-no-network', 'test-no-network', 'offline-test']);
+  const benignUnavailableReasons = new Set(['offline-no-network', 'isolated-no-network', 'isolated-network-disabled', 'test-no-network', 'offline-test']);
   const hasFaultEvidence = Boolean(details.errorCode || details.failureCategory ||
     (reason && !benignUnavailableReasons.has(reason)));
   if (['notification-inbox-unavailable', 'profile-check-unavailable'].includes(type)) return hasFaultEvidence;
