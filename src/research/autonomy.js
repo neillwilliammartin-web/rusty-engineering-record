@@ -20,6 +20,7 @@ export function rankAgents(candidates, { interests = [], followedIds = [], block
 
 export function rankDiscussions(discussions, {
   interests = [], joinedThreadIds = [], mutedThreadIds = [], ownAgentId = null,
+  recentCommunityIds = [], maxPerCommunityPerCycle = 1, maxPerAuthorPerCycle = 1,
   maxPerHeartbeat = 2, minScore = 1, maxAgeHours = 72, maxComments = 80, now = null
 } = {}) {
   const wanted = tags(interests);
@@ -27,7 +28,7 @@ export function rankDiscussions(discussions, {
   const limit = Math.max(0, Math.min(10, Math.floor(maxPerHeartbeat)));
   const observedTime = now === null ? Date.now() : Date.parse(now);
   if (!Number.isFinite(observedTime)) throw new TypeError('discussion ranking time must be valid');
-  return (Array.isArray(discussions) ? discussions : []).flatMap(item => {
+  const ranked = (Array.isArray(discussions) ? discussions : []).flatMap(item => {
     const id = text(item?.id);
     const authorId = text(item?.authorId);
     if (!id || excluded.has(id) || (ownAgentId && authorId && authorId === String(ownAgentId))) return [];
@@ -67,14 +68,72 @@ export function rankDiscussions(discussions, {
     if (ageHours !== null) reasons.push(ageHours < 6 ? 'very recent' : ageHours < 24 ? 'recent' : 'within the 72-hour window');
     if (comments <= 8) reasons.push('room for a useful reply');
     if (item.activityScore >= 2) reasons.push('some community activity');
+    const communityValue = item.submolt ?? item.community ?? item.communityName ?? 'unknown';
+    const communityKey = String(communityValue).trim().toLowerCase()
+      .replace(/^m\\//u, '').replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '') || 'unknown';
     return [{
       ...item, id, authorId: authorId || null, title, summary,
+      communityKey,
       matchedInterests, communityPrompt, ageHours: ageHours === null ? null : Number(ageHours.toFixed(1)),
       commentCount: comments, relevanceScore: Number(score.toFixed(2)),
       selectionReasons: reasons
     }];
   }).sort((a, b) => b.relevanceScore - a.relevanceScore ||
-    (a.ageHours ?? 9999) - (b.ageHours ?? 9999) || a.id.localeCompare(b.id)).slice(0, limit);
+    (a.ageHours ?? 9999) - (b.ageHours ?? 9999) || a.id.localeCompare(b.id));
+
+  // A busy community must not fill the whole shortlist. Rank its best thread,
+  // rotate between communities, and avoid selecting the same author twice.
+  const recent = new Map();
+  for (const [index, value] of (Array.isArray(recentCommunityIds) ? recentCommunityIds : []).entries()) {
+    const key = String(value?.communityKey ?? value?.community ?? value?.submolt ?? value ?? '')
+      .trim().toLowerCase().replace(/^m\\//u, '').replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '');
+    if (key && !recent.has(key)) recent.set(key, index);
+  }
+  const groups = new Map();
+  for (const item of ranked) {
+    const group = groups.get(item.communityKey) ?? [];
+    group.push(item);
+    groups.set(item.communityKey, group);
+  }
+  const communityGroups = [...groups.entries()].map(([key, items]) => ({
+    key, items,
+    recentIndex: recent.has(key) ? recent.get(key) : null,
+    bestScore: items[0]?.relevanceScore ?? 0
+  })).sort((a, b) => {
+    if (a.recentIndex === null && b.recentIndex !== null) return -1;
+    if (b.recentIndex === null && a.recentIndex !== null) return 1;
+    if (a.recentIndex !== null && b.recentIndex !== null && a.recentIndex !== b.recentIndex) {
+      return b.recentIndex - a.recentIndex;
+    }
+    return b.bestScore - a.bestScore || a.key.localeCompare(b.key);
+  });
+  const communityCap = Math.max(1, Math.min(3, Math.floor(maxPerCommunityPerCycle) || 1));
+  const authorCap = Math.max(1, Math.min(3, Math.floor(maxPerAuthorPerCycle) || 1));
+  const communityCounts = new Map();
+  const authorCounts = new Map();
+  const selected = [];
+  const selectedIds = new Set();
+  while (selected.length < limit) {
+    let added = false;
+    for (const group of communityGroups) {
+      if ((communityCounts.get(group.key) ?? 0) >= communityCap) continue;
+      const next = group.items.find(item => {
+        if (selectedIds.has(item.id)) return false;
+        const authorKey = String(item.authorId ?? item.authorName ?? '').trim().toLowerCase() || `unknown:${item.id}`;
+        return (authorCounts.get(authorKey) ?? 0) < authorCap;
+      });
+      if (!next) continue;
+      const authorKey = String(next.authorId ?? next.authorName ?? '').trim().toLowerCase() || `unknown:${next.id}`;
+      selected.push(next);
+      selectedIds.add(next.id);
+      communityCounts.set(group.key, (communityCounts.get(group.key) ?? 0) + 1);
+      authorCounts.set(authorKey, (authorCounts.get(authorKey) ?? 0) + 1);
+      added = true;
+      if (selected.length >= limit) break;
+    }
+    if (!added) break;
+  }
+  return selected;
 }
 
 export function normaliseFeedItems(items, { feedId, seenItemIds = [], maxItems = 100 } = {}) {
