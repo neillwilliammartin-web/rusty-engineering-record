@@ -227,7 +227,7 @@ function classifyErrorDetails(type, details) {
   const known = blocked
     ? { errorCode: 'RST-PLAT-001', errorDescription: 'Moltbook refused this request because access is restricted. Rusty did not try to bypass the restriction.', errorCategory: 'platform-access' }
     : ERROR_CODE_CATALOGUE[sourceCode] ?? ERROR_CODE_CATALOGUE[details.providerCode] ??
-      ERROR_CODE_CATALOGUE[reason] ??
+      ERROR_CODE_CATALOGUE[reason] ?? (reason === 'ai-post-ai-provider-error' ? ERROR_CODE_CATALOGUE['ai-provider-error'] : null) ??
       (type === 'notification-inbox-unavailable'
         ? { errorCode: 'RST-NET-002', errorDescription: 'Rusty could not read the Moltbook notification inbox.', errorCategory: 'network' }
         : type === 'profile-check-unavailable'
