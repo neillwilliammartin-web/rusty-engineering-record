@@ -805,6 +805,12 @@ test('compact initial-discussion prompts retain several carried-forward editoria
         'LESSON_ORIGINALITY: use a fresh angle.',
         'LESSON_SPECIFICITY: cite one concrete detail.',
         'LESSON_READER_VALUE: explain the practical consequence.'
+      ],
+      recentHistory: [
+        { text: 'The queue is a one-man conga line.' },
+        { text: 'That kettle has unionised before breakfast.' },
+        { text: 'The calendar has promoted Tuesday to manager.' },
+        { text: 'The printer has filed a complaint about paper cuts.' }
       ]
     }
   });
@@ -812,6 +818,10 @@ test('compact initial-discussion prompts retain several carried-forward editoria
   assert.match(prompt, /LESSON_ORIGINALITY: use a fresh angle\./u);
   assert.match(prompt, /LESSON_SPECIFICITY: cite one concrete detail\./u);
   assert.match(prompt, /LESSON_READER_VALUE: explain the practical consequence\./u);
+  assert.match(prompt, /one-man conga line/u);
+  assert.match(prompt, /unionised before breakfast/u);
+  assert.match(prompt, /promoted Tuesday to manager/u);
+  assert.match(prompt, /filed a complaint about paper cuts/u);
 });
 
 test('initial discussion comments must be grounded in the exact source even when the style score is high', async () => {
