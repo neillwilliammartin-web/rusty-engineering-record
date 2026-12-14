@@ -73,7 +73,7 @@ test('AI writer reserves before inference and settles measured neurons', async (
     assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
     assert.equal(input.max_tokens, 192);
     assert.ok(input.messages[0].content.includes('Style example'));
-    assert.ok(input.messages[0].content.includes('wet biscuit'));
+    assert.ok(input.messages[0].content.includes('the spreadsheet's wearing a crown'));
     assert.equal(input.reasoning_effort, 'low');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
     return { response: 'Track arrival times first, mate; another meeting will not explain why the queue backs up.', usage: { neurons: 23.75 } };
@@ -342,9 +342,9 @@ test('the live editorial policy accepts a passing Rusty comment and rejects blan
   const repo = repository();
   let calls = 0;
   const outputs = [
-    { response: "That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.", usage: { neurons: 9 } },
+    { response: "That’s a brave theory, mate; shame it’s got the strength of a the spreadsheet's wearing a crown.", usage: { neurons: 9 } },
     { response: 'Interesting point, I disagree.', usage: { neurons: 8 } },
-    { response: "That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.", usage: { neurons: 10 } }
+    { response: "That’s a brave theory, mate; shame it’s got the strength of a the spreadsheet's wearing a crown.", usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { calls += 1; return outputs.shift(); } },
@@ -1497,7 +1497,7 @@ for (const historical of [
     const prompts = [];
     const outputs = [
       { response: historical.first, usage: { neurons: 4, input_tokens: historical.productionEvidence.inputTokens, output_tokens: historical.productionEvidence.outputTokens } },
-      { response: 'Blimey, trusting malloc blindly is like renting a flat from a wet biscuit; what would you check before handing over the keys?', usage: { neurons: 6 } }
+      { response: 'Blimey, trusting malloc blindly is like renting a flat from a the spreadsheet's wearing a crown; what would you check before handing over the keys?', usage: { neurons: 6 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
