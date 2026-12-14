@@ -34,5 +34,11 @@ test('allows safe state transitions and rejects completed-job retries', () => {
   const completed = jobs.transitionJob(running, 'completed');
   assert.equal(completed.state, 'completed');
   assert.throws(() => jobs.transitionJob(queued, 'completed'), /transition/i);
+  assert.throws(() => jobs.transitionJob(queued, 'completed', { reason: 'manual-completion' }), /transition/i);
+  const readbackCompleted = jobs.transitionJob(queued, 'completed', { reason: 'public-readback-already-confirmed' });
+  assert.equal(readbackCompleted.state, 'completed');
+  const deferred = jobs.transitionJob(queued, 'deferred', { reason: 'readback-wait' });
+  const recovered = jobs.transitionJob(deferred, 'completed', { reason: 'public-readback-confirmed-during-recovery' });
+  assert.equal(recovered.state, 'completed');
   assert.throws(() => jobs.transitionJob(completed, 'queued'), /transition/i);
 });
