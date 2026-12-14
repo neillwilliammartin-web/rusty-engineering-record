@@ -32,3 +32,11 @@ Date: 8 December 2026
 - Verify the redirect handling against a safe read-only staging connection when the isolated test environment is ready.
 - Continue the larger build: connect the AI writer to the full Rusty knowledge context; connect discovered discussions and research to safe queued work; strengthen reports; run full-day and recovery tests.
 - Do not deploy or activate production from this stage alone.
+
+
+## 14 December 2026 — transient read recovery
+
+- Live heartbeat evidence showed intermittent connection failures on idempotent Moltbook GET reads, including the notifications inbox and public comment readback.
+- The read client now allows up to three retries for transient connection failures and timeouts, using bounded exponential backoff (250 ms, 500 ms, then 1,000 ms by default).
+- This retry policy applies only to GET reads. POST actions and one-use verification submissions are never automatically retried.
+- Added offline regression tests for connection recovery and timeout exhaustion. Production rollout remains gated on the exact commit passing the full suite and isolated runtime checks.
