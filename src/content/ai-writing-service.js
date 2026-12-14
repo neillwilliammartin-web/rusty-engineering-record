@@ -210,7 +210,7 @@ function briefStrings(value, maxItems, maxChars) {
 
 function fitCompactWritingBrief(value, maxChars, {
   instructionLimit = 72, repairInstructionLimit = 180, feedbackLimit = 60, feedbackItems = 3,
-  recentHistoryItems = 1, recentHistoryTextChars = 24, preserveFeedback = false
+  ruleItems = 2, ruleTextChars = 48, recentHistoryItems = 1, recentHistoryTextChars = 24, preserveFeedback = false
 } = {}) {
   const source = value && typeof value === 'object' ? value : {};
   const compact = {
@@ -220,7 +220,7 @@ function fitCompactWritingBrief(value, maxChars, {
       ? { draftToRepair: briefText(source.draftToRepair, 80) } : {}),
     ...(typeof source.repairInstruction === 'string' && source.repairInstruction.trim()
       ? { repairInstruction: briefText(source.repairInstruction, repairInstructionLimit) } : {}),
-    rules: briefStrings(source.rules, 2, 48),
+    rules: briefStrings(source.rules, ruleItems, ruleTextChars),
     writingFeedbackRules: briefStrings(source.writingFeedbackRules, feedbackItems, feedbackLimit),
     inspiration: Array.isArray(source.inspiration) ? source.inspiration.slice(0, 1).map(item => ({
       kind: briefText(item?.kind, 18),
@@ -260,7 +260,7 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
     // Compact prompts already state Rusty's voice in their system instruction.
     ...(compactMode ? {} : { voice: briefStrings(source.voice, 3, 80) }),
     ...(compactMode ? {} : { themes: briefStrings(source.themes, 4, 40) }),
-    rules: briefStrings(source.rules, compactNotificationPrompt ? 1 : compactDiscussionPrompt ? 2 : compactCommunityRepairPrompt ? 4 : compactScheduledPostPrompt ? 4 : 10, compactMode ? (compactDiscussionPrompt ? 180 : 48) : 70),
+    rules: briefStrings(source.rules, compactNotificationPrompt ? 1 : compactDiscussionPrompt ? 4 : compactCommunityRepairPrompt ? 4 : compactScheduledPostPrompt ? 4 : 10, compactMode ? (compactDiscussionPrompt ? 180 : 48) : 70),
     instruction: briefText(source.instruction, compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 200 : 400) :
       compactDiscussionPrompt && repairAttempt > 0 ? 260 :
         compactNotificationPrompt && repairAttempt > 0 ? 260 :
@@ -587,6 +587,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
         feedbackLimit: compactDiscussionPrompt ? 180 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 180) : 60,
         feedbackItems: compactScheduledPostPrompt ? 2 : compactDiscussionPrompt ? 4 : 3,
+        ruleItems: compactDiscussionPrompt ? 1 : 2,
+        ruleTextChars: compactDiscussionPrompt ? 460 : 48,
         recentHistoryItems: compactScheduledPostPrompt ? 6 : 1,
         recentHistoryTextChars: compactScheduledPostPrompt ? 120 : 24,
         preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt
