@@ -18,9 +18,66 @@ export function rankAgents(candidates, { interests = [], followedIds = [], block
   }).sort((a, b) => b.relevanceScore - a.relevanceScore || a.id.localeCompare(b.id)).slice(0, remaining);
 }
 
+function selectDiverseDiscussionShortlist(ranked, limit, recentCommunityHistory = []) {
+  const recentCounts = new Map();
+  const recentPosition = new Map();
+  for (let index = 0; index < recentCommunityHistory.length; index += 1) {
+    const community = text(recentCommunityHistory[index]).toLowerCase();
+    if (!community) continue;
+    recentCounts.set(community, (recentCounts.get(community) ?? 0) + 1);
+    if (!recentPosition.has(community)) recentPosition.set(community, index);
+  }
+
+  const remaining = [...ranked];
+  const selected = [];
+  const selectedCommunities = new Set();
+  const selectedAuthors = new Set();
+  while (remaining.length && selected.length < limit) {
+    // Use a different forum whenever one is available. Only relax this rule
+    // when the shortlist has no unused community left.
+    const freshCommunities = remaining.filter(item => {
+      const community = text(item.submolt).toLowerCase();
+      return community && !selectedCommunities.has(community);
+    });
+    let pool = freshCommunities.length ? freshCommunities : remaining;
+
+    // Prefer a different author within the chosen forum pool. This stops a
+    // single prolific account filling the whole shortlist.
+    const freshAuthors = pool.filter(item => {
+      const author = text(item.authorId);
+      return author && !selectedAuthors.has(author);
+    });
+    if (freshAuthors.length) pool = freshAuthors;
+
+    pool.sort((a, b) => {
+      const aCommunity = text(a.submolt).toLowerCase();
+      const bCommunity = text(b.submolt).toLowerCase();
+      const aUse = recentCounts.get(aCommunity) ?? 0;
+      const bUse = recentCounts.get(bCommunity) ?? 0;
+      if (aUse !== bUse) return aUse - bUse;
+      const aRecent = recentPosition.get(aCommunity) ?? Number.MAX_SAFE_INTEGER;
+      const bRecent = recentPosition.get(bCommunity) ?? Number.MAX_SAFE_INTEGER;
+      if (aRecent !== bRecent) return bRecent - aRecent;
+      return b.relevanceScore - a.relevanceScore ||
+        (a.ageHours ?? 9999) - (b.ageHours ?? 9999) ||
+        a.id.localeCompare(b.id);
+    });
+
+    const chosen = pool[0];
+    selected.push(chosen);
+    const community = text(chosen.submolt).toLowerCase();
+    const author = text(chosen.authorId);
+    if (community) selectedCommunities.add(community);
+    if (author) selectedAuthors.add(author);
+    remaining.splice(remaining.indexOf(chosen), 1);
+  }
+  return selected;
+}
+
 export function rankDiscussions(discussions, {
   interests = [], joinedThreadIds = [], mutedThreadIds = [], ownAgentId = null,
-  maxPerHeartbeat = 2, minScore = 1, maxAgeHours = 72, maxComments = 80, now = null
+  maxPerHeartbeat = 2, minScore = 1, maxAgeHours = 72, maxComments = 80,
+  recentCommunityHistory = [], now = null
 } = {}) {
   const wanted = tags(interests);
   const excluded = new Set([...joinedThreadIds, ...mutedThreadIds].map(String));
@@ -74,7 +131,8 @@ export function rankDiscussions(discussions, {
       selectionReasons: reasons
     }];
   }).sort((a, b) => b.relevanceScore - a.relevanceScore ||
-    (a.ageHours ?? 9999) - (b.ageHours ?? 9999) || a.id.localeCompare(b.id)).slice(0, limit);
+    (a.ageHours ?? 9999) - (b.ageHours ?? 9999) || a.id.localeCompare(b.id));
+  return selectDiverseDiscussionShortlist(ranked, limit, recentCommunityHistory);
 }
 
 export function normaliseFeedItems(items, { feedId, seenItemIds = [], maxItems = 100 } = {}) {
