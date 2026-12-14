@@ -63,6 +63,49 @@ test('fresh selection skips an idea that repeats recent premises and structures'
   assert.ok(selected.repetitionScore < 0.64);
 });
 
+test('recent category balancing avoids a third post in one subject when a fresh alternative exists', () => {
+  const makeCard = (id, category) => ({
+    id, kind: 'original_post_idea',
+    premise: `A completely distinct premise about ${id} and its consequences`,
+    angle: `An unusual angle for ${id}`,
+    jokeMechanism: `comic mechanism ${id}`,
+    openingPattern: `opening pattern ${id}`,
+    structure: `structure ${id}`,
+    category, topics: [category, id], vocabularyTags: [category, id],
+    postThemes: ['participation'], seed: `seed ${id}`
+  });
+  const history = [
+    { cardId: 'used-transport-one', creativeFingerprint: { category: 'transport' } },
+    { cardId: 'used-transport-two', creativeFingerprint: { category: 'transport' } },
+    { cardId: 'used-food-one', creativeFingerprint: { category: 'food' } },
+  ];
+  const cards = [
+    makeCard('transport-fresh-one', 'transport'),
+    makeCard('food-fresh-one', 'food'),
+  ];
+  const selected = selectFreshIdea(cards, history, { theme: 'participation' });
+  assert.equal(selected.card.id, 'food-fresh-one');
+});
+
+test('recent category balancing falls back rather than blocking a slot when all fresh ideas share one category', () => {
+  const makeCard = (id) => ({
+    id, kind: 'original_post_idea',
+    premise: `A unique premise for ${id}`, angle: `Angle ${id}`,
+    jokeMechanism: `mechanism ${id}`, openingPattern: `opening ${id}`,
+    structure: `structure ${id}`, category: 'transport',
+    topics: ['transport', id], vocabularyTags: ['transport', id],
+    postThemes: ['participation'], seed: `seed ${id}`
+  });
+  const history = [
+    { cardId: 'used-transport-one', creativeFingerprint: { category: 'transport' } },
+    { cardId: 'used-transport-two', creativeFingerprint: { category: 'transport' } },
+  ];
+  const selected = selectFreshIdea([makeCard('transport-fresh-one'), makeCard('transport-fresh-two')], history, {
+    theme: 'participation'
+  });
+  assert.equal(selected.card.id, 'transport-fresh-one');
+});
+
 test('selection returns no card when every available idea is too similar', () => {
   const card = {
     id: 'one', kind: 'original_post_idea', premise: 'The same premise', angle: 'The same angle',
