@@ -1186,9 +1186,9 @@ function normalizeChallengeSolverOutput(value) {
   };
 }
 
-function deriveRepeatedForceSourceSolution(challengeText) {
+function deriveRepeatedForceSourceSolution(challengeText, questionEvidence = null) {
   const normalizedSource = normalizeEvidence(challengeText);
-  const question = deriveQuestionEvidence(challengeText);
+  const question = deriveQuestionEvidence(challengeText) || questionEvidence;
   const numberWords = [...new Set([...NUMBER_WORD_VALUES.keys()].map(normalizeEvidence))]
     .sort((left, right) => right.length - left.length)
     .map(word => word.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'));
@@ -1232,7 +1232,7 @@ function deriveGroundedEvidence(value, challengeText) {
   const source = normalizeEvidence(challengeText);
   const derivedQuestion = deriveQuestionEvidence(challengeText);
   const questionEvidence = derivedQuestion || existing.qE;
-  const repeatedForceSource = deriveRepeatedForceSourceSolution(challengeText);
+  const repeatedForceSource = deriveRepeatedForceSourceSolution(challengeText, existing.qE);
   if (repeatedForceSource) return { ...item, ...repeatedForceSource };
   const detectedOperations = Object.entries(OPERATOR_INFERENCE_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText))
