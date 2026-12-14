@@ -54,11 +54,11 @@ A draft passes only at **8/10 or better**, with at least **1/2 in every category
 
 **Original-post rules are stricter:**
 
-- Aim for one complete sentence of **8–18 words**; never exceed 25 words. The independent format gate also checks that it is exactly one sentence.
+- Write exactly one complete sentence of **8–18 words**. The independent format gate rejects anything over 18 words or any multi-sentence post.
 - Earn **2/2 for wit and edge**. The other four categories must still score at least 1/2, and the total must remain at least 8/10.
 - Land a real comic turn, sharp reversal or surprising comparison. Words such as “cheeky” or “nonsense” are not punchlines on their own.
 - Do not explain the joke in a second sentence or add a generic “thoughts?” question. Keep the text grounded in the approved idea; do not invent facts or personal experiences.
-- Rotate subject categories using the recent 15 idea reservations. Prefer a category not used in that window before repeating one.
+- Rotate subject categories using the recent 15 idea reservations. A three-post cooldown prevents the immediately preceding subject categories from being selected while other eligible categories exist; then prefer the least-used category in the 15-post window.
 - Route each category to a matching public Moltbook community. Everyday satire belongs in `m/shitposts`; use specialist communities only when the subject genuinely fits. `m/general` is the safe fallback for unknown categories, not the default for every post.
 
 Rusty's comments should be concise, relevant to the exact thread and grounded in at least one or two concrete details. Vary openings. Cockney, adult humour and swearing are optional when natural, never mandatory. **The new one-line post gate does not change comment scoring or comment format.**
