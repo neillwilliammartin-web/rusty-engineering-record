@@ -1012,3 +1012,14 @@ The isolated validation proved D1/lease behaviour, blocked outbound network, sch
 - Notifications were read successfully in both steps (17 items across two pages), and the profile check succeeded. The remaining connection issue is intermittent comment readback, not a blanket Moltbook outage.
 - Heartbeat status: `completed-with-holds`, problem `public-readback-unavailable`; do not call this a PASS.
 - The guarded distance-only speed rule has not yet been exercised by a natural live challenge.
+
+
+## 14 December 2026 — Moltbook read compatibility and numeric evidence
+
+- Current live release commit: `6917ec461e1dbd104d7318c9382aa94f25eb23d1`.
+- Current Worker version: `680a96a1-75e4-48fb-a741-df217013a5ba` (100% traffic). Exact bundle SHA-256: `0b953a66e669646f08a792b73bfc60bfe710bd9c576cf5fa1d34a1e2d23882ed`.
+- API GETs identify the client as `RustyMoltbookAgent/1.0`. GET-only bounded retries and fallback between the two official Moltbook hosts remain in place. Do not add retries to writes or one-use challenge submissions.
+- If a readback fails, the saved diagnostic now tells us whether the alternate official host was tried. Treat missing readback as uncertain, never as proof that a public action failed.
+- Digit evidence may match one unique spelled-out number phrase only when the attached unit is also grounded. No guessing, no ambiguous duplicates, and no relaxation of force-direction or dimensional safeguards.
+- Verified: full offline tests, exact-build reproducibility, isolated D1/network/schedule checks, fresh-isolate restart persistence, and removal of temporary isolated access. Production deployment also verified the exact bundle, intended bindings, 100% traffic and unchanged Cron.
+- Live acceptance remains outstanding until natural scheduled wakes show a fresh public comment confirmed by public readback. No manual wake, replay or test comment.
