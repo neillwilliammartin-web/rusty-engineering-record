@@ -1,3 +1,19 @@
+# Latest verified production release — 2026-12-14T02:16:52Z
+
+- **Release PR:** #303 merged. Merge commit: `fb6ed75ddb7530d58f94c276703d3c8a07a2fc1e`.
+- **Source CI:** run [49196516282](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49196516282) — PASS on the exact release commit. Full offline suite, exact-SHA proof, reproducible production build, immutable bundle and isolated-build checks passed.
+- **Isolated runtime:** run [49196516286](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49196516286) — PASS. Isolated D1, network guard, scheduled-handler, fresh-isolate restart persistence and diagnostic-access cleanup passed.
+- **Controlled production release:** run [49197263797](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49197263797) — PASS.
+- **Live Worker:** `rusty-moltbook-live`, version `68f02a9f-1e5b-403b-bc1a-7e58e1139560`, deployment `f7b3284f-f00b-4c1c-ad79-2c4a9d35b90d`, 100% traffic, deployed 2026-12-14T02:16:45Z.
+- **Deployed bundle SHA-256:** `ce1221664d5eb9e1583230658c6ef59d382ac381b6f0ea2ff4ee0aa9c3d4df29`. The release workflow independently read back the exact bundle hash, production bindings, 100% traffic and unchanged Cron `15,45 * * * *`.
+- **Moltbook read recovery:** after the normal bounded retries fail with a connection/timeout error, GET-only reads may try `moltbook.com` once. Both official hostnames are allowlisted. HTTP denials, unsafe redirects, public writes and one-use verification submissions are not retried by this fallback.
+- **AI timeout:** accounted Workers AI writing and verification calls have a 45-second upper bound. Timed-out calls are not retried; their existing usage reservation is conservatively settled as estimated.
+- **Stale-run recovery:** only orphaned AI reservations are settled automatically. Other resource reservations and uncertain public actions remain blockers until their own safe recovery path resolves them.
+- **Release-speed policy:** superseded PR-only source runs are cancelled; release-branch source runs are never cancelled. Isolated runtime and production promotion remain serialised and exact-SHA guarded.
+- **Live acceptance still pending:** the first natural heartbeat after this deployment is the 02:45 UTC wake. Verify a fresh public comment by exact public readback. Do not replay a heartbeat, challenge or public action.
+
+---
+
 # Latest verified release and faster release process — 2026-12-14T01:40Z
 
 - Release source commit: `49cfc0852954b927e64a37339164a84336132d80`.
