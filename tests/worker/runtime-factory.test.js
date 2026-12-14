@@ -68,7 +68,7 @@ test('runtime builder requires the Moltbook key and account identity', () => {
   assert.throws(() => createRustyWorkerRuntime(env({ MOLTBOOK_DEFAULT_SUBMOLT: '' })), /MOLTBOOK_DEFAULT_SUBMOLT is required/);
 });
 
-test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separate private research budget without making a request at construction', async () => {
+test('runtime connects D1, all 460 post ideas, live Moltbook readers and a separate private research budget without making a request at construction', async () => {
   let requests = 0;
   const runtime = createRustyWorkerRuntime(env(), {
     fetchImpl: async () => { requests += 1; throw new Error('network must not be called during construction'); },
@@ -78,7 +78,7 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   assert.equal(typeof runtime.run, 'function');
   assert.equal(typeof runtime.runScheduledStep, 'function');
   assert.equal(Array.isArray(runtime.ports.ideaCards), true);
-  assert.equal(runtime.ports.ideaCards.length, 300);
+  assert.equal(runtime.ports.ideaCards.length, 460);
   assert.equal(typeof runtime.ports.platform.checkPublicProfile, 'function');
   assert.equal(typeof runtime.ports.platform.readPublic, 'function');
   assert.equal(typeof runtime.ports.notifications.sync, 'function');
