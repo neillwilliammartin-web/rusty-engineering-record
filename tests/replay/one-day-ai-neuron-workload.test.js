@@ -207,7 +207,7 @@ const variedComments = [
   for (const lane of laneNames) laneUsage[lane] = await runtime.repository.getBudgetSnapshot(lane, NOW);
   const communityBudget = laneUsage.aiCommunityComments;
   const notificationBudget = laneUsage.aiNotificationReplies;
-  assert.equal(communityBudget.dailyLimit, 2_160);
+  assert.equal(communityBudget.dailyLimit, 3_540);
   assert.equal(notificationBudget.dailyLimit, 820);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 995);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiInitialDiscussionComments', NOW)).dailyLimit, 1_056);
@@ -297,7 +297,7 @@ test('community work cannot consume the protected notification reserve and each 
 
   let communityBudget = await runtime.repository.getBudgetSnapshot('aiCommunityComments', now);
   let notificationBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplies', now);
-  assert.equal(communityBudget.dailyLimit, 2_160);
+  assert.equal(communityBudget.dailyLimit, 3_540);
   assert.ok(communityBudget.used > 0);
   assert.ok(communityBudget.remaining < communityBudget.dailyLimit);
   assert.equal(notificationBudget.dailyLimit, 820);
