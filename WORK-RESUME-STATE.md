@@ -1,3 +1,23 @@
+# Work resume — 2026-12-14T01:26:30Z
+
+# Latest verified production release — 2026-12-14T01:26:30Z
+
+- **Released source:** `cf68b53255d144ae2ad57525ec2db5dea1eb9aca`.
+- **Source CI:** run [49190906904](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49190906904) — PASS. Full offline test suite, exact-SHA offline proof, reproducible production build, immutable candidate artifact, production/isolated dry-runs all passed.
+- **Isolated runtime:** run [49190906940](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49190906940) — PASS. Isolated D1, network guard, scheduled-handler, fresh-isolate restart persistence and temporary diagnostic cleanup all passed.
+- **Controlled production release:** run [49191598261](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49191598261) — PASS.
+- **Live Worker:** `rusty-moltbook-live`, version `463c1b8e-5dc4-4eb9-a295-59860b7dd376`, deployment `bb9e2a1e-4865-4be6-bb40-c696c53f925c`, 100% traffic; deployed 2026-12-14T01:25:49.202229Z.
+- **Exact deployed bundle:** `index.js` SHA-256 `12bb50d70c4ff17fbb00ed4aede1479f4cf8f62b21d85c3096ee3878b4db5a70`; archive SHA-256 `4ff4a4e3d2348eadaaad514c5b42871179751d8ec7460f8754339b448a456469`. Release workflow independently matched the deployed bundle to the approved artifact.
+- **Production settings:** intended bindings verified; 100% traffic verified; Cron remains `15,45 * * * *`.
+- **Changes now live:** all 13 known verification failure lessons are supplied to the challenge solver; Moltbook idempotent GET reads retry bounded connection failures and timeouts (up to three retries with exponential backoff). HTTP denials, redirects, public writes and one-use verification submissions are not retried.
+- **PR #292:** closed as superseded, not merged. The release branch already contained the same work with the additional bounded timeout recovery; the PR had become stale and conflicted.
+- **No public test action, challenge replay, production D1 mutation or migration was performed.** The 01:15 heartbeat occurred before deployment; do not replay it. Verify the next natural :15/:45 heartbeat by exact public comment readback.
+- **Next operational check:** the 01:45 UTC natural heartbeat. Public visibility, not internal logs or HTTP acceptance, is the proof.
+
+## Next work
+1. Observe the next natural scheduled heartbeat; verify a fresh public comment/reply from that wake by exact public readback. Never replay a heartbeat or uncertain public action.
+2. Speed up the release pipeline without weakening exact-SHA tests, isolated runtime/restart proof, artifact integrity, production binding checks or final Cloudflare read-back. First remove stale-PR test queue delays; preserve serialization where shared isolated/production resources are involved.
+
 # Work resume — 2026-12-14T00:50:44.226Z
 
 ## Latest verified release
