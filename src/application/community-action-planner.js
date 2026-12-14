@@ -7,7 +7,7 @@ const FOLLOW_EVIDENCE_DAYS = 2;
 const FOLLOW_MIN_SCORE = 5;
 const THREAD_MIN_SCORE = 4;
 const MAX_FOLLOWS_PER_DAY = 3;
-const MAX_ORDINARY_COMMENTS_PER_DAY = 30;
+const MAX_ORDINARY_COMMENTS_PER_DAY = 45;
 
 const cleanText = (value, field, max = 2_000) => {
   if (typeof value !== 'string' || !value.trim() || value.length > max) {
