@@ -168,7 +168,7 @@ test('heartbeat report preserves nested summaries emitted by scheduled Profile A
     {
       profile: 'b', outcome: 'completed', workerRunId: 'worker-b',
       agentsFound: 1, feedItemsFound: 0, feedScans: 5, discussionsFound: 2,
-      initialThreadsChecked: 2, initialCommentsQueued: 2, initialCommentsSkipped: 0, followJobsQueued: 0, followCandidatesEligible: 0, followPlanning: null, warningCount: 1
+      initialThreadsChecked: 2, initialCommentsQueued: 2, initialCommentsSkipped: 0, warningCount: 1
     }
   ]);
 });
