@@ -127,6 +127,82 @@ test('does not submit a distance-only speed delta when the independent parse dis
   assert.ok(calls.length >= 2);
 });
 
+
+test('recovers the live noisy one-claw force increase from compact Newton evidence', async () => {
+  const challengeText = String.raw`A] lOoObSsStErr ExE^rTs Lo.bSsT Errr FiFfTy NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?`;
+  const interpretation = {
+    operandA: 50, operandB: 25, operator: '+', confidence: 0.95,
+    aE: '50N', bE: '25N', opE: 'gAiNs TwEnTtY FiV e] MoRe',
+    qE: 'WhAt Is ThE ToTaL FoR^cE?'
+  };
+  const passes = [];
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-live-noisy-force-increase',
+    clock: () => Date.parse('2026-12-14T05:00:00.000Z'),
+    solveChallenge: async (_text, context) => { passes.push(context.pass); return interpretation; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_offline_live_noisy_force_increase',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T05:05:00.000Z'
+  } } }, { actionId: 'offline-live-noisy-force-increase', kind: 'thread-participation' });
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.equal(out.verified, true);
+  assert.deepEqual(passes, [1, 2]);
+  assert.deepEqual(submissions, [{ verification_code: 'moltbook_verify_offline_live_noisy_force_increase', answer: '75.00' }]);
+});
+
+test('compact Newton evidence can verify only when force direction is explicit', async () => {
+  const challengeText = String.raw`ThIs] LoBbStEeR^ ExErTs/ TwEnTy FiVe] NeWtOnS~ PlUs+ FiFtEeN} NeWtOnS<, BoTh FoRcEs AcT In ThE SaMe DiReCtIoN. HoW^ MuCh] ToTaL} ClAw| FoRcE?`;
+  const interpretation = {
+    operandA: 25, operandB: 15, operator: '+', confidence: 1,
+    aE: '25N', bE: '15N', opE: 'plus', qE: 'How much total claw force?'
+  };
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-compact-force-direction-proven',
+    clock: () => Date.parse('2026-12-14T05:00:00.000Z'),
+    solveChallenge: async () => interpretation,
+    fetchImpl: async () => { submissions += 1; return response({ success: true }); }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_offline_compact_force_direction_proven',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T05:05:00.000Z'
+  } } });
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.equal(out.verified, true);
+  assert.equal(submissions, 1);
+});
+
+test('rejects mixed metre and Newton operands even when both numeric phrases are grounded', async () => {
+  const challengeText = String.raw`A lobster travels Fifty metres plus Twenty Five Newtons. What is the total force?`;
+  const interpretation = {
+    operandA: 50, operandB: 25, operator: '+', confidence: 1,
+    aE: '50 metres', bE: '25 Newtons', opE: 'plus', qE: 'What is the total force?'
+  };
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-mixed-metre-newton-units',
+    clock: () => Date.parse('2026-12-14T05:00:00.000Z'),
+    solveChallenge: async () => interpretation,
+    fetchImpl: async () => { submissions += 1; throw new Error('mixed dimensions must never submit'); }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_offline_mixed_metre_newton_units',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T05:05:00.000Z'
+  } } });
+  assert.equal(out.status, 'quarantined');
+  assert.equal(submissions, 0);
+  assert.ok(out.verificationAttempts.every(attempt => attempt.localCheckFailures.length > 0));
+});
+
 test('matches digit evidence to one exact spelled-out source number without repairing the parse', async () => {
   const challengeText = String.raw`A] Lobster exerts TwEnTy FiVe] NeWtOnS~ PlUs+ FiFtEeN} NeWtOnS< during a fight. HoW^ MuCh] ToTaL} ClAw| FoRcE?`;
   const interpretation = {
