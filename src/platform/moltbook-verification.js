@@ -1186,12 +1186,7 @@ function normalizeChallengeSolverOutput(value) {
   };
 }
 
-export function inspectRepeatedForceSourceChallenge(challengeText, questionEvidence = null) {
-  const normalizedSource = normalizeEvidence(challengeText);
-  const question = deriveQuestionEvidence(challengeText) || questionEvidence;
-  const numberWords = [...new Set([...NUMBER_WORD_VALUES.keys()].map(normalizeEvidence))]
-    .sort((left, right) => right.length - left.length)
-    .map(word => word.replace(/[.*+?^${}()|[\\]\\\\]/gu, '\\\\function deriveRepeatedForceSourceSolution(challengeText, questionEvidence = null) {'));
+function deriveRepeatedForceSourceSolution(challengeText, questionEvidence = null) {'));
   const numberPattern = '(?:' + numberWords.join('|') + '|\\\\d+(?:\\\\.\\\\d+)?)';
   const structure = new RegExp('eachlobster(?:um)?has(' + numberPattern +
     ')newtons?clawforceand(' + numberPattern + ')lobster.*?pushtogether', 'u');
