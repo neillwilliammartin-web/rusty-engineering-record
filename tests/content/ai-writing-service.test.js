@@ -76,7 +76,7 @@ test('AI writer reserves before inference and settles measured neurons', async (
     assert.ok(input.messages[0].content.includes('wet biscuit'));
     assert.equal(input.reasoning_effort, 'low');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
-    return { response: "Blimey, that queue's a wet biscuit, but tracking arrivals could save lunch from another meeting.", usage: { neurons: 23.75 } };
+    return { response: "That queue's applied for witness protection; log arrivals before the next meeting.", usage: { neurons: 23.75 } };
   } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'comment', subject: 'A thread about queue delays and repeated meetings', context: 'The queue keeps backing up because no one tracks arrival times.', sourceText: 'The thread discusses queue delays, arrival times and repeated meetings.' });
   assert.equal(called, true);
@@ -413,7 +413,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   const inputs = [];
   const outputs = [
     { response: 'The self-checkout wants a character reference, but its biscuits think that's daft.', usage: { neurons: 10 } },
-    { response: 'The self-checkout wants a character reference, but its biscuits think that's daft.', usage: { neurons: 11 } }
+    { response: "The self-checkout has called a solicitor; the biscuits are refusing to testify.", usage: { neurons: 11 } }
   ];
   const lessons = [
     'LESSON_VALUE: show practical benefit.',
@@ -468,7 +468,7 @@ test('scheduled-post compact prompt carries the ten newest creative fingerprints
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
-      return { response: "The kettle outranks the work calendar, but proper tea breaks could save the office.", usage: { neurons: 14 } };
+      return { response: "The kettle has called a staff meeting; tea breaks now need a majority vote.", usage: { neurons: 14 } };
     } },
     repository: repo, clock, enforceEditorialScore: true
   });
