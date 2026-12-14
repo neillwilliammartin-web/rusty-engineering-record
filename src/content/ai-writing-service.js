@@ -222,7 +222,7 @@ function selectRecentWritingHistory(history, limit) {
 }
 
 function fitCompactWritingBrief(value, maxChars, {
-  instructionLimit = 72, repairInstructionLimit = 180, feedbackLimit = 60, feedbackItems = 3, preserveFeedback = false
+  instructionLimit = 72, repairInstructionLimit = 180, feedbackLimit = 60, feedbackItems = 3, preserveFeedback = false, preserveHistory = false
 } = {}) {
   const source = value && typeof value === 'object' ? value : {};
   const compact = {
@@ -269,10 +269,24 @@ function fitCompactWritingBrief(value, maxChars, {
   if (JSON.stringify(compact).length > maxChars) delete compact.inspiration;
   if (JSON.stringify(compact).length > maxChars) delete compact.ideaPromptPool;
   if (JSON.stringify(compact).length > maxChars) compact.research = compact.research.map(item => ({ title: briefText(item.title, 48), summary: briefText(item.summary, 16) }));
-  if (JSON.stringify(compact).length > maxChars && compact.recentHistory.length > 2) compact.recentHistory = compact.recentHistory.slice(0, 2);
+  if (JSON.stringify(compact).length > maxChars && compact.recentHistory.length > 2) {
+    compact.recentHistory = preserveHistory
+      ? compact.recentHistory.slice(0, 10).map(item => ({
+          createdAt: briefText(item.createdAt, 24),
+          text: briefText(item.text, 54),
+          category: briefText(item.category, 14),
+          premise: briefText(item.premise, 30),
+          angleKey: briefText(item.angleKey, 16),
+          jokeMechanism: briefText(item.jokeMechanism, 16),
+          structureKey: briefText(item.structureKey, 14),
+          openingKey: briefText(item.openingKey, 14),
+          topics: briefStrings(item.topics, 2, 12)
+        }))
+      : compact.recentHistory.slice(0, 2);
+  }
   if (JSON.stringify(compact).length > maxChars) compact.rules = briefStrings(compact.rules, 1, 24);
   if (JSON.stringify(compact).length > maxChars && !preserveFeedback) delete compact.writingFeedbackRules;
-  if (JSON.stringify(compact).length > maxChars) delete compact.recentHistory;
+  if (JSON.stringify(compact).length > maxChars && !preserveHistory) delete compact.recentHistory;
   return compact;
 }
 
@@ -633,7 +647,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         repairInstructionLimit: compactScheduledPostPrompt && inputLimit <= 2_000 ? 150 : 180,
         feedbackLimit: compactDiscussionPrompt ? 180 : compactScheduledPostPrompt ? (inputLimit <= 2_000 ? 50 : 180) : 60,
         feedbackItems: compactScheduledPostPrompt && inputLimit <= 2_000 ? 4 : compactDiscussionPrompt || compactScheduledPostPrompt ? 4 : 3,
-        preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt
+        preserveFeedback: compactDiscussionPrompt || compactScheduledPostPrompt,
+        preserveHistory: compactScheduledPostPrompt
       });
       // Learned editorial rules are protected; optional inspiration and history yield.
       if (retainedWritingFeedbackRules.length && repairAttempt === 0) {
