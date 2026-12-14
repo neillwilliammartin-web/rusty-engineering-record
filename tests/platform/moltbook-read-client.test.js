@@ -428,7 +428,7 @@ test('retries up to two transient connection failures for an idempotent GET', as
   assert.equal(result.data.status, 'claimed');
 });
 
-test('preserves endpoint and retry count when both read-only connection retries fail', async () => {
+test('preserves endpoint and retry count when all three read-only connection retries fail', async () => {
   let calls = 0;
   const client = createMoltbookReadClient({
     apiKey: 'secret',
@@ -442,11 +442,11 @@ test('preserves endpoint and retry count when both read-only connection retries 
     assert.equal(error.code, 'CONNECTION_FAILED');
     assert.equal(error.failureCategory, 'network');
     assert.equal(error.endpoint, '/api/v1/notifications');
-    assert.equal(error.retryAttempts, 2);
+    assert.equal(error.retryAttempts, 3);
     assert.doesNotMatch(error.message, /secret/u);
     return true;
   });
-  assert.equal(calls, 3);
+  assert.equal(calls, 4);
 });
 
 test('does not retry timeouts or HTTP authorization denials', async () => {
