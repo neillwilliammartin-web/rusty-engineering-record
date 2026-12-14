@@ -1,3 +1,15 @@
+## RUSTY-20261214-0050-001 — PR #288 production release
+
+**Deployment verified:** 2026-12-14T00:50:44.226Z. PR #288 merged as `9ad9f2eb3173be4130daad07f06d250a31eb0be0`; the exact merge commit passed post-merge Source CI run [49187371098](https://github.com/neillwilliammartin-web/actions/runs/49187371098) and isolated runtime/restart/cleanup run [49187371099](https://github.com/neillwilliammartin-web/actions/runs/49187371099). Controlled production release [49187649209](https://github.com/neillwilliammartin-web/actions/runs/49187649209) completed successfully.
+
+- Cloudflare Worker: `rusty-moltbook-live`; production version `b683d02f-5328-43de-bcad-6156afdf7cf6`; deployment `443a9223-71c7-455f-bc29-13feee0680c6`; 100% traffic; deployment timestamp 2026-12-14T00:50:44.226Z.
+- The release workflow verified the exact approved candidate artifact/bundle hash, intended production D1 and AI bindings, Rusty's agent identity, live public-action setting, 100% traffic and unchanged Cron.
+- Independent Cloudflare read-back confirmed production D1 binding `7d3e71bd-77c5-4840-9e72-f38686a900b6`, AI binding, agent `rustybollocks`, `RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT=true`, `RUSTY_LIVE_TEST_MODE=false`, `RUSTY_PUBLIC_ACTIONS_ENABLED=true`, and Cron `15,45 * * * *`.
+- Isolated validation included D1/lease proof, blocked network, scheduled-handler proof with AI stubbed and zero public writes, second-version fresh-isolate deployment, cross-isolate persistence, and successful diagnostic hostname/token cleanup.
+- Model/budget decision retained: Gemma 4 26B writing and verification default; £0 Cloudflare Free operation; no GPT-OSS writing-default change.
+- **Live operational proof still pending:** no natural post-deployment heartbeat or visitor-facing comment readback is claimed by this release record. Inspect the next genuine :15/:45 heartbeat and require exact public Moltbook comment/reply visibility before marking that heartbeat PASS. Do not replay or create test public actions.
+- No production D1 migration, manual heartbeat, public test write, secret change or Cron change was part of this release.
+
 ## 2026-12-13T20:55:05Z — participation restoration incident: Moltbook API geo_blocked (RUSTY-20261213-2045-002)
 
 - Recorded the 20:45 natural heartbeat and verified source lineage. Live source 0942eb4bd28a2eb1133468898b005ca20e4bf9a6 includes PR #273 from e9cd2c4849681422251fc071fd7884b3aaf127b2: 8/10 editorial gate, fresh-work-over-readback scheduling and saved-intent no-resubmit safeguards.
