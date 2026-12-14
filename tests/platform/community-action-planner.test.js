@@ -130,7 +130,7 @@ test('planner reads durable daily counts and fails closed when the stored budget
       dayUtc: '2026-12-07',
       buckets: { follow: { committed: 3 }, ordinary_comment: { committed: 29 } }
     }),
-    getBudgetSnapshot: async () => ({ committed: 0 })
+    getBudgetSnapshot: async () => ({ committed: 0, dayUtc: '2026-12-07' })
   };
   const result = await planCommunityActionJobsFromRepository({
     repository, followCandidates: [candidate()], profilesByAgentId: { 'agent-1': profile },
@@ -138,7 +138,7 @@ test('planner reads durable daily counts and fails closed when the stored budget
   });
   assert.equal(result.jobs.length, 1);
   assert.equal(result.jobs[0].kind, 'thread-participation');
-  await assert.rejects(() => planCommunityActionJobsFromRepository({ repository: { getCommunityActionBudgetSnapshot: async () => { throw new Error('store-unavailable'); }, getBudgetSnapshot: async () => ({ committed: 0 }) }, now }), /store-unavailable/u);
+  await assert.rejects(() => planCommunityActionJobsFromRepository({ repository: { getCommunityActionBudgetSnapshot: async () => { throw new Error('store-unavailable'); }, getBudgetSnapshot: async () => ({ committed: 0, dayUtc: '2026-12-07' }) }, now }), /store-unavailable/u);
   await assert.rejects(() => planCommunityActionJobsFromRepository({ repository: { getCommunityActionBudgetSnapshot: async () => ({ dayUtc: '2026-12-06', buckets: { follow: { committed: 0 }, ordinary_comment: { committed: 0 } } }), getBudgetSnapshot: async () => ({ committed: 0 }) }, now }), /incomplete|different UTC day/u);
   await assert.rejects(() => planCommunityActionJobsFromRepository({ repository: { getCommunityActionBudgetSnapshot: async () => ({ dayUtc: '2026-12-07', buckets: { follow: { committed: 0 }, ordinary_comment: { committed: 0 } } }) }, now }), /incomplete/u);
 });
