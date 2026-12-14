@@ -85,8 +85,8 @@ test('solver receives every distinct recorded local verification failure, not on
     const instruction = VERIFICATION_LESSON_GUIDANCE[key];
     if (instruction.length < 90) assert.ok(capturedPrompt.includes(instruction.slice(0, 32)), key);
   }
-  assert.equal((capturedPrompt.match(/Failure lesson:/gu) ?? []).length, 13);
-  assert.ok(capturedPrompt.length <= 3_000);
+  assert.equal((capturedPrompt.match(/^Rule:/gmu) ?? []).length, 13);
+  assert.ok(capturedPrompt.length <= 2_300);
 });
 
 test('learning guidance keeps distinct failure classes instead of repeating the same recent record', () => {
