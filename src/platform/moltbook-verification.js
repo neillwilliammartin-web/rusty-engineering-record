@@ -1572,6 +1572,11 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     normalizeEvidence(rawEvidence.operandA) === normalizeEvidence(countedForceScale.aE) &&
     normalizeEvidence(rawEvidence.operandB) === normalizeEvidence(countedForceScale.bE) &&
     normalizeEvidence(rawEvidence.operation) === normalizeEvidence(countedForceScale.opE));
+  // 'Push together' is not proof that different objects act in one direction.
+  // Accept it only when the source-grounded same-entity count above proves a scalar multiplier.
+  if (normalizeEvidence(challengeText).includes('pushtogether') && !countedForceScaleEvidence) {
+    return fail('force-source-count-not-grounded');
+  }
   if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return fail('multiple-or-conflicting-operation-cues');
   // "Total force" is a source-grounded request for a resultant, but it
   // does not establish vector direction. Recognise it as operation evidence
