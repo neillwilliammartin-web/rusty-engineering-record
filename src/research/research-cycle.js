@@ -696,9 +696,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         ...muted.map(item => item.subjectId), ...temporarilySkipped, ...openThreadKeys
       ].filter(Boolean))];
       const recentCommunityIds = [
-        ...candidates.filter(item => item.status === 'join-queued' &&
-          (item.communityKey || item.community || item.submolt))
-          .sort((a, b) => Date.parse(b.joinDraftedAt ?? b.createdAt ?? '') - Date.parse(a.joinDraftedAt ?? a.createdAt ?? ''))
+        ...conversations.filter(item => item.communityKey || item.community || item.submolt)
+          .sort((a, b) => Date.parse(b.lastActivityAt ?? b.joinedAt ?? b.createdAt ?? '') -
+            Date.parse(a.lastActivityAt ?? a.joinedAt ?? a.createdAt ?? ''))
           .map(item => item.communityKey ?? item.community ?? item.submolt),
         ...joined.map(item => item.communityKey ?? item.community ?? item.submolt).filter(Boolean)
       ].slice(0, 30);
@@ -734,7 +734,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           id: `discussion-candidate:${item.id}`, kind: 'discussion-candidate', lane: 'moltbook',
           subjectId: item.id, title: String(item.title ?? 'Untitled discussion').slice(0, 200),
           url: item.url ?? null, score: item.relevanceScore, status: 'discovered', createdAt: observedAt,
-          community: String(item.submolt ?? item.community ?? '').trim().slice(0, 80) || null,
+          community: String(item.submolt ?? item.community ?? item.communityName ?? '').trim().slice(0, 80) || null,
           communityKey: item.communityKey ?? null,
           draftQaAttemptCount: priorQaAttemptCount,
           draftQaFeedback: priorQaFeedback,
