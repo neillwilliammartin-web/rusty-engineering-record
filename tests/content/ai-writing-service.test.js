@@ -757,10 +757,11 @@ for (const scenario of [
     assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /two precise details from this thread/i);
-      assert.match(firstPrompt, /thread-specific dry cue/i);
-      assert.match(firstPrompt, /never force a joke, contrast, question, slang or catchphrase/i);
-      assert.match(firstPrompt, /two precise details from this thread/i);
+      assert.match(firstPrompt, /one specific thread detail/i);
+      assert.match(firstPrompt, /cheeky, funny observation or quick retort/i);
+      assert.match(firstPrompt, /plain-English answer with a dry edge/i);
+      assert.match(firstPrompt, /technical jargon unless the thread genuinely needs it/i);
+      assert.match(firstPrompt, /never force a joke/i);
       assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
