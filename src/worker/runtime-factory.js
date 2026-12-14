@@ -470,7 +470,7 @@ export function createRustyWorkerRuntime(env, {
   });
   const draftWithSharedWritingMaterials = async (input = {}, kind, lane) => {
     const { sharedCreativeContext: precomputedContext, ...draftInput } = input;
-    const compactNotification = input.purpose === 'notification-reply' || input.compactPrompt === true;
+    const compactNotification = ['community-comment', 'conversation-follow-up', 'notification-reply'].includes(input.purpose) || input.compactPrompt === true;
     const includeSharedBrief = input.compactPrompt === 'initial-discussion' || compactNotification ||
       input.purpose === 'conversation-follow-up' ||
       input.purpose === 'research-recommendation';
