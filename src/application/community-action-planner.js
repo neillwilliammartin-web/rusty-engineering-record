@@ -104,6 +104,8 @@ export function createThreadParticipationJob({ discussion, ownAgentId, commentDr
       budgetClass: 'ordinary-comment',
       relevanceScore: discussion.relevanceScore,
       threadTitle: typeof discussion.title === 'string' ? discussion.title.slice(0, 300) : '',
+      threadCommunity: typeof (discussion.submolt ?? discussion.community) === 'string'
+        ? String(discussion.submolt ?? discussion.community).slice(0, 80) : null,
       threadAuthorId: discussion.authorId ?? null,
       threadAuthorName: discussion.authorName ?? null,
       threadUrl: discussion.url ?? null,
