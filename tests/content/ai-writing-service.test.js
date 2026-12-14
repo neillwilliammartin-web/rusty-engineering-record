@@ -76,7 +76,7 @@ test('AI writer reserves before inference and settles measured neurons', async (
     assert.ok(input.messages[0].content.includes('wet biscuit'));
     assert.equal(input.reasoning_effort, 'low');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
-    return { response: 'Track arrival times first, mate; another meeting will not explain why the queue backs up.', usage: { neurons: 23.75 } };
+    return { response: 'Track arrival times first, mate; another meeting is daft, but the queue still grows.', usage: { neurons: 23.75 } };
   } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'comment', subject: 'A thread about queue delays and repeated meetings', context: 'The queue keeps backing up because no one tracks arrival times.', sourceText: 'The thread discusses queue delays, arrival times and repeated meetings.' });
   assert.equal(called, true);
@@ -652,7 +652,7 @@ test('comment drafts use a short one-liner brief and a smaller output limit', as
   assert.match(request.messages[0].content, /8–18 words/u);
   assert.match(request.messages[0].content, /never more than 25/u);
   assert.doesNotMatch(request.messages[0].content, /26–70 words/u);
-  assert.match(request.messages[0].content, /therapist/);
+  assert.match(request.messages[0].content, /do not explain the joke|turn every reply into a diagnosis/iu);
 });
 
 
@@ -751,7 +751,7 @@ for (const scenario of [
     assert.match(firstPrompt, /sharp, proportionate comeback/i);
     assert.match(firstPrompt, /challenge the (?:claim|point)/i);
     assert.match(firstPrompt, /adult humour and natural swearing/i);
-    assert.match(firstPrompt, /no threats, harassment, hateful slurs/i);
+    assert.match(firstPrompt, /no threats, harassment or hateful slurs/i);
     assert.match(firstPrompt, /Vary the opening/i);
     assert.match(firstPrompt, /plain everyday English|plain, conversational British English/iu);
     assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
@@ -760,7 +760,7 @@ for (const scenario of [
       assert.match(firstPrompt, /one precise detail from this thread|one specific detail from the thread/iu);
       assert.match(firstPrompt, /dry aside|cheeky comparison|playful disagreement/iu);
       assert.match(firstPrompt, /do not force a joke, question, contrast or slang/i);
-      assert.doesNotMatch(firstPrompt, /two precise details from this thread/i);
+      assert.doesNotMatch(firstPrompt, /one precise detail from this thread/i);
       assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
@@ -1193,7 +1193,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(calls, 2);
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
-  assert.match(prompts[1], /Make the line sound like Rusty’s natural, dry British voice/u);
+  assert.match(prompts[1], /Make the line sound naturally like Rusty/u);
   assert.match(prompts[1], /Use dry wit or a playful turn only when it naturally fits/u);
   assert.match(prompts[1], /cheeky and recognisable/u);
   assert.match(prompts[1], /Use dry wit or a playful turn only when it naturally fits/u);
@@ -1520,7 +1520,7 @@ for (const historical of [
       assert.match(prompts[0].messages[0].content, /8\/10/u);
     } else {
     const repairPrompt = prompts[1].messages[0].content;
-    assert.match(repairPrompt, /two precise details from the thread/u);
+    assert.match(repairPrompt, /one precise detail from the thread/u);
     assert.match(repairPrompt, /dry observation or playful turn/u);
     assert.match(repairPrompt, /natural, dry British voice/u);
     assert.match(repairPrompt, /Apply the failed-category lessons in Brief without turning the reply into a checklist/u);
