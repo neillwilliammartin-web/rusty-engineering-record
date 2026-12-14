@@ -1894,6 +1894,7 @@ export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'multiple-or-conflicting-operation-cues': 'Use one complete, unambiguous operation cue. Ignore unrelated names, OCR fragments and partial-word coincidences; conflicting cues mean hold.',
   'operation-evidence-not-grounded': 'Quote the operation cue exactly from the challenge; never substitute a paraphrase that is absent from the source.',
   'operation-evidence-not-recognised': 'Use only an operation supported by the wording or symbol. For “push together”, multiply only when the per-source noun and counted noun clearly match; otherwise hold.',
+  'force-source-count-not-grounded': 'A force multiplier is valid only when the same entity is explicitly named for both the stated per-entity force and the counted group; otherwise hold.',
   'operation-symbol-or-cue-not-grounded': 'Quote the operation cue or symbol from the source; do not infer an operation from the word total alone.',
   'force-direction-ambiguous': 'Force vectors need explicit same/opposite direction; a total force question does not establish direction. A same-source count is a scalar multiplier only when both source nouns match.',
   'same-operand-evidence-not-distinct': 'Prove the two operands are separate occurrences in the challenge, not one phrase reused twice.',
