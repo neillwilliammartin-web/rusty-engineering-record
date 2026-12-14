@@ -500,7 +500,8 @@ export function createMoltbookNotificationSynchronizer({
           endpoint: typeof error?.endpoint === 'string' ? error.endpoint : null,
           platformError: typeof error?.platformError === 'string' ? error.platformError : null,
           platformHint: typeof error?.platformHint === 'string' ? error.platformHint : null,
-          responseBodyKind: typeof error?.responseBodyKind === 'string' ? error.responseBodyKind : null
+          responseBodyKind: typeof error?.responseBodyKind === 'string' ? error.responseBodyKind : null,
+          responsePreview: typeof error?.responsePreview === 'string' ? error.responsePreview : null
         };
       }
 
@@ -586,6 +587,21 @@ export function createMoltbookNotificationSynchronizer({
         notificationPagesRead,
         notificationPagesRemaining,
         notificationInboxReadFailed,
+        reason: notificationInboxReadFailed
+          ? notificationInboxReadError?.code === 'INVALID_RESPONSE'
+            ? 'moltbook-notifications-response-had-no-valid-list' : 'moltbook-notifications-read-failed'
+          : null,
+        errorCode: notificationInboxReadError?.code ?? null,
+        retryAttempts: notificationInboxReadError?.retryAttempts ?? null,
+        fallbackHostTried: notificationInboxReadError?.fallbackHostTried === true,
+        errorMessage: notificationInboxReadError?.message ?? null,
+        errorStatus: notificationInboxReadError?.status ?? null,
+        failureCategory: notificationInboxReadError?.failureCategory ?? null,
+        errorEndpoint: notificationInboxReadError?.endpoint ?? null,
+        platformError: notificationInboxReadError?.platformError ?? null,
+        platformHint: notificationInboxReadError?.platformHint ?? null,
+        responseBodyKind: notificationInboxReadError?.responseBodyKind ?? null,
+        responsePreview: notificationInboxReadError?.responsePreview ?? null,
         notificationInboxReadErrorCode: notificationInboxReadError?.code ?? null,
         notificationInboxRetryAttempts: notificationInboxReadError?.retryAttempts ?? null,
         notificationInboxFallbackHostTried: notificationInboxReadError?.fallbackHostTried === true,
