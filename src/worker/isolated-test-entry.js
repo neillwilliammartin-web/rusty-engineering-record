@@ -489,7 +489,9 @@ export default {
         }, { status: 500 });
       }
     }
-    if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
+    if (request.method !== 'GET' && !(url.pathname === '/d1-replay' && request.method === 'POST')) {
+      return new Response('Method not allowed', { status: 405 });
+    }
     if (url.pathname === '/health') {
       const diagnosticToken = env.RUSTY_ISOLATED_TEST_TOKEN;
       return Response.json({
