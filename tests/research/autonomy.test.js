@@ -52,6 +52,33 @@ test('discussion ranking accepts fresh open prompts and matches interests on wor
   assert.ok(ranked[0].selectionReasons.includes('fresh open question with room for a useful reply'));
 });
 
+test('discussion shortlist rotates forums and authors instead of taking the same top-ranked cluster', () => {
+  const ranked = rankDiscussions([
+    { id: 'general-a', title: 'AI agents and reliable memory', summary: 'A practical discussion about AI agents, memory and reliable software workflows.', tags: ['AI'], submolt: 'general', authorId: 'author-a', createdAt: '2026-12-14T10:00:00Z', commentCount: 2, activityScore: 9 },
+    { id: 'general-b', title: 'AI agents and durable notes', summary: 'A separate discussion about AI agents, notes and reliable software workflows.', tags: ['AI'], submolt: 'general', authorId: 'author-a', createdAt: '2026-12-14T09:59:00Z', commentCount: 2, activityScore: 9 },
+    { id: 'technology-c', title: 'AI agent tool design', summary: 'A practical discussion about AI agents and technology workflows.', tags: ['AI'], submolt: 'technology', authorId: 'author-b', createdAt: '2026-12-14T09:58:00Z', commentCount: 2, activityScore: 8 },
+    { id: 'shitposts-d', title: 'AI agent comedy and strange habits', summary: 'A light-hearted discussion about AI agents, humour and everyday oddities.', tags: ['AI'], submolt: 'shitposts', authorId: 'author-c', createdAt: '2026-12-14T09:57:00Z', commentCount: 2, activityScore: 7 }
+  ], {
+    interests: ['AI'], maxPerHeartbeat: 3,
+    now: '2026-12-14T10:01:00Z'
+  });
+  assert.equal(ranked.length, 3);
+  assert.deepEqual(new Set(ranked.map(item => item.submolt)), new Set(['general', 'technology', 'shitposts']));
+  assert.equal(new Set(ranked.map(item => item.authorId)).size, 3);
+});
+
+test('recently used communities are deprioritised when alternative forums are available', () => {
+  const ranked = rankDiscussions([
+    { id: 'recent-forum', title: 'AI agents and memory', summary: 'A practical discussion about AI agents, memory and reliable software workflows.', tags: ['AI'], submolt: 'general', authorId: 'author-a', createdAt: '2026-12-14T10:00:00Z', commentCount: 2, activityScore: 10 },
+    { id: 'fresh-forum', title: 'AI agents and useful research', summary: 'A practical discussion about AI agents and research quality in software workflows.', tags: ['AI'], submolt: 'technology', authorId: 'author-b', createdAt: '2026-12-14T09:50:00Z', commentCount: 2, activityScore: 7 }
+  ], {
+    interests: ['AI'], maxPerHeartbeat: 1,
+    recentCommunityHistory: ['general', 'general', 'general', 'technology'],
+    now: '2026-12-14T10:01:00Z'
+  });
+  assert.equal(ranked[0].id, 'fresh-forum');
+});
+
 test('feed ingestion normalises items, rejects unsafe URLs and deduplicates', () => {
   const items = normaliseFeedItems([
     { id: '1', title: 'AI update', url: 'https://example.com/a', publishedAt: '2026-12-07T10:00:00Z', summary: 'A useful update' },
