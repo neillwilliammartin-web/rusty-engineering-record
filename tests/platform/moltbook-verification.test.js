@@ -1030,9 +1030,9 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Only a unitless speed-change amount may inherit the established speed unit; never convert an explicit distance unit into speed.'));
  assert.ok(prompt.includes('Same named force sources counted together are a scalar multiplier; different force sources require explicit same/opposite direction. Ambiguity means hold.'));
  assert.ok(prompt.includes('Quote the exact final question in qE and the exact source cue or symbol in opE. Ignore names, OCR fragments and partial words; hold conflicting cues.'));
- assert.match(prompt,/Missing or conflicting cues/iu);
+ assert.match(prompt,/Hold missing or conflicting cues/iu);
  assert.ok(prompt.includes('Quote each complete number phrase in aE/bE with its unit or counted noun'));
- assert.match(prompt,/confidence below 0.95/iu);
+ assert.match(prompt,/confidence must be >=0.95/iu);
  assert.ok(prompt.length <= 2_800, `verification prompt was ${prompt.length} characters`);
 });
 
@@ -1060,10 +1060,10 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.ok(prompt.includes('Quote each complete number phrase in aE/bE with its unit or counted noun'));
  assert.match(prompt, /Addition\/subtraction require compatible dimensions; multiplication may combine two explicitly quoted units/iu);
  assert.ok(prompt.includes('Same named force sources counted together are a scalar multiplier; different force sources require explicit same/opposite direction. Ambiguity means hold.'));
- assert.ok(prompt.includes('Use complete operation phrases/symbols only'));
+ assert.ok(prompt.includes('Quote the exact final question in qE and the exact source cue or symbol in opE'));
  assert.ok(prompt.includes('Hold missing or conflicting cues; confidence must be >=0.95. Never guess, mix dimensions or inflate confidence.'));
  assert.match(prompt, /Never guess, mix dimensions or inflate confidence./iu);
- assert.match(prompt, /Compounds stay whole \(twenty-five=25\)/u);
+ assert.match(prompt, /Keep compound numbers whole/u);
  assert.match(prompt, /Factor of N means multiply/u);
  assert.ok(prompt.includes('Only a unitless speed-change amount may inherit the established speed unit; never convert an explicit distance unit into speed.'));
  assert.match(prompt, /finite numeric operands/u);
@@ -1550,8 +1550,8 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.input.max_tokens, 192);
   assert.match(captured.input.messages[0].content, /finite numeric operands/u);
   assert.match(captured.input.messages[0].content, /no nested objects/iu);
-  assert.match(captured.input.messages[0].content, /despite OCR noise; with its unit or counted noun/iu);
-  assert.match(captured.input.messages[0].content, /Quote full numeric phrases exactly in aE\/bE/iu);
+  assert.match(captured.input.messages[0].content, /with its unit or counted noun/iu);
+  assert.match(captured.input.messages[0].content, /Quote each complete number phrase in aE\/bE/iu);
 });
 
 test('normalises unambiguous Workers AI scalar and evidence wrappers without weakening local checks', async () => {
