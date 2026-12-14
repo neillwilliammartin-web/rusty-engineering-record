@@ -6,6 +6,38 @@ import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFA
 const c={verification_code:'moltbook_verify_abc123',challenge_text:'A lobster swims at twenty metres per second then slows by five metres per second. What is the new speed?',expires_at:'2026-12-08T02:00:00Z'};
 const s={operandA:20,operator:'-',operandB:5,confidence:1,aE:'twenty metres per second',bE:'five metres per second',opE:'slows by',qE:'new speed',interpretation:'The swimmer slows by five metres per second.'};
 const response=(body,status=200)=>({ok:status>=200&&status<300,status,text:async()=>JSON.stringify(body)});
+
+test('recovers the 07:45 noisy same-lobster force multiplier from exact source evidence', async () => {
+  const challengeText = "EaCh] LoOooB.StErR Um^ HaS/ tHiRtY TWo {nOoToNs} ClAw| FoRce~ AnD- TwO <lo.bSt ErrR> LoBoRs/ PuSh\\\\ ToGeThEr, WhAt'S] ToTaL^ FoRcE?";
+  const wrongFirstRead = {
+    operandA: 32, operandB: 2, operator: '+', confidence: 0.95,
+    aE: '32{nOoToNs}', bE: '2',
+    opE: 'TwO <lo.bSt ErrR> LoBoRs/ PuSh\\\\ ToGeThEr',
+    qE: "WhAt'S] ToTaL^ FoRcE?"
+  };
+  const calls = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-14T08:00:00Z'),
+    solveChallenge: async () => wrongFirstRead,
+    fetchImpl: async (_url, init) => {
+      calls.push(JSON.parse(init.body));
+      return response({ success: true, content_type: 'comment', content_id: 'noisy-force-proof' });
+    }
+  });
+  const out = await handler({
+    success: true,
+    data: { verification: {
+      verification_code: 'moltbook_verify_noisy_force',
+      challenge_text: challengeText,
+      expires_at: '2026-12-14T09:00:00Z'
+    } }
+  });
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].answer, '64.00');
+});
+
 test('extracts challenge and treats absent challenge as none',()=>{
  assert.equal(extractMoltbookVerificationChallenge({data:{verification:c}}).verificationCode,c.verification_code);
  assert.equal(extractMoltbookVerificationChallenge({data:{id:'p1'}}),null);
