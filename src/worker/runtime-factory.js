@@ -51,6 +51,7 @@ const NOTIFICATION_QUALITY_FEEDBACK_RULES = Object.freeze({
   'editorial-personality-needs-improvement': 'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
   'editorial-reader-value-needs-improvement': 'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
   'editorial-wit-and-edge-needs-improvement': 'Add a fresh, fair contrast or playful turn that fits this discussion; avoid bland agreement and forced humour.',
+  'editorial-comment-too-technical': 'Rewrite in plain British English; remove jargon piles and explain any essential technical term with a simple everyday comparison.'
   'recommendation-incomplete': 'Include all six required recommendation sections and meet the minimum evidence length.'
 });
 
