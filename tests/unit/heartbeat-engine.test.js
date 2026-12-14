@@ -597,7 +597,8 @@ test('post heartbeat holds a legacy saved AI draft below the current editorial g
   });
   const baseDraft = selectPostDraft(selected.card, {
     createdAt: now, postSlotKey: slot.key
-  });  const weakText = 'The office has added another dashboard for every meeting. The calendar has a new colour, the printer has a new label, and the filing cabinet has a new reminder. Everyone seems very pleased with the new system.';
+  });
+  const weakText = 'The office has added another dashboard for every meeting. The calendar has a new colour, the printer has a new label, and the filing cabinet has a new reminder. Everyone seems very pleased with the new system.';
   await ideaRepository.savePostDraft({
     ...baseDraft,
     draftId: 'AI-legacy-below-current-editorial-score',
@@ -1196,7 +1197,8 @@ test('saved notification replies stay runnable when inbox sync is intentionally 
   blocked.ports.notifications = { async sync() { throw new Error('the inbox read really failed'); } };
   const held = await engine.runHeartbeat({
     runId: 'worker-notification-failed-read',
-    logicalHeartbeatId: 'rusty-normal-20261209081500000',    isContinuation: true,
+    logicalHeartbeatId: 'rusty-normal-20261209081500000',
+    isContinuation: true,
     notificationSyncSummary: { available: false },
     leaseMs: 60_000,
     jobs: [unread],
@@ -1595,7 +1597,8 @@ test('a due deferred post can be retried and deferred again without an invalid s
       postSlotName: slot.name,
       postSlotKey: slot.key,
       postDraftAttemptCount: 1
-    },    scheduledAt: '2026-12-13T12:00:00.000Z',
+    },
+    scheduledAt: '2026-12-13T12:00:00.000Z',
     createdAt: '2026-12-13T12:00:00.000Z'
   });
   const limits = createLimitTable({
@@ -1994,7 +1997,8 @@ test('readback-only recovery uses the saved outcome timestamp for an old comment
   });
   const jobs = [createJob({
     id, idempotencyKey, priority: 2, state: 'queued',
-    reason: 'retrying-readback-only-recovery',    kind: 'ordinary-comment', sourceId: 'parent-post', payload,
+    reason: 'retrying-readback-only-recovery',
+    kind: 'ordinary-comment', sourceId: 'parent-post', payload,
     createdAt: jobCreatedAt
   })];
   let readbackCalls = 0;
