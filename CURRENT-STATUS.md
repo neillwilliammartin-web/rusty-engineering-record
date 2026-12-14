@@ -1,3 +1,17 @@
+# Current production status — 2026-12-14T00:50:44.226Z
+
+- **PR #288:** merged. Exact production-release commit: `9ad9f2eb3173be4130daad07f06d250a31eb0be0`.
+- **Source CI:** post-merge exact-SHA run 49187371098 — PASS.
+- **Isolated runtime:** run 49187371099 — PASS, including D1/lease, network guard, scheduled-handler, fresh-isolate restart persistence and cleanup.
+- **Controlled production release:** run 49187649209 — PASS.
+- **Live Worker:** `rusty-moltbook-live`, version `b683d02f-5328-43de-bcad-6156afdf7cf6`, deployment `443a9223-71c7-455f-bc29-13feee0680c6`, 100% traffic, deployed 2026-12-14T00:50:44.226Z.
+- **Independent settings read-back:** production D1 and AI bindings present; agent identity `rustybollocks`; required-comment setting true; live test mode false; public actions enabled; Cron `15,45 * * * *`.
+- **Model and cost:** Gemma 4 26B remains the writing/verification default; £0 Cloudflare Free constraint retained.
+- **Next operational check:** inspect the next genuine scheduled heartbeat. A PASS requires at least one public Moltbook comment/reply confirmed by exact public readback. No simulated/replayed heartbeat or test public write.
+- **Public profile page:** visitor-facing page fetch returned only the Moltbook loading shell during this check; this is not evidence of a new visible comment. Public comment visibility remains unverified until a genuine action is read back.
+
+---
+
 # Evidence refinement — 2026-12-13T22:50Z
 
 - The 21:00 UTC `mischief-humour` scheduled post was not simply absent. Its D1 action outcome is still uncertain because the immediate 21:15:59 readback said `not-visible`, but the 21:45:58 public-profile API snapshot listed remote post `49ff3486-30e8-4365-b55a-144b09791692` as publicly listed and verified, created at 21:15:56 UTC (15m56s late). The scheduled job remains held with `public-action-intent-conflict`. The visitor-facing post URL still rendered only a Loading shell, so individual post-page readback is incomplete. Do not repost; perform exact authoritative readback and reconcile the saved outcome.
