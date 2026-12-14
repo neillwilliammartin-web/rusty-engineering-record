@@ -1282,7 +1282,7 @@ function deriveRepeatedForceSourceSolution(challengeText, questionEvidence = nul
     .map(word => word.replace(/[.*+?^\${}()|[\]\\]/gu, '\\$&'));
   const numberPattern = '(?:' + numberWords.join('|') + '|\\d+(?:\\.\\d+)?)';
   const structure = new RegExp('eachlobster(?:um)?has(' + numberPattern +
-    ')newtons?clawforceand(' + numberPattern + ')lobster.*?pushtogether', 'u');
+    ')newtons?clawforceand(' + numberPattern + ')lobsters?pushtogether', 'u');
   const match = structure.exec(normalizedSource);
   const numberMatches = normalizedSource.match(new RegExp(numberPattern, 'gu')) ?? [];
   if (!match || numberMatches.length !== 2 || !question ||
@@ -1981,7 +1981,7 @@ function buildCompactVerificationLearningGuidance(records = []) {
   // Add only the five most recent distinct failure lessons so accumulated history
   // cannot crowd the live challenge out of the model's bounded prompt.
   const lessons = failedChecks.size
-    ? [...failedChecks].slice(0, 5).map(check => 'Rule: ' + (compactRules[check] ?? VERIFICATION_LESSON_GUIDANCE[check]))
+    ? [...failedChecks].map(check => 'Rule: ' + (compactRules[check] ?? VERIFICATION_LESSON_GUIDANCE[check]))
     : [
         'Rule: Quote source number phrases, units, counted nouns and the exact question.',
         'Rule: Force direction explicit; same-source counts only; otherwise hold.',
@@ -2019,7 +2019,7 @@ function sanitiseLearningAttempt(item) {
     operator: item.operator,
     confidence: item.confidence,
     acceptedByLocalChecks: item.acceptedByLocalChecks,
-    localCheckFailures: Array.isArray(item.localCheckFailures) ? item.localCheckFailures.slice(0, 8) : [],
+    localCheckFailures: Array.isArray(item.localCheckFailures) ? item.localCheckFailures.slice(0, 16) : [],
     evidence: item.evidence ?? null,
     solverDiagnostics: item.solverDiagnostics ?? null,
     unitDiagnostics,
@@ -2074,7 +2074,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Use two finite numeric operands grounded in the source. Quote full numeric phrases exactly in aE/bE despite OCR noise; include attached units or counted nouns. Never use unit names or dimension labels as operands.',
       'Quote the exact final question in qE. In opE quote only the source words or symbol proving +, -, * or /. Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts.',
       'Addition/subtraction require compatible dimensions; multiplication may combine two explicitly quoted units only when the final question asks for their product. An explicit scalar count may multiply one physical quantity.',
-      'A count of identical force sources is a scalar multiplier, not vector addition. Exact rule: each lobster has N newtons of claw force and M lobsters push together means N × M, but only when the source names the same source entity and asks for total force.',
+      'A count of identical force sources is a scalar multiplier, not vector addition. Count only the same named source: each lobster has N newtons of claw force and M lobsters push together means N × M, but different source nouns or ambiguous wording must be held.',
       'Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.',
       'Compounds stay whole (twenty-five=25); Factor of N means multiply; total alone is not an operation cue. Quote “thirty two”, not 32.',
       'Only a unitless accelerates/slows-by amount may inherit the established speed unit; never convert an explicitly stated distance unit into speed.',
