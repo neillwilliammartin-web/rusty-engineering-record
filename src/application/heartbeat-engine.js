@@ -164,7 +164,7 @@ const PUBLIC_ACTION_PAYLOAD_FIELDS = Object.freeze({
   post: ['text', 'content', 'submolt', 'title', 'ideaPremise', 'url'],
   'ordinary-comment': ['postId', 'text', 'content', 'parentCommentId', 'parent_id'],
   'notification-reply': ['postId', 'text', 'content', 'parentCommentId', 'parent_id'],
-  'thread-participation': ['threadId', 'commentText', 'parentCommentId'],
+  'thread-participation': ['threadId', 'commentText', 'parentCommentId', 'submolt'],
   'follow-agent': ['agentName'],
   vote: ['targetType', 'targetId', 'direction']
 });
@@ -1076,11 +1076,9 @@ export async function runHeartbeat(input, ports) {
         cockneyVocabulary: inspirationContext.cockneyVocabulary.slice(0, 4).map(item => ({
           phrase: item.phrase, meaning: item.meaning, category: item.category
         })),
-        recentHistory: inspirationContext.recentHistory.slice(-10).map(item => ({
-          topicKey: item.topicKey, category: item.category ?? item.topicKey ?? null,
-          jokeMechanism: item.jokeMechanism ?? null,
-          structureKey: item.structureKey, openingKey: item.openingKey,
-          text: String(item.text ?? '').slice(0, 100)
+        recentHistory: inspirationContext.recentHistory.slice(-4).map(item => ({
+          topicKey: item.topicKey, structureKey: item.structureKey, openingKey: item.openingKey,
+          text: String(item.text ?? '').slice(0, 120)
         })),
         rules: inspirationContext.rules.slice(0, 5).map(rule => String(rule).slice(0, 110)),
         successfulExamples: researchRecords
@@ -1105,7 +1103,7 @@ export async function runHeartbeat(input, ports) {
           ...postDraftQaRules(job.payload?.postDraftQaFeedback),
           ...compactCreativeContext.writingFeedbackRules
         ].slice(0, 3),
-        instruction: 'Write one original Rusty post as exactly one complete sentence of 8–18 words (never more than 25). Keep the approved idea’s central premise, add one vivid detail, then land a genuinely surprising comic turn or sharp opinion. Do not explain the joke, pad with a second sentence, or finish with a generic engagement question. Words like “cheeky” or “nonsense” are not punchlines by themselves. Use a dry, irreverent British voice; natural adult humour and occasional swearing are welcome. Avoid the last ten categories, joke mechanisms, openings and observations where alternatives exist; travel and transport are not default subjects. No invented facts, personal experience or copied examples.' +
+        instruction: 'Write one original Rusty post as exactly one complete sentence of 8–18 words (never more than 25). Keep the approved idea’s central premise, add one vivid detail, then land a genuinely surprising comic turn or sharp opinion. Do not explain the joke, pad with a second sentence, or finish with a generic engagement question. Words like “cheeky” or “nonsense” are not punchlines by themselves. Use a dry, irreverent British voice; natural adult humour and occasional swearing are welcome. No invented facts, personal experience or copied examples.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       let generated;
