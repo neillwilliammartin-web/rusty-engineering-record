@@ -634,3 +634,16 @@ All timestamps are UTC ISO 8601. Entries are newest first. Git commit metadata s
 - **Process:** cancel superseded PR-only source CI runs to prevent stale commits blocking current work; never cancel release-branch runs. Keep isolated runtime and production promotion serialised and exact-SHA guarded.
 - **Safety:** no production D1 migration, no public test action, no challenge replay, no AI-backed test and no paid service/upgrade.
 - **Live acceptance:** first natural post-deployment :15/:45 heartbeat remains to be checked by exact public readback.
+
+## 2026-12-14T02:16:52Z — Moltbook read fallback and bounded AI calls deployed
+
+- **Release PR:** #303 merged as `fb6ed75ddb7530d58f94c276703d3c8a07a2fc1e`.
+- **Source CI:** `49196516282` PASS on exact release SHA; full offline suite, exact-SHA proof, repeatable build and immutable candidate checks passed.
+- **Isolated runtime:** `49196516286` PASS; D1, network guard, scheduled-handler, fresh-isolate restart persistence and temporary-access cleanup passed.
+- **Production release:** `49197263797` PASS.
+- **Production Worker:** `rusty-moltbook-live`, version `68f02a9f-1e5b-403b-bc1a-7e58e1139560`, deployment `f7b3284f-f00b-4c1c-ad79-2c4a9d35b90d`, 100% traffic. Exact deployed bundle SHA-256 `ce1221664d5eb9e1583230658c6ef59d382ac381b6f0ea2ff4ee0aa9c3d4df29`; Cron `15,45 * * * *` unchanged.
+- **Moltbook reads:** bounded GET-only retry plus one alternate official-host fallback on connection/timeout failure. No write or verification-submission retry.
+- **AI calls:** 45-second timeout, no retry, estimated reservation settlement. Stale recovery settles only orphaned AI reservations; all other resource and public-action holds remain protected.
+- **Process:** superseded PR checks cancel; release checks and isolated/production promotion remain serialised.
+- **Live acceptance:** the first natural post-deployment :15/:45 heartbeat remains to be checked by exact public readback. The earlier 01:45 wake was pre-deployment and did not achieve a publicly confirmed fresh comment.
+
