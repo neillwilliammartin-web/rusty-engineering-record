@@ -2739,3 +2739,41 @@ test('challenge solver applies persisted OCR-evidence and total-force lessons fr
   assert.ok(prompt.includes('exact noisy source spelling in aE/bE/qE'));
   assert.ok(prompt.includes('quote “total force” in opE; direction still must be explicit'));
 });
+
+test('normalises the live lobster-claw OCR spelling but still holds an unsigned total-force vector', async () => {
+  const challengeText = "A] LoO-bBsSt-Er] ClAaW^ FoRrCe] Is] ThIrTy] TwOo] NeOwOtOnS] umm] ~] aNd] iT]s] OxThEr] ClAaW] Is] SeVeNtEeN] NeOwOtOnS] {] -] WhAaT] IiS] ThE] ToTaAal] FoRrCe] < > ?";
+  const interpretation = {
+    operandA: 32, operandB: 17, operator: '+', confidence: 0.99,
+    aE: 'ThIrTy] TwOo] NeOwOtOnS',
+    bE: 'SeVeNtEeN] NeOwOtOnS',
+    opE: 'ToTaAal] FoRrCe',
+    qE: 'WhAaT] IiS] ThE] ToTaAal] FoRrCe'
+  };
+  const passes = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-live-lobster-ocr-force',
+    clock: () => Date.parse('2026-12-14T14:16:00.000Z'),
+    solveChallenge: async (_text, { pass }) => { passes.push(pass); return interpretation; },
+    fetchImpl: async () => {
+      submissions += 1;
+      return response({ success: true, content_type: 'post', content_id: 'offline-live-lobster-ocr-force' });
+    }
+  });
+  const result = await handler({ success: true, data: {
+    verification_required: true,
+    verification: {
+      verification_code: 'moltbook_verify_lobster_ocr_force',
+      challenge_text: challengeText,
+      expires_at: '2026-12-14T15:00:00.000Z'
+    }
+  } });
+  assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
+  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
+  assert.deepEqual(passes, [1, 2], JSON.stringify(result.verificationAttempts));
+  assert.equal(result.verificationAttemptCount, 2);
+  assert.equal(submissions, 0);
+  assert.ok(result.verificationAttempts.every(attempt =>
+    attempt.localCheckFailures.includes('force-direction-ambiguous')
+  ), JSON.stringify(result.verificationAttempts));
+});
