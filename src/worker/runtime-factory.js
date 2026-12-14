@@ -300,9 +300,11 @@ export function createRustyWorkerRuntime(env, {
           .sort((a, b) => Date.parse(b.createdAt ?? 0) - Date.parse(a.createdAt ?? 0))
           .slice(0, 4)
           .map(item => ({ text: item.publicText.slice(0, 220) }));
-        return recentComments.length ? recentComments : history
+        if (lane === 'scheduled-post') return history
           .filter(item => typeof item?.text === 'string' && item.text.trim())
           .slice(0, 4).map(item => ({ text: item.text.slice(0, 220) }));
+        if (lane === 'research-recommendation') return [];
+        return recentComments;
       })(),
       writingFeedbackRules: buildWritingQualityFeedbackRules(sharedWritingLessons)
     };
