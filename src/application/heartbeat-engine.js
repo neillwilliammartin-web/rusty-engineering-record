@@ -1608,10 +1608,16 @@ export async function runHeartbeat(input, ports) {
   }
   if (attempted) input.heartbeatState.lastPublicWriteAt = now;
   if (job.kind === 'post' && attempted) {
+    // The 30-minute platform cooldown applies to every accepted attempt, but
+    // the five-post daily target counts only posts that are actually verified
+    // and published. A visible pending challenge is held for readback and is
+    // not a completed original-post slot.
     input.heartbeatState.lastPostAttemptAt = now;
-    input.heartbeatState.postCountByUtcDate ??= {};
-    input.heartbeatState.postCountByUtcDate[utcDate] =
-      (input.heartbeatState.postCountByUtcDate[utcDate] ?? input.utcDateCount ?? 0) + 1;
+    if (resolution.state === 'visible') {
+      input.heartbeatState.postCountByUtcDate ??= {};
+      input.heartbeatState.postCountByUtcDate[utcDate] =
+        (input.heartbeatState.postCountByUtcDate[utcDate] ?? input.utcDateCount ?? 0) + 1;
+    }
   }
 
   let state = 'held';
