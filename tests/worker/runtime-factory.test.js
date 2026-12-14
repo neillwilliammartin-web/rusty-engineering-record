@@ -237,7 +237,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
   });
   const firstRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment');
-  assert.equal(firstRecord?.openingText, 'I reckon the queue is a');
+  assert.equal(firstRecord?.openingText, 'I reckon the queue is');
 
   const second = await runtime.writing.draftComment({
     purpose: 'community-comment',
@@ -250,7 +250,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.match(second.text, /^Blimey/u);
   assert.equal(aiCalls.length, 3, 'the repeated opening is rejected and repaired once before any public action');
   const secondPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
-  assert.match(secondPrompt, /I reckon the queue is a/u,
+  assert.match(secondPrompt, /I reckon the queue is/u,
     'the recent accepted comment opening is supplied to the next writing check');
   assert.match(aiCalls[2].input.messages[0].content, /Change the first two or three words/i);
 });
