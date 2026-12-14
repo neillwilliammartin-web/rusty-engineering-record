@@ -88,7 +88,7 @@ jobs:
 
           expected_events = {
               ".github/workflows/deploy-isolated.yml": {"workflow_dispatch"},
-              ".github/workflows/deploy-live-release.yml": {"workflow_dispatch"},
+              ".github/workflows/deploy-live-release.yml": {"workflow_dispatch", "workflow_run"},
           }
           for filename, expected in expected_events.items():
               with Path(filename).open(encoding="utf-8") as stream:
