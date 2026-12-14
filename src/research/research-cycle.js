@@ -96,19 +96,29 @@ async function planDiscoveredFollowJobs({
     return;
   }
 
-  // The following feed is partial. Positive matches safely exclude known
-  // follows, but an absent handle is never treated as proof of not-following.
-  // If the read is unavailable, the follow endpoint's explicit already-following
-  // response remains the final idempotency check.
+  // Following state must be readable before a new follow is planned. An
+  // absent handle in a partial list is not proof of not-following, and an
+  // unavailable feed must never trigger a speculative follow attempt.
   let observedFollowingNames = Array.isArray(suppliedFollowingNames) ? suppliedFollowingNames : null;
-  if (!observedFollowingNames && typeof sources.getFollowingOverview === 'function') {
+  let followingStateAvailable = Array.isArray(suppliedFollowingNames);
+  if (!followingStateAvailable && typeof sources.getFollowingOverview === 'function') {
     try {
       const following = await sources.getFollowingOverview({ limit: 50 });
-      if (Array.isArray(following?.observedAgentNames)) observedFollowingNames = following.observedAgentNames;
-      else summary.warnings.push('follow-planning-following-read:unusable-positive-match-list');
+      if (Array.isArray(following?.observedAgentNames)) {
+        observedFollowingNames = following.observedAgentNames;
+        followingStateAvailable = true;
+      } else {
+        summary.warnings.push('follow-planning-following-read-unusable:positive-match-list-missing');
+      }
     } catch (error) {
-      summary.warnings.push('follow-planning-following-read:' + (error?.code ?? error?.name ?? 'read-failed'));
+      summary.warnings.push('follow-planning-following-read-failed:' + (error?.code ?? error?.name ?? 'read-failed'));
     }
+  }
+  if (!followingStateAvailable) {
+    const retryAt = new Date(Date.parse(now) + 15 * 60 * 1000).toISOString();
+    summary.followPlanning = { status: 'deferred', reason: 'following-state-unavailable', jobsQueued: 0, retryAt };
+    summary.followPlanningRetryAt = retryAt;
+    return;
   }
   observedFollowingNames ??= [];
 
@@ -761,7 +771,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   if (workProfile !== 'b' && await due('follow-planning')) {
     try {
       await planDiscoveredFollowJobs({ now: observedAt, settings: { ...settings, ownAgentName }, sources, repository, summary, observedFollowingNames: observedFollowingNamesForCycle });
-      await schedule('follow-planning', settings.followPlanningIntervalMs ?? 7200000);
+      const followRetryDelay = summary.followPlanningRetryAt
+        ? Math.max(60_000, Date.parse(summary.followPlanningRetryAt) - Date.parse(observedAt))
+        : settings.followPlanningIntervalMs ?? 7200000;
+      await schedule('follow-planning', followRetryDelay);
     } catch (error) {
       summary.warnings.push('follow-planning:' + error.message);
     }
