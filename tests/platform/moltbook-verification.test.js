@@ -613,7 +613,7 @@ test('challenge solver distinguishes an identical-force-source count from vector
   assert.equal(prompts.length, 2);
   for (const prompt of prompts) {
     assert.match(prompt, /shortest source phrase proving the operation/u);
-    assert.match(prompt, /count of identical force sources multiplies the per-source magnitude as a dimensionless scalar/u);
+    assert.match(prompt, /Each identical force source count is a scalar multiplier, not vector addition/u);
     assert.match(prompt, /not vector addition/u);
     assert.match(prompt, /Separate force vectors require explicit same\/opposite direction; scalar counts of identical sources do not/u);
     assert.doesNotMatch(prompt, /total force still requires explicit direction/u);
@@ -1462,30 +1462,30 @@ test('an arithmetic symbol elsewhere in a puzzle cannot supply a missing operato
   assert.equal(submissions, 0);
 });
 
-test('recovers a noisy repeated-force-source count without weakening evidence checks', async () => {
-  const challengeText = "EaCh] LoOooB.StErR Um^ HaS/ tHiRtY TWo {nOoToNs} ClAw| FoRce~ AnD- TwO <lo.bSt ErrR> LoBoRs/ PuSh\\\\ ToGeThEr, WhAt'S] ToTaL^ FoRcE?";
+test('corrects a wrong addition answer when noisy evidence explicitly says one lobster uses two claws', async () => {
+  const challengeText = String.raw\`U]m Lo bS tEr^ ClAw] Fo RcE] Is^ ThIrTy TwO NeW]To Ns- AnD] It^ UsEs/ TwO ClAwS, WhAt] Is^ ThE To TaL Fo RcE?\`;
   const wrongModelAnswer = {
     operandA: 32,
     operandB: 2,
     operator: '+',
     confidence: 0.95,
-    aE: '32{nOoToNs}',
-    bE: '2',
-    opE: 'Two <lo.bSt ErrR> LoBoRs/ PuSh\\\\ ToGeThEr',
-    qE: "WhAt'S] ToTaL^ FoRcE?"
+    aE: 'ThIrTy TwO NeW]To Ns',
+    bE: 'TwO ClAwS',
+    opE: 'It^ UsEs/ TwO ClAwS',
+    qE: 'WhAt] Is^ ThE To TaL Fo RcE?'
   };
   const submitted = [];
   const handler = createMoltbookVerificationHandler({
-    apiKey: 'offline-repeated-force-source-regression',
+    apiKey: 'offline-repeated-claw-force-regression',
     clock: () => Date.parse('2026-12-14T07:46:00.000Z'),
     solveChallenge: async () => wrongModelAnswer,
     fetchImpl: async (_url, init) => {
       submitted.push(JSON.parse(init.body));
-      return response({ success: true, content_type: 'comment', content_id: 'force-source-regression' });
+      return response({ success: true, content_type: 'comment', content_id: 'claw-force-regression' });
     }
   });
   const result = await handler({ success: true, data: { verification_required: true, verification: {
-    verification_code: 'moltbook_verify_repeated_force_source',
+    verification_code: 'moltbook_verify_repeated_claw_force',
     challenge_text: challengeText,
     expires_at: '2026-12-14T08:00:00.000Z'
   } } });
