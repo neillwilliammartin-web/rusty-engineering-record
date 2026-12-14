@@ -210,6 +210,30 @@ test('compact Newton evidence still holds an ambiguous total-force direction', a
   assert.equal(submissions, 0);
 });
 
+test('does not accept compact unit matching when model evidence contains extra ungrounded words', async () => {
+  const challengeText = String.raw`A lobster exerts Twenty Five Newtons. The sign also says twenty five apples. A rival pushes Fifteen Newtons in the same direction. What is the total force?`;
+  const interpretation = {
+    operandA: 25, operandB: 15, operator: '+', confidence: 1,
+    aE: '25N extra', bE: '15N', opE: 'plus',
+    qE: 'What is the total force?'
+  };
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-unit-suffix-must-be-grounded',
+    clock: () => Date.parse('2026-12-14T05:00:00.000Z'),
+    solveChallenge: async () => interpretation,
+    fetchImpl: async () => { submissions += 1; throw new Error('ungrounded suffix must never submit'); }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_offline_unit_suffix_must_be_grounded',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T05:05:00.000Z'
+  } } });
+  assert.equal(out.status, 'quarantined');
+  assert.equal(submissions, 0);
+  assert.ok(out.verificationAttempts.every(attempt => attempt.localCheckFailures.length > 0));
+});
+
 test('compact Newton evidence can verify when the source explicitly states the same direction', async () => {
   const challengeText = String.raw`ThIs] LoBbStEeR^ ExErTs/ TwEnTy FiVe] NeWtOnS~ PlUs+ FiFtEeN} NeWtOnS<, BoTh FoRcEs AcT In ThE SaMe DiReCtIoN. HoW^ MuCh] ToTaL} ClAw| FoRcE?`;
   const interpretation = {
