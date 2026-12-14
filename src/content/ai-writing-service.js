@@ -686,7 +686,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         firstAttemptDiagnostics: { reasons } };
     };
     const commentVoiceExamples = kind === 'comment' && !compactNotificationPrompt && !compactDiscussionPrompt && !compactCommunityRepairPrompt
-      ? `Style example: “That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.” Keep it original.` : '';
+      ? `Style example: “That’s a brave theory; shame it’s got the strength of a wet biscuit.” Keep it original.` : '';
     const commentLengthGuidance = compactNotificationPrompt
       ? 'Write exactly one complete sentence of 4–25 words with normal punctuation; no preamble or extra sentence.'
       : compactCommunityRepairPrompt
