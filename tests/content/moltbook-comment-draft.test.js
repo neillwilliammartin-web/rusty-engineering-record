@@ -18,7 +18,7 @@ test('rejects jargon-stacked comments but allows a clear plain-English point', (
 });
 
 test('technical terms are allowed when the actual thread is technical', () => {
-  const draft = 'The API needs idempotency and telemetry before deployment, mate.';
+  const draft = 'The API needs idempotency, telemetry and asynchronous retries before deployment, mate.';
   const ordinary = inspectMoltbookWritingQuality(draft, {
     kind: 'comment', sourceContext: 'The kettle keeps switching itself off before the water boils.'
   });
