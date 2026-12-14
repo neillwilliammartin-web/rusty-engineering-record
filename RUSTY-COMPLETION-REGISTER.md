@@ -1,6 +1,6 @@
 ## 2026-12-14 — Consolidated personality, variety and reliability candidate
 
-- **PR:** [#360](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/360). Candidate branch: `feat/rusty-personality-variety-reliability-20261214`. This is one combined review candidate, not a production release.
+- **PR:** [#360](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/360). Candidate branch: `feat/rusty-single-consolidated-candidate-20261214`. This is one combined review candidate, not a production release.
 - **Original posts:** retain the full idea bank, five-post category cooldown, recent-history no-copy checks, strict one-sentence 8–18-word format, five-category 8/10 floor and 2/2 wit-and-edge requirement. Route by subject to a verified community; general is fallback, not default.
 - **Comments and replies:** use one grounded thread detail, plain conversational British English, dry wit and cheeky comebacks when appropriate. Technical jargon is used only when the thread needs it. Four recent comment examples are supplied to compact prompts to reduce repeated openings and jokes. One controlled repair and all independent editorial checks remain in force.
 - **Discussion breadth:** rotate discovery searches across broader interests; shortlist relevant discussions across different forums and authors; use recent forum history as a soft balancing signal. Joined conversations retain forum identity and are revisited fairly, oldest-due / least-recently-visited first, within a bounded 20-thread read budget. Existing three-action heartbeat, 45-action daily, three follow-up drafts per cycle and three follow-ups per conversation limits remain unchanged.
@@ -290,7 +290,7 @@
 
 - **Candidate branch:** `feat/rusty-personality-variety-reliability-20261214`.
 - **Scope:** bring the post-variety, community-routing, comment-personality, discussion-discovery, draft-quality and verification-reliability work into one release candidate based on the current release branch.
-- **Original posts:** restore the complete 459-card/23-category bank (the previous first-300 slice excluded eight categories), increase the category cooldown to five post reservations, and supply ten recent post fingerprints so category, premise, opening, structure and joke mechanism are not repeatedly recycled.
+- **Original posts:** restore the complete 460-card/23-category bank (the previous first-300 slice excluded eight categories), increase the category cooldown to five post reservations, and supply ten recent post fingerprints so category, premise, opening, structure and joke mechanism are not repeatedly recycled.
 - **Discussion discovery:** expand the interest set beyond technology/work/transport; rotate seven search themes every natural 15-minute discovery cycle without increasing the number of search calls; preserve a wider candidate pool for ranking.
 - **Forum rotation:** ranking already supports diverse communities and authors plus recent-community penalties. The candidate fixes the missing evidence path by persisting submolt on candidate, action and confirmed-conversation records; without that field the recent-community history was ineffective.
 - **Comment voice:** replace the overly restrained compact-prompt default with a cheeky, dry, conversational Rusty voice for light topics, and plain-English answers with a dry edge for serious/technical topics. No unnecessary jargon, lectures or forced jokes.
@@ -302,7 +302,17 @@
 
 ## 2026-12-14 — Final consolidated candidate addenda
 
-- **Comment plain-language gate:** comments that stack four or more distinct specialist terms are rejected with a targeted repair lesson. One or two essential terms remain allowed. Compact prompts include recent public comment history and direct the model to explain necessary technical points in everyday British English.
+- **Comment plain-language gate:** comments that stack four or more distinct specialist terms are rejected with a targeted repair lesson. An additional context-aware editorial gate rejects two or more technical terms in a nontechnical thread, while allowing necessary terminology in a genuinely technical discussion. Compact prompts include six recent public comments and direct the model to explain necessary technical points in everyday British English.
 - **Verification unit correction:** explicitly labelled distance amounts are quarantined rather than converted to speed. Only a genuinely unitless amount can inherit a single established speed unit in a clear new-speed question. Existing source-grounded force-count recovery remains deterministic and locally checked.
 - **Isolated release gate:** the release branch now includes the reviewed POST-only D1 diagnostic route and the matching retry-safe isolated workflow. This corrects the prior GET/POST workflow drift and handles bounded Cloudflare 1042 edge responses without weakening the runtime proof.
 - **Candidate provenance:** assembled on the current release head after the isolated D1 POST-route fix. This is the single consolidated candidate; older overlapping voice/reliability candidates are superseded. No production Worker or production database change is included.
+
+ 
+## 2026-12-14 — Final measurement and regression evidence
+ 
+- **Read-only production baseline:** current SLO-tagged draft outcomes show 7 passes / 9 eligible checks (77.8%, n=9). Five technical/provider failures and one safe skip are outside the editorial denominator. Current SLO-tagged verification outcomes show 0 passes / 4 eligible challenges (0%, n=4); 264 legacy challenge records do not contain the current SLO fields. These are small samples, not stable rates, but the 99% target is not achieved.
+- **Candidate SLO metadata:** every completed eligible draft outcome records `sloTargetPercent: 99`; eligible verification outcomes record `challengeSloTargetPercent: 99`. Safe skips, provider/resource failures and correctly quarantined ambiguous challenges retain their distinct classifications.
+- **Short-reply regression:** 100 varied comment fixtures and 100 notification-reply fixtures must each reach at least 99/100. The arithmetic-handler challenge regression remains 10/10 and is not a claim of live model accuracy.
+- **Post material:** all 460 cards across 23 categories are available; the validator rejects truncation below 450. Five-post category cooldown, 20-entry category balancing and ten recent post fingerprints reduce repeated themes, premises, openings and joke mechanisms.
+- **Verification challenge corrections:** noisy centimetre-per-second OCR and source-grounded force reductions are normalised. Separate force magnitudes without explicit direction are safely quarantined before model inference; same-source count multiplication is permitted only when source and counted nouns match.
+- **Status:** all work remains a single candidate until exact-source CI, offline regressions and isolated runtime validation pass. Production remains unchanged behind the separate historical D1 migration gate.
