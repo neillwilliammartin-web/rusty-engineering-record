@@ -270,7 +270,7 @@ test('accepted full comment history is refreshed in-isolate and repeated opening
   });
   const firstRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment');
   assert.equal(firstRecord?.openingText, "That queue's got the memory");
-  assert.equal(firstRecord?.recentText, outputs[0] ?? "That queue's got the memory of a goldfish, mate; checking the saved result stops the daft repeat.");
+  assert.equal(firstRecord?.recentText, "That queue's got the memory of a goldfish, mate; checking the saved result stops the daft repeat.");
   assert.equal(firstRecord?.outcomeClass, 'passed');
   assert.equal(firstRecord?.sloVersion, 2);
   assert.equal(firstRecord?.sloEligible, true);
