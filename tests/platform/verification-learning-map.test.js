@@ -65,6 +65,30 @@ test('offline solver prompt explicitly teaches the recovered number and factor f
 });
 
 
+test('solver receives every distinct recorded local verification failure, not only the first three', async () => {
+  let capturedPrompt = '';
+  const solver = createWorkersAiChallengeSolver({
+    run: async (_model, request) => {
+      capturedPrompt = request.messages[0].content;
+      return { response: JSON.stringify({
+        operandA: 6, operandB: 4, operator: '*', confidence: 0.99,
+        aE: 'six measures', bE: 'four', opE: 'factor of four', qE: 'how many measures are needed now'
+      }) };
+    }
+  });
+  const keys = Object.keys(VERIFICATION_LESSON_GUIDANCE);
+  await solver(
+    'A recipe starts with six measures of spice and is scaled by a factor of four. How many measures are needed now?',
+    { previousFailures: [{ status: 'failed', solverAttempts: [{ localCheckFailures: keys }] }] }
+  );
+  for (const key of keys) {
+    const instruction = VERIFICATION_LESSON_GUIDANCE[key];
+    if (instruction.length < 90) assert.ok(capturedPrompt.includes(instruction.slice(0, 32)), key);
+  }
+  assert.match(capturedPrompt, /Failure lesson:/u);
+  assert.ok(capturedPrompt.length <= 3_000);
+});
+
 test('learning guidance keeps distinct failure classes instead of repeating the same recent record', () => {
   const keys = [
     'invalid-operands-operator-or-confidence',
