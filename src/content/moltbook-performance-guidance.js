@@ -142,6 +142,10 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       : '';
     const draft = await draftReply({
       ...input,
+      // A one-sentence reply does not need a 12k-character prompt. Keep enough
+      // room for the parent comment, recent context and a small research cue
+      // without exhausting the dedicated free-tier notification budget.
+      maxInputChars: input.maxInputChars ?? 3_200,
       maxOutputTokens: input.maxOutputTokens ?? (retrying ? 56 : 64),
       writingBrief: Object.freeze({
         version: 'moltbook-notification-reply-draft-v3',
