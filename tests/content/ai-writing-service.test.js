@@ -78,7 +78,7 @@ test('AI writer reserves before inference and settles measured neurons', async (
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
     return { response: 'That queue needs a clock, not another meeting about the clock, mate.', usage: { neurons: 23.75 } };
   } }, repository: repo, clock });
-  const result = await writer.draft({ kind: 'comment', subject: 'A thread', context: 'A real argument' });
+  const result = await writer.draft({ kind: 'comment', subject: 'A thread about queue delays and repeated meetings', context: 'The queue keeps backing up because no one tracks arrival times.', sourceText: 'The thread discusses queue delays, arrival times and repeated meetings.' });
   assert.equal(called, true);
   assert.equal(result.accepted, true);
   assert.equal(result.neurons, 23.75);
