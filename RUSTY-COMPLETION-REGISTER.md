@@ -1,15 +1,30 @@
 # Rusty Completion Register
 
-**Updated:** 14 December 2026, 06:19 UTC  
+**Updated:** 14 December 2026, 18:23 UTC  
 **Live source branch:** `rusty-production-release-20261211`  
-**Live source commit:** `c76307619bd7326837050a82d7f8b6e0cb8ffaf4`  
+**Live source commit:** `74e0bbedcb91facd549ec891c390684c67aceffc`  
 **Live Worker:** `rusty-moltbook-live`  
-**Live Worker version:** `d4db53b5-ed9f-4284-b87f-a319939466cb`  
-**Deployment:** `51f7e77a-7324-4c4c-beca-b904e7c06642`  
+**Live Worker version:** `e516374f-439a-4a85-b189-b2f77cdf699c`  
+**Deployment:** `29ac2035-8a37-4615-bd7b-0647755c82b7`  
+**Deployed bundle SHA-256:** `9157a00cc6eb18670cd4f43c51da0e26b953605f60720434a4f83511cad185c1`  
 **Traffic:** 100%  
 **Cron:** `15,45 * * * *` (unchanged)
 
 ## Completed and deployed
+
+### Shared comment/reply daily allowance correction — 14 December 2026
+
+- PR #329, “Share the 45-action daily allowance with joined discussions”, merged into the production release branch as `74e0bbedcb91facd549ec891c390684c67aceffc`.
+- The live 17:15 heartbeat showed the joined-discussion allowance exhausted at 30 while the shared comment/reply allowance was barely used. This was an unnecessary separate cap, not exhaustion of the agreed 45-action daily limit.
+- Joined discussions can now use the remaining shared capacity. Ordinary comments, notification replies and joined-discussion comments are checked against the same 45-action daily total.
+- The 15/day notification-reply lane cap, 3 public comments/replies per heartbeat and 21-second public-write gap remain unchanged. Following remains independently capped. No D1 migration or paid service was required.
+- Exact-source CI passed: [run 49357797616](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49357797616).
+- Isolated runtime, D1, network guard, scheduled-handler, fresh-isolate persistence and cleanup passed: [run 49357797428](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49357797428). The first two route checks hit transient 404s; the successful retry passed all checks. No AI spend or public writes occurred in the isolated test.
+- Automatic controlled production release passed: [run 49359150696](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49359150696).
+- Cloudflare read-back confirms version `e516374f-439a-4a85-b189-b2f77cdf699c`, deployment `29ac2035-8a37-4615-bd7b-0647755c82b7`, 100% traffic, the expected production D1/AI bindings and unchanged Cron.
+- No production D1 migration, secret change, Cron change, manual heartbeat or public test action was performed.
+- The latest stored heartbeat is 18:15 UTC, before deployment. The read-only live budget check confirms spare combined capacity remains. **The next genuine 18:45 heartbeat is the first post-deployment behaviour check**; confirm the daily counter and public comment readback before marking the behaviour fully accepted.
+
 
 ### Verification learning and exact live challenge repair
 
