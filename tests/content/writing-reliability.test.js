@@ -28,6 +28,15 @@ test('completed draft checks expose the 99 percent target and separate first-pas
   assert.equal(rejected.sloPass, false);
   assert.equal(rejected.sloTargetPercent, 99);
 
+  const repairProviderFailure = classifyWritingDraftOutcome({
+    accepted: false, reason: 'ai-provider-unavailable',
+    firstAttemptDiagnostics: { valid: false, reasons: ['editorial-score-below-threshold'] }
+  }, 'comment');
+  assert.equal(repairProviderFailure.sloEligible, true,
+    'the completed first-pass rejection remains in the denominator even if repair later fails technically');
+  assert.equal(repairProviderFailure.sloPass, false);
+  assert.equal(repairProviderFailure.outcomeClass, 'quality-failure');
+
   const safeSkip = classifyWritingDraftOutcome({
     accepted: false, reason: 'no-worthy-contribution'
   }, 'comment');
