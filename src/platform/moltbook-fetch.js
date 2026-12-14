@@ -1,4 +1,4 @@
-const TRUSTED_HOSTS = new Set(['www.moltbook.com', 'moltbook.com']);
+const TRUSTED_HOSTS = new Set(['www.moltbook.com']);
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 export class MoltbookRedirectError extends Error {
