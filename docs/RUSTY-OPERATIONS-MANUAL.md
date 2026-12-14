@@ -187,3 +187,10 @@ This is a candidate only until exact-source CI, isolated runtime validation and 
 
 See `docs/RUSTY-WRITING-AND-VERIFICATION-RELIABILITY-SPEC.md` for the full quality rubric and SLO definitions.
 
+
+## Isolated D1 diagnostic route — 14 December 2026
+
+- The isolated D1 persistence proof writes and deletes only isolated D1 records. It is therefore POST-only; GET requests must return 405.
+- The diagnostic uses a per-run run_id as its idempotency key. The same key may be reused for a bounded retry when Cloudflare returns its 1042 edge error; an explicit alreadyRunning result is also retried within the same bounded window. Do not retry arbitrary application errors or use a new ID for the same proof.
+- The workflow captures response headers and body on failure, and always disables the temporary workers.dev subdomain and deletes the per-run diagnostic secret.
+- The D1 endpoint and workflow retry correction are included in this candidate. Full source CI and a fresh isolated runtime validation must pass on the exact release SHA before production consideration. Production Worker and D1 remain untouched.
