@@ -227,6 +227,22 @@ jobs:
             exit 1
           }
 
+          # Confirm the exact D1 diagnostic path is deployed before its one-shot D1 write.
+          # This probe is side-effect-free; only after HTTP 204 do we call the GET replay once.
+          d1_route_status=""
+          for attempt in $(seq 1 6); do
+            d1_route_status="$(curl -sS --max-time 10 -D "$RUNNER_TEMP/isolated-d1-route-headers.txt" -o "$RUNNER_TEMP/isolated-d1-route.json" -w '%{http_code}' -X POST -H "$user_agent" -H "$header" "$base/d1-replay-probe")"
+            echo "D1 replay route preflight attempt $attempt: HTTP $d1_route_status (expected 204)"
+            [[ "$d1_route_status" == "204" ]] && break
+            sleep 5
+          done
+          if [[ "$d1_route_status" != "204" ]]; then
+            echo "::error::The exact D1 replay diagnostic route did not become available after bounded propagation retries."
+            cat "$RUNNER_TEMP/isolated-d1-route-headers.txt" || true
+            cat "$RUNNER_TEMP/isolated-d1-route.json" || true
+            exit 1
+          fi
+
           diagnostic_run_id="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           echo "RUSTY_ISOLATED_DIAGNOSTIC_RUN_ID=$diagnostic_run_id" >> "$GITHUB_ENV"
           status="$(curl -sS -o "$RUNNER_TEMP/isolated-d1.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/d1-replay?run_id=$diagnostic_run_id")"
