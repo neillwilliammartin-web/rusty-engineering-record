@@ -72,11 +72,11 @@ test('AI writer reserves before inference and settles measured neurons', async (
     called = true;
     assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
     assert.equal(input.max_tokens, 192);
-    assert.ok(input.messages[0].content.includes('Style example'));
-    assert.ok(input.messages[0].content.includes('wet biscuit'));
+    assert.match(input.messages[0].content, /plain, everyday British English|plain everyday English/iu);
+    assert.match(input.messages[0].content, /dry punchline|cheeky observation/iu);
     assert.equal(input.reasoning_effort, 'low');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
-    return { response: 'Track arrival times first, mate; another meeting will not explain why the queue backs up.', usage: { neurons: 23.75 } };
+    return { response: 'Blimey, that queue has appointed itself manager; the daft thing knows the rota.', usage: { neurons: 23.75 } };
   } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'comment', subject: 'A thread about queue delays and repeated meetings', context: 'The queue keeps backing up because no one tracks arrival times.', sourceText: 'The thread discusses queue delays, arrival times and repeated meetings.' });
   assert.equal(called, true);
