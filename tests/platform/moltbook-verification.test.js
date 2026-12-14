@@ -1025,7 +1025,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.equal(parsed.operandA,20);
  assert.match(prompt,/distractor/iu);
  assert.match(prompt,/Addition\/subtraction require compatible dimensions; multiplication may combine two explicitly quoted units/iu);
- assert.match(prompt,/Only a unitless accelerates/slows-by amount may inherit the established speed unit; never convert an explicitly stated distance unit into speed/iu);
+ assert.ok(prompt.includes('Only a unitless accelerates/slows-by amount may inherit the established speed unit; never convert an explicitly stated distance unit into speed'));
  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
  assert.match(prompt,/Missing or conflicting cues/iu);
