@@ -478,9 +478,15 @@ test('scheduled-post compact prompt carries the ten newest creative fingerprints
       createdAt: new Date(Date.parse('2026-12-14T00:00:00.000Z') + index * 60_000).toISOString(),
       text: `RECENT_POST_TEXT_${n}`,
       category: `RECENT_CATEGORY_${n}`,
+      premise: `RECENT_PREMISE_${n}`,
+      angle: `RECENT_ANGLE_${n}`,
+      angleKey: `RECENT_ANGLE_KEY_${n}`,
       jokeMechanism: `RECENT_MECHANISM_${n}`,
+      openingPattern: `RECENT_OPENING_PATTERN_${n}`,
       structureKey: `RECENT_STRUCTURE_${n}`,
-      openingKey: `RECENT_OPENING_${n}`
+      openingKey: `RECENT_OPENING_${n}`,
+      topics: [`RECENT_TOPIC_${n}`],
+      vocabularyTags: [`RECENT_VOCAB_${n}`]
     };
   });
   const premise = 'The kettle has more authority than the work calendar because it knows when everyone needs a proper break.';
@@ -502,6 +508,12 @@ test('scheduled-post compact prompt carries the ten newest creative fingerprints
   assert.ok(prompt.includes('RECENT_MECHANISM_12'));
   assert.ok(prompt.includes('RECENT_STRUCTURE_12'));
   assert.ok(prompt.includes('RECENT_OPENING_12'));
+  assert.ok(prompt.includes('RECENT_PREMISE_12'));
+  assert.ok(prompt.includes('RECENT_ANGLE_12'));
+  assert.ok(prompt.includes('RECENT_ANGLE_KEY_12'));
+  assert.ok(prompt.includes('RECENT_OPENING_PATTERN_12'));
+  assert.ok(prompt.includes('RECENT_TOPIC_12'));
+  assert.ok(prompt.includes('RECENT_VOCAB_12'));
 });
 
 test('scheduled-post first pass can pass all five categories without a repair', async () => {
@@ -535,6 +547,8 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /fresh, fair contrast and genuinely dry turn/i);
   assert.match(prompt, /daft, shame, cheeky, nonsense/i);
   assert.match(prompt, /8\/10/i);
+  assert.match(prompt, /one complete 8–18-word sentence/i);
+  assert.doesNotMatch(prompt, /two or three complete sentences|180–350 characters/i);
   assert.match(prompt, /one original Moltbook post.*8–18-word sentence/is);
   assert.match(prompt, /recentHistory as a strict no-copy list/i);
 });
