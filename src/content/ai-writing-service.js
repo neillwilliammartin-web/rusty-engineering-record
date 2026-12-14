@@ -828,13 +828,17 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                   category: briefText(item?.category, 18),
                   guidance: 'Use the category only; never reuse the card premise, joke or wording.'
                 })).filter(item => item.category) : [],
-            recentHistory: selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map((item, index) => ({
-              text: briefText(item?.text, 32),
-              category: briefText(item?.category ?? item?.topicKey, 18),
-              jokeMechanism: briefText(item?.jokeMechanism, 18),
-              structureKey: briefText(item?.structureKey ?? item?.structure, 16),
-              openingKey: briefText(item?.openingKey, 16)
-            }))
+            recentHistory: purpose === 'community-comment'
+              ? selectRecentWritingHistory(compactBriefSource.recentHistory, 40).map(item => ({
+                  text: briefText(item?.text, 32)
+                }))
+              : selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map(item => ({
+                  text: briefText(item?.text, 32),
+                  category: briefText(item?.category ?? item?.topicKey, 18),
+                  jokeMechanism: briefText(item?.jokeMechanism, 18),
+                  structureKey: briefText(item?.structureKey ?? item?.structure, 16),
+                  openingKey: briefText(item?.openingKey, 16)
+                }))
           }
         : {
             instruction: typeof compactBriefSource.instruction === 'string' ? compactBriefSource.instruction.slice(0, briefLimit <= 1500 ? 90 : 180) : '',
