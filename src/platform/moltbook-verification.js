@@ -1656,31 +1656,22 @@ const VERIFICATION_PROMPT_LESSONS = Object.freeze({
 
 function buildCompactVerificationLearningGuidance(records = []) {
   const source = Array.isArray(records) ? records.slice(0, 64) : [];
-  const lessons = [];
-  const seen = new Set();
+  // Teach every known failed local check on every challenge, not just the
+  // subset that happened to appear in the most recent saved records.
+  const lessons = Object.values(VERIFICATION_PROMPT_LESSONS)
+    .map(lesson => 'Failure lesson: ' + lesson);
+  const seen = new Set(Object.values(VERIFICATION_PROMPT_LESSONS));
   for (const record of source) {
     if (!record || record.status === 'verified') continue;
     for (const check of (Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
       .flatMap(item => Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : [])) {
-      if (!Object.hasOwn(VERIFICATION_PROMPT_LESSONS, check) || seen.has(check)) continue;
-      seen.add(check);
-      lessons.push('Failure lesson: ' + VERIFICATION_PROMPT_LESSONS[check]);
+      const lesson = VERIFICATION_PROMPT_LESSONS[check];
+      if (!lesson || seen.has(lesson)) continue;
+      seen.add(lesson);
+      lessons.push('Failure lesson: ' + lesson);
     }
   }
-  if (!lessons.length) {
-    const failed = source.find(record => record && record.status !== 'verified');
-    if (failed) {
-      const reason = safeText(failed.reason, 100) ?? 'unknown';
-      const alias = VERIFICATION_REASON_LESSON_GUIDANCE[reason] ??
-        (reason.includes('expired') ? VERIFICATION_REASON_LESSON_GUIDANCE['challenge-expired'] :
-          VERIFICATION_REASON_LESSON_GUIDANCE.unknown);
-      lessons.push('Failure lesson: ' + alias);
-    }
-  }
-  if (!lessons.length && source.some(record => record?.status === 'verified')) {
-    lessons.push('Verified precedent: re-derive operands and operation independently; never copy an answer.');
-  }
-  return lessons.join('\n');
+  return lessons.join('\\n');
 }
 
 function sanitiseLearningAttempt(item) {
