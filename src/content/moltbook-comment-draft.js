@@ -10,7 +10,8 @@ function hasRepeatedOpening(current, previous) {
   const a = qualityWords(current), b = qualityWords(previous);
   let common = 0;
   while (common < Math.min(a.length, b.length) && common < 4 && a[common] === b[common]) common += 1;
-  return common >= 3 || (common >= 2 && !GENERIC_OPENING_WORDS.has(a[1]));
+  const meaningfulOpeningWord = a.slice(1, 3).some(word => !GENERIC_OPENING_WORDS.has(word));
+  return (common >= 2 && !GENERIC_OPENING_WORDS.has(a[1])) || (common >= 3 && meaningfulOpeningWord);
 }
 export function inspectMoltbookWritingQuality(value, { kind = 'comment', recentTexts = [] } = {}) {
   const clean = String(value ?? '').trim().replace(/\s+/g, ' '), lower = clean.toLowerCase().replace(/[’‘]/gu, "'"), reasons = [];
