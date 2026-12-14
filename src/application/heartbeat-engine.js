@@ -164,7 +164,7 @@ const PUBLIC_ACTION_PAYLOAD_FIELDS = Object.freeze({
   post: ['text', 'content', 'submolt', 'title', 'ideaPremise', 'url'],
   'ordinary-comment': ['postId', 'text', 'content', 'parentCommentId', 'parent_id'],
   'notification-reply': ['postId', 'text', 'content', 'parentCommentId', 'parent_id'],
-  'thread-participation': ['threadId', 'commentText', 'parentCommentId'],
+  'thread-participation': ['threadId', 'commentText', 'parentCommentId', 'submolt'],
   'follow-agent': ['agentName'],
   vote: ['targetType', 'targetId', 'direction']
 });
