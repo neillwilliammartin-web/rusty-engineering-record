@@ -361,8 +361,8 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   const fourthPrompt = aiCalls[4].input.messages.map(message => message.content).join('\\n');
   assert.match(fourthPrompt, /Blimey, exact source words should/u,
     'the model receives the newest accepted opening');
-  assert.doesNotMatch(fourthPrompt, /That queue is a proper/u,
-    'older openings stay in the quality check, not the compact prompt');
+  assert.match(fourthPrompt, /That queue is a proper/u,
+    'the four-comment prompt window retains older accepted material for anti-repetition');
   assert.match(aiCalls[5].input.messages[0].content, /That queue is a proper stale start/i,
     'the repair receives the rejected older-opening draft');
   assert.match(aiCalls[5].input.messages[1].content, /unused permissions/i,
