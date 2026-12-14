@@ -1892,19 +1892,21 @@ function buildCompactVerificationLearningGuidance(records = []) {
   const failedChecks = new Set(source.filter(record => record && record.status !== 'verified')
     .flatMap(record => (Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
       .flatMap(item => Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : []))
-    .filter(check => Object.hasOwn(VERIFICATION_PROMPT_LESSONS, check)));
-  // Keep every known failure family represented without letting a long list
-  // crowd the actual challenge out of the fixed 2,300-character prompt.
-  const lessons = [
-    'Rule: Quote complete number phrases and the final question; preserve number words, units and counted nouns through OCR.',
-    'Rule: Force direction explicit; vectors need same/opposite direction; multiply only counts of the same named source.',
-    'Rule: One cue; conflicts hold. Totals, names and OCR fragments are not operation cues.',
-    'Rule: Match dimensions; speed changes need explicit new-speed cues; operands distinct; confidence >=0.95; never guess or inflate.'
-  ];
-  // A recorded failure still selects the same invariant lesson set; the
-  // individual codes remain available in the learning record for diagnosis.
-  if (failedChecks.size) return lessons.join('\n');
-  return lessons.join('\n');
+    .filter(check => Object.hasOwn(VERIFICATION_LESSON_GUIDANCE, check)));
+  // Carry every distinct recorded failure into the solver prompt. These
+  // concise rules fit the fixed prompt budget and must never be silently cut
+  // down to a small sample: each failure is a separate lesson.
+  const lessons = failedChecks.size
+    ? [...failedChecks].map(check => check === 'force-direction-ambiguous'
+      ? 'Rule: Failure lesson: Force needs direction. ' + VERIFICATION_LESSON_GUIDANCE[check]
+      : 'Rule: ' + VERIFICATION_LESSON_GUIDANCE[check])
+    : [
+        'Rule: Quote complete number phrases and the final question; preserve number words, units and counted nouns through OCR.',
+        'Rule: Force direction explicit; vectors need same/opposite direction; multiply only counts of the same named source.',
+        'Rule: One cue; conflicts hold. Totals, names and OCR fragments are not operation cues.',
+        'Rule: Match dimensions; speed changes need explicit new-speed cues; operands distinct; confidence >=0.95; never guess or inflate.'
+      ];
+  return lessons.join('\\n');
 }
 
 function sanitiseLearningAttempt(item) {
