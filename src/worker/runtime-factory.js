@@ -543,13 +543,10 @@ export function createRustyWorkerRuntime(env, {
         rules: (input.writingBrief?.rules ?? []).slice(0, 5)
       }
     });
-    // Persist sanitised QA lessons so later notification and ordinary writing routes improve too.
-    if (!drafted || drafted.accepted !== true) {
-      await recordWritingDraftFeedback(input, drafted, 'comment', 'notification-reply');
-      await recordWritingDraftOutcome(input, drafted, 'comment', 'notification-reply');
-      return drafted;
-    }
+    // Learn from a failed first pass even when the single controlled repair succeeds.
+    await recordWritingDraftFeedback(input, drafted, 'comment', 'notification-reply');
     await recordWritingDraftOutcome(input, drafted, 'comment', 'notification-reply');
+    if (!drafted || drafted.accepted !== true) return drafted;
     return {
       ...drafted,
       creativeContext: {
