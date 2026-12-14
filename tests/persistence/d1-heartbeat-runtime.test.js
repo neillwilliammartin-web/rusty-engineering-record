@@ -444,6 +444,32 @@ test('scheduled steps recover stale queued public actions before acquiring a new
   assert.equal(platform.writes.length, 0);
 });
 
+test('scheduled steps settle orphaned AI reservations before releasing a stale lease', async () => {
+  const clock = createFakeClock('2026-12-14T02:00:00.000Z');
+  const platform = createFakePlatform();
+  const runtime = createD1HeartbeatRuntime({
+    db: createD1(), limits: limits(), clock, platform
+  });
+  await runtime.repository.acquireHeartbeatLease('stalled-ai-run', clock.now(), 60000);
+  const reservation = await runtime.repository.reserveUsage(
+    'aiConversationReturns', 151, 'ai-writing:conversation-follow-up:stalled', clock.now()
+  );
+  assert.equal(reservation.ok, true);
+  clock.advanceBy(120000);
+
+  const result = await runtime.runScheduledStep({
+    runId: 'next-natural-wake',
+    scheduledTime: Date.parse(clock.now())
+  });
+
+  assert.equal(result.staleRunRecovery.released, true);
+  const budget = await runtime.repository.getBudgetSnapshot('aiNeurons', clock.now());
+  assert.equal(budget.pending, 0);
+  assert.equal(budget.used, 151);
+  assert.equal((await runtime.repository.getHeartbeatState()).activeRun, null);
+  assert.equal(platform.writes.length, 0);
+});
+
 test('pending resource or community reservations prevent stale lease release', async () => {
   const clock = createFakeClock('2026-12-07T12:00:00.000Z');
   const runtime = createD1HeartbeatRuntime({
