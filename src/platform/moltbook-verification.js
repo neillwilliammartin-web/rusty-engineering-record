@@ -269,6 +269,8 @@ function normalizeEvidence(value) {
       .replace(/twenenty|tweenty/gu, 'twenty')
       .replace(/seveen|seeven/gu, 'seven')
       .replace(/meeters/gu, 'meters')
+      .replace(/cmeters?/gu, 'centimetres')
+      .replace(/centimeters?/gu, 'centimetres')
       .replace(/seecond/gu, 'second')
       // Moltbook challenge OCR commonly inserts or swaps letters in units and question words.
       // These corrections normalise evidence matching only; numeric values,
@@ -1007,6 +1009,8 @@ function normalizeCueTokens(value) {
     .replace(/see+conds?/gu, 'seconds')
     .replace(/veloocity/gu, 'velocity')
     .replace(/cenn+m+s?/gu, 'centimetres')
+    .replace(/cmeters?/gu, 'centimetres')
+    .replace(/centimeters?/gu, 'centimetres')
     .replace(/cementers?/gu, 'centimetres')
     .replace(/cem(?:e{1,2})nts?/gu, 'centimetres')
     .replace(/seec/gu, 'second');
@@ -1182,6 +1186,20 @@ function deriveCountedForceSourceScale(challengeText) {
       !evidenceOccursInSource(challengeText, bE) ||
       !evidenceOccursInSource(challengeText, opE)) return null;
   return { operandA: magnitude.number, operandB: count.number, aE, bE, opE, qE: question, _sameSourceForceScale: true };
+}
+
+// Two separately stated force magnitudes do not establish a resultant
+// unless the source also states their direction. Quarantine this ambiguity
+// before asking the model to guess an operation.
+function hasAmbiguousForceResultant(challengeText) {
+  const normalized = normalizeEvidence(challengeText);
+  if (physicalDimension(challengeText) !== 'force') return false;
+  if (!/(?:totalforce|totalclawforce|resultantforce)/u.test(normalized)) return false;
+  const forceUnitCount = (normalized.match(/newtons?/gu) ?? []).length;
+  if (forceUnitCount < 2) return false;
+  if (/(?:samedirection|oppositedirection|actinginthesamedirection|actinginoppositedirections)/u.test(normalized)) return false;
+  if (deriveCountedForceSourceScale(challengeText)) return false;
+  return true;
 }
 
 function deriveGroundedOperandEvidence(value, challengeText) {
@@ -2212,7 +2230,7 @@ export function createMoltbookVerificationHandler({
         Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : []
       );
       const correctlyQuarantinedAmbiguity = result.status === 'quarantined' &&
-        (result.reason === 'operand-dimensions-conflict' ||
+        (result.reason === 'operand-dimensions-conflict' || result.reason === 'force-direction-ambiguous' ||
           (attemptFailures.length >= 2 &&
             attemptFailures.every(failures => failures.length > 0 &&
               failures.every(reason => safeAmbiguityReasons.has(reason)))));
@@ -2330,6 +2348,9 @@ export function createMoltbookVerificationHandler({
         reason: 'operand-dimensions-conflict',
         sourceUnitDiagnostics: sourceUnitConflict
       });
+    }
+    if (hasAmbiguousForceResultant(challenge.challengeText)) {
+      return finish({ status: 'quarantined', verified: false, decision: 'must-remain-held', reason: 'force-direction-ambiguous' });
     }
     // Keep stale challenge text available for evidence classification. Both
     // independent parses may recover the interpretation, but classify it as
