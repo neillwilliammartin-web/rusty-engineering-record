@@ -93,8 +93,8 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   assert.equal(conversationBudget.workingLimit, 426);
   // All 200 core calls plus two separately reserved private recommendations
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 6406);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 3594);
+  assert.equal(totalAiBudget.workingLimit, 8782);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 1218);
   assert.equal(requests, 0);
 });
 
@@ -270,6 +270,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   });
   const firstRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment');
   assert.equal(firstRecord?.openingText, 'That queue is a proper');
+  assert.equal(firstRecord?.recentText, 'That queue is a proper wet biscuit, but fresh work should get priority.');
   assert.equal(firstRecord?.outcomeClass, 'passed');
   assert.equal(firstRecord?.sloVersion, 2);
   assert.equal(firstRecord?.sloEligible, true);
@@ -283,12 +284,14 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     context: 'The discussion says the parser guesses instead of quoting the exact source words.'
   });
   assert.equal(second.accepted, true, JSON.stringify(second.draftDiagnostics));
+  assert.ok(aiCalls[1].input.messages[0].content.includes('That queue is a proper wet biscuit'), 'the next draft receives the full recent comment, not only its opening');
   savedHistory = await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
   });
   const latestRecord = savedHistory.find(record => record.status === 'accepted' &&
     record.purpose === 'community-comment' && record.openingText === 'I reckon the parser is');
   assert.equal(latestRecord?.openingText, 'I reckon the parser is');
+  assert.equal(latestRecord?.recentText, 'I reckon the parser is a proper wet biscuit, but exact source words should lead.');
   assert.equal(latestRecord?.outcomeClass, 'passed');
   assert.equal(latestRecord?.sloEligible, true);
   assert.equal(latestRecord?.qualityCheckPassed, true);
@@ -427,7 +430,8 @@ test('runtime verification challenge charges both AI parses to the shared daily 
     payload: { text: 'A test-only post body.', submolt: 'general' }
   });
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].input.max_tokens, 192, 'the runtime bounds verification solver output to the configured token budget');
+  assert.equal(aiCalls[0].input.max_tokens, 320, 'the runtime gives the verified solver enough output room for complete JSON');
+  assert.equal(aiCalls[0].model, '@cf/openai/gpt-oss-20b');
   assert.equal(result.published, true);
   assert.equal(fetchCalls.filter((call) => call.url.endsWith('/api/v1/verify')).length, 1);
   const report = await runtime.repository.getAiUsageReport(clock.now());
@@ -1045,7 +1049,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 6406);
+  assert.equal(total.committed, 8782);
   assert.equal(total.remaining, 0);
 });
 
