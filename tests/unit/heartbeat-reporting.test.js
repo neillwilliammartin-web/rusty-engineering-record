@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {
   buildHeartbeatReport,
   createHeartbeatEvent,
-  formatHeartbeatReport
+  formatHeartbeatReport,
+  saveHeartbeatProgress
 } from '../../src/application/heartbeat-reporting.js';
 
 test('report gives a plain-English result with counts, pending work, allowance and proof references', () => {
@@ -410,4 +411,38 @@ test('heartbeat report clearly counts exhausted daily post and community-comment
   assert.match(report.plainEnglish, /Ordinary comments and notification replies: 45\/45 used/);
   assert.match(report.plainEnglish, /reset at 00:00 UTC \(in 5 hours 20 minutes\)/);
   assert.match(report.plainEnglish, /not a Cloudflare outage/i);
+});
+
+
+test('saved heartbeat progress keeps daily activity counts in the persisted report', async () => {
+  let savedReport = null;
+  const repository = {
+    async recordHeartbeatEvent() { return { saved: true }; },
+    async listHeartbeatEvents() { return []; },
+    async saveHeartbeatReport(report) {
+      savedReport = report;
+      return { saved: true };
+    }
+  };
+  const result = await saveHeartbeatProgress(repository, {
+    heartbeatId: 'hb-saved-daily-activity',
+    startedAt: '2026-12-12T18:39:00.000Z',
+    at: '2026-12-12T18:40:00.000Z',
+    status: 'completed',
+    event: createHeartbeatEvent({
+      id: 'hb-saved-daily-activity:event',
+      heartbeatId: 'hb-saved-daily-activity',
+      at: '2026-12-12T18:40:00.000Z',
+      type: 'worker-step-finished',
+      description: 'Rusty finished the heartbeat.'
+    }),
+    dailyActivity: {
+      originalPosts: { used: 5, limit: 5 },
+      communityComments: { used: 30, limit: 30 }
+    }
+  });
+
+  assert.equal(savedReport.dailyActivity.originalPosts.used, 5);
+  assert.equal(savedReport.dailyActivity.communityComments.used, 30);
+  assert.match(result.text, /used all 5 original post slots and all 30 community-comment slots/i);
 });
