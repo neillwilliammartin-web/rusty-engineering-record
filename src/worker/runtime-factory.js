@@ -151,7 +151,7 @@ export function createRustyWorkerRuntime(env, {
   if (!clock || typeof clock.now !== 'function') throw new TypeError('runtime clock is required');
   if (draftNotificationReply !== null && typeof draftNotificationReply !== 'function') throw new TypeError('notification reply writer must be a function');
 
-  const readClient = createMoltbookReadClient({ apiKey, fetchImpl: runtimeFetch });
+  const readClient = createMoltbookReadClient({ apiKey, fetchImpl: runtimeFetch, connectionRetries: 3, retryDelayMs: 250 });
   let verificationHandler = null;
   const verificationAdapter = async (response, context) => verificationHandler
     ? verificationHandler(response, context)
