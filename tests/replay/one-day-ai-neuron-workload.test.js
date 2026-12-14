@@ -190,6 +190,7 @@ const variedComments = [
   assert.equal(calls.length, 171);
   assert.ok(calls.every(call => call.input.reasoning_effort === 'low'));
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
+  const report = await runtime.repository.getAiUsageReport(NOW);
   assert.equal(report.calls, 172); // 171 Rusty calls plus one simulated shared-account baseline reservation.
   assert.equal(report.purposes['scheduled-posts'].calls, 5);
   assert.equal(report.purposes['community-comments'].calls, 20);
