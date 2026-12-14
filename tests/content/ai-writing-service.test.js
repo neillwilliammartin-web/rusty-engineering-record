@@ -723,8 +723,8 @@ for (const scenario of [
     const repo = repository();
     const inputs = [];
     const outputs = [
-      { response: 'That worker repeats the API action because nobody checks the saved result, mate.', usage: { neurons: 12 } },
-      { response: "Fair point, mate, but that unchecked API action turns one saved-result mistake into two.", usage: { neurons: 12 } }
+      { response: 'Fair point, the worker repeats the API action, which is worth checking.', usage: { neurons: 12 } },
+      { response: 'That duplicate API call is a daft photocopier; checking the saved result stops it printing twice.', usage: { neurons: 12 } }
     ];
     const writer = createAccountedAiWritingService({
       ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
