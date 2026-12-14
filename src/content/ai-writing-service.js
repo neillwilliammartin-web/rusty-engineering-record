@@ -232,7 +232,7 @@ function fitCompactWritingBrief(value, maxChars, {
       meaning: briefText(item?.meaning, 18)
     })) : [],
     ideaPromptPool: Array.isArray(source.ideaPromptPool) ? source.ideaPromptPool.slice(0, 1).map(item => ({ premise: briefText(item?.premise, 36) })).filter(item => item.premise) : [],
-    recentHistory: Array.isArray(source.recentHistory) ? source.recentHistory.slice(0, 4).map(item => ({
+    recentHistory: Array.isArray(source.recentHistory) ? source.recentHistory.slice(source.kind === 'comment' ? -4 : -1).map(item => ({
       text: briefText(item?.text, 110)
     })).filter(item => item.text) : []
   };
@@ -302,7 +302,7 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
   }
 
   if (Array.isArray(source.recentHistory)) {
-    compact.recentHistory = source.recentHistory.slice(-4).map(item => ({
+    compact.recentHistory = source.recentHistory.slice(source.kind === 'comment' ? -4 : -1).map(item => ({
       ...(!compactMode ? {
         topicKey: briefText(item?.topicKey, 48),
         structureKey: briefText(item?.structureKey, 48),
