@@ -187,3 +187,9 @@ This is a candidate only until exact-source CI, isolated runtime validation and 
 
 See `docs/RUSTY-WRITING-AND-VERIFICATION-RELIABILITY-SPEC.md` for the full quality rubric and SLO definitions.
 
+## 15. Final consolidated candidate addenda — 14 December 2026
+
+- Four or more distinct specialist terms in a short comment trigger a jargon-heavy rejection. Repair in everyday English; keep only essential terms. This is an additional style check, not a replacement for the independent editorial score.
+- In speed-change challenges, explicitly stated distance units must never inherit a speed unit. Only a unitless amount may inherit the established speed unit where the question clearly asks for a new speed. Keep all other ambiguity and dimension checks.
+- The isolated D1 diagnostic is POST-only because it writes and deletes isolated proof rows. The release workflow is synchronised with the reviewed default-branch workflow and retries only the known Cloudflare 1042 edge response within a bounded window. It must still prove the full D1 persistence result.
+- This consolidated candidate is based on the latest release branch after the POST-only diagnostic fix. It is not production-live until exact-source CI, offline regression checks, isolated runtime validation and the controlled release gate all pass.
