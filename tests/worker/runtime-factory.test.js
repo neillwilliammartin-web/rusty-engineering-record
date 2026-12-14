@@ -270,6 +270,10 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.doesNotMatch(thirdPrompt, /That queue is a proper/u,
     'the compact prompt keeps the newest opening rather than an older one');
   assert.match(aiCalls[3].input.messages[0].content, /Change the first two or three words/i);
+  assert.match(aiCalls[3].input.messages[0].content, /I reckon the grant list is a proper trap/i,
+    'the repair sees the rejected draft rather than losing its original point');
+  assert.match(aiCalls[3].input.messages[1].content, /unused permissions/i,
+    'the repair retains the actual discussion context');
 });
 
 test('live community writer keeps first drafts at 192 tokens and uses one reserved 512-token repair', async () => {
