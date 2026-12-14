@@ -127,6 +127,64 @@ test('does not submit a distance-only speed delta when the independent parse dis
   assert.ok(calls.length >= 2);
 });
 
+
+test('matches digit operands to unique OCR-spelled Newton units without weakening force checks', async () => {
+  const challengeText = String.raw`A] lOoObSsStErr ExE^rTs Lo.bSsT Errr FiFfTy NooToNs Um- wItH- OnE ClAw ~ AnD- gAiNs TwEnTtY FiV e] MoRe - DuRiNg ^ DoMiNaNcE FiiiGhT, WhAt Is ThE ToTaL FoR^cE?`;
+  const interpretation = {
+    operandA: 50, operandB: 25, operator: '+', confidence: 0.95,
+    aE: '50N', bE: '25N',
+    opE: 'gAiNs TwEnTtY FiV e] MoRe',
+    qE: 'WhAt Is ThE ToTaL FoR^cE?'
+  };
+  const passes = [];
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-newton-unit-alias',
+    clock: () => Date.parse('2026-12-14T05:00:00.000Z'),
+    solveChallenge: async (_text, context) => { passes.push(context.pass); return interpretation; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_offline_newton_unit_alias',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T05:05:00.000Z'
+  } } }, { actionId: 'offline-newton-unit-alias', kind: 'thread-participation' });
+
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.equal(out.verified, true);
+  assert.deepEqual(passes, [1, 2]);
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '75.00');
+  assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+});
+
+test('does not treat a Newton source phrase as matching a metre abbreviation', async () => {
+  const challengeText = String.raw`A lobster exerts Fifty Newtons and gains Twenty Five more. What is the total force?`;
+  const interpretation = {
+    operandA: 50, operandB: 25, operator: '+', confidence: 1,
+    aE: '50 metres', bE: '25 Newtons', opE: 'gains twenty five more',
+    qE: 'What is the total force?'
+  };
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-conflicting-unit-alias',
+    clock: () => Date.parse('2026-12-14T05:00:00.000Z'),
+    solveChallenge: async () => interpretation,
+    fetchImpl: async () => { submissions += 1; throw new Error('conflicting units must never submit'); }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_offline_conflicting_unit_alias',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T05:05:00.000Z'
+  } } });
+  assert.equal(out.status, 'quarantined');
+  assert.equal(submissions, 0);
+  assert.ok(out.verificationAttempts.every(attempt => attempt.localCheckFailures.length > 0));
+});
+
 test('matches digit evidence to one exact spelled-out source number without repairing the parse', async () => {
   const challengeText = String.raw`A] Lobster exerts TwEnTy FiVe] NeWtOnS~ PlUs+ FiFtEeN} NeWtOnS< during a fight. HoW^ MuCh] ToTaL} ClAw| FoRcE?`;
   const interpretation = {
