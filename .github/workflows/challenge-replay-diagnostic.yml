@@ -1,4 +1,4 @@
-name: Challenge replay diagnostic
+name: Offline verification regression checks
 
 on:
   pull_request:
@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 jobs:
-  replay:
+  offline-cases:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -30,7 +30,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Run captured challenge cases independently
+      - name: Run captured challenge fixtures independently
         shell: bash
         run: |
           set +e
