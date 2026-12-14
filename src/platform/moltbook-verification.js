@@ -1227,7 +1227,12 @@ function deriveGroundedEvidence(value, challengeText) {
   const inheritedForceUnit = Boolean(sourceUnits && (explicitForceIncrease || explicitForceReduction || explicitForceScale) &&
     ((!candidateA?.units && candidateB?.units === sourceUnits) ||
       (!candidateB?.units && candidateA?.units === sourceUnits)));
-  if (candidateA?.units && candidateB?.units && candidateA.units !== candidateB.units) {
+  const speedTimeProduct = item.operator === '*' &&
+    ((physicalDimension(candidateA?.evidence) === 'speed' && physicalDimension(candidateB?.evidence) === 'time') ||
+      (physicalDimension(candidateA?.evidence) === 'time' && physicalDimension(candidateB?.evidence) === 'speed')) &&
+    /for/u.test(normalizeEvidence(existing.opE ?? '')) &&
+    /(?:howfar|distance|travel)/u.test(normalizeEvidence(questionEvidence + ' ' + challengeText));
+  if (candidateA?.units && candidateB?.units && candidateA.units !== candidateB.units && !speedTimeProduct) {
     return { ...item, _sourceUnitConflict: true };
   }
   if (!candidateA || !candidateB ||
