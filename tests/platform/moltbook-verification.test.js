@@ -251,8 +251,8 @@ test('the solver prompt warns against repeating an answer from a recorded failur
       platformFeedback: { hint: 'The candidate answer failed the local evidence check.' }
     }]
   });
-  assert.match(prompt, /Failure lesson: Force needs direction/iu);
-  assert.match(prompt, /Failure lesson: One clear operation only/iu);
+  assert.match(prompt, /Rule: Force direction explicit/iu);
+  assert.match(prompt, /Rule: One cue; conflicts hold/iu);
   assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
   assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
   assert.equal(prompt.includes('99.00'), false);
@@ -500,10 +500,10 @@ test('controlled correction prompt includes the current local-check lesson and a
       }]
     }]
   });
-  assert.match(prompt, /one controlled correction pass/iu);
+  assert.match(prompt, /Correct once from source/iu);
   assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE'));
   assert.match(prompt, /exact final question in qE/iu);
-  assert.match(prompt, /return a complete fresh JSON solution/iu);
+  assert.match(prompt, /return fresh JSON/iu);
 });
 
 test('an explicit verification-required flag without a challenge is held and recorded', async () => {
