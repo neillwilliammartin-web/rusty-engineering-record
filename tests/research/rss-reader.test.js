@@ -97,3 +97,16 @@ test('streams only the newest bounded part of a large RSS feed', async () => {
 test('keeps the RSS byte limit capped at 512 KB', () => {
   assert.throws(() => createRssFeedReader({ maxBytes: 512_001 }), /maxBytes must be an integer/);
 });
+
+
+test('RSS reader preserves the HTTP status of a rejected feed response', async () => {
+  const reader = createRssFeedReader({
+    fetchImpl: async () => new Response('blocked', { status: 403 }),
+    timeoutMs: 1000
+  });
+  await assert.rejects(reader({ url: 'https://example.com/feed.xml' }), error => {
+    assert.equal(error.code, 'RSS_HTTP_403');
+    assert.match(error.message, /HTTP 403/u);
+    return true;
+  });
+});

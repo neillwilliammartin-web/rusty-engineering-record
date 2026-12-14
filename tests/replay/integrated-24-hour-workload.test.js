@@ -20,9 +20,11 @@ function measuredNeurons(input, model) {
   const outputTokens = input.max_tokens ?? 120;
   const rates = model === '@cf/google/gemma-4-26b-a4b-it'
     ? { input: 0.009091, output: 0.027273 }
-    : model === '@cf/zai-org/glm-4.7-flash'
-      ? { input: 0.0055, output: 0.0364 }
-      : { input: 0.031818, output: 0.068182 };
+    : model === '@cf/openai/gpt-oss-20b'
+      ? { input: 0.018182, output: 0.027273 }
+      : model === '@cf/zai-org/glm-4.7-flash'
+        ? { input: 0.0055, output: 0.0364 }
+        : { input: 0.031818, output: 0.068182 };
   return Math.ceil(inputTokens * rates.input + outputTokens * rates.output);
 }
 
@@ -40,9 +42,22 @@ function makeEnvironment(ai, db) {
 
 function verificationAnswer(input) {
   const prompt = String(input.messages?.[0]?.content ?? '');
-  return prompt.includes('Solve the final arithmetic question')
-    ? '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}'
-    : 'A useful, original contribution with a fresh angle and a natural British sense of humour.';
+  if (prompt.includes('Solve the final arithmetic question')) {
+    return '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}';
+  }
+  let payload = {};
+  try { payload = JSON.parse(String(input.messages?.[1]?.content ?? '')); } catch { /* Keep the generic fixture for non-JSON prompts. */ }
+  let taskContext = {};
+  try {
+    const outerContext = JSON.parse(String(payload.context ?? '{}'));
+    const nestedContext = outerContext.taskContext ?? outerContext;
+    taskContext = typeof nestedContext === 'string' ? JSON.parse(nestedContext) : nestedContext;
+  } catch { /* The subject remains a safe unique fixture key. */ }
+  const threadKey = String(taskContext.threadId ?? payload.subject ?? '')
+    .match(/(?:community|notification)-[0-9]+(?:-[a-z]+)?/iu)?.[0];
+  return threadKey
+    ? `That ${threadKey} detail deserves a proper test, mate; evidence beats confident guesses.`
+    : 'That reliability claim needs a real-world failure rate, mate; otherwise it is confidence wearing a lab coat.';
 }
 
 test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allowance, timing, recovery and shared-use concurrency', async () => {
@@ -92,7 +107,7 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
   }));
   const community = Array.from({ length: 30 }, (_, index) => ({
     id: index === 11 ? 'community-12-recovery' : `community-${index + 1}`,
-    kind: index < 25 ? 'ordinary-comment' : index < 28 ? 'conversation-follow-up' : 'initial-discussion-comment',
+    kind: index < 20 ? 'ordinary-comment' : index < 23 ? 'conversation-follow-up' : 'initial-discussion-comment',
     priority: 2,
     dueAt: triggerTimes[Math.floor(index * 96 / 30)]
   }));
@@ -198,10 +213,10 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
           'all public writes keep at least 21 seconds between them');
         lastPublicWriteAt = at;
         writeLog.push({ id: item.id, kind: item.kind, at, publicWrite: true });
-        if (item.kind !== 'post' && item.kind !== 'notification-reply') {
+        if (item.kind !== 'post') {
           const used = (communityWritesPerHeartbeat.get(heartbeatId) ?? 0) + 1;
           communityWritesPerHeartbeat.set(heartbeatId, used);
-          assert.ok(used <= 5, 'no heartbeat may exceed five community comments');
+          assert.ok(used <= 3, 'ordinary, joined and notification comments share a three-comment heartbeat cap');
         }
         return {
           ran: true, status: 'processed', publicWrites: 1,
@@ -242,6 +257,8 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
   assert.equal(writeLog.filter(item => item.kind === 'post').length, 5);
   assert.equal(writeLog.filter(item => item.kind === 'notification-reply').length, 15);
   assert.equal(writeLog.filter(item => ['ordinary-comment', 'conversation-follow-up', 'initial-discussion-comment'].includes(item.kind)).length, 30);
+  assert.equal(writeLog.filter(item => item.kind !== 'post' && item.kind !== 'verification').length, 45,
+    'the full-day plan must remain within the 45-comment UTC daily cap');
   assert.equal(writeLog.filter(item => item.kind === 'verification').length, 4);
   assert.equal(completed.size, 54);
   assert.equal(new Set(writeLog.map(item => item.id)).size, 54, 'no task is completed twice');
@@ -261,9 +278,9 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
   const usage = await runtime.repository.getAiUsageReport(clock.now());
   assert.equal(usage.calls, 55, '54 Rusty AI calls plus the shared account baseline reservation');
   assert.equal(usage.purposes['scheduled-posts'].calls, 5);
-  assert.equal(usage.purposes['community-comments'].calls, 25);
+  assert.equal(usage.purposes['community-comments'].calls, 20);
   assert.equal(usage.purposes['conversation-follow-ups'].calls, 3);
-  assert.equal(usage.purposes['initial-discussion-comments'].calls, 2);
+  assert.equal(usage.purposes['initial-discussion-comments'].calls, 7);
   assert.equal(usage.purposes['notification-replies'].calls, 15);
   assert.equal(usage.purposes['verification-checks'].calls, 4);
   assert.equal(usage.measured, SHARED_OTHER_WORKER_RESERVE + aiCalls.reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0));

@@ -683,7 +683,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const temporarilySkipped = candidates.filter(item =>
         item.status === 'join-queued' ||
         (item.status === 'ai-skipped' && item.skipUntil && Date.parse(item.skipUntil) > nowMs) ||
-        (item.status === 'ai-deferred' && item.nextAttemptAt && Date.parse(item.nextAttemptAt) > nowMs)
+        (item.status === 'ai-deferred' && item.nextAttemptAt && Date.parse(item.nextAttemptAt) > nowMs) ||
+        (item.status === 'ai-deferred' && Number(item.draftQaAttemptCount ?? 0) > 0 &&
+          Number.isFinite(Date.parse(item.lastDraftAttemptAt ?? '')) &&
+          Date.parse(item.lastDraftAttemptAt) + 24 * 60 * 60_000 > nowMs)
       ).map(item => item.subjectId);
       const openJobs = typeof repository.listOpenJobs === 'function' ? await repository.listOpenJobs(1000) : [];
       const openThreadKeys = openJobs.filter(job => job.kind === 'thread-participation').map(job => job.sourceId);
@@ -694,12 +697,15 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const ranked = rankDiscussions(discussions, {
         interests: settings.interests ?? [], joinedThreadIds: blockedThreadIds,
         mutedThreadIds: muted.map(item => item.subjectId), ownAgentId: settings.ownAgentId ?? null,
-        maxPerHeartbeat: Math.min(settings.discussionsPerScan ?? 5, settings.maxInitialCommentsPerCycle ?? 3),
+        // Inspect a wider ranked shortlist so one rejected draft cannot end the heartbeat's only chance to comment.
+        // Public queueing remains capped separately below.
+        maxPerHeartbeat: Math.min(settings.discussionCandidatesPerCycle ?? 5, 10),
         maxAgeHours: settings.discussionMaxAgeHours ?? 72,
         maxComments: settings.discussionMaxComments ?? 80, now: observedAt
       }).filter(item => !ownAgentName || String(item.authorName ?? '').toLowerCase() !== String(ownAgentName).toLowerCase());
       for (const item of ranked) {
-        if (aiBudgetUnavailable) break;
+        const maxDraftAttempts = Math.max(1, Math.min(5, Math.floor(settings.maxInitialDraftAttemptsPerCycle ?? 3)));
+        if (aiBudgetUnavailable || summary.initialCommentsQueued >= (settings.maxInitialCommentsPerCycle ?? 3) || summary.initialThreadsChecked >= maxDraftAttempts) break;
         const priorCandidate = candidates.find(record => record.subjectId === item.id) ?? null;
         const priorQaAttemptCount = priorCandidate?.status === 'ai-deferred'
           ? Number(priorCandidate.draftQaAttemptCount ?? 0) : 0;
@@ -754,7 +760,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             researchContext: creativeContext.research,
             cockneyVocabulary: creativeContext.cockneyVocabulary,
             writingFeedbackRules: await getWritingFeedbackRules(),
-            instruction: 'First-time reply to the post itself: use one exact detail and the latest replies to add one fresh, useful contribution: a fresh, useful point in Rusty’s natural dry British/Cockney voice. Never invent facts or personal experience, repeat an existing reply or force humour; use research only if directly useful. Answer an invited prompt directly and return [SKIP] only if no worthwhile contribution exists.' + commentDraftQaInstruction(priorQaFeedback)
+            instruction: 'Reply to this post itself. Ground the reply in one precise detail from this thread and add one fresh, useful point: an implication, distinction or fair challenge. Keep Rusty’s natural dry, cheeky British voice: conversational, with a fitting marker such as mate/reckon or a pointed question/clean contrast; dry wit only when it fits. Make one fresh, useful point rather than blandly agreeing. Challenge claims and reasoning, not people. Do not summarise, blandly agree, force slang or invent facts. One concise sentence; skip only if there is genuinely no worthwhile safe reply.' + commentDraftQaInstruction(priorQaFeedback)
           };
           summary.initialThreadsChecked += 1;
           let drafted;
@@ -775,12 +781,16 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             const qaReasons = Array.isArray(drafted?.draftDiagnostics?.reasons)
               ? [...new Set(drafted.draftDiagnostics.reasons.filter(value => Object.hasOwn(COMMENT_DRAFT_QA_GUIDANCE, value)))]
               : [];
-            const qaFailure = ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'writing-quality-rejected'].includes(reason) && qaReasons.length > 0;
+            const qaFailure = ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'writing-quality-rejected'].includes(reason);
             const qaAttemptCount = priorQaAttemptCount + (qaFailure ? 1 : 0);
-            const canRepair = qaFailure && priorQaAttemptCount < 1;
+            // The accounted writing service already performs one bounded repair.
+            // Do not schedule another 30-minute QA retry for the same thread: that
+            // duplicates repair work, spends more Neurons and builds a stale backlog.
+            const canRepair = false;
+            const transientProviderFailure = ['ai-request-failed', 'ai-provider-error', 'ai-provider-timeout'].includes(reason);
             const updated = {
               ...candidateRecord,
-              status: canRepair || isAiBudgetUnavailable(reason) || reason === 'ai-request-failed' ? 'ai-deferred' : 'ai-skipped',
+              status: canRepair || isAiBudgetUnavailable(reason) ? 'ai-deferred' : 'ai-skipped',
               lastDraftAttemptAt: observedAt,
               lastDraftReason: reason,
               ...(qaFailure ? {
@@ -791,8 +801,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                 ? new Date(nowMs + 30 * 60_000).toISOString()
                 : isAiBudgetUnavailable(reason)
                   ? new Date(Math.floor(nowMs / 86_400_000) * 86_400_000 + 86_400_000).toISOString()
-                  : reason === 'ai-request-failed' ? new Date(nowMs + 30 * 60_000).toISOString() : null,
-              skipUntil: qaFailure && !canRepair || reason === 'no-worthy-contribution'
+                  : null,
+              skipUntil: (qaFailure && !canRepair) || reason === 'no-worthy-contribution' || transientProviderFailure
                 ? new Date(nowMs + 24 * 60 * 60_000).toISOString() : null
             };
             await repository.saveResearchRecord(updated);
@@ -916,14 +926,16 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           }
         } catch (error) {
           const errorCode = error?.code ?? error?.name ?? 'Error';
-          summary.warnings.push(`feed-${feed.id}:${errorCode}`);
-          summary.feedScans.push({ feedId: feed.id, lane: feed.lane, itemCount: 0, status: 'unavailable', errorCode });
+          const errorMessage = String(error?.message ?? '').replace(/Bearer\s+\S+/giu, 'Bearer [redacted]')
+            .replace(/https?:\/\/[^\s]+/giu, '[feed-url]').replace(/\s+/gu, ' ').trim().slice(0, 160);
+          summary.warnings.push(`feed-${feed.id}:${errorCode}${errorMessage ? ':' + errorMessage : ''}`);
+          summary.feedScans.push({ feedId: feed.id, lane: feed.lane, itemCount: 0, status: 'unavailable', errorCode, errorMessage: errorMessage || null });
           try {
             await repository.saveResearchRecord({
               id: `feed-scan:${feed.id}:${observedAt.slice(0, 10)}`, kind: 'feed-scan-result', lane: feed.lane,
               subjectId: feed.id, title: feed.name ?? feed.id, sourceUrl: feed.url,
               status: 'unavailable', createdAt: observedAt, checkedAt: observedAt,
-              summary: `Feed could not be read (${errorCode})`, evidence: { feedId: feed.id, errorCode }
+              summary: `Feed could not be read (${errorCode})${errorMessage ? ': ' + errorMessage : ''}`, evidence: { feedId: feed.id, errorCode, errorMessage: errorMessage || null }
             });
           } catch { /* diagnostic writes must never stop the other feeds */ }
         }

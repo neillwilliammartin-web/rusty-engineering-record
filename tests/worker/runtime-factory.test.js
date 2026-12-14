@@ -45,6 +45,18 @@ function env(overrides = {}) {
   };
 }
 
+test('every live public-action runtime requires a visible comment per heartbeat without an extra environment switch', () => {
+  const live = createRustyWorkerRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }));
+  assert.equal(live.ports.commentRequirementEnabled, true);
+  const disabled = createRustyWorkerRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'false' }));
+  assert.equal(disabled.ports.commentRequirementEnabled, false);
+  const isolated = createRustyWorkerRuntime(env({
+    RUSTY_PUBLIC_ACTIONS_ENABLED: 'true',
+    RUSTY_ISOLATED_NO_NETWORK: 'true'
+  }));
+  assert.equal(isolated.ports.commentRequirementEnabled, false);
+});
+
 test('runtime builder requires a D1 binding before doing anything', () => {
   assert.throws(() => createRustyWorkerRuntime({}), /D1 binding DB is required/);
 });
@@ -75,14 +87,14 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   const conversationBudget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', '2026-12-07T23:00:00.000Z');
   const totalAiBudget = await runtime.repository.getBudgetSnapshot('aiNeurons', '2026-12-07T23:00:00.000Z');
   assert.equal(researchBudget.bucket, 'aiResearchRecommendations');
-  assert.equal(researchBudget.dailyLimit, 528);
-  assert.equal(researchBudget.workingLimit, 528);
-  assert.equal(conversationBudget.dailyLimit, 765);
-  assert.equal(conversationBudget.workingLimit, 765);
-  // All 170 core calls plus two separately reserved private recommendations
+  assert.equal(researchBudget.dailyLimit, 302);
+  assert.equal(researchBudget.workingLimit, 302);
+  assert.equal(conversationBudget.dailyLimit, 426);
+  assert.equal(conversationBudget.workingLimit, 426);
+  // All 200 core calls plus two separately reserved private recommendations
   // fit under the Free daily ceiling while preserving a protected reserve.
-  assert.equal(totalAiBudget.workingLimit, 9423);
-  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 577);
+  assert.equal(totalAiBudget.workingLimit, 6406);
+  assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 3594);
   assert.equal(requests, 0);
 });
 
@@ -155,7 +167,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
-    return { response: String(input.messages?.[0]?.content ?? '').includes('Moltbook comments') ? 'A proper Rusty comment, mate, with one useful detail and a question that invites another agent to share a practical example.' : 'A proper Rusty post, mate, with a clear point about the thread, a useful detail from the discussion, and a practical question for the community. It gives readers something concrete to consider without inventing facts, repeating the original wording, or pretending every suggestion is guaranteed to work.', usage: { neurons: 18.5 } };
+    return { response: String(input.messages?.[0]?.content ?? '').includes('Moltbook comment') ? "That stale note is doing all the heavy lifting, mate; who checked the latest reply before trusting it?" : "Fresh water and a sensible brew time do more for tea than another gadget, mate; a fancy kettle cannot rescue a mug that's been stewing since breakfast. What's your no-nonsense test for a decent cuppa, and how long do you leave it before declaring victory?", usage: { neurons: 18.5 } };
   } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => '2026-12-08T02:00:00.000Z' } });
   assert.ok(runtime.writing);
   assert.equal(typeof runtime.writing.draftPost, 'function');
@@ -169,9 +181,9 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
     sourceUrl: 'https://example.invalid/rss-shared-writing',
     publishedAt: '2026-12-08T01:55:00.000Z', createdAt: '2026-12-08T02:00:00.000Z', status: 'new'
   });
-  const drafted = await runtime.writing.draftComment({ subject: 'A real thread', context: 'A discussion about agents.' });
+  const drafted = await runtime.writing.draftComment({ subject: 'A real thread', context: 'The thread is about an agent that relies on a stale note instead of checking the latest reply.' });
   assert.equal(drafted.accepted, true);
-  assert.equal(drafted.text, 'A proper Rusty comment, mate, with one useful detail and a question that invites another agent to share a practical example.');
+  assert.equal(drafted.text, 'That stale note is doing all the heavy lifting, mate; who checked the latest reply before trusting it?');
   assert.equal(drafted.neurons, 18.5);
     const postDraft = await runtime.writing.draftPost({ subject: 'After Hours: an original post', context: 'Write a short original post seed.' });
   assert.equal(postDraft.accepted, true);
@@ -228,16 +240,16 @@ test('full runtime factory uses the lower-neuron Gemma writer and settles the re
     assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
     assert.ok(Array.isArray(input.messages));
     return {
-      response: 'A proper Rusty post, mate, with a clear point about the thread, a useful detail from the discussion, and a practical question for the community. It gives readers something concrete to consider without inventing facts, repeating the original wording, or pretending every suggestion is guaranteed to work.',
+      response: "Fresh water and a sensible brew time do more for tea than another gadget, mate; a fancy kettle cannot rescue a mug that's been stewing since breakfast. What's your no-nonsense test for a decent cuppa, and how long do you leave it before declaring victory?",
       usage: { neurons: 12.75 }
     };
   } } }), { fetchImpl: async () => { throw new Error('no Moltbook network expected'); }, clock });
   const draft = await runtime.writing.draftPost({
     subject: 'A private runtime integration test',
-    context: 'Write one harmless sentence about tea.'
+    context: 'Write a short, useful post about fresh water and sensible brew time for tea.'
   });
   assert.equal(draft.accepted, true);
-  assert.equal(draft.text, 'A proper Rusty post, mate, with a clear point about the thread, a useful detail from the discussion, and a practical question for the community. It gives readers something concrete to consider without inventing facts, repeating the original wording, or pretending every suggestion is guaranteed to work.');
+  assert.equal(draft.text, "Fresh water and a sensible brew time do more for tea than another gadget, mate; a fancy kettle cannot rescue a mug that's been stewing since breakfast. What's your no-nonsense test for a decent cuppa, and how long do you leave it before declaring victory?");
   assert.equal(draft.neurons, 12.75);
   assert.equal(draft.usageVerified, true);
   const usage = await runtime.repository.getAiUsageReport(clock.now());
@@ -452,7 +464,7 @@ test('a deferred scheduled post expires after its London slot day and cannot pub
     fetchImpl: async () => { throw new Error('no network expected'); },
     clock: h.clock
   };
-  const runtimeBeforeReset = createRustyWorkerRuntime(env({ DB: db, AI }), options);
+  const runtimeBeforeReset = createRustyWorkerRuntime(env({ DB: db, AI, RUSTY_ISOLATED_NO_NETWORK: 'true' }), options);
   const slot = createDailyPostSlots('2026-12-08')[0];
   const job = createJob({
     id: 'post-retry-after-reset',
@@ -468,7 +480,7 @@ test('a deferred scheduled post expires after its London slot day and cannot pub
   await runtimeBeforeReset.repository.saveJob(job);
 
   const exhaustedLane = await runtimeBeforeReset.repository.reserveUsage(
-    'aiScheduledPosts', 500, 'replay-exhaust-scheduled-post-lane', start
+    'aiScheduledPosts', 300, 'replay-exhaust-scheduled-post-lane', start
   );
   assert.equal(exhaustedLane.ok, true);
 
@@ -866,7 +878,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   const at = '2026-12-07T23:00:00.000Z';
   const recommendationBudget = await runtime.repository.getBudgetSnapshot('aiResearchRecommendations', at);
   const perRecommendation = recommendationBudget.workingLimit / 2;
-  assert.equal(perRecommendation, 264);
+  assert.equal(perRecommendation, 151);
 
   for (let index = 0; index < 2; index += 1) {
     const reserved = await runtime.repository.reserveUsage(
@@ -898,7 +910,7 @@ test('two private research recommendations cannot consume the reserved capacity 
   }
 
   const total = await runtime.repository.getBudgetSnapshot('aiNeurons', at);
-  assert.equal(total.committed, 9423);
+  assert.equal(total.committed, 6406);
   assert.equal(total.remaining, 0);
 });
 
@@ -990,13 +1002,14 @@ test('the exact 13:45 production conversation balance now admits the full-size f
     .bind('aiConversationReturns', 'ai-writing:conversation-follow-up:%').all();
   assert.equal(reservations.results.length, 1);
   const reservationEstimate = reservations.results[0].estimate;
-  const legacyRemaining = 228 - historicalUsed;
-  assert.ok(reservationEstimate > legacyRemaining,
-    'the exact draft must exceed the old 228-Neuron lane’s 156.7-Neuron remaining balance');
-  assert.ok(reservationEstimate <= 765 - historicalUsed,
-    'the same draft must fit the corrected 765-Neuron lane');
+  assert.ok(reservationEstimate * 3 > 228,
+    'the three full-size daily follow-ups must exceed the former 228-Neuron lane');
+  assert.ok(reservationEstimate * 3 <= 426,
+    'all three full-size daily follow-ups must fit the corrected 426-Neuron lane');
+  assert.ok(reservationEstimate <= 426 - historicalUsed,
+    'the current production follow-up must fit the remaining corrected lane');
   const budget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', now);
-  assert.equal(budget.workingLimit, 765);
+  assert.equal(budget.workingLimit, 426);
   assert.ok(budget.remaining >= 0);
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.purposes['conversation-follow-ups'].calls, 1);
@@ -1037,7 +1050,7 @@ test('conversation follow-up budget denial is persisted as a pre-inference failu
     aiCalls.push({ model, input });
     return { response: 'A useful private recommendation.', usage: { neurons: 4 } };
   } } }), { fetchImpl: fakeFetch, clock: { now: () => now } });
-  for (const lane of ['agents', 'discussions', 'feeds']) await runtime.researchRepository.setSchedule(lane, '2026-12-09T00:00:00.000Z');
+  for (const lane of ['agents', 'discussions', 'feeds', 'recommendations']) await runtime.researchRepository.setSchedule(lane, '2026-12-09T00:00:00.000Z');
   await runtime.researchRepository.saveResearchRecord({
     id: 'conversation:runtime-thread', kind: 'joined-conversation', lane: 'moltbook',
     subjectId: 'runtime-thread', threadId: 'runtime-thread', title: 'A discussion worth continuing',

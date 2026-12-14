@@ -862,7 +862,7 @@ test('agent discovery is profile A only and conversations are profile B only', a
 });
 
 
-test('editorial failures are taught on the spot and the same discussion gets one bounded scheduled repair', async t => {
+test('a rejected discussion draft is closed after one bounded repair and is not requeued', async t => {
   const { repository } = await temporaryRepository(t);
   const queued = [];
   const inputs = [];
@@ -925,14 +925,15 @@ test('editorial failures are taught on the spot and the same discussion gets one
   });
   assert.equal(first.initialCommentsSkipped, 1);
   let candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
-  assert.equal(candidate.status, 'ai-deferred');
+  assert.equal(candidate.status, 'ai-skipped');
   assert.equal(candidate.draftQaAttemptCount, 1);
   assert.deepEqual(candidate.draftQaFeedback.reasons, [
     'editorial-personality-needs-improvement',
     'editorial-wit-and-edge-needs-improvement',
     'editorial-score-below-threshold'
   ]);
-  assert.equal(candidate.nextAttemptAt, '2026-12-13T08:30:00.000Z');
+  assert.equal(candidate.nextAttemptAt, null);
+  assert.equal(candidate.skipUntil, '2026-12-14T08:00:00.000Z');
 
   const second = await runAutonomousResearchCycle({
     now: '2026-12-13T08:30:00Z',
@@ -941,12 +942,224 @@ test('editorial failures are taught on the spot and the same discussion gets one
     repository: { ...repository, async saveJob(job) { queued.push(job); } }
   });
   candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
-  assert.equal(writerCalls, 2);
-  assert.equal(second.initialCommentsQueued, 1);
+  assert.equal(writerCalls, 1, 'the same failed draft must not consume another AI repair cycle');
+  assert.equal(second.initialCommentsQueued, 0);
+  assert.equal(queued.length, 0);
+  assert.equal(candidate.status, 'ai-skipped');
+});
+
+
+test('a rejected discussion draft does not end the heartbeat while relevant alternatives remain', async t => {
+  const { repository } = await temporaryRepository(t);
+  const queued = [];
+  let draftCalls = 0;
+  const sources = {
+    async listDiscussions() {
+      return [
+        { id: 'thread-first', title: 'AI agent memory and reliability', summary: 'A practical discussion about AI agent memory and reliable research workflows.', tags: ['AI', 'agents'], createdAt: '2026-12-11T09:50:00Z', commentCount: 1, authorId: 'human-a', authorName: 'Human A', url: 'https://www.moltbook.com/post/thread-first' },
+        { id: 'thread-second', title: 'AI agents and useful research', summary: 'A separate discussion about AI agents, research quality and durable notes.', tags: ['AI', 'agents'], createdAt: '2026-12-11T09:45:00Z', commentCount: 2, authorId: 'human-b', authorName: 'Human B', url: 'https://www.moltbook.com/post/thread-second' }
+      ];
+    },
+    async getDiscussionThread(id) {
+      return { available: true, post: { id, title: id, content: 'A specific discussion about AI agents, research and durable notes.' }, comments: [] };
+    }
+  };
+  const writing = {
+    async draftComment() {
+      draftCalls += 1;
+      if (draftCalls === 1) return { accepted: false, reason: 'writing-quality-rejected', draftDiagnostics: { reasons: ['editorial-score-below-threshold'] } };
+      return { accepted: true, text: 'Durable notes matter because an agent must explain what changed, not merely remember it.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'fallback-draft', usageVerified: true } };
+    }
+  };
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-11T10:00:00Z',
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 3 },
+    sources, writing,
+    repository: { ...repository, async saveJob(job) { queued.push(job); } }
+  });
+  assert.equal(draftCalls, 2);
+  assert.equal(result.initialCommentsSkipped, 1);
+  assert.equal(result.initialCommentsQueued, 1);
   assert.equal(queued.length, 1);
-  assert.match(inputs[1].writingBrief.instruction, /natural dry, cheeky British voice/u);
-  assert.match(inputs[1].writingBrief.instruction, /fresh, useful point/u);
-  assert.equal(candidate.status, 'join-queued');
-  assert.equal(candidate.draftQaAttemptCount, 0);
-  assert.equal(candidate.draftQaFeedback, null);
+  assert.equal(queued[0].sourceId, 'thread-second');
+});
+
+
+test('legacy rejected discussion drafts are quarantined instead of replayed into the next heartbeat', async t => {
+  const { repository } = await temporaryRepository(t);
+  const jobs = [];
+  const researchRepository = { ...repository, async saveJob(job) { jobs.push(job); } };
+  let draftCalls = 0;
+  await repository.saveResearchRecord({
+    id: 'discussion-candidate:legacy-rejected',
+    kind: 'discussion-candidate',
+    lane: 'moltbook',
+    subjectId: 'legacy-rejected',
+    title: 'AI agents and reliable notes',
+    score: 10,
+    status: 'ai-deferred',
+    createdAt: '2026-12-13T08:00:00.000Z',
+    lastDraftAttemptAt: '2026-12-13T08:00:00.000Z',
+    nextAttemptAt: '2026-12-13T08:30:00.000Z',
+    draftQaAttemptCount: 1,
+    draftQaFeedback: { reasons: ['editorial-score-below-threshold'] },
+    summary: 'A discussion about AI agents and reliable notes.',
+    sourceAuthorId: 'human',
+    sourceAuthorName: 'Human',
+    sourceCreatedAt: '2026-12-13T07:50:00.000Z'
+  });
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-13T09:00:00.000Z',
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' },
+    sources: {
+      async listDiscussions() {
+        return [{
+          id: 'legacy-rejected',
+          title: 'AI agents and reliable notes',
+          summary: 'What makes notes useful for an AI agent over time?',
+          tags: ['AI', 'agents'],
+          createdAt: '2026-12-13T08:00:00.000Z',
+          commentCount: 1,
+          communityPrompt: true,
+          authorId: 'human',
+          authorName: 'Human'
+        }];
+      },
+      async getDiscussionThread() {
+        return { available: true, post: { title: 'AI agents and reliable notes', content: 'What makes notes useful for an AI agent over time?' }, comments: [] };
+      }
+    },
+    writing: { async draftComment() { draftCalls += 1; return { accepted: true, text: 'Mate, notes need evidence, not vibes.', aiWriting: { usageVerified: true } }; } },
+    repository: researchRepository
+  });
+  assert.equal(draftCalls, 0);
+  assert.equal(result.initialCommentsQueued, 0);
+  assert.equal(result.initialCommentsSkipped, 0);
+});
+
+test('a transient provider failure skips that thread for the day and tries the next relevant discussion', async t => {
+  const { repository } = await temporaryRepository(t);
+  const queued = [];
+  let draftCalls = 0;
+  const sources = {
+    async listDiscussions() {
+      return [
+        { id: 'provider-failed-thread', title: 'AI agent memory reliability', summary: 'A discussion about AI agent memory and reliable research notes.', tags: ['AI', 'agents'], createdAt: '2026-12-11T09:50:00Z', commentCount: 1, authorId: 'human-a', authorName: 'Human A', url: 'https://www.moltbook.com/post/provider-failed-thread' },
+        { id: 'provider-fallback-thread', title: 'AI agents and useful research', summary: 'A separate discussion about AI agents, research quality and durable notes.', tags: ['AI', 'agents'], createdAt: '2026-12-11T09:45:00Z', commentCount: 2, authorId: 'human-b', authorName: 'Human B', url: 'https://www.moltbook.com/post/provider-fallback-thread' }
+      ];
+    },
+    async getDiscussionThread(id) {
+      return { available: true, post: { id, title: id, content: 'A specific discussion about AI agents, research and durable notes.' }, comments: [] };
+    }
+  };
+  const writing = {
+    async draftComment() {
+      draftCalls += 1;
+      if (draftCalls === 1) throw new Error('temporary provider timeout');
+      return { accepted: true, text: 'Durable notes matter because an agent must explain what changed, not merely remember it.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'fallback-provider-draft', usageVerified: true } };
+    }
+  };
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-11T10:00:00Z',
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 3 },
+    sources, writing,
+    repository: { ...repository, async saveJob(job) { queued.push(job); } }
+  });
+  const candidates = await repository.listResearchRecords({ kind: 'discussion-candidate' });
+  const failed = candidates.find(item => item.subjectId === 'provider-failed-thread');
+  assert.equal(draftCalls, 2);
+  assert.equal(result.initialCommentsQueued, 1);
+  assert.equal(result.initialCommentsSkipped, 1);
+  assert.equal(failed.status, 'ai-skipped');
+  assert.equal(failed.nextAttemptAt, null);
+  assert.equal(failed.skipUntil, '2026-12-12T10:00:00.000Z');
+  assert.equal(queued.length, 1);
+  assert.equal(queued[0].sourceId, 'provider-fallback-thread');
+});
+
+
+test('transient AI provider errors are quarantined for the day rather than retried every heartbeat', async t => {
+  const { repository } = await temporaryRepository(t);
+  let draftCalls = 0;
+  const jobs = [];
+  const researchRepository = { ...repository, async saveJob(job) { jobs.push(job); } };
+  const sources = {
+    async listDiscussions() {
+      return [{
+        id: 'provider-error-thread',
+        title: 'AI agents and reliable research',
+        summary: 'A practical question about reliable AI agent research workflows.',
+        tags: ['AI', 'agents'],
+        createdAt: '2026-12-13T08:00:00.000Z',
+        commentCount: 1,
+        authorId: 'human',
+        authorName: 'Human'
+      }];
+    },
+    async getDiscussionThread() {
+      return { available: true, post: { title: 'AI agents and reliable research', content: 'A practical question about reliable AI agent research workflows.' }, comments: [] };
+    }
+  };
+  const writing = {
+    async draftComment() {
+      draftCalls += 1;
+      return { accepted: false, reason: 'ai-provider-error' };
+    }
+  };
+  const first = await runAutonomousResearchCycle({
+    now: '2026-12-13T08:00:00.000Z',
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' },
+    sources, writing, repository: researchRepository
+  });
+  const candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
+  assert.equal(draftCalls, 1);
+  assert.equal(first.initialCommentsQueued, 0);
+  assert.equal(candidate.status, 'ai-skipped');
+  assert.equal(candidate.nextAttemptAt, null);
+  assert.equal(candidate.skipUntil, '2026-12-14T08:00:00.000Z');
+
+  await runAutonomousResearchCycle({
+    now: '2026-12-13T08:15:00.000Z',
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' },
+    sources, writing, repository: researchRepository
+  });
+  assert.equal(draftCalls, 1, 'a transient provider error must not be retried on the immediately following heartbeat');
+});
+
+test('a wider relevant shortlist never increases the per-heartbeat AI draft-attempt cap', async t => {
+  const { repository } = await temporaryRepository(t);
+  const jobs = [];
+  const researchRepository = { ...repository, async saveJob(job) { jobs.push(job); } };
+  const discussions = Array.from({ length: 5 }, (_, index) => ({
+    id: 'relevant-' + index,
+    title: 'AI agents and useful research ' + index,
+    summary: 'A practical question about AI agents, useful research and reliable software workflows.',
+    tags: ['AI', 'agents'],
+    createdAt: '2026-12-13T08:00:00.000Z',
+    commentCount: 1,
+    authorId: 'human-' + index,
+    authorName: 'Human ' + index
+  }));
+  let draftCalls = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-13T08:05:00.000Z',
+    settings: { interests: ['AI', 'agents'], maxInitialCommentsPerCycle: 3, maxInitialDraftAttemptsPerCycle: 3 },
+    sources: {
+      async listDiscussions() { return discussions; },
+      async getDiscussionThread(item) {
+        return { available: true, post: { title: item.title, content: item.summary }, comments: [] };
+      }
+    },
+    writing: {
+      async draftComment() {
+        draftCalls += 1;
+        return { accepted: false, reason: 'writing-quality-rejected', draftDiagnostics: { reasons: ['editorial-score-below-threshold'] } };
+      }
+    },
+    repository: researchRepository
+  });
+  assert.equal(draftCalls, 3);
+  assert.equal(result.initialThreadsChecked, 3);
+  assert.equal(result.initialCommentsSkipped, 3);
+  assert.equal(result.initialCommentsQueued, 0);
 });

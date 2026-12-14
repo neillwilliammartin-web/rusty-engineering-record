@@ -41,6 +41,7 @@ test('prepared production Worker config cannot start public activity by itself',
   assert.equal(config.triggers, undefined);
   assert.equal(config.vars.RUSTY_LIVE_TEST_MODE, 'false');
   assert.equal(config.vars.RUSTY_PUBLIC_ACTIONS_ENABLED, 'false');
+  assert.equal(config.vars.RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT, undefined);
   assert.equal(config.vars.MOLTBOOK_AGENT_NAME, 'rustybollocks');
   assert.equal(config.vars.MOLTBOOK_AGENT_ID, 'b682038d-a0c4-4db3-bda4-79bb7a103918');
   assert.equal(config.vars.MOLTBOOK_DEFAULT_SUBMOLT, 'general');
@@ -67,6 +68,7 @@ test('live V1 release keeps the deployed twice-hourly online schedule', () => {
   assert.deepEqual(liveConfig.triggers.crons, ['15,45 * * * *']);
   assert.equal(liveConfig.vars.RUSTY_LIVE_TEST_MODE, 'false');
   assert.equal(liveConfig.vars.RUSTY_PUBLIC_ACTIONS_ENABLED, 'true');
+  assert.equal(liveConfig.vars.RUSTY_COMMENT_REQUIRED_EVERY_HEARTBEAT, 'true');
   assert.equal(liveConfig.vars.RUSTY_ISOLATED_NO_NETWORK, undefined, 'the isolated network kill switch must never leak into production config');
   assert.equal(liveConfig.vars.MOLTBOOK_AGENT_NAME, 'rustybollocks');
   assert.equal(liveConfig.d1_databases[0].database_id, '7d3e71bd-77c5-4840-9e72-f38686a900b6');

@@ -637,21 +637,22 @@ export async function runHeartbeat(input, ports) {
     if (isReadbackRecoveryJob(candidate)) return true;
     return !postDailyLimitReached(candidate) &&
       !commentLimitReached(candidate) &&
+      canAttemptCommentAction(input.heartbeatState, logicalHeartbeatId, candidate.kind) &&
       !postCooldownActive(candidate);
   };
 
-  // A logical heartbeat has at most five community comments. Notification
-  // replies use their own protected daily allowance and never consume these slots.
-  // Defer remaining community comments so the saved heartbeat can close cleanly.
+  // A logical heartbeat has at most three public comment actions shared across
+  // ordinary comments, joined-thread participation and notification replies.
+  // Defer remaining comments until the next official heartbeat.
   const commentCapReached = commentActionsUsed(input.heartbeatState, logicalHeartbeatId) >= MAX_COMMENT_ACTIONS_PER_HEARTBEAT;
   if (commentCapReached) {
     const nextAttemptAt = nextOfficialCronWake(nowMs);
     for (const candidate of [...input.jobs]) {
-      if (!['ordinary-comment', 'thread-participation'].includes(candidate.kind) ||
+      if (!['ordinary-comment', 'thread-participation', 'notification-reply'].includes(candidate.kind) ||
           !['queued', 'deferred'].includes(candidate.state) || !isDue(candidate, nowMs)) continue;
       const base = candidate.state === 'deferred' ? transitionJob(candidate, 'queued') : candidate;
       const deferred = transitionJob(base, 'deferred', {
-        reason: 'five-comment-per-heartbeat-limit-reached',
+        reason: 'three-comment-per-heartbeat-limit-reached',
         nextAttemptAt
       });
       await replaceAndSave(input, ports, candidate, deferred);
@@ -796,7 +797,7 @@ export async function runHeartbeat(input, ports) {
   }
   if (!job && input.pendingNotificationWork?.length) {
     return finish(input, ports, now, 'safe-work-pending', {
-      reason: 'notification-reply-needs-a-safe-draft',
+      reason: commentCapReached ? 'three-comment-per-heartbeat-limit-reached' : 'notification-reply-needs-a-safe-draft',
       safeWorkAllowed: true
     });
   }

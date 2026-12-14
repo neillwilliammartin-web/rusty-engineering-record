@@ -1,3 +1,4 @@
+import { buildHeartbeatReport } from './heartbeat-reporting.js';
 import {
   decideWorkerSchedule,
   lockOperationModeUntilMidnight,
@@ -18,6 +19,31 @@ async function persist(repository, previous, next) {
   const result = await repository.saveOperationModeState(next, previous.version ?? 0);
   if (result?.saved !== true) throw new Error('operation mode save was not confirmed');
   return result.state;
+}
+
+async function refreshHeartbeatReportFromEvents(repository, heartbeatId, updatedAt) {
+  if (typeof repository.getHeartbeatReport !== 'function' ||
+      typeof repository.saveHeartbeatReport !== 'function' ||
+      typeof repository.listHeartbeatEvents !== 'function') return;
+  const existing = await repository.getHeartbeatReport(heartbeatId);
+  if (!existing) return;
+  const events = await repository.listHeartbeatEvents(heartbeatId, 500);
+  const refreshed = buildHeartbeatReport({
+    heartbeatId,
+    startedAt: existing.startedAt,
+    updatedAt,
+    finishedAt: existing.finishedAt ?? null,
+    stoppedAt: existing.stoppedAt ?? null,
+    status: existing.status,
+    scheduledSlot: existing.scheduledSlot ?? null,
+    events,
+    pendingWork: Array.isArray(existing.pendingWork) ? existing.pendingWork : [],
+    problems: Array.isArray(existing.problems) ? existing.problems : [],
+    resourceUsage: existing.resourceUsage ?? {},
+    profileCheck: existing.profileCheck ?? null,
+    evidence: existing.evidence ?? {}
+  });
+  await repository.saveHeartbeatReport({ ...existing, ...refreshed, updatedAt });
 }
 
 const MAX_ONLINE_LOGICAL_HEARTBEAT_AGE_MS = 30 * 60_000;
@@ -231,6 +257,8 @@ export async function runScheduledHeartbeatStep({
       isContinuation: decision.action === 'continue-logical-heartbeat',
       wakeSlot,
       workProfile,
+      requireCommentPerHeartbeat: ['a', 'b'].includes(workProfile),
+      commentConfirmedThisWake: (heartbeat.commentConfirmedWakeSlots ?? []).includes(wakeSlot),
       researchProfilesCompleted: heartbeat.completedResearchProfiles ?? [],
       researchProfilesAttempted: (heartbeat.researchProfileRuns ?? [])
         .filter(item => item.wakeSlot === wakeSlot && ['a', 'b'].includes(item.profile))
@@ -304,6 +332,17 @@ export async function runScheduledHeartbeatStep({
   const status = result?.heartbeatReport?.status ?? 'in-progress';
   const stepStatus = result?.heartbeatStatus ?? result?.status ?? result?.heartbeatReport?.status;
   let latest = await repository.getOperationModeState();
+  const commentConfirmedNow = Boolean(result?.job &&
+    ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(result.job.kind) &&
+    result.resolution?.state === 'visible');
+  if (commentConfirmedNow && latest.activeLogicalHeartbeat?.id === heartbeat.id) {
+    const confirmedSlots = new Set(latest.activeLogicalHeartbeat.commentConfirmedWakeSlots ?? []);
+    confirmedSlots.add(wakeSlot);
+    latest = { ...latest, activeLogicalHeartbeat: {
+      ...latest.activeLogicalHeartbeat,
+      commentConfirmedWakeSlots: [...confirmedSlots].slice(-48)
+    } };
+  }
   // Persist the inbox result and its scheduled wake key. Repeated steps in one
   // Cron delivery reuse it, while a later :15/:45 wake must check the inbox again.
   if (latest.activeLogicalHeartbeat?.id === heartbeat.id &&
@@ -443,6 +482,7 @@ export async function runScheduledHeartbeatStep({
               ? savedState.activeLogicalHeartbeat.researchProfileRuns : [])?.find(item => item.profile === profile && item.wakeSlot === wakeSlot)?.summary ?? null
         }
       });
+      await refreshHeartbeatReportFromEvents(repository, heartbeat.id, completedAt);
     } catch { /* Research telemetry must not stop the scheduled timetable. */ }
   }
   return {

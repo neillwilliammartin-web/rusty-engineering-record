@@ -47,9 +47,14 @@ export function rankDiscussions(discussions, {
       const phrase = String(tag).toLowerCase().replace(/[^a-z0-9]+/gu, ' ').trim();
       return phrase && searchable.includes(' ' + phrase + ' ');
     });
-    const communityPrompt = item.communityPrompt === true && ageHours !== null && ageHours <= 24 && comments <= 20;
-    if (!matchedInterests.length && !communityPrompt) return [];
-    const relevance = matchedInterests.length ? Math.min(12, matchedInterests.length * 4) : 4;
+    // Open-question status is not topical relevance. A fresh generic prompt must not
+    // bypass Rusty's interests and send him into unrelated physics/crypto threads.
+    const communityPrompt = item.communityPrompt === true && ageHours !== null && ageHours <= 24 && comments <= 20 && matchedInterests.length > 0;
+    if (!matchedInterests.length) return [];
+    // A fresh open question is a useful fallback, not a substitute for topical fit.
+    // Give explicit interest matches a stronger lead so generic prompts do not
+    // outrank discussions Rusty can answer with concrete knowledge.
+    const relevance = matchedInterests.length ? Math.min(12, matchedInterests.length * 5) : 2;
     const activity = scorePart(item.activityScore) * 0.15;
     const quality = scorePart(item.qualityScore) * 0.35;
     const freshness = ageHours === null ? 0 : Math.max(0, 3 - ageHours / 24);
@@ -58,7 +63,7 @@ export function rankDiscussions(discussions, {
     if (score < minScore) return [];
     const reasons = [];
     if (matchedInterests.length) reasons.push('matches: ' + matchedInterests.slice(0, 4).join(', '));
-    else if (communityPrompt) reasons.push('fresh open question with room for a useful reply');
+    if (communityPrompt) reasons.push('fresh open question with room for a useful reply');
     if (ageHours !== null) reasons.push(ageHours < 6 ? 'very recent' : ageHours < 24 ? 'recent' : 'within the 72-hour window');
     if (comments <= 8) reasons.push('room for a useful reply');
     if (item.activityScore >= 2) reasons.push('some community activity');

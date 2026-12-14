@@ -18,21 +18,23 @@ test('exhausting verification-check AI allowance does not stop notification writ
     MOLTBOOK_AGENT_ID: AGENT_ID,
     MOLTBOOK_DEFAULT_SUBMOLT: 'general',
     RUSTY_PUBLIC_ACTIONS_ENABLED: 'true',
-    AI: { async run() { return { response: 'That memory plan sounds tidy, mate, but it has the staying power of a wet biscuit.', usage: { neurons: 18.25 } }; } }
+    RUSTY_ISOLATED_NO_NETWORK: 'true',
+    AI: { async run() { return { response: 'That memory note needs its source timestamp, mate; otherwise nobody can tell which version is current.', usage: { neurons: 18.25 } }; } }
   }, { clock, fetchImpl: async () => { throw new Error('offline test must not use network'); } });
 
   const verificationReservation = await runtime.repository.reserveUsage(
-    'aiVerificationChecks', 4_248, 'verification-budget-exhaustion-seed', now
+    'aiVerificationChecks', 2_520, 'verification-budget-exhaustion-seed', now
   );
   assert.equal(verificationReservation.ok, true);
-  const settledVerification = await runtime.repository.settleUsage(verificationReservation.reservation.id, 4_248, { usageSource: 'measured' });
-  assert.equal(settledVerification.actual, 4_248);
+  const settledVerification = await runtime.repository.settleUsage(verificationReservation.reservation.id, 2_520, { usageSource: 'measured' });
+  assert.equal(settledVerification.actual, 2_520);
 
   const notificationDraft = await runtime.writing.draftComment({
     kind: 'comment',
     purpose: 'notification-reply',
     subject: 'A question about the project',
-    context: 'A test notification asks for a clear, useful reply.'
+    context: 'The notification asks which saved agent-memory version is current and whether it includes a source timestamp.',
+    sourceText: 'The thread says the saved agent-memory note needs a source timestamp so the team can identify the current version.'
   });
   assert.equal(notificationDraft.accepted, true, 'notification replies use their own AI allowance');
   assert.equal(notificationDraft.neurons, 18.25);

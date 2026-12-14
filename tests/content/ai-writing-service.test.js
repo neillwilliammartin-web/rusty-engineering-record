@@ -22,7 +22,7 @@ function repository({ reservation = { ok: true, reservation: { id: 'r1', status:
 
 test('writing reservation uses padded model-specific neuron pricing', () => {
   const estimate = estimateWritingReservation();
-  assert.equal(estimate, 264, 'the 12,000-character reservation uses the lower-neuron Gemma writer ceiling');
+  assert.equal(estimate, 151, 'the 12,000-character reservation uses the conservative Gemma 4 26B token-density estimate');
   assert.equal(estimateWritingReservation(), estimate);
 });
 
@@ -76,9 +76,9 @@ test('AI writer reserves before inference and settles measured neurons', async (
     assert.ok(input.messages[0].content.includes('wet biscuit'));
     assert.equal(input.reasoning_effort, 'low');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
-    return { response: 'That queue needs a clock, not another meeting about the clock, mate.', usage: { neurons: 23.75 } };
+    return { response: 'Track arrival times first, mate; another meeting will not explain why the queue backs up.', usage: { neurons: 23.75 } };
   } }, repository: repo, clock });
-  const result = await writer.draft({ kind: 'comment', subject: 'A thread', context: 'A real argument' });
+  const result = await writer.draft({ kind: 'comment', subject: 'A thread about queue delays and repeated meetings', context: 'The queue keeps backing up because no one tracks arrival times.', sourceText: 'The thread discusses queue delays, arrival times and repeated meetings.' });
   assert.equal(called, true);
   assert.equal(result.accepted, true);
   assert.equal(result.neurons, 23.75);
@@ -1055,7 +1055,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_tokens, 192);
   assert.equal(inputs[1].max_tokens, 512);
-  assert.match(inputs[1].messages[0].content, /Repair one selected Rusty Moltbook comment/u);
+  assert.match(inputs[1].messages[0].content, /Repair once/u);
   assert.ok(inputs[1].messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
   assert.ok(inputs[1].messages[0].content.includes('Complete the selected response; preserve its original point.'));
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
@@ -1081,7 +1081,7 @@ test('comment QA never performs more than one repair attempt', async () => {
     ai: { async run() { calls += 1; return { response: 'That sounds useful. I would try it.', usage: { neurons: 8 } }; } },
     repository: repo, clock
   });
-  const result = await writer.draft({ kind: 'comment', subject: 'A real discussion' });
+  const result = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A specific point to answer' });
   assert.equal(calls, 2);
   assert.equal(result.accepted, false);
   assert.equal(result.repairAttempts, 1);
@@ -1480,7 +1480,7 @@ for (const historical of [
       assert.match(prompts[0].messages[0].content, /8\/10/u);
     } else {
     const repairPrompt = prompts[1].messages[0].content;
-    assert.match(repairPrompt, /one fresh, useful contribution/u);
+    assert.match(repairPrompt, /one fresh, useful point/u);
     assert.match(repairPrompt, /dry observation or playful turn/u);
     assert.match(repairPrompt, /natural, dry British voice/u);
     assert.match(repairPrompt, /Apply the failed-category lessons in Brief without turning the reply into a checklist/u);

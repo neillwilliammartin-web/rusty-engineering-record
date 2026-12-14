@@ -22,6 +22,7 @@ function repository(initial = createOperationModeState(), initialReports = []) {
     async getHeartbeatReport(id) { return structuredClone(reports.get(id) ?? null); },
     async saveHeartbeatReport(report) { reports.set(report.heartbeatId, structuredClone(report)); return { saved: true, report: structuredClone(report) }; },
     async recordHeartbeatEvent(event) { events.push(structuredClone(event)); return { saved: true, event: structuredClone(event) }; },
+    async listHeartbeatEvents(id) { return structuredClone(events.filter(event => event.heartbeatId === id)); },
     get state() { return structuredClone(state); },
     get reports() { return structuredClone([...reports.values()]); },
     get events() { return structuredClone(events); }
@@ -70,6 +71,8 @@ test('recently delayed Cron wake honours its scheduled slot but stale wakes are 
   assert.equal(received.scheduledSlot, '2026-12-11T03:15:00.000Z');
   assert.equal(received.wakeSlot, '2026-12-11T03:15:00.000Z');
   assert.equal(received.workProfile, 'a');
+  assert.equal(received.requireCommentPerHeartbeat, true);
+  assert.equal(received.commentConfirmedThisWake, false);
 
   const staleStore = repository();
   const stale = await runScheduledHeartbeatStep({
@@ -144,6 +147,8 @@ test('a :45 normal slot closes the prior heartbeat and starts its own bounded pr
   assert.equal(due.logicalHeartbeatClosed, true);
   assert.equal(seen.isContinuation, false);
   assert.equal(seen.workProfile, 'b');
+  assert.equal(seen.requireCommentPerHeartbeat, true);
+  assert.equal(seen.commentConfirmedThisWake, false);
   assert.equal(seen.logicalHeartbeatId, 'rusty-online-20261207154500000');
   assert.deepEqual(store.state.pendingNormalSlots, []);
   assert.equal(store.reports.find(report => report.heartbeatId === oldHeartbeat.id).status, 'completed-with-holds');
@@ -621,8 +626,16 @@ test('A and B research profiles run in separate logical heartbeats on :15 and :4
 });
 
 
-test('held notification completion preserves the profile outcome and emits a profile event', async () => {
-  const store = repository();
+test('held notification completion preserves the profile outcome and refreshes its stored report', async () => {
+  const heartbeatId = 'rusty-online-20261211041500000';
+  const store = repository(createOperationModeState(), [{
+    heartbeatId, startedAt: '2026-12-11T04:15:00.000Z',
+    updatedAt: '2026-12-11T04:15:10.000Z',
+    finishedAt: '2026-12-11T04:15:12.000Z',
+    scheduledSlot: '2026-12-11T04:15:00.000Z',
+    status: 'completed-with-holds', pendingWork: [], problems: [],
+    resourceUsage: {}, profileCheck: null, evidence: {}
+  }]);
   const result = await runScheduledHeartbeatStep({
     repository: store,
     at: '2026-12-11T04:15:05.000Z',
@@ -645,6 +658,11 @@ test('held notification completion preserves the profile outcome and emits a pro
   assert.equal(store.state.activeLogicalHeartbeat.researchProfileRuns[0].status, 'completed-with-warnings');
   assert.equal(store.state.activeLogicalHeartbeat.researchProfileRuns[0].summary.feedItemsFound, 12);
   assert.equal(store.events.some(event => event.type === 'research-profile-completed' && event.details.profile === 'a'), true);
+  const storedReport = store.reports.find(report => report.heartbeatId === heartbeatId);
+  assert.equal(storedReport.counts.researchProfilesAttempted, 1);
+  assert.equal(storedReport.counts.researchProfilesCompleted, 1);
+  assert.equal(storedReport.proof.researchProfiles[0].profile, 'a');
+  assert.equal(storedReport.proof.researchProfiles[0].feedItemsFound, 12);
 });
 
 test('persists unfinished inbox pagination flags for the next bounded worker step', async () => {
@@ -686,4 +704,67 @@ test('persists unfinished inbox pagination flags for the next bounded worker ste
   assert.equal(continuation.postsRemainingInPage, true);
   assert.equal(continuation.commentPagesRemaining, true);
   assert.equal(continuation.notificationPagesRemaining, true);
+});
+
+test('scheduled heartbeat requires a comment and carries public confirmation across continuation steps', async () => {
+  const store = repository();
+  const slot = '2026-12-11T03:15:00.000Z';
+  let firstInput;
+  const first = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T03:15:10.000Z',
+    wakeAt: slot,
+    runId: 'comment-required-first-step',
+    runStep: async input => {
+      firstInput = input;
+      return {
+        job: { kind: 'thread-participation', id: 'visible-comment-1' },
+        resolution: { state: 'visible' },
+        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:15:20.000Z' }
+      };
+    }
+  });
+  assert.equal(firstInput.workProfile, 'a');
+  assert.equal(firstInput.requireCommentPerHeartbeat, true);
+  assert.equal(firstInput.commentConfirmedThisWake, false);
+  assert.equal(first.operationMode, 'online');
+  assert.deepEqual(store.state.activeLogicalHeartbeat.commentConfirmedWakeSlots, [slot]);
+
+  let secondInput;
+  await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T03:16:00.000Z',
+    wakeAt: slot,
+    runId: 'comment-required-second-step',
+    runStep: async input => {
+      secondInput = input;
+      return { heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:16:05.000Z' } };
+    }
+  });
+  assert.equal(secondInput.isContinuation, true);
+  assert.equal(secondInput.requireCommentPerHeartbeat, true);
+  assert.equal(secondInput.commentConfirmedThisWake, true);
+});
+
+test('both official research slots require a publicly confirmed comment before passing', async () => {
+  for (const [slot, profile] of [
+    ['2026-12-11T03:15:00.000Z', 'a'],
+    ['2026-12-11T03:45:00.000Z', 'b']
+  ]) {
+    const store = repository();
+    let seen;
+    await runScheduledHeartbeatStep({
+      repository: store,
+      at: new Date(Date.parse(slot) + 5_000).toISOString(),
+      wakeAt: slot,
+      runId: 'comment-policy-' + profile,
+      runStep: async input => {
+        seen = input;
+        return { heartbeatReport: { status: 'in-progress', finishedAt: new Date(Date.parse(slot) + 10_000).toISOString() } };
+      }
+    });
+    assert.equal(seen.workProfile, profile);
+    assert.equal(seen.requireCommentPerHeartbeat, true);
+    assert.equal(seen.commentConfirmedThisWake, false);
+  }
 });

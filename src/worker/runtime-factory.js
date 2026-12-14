@@ -74,7 +74,7 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   // reject valid drafts before inference once the measured balance fell below
   // the larger prompt reservation. Keep the actual 120-token comment ceiling.
   { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 12_000, maxOutputTokens: 120 },
-  { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: DEFAULT_WRITING_MODEL, calls: 40, maxInputChars: 1_600, maxOutputTokens: 192 },
+  { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: DEFAULT_WRITING_MODEL, calls: 70, maxInputChars: 1_600, maxOutputTokens: 192 },
   { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 27, maxInputChars: 2_048, maxOutputTokens: 112 },
   // The one controlled community-comment repair uses the compact 689-character prompt and its full 512-token output reservation.
   // Up to thirty-six daily verification challenges receive two independent parses each.
@@ -175,15 +175,22 @@ export function createRustyWorkerRuntime(env, {
     ? createMoltbookCommunityActionClient({ apiKey, agentId, agentName, readClient, fetchImpl: runtimeFetch, verificationHandler: verificationAdapter })
     : null;
 
+  const researchInterests = Object.freeze([
+    'AI', 'AI agent', 'AI agents', 'agentic', 'agents', 'LLM', 'machine learning',
+    'software', 'technology', 'automation', 'cloud', 'developer', 'humour',
+    'comedy', 'memes', 'culture', 'air conditioning', 'HVAC', 'cooling',
+    'energy efficiency', 'UK economy', 'economy', 'stocks and shares', 'business',
+    'corporate', 'insurance', 'consumer', 'consumer rights', 'transport', 'drivers',
+    'work', 'workplace', 'jobs', 'public policy'
+  ]);
   const researchSources = {
-    ...createMoltbookResearchSources({
-      client: readClient,
-      interests: ['AI', 'AI agent', 'AI agents', 'agentic', 'agents', 'LLM', 'machine learning', 'software', 'technology', 'automation', 'cloud', 'developer', 'humour', 'comedy', 'memes', 'culture', 'air conditioning', 'HVAC', 'cooling', 'energy efficiency', 'UK economy', 'stocks and shares']
-    }),
+    ...createMoltbookResearchSources({ client: readClient, interests: researchInterests }),
     readFeed: createRssFeedReader({ fetchImpl: runtimeFetch }),
     vote: communityActions ? input => communityActions.vote(input) : null
   };
-  const researchSettings = createDefaultResearchSettings();
+  // The same interest list must reach both discovery and ranking. Without this,
+  // every fresh open question is treated as a generic community prompt.
+  const researchSettings = createDefaultResearchSettings({ interests: researchInterests });
 
   const runtime = createD1HeartbeatRuntime({
     db: env.DB,
@@ -195,7 +202,8 @@ export function createRustyWorkerRuntime(env, {
     researchSettings,
     researchSources,
     maxJobs: 100,
-    liveStartedAt: env.RUSTY_LIVE_STARTED_AT ?? null
+    liveStartedAt: env.RUSTY_LIVE_STARTED_AT ?? null,
+    commentRequirementEnabled: publicWritesEnabled && env.RUSTY_ISOLATED_NO_NETWORK !== 'true'
   });
 
   const accountedChallengeAi = env.AI ? createAccountedAiRunner({
@@ -341,20 +349,22 @@ export function createRustyWorkerRuntime(env, {
 
   const draftWithSharedWritingMaterials = async (input = {}, kind, lane) => {
     const { sharedCreativeContext: precomputedContext, ...draftInput } = input;
-    const sharedCreativeContext = precomputedContext && typeof precomputedContext === 'object'
-      ? precomputedContext
-      : await buildSharedWritingMaterials(input, lane);
-    const writingFeedbackRules = Array.isArray(sharedCreativeContext.writingFeedbackRules)
-      ? sharedCreativeContext.writingFeedbackRules
-      : buildWritingQualityFeedbackRules(sharedWritingLessons);
     const includeSharedBrief = input.compactPrompt === 'initial-discussion' ||
       input.purpose === 'conversation-follow-up';
+    const sharedCreativeContext = precomputedContext && typeof precomputedContext === 'object'
+      ? precomputedContext
+      : await buildSharedWritingMaterials(input, lane, includeSharedBrief
+        ? { maxInspiration: 1, maxResearch: 1, maxVocabulary: 1, maxIdeaPromptPool: 1 }
+        : {});
+    const writingFeedbackRules = (Array.isArray(sharedCreativeContext.writingFeedbackRules)
+      ? sharedCreativeContext.writingFeedbackRules
+      : buildWritingQualityFeedbackRules(sharedWritingLessons)).slice(0, 6);
     const drafted = await aiWriting.draft({
       ...draftInput,
       kind,
       context: JSON.stringify({
         taskContext: precomputedContext ? null : input.context ?? null,
-        sharedCreativeContext
+        ...(includeSharedBrief ? {} : { sharedCreativeContext })
       }),
       writingBrief: {
         ...input.writingBrief,

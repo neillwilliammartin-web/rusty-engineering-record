@@ -37,7 +37,8 @@ test('report gives a plain-English result with counts, pending work, allowance a
   assert.equal(report.counts.researchProfilesCompleted, 1);
   assert.deepEqual(report.proof.researchProfiles, [{
     profile: 'a', outcome: 'completed', workerRunId: 'worker-2',
-    feedItemsFound: 12, discussionsFound: 2, initialCommentsQueued: 1, warningCount: 0
+    agentsFound: 0, feedItemsFound: 12, feedScans: 0, discussionsFound: 2,
+    initialThreadsChecked: 0, initialCommentsQueued: 1, initialCommentsSkipped: 0, warningCount: 0
   }]);
   assert.match(report.plainEnglish, /Rusty completed research Profile A/);
   assert.match(report.plainEnglish, /not finished yet/i);
@@ -135,7 +136,7 @@ test('heartbeat report preserves nested summaries emitted by scheduled Profile A
       description: 'Research Profile A completed.',
       details: {
         profile: 'a', status: 'completed', completed: true, workerRunId: 'worker-a',
-        summary: { feedItemsFound: 1, discussionsFound: 2, initialCommentsQueued: 2, warnings: 0 }
+        summary: { agentsFound: 1, feedItemsFound: 1, feedScans: 6, discussionsFound: 2, initialThreadsChecked: 3, initialCommentsQueued: 2, initialCommentsSkipped: 1, warnings: 0 }
       }
     }),
     createHeartbeatEvent({
@@ -144,7 +145,7 @@ test('heartbeat report preserves nested summaries emitted by scheduled Profile A
       description: 'Research Profile B completed.',
       details: {
         profile: 'b', status: 'completed', completed: true, workerRunId: 'worker-b',
-        summary: { feedItemsFound: 0, discussionsFound: 2, initialCommentsQueued: 2, warnings: 1 }
+        summary: { agentsFound: 1, feedItemsFound: 0, feedScans: 5, discussionsFound: 2, initialThreadsChecked: 2, initialCommentsQueued: 2, initialCommentsSkipped: 0, warnings: 1 }
       }
     })
   ];
@@ -160,11 +161,13 @@ test('heartbeat report preserves nested summaries emitted by scheduled Profile A
   assert.deepEqual(report.proof.researchProfiles, [
     {
       profile: 'a', outcome: 'completed', workerRunId: 'worker-a',
-      feedItemsFound: 1, discussionsFound: 2, initialCommentsQueued: 2, warningCount: 0
+      agentsFound: 1, feedItemsFound: 1, feedScans: 6, discussionsFound: 2,
+      initialThreadsChecked: 3, initialCommentsQueued: 2, initialCommentsSkipped: 1, warningCount: 0
     },
     {
       profile: 'b', outcome: 'completed', workerRunId: 'worker-b',
-      feedItemsFound: 0, discussionsFound: 2, initialCommentsQueued: 2, warningCount: 1
+      agentsFound: 1, feedItemsFound: 0, feedScans: 5, discussionsFound: 2,
+      initialThreadsChecked: 2, initialCommentsQueued: 2, initialCommentsSkipped: 0, warningCount: 1
     }
   ]);
 });

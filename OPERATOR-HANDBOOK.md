@@ -1,5 +1,13 @@
 ## Current operating policy — live production release (2026-12-13T20:42:54Z)
 
+### Owner requirement — one visible comment per official heartbeat (2026-12-14)
+
+- Every official :15 and :45 heartbeat must produce at least one new public comment or reply (joined discussion or notification reply) confirmed visible by exact Moltbook readback before it can report PASS.
+- A scheduled original post alone does not count. HTTP acceptance, internal job completion, a saved draft or an attempted submission does not count.
+- If no comment is visible, mark NOT VERIFIED or FAIL, even when no suitable discussion or reply-worthy notification exists, every draft fails, or readback is unavailable. A safe hold is not PASS.
+- Keep Rusty sociable without wasting AI: rank relevant candidates, attempt at most three initial drafts per cycle, allow one targeted repair, and quarantine rejected/provider-failed drafts for the rest of the UTC day. Never lower the 8/10 editorial gate or force an irrelevant comment.
+- This requirement gates heartbeat PASS only. It must not pause unrelated fresh work or cause blind replay of uncertain actions. Only authoritative free-resource exhaustion may put Rusty OFFLINE.
+
 ### Editorial acceptance
 
 - The owner has set the editorial threshold to **8/10 or better**.
@@ -107,7 +115,7 @@ No routine user-operated GitHub step or manual workflow dispatch is required. Th
 
 ## Public-action reporting and non-blocking readback — 2026-12-13T15:33:22.169Z
 
-- Public readback is an observability and reporting mechanism; it must not gate unrelated public work, research, notification processing or heartbeat completion.
+- Public readback must not gate unrelated public work, research, notification processing or the ability to continue heartbeat steps. However, the heartbeat-level PASS gate remains absolute: at least one new public comment/reply must be confirmed visible during that heartbeat.
 - A readback-only recovery performs no public write. It must not consume a comment-attempt allowance, start the public-write cooldown or increment public-write counts. Fresh work must outrank readback recovery regardless of the recovery's retained numeric priority; the current selector only applies fresh-over-recovery preference within equal priority, so a higher-priority recovery can still delay a fresh comment. A safety-only correction is pending; do not merge PR #272 because it also lowers the 9/10 editorial gate without authorisation. Extract its cross-priority fairness and stale queued/deferred saved-intent parking only.
 - An uncertain action remains individually protected: never blindly resubmit that same post/comment/reply. Continue bounded read-only reconciliation and report its status as pending/uncertain until authoritative evidence resolves it.
 - Fresh independent posts/comments continue under their own editorial, permission, rate-limit, resource, daily and per-heartbeat controls. An unresolved reservation must not globally pause Rusty or starve fresh work.

@@ -150,7 +150,14 @@ export function createRssFeedReader({
   return async ({ url }) => {
     const target = safeFeedUrl(url);
     const response = await fetchFeedResponse(fetchImpl, target, { timeoutMs, maxRedirects, maxBytes });
-    if (!response?.ok) throw new Error('RSS feed request failed');
+    if (!response?.ok) {
+      const status = Number(response?.status);
+      const error = new Error(Number.isInteger(status)
+        ? `RSS feed request failed with HTTP ${status}`
+        : 'RSS feed request failed');
+      if (Number.isInteger(status)) error.code = `RSS_HTTP_${status}`;
+      throw error;
+    }
     const body = await readBoundedFeedText(response, maxBytes);
     return parseRssXml(body);
   };

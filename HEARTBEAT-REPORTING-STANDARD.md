@@ -40,8 +40,9 @@ Every heartbeat check must give the owner a consistent, plain-English picture of
 
 ## PASS / FAIL
 
-- **PASS:** the heartbeat completed its required work, or did not comment/post for a valid reason (for example, no suitable discussion or no post due), and all required safety/public checks passed.
-- **FAIL:** a required action failed, a verification challenge failed and prevented the required public action, a public action cannot be confirmed visible, or a software/runtime fault prevented the heartbeat from doing its work.
+- **PASS:** only when at least one new public comment or reply made during this heartbeat is confirmed visible by exact Moltbook readback, and every public post/comment counted as successful is also confirmed visible. A scheduled original post alone never satisfies the comment requirement.
+- **FAIL:** a required comment could not be made because drafting, verification or runtime work failed; a public action cannot be confirmed visible; or a software/runtime fault prevented required work.
+- If no comment/reply is confirmed visible—whether no suitable discussion or reply-worthy notification exists, every draft is rejected, a provider error occurs, work is safely deferred, or readback is unavailable—the result is **NOT VERIFIED** or **FAIL**, never PASS. Safe holds and deferrals are not success.
 - A report still marked in-progress is not a successful heartbeat. If the scheduled slot is blocked, report the operational failure and preserve unfinished jobs safely.
 - A lack of a scheduled original post is **NOT DUE**, not a posting failure. A previously due slot that remains held/missed must still be called out.
 
