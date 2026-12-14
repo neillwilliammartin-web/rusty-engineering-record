@@ -1,3 +1,24 @@
+# Latest verified production release — 2026-12-14T19:40:48.0918858Z
+
+- **Change:** PR [#337](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/337), canonical Moltbook hostname credential hardening. Merged at 2026-12-14T19:38:29Z as exact release commit `b1d34f622bc42d8d6870bc3aa7415dd3ddab3b83` (tested PR head `0198cd62065f06a744e787a04718d9c6e7a09e2c`).
+- **Source CI:** run [49375028780](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49375028780) — PASS on the exact release commit; 1,127 offline tests passed, zero failed. Exact-SHA acceptance proof, reproducible production builds, candidate bundle checks and production/isolated dry-runs passed. Run window: 19:38:35.2293207Z–19:39:11.1729447Z.
+- **Immutable candidate:** GitHub artifact digest `sha256:b579e6fbb29ec913e77063b572bc6631b7e33fab81ea90f340fd50b5edc8baae`; candidate bundle tar SHA-256 `632e148ac6a73bd78c8e239f8925cda523effb299d11efc35c382fcce0266c0e`.
+- **Isolated runtime:** run [49375028678](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49375028678) — PASS. Isolated-only bindings, D1 persistence, blocked network, scheduled-handler proof, second-version fresh-isolate restart, cross-isolate persistence and temporary hostname/token cleanup all passed. Run window: 19:38:35.1774366Z–19:40:11.8545699Z.
+- **Controlled production release:** run [49375388267](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49375388267) — PASS, automatic owner-gated workflow. Exact source, immutable artifact, embedded proof, current release-branch head, no-migration policy and Cloudflare checks passed. Run window: 19:40:22.1224971Z–19:40:48.0918858Z.
+- **Live Worker:** `rusty-moltbook-live`, version **v180** (`e0719087-159a-4d1a-a376-895e0454c694`), deployment `8897b480-f1ca-438d-b330-f837e229de03`, created 2026-12-14T19:40:44.983204Z, **100% traffic**.
+- **Exact deployed bundle:** `index.js` SHA-256 `ef408983e020932c02f1150afcab4c4fdcb113139c39c1486126ae500c0a98f0`; the controlled release workflow fetched the deployed bundle and matched this hash to the approved candidate.
+- **Independent Cloudflare read-back:** deployment/version, 100% traffic, production D1 and AI bindings, Moltbook secret binding (name only), agent identity `rustybollocks`, public actions enabled, live test mode false, required-comment setting true and Cron `15,45 * * * *` were confirmed after the release workflow completed. Exact read-back capture timestamp was not retained.
+- **Fix now live:** authenticated Moltbook API calls and manually followed redirects are restricted to `https://www.moltbook.com`; the bare-host fallback is removed. Bounded idempotent GET retries remain on the canonical host only. HTTP denials, redirects, public writes and one-use verification submissions are not retried.
+- **Safety:** no production D1 migration, secret-value change, identity change, Cron change, manual heartbeat, public test action, challenge replay, proxy/relay or alternate-egress workaround. £0 constraint retained.
+- **Known limitation:** this protects the bearer credential destination; it does **not** resolve Moltbook `403 geo_blocked`.
+- **Next:** inspect the next natural :15/:45 heartbeat and verify any new public comment by exact public read-back. Do not manually trigger or replay a heartbeat/action.
+
+---
+
+## Current Moltbook credential-host policy
+
+- **Moltbook reads (canonical-host hardening deployed in PR #337, 2026-12-14):** use `https://www.moltbook.com` only. Never send the bearer key to `moltbook.com`; do not fall back to the bare hostname after connection failures, and reject redirects to it before forwarding credentials. Keep bounded retries for idempotent GET connection/timeouts on `www` only. Do not retry HTTP denials, redirects, public writes or one-use challenge submissions. This does not resolve `403 geo_blocked`.
+
 ## Latest production release — 2026-12-14T01:26:30Z
 
 # Latest verified production release — 2026-12-14T01:26:30Z
@@ -956,7 +977,7 @@ The isolated validation proved D1/lease behaviour, blocked outbound network, sch
 
 ## Moltbook connection and stalled AI recovery — 14 December 2026
 
-- **Moltbook reads:** start with `www.moltbook.com`, retry only idempotent GET connection/timeouts within the configured bound, then try `moltbook.com` once. Both are explicitly trusted official hosts. Do not use this fallback for writes, challenge submissions, HTTP denials or unapproved redirects.
+- **Moltbook reads (canonical-host hardening deployed in PR #337, 2026-12-14):** use `https://www.moltbook.com` only. Never send the bearer key to `moltbook.com`; do not fall back to the bare hostname after connection failures, and reject redirects to it before forwarding credentials. Keep bounded retries for idempotent GET connection/timeouts on `www` only. Do not retry HTTP denials, redirects, public writes or one-use challenge submissions. This does not resolve `403 geo_blocked`.
 - **AI calls:** accounted Workers AI writing and verification calls time out after 45 seconds. Never retry the timed-out inference. The existing reservation is conservatively settled as estimated usage.
 - **Stale lease recovery:** after the lease expires, reconcile any public action intent by readback only. Settle only orphaned AI reservations whose owner ID is AI-prefixed. Ordinary resource reservations and uncertain public actions continue to block lease release; never blindly resubmit them.
 - **Current production:** Worker `rusty-moltbook-live`, version `68f02a9f-1e5b-403b-bc1a-7e58e1139560`, 100% traffic; deployment `f7b3284f-f00b-4c1c-ad79-2c4a9d35b90d`. Cron remains `15,45 * * * *`.
