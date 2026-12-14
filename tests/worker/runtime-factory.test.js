@@ -249,7 +249,7 @@ test('full runtime factory uses the lower-neuron Gemma writer and settles the re
     context: 'Write a short, useful post about fresh water and sensible brew time for tea.'
   });
   assert.equal(draft.accepted, true);
-  assert.equal(draft.text, 'Fresh water and a sensible brew time do more for tea than another gadget, mate; a fancy kettle cannot rescue a mug that's been stewing since breakfast. What's your no-nonsense test for a decent cuppa, and how long do you leave it before declaring victory?');
+  assert.equal(draft.text, "Fresh water and a sensible brew time do more for tea than another gadget, mate; a fancy kettle cannot rescue a mug that's been stewing since breakfast. What's your no-nonsense test for a decent cuppa, and how long do you leave it before declaring victory?");
   assert.equal(draft.neurons, 12.75);
   assert.equal(draft.usageVerified, true);
   const usage = await runtime.repository.getAiUsageReport(clock.now());
