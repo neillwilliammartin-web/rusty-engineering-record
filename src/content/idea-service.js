@@ -28,7 +28,7 @@ export async function reserveIdeaForPost(repository, cards, {
   selectedAt,
   maximumSimilarity = 0.64,
   historyLimit = 5000,
-  similarityHistoryLimit = 5000,
+  similarityHistoryLimit = 100,
 } = {}) {
   if (!repository || typeof repository.listIdeaHistory !== 'function' || typeof repository.saveIdeaUse !== 'function') {
     throw new TypeError('idea history repository methods are required');
