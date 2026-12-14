@@ -761,6 +761,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           dailyCommentSlots = Math.min(dailyCommentSlots, sharedBudget.remaining);
         }
       }
+      let discussionCreativeHistory = null;
+      let discussionCreativeHistoryUnavailable = false;
       for (const item of ranked) {
         const maxDraftAttempts = Math.max(1, Math.min(5, Math.floor(settings.maxInitialDraftAttemptsPerCycle ?? 3)));
         if (aiBudgetUnavailable || summary.initialCommentsQueued >= dailyCommentSlots || summary.initialThreadsChecked >= maxDraftAttempts) break;
@@ -808,15 +810,18 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           }));
           const postTitle = String(post.title ?? item.title ?? '').slice(0, 300);
           const postBody = String(post.content ?? post.body ?? post.text ?? item.summary ?? '').slice(0, 1250);
-          let creativeHistory = [];
-          try {
-            creativeHistory = await repository.listResearchRecords({ kind: 'creative-use', limit: 100 });
-          } catch (error) {
-            summary.warnings.push('discussion-creative-history-unavailable:' + (error?.code ?? error?.name ?? 'Error'));
-            continue;
+          if (discussionCreativeHistoryUnavailable) continue;
+          if (discussionCreativeHistory === null) {
+            try {
+              discussionCreativeHistory = await repository.listResearchRecords({ kind: 'creative-use', limit: 100 });
+            } catch (error) {
+              discussionCreativeHistoryUnavailable = true;
+              summary.warnings.push('discussion-creative-history-unavailable:' + (error?.code ?? error?.name ?? 'Error'));
+              continue;
+            }
           }
           const creativeContext = buildInspirationContext({
-            now: observedAt, history: creativeHistory, research: [candidateRecord, ...rustyResearchContext], ideaCards: [],
+            now: observedAt, history: discussionCreativeHistory, research: [candidateRecord, ...rustyResearchContext], ideaCards: [],
             maxInspiration: 3, maxResearch: 2, maxVocabulary: 8,
             vocabularySeed: `discussion:${item.id}`
           });
