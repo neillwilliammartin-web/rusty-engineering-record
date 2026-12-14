@@ -816,6 +816,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                 })).filter(item => item.category) : [],
             writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
               ? brief.writingFeedbackRules.slice(0, 2).map(item => briefText(item, 60)) : [],
+            ideaPromptPool: Array.isArray(compactBriefSource.ideaPromptPool)
+              ? compactBriefSource.ideaPromptPool.slice(0, 1).map(item => ({
+                  premise: briefText(item?.premise, 52), category: briefText(item?.category, 18)
+                })).filter(item => item.premise || item.category) : [],
             recentHistory: selectRecentWritingHistory(brief.recentHistory, 3).map((item, index) => ({
               ...(index === 0 ? { text: briefText(item?.text, 32) } : {}),
               category: briefText(item?.category ?? item?.topicKey, 18),
