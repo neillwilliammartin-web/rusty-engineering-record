@@ -177,7 +177,7 @@ test('recovers exact source phrases when the live OCR speed challenge is returne
   assert.equal(submissions.length, 1);
   assert.equal(submissions[0].answer, '30.00');
   assert.ok(saved.some(record => record.status === 'verified'));
-  assert.ok(saved.at(-1).solverAttempts.every(attempt => attempt.evidenceDerivedFromSource));
+  assert.ok(saved.at(-1).solverAttempts.every(attempt => attempt.acceptedByLocalChecks));
 });
 
 test('a definite failed challenge submission is recorded once and is never retried', async () => {
