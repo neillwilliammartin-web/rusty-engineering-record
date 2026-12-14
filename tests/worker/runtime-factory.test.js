@@ -91,7 +91,7 @@ test('runtime connects D1, all 300 post ideas, live Moltbook readers and a separ
   assert.equal(researchBudget.workingLimit, 578);
   assert.equal(conversationBudget.dailyLimit, 840);
   assert.equal(conversationBudget.workingLimit, 840);
-  // All 197 core calls plus two separately reserved private recommendations
+  // All 200 core calls plus two separately reserved private recommendations
   // fit under the Free daily ceiling while preserving a protected reserve.
   assert.equal(totalAiBudget.workingLimit, 9406);
   assert.equal(totalAiBudget.dailyLimit - totalAiBudget.workingLimit, 594);
