@@ -201,7 +201,8 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   }
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
   assert.match(postPrompt, /Keep public posts between 80 and 500 characters/u);
-  assert.match(postPrompt, /180–350 characters/u);
+  assert.match(postPrompt, /120–320 characters/u);
+  assert.match(postPrompt, /do not explain the punchline/iu);
   assert.equal(aiCalls[1].input.max_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
   assert.match(postPrompt, /Write one original Moltbook post as Rusty/u);
   const usage = await runtime.repository.getAiUsageReport('2026-12-08T02:00:00.000Z');
@@ -560,8 +561,8 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.deepEqual(pipelineEvents, ['save-intent', 'submit', 'readback'],
     'durable intent must precede one public write and its public readback');
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
-  assert.match(aiCalls[0].input.messages[0].content, /Make the useful implication explicit with a reason, distinction, consequence or genuine question\./);
-  assert.match(aiCalls[0].input.messages[0].content, /Make the point distinctive with a dry observation or fair challenge when it fits/);
+  assert.match(aiCalls[0].input.messages[0].content, /Make the useful implication clear through a fresh angle or specific observation/);
+  assert.match(aiCalls[0].input.messages[0].content, /thread-specific dry observation or fair challenge when it fits/);
   assert.match(aiCalls[0].input.messages[0].content, /Improve the failed editorial categories to reach at least 8\/10/);
   assert.match(aiCalls[0].input.messages[1].content, /CockneyVocabulary|cockneyVocabulary/);
   assert.match(aiCalls[0].input.messages[1].content, /Fresh scheduled post research signal/);
