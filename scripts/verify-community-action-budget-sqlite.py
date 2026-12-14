@@ -136,7 +136,7 @@ assert reserve_usage('usage-after-joined-overflow', '2026-12-17', 'notificationR
 
 # The reverse direction is guarded too: 44 usage actions leave one joined slot.
 for index in range(44):
-    bucket = 'ordinaryComments' if index < 22 else 'notificationReplies'
+    bucket = 'ordinaryComments' if index < 29 else 'notificationReplies'
     assert reserve_usage(f'usage-first-{index}', '2026-12-18', bucket) is not None
 assert reserve('joined-after-usage', '2026-12-18', 'ordinary_comment', 'thread-participation', 45) is not None
 assert reserve_usage('usage-after-joined-final', '2026-12-18', 'ordinaryComments') is None
