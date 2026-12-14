@@ -8,6 +8,7 @@ import { createLimitTable } from '../../src/domain/limits.js';
 import { createHarness } from '../helpers/heartbeat.js';
 import { createMoltbookCommunityActionClient } from '../../src/platform/moltbook-community-action-client.js';
 import { commentActionsUsed } from '../../src/domain/comment-heartbeat-limit.js';
+import { reserveUsage, settleUsage } from '../../src/domain/resource-ledger.js';
 
 const limits = createLimitTable({
   aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
@@ -77,9 +78,9 @@ test('joined discussions borrow unused notification capacity but cannot exceed 4
     await repository.settleCommunityAction(key, { now, verifiedVisible: true });
   }
   for (let i = 0; i < 15; i++) {
-    const reserved = await ports.storage.reserveUsage('notificationReplies', 1, 'notification-existing-' + i, now);
+    const reserved = reserveUsage(h.ledger, 'notificationReplies', 1, 'notification-existing-' + i, now);
     assert.equal(reserved.ok, true);
-    await ports.storage.settleUsage(reserved.reservation.id, 1);
+    settleUsage(h.ledger, reserved.reservation.id, 1);
   }
   const result = await runHeartbeat({
     runId: 'joined-shared-daily-cap', leaseMs: 60_000,
