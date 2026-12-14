@@ -1061,7 +1061,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.match(prompt, /Addition\/subtraction require compatible dimensions; multiplication may combine two explicitly quoted units/iu);
  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
  assert.ok(prompt.includes('Quote the exact final question in qE and the exact source cue or symbol in opE'));
- assert.ok(prompt.includes('Hold missing or conflicting cues; confidence must be >=0.95. Never guess, mix dimensions or inflate confidence.'));
+ assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95. Never guess or mix dimensions; never inflate confidence.'));
  assert.match(prompt, /never guess or mix dimensions; never inflate confidence/iu);
  assert.match(prompt, /Compounds stay whole \(twenty-five=25\)/u);
  assert.match(prompt, /Factor of N means multiply/u);
