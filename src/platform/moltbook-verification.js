@@ -2121,6 +2121,23 @@ export function createMoltbookVerificationHandler({
 
     const finish = async (result) => {
       const verificationAttempts = attempts.map(item => item);
+      const safeAmbiguityReasons = new Set([
+        'force-direction-ambiguous',
+        'multiple-or-conflicting-operation-cues',
+        'operand-dimensions-conflict'
+      ]);
+      const attemptFailures = verificationAttempts.map(item =>
+        Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : []
+      );
+      const correctlyQuarantinedAmbiguity = result.status === 'quarantined' &&
+        attemptFailures.length >= 2 &&
+        attemptFailures.every(failures => failures.length > 0 &&
+          failures.every(reason => safeAmbiguityReasons.has(reason)));
+      const challengeReliabilityClass = result.status === 'verified'
+        ? 'passed'
+        : correctlyQuarantinedAmbiguity
+          ? 'safe-quarantine'
+          : 'failed';
       let learningRecordSaved = false;
       if (typeof saveAttempt === 'function') {
         const record = {
@@ -2129,6 +2146,9 @@ export function createMoltbookVerificationHandler({
           contentId,
           status: result.status,
           decision: result.decision ?? null,
+          challengeReliabilityClass,
+          challengeSloEligible: challengeReliabilityClass !== 'safe-quarantine',
+          challengeSloVersion: 1,
           reconciliationRequired: result.reconciliationRequired === true,
           reason: result.reason ?? null,
           ...(result.sourceUnitDiagnostics ? { sourceUnitDiagnostics: result.sourceUnitDiagnostics } : {}),
