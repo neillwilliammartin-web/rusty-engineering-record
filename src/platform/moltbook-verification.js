@@ -1880,7 +1880,7 @@ function summarizePlatformFeedback(body, statusCode) {
 export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'operand-or-question-evidence-not-grounded': 'Quote complete source number phrases verbatim, not converted digits; include the attached unit or counted noun and exact final question. Never infer missing words.',
   'numeric-operand-evidence-mismatch': 'Keep compound numbers whole and match each value to its exact source phrase, unit or counted object.',
-  'unit-evidence-mismatch': 'A unitless speed-change amount may inherit the established speed unit only for a clear new-speed question; an explicitly stated distance unit must never be converted into speed.',
+  'unit-evidence-mismatch': 'A unitless speed-change or force-change amount may inherit the established unit only for a clear new-speed or remaining-force question; never convert distance into speed or combine separate force vectors without direction.',
   'operand-dimensions-conflict': 'Reject operands whose physical dimensions differ, even when their arithmetic looks plausible.',
   'multiple-or-conflicting-operation-cues': 'Use one complete, unambiguous operation cue. Ignore unrelated names, OCR fragments and partial-word coincidences; conflicting cues mean hold.',
   'operation-evidence-not-grounded': 'Quote the operation cue exactly from the challenge; never substitute a paraphrase that is absent from the source.',
@@ -1888,7 +1888,7 @@ export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'operation-symbol-or-cue-not-grounded': 'Quote the operation cue or symbol from the source; do not infer an operation from the word total alone.',
   'force-direction-ambiguous': 'Force vectors need explicit same/opposite direction; a total force question does not establish direction. A same-source count is a scalar multiplier only when both source nouns match.',
   'same-operand-evidence-not-distinct': 'Prove the two operands are separate occurrences in the challenge, not one phrase reused twice.',
-  'invalid-operands-operator-or-confidence': 'Return two finite numeric operands, one supported operator and calibrated confidence of at least 0.95; never inflate it. Both independent parses must agree and pass every source-evidence check.',
+  'invalid-operands-operator-or-confidence': 'Read through obvious OCR punctuation and repeated letters, normalising only what the source clearly supports. Return two finite operands, one source-supported operator and confidence of at least 0.95; never inflate it. Both independent parses must agree and pass every source-evidence check; otherwise hold.',
   'solver-output-not-object': 'Return the required JSON object only, with every required field complete.',
   'answer-out-of-range': 'Recalculate locally and keep the result finite and within the supported range.'
 });
