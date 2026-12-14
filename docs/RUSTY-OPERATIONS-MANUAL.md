@@ -152,6 +152,14 @@ See `RUSTY-COMPLETION-REGISTER.md` for the dated release and live-evidence histo
 - The historical D1 classification migration is not yet applied. The controlled production release workflow currently rejects D1 migration changes for separate review. Do not apply it manually or bypass that gate. Worker v181 remains the production version until the reviewed release path is complete.
 - See `docs/RUSTY-ERROR-REPORTING-STANDARD.md` for the full code catalogue and acceptance checks.
 
+## 13. Isolated runtime diagnostic route — 14 December 2026
+
+- The isolated D1 persistence proof writes and deletes only isolated D1 records. It is therefore a POST-only diagnostic; GET requests must return 405.
+- The diagnostic uses a per-run run_id as its idempotency key. The same key may be reused for a bounded retry when Cloudflare returns its 1042 edge error; an explicit alreadyRunning result is also retried within the same bounded window. Do not retry arbitrary application errors or use a new ID for the same proof.
+- The workflow captures response headers and body on failure, and always disables the temporary workers.dev subdomain and deletes the per-run diagnostic secret.
+- On 14 December, the isolated Worker deployment and health/version checks succeeded, but the D1 replay request returned HTTP 404 with Cloudflare error 1042. Cleanup succeeded. This did not prove D1 persistence or a fresh-isolate restart.
+- The D1 endpoint has now been changed to POST with unit coverage. The edge-retry workflow change is merged to main and is being synchronised into the release candidate. Full source CI and isolated runtime validation must pass on the exact release SHA before production consideration. Production Worker and D1 remain untouched.
+
 ## 12. Original-post release status — 14 December 2026, 21:01 UTC
 
 - PR #343 is merged and passed full source CI (1,140 tests) and isolated runtime validation, including fresh-isolate persistence and temporary diagnostic-access cleanup.
