@@ -98,6 +98,7 @@ export function createThreadParticipationJob({ discussion, ownAgentId, commentDr
     scheduledAt: observedAt,
     payload: {
       threadId,
+      submolt: typeof discussion.submolt === 'string' ? discussion.submolt.slice(0, 80) : null,
       commentText: content,
       aiWriting,
       parentCommentId,
