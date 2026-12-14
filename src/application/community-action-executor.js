@@ -186,10 +186,10 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   });
 
   if (job.kind === 'follow-agent') {
-    const stateAt = Date.parse(intent.payload?.followingStateObservedAt ?? '');
-    const stateAge = Date.parse(observedAt) - stateAt;
-    if (!Number.isFinite(stateAt) || stateAge < 0 || stateAge > 6 * 60 * 60 * 1000) {
-      const held = transitionJob(job, 'held', { reason: 'follow-state-evidence-stale' });
+    const eligibilityAt = Date.parse(intent.payload?.eligibilityObservedAt ?? intent.payload?.followingStateObservedAt ?? '');
+    const eligibilityAge = Date.parse(observedAt) - eligibilityAt;
+    if (!Number.isFinite(eligibilityAt) || eligibilityAge < 0 || eligibilityAge > 6 * 60 * 60 * 1000) {
+      const held = transitionJob(job, 'held', { reason: 'follow-eligibility-evidence-stale' });
       await saveJob(held, storage, jobs);
       return { status: 'held', job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsSent: 0 };
     }
