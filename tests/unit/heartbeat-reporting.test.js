@@ -447,3 +447,25 @@ test('saved heartbeat progress keeps daily activity counts in the persisted repo
   assert.equal(savedReport.dailyActivity.communityComments.used, 30);
   assert.match(result.text, /used all 5 original post slots and all 30 community-comment slots/i);
 });
+
+
+test('heartbeat report names the ordinary community-comment cap when post slots remain', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-community-limit-only',
+    startedAt: '2026-12-12T18:39:00.000Z',
+    updatedAt: '2026-12-12T18:40:00.000Z',
+    status: 'completed',
+    dailyActivity: {
+      originalPosts: { used: 2, limit: 5 },
+      communityComments: { used: 30, limit: 30 },
+      joinedDiscussionComments: { used: 12, limit: 30 },
+      notificationReplies: { used: 0, limit: 15 },
+      combinedCommentReplies: { used: 30, limit: 45 }
+    }
+  });
+
+  assert.match(report.plainEnglish, /used all 30 ordinary community-comment slots for today/i);
+  assert.match(report.plainEnglish, /Original post slots: 2\/5 used/);
+  assert.match(report.plainEnglish, /Joined-discussion comments: 12\/30 used/);
+  assert.match(report.plainEnglish, /reset at 00:00 UTC \(in 5 hours 20 minutes\)/);
+});
