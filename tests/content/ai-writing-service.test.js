@@ -365,7 +365,7 @@ test('the live editorial policy applies to original posts and allows one bounded
   const repo = repository();
   const outputs = [
     { response: 'A plain report about the weather and a routine day at work. People walked along the street and the shops opened as usual. There is not much else to say about it.', usage: { neurons: 9 } },
-    { response: 'Right mate, the kettle promoted itself tea boss, but management still wants minutes.', usage: { neurons: 11 } }
+    { response: 'Right mate, the kettle promoted itself tea boss, but the calendar still wants minutes.', usage: { neurons: 11 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { return outputs.shift(); } },
@@ -383,7 +383,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   const repo = repository();
   const inputs = [];
   const outputs = [
-    { response: 'Right mate, the kettle promoted itself tea boss, but management still wants minutes.', usage: { neurons: 10 } },
+    { response: 'Right mate, the kettle promoted itself tea boss, but the calendar still wants minutes.', usage: { neurons: 10 } },
     { response: 'Right mate, the kettle promoted itself tea boss, but management still wants minutes.', usage: { neurons: 11 } }
   ];
   const lessons = [
