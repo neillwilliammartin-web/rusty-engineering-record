@@ -2758,6 +2758,45 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
 });
 
 
+test('challenge solver reserves the existing 384-token response ceiling for OCR-heavy JSON', async () => {
+  let request = null;
+  const solver = createWorkersAiChallengeSolver({
+    async run(_model, input) {
+      request = input;
+      return {
+        finish_reason: 'stop',
+        choices: [{ message: { content: s } }],
+        usage: { completion_tokens: 90 }
+      };
+    }
+  });
+  const result = await solver(liveForceProductReplay.challengeText);
+  assert.equal(request.max_tokens, 384);
+  assert.equal(result.operandA, 20);
+  assert.equal(result.operandB, 5);
+  assert.equal(result.operator, '-');
+  assert.equal(result.confidence, 1);
+  assert.equal(result._parseFailed, undefined);
+});
+
+test('an incomplete structured challenge answer remains rejected after an output limit', async () => {
+  let request = null;
+  const solver = createWorkersAiChallengeSolver({
+    async run(_model, input) {
+      request = input;
+      return {
+        finish_reason: 'length',
+        choices: [{ message: { content: { operandA: 32, operator: '+', confidence: 0.99 } } }],
+        usage: { completion_tokens: 384 }
+      };
+    }
+  });
+  const result = await solver(liveForceProductReplay.challengeText);
+  assert.equal(request.max_tokens, 384);
+  assert.equal(result._parseFailed, true);
+  assert.equal(result.operandB, undefined);
+});
+
 test('recognises the live lobster OCR spellings but still holds an ambiguous force direction', async () => {
   const challengeText = 'A] LoO-bBsSt-Er] ClAaW^ FoRrCe] Is] ThIrTy] TwOo] NeOwOtOnS] umm] ~] aNd] iT]s] OxThEr] ClAaW] Is] SeVeNtEeN] NeOwOtOnS] {] -] WhAaT] IiS] ThE] ToTaAal] FoRrCe] < > ?';
   const solution = { operandA: 32, operandB: 17, operator: '+', confidence: 0.99,
