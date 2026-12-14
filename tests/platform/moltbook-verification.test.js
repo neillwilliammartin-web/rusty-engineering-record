@@ -712,7 +712,8 @@ test('controlled correction prompt includes the current local-check lesson and a
     }]
   });
   assert.match(prompt, /Correct once from source/iu);
-  assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE'));
+  assert.ok(prompt.includes('In aE/bE quote exact source words, not converted digits or unit abbreviations'));
+  assert.match(prompt, /unitless change amount.*never append an inferred unit/iu);
   assert.match(prompt, /exact final question in qE/iu);
   assert.match(prompt, /return fresh JSON/iu);
 });
@@ -844,7 +845,8 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
  assert.match(prompt,/Missing or conflicting cues/iu);
- assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE'));
+ assert.ok(prompt.includes('In aE/bE quote exact source words, not converted digits or unit abbreviations'));
+  assert.match(prompt, /unitless change amount.*never append an inferred unit/iu);
  assert.match(prompt,/confidence below 0.95/iu);
  assert.ok(prompt.length <= 2_300, `verification prompt was ${prompt.length} characters`);
 });
@@ -870,7 +872,8 @@ test('learned verification failures never remove invariant evidence and ambiguit
      }]
    }]
  });
- assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE'));
+ assert.ok(prompt.includes('In aE/bE quote exact source words, not converted digits or unit abbreviations'));
+  assert.match(prompt, /unitless change amount.*never append an inferred unit/iu);
  assert.match(prompt, /compatible dimensions. An explicit scalar count may multiply one physical quantity/iu);
  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only'));
