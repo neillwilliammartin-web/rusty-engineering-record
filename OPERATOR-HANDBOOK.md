@@ -21,9 +21,14 @@
 - Never retry HTTP denials, redirects, public writes or one-use verification submissions.
 - No challenge replay, public test action, production D1 write or migration was used for this release.
 
-### Release speed improvement — next task
+### Release speed improvement — implemented (2026-12-14T01:40Z)
 
-The 2026-12-14 release exposed avoidable waiting from repeated pushes to one PR sharing a non-cancelling CI concurrency group. Change PR-only Source CI concurrency so a newer PR commit cancels the obsolete PR run and starts checks for the latest exact SHA promptly. Keep release-branch and production deployment serialization intact. Update the workflow on `main` first, prove it, then keep the release-branch copy identical to the default branch.
+- PR #298 is merged to `main`; the release branch workflow is synchronized at `49cfc0852954b927e64a37339164a84336132d80`.
+- Pull-request Source CI runs share a group by PR number and cancel superseded PR runs when a newer commit arrives. This prevents an old full test run from holding the latest PR commit in a queue.
+- Release-branch source runs remain non-cancelling and grouped by exact commit SHA. Isolated runtime deployments and production releases retain their existing serialization, exact-SHA checks, superseded-candidate rejection and final release-head check.
+- The workflow validates this policy in its own safety checks. Exact release Source CI passed all 1,088 tests and artifact checks; isolated fresh-isolate persistence/cleanup passed; automatic production release passed.
+- Current live Worker version `260040ef-d0a3-4475-ac55-537b50bee178` receives 100% traffic; Cron remains unchanged.
+- No test or release gate was removed or shortened.
 
 ## Current operating policy — live production release (2026-12-13T20:42:54Z)
 
