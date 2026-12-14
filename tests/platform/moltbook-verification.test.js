@@ -900,7 +900,7 @@ test('controlled correction prompt includes the current local-check lesson and a
     }]
   });
   assert.match(prompt, /Correct once from source/iu);
-  assert.ok(prompt.includes('Quote each complete number phrase in aE/bE with its unit or counted noun'));
+  assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE despite OCR noise; include attached units or counted nouns'));
   assert.match(prompt, /exact final question in qE/iu);
   assert.match(prompt, /return fresh JSON/iu);
 });
@@ -1031,7 +1031,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Same named force sources counted together are a scalar multiplier; different force sources require explicit same/opposite direction. Ambiguity means hold.'));
  assert.ok(prompt.includes('Quote the exact final question in qE and the exact source cue or symbol in opE. Ignore names, OCR fragments and partial words; hold conflicting cues.'));
  assert.match(prompt,/Hold missing or conflicting cues/iu);
- assert.ok(prompt.includes('Quote each complete number phrase in aE/bE with its unit or counted noun'));
+ assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE despite OCR noise; include attached units or counted nouns'));
  assert.match(prompt,/confidence must be >=0.95/iu);
  assert.ok(prompt.length <= 2_800, `verification prompt was ${prompt.length} characters`);
 });
@@ -1057,7 +1057,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
      }]
    }]
  });
- assert.ok(prompt.includes('Quote each complete number phrase in aE/bE with its unit or counted noun'));
+ assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE despite OCR noise; include attached units or counted nouns'));
  assert.match(prompt, /Addition\/subtraction require compatible dimensions; multiplication may combine two explicitly quoted units/iu);
  assert.ok(prompt.includes('Same named force sources counted together are a scalar multiplier; different force sources require explicit same/opposite direction. Ambiguity means hold.'));
  assert.ok(prompt.includes('Quote the exact final question in qE and the exact source cue or symbol in opE'));
@@ -1550,7 +1550,7 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.equal(captured.input.max_tokens, 192);
   assert.match(captured.input.messages[0].content, /finite numeric operands/u);
   assert.match(captured.input.messages[0].content, /no nested objects/iu);
-  assert.match(captured.input.messages[0].content, /with its unit or counted noun/iu);
+  assert.match(captured.input.messages[0].content, /include attached units or counted nouns/u);
   assert.match(captured.input.messages[0].content, /Quote each complete number phrase in aE\/bE/iu);
 });
 
