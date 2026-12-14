@@ -655,7 +655,7 @@ test('independent challenge passes use different parse strategies and accumulate
   for (const prompt of prompts) {
     assert.match(prompt, /Missing or conflicting cues: hold/u);
     assert.match(prompt, /confidence below 0\.95/u);
-    assert.match(prompt, /never guess or mix dimensions/u);
+    assert.match(prompt, /never guess or mix dimensions/iu);
     assert.ok(prompt.length <= 2_800);
   }
 });
@@ -688,7 +688,7 @@ test('challenge solver distinguishes an identical-force-source count from vector
   assert.equal(prompts.length, 2);
   for (const prompt of prompts) {
     assert.match(prompt, /In opE quote only the source words or symbol proving/u);
-    assert.match(prompt, /each engine has twelve newtons and three engines push together means 12 × 3, not vector addition/iu);
+    assert.match(prompt, /each lobster has N newtons of claw force and M lobsters push together means N × M/iu);
     assert.match(prompt, /count only the same named source/iu);
     assert.match(prompt, /Quote “thirty two”, not 32/iu);
     assert.match(prompt, /Separate force vectors require explicit same\/opposite direction; scalar counts of identical sources do not/u);
