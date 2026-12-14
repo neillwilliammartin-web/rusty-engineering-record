@@ -110,10 +110,28 @@ export function validateIdeaBank(cards, { minimumCards = 300 } = {}) {
   return { valid: errors.length === 0, errors };
 }
 
-export function selectFreshIdea(cards, history = [], { maximumSimilarity = 0.64, excludedCardIds = [], theme = null, similarityHistoryLimit = 100 } = {}) {
+export function selectFreshIdea(cards, history = [], {
+  maximumSimilarity = 0.64,
+  excludedCardIds = [],
+  theme = null,
+  similarityHistoryLimit = 100,
+  categoryHistoryLimit = 5,
+  maximumRecentCategoryUses = 2,
+} = {}) {
   const excluded = new Set([...excludedCardIds, ...history.map((item) => item.cardId).filter(Boolean)]);
   if (!Number.isInteger(similarityHistoryLimit) || similarityHistoryLimit < 1) throw new TypeError('similarityHistoryLimit must be a positive integer');
+  if (!Number.isInteger(categoryHistoryLimit) || categoryHistoryLimit < 1) throw new TypeError('categoryHistoryLimit must be a positive integer');
+  if (!Number.isInteger(maximumRecentCategoryUses) || maximumRecentCategoryUses < 1) throw new TypeError('maximumRecentCategoryUses must be a positive integer');
+
   const preparedHistory = history.slice(0, similarityHistoryLimit).map(prepareFingerprint);
+  const recentCategoryCounts = new Map();
+  for (const record of history.slice(0, categoryHistoryLimit)) {
+    const category = fingerprintOf(record)?.category;
+    if (typeof category !== 'string' || !category.trim()) continue;
+    const key = category.trim().toLocaleLowerCase('en-GB');
+    recentCategoryCounts.set(key, (recentCategoryCounts.get(key) ?? 0) + 1);
+  }
+
   const ranked = cards
     .filter((card) => !excluded.has(card.id))
     .filter((card) => !theme || card.postThemes?.includes(theme))
@@ -121,7 +139,16 @@ export function selectFreshIdea(cards, history = [], { maximumSimilarity = 0.64,
     .filter((item) => item.repetitionScore < maximumSimilarity)
     .sort((a, b) => a.repetitionScore - b.repetitionScore || a.index - b.index);
   if (!ranked.length) return null;
-  const { card, repetitionScore } = ranked[0];
+
+  // Prefer a different subject when the last few posts have crowded one
+  // category. If every fresh candidate is in that category, keep posting
+  // rather than deadlocking the scheduled slot.
+  const balanced = ranked.filter(({ card }) => {
+    const category = typeof card.category === 'string' ? card.category.trim().toLocaleLowerCase('en-GB') : '';
+    return !category || (recentCategoryCounts.get(category) ?? 0) < maximumRecentCategoryUses;
+  });
+  const candidates = balanced.length ? balanced : ranked;
+  const { card, repetitionScore } = candidates[0];
   return { card, repetitionScore };
 }
 
