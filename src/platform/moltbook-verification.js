@@ -1198,9 +1198,6 @@ function deriveRepeatedForceSourceSolution(challengeText, questionEvidence = nul
   const match = structure.exec(normalizedSource);
   if (!match || !question || !containsNoisyTerm(question, ['total']) ||
       !containsNoisyTerm(question, ['force'])) return null;
-  const numberMatches = normalizedSource.match(new RegExp(numberPattern, 'gu')) ?? [];
-  if (numberMatches.length !== 2) return null;
-
   const operandA = parseLeadingNumberEvidence(match[1]);
   const operandB = parseLeadingNumberEvidence(match[2]);
   if (!Number.isFinite(operandA) || operandA <= 0 ||
