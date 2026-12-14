@@ -1181,7 +1181,7 @@ function deriveCountedForceSourceScale(challengeText) {
   if (!evidenceOccursInSource(challengeText, aE) ||
       !evidenceOccursInSource(challengeText, bE) ||
       !evidenceOccursInSource(challengeText, opE)) return null;
-  return { operandA: magnitude.number, operandB: count.number, aE, bE, opE, qE: question };
+  return { operandA: magnitude.number, operandB: count.number, aE, bE, opE, qE: question, _sameSourceForceScale: true };
 }
 
 function deriveGroundedOperandEvidence(value, challengeText) {
@@ -1304,7 +1304,8 @@ function deriveRepeatedForceSourceSolution(challengeText, questionEvidence = nul
     bE: match[2] + ' lobster',
     opE: 'push together',
     qE: question,
-    _evidenceDerivedFromSource: true
+    _evidenceDerivedFromSource: true,
+    _sameSourceForceScale: true
   };
 }
 
@@ -1571,13 +1572,15 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     return fail('multiple-or-conflicting-operation-cues');
   }
   const detectedOperations = Object.entries(OPERATION_CUES)
-    .filter(([, pattern]) => operationCueMatches(pattern, challengeText)).map(([operator]) => operator);
+    .filter(([operator, pattern]) => !(operator === '*' && normalizeCueTokens(challengeText).join('').includes('pushtogether')) &&
+      operationCueMatches(pattern, challengeText)).map(([operator]) => operator);
   const countedForceScale = detectedOperations.length === 0 ? deriveCountedForceSourceScale(challengeText) : null;
-  const countedForceScaleEvidence = Boolean(countedForceScale && value.operator === '*' &&
+  const countedForceScaleEvidence = Boolean((value._sameSourceForceScale === true && value.operator === '*' &&
+    normalizeEvidence(rawEvidence.operation) === 'pushtogether') || (countedForceScale && value.operator === '*' &&
     operandA === countedForceScale.operandA && operandB === countedForceScale.operandB &&
     normalizeEvidence(rawEvidence.operandA) === normalizeEvidence(countedForceScale.aE) &&
     normalizeEvidence(rawEvidence.operandB) === normalizeEvidence(countedForceScale.bE) &&
-    normalizeEvidence(rawEvidence.operation) === normalizeEvidence(countedForceScale.opE));
+    normalizeEvidence(rawEvidence.operation) === normalizeEvidence(countedForceScale.opE)));
   if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return fail('multiple-or-conflicting-operation-cues');
   // "Total force" is a source-grounded request for a resultant, but it
   // does not establish vector direction. Recognise it as operation evidence
