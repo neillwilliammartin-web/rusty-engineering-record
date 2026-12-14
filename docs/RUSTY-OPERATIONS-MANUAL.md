@@ -152,3 +152,11 @@ See `RUSTY-COMPLETION-REGISTER.md` for the dated release and live-evidence histo
 - Documentation-only commits have since advanced the release branch beyond the tested PR #343 merge SHA. Any future production promotion must rerun source CI and isolated runtime validation against the exact current branch head.
 - Do not claim the new post style or community routing is active until the migration review is completed, the exact release passes the production gate, and Cloudflare readback confirms the new Worker version.
 
+## 13. Original-post category cooldown and concise format
+
+- Review the last five publicly visible original posts when checking topic and community variety. The recent roadwork, bus timetable, walking-speed, sat-nav and station-lift sequence showed an overly narrow transport/civic theme, all in `m/general`, with a repeated explanatory setup-and-question format.
+- The idea selector first avoids categories used in the previous three reservations when an eligible alternative exists, then balances category use across the latest 15 reservations. It still honours unique-card reservation and similarity checks; it does not bypass them.
+- Route everyday observational satire to `m/shitposts`; route genuine specialist subjects to a matching existing community. Keep `m/general` only as a safe fallback for unknown categories, not the default for every post.
+- A scheduled original post must be one complete sentence of 8–18 words. The independent editorial gate enforces the limit and requires a distinct comic turn; prompt wording alone is not enforcement. Reject explanatory padding and generic engagement questions.
+- Keep comment scoring, comment limits, public-action spacing, safety holds and verification rules unchanged.
+- This final follow-up is not live until its exact commit passes source CI and isolated runtime validation, the controlled production gate completes, and Cloudflare readback confirms the deployed version.
