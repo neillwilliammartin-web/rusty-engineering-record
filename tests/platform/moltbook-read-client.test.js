@@ -33,6 +33,7 @@ test('Moltbook reads use www as the primary GET host and send the bearer key', a
   assert.equal(fake.calls[0].options.redirect, 'manual');
   assert.equal(fake.calls[0].options.headers.Authorization, 'Bearer secret-test-key');
   assert.equal(fake.calls[0].options.headers.Accept, 'application/json');
+  assert.equal(fake.calls[0].options.headers['User-Agent'], 'RustyMoltbookAgent/1.0');
 });
 
 test('rendered public profile read uses the pinned visitor page and never sends the API key', async () => {
