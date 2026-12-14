@@ -190,7 +190,7 @@ test('does not submit a distance-only speed delta when the independent parse dis
 
 
 test('matches digit operands to unique OCR-spelled Newton units without weakening force checks', async () => {
-  const challengeText = 'U]m Lo bS tEr^ ClAw] Fo RcE] Is^ ThIrTy TwO NeW]To Ns- AnD] It^ UsEs/ TwO ClAwS, WhAt] Is^ ThE To TaL Fo RcE?'; both forces act in the same direction. What is the total force?`;
+  const challengeText = String.raw`A lobster exerts Fifty NooToNs and gains Twenty Five more; both forces act in the same direction. What is the total force?`;
   const interpretation = {
     operandA: 50, operandB: 25, operator: '+', confidence: 0.95,
     aE: '50N', bE: '25N',
@@ -1463,7 +1463,7 @@ test('an arithmetic symbol elsewhere in a puzzle cannot supply a missing operato
 });
 
 test('corrects a wrong addition answer when noisy evidence explicitly says one lobster uses two claws', async () => {
-  const challengeText = String.raw\`U]m Lo bS tEr^ ClAw] Fo RcE] Is^ ThIrTy TwO NeW]To Ns- AnD] It^ UsEs/ TwO ClAwS, WhAt] Is^ ThE To TaL Fo RcE?\`;
+  const challengeText = 'U]m Lo bS tEr^ ClAw] Fo RcE] Is^ ThIrTy TwO NeW]To Ns- AnD] It^ UsEs/ TwO ClAwS, WhAt] Is^ ThE To TaL Fo RcE?';
   const wrongModelAnswer = {
     operandA: 32,
     operandB: 2,
