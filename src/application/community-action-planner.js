@@ -141,7 +141,6 @@ export function planCommunityActionJobs({
   const commentLimit = Math.min(MAX_ORDINARY_COMMENTS_PER_DAY, count(maxOrdinaryCommentsPerDay, 'maxOrdinaryCommentsPerDay'));
   if (budgetSnapshot !== null && budgetSnapshot.dayUtc !== observedAt.slice(0, 10)) throw new Error('community action budget snapshot is for a different UTC day');
   const persistedFollowCount = budgetSnapshot === null ? followsToday : budgetSnapshot.buckets?.follow?.committed;
-  const persistedCommentCount = budgetSnapshot === null ? ordinaryCommentsToday : budgetSnapshot.buckets?.ordinary_comment?.committed;
   const followSlots = Math.max(0, followLimit - count(persistedFollowCount, 'persisted follow count'));
   // The shared snapshot already includes joined discussions, ordinary
   // comments and notification replies. Subtracting the joined sub-bucket again
