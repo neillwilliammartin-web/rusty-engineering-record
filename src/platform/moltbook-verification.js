@@ -2064,7 +2064,7 @@ function buildCompactVerificationLearningGuidance(records = []) {
     .filter(check => knownChecks.has(check)));
   // The core prompt carries the full safety rules. Keep every distinct recorded failure as a terse rule; never silently discard a learned failure.
   const lessons = failedChecks.size
-    ? [...failedChecks].map(check => 'Rule: ' + (compactRules[check] ?? VERIFICATION_LESSON_GUIDANCE[check]))
+    ? [...failedChecks].slice(0, 5).map(check => 'Rule: ' + (compactRules[check] ?? VERIFICATION_LESSON_GUIDANCE[check]))
     : [
         'Rule: Quote source number phrases, units, counted nouns and the exact question.',
         'Rule: Force direction explicit; same-source counts only; otherwise hold.',
