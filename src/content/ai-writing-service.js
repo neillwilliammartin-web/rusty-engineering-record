@@ -7,6 +7,17 @@ export const DEFAULT_WRITING_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const DEFAULT_VERIFICATION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const DEFAULT_WRITING_MAX_OUTPUT_TOKENS = 400;
 export const DEFAULT_WRITING_MAX_INPUT_CHARS = 12_000;
+export const DEFAULT_AI_RUN_TIMEOUT_MS = 45_000;
+
+function runAiWithTimeout(ai, model, input, timeoutMs) {
+  let timer;
+  return Promise.race([
+    Promise.resolve().then(() => ai.run(model, input)),
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Workers AI request timed out')), timeoutMs);
+    })
+  ]).finally(() => clearTimeout(timer));
+}
 
 // Cloudflare's published Neuron rates, per million tokens. Keep estimates
 // tied to the exact model used so a model change cannot under-reserve usage.
@@ -424,13 +435,15 @@ export function estimateWritingReservation({ model = DEFAULT_WRITING_MODEL, maxI
 
 export function createAccountedAiWritingService({ ai, repository, clock,
   model = DEFAULT_WRITING_MODEL, maxInputChars = DEFAULT_WRITING_MAX_INPUT_CHARS,
-  maxOutputTokens = DEFAULT_WRITING_MAX_OUTPUT_TOKENS, enforceEditorialScore = false } = {}) {
+  maxOutputTokens = DEFAULT_WRITING_MAX_OUTPUT_TOKENS, aiTimeoutMs = DEFAULT_AI_RUN_TIMEOUT_MS,
+  enforceEditorialScore = false } = {}) {
   if (!ai || typeof ai.run !== 'function') throw new TypeError('Workers AI binding is required');
   if (!repository || typeof repository.reserveUsage !== 'function' || typeof repository.settleUsage !== 'function') {
     throw new TypeError('durable Neuron reservation and settlement are required');
   }
   if (!clock || typeof clock.now !== 'function') throw new TypeError('writing clock is required');
   if (typeof model !== 'string' || !model.trim()) throw new TypeError('AI model is required');
+  if (!Number.isInteger(aiTimeoutMs) || aiTimeoutMs < 1 || aiTimeoutMs > 90_000) throw new TypeError('AI timeout must be between 1 and 90000 milliseconds');
   const reservationEstimate = estimateWritingReservation({ model, maxInputChars, maxOutputTokens });
 
   async function draft({ kind, purpose = kind === 'post' ? 'scheduled-post' : kind === 'recommendation' ? 'research-recommendation' : 'community-comment', subject, context = '', writingBrief = null, sourceText = '', maxOutputTokens: requestedOutputTokens, maxInputChars: requestedInputChars, compactPrompt = false, repairAttempt = 0 } = {}) {
@@ -800,7 +813,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const reserved = reservation.reservation;
     let result;
     try {
-      result = await ai.run(model, {
+      result = await runAiWithTimeout(ai, model, {
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt }
@@ -809,7 +822,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         temperature: repairAttempt > 0 ? 0.2 : kind === 'comment' ? 0.45 : 0.8,
         reasoning_effort: 'low',
         chat_template_kwargs: { enable_thinking: false }
-      });
+      }, aiTimeoutMs);
     } catch (error) {
       const classified = classifyProviderError(error);
       if (classified.responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted') {
@@ -950,13 +963,15 @@ export function createAccountedAiWritingService({ ai, repository, clock,
 
 /** Account for any Workers AI call through the same durable daily Neuron pool. */
 export function createAccountedAiRunner({ ai, repository, clock, purpose = 'other',
-  model = DEFAULT_VERIFICATION_MODEL, maxInputChars = 12_000, maxOutputTokens = 400 } = {}) {
+  model = DEFAULT_VERIFICATION_MODEL, maxInputChars = 12_000, maxOutputTokens = 400,
+  aiTimeoutMs = DEFAULT_AI_RUN_TIMEOUT_MS } = {}) {
   if (!ai || typeof ai.run !== 'function') throw new TypeError('Workers AI binding is required');
   if (!repository || typeof repository.reserveUsage !== 'function' || typeof repository.settleUsage !== 'function') {
     throw new TypeError('durable Neuron reservation and settlement are required');
   }
   if (!clock || typeof clock.now !== 'function') throw new TypeError('AI accounting clock is required');
   if (typeof purpose !== 'string' || !/^[a-z0-9-]{2,40}$/u.test(purpose)) throw new TypeError('AI purpose is invalid');
+  if (!Number.isInteger(aiTimeoutMs) || aiTimeoutMs < 1 || aiTimeoutMs > 90_000) throw new TypeError('AI timeout must be between 1 and 90000 milliseconds');
 
   return Object.freeze({
     async run(requestedModel, input = {}) {
@@ -977,7 +992,7 @@ export function createAccountedAiRunner({ ai, repository, clock, purpose = 'othe
       const held = reservation.reservation;
       let result;
       try {
-        result = await ai.run(requestedModel || model, input);
+        result = await runAiWithTimeout(ai, requestedModel || model, input, aiTimeoutMs);
       } catch (error) {
         if (classifyProviderError(error).responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted') {
           await persistDailyAiQuotaLock(repository, clock.now(), requestedModel || model);

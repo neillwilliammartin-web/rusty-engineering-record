@@ -163,6 +163,23 @@ test('failed AI request keeps the reservation charged rather than releasing unce
   assert.equal(repo.calls[1][2], repo.calls[0][2]);
 });
 
+test('AI writer times out a stalled Workers AI call and settles its reservation conservatively', async () => {
+  const repo = repository();
+  let calls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { calls += 1; return new Promise(() => {}); } },
+    repository: repo, clock, aiTimeoutMs: 5
+  });
+  const result = await writer.draft({ kind: 'comment', subject: 'A thread' });
+  assert.equal(calls, 1);
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'ai-provider-timeout');
+  assert.equal(result.responseDiagnostics.providerCode, 'timeout');
+  assert.equal(repo.calls[1][0], 'settle');
+  assert.equal(repo.calls[1][2], repo.calls[0][2]);
+  assert.deepEqual(repo.calls[1][3], { usageSource: 'estimated' });
+});
+
 test('daily Workers AI free-quota exhaustion is diagnosed without retaining provider text', async () => {
   const repo = repository();
   const writer = createAccountedAiWritingService({
@@ -580,6 +597,23 @@ test('shared accounted AI runner conservatively charges a lost response', async 
   await assert.rejects(() => runner.run('@cf/openai/gpt-oss-120b', { messages: [{ content: 'Puzzle text' }], max_tokens: 256 }), /response lost/u);
   assert.equal(repo.calls[1][0], 'settle');
   assert.equal(repo.calls[1][2], repo.calls[0][2]);
+});
+
+
+test('shared accounted AI runner times out a stalled call and settles its reservation conservatively', async () => {
+  const repo = repository();
+  let calls = 0;
+  const runner = createAccountedAiRunner({
+    ai: { async run() { calls += 1; return new Promise(() => {}); } },
+    repository: repo, clock, purpose: 'verification', aiTimeoutMs: 5
+  });
+  await assert.rejects(() => runner.run('@cf/google/gemma-4-26b-a4b-it', {
+    messages: [{ content: 'A short verification prompt.' }], max_tokens: 128
+  }), /timed out/u);
+  assert.equal(calls, 1);
+  assert.equal(repo.calls[1][0], 'settle');
+  assert.equal(repo.calls[1][2], repo.calls[0][2]);
+  assert.deepEqual(repo.calls[1][3], { usageSource: 'estimated' });
 });
 
 
