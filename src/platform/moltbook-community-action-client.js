@@ -553,7 +553,7 @@ export function createMoltbookCommunityActionClient({
             ? (profileFeedReadback
               ? 'matching-public-profile-comment-and-no-challenge-required-confirmed'
               : 'matching-public-comment-and-no-challenge-required-confirmed')
-            : (readbackSource === 'agent-profile-comments'
+            : (profileFeedReadback
               ? 'matching-public-profile-comment-and-verification-confirmed'
               : 'matching-public-comment-and-verification-confirmed'))
             : 'matching-public-comment-visible-but-verification-not-confirmed',
@@ -571,6 +571,7 @@ export function createMoltbookCommunityActionClient({
         ...(threadReadbackError ? { primaryReadbackError: readbackErrorDetails(threadReadbackError) } : {}),
         ...(publicThreadReadbackError ? { publicReadbackError: readbackErrorDetails(publicThreadReadbackError) } : {}),
         ...(profileReadbackError ? { fallbackReadbackError: readbackErrorDetails(profileReadbackError) } : {}),
+        ...(publicProfileReadbackError ? { publicProfileReadbackError: readbackErrorDetails(publicProfileReadbackError) } : {}),
         ...(publicPostPageReadbackError ? { publicPostPageReadbackError: readbackErrorDetails(publicPostPageReadbackError) } : {})
       };
     } catch (error) {
