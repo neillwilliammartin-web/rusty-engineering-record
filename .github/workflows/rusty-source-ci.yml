@@ -76,7 +76,7 @@ jobs:
 
       - name: Install locked dependencies
         if: hashFiles('package-lock.json') != ''
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit --no-fund
 
       - name: Validate isolated and production release workflow YAML
         shell: bash
@@ -274,9 +274,11 @@ jobs:
             echo "Default-branch source and release workflow definitions exactly match the reviewed candidate workflows."
           fi
 
-      - name: Run full offline test suite
+      - name: Run full offline test suite (parallel test files)
         if: hashFiles('package-lock.json') != ''
-        run: npm test
+        # Keep one free runner; run independent Node test files concurrently instead of
+        # creating multiple runner jobs. The complete suite remains mandatory.
+        run: npm test -- --test-concurrency=4
 
       - name: Verify exact-commit offline acceptance proof generation
         if: hashFiles('package-lock.json') != ''
