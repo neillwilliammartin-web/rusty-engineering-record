@@ -2127,3 +2127,43 @@ test('revisits a pending notification linked to a held replacement job even when
   assert.equal(repository.jobs.get(replacementId).state, 'queued');
   assert.equal(repository.notifications.get(notificationId).replyJobId, replacementId);
 });
+
+
+test('a manually repaired notification reply remains held until controlled resume', async () => {
+  const repository = makeRepository();
+  const notificationId = 'moltbook-notification:manual-resume-protected';
+  const jobId = 'notification-reply:manual-resume-protected';
+  repository.notifications.set(notificationId, {
+    id: notificationId, receivedAt: '2026-12-14T10:04:00.000Z', source: 'moltbook-post-comment',
+    postId: 'post-manual', commentId: 'comment-manual', parentCommentId: 'comment-manual',
+    authorName: 'OtherAgent', content: 'Any thoughts?', acknowledgedAt: null, replyJobId: jobId
+  });
+  const held = createJob({
+    id: jobId, idempotencyKey: jobId, priority: 3, state: 'held',
+    reason: 'manual-draft-repaired-awaiting-controlled-resume', kind: 'notification-reply',
+    sourceId: 'post-manual', createdAt: '2026-12-14T10:04:00.000Z', scheduledAt: '2026-12-14T10:04:00.000Z',
+    payload: { text: 'A repaired short reply.', postId: 'post-manual', parentCommentId: 'comment-manual',
+      notificationId, originalAuthor: 'OtherAgent', originalComment: 'Any thoughts?',
+      notificationReceivedAt: '2026-12-14T10:04:00.000Z',
+      aiUsageProof: { usageVerified: true }, qualityCheck: { passed: true } }
+  });
+  repository.jobs.set(jobId, held);
+  let drafts = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', clock: { now: () => '2026-12-14T10:15:00.000Z' },
+    readClient: {
+      async getNotifications() { return { notifications: [{ post_id: 'post-manual', comment_id: 'comment-manual' }] }; },
+      async getPostComments() { return { comments: [{ id: 'comment-manual', content: 'Any thoughts?',
+        author: { name: 'OtherAgent' }, created_at: '2026-12-14T10:04:00.000Z' }] }; }
+    },
+    async draftReply() { drafts += 1; return { text: 'An unwanted replacement.', aiWriting: {
+      provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12,
+      reservationId: 'must-not-run', usageVerified: true } }; }
+  });
+  const result = await sync.sync();
+  assert.equal(result.replyJobsCreated, 0);
+  assert.equal(drafts, 0);
+  assert.equal(repository.jobs.size, 1);
+  assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.notifications.get(notificationId).replyJobId, jobId);
+});
