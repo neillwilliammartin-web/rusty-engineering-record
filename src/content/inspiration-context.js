@@ -156,6 +156,7 @@ export function buildInspirationContext({
       id: card.id, premise: clean(card.premise), category: card.category
     }))),
     recentHistory: Object.freeze(recent.slice(-20).map(item => Object.freeze({
+      createdAt: item.createdAt ?? null,
       text: clean(item.text), topicKey: item.topicKey, structureKey: item.structureKey,
       inspirationIds: item.inspirationIds ?? []
     }))),
