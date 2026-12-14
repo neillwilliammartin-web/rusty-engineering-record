@@ -223,27 +223,27 @@ export async function planCommunityActionJobsFromRepository({ repository, ...inp
     throw new TypeError('community action budget repository is required');
   }
   const now = input.now;
+  const needsCommentBudget = Array.isArray(input.discussions) && input.discussions.length > 0;
   const [snapshot, sharedSnapshot] = await Promise.all([
     repository.getCommunityActionBudgetSnapshot(now),
-    typeof repository.getBudgetSnapshot === 'function'
+    needsCommentBudget && typeof repository.getBudgetSnapshot === 'function'
       ? repository.getBudgetSnapshot('commentReplyAttempts', now)
       : Promise.resolve(null)
   ]);
   const dayUtc = new Date(Date.parse(now)).toISOString().slice(0, 10);
   if (!snapshot || snapshot.dayUtc !== dayUtc ||
-      !snapshot.buckets?.follow || !snapshot.buckets?.ordinary_comment ||
-      !sharedSnapshot || sharedSnapshot.status === 'unknown' ||
+      !snapshot.buckets?.follow || !snapshot.buckets?.ordinary_comment) {
+    throw new Error('community action budget snapshot is incomplete');
+  }
+  if (needsCommentBudget && (!sharedSnapshot || sharedSnapshot.status === 'unknown' ||
       sharedSnapshot.dayUtc !== dayUtc ||
-      !Number.isFinite(Number(sharedSnapshot.committed))) {
+      !Number.isFinite(Number(sharedSnapshot.committed)))) {
     throw new Error('shared community action budget snapshot is incomplete');
   }
+  const sharedCommentRepliesToday = needsCommentBudget ? Number(sharedSnapshot.committed) : 0;
   return {
-    ...planCommunityActionJobs({
-      ...input,
-      budgetSnapshot: snapshot,
-      sharedCommentRepliesToday: Number(sharedSnapshot.committed)
-    }),
+    ...planCommunityActionJobs({ ...input, budgetSnapshot: snapshot, sharedCommentRepliesToday }),
     budgetSnapshot: snapshot,
-    sharedCommentRepliesToday: Number(sharedSnapshot.committed)
+    sharedCommentRepliesToday
   };
 }
