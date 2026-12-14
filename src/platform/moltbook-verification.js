@@ -1665,9 +1665,7 @@ function buildCompactVerificationLearningGuidance(records = []) {
       if (!Object.hasOwn(VERIFICATION_PROMPT_LESSONS, check) || seen.has(check)) continue;
       seen.add(check);
       lessons.push('Failure lesson: ' + VERIFICATION_PROMPT_LESSONS[check]);
-      if (lessons.length >= 3) break;
     }
-    if (lessons.length >= 3) break;
   }
   if (!lessons.length) {
     const failed = source.find(record => record && record.status !== 'verified');
@@ -1774,8 +1772,8 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Puzzle:', JSON.stringify(puzzle)
     ].filter(Boolean);
     const basePrompt = promptParts.join('\n');
-    if (basePrompt.length > 2_300) return null;
-    const lessonBudget = Math.max(0, 2_300 - basePrompt.length - 1);
+    if (basePrompt.length > 3_000) return null;
+    const lessonBudget = Math.max(0, 3_000 - basePrompt.length - 1);
     // Include whole lesson sentences only; never send misleading fragments.
     const completeLessons = lessons.split('\n').reduce((kept, lesson) => {
       const next = kept ? kept + '\n' + lesson : lesson;
@@ -1784,7 +1782,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const prompt = completeLessons
       ? basePrompt.replace('\nPuzzle:', '\n' + completeLessons + '\nPuzzle:')
       : basePrompt;
-    if (prompt.length > 2_300) return null;
+    if (prompt.length > 3_000) return null;
     const r = await ai.run(model, {
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
