@@ -433,6 +433,40 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
 });
 
 
+test('compact scheduled-post prompt carries five recent no-rehash fingerprints', async () => {
+  const repo = repository();
+  const inputs = [];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      inputs.push(input);
+      return { response: 'Right mate, the kettle has promoted the work calendar to tea-break supervisor.', usage: { neurons: 12 } };
+    } },
+    repository: repo, clock
+  });
+  const recentHistory = Array.from({ length: 5 }, (_, index) => ({
+    text: `category:old-category-${index} | joke:old-mechanism-${index} | opening:old-opening-${index} | old published joke ${index}`
+  }));
+  const result = await writer.draft({
+    kind: 'post', purpose: 'scheduled-post', compactPrompt: 'scheduled-post',
+    maxInputChars: 4_000,
+    writingBrief: {
+      kind: 'post',
+      instruction: 'Keep the approved premise and make one fresh funny observation.',
+      recentHistory
+    },
+    subject: 'A kettle has more authority than the work calendar.',
+    context: 'A kettle boils water and a calendar schedules meetings.',
+    sourceText: 'The kettle has more authority than the work calendar.'
+  });
+  assert.equal(result.accepted, true);
+  assert.equal(inputs.length, 1);
+  const prompt = inputs[0].messages.map(message => message.content).join('\n');
+  for (let index = 0; index < 5; index += 1) {
+    assert.ok(prompt.includes(`old-category-${index}`), `missing recent category ${index}`);
+    assert.ok(prompt.includes(`old-mechanism-${index}`), `missing recent joke mechanism ${index}`);
+  }
+});
+
 test('scheduled-post first pass can pass all five categories without a repair', async () => {
   const repo = repository();
   const inputs = [];
