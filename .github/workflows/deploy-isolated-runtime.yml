@@ -229,10 +229,31 @@ jobs:
 
           diagnostic_run_id="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           echo "RUSTY_ISOLATED_DIAGNOSTIC_RUN_ID=$diagnostic_run_id" >> "$GITHUB_ENV"
-          status="$(curl -sS -o "$RUNNER_TEMP/isolated-d1.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/d1-replay?run_id=$diagnostic_run_id")"
+          # This endpoint writes and deletes isolated D1 proof rows, so it is POST-only.
+          # The same run ID is reused across retries; its D1 marker makes the proof idempotent.
+          # Retry only a Cloudflare-generated 1042 edge response (the request did not reach
+          # a serving Worker), or an explicit already-running marker from the same request.
+          status=""
+          for attempt in $(seq 1 6); do
+            status="$(curl -sS --max-time 20 -D "$RUNNER_TEMP/isolated-d1-headers.txt" -o "$RUNNER_TEMP/isolated-d1.json" -w '%{http_code}' -X POST -H "$user_agent" -H "$header" "$base/d1-replay?run_id=$diagnostic_run_id")"
+            echo "D1 replay attempt $attempt: HTTP $status"
+            if [[ "$status" == "200" ]] && jq -e '.alreadyRunning == true' "$RUNNER_TEMP/isolated-d1.json" >/dev/null 2>&1; then
+              sleep 5
+              continue
+            fi
+            if [[ "$status" == "404" ]] && grep -qi 'error code: 1042' "$RUNNER_TEMP/isolated-d1.json"; then
+              sleep 5
+              continue
+            fi
+            break
+          done
           echo "D1 replay HTTP $status"
           show_summary "$RUNNER_TEMP/isolated-d1.json"
-          [[ "$status" == "200" ]] || exit 1
+          if [[ "$status" != "200" ]]; then
+            cat "$RUNNER_TEMP/isolated-d1-headers.txt" || true
+            cat "$RUNNER_TEMP/isolated-d1.json" || true
+            exit 1
+          fi
           if ! jq -e --arg runId "$diagnostic_run_id" '.ok == true and .runId == $runId and .markerId == ("d1-replay-" + $runId) and .alreadyRunToday != true and .publicWritesEnabled == false and .externalFetchAttempts == 0 and ([.checks[]] | all)' "$RUNNER_TEMP/isolated-d1.json" >/dev/null; then
             echo "::error::Isolated D1 replay proof did not pass."
             exit 1
