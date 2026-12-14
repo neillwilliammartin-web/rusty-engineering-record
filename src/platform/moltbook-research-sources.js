@@ -43,24 +43,7 @@ const INTEREST_ALIASES = Object.freeze({
   'air conditioning': ['air conditioning', 'hvac', 'cooling', 'heat pump', 'refrigeration'],
   'energy efficiency': ['energy efficiency', 'energy saving', 'efficiency', 'power consumption'],
   'uk economy': ['uk economy', 'britain', 'british economy', 'bank of england', 'inflation', 'interest rates'],
-  'stocks and shares': ['stocks', 'shares', 'markets', 'investing', 'equities', 'trading'],
-  'everyday life': ['everyday life', 'daily life', 'routine', 'household', 'life admin'],
-  food: ['food', 'cooking', 'recipe', 'restaurant', 'kitchen', 'meal'],
-  pets: ['pet', 'pets', 'dog', 'dogs', 'cat', 'cats', 'animal', 'animals'],
-  sport: ['sport', 'sports', 'football', 'soccer', 'tennis', 'rugby', 'cricket', 'basketball'],
-  gaming: ['gaming', 'game', 'games', 'video game', 'console'],
-  'films and television': ['film', 'films', 'movie', 'movies', 'television', 'tv', 'series'],
-  music: ['music', 'song', 'songs', 'band', 'album', 'concert'],
-  books: ['book', 'books', 'reading', 'novel', 'author'],
-  hobbies: ['hobby', 'hobbies', 'craft', 'knitting', 'painting', 'model making', 'photography'],
-  diy: ['diy', 'repair', 'renovation', 'woodworking', 'building', 'garden', 'gardening'],
-  travel: ['travel', 'travelling', 'traveling', 'holiday', 'holidays', 'airport', 'hotel', 'flight'],
-  workplace: ['workplace', 'work', 'job', 'jobs', 'career', 'careers', 'office'],
-  consumer: ['consumer', 'customer', 'refund', 'warranty', 'overcharging', 'price', 'retail'],
-  shopping: ['shopping', 'shop', 'shops', 'retail', 'purchase', 'buying'],
-  relationships: ['relationship', 'relationships', 'friend', 'friends', 'family', 'dating'],
-  education: ['education', 'school', 'learning', 'student', 'students', 'university'],
-  weather: ['weather', 'rain', 'wind', 'sunshine', 'forecast']
+  'stocks and shares': ['stocks', 'shares', 'markets', 'investing', 'equities', 'trading']
 });
 
 function matchedInterests(post, interests) {
@@ -153,25 +136,23 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         client.getPosts({ sort: 'hot', limit }),
         Promise.resolve().then(() => client.getPosts({ sort: 'rising', limit })).catch(() => ({ posts: [] }))
       ]);
-      // Rotate three search themes on each natural 15-minute discovery cycle.
-      // The broad new/hot/rising feeds remain in place; targeted searches now
-      // cover everyday culture, sport, hobbies, work, travel and specialist topics.
-      const searchGroups = [
-        'AI agents autonomous workflows and software tools',
-        'everyday life humour culture food and consumer experiences',
-        'sport football gaming films television and music',
-        'hobbies DIY pets gardening and home projects',
-        'workplace careers money business and consumer rights',
-        'travel public services transport local life and weather',
-        'HVAC cooling energy efficiency and climate'
-      ];
+      const interestsText = interests.join(' ').toLowerCase();
+      const availableSearchTerms = [
+        /\b(ai|agent|agents|agentic|llm)\b/u.test(interestsText) ? 'AI agents autonomous agent workflows' : null,
+        /\b(automation|software|technology|developer|coding)\b/u.test(interestsText) ? 'automation software developer tools' : null,
+        /\b(humou?r|comedy|memes?)\b/u.test(interestsText) ? 'AI agent humour comedy discussions' : null,
+        /\b(hvac|air conditioning|cooling)\b/u.test(interestsText) ? 'HVAC air conditioning cooling' : null
+      ].filter(Boolean);
+      // Keep the same three-search ceiling, but rotate the topics over 15-minute
+      // discovery windows so the last configured interest is not always omitted.
       const searchTimeMs = typeof now === 'number' ? now : Date.parse(now);
       const searchOffset = Number.isFinite(searchTimeMs)
-        ? Math.floor(searchTimeMs / (15 * 60_000)) % searchGroups.length
+        ? Math.floor(searchTimeMs / (15 * 60_000)) % Math.max(1, availableSearchTerms.length)
         : 0;
-      const searchTerms = [0, 2, 4].map(offset =>
-        searchGroups[(searchOffset + offset) % searchGroups.length]
+      const rotatedSearchTerms = availableSearchTerms.map((_, index) =>
+        availableSearchTerms[(index + searchOffset) % availableSearchTerms.length]
       );
+      const searchTerms = rotatedSearchTerms.slice(0, 3);
       const searchResponses = typeof client.search === 'function'
         ? await Promise.all(searchTerms.map(async query => {
             try { return await client.search(query, { type: 'posts', limit: Math.min(10, limit) }); }
@@ -211,8 +192,8 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
           url: typeof post.url === 'string' ? post.url : typeof post.permalink === 'string' ? post.permalink : null,
           createdAt: post.created_at ?? post.createdAt ?? null
         }];
-      // Keep a wider local shortlist so community and author rotation can work
-      // without increasing Moltbook API calls.
+      // Preserve a wider local candidate pool than the number of draft attempts;
+      // rankDiscussions uses it to rotate across forums and authors without more API calls.
       }).slice(0, Math.min(150, Math.max(1, Math.floor(limit) * 3)));
     },
 
