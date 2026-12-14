@@ -215,6 +215,8 @@ function fitCompactWritingBrief(value, maxChars, {
   const compact = {
     kind: source.kind === 'post' ? 'post' : 'comment',
     instruction: briefText(source.instruction, instructionLimit),
+    ...(typeof source.draftToRepair === 'string' && source.draftToRepair.trim()
+      ? { draftToRepair: briefText(source.draftToRepair, 100) } : {}),
     ...(typeof source.repairInstruction === 'string' && source.repairInstruction.trim()
       ? { repairInstruction: briefText(source.repairInstruction, repairInstructionLimit) } : {}),
     rules: briefStrings(source.rules, 2, 48),
