@@ -1074,7 +1074,7 @@ function operationCueMatches(pattern, value) {
   const tokens = normalizeCueTokens(value);
   // In the exact repeated-claw challenge, 'push together' means the number of
   // identical lobster sources scales one claw's force; it is not addition.
-  if (pattern === OPERATION_CUES['+'] && tokens.join('').includes('pushtogether')) return false;
+  if ((pattern === OPERATION_CUES['+'] || pattern === OPERATOR_INFERENCE_CUES['+']) && tokens.join('').includes('pushtogether')) return false;
   const anchored = new RegExp('^(?:' + pattern.source + ')$', pattern.flags);
   for (let start = 0; start < tokens.length; start += 1) {
     let joined = '';
