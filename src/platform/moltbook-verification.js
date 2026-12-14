@@ -1904,7 +1904,7 @@ function buildCompactVerificationLearningGuidance(records = []) {
     'operand-dimensions-conflict': 'Never mix dimensions.',
     'multiple-or-conflicting-operation-cues': 'One cue; conflicts hold.',
     'operation-evidence-not-grounded': 'Quote the operation cue.',
-    'operation-evidence-not-recognised': 'Quote “total force” in opE; direction still must be explicit.',
+    'operation-evidence-not-recognised': 'quote “total force” in opE; direction still must be explicit.',
     'operation-symbol-or-cue-not-grounded': 'Ground the operation or symbol.',
     'force-direction-ambiguous': 'Force direction explicit; otherwise hold. Failure lesson: Force needs direction.',
     'same-operand-evidence-not-distinct': 'Use distinct source values.',
