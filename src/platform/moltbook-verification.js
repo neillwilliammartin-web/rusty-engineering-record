@@ -985,13 +985,13 @@ function finiteOperand(value) {
 const OPERATION_CUES = Object.freeze({
   '+': /(?:receiv\w*more|plus|ad(?:s|ed|ing)?|sum|altogether|inall|combined|increaseby|increasesby|increasingby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby|samedirection)/u,
   '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|grabs?away|slowsby|reducedby|reduces(?:the)?forceby|reduces|reducespeedby|reducesspeedby|reducesspedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
-  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|multiplication|product(?:of)?|factorof|forcedistance|triple|triples|tripled|tripling|uses?twoclaw(?:s)?)/u,
+  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|multiplication|product(?:of)?|factorof|forcedistance|pushtogether|triple|triples|tripled|tripling|uses?twoclaw(?:s)?)/u,
   '/': /(?:dividedby|quotient|over)/u
 });
 const OPERATOR_INFERENCE_CUES = Object.freeze({
   '+': /(?:receiv\w*more|plus|ad(?:s|ed|ing)?|sum|gained|gains|gain|increasedby|increasesby|increasingby|increaseby|acceleratesby|acceleratedby|acceleratingby|accelerateby|boostsby|samedirection)/u,
   '-': /(?:minus|subtracts|subtracted|subtracting|subtract|takenaway|grabs?away|slowsby|reducedby|reduces(?:the)?forceby|reduces|decreasedby|losing|loses|lost|lose|removed|oppositedirection)/u,
-  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|multiplication|product|productof|factorof|forcedistance|triples|tripled|tripling|triple|uses?twoclaw(?:s)?)/u,
+  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|multiplication|product|productof|factorof|forcedistance|pushtogether|triples|tripled|tripling|triple|uses?twoclaw(?:s)?)/u,
   '/': /(?:dividedby|divides|divided|divide|quotient)/u
 });
 const OPERATOR_EVIDENCE_ALIASES = Object.freeze({
@@ -1325,7 +1325,7 @@ function deriveGroundedEvidence(value, challengeText) {
   const detectedOperations = Object.entries(OPERATOR_INFERENCE_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText))
     .map(([operator]) => operator);
-  const countedForceScale = detectedOperations.length === 0 ? deriveCountedForceSourceScale(challengeText) : null;
+  const countedForceScale = deriveCountedForceSourceScale(challengeText);
   if (countedForceScale && ['+', '*'].includes(item.operator) &&
       finiteOperand(item.operandA) === countedForceScale.operandA &&
       finiteOperand(item.operandB) === countedForceScale.operandB &&
