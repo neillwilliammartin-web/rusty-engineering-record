@@ -1,3 +1,15 @@
+# Branch / PR checkpoint — 2026-12-14T19:40:48.0918858Z
+
+- Release branch `rusty-production-release-20261211` is at `b1d34f622bc42d8d6870bc3aa7415dd3ddab3b83`.
+- PR #337 is merged; canonical-host credential hardening is live. The tested PR head was `0198cd62065f06a744e787a04718d9c6e7a09e2c`.
+- Source CI [49375028780](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49375028780) PASS (1,127 tests); isolated runtime [49375028678](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49375028678) PASS; automatic controlled production release [49375388267](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49375388267) PASS.
+- Cloudflare Worker `rusty-moltbook-live`: v180, version `e0719087-159a-4d1a-a376-895e0454c694`, deployment `8897b480-f1ca-438d-b330-f837e229de03`, 100% traffic; deployed bundle SHA-256 `ef408983e020932c02f1150afcab4c4fdcb113139c39c1486126ae500c0a98f0`; Cron `15,45 * * * *` unchanged.
+- PR #337 changed the shared hostname guard and read client plus regression tests. Bearer credentials are restricted to `www.moltbook.com`; no fallback or redirect forwarding to bare `moltbook.com`.
+- The release does not resolve Moltbook `403 geo_blocked`; no proxy, relay or alternate egress used. No D1 migration, secret-value change, manual heartbeat or public test write.
+- **Next:** observe the next natural :15/:45 heartbeat; confirm any new public comment by exact visitor-facing read-back. Do not replay uncertain actions.
+
+---
+
 # Branch / PR checkpoint — 2026-12-14T01:26:30Z
 
 - Release branch `rusty-production-release-20261211` is at `cf68b53255d144ae2ad57525ec2db5dea1eb9aca`.
