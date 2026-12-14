@@ -263,7 +263,7 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
   const compact = {
     version: briefText(source.version, 48) || 'rusty-writing-v1',
     kind,
-    // Compact prompts already state Rusty's voice in their system instruction.
+    // Compact prompts already state Rusty’s voice in their system instruction.
     ...(compactMode ? {} : { voice: briefStrings(source.voice, 3, 80) }),
     ...(compactMode ? {} : { themes: briefStrings(source.themes, 4, 40) }),
     rules: briefStrings(source.rules, compactNotificationPrompt ? 1 : compactDiscussionPrompt ? 2 : compactCommunityRepairPrompt ? 4 : compactScheduledPostPrompt ? 4 : 10, compactMode ? (compactDiscussionPrompt ? 180 : 48) : 70),
