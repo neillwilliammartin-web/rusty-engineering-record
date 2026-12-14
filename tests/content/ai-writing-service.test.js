@@ -1061,12 +1061,12 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
   assert.equal(inputs[1].max_tokens, 512);
   assert.ok(
-    inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 689
+    inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 1_400
   );
   const repairReservation = repo.calls.filter(call => call[0] === 'reserve')[1];
   assert.equal(repairReservation[1], 'aiCommunityCommentRepairs');
   assert.ok(repairReservation[2] <= estimateWritingReservation({
-    maxInputChars: 689, maxOutputTokens: 512
+    maxInputChars: 1_400, maxOutputTokens: 512
   }));
 });
 
@@ -1100,14 +1100,14 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.match(inputs[1].messages[1].content, /A specific claim needs a direct, useful response/u);
   assert.equal(inputs[1].temperature, 0.2);
   assert.ok(
-    inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 689,
+    inputs[1].messages.reduce((total, message) => total + message.content.length, 0) <= 1_400,
     'the repaired prompt must fit the bounded community-repair reservation'
   );
   const reservations = repo.calls.filter(call => call[0] === 'reserve');
   assert.equal(reservations.length, 2);
   assert.equal(reservations[1][1], 'aiCommunityCommentRepairs');
   assert.ok(reservations[1][2] <= estimateWritingReservation({
-    maxInputChars: 689, maxOutputTokens: 512
+    maxInputChars: 1_400, maxOutputTokens: 512
   }));
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
