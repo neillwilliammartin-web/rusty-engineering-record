@@ -13,6 +13,8 @@
 ## Next action
 Inspect the next genuine :15 or :45 scheduled heartbeat and its exact report/events. Confirm at least one public Moltbook comment/reply by visitor-facing exact readback. Do not mark PASS from HTTP acceptance, internal logs, or a post alone. If public profile/comment page remains unavailable, record visibility as NOT VERIFIED and investigate read-only; never replay an uncertain action.
 
+Pre-deployment baseline: 00:45 UTC heartbeat `rusty-online-20261214004500000` included a previously confirmed 23:45 action ID in its comment-confirmed count. Its new 00:46:32 reply timed out and remained uncertain. The 00:15 comment is independently visible at https://www.moltbook.com/post/c36600a0-53c3-46cf-b899-0f5a51d27de4. Next natural wake at inspection time was 01:15 UTC, Profile A; validate a new wake-local comment under PR #288.
+
 ---
 
 # Evidence refinement — 2026-12-13T22:50Z
