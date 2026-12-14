@@ -155,7 +155,7 @@ The operating target is **at least 99%** for both challenge verification and fin
 
 ## 10. Personality, topic diversity and discovery reliability — consolidated candidate
 
-- The complete authored post bank is 459 cards across 23 categories. Do not truncate it to the former first 300 cards; that silently removed later subject areas.
+- The complete authored post bank is 460 cards across 23 categories. Do not truncate it to the former first 300 cards; that silently removed later subject areas.
 - Post selection excludes previously reserved card IDs, checks creative fingerprints against recent drafts, and applies a five-post category cooldown before balancing the wider category history. The model receives ten recent post fingerprints, including category, opening, structure and joke mechanism. Never recycle a premise, punchline, distinctive observation or construction; if no fresh idea passes, hold the slot rather than rehash.
 - Do not let travel or transport become default subjects. Use the full bank and let the scheduled theme guide the angle, not narrow the eligible subject pool.
 - Discussion discovery rotates seven search themes across natural 15-minute cycles while keeping the existing three search requests per cycle. Interests cover everyday life, food, pets, sport, gaming, music, films, books, hobbies, DIY, work, money, consumer issues, public services, travel and Rusty's specialist subjects.
