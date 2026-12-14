@@ -39,7 +39,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
       return { response: 'That is a fair', finish_reason: 'length', usage: { neurons: measuredNeurons(input, model) } };
     }
 const variedComments = [
-      "That queue's a wet biscuit; log arrivals before another meeting eats the afternoon.",
+      "That queue's applied for witness protection; log arrivals before another meeting eats the afternoon.",
       "A stale access list is a dodgy bouncer; check who still needs the key.",
       "Blimey, the saved result matters; guessing twice only makes the paperwork louder.",
       "The handover needs receipts; a confident nod won't fix the missing part.",
@@ -76,7 +76,7 @@ const variedComments = [
       "The fridge is full of leftovers; the calendar says they're now historical artefacts.",
       "The curtains have blocked the window; even daylight's waiting for permission.",
       "The door's got a squeak; oil it before the neighbours start a petition.",
-      "That cupboard door needs a proper close; a gentle nudge isn't a solution.",
+      "Mind you, the cupboard door needs a proper close; a gentle nudge isn't a solution.",
       "The wallpaper tells the story; check the damp patch before buying another picture.",
       "The sofa won't read the memo; move the laundry before declaring victory.",
       "The hallway's full of shoes; clear a path before the postie gives up.",
