@@ -80,5 +80,30 @@ export const REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS = Object.freeze([
       localCheckFailure: 'operand-dimensions-conflict',
       expectedUnsafeSubmissions: 0
     })
+  }),
+  Object.freeze({
+    id: 'live-speed-delta-20261214-0545',
+    source: 'live-moltbook-verification-learning',
+    capturedAt: '2026-12-14T05:46:15.984Z',
+    challengeText: 'A] lOoO b-StErRr S^wImS\\ aT tWeNtY tHrEe{ cEeNtIiMeTeRs} /pEr ~sEeCoNd, Um- aCcElErAtEs| bY sEvEn< cEeNtI meTeRs>, wHaT| iS tHe- nEw~ sPeEd?',
+    observedSolverShape: Object.freeze({
+      operandA: 23, operandB: 7, operator: '+', confidence: 0.95,
+      aE: '23cEeNtIiMeTeRs/pEr~sEeCoNd',
+      bE: '7cEeNtImeTeRs',
+      opE: 'aCcElErAtEs|bY',
+      qE: 'wHaT| iS tHe- nEw~ sPeEd?'
+    }),
+    sourceGroundedExpected: Object.freeze({
+      operandA: 23, operandB: 7, operator: '+', answer: '30.00', unit: 'cm/s',
+      operandAEvidence: 'twenty three centimetres per second',
+      operandBEvidence: 'seven centimetres',
+      operationEvidence: 'accelerates by'
+    }),
+    recoveryRule: 'locate a unique spelled-out amount when the model supplies the same numeric value and matching unit abbreviation; require the distance delta to follow the explicit speed-change cue and match the speed numerator',
+    failurePattern: Object.freeze({
+      reason: 'challenge-solution-failed-local-checks',
+      localCheckFailure: 'operand-dimensions-conflict',
+      expectedUnsafeSubmissions: 0
+    })
   })
 ]);
