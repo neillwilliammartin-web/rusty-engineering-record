@@ -828,7 +828,7 @@ test('controlled correction prompt includes the current local-check lesson and a
     }]
   });
   assert.match(prompt, /Correct once from source/iu);
-  assert.ok(prompt.includes('Quote full numeric phrases and attached units in aE/bE'));
+  assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE; include only attached units.'));
   assert.match(prompt, /exact final question in qE/iu);
   assert.match(prompt, /return fresh JSON/iu);
 });
@@ -956,11 +956,11 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.equal(parsed.operandA,20);
  assert.match(prompt,/distractor/iu);
  assert.match(prompt,/compatible dimensions. An explicit scalar count may multiply one physical quantity/iu);
- assert.ok(prompt.includes('Only an explicit accelerates/slows-by new-speed question may complete a distance-only change to the unique speed unit when its numerator matches'));
+ assert.ok(prompt.includes('Only a clear accelerates/slows-by new-speed question may inherit the matching speed unit'));
  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
  assert.match(prompt,/Missing or conflicting cues/iu);
- assert.ok(prompt.includes('Quote full numeric phrases and attached units in aE/bE'));
+ assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE; include only attached units.'));
  assert.match(prompt,/confidence below 0.95/iu);
  assert.ok(prompt.length <= 2_300, `verification prompt was ${prompt.length} characters`);
 });
@@ -986,7 +986,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
      }]
    }]
  });
- assert.ok(prompt.includes('Quote full numeric phrases and attached units in aE/bE'));
+ assert.ok(prompt.includes('Quote full numeric phrases exactly in aE/bE; include only attached units.'));
  assert.match(prompt, /compatible dimensions. An explicit scalar count may multiply one physical quantity/iu);
  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only'));
@@ -994,7 +994,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.match(prompt, /never guess or mix dimensions/iu);
  assert.match(prompt, /Compounds stay whole \(twenty-five=25\)/u);
  assert.match(prompt, /Factor of N means multiply/u);
- assert.ok(prompt.includes('Only an explicit accelerates/slows-by new-speed question may complete a distance-only change to the unique speed unit when its numerator matches'));
+ assert.ok(prompt.includes('Only a clear accelerates/slows-by new-speed question may inherit the matching speed unit'));
  assert.match(prompt, /finite numeric operands/u);
  assert.ok(prompt.length <= 2_300, `verification prompt was ${prompt.length} characters`);
 });
@@ -2661,6 +2661,6 @@ test('challenge solver prompt distinguishes numeric operands from units and perm
   });
   await solver(liveForceProductReplay.challengeText);
   assert.match(prompt, /finite numeric operands/u);
-  assert.match(prompt, /never use unit names as operands/u);
+  assert.match(prompt, /Never use unit names or dimension labels as operands/u);
   assert.match(prompt, /explicit scalar count may multiply one physical quantity/u);
 });
