@@ -623,6 +623,65 @@ test('return visit prioritises a direct reply to Rusty over a newer unrelated co
   assert.equal(JSON.parse(writerInput.context).replyTarget.directReplyToRusty, true);
 });
 
+test('agent discovery keeps more candidates than the daily follow limit and skips positively observed follows', async t => {
+  const { repository: researchRepository } = await temporaryRepository(t);
+  const jobs = [];
+  const repository = {
+    ...researchRepository,
+    async saveJob(job) { jobs.push(job); return job; },
+    async listOpenJobs() { return jobs.filter(job => !['completed', 'cancelled'].includes(job.state)); },
+    async getBudgetSnapshot(bucket, at) {
+      assert.equal(bucket, 'commentReplyAttempts');
+      return { dayUtc: at.slice(0, 10), status: 'available', committed: 0, remaining: 45 };
+    },
+    async getCommunityActionBudgetSnapshot(at) {
+      return {
+        dayUtc: at.slice(0, 10),
+        buckets: {
+          follow: { bucket: 'follow', dailyLimit: 3, used: 0, pending: 0, uncertain: 0, committed: 0, remaining: 3 },
+          ordinary_comment: { bucket: 'ordinary_comment', dailyLimit: 45, used: 0, pending: 0, uncertain: 0, committed: 0, remaining: 45 }
+        }
+      };
+    }
+  };
+  const now = '2026-12-14T12:00:00.000Z';
+  const agents = Array.from({ length: 5 }, (_, index) => {
+    const id = `agent-${index}`;
+    const name = `Agent${index}`;
+    const evidencePosts = [
+      { id: `${id}-1`, createdAt: '2026-12-13T09:00:00.000Z', authorId: id, authorName: name },
+      { id: `${id}-2`, createdAt: '2026-12-13T11:00:00.000Z', authorId: id, authorName: name },
+      { id: `${id}-3`, createdAt: '2026-12-14T09:00:00.000Z', authorId: id, authorName: name }
+    ];
+    return {
+      id, name, interests: ['AI'], activityScore: 8, qualityScore: 8,
+      evidencePosts, evidencePostIds: evidencePosts.map(post => post.id),
+      evidenceDays: ['2026-12-13', '2026-12-14']
+    };
+  });
+  const sources = {
+    async listAgents() { return agents; },
+    async getFollowingOverview() { return { complete: false, observedAgentNames: ['Agent0'] }; },
+    async getAgentProfile(name) {
+      const candidate = agents.find(agent => agent.name === name);
+      return { agent: { id: candidate.id, name, is_claimed: true, is_active: true } };
+    }
+  };
+  const result = await runAutonomousResearchCycle({
+    now,
+    settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxFollowsPerDay: 3, agentCandidateDiscoveryLimit: 30 },
+    sources, repository, ownAgentName: 'Rusty'
+  });
+  const savedCandidates = await repository.listResearchRecords({ kind: 'agent-candidate', limit: 50 });
+  assert.equal(result.agentsFound, 4);
+  assert.equal(savedCandidates.length, 4);
+  assert.equal(savedCandidates.some(record => record.title === 'Agent0'), false);
+  assert.equal(result.followJobsQueued, 3);
+  assert.equal(jobs.filter(job => job.kind === 'follow-agent').length, 3);
+  assert.equal(result.followPlanning.candidatesSeen, 4);
+  assert.equal(result.followPlanning.candidatesEligible, 4);
+});
+
 test('research queues a selective follow from repeated evidence without requiring a comment-side following signal', async t => {
   const { repository: researchRepository } = await temporaryRepository(t);
   const jobs = [];
