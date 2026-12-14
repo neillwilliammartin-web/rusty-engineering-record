@@ -1009,7 +1009,7 @@ test('the exact 13:45 production conversation balance now admits the full-size f
   assert.ok(reservationEstimate <= 840 - historicalUsed,
     'the current production follow-up must fit the remaining corrected lane');
   const budget = await runtime.repository.getBudgetSnapshot('aiConversationReturns', now);
-  assert.equal(budget.workingLimit, 426);
+  assert.equal(budget.workingLimit, 840);
   assert.ok(budget.remaining >= 0);
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.purposes['conversation-follow-ups'].calls, 1);
