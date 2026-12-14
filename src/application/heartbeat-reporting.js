@@ -435,6 +435,18 @@ export function buildHeartbeatReport({
     scheduledWakes,
     stillWaiting: cleanPending,
     problems: cleanProblems,
+    errorDetails: normalizedEvents
+      .filter((event) => isGenuineErrorEvent(event.type, event.details ?? {}))
+      .map((event) => ({
+        eventId: event.id,
+        occurredAt: event.at,
+        errorCode: event.details?.errorCode ?? 'RST-UNK-001',
+        errorDescription: cleanLine(event.details?.errorDescription) ?? event.description,
+        errorCategory: event.details?.errorCategory ?? 'unknown',
+        severity: event.details?.severity ?? 'error',
+        retryable: event.details?.retryable === true,
+        ...(event.details?.sourceErrorCode ? { sourceErrorCode: event.details.sourceErrorCode } : {})
+      })),
     resourceUsage: resourceSnapshot,
     dailyActivity: activitySnapshot,
     profileCheck: profileCheck && typeof profileCheck === 'object' ? structuredClone(profileCheck) : null,
@@ -490,9 +502,14 @@ export function formatHeartbeatReport(report) {
   lines.push('', 'STILL WAITING');
   const waiting = Array.isArray(report.stillWaiting) ? report.stillWaiting : [];
   lines.push(...(waiting.length ? waiting.map((line) => `- ${line}`) : ['- No waiting work was reported.']));
-  lines.push('', 'PROBLEMS');
+  lines.push('', 'GENUINE ERRORS');
+  const errorDetails = Array.isArray(report.errorDetails) ? report.errorDetails : [];
+  lines.push(...(errorDetails.length
+    ? errorDetails.map((item) => `- ${item.errorCode}: ${item.errorDescription} [${item.severity}]`)
+    : ['- No genuine errors recorded.']));
+  lines.push('', 'NOTES AND ITEMS NEEDING ATTENTION');
   const problems = Array.isArray(report.problems) ? report.problems : [];
-  lines.push(...(problems.length ? problems.map((line) => `- ${line}`) : ['- No problems recorded.']));
+  lines.push(...(problems.length ? problems.map((line) => `- ${line}`) : ['- No additional notes.']));
   lines.push('', 'RECORDED COUNTS');
   for (const [label, value] of Object.entries(report.counts ?? {})) {
     lines.push(`- ${label.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`)}: ${value}`);
