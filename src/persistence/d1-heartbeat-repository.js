@@ -900,6 +900,23 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const caps=chain.map((name)=>({name,limit:limits[name].workingLimit}));
       const union=caps.map(()=> 'SELECT ? AS bucket, ? AS limit_value').join(' UNION ALL ');
       const capArgs=caps.flatMap((item)=>[item.name,item.limit]);
+      const usesCommentReplyBudget = chain.includes('commentReplyAttempts');
+      const sharedCommentGuard = usesCommentReplyBudget
+        ? `AND COALESCE((
+            SELECT SUM(CASE WHEN status='settled' THEN actual
+              WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END)
+            FROM rusty_usage_reservations,json_each(chain_json)
+            WHERE day_utc=? AND json_each.value='commentReplyAttempts'
+          ),0)
+          + COALESCE((
+            SELECT SUM(amount) FROM rusty_community_action_reservations
+            WHERE day_utc=? AND bucket='ordinary_comment'
+              AND status IN ('pending','uncertain','settled')
+          ),0) + ? <= ?`
+        : '';
+      const sharedCommentArgs = usesCommentReplyBudget
+        ? [day, day, estimate, limits.commentReplyAttempts.workingLimit]
+        : [];
       const sql=`INSERT INTO rusty_usage_reservations
         (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at)
         SELECT ?,?,?,?,NULL,?,?, 'pending',?,?
@@ -911,8 +928,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             FROM rusty_usage_reservations,json_each(chain_json) WHERE day_utc=? GROUP BY json_each.value
           ) used ON used.bucket=cap.bucket
           WHERE cap.limit_value IS NOT NULL AND COALESCE(used.committed,0)+? > cap.limit_value
-        )`;
-      const result=await run(sql,id,bucket,JSON.stringify(chain),estimate,owner,day,timestamp,timestamp,...capArgs,day,estimate);
+        )
+        ${sharedCommentGuard}`;
+      const result=await run(sql,id,bucket,JSON.stringify(chain),estimate,owner,day,timestamp,timestamp,...capArgs,day,estimate,...sharedCommentArgs);
       if(!(result.meta?.changes??result.changes??0)) return {ok:false,reason:'exhausted'};
       return {ok:true,reservation:{id,bucket,chain,estimate,jobId:owner,dayUtc:day,status:'pending'}};
     },
@@ -947,6 +965,21 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         if (row.status === 'unknown') totals.uncertain += Number(row.amount ?? 0);
         totalsByBucket.set(row.bucket, totals);
       }
+      const communityRows = await all(`SELECT status,SUM(amount) AS amount
+        FROM rusty_community_action_reservations
+        WHERE day_utc=? AND bucket='ordinary_comment'
+          AND status IN ('pending','uncertain','settled')
+        GROUP BY status`, day);
+      for (const row of communityRows) {
+        const amount = Number(row.amount ?? 0);
+        for (const bucket of ['ordinaryComments', 'commentReplyAttempts']) {
+          const totals = totalsByBucket.get(bucket) ?? { used: 0, pending: 0, uncertain: 0 };
+          if (row.status === 'settled') totals.used += amount;
+          if (row.status === 'pending') totals.pending += amount;
+          if (row.status === 'uncertain') totals.uncertain += amount;
+          totalsByBucket.set(bucket, totals);
+        }
+      }
       const snapshots = {};
       for (const [bucket, limit] of Object.entries(limits)) {
         const totals = totalsByBucket.get(bucket) ?? { used: 0, pending: 0, uncertain: 0 };
@@ -977,6 +1010,19 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         if(row.status==='settled') totals.used+=row.amount??0;
         if(row.status==='pending') totals.pending+=row.amount??0;
         if(row.status==='unknown') totals.uncertain+=row.amount??0;
+      }
+      if (['ordinaryComments', 'commentReplyAttempts'].includes(bucket)) {
+        const communityRows = await all(`SELECT status,SUM(amount) AS amount
+          FROM rusty_community_action_reservations
+          WHERE day_utc=? AND bucket='ordinary_comment'
+            AND status IN ('pending','uncertain','settled')
+          GROUP BY status`, day);
+        for (const row of communityRows) {
+          const amount = Number(row.amount ?? 0);
+          if (row.status === 'settled') totals.used += amount;
+          if (row.status === 'pending') totals.pending += amount;
+          if (row.status === 'uncertain') totals.uncertain += amount;
+        }
       }
       const committed=totals.used+totals.pending+totals.uncertain;
       const remaining=limit.workingLimit===null?null:Math.max(0,limit.workingLimit-committed);
