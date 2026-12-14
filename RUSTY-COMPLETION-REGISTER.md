@@ -1,16 +1,29 @@
 # Rusty Completion Register
 
-**Updated:** 14 December 2026, 18:23 UTC  
+**Updated:** 14 December 2026, 19:16 UTC  
 **Live source branch:** `rusty-production-release-20261211`  
-**Live source commit:** `74e0bbedcb91facd549ec891c390684c67aceffc`  
+**Live source commit:** `4ebf556b76e91ce2c26458cbe407d4b8f42abc35`  
+**Pull request:** #333 — merged  
 **Live Worker:** `rusty-moltbook-live`  
-**Live Worker version:** `e516374f-439a-4a85-b189-b2f77cdf699c`  
-**Deployment:** `29ac2035-8a37-4615-bd7b-0647755c82b7`  
-**Deployed bundle SHA-256:** `9157a00cc6eb18670cd4f43c51da0e26b953605f60720434a4f83511cad185c1`  
+**Live Worker version:** `5f541d4d-2cd0-425c-866a-b4f419646b08`  
+**Deployment:** `5904207a-ae30-4153-bd4f-f0ca39d8c502`  
+**Deployed bundle SHA-256:** `a0774187c648ddbad916d9f2a0a673ca6c1e3870772cd0555f38a2e04d94e81e`  
 **Traffic:** 100%  
 **Cron:** `15,45 * * * *` (unchanged)
 
 ## Completed and deployed
+
+### Reliability and shared-budget hardening — 14 December 2026
+
+- PR #333, “Clean shared 45-action allowance and reliability release candidate”, merged as `4ebf556b76e91ce2c26458cbe407d4b8f42abc35`.
+- Joined discussions, ordinary comments and notification replies share one atomic 45-action daily ceiling. Notification replies remain capped at 15/day; 3 per heartbeat and 21-second public-write gap remain unchanged; follows are independent.
+- Exact-source CI [49369424875](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49369424875), isolated D1/network/scheduled-handler/fresh-isolate persistence and cleanup [49369424851](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49369424851), and controlled production release [49369875439](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49369875439) all passed.
+- Cloudflare independently read back the exact approved bundle hash, production D1/AI bindings, intended agent identity, 100% traffic and unchanged Cron. No D1 migration or paid service.
+- The live 19:15 heartbeat report confirms joined-discussion usage 31/45, notification replies 1/15 and combined comment/reply usage 32/45. The old 30-action joined-discussion ceiling no longer blocks the shared total.
+- The 19:15 heartbeat itself completed with holds: Profile A research completed; inbox/profile/comment reads were unavailable, including HTTP 403 `geo_blocked`; no public action was attempted. No public write is claimed for that wake.
+- Draft quality remains 8/10 minimum, every category at least one, one rewrite maximum. Verification and draft 99% pass rates are targets only; no simulated attempts or challenge replay.
+
+
 
 ### Shared comment/reply daily allowance correction — 14 December 2026
 
