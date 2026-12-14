@@ -21,7 +21,18 @@ export function inspectMoltbookWritingQuality(value, { kind = 'comment', recentT
   if (LEGACY_BANNED_PHRASES.some(phrase => lower.includes(phrase))) reasons.push('generic-ai-or-cliche-language');
   if (containsMoltbookSecret(clean)) reasons.push('possible-secret-or-credential');
   if (kind === 'comment' && new Set(qualityWords(clean).filter(word => TECHNICAL_JARGON_TERMS.has(word))).size >= 4) reasons.push('technical-jargon-heavy');
-  if (Array.isArray(recentTexts)) { for (const previous of recentTexts.slice(0, 40)) { if (typeof previous !== 'string' || !previous.trim()) continue; if (hasRepeatedOpening(clean, previous)) { reasons.push('repeated-opening'); break; } if (qualitySimilarity(clean, previous) >= 0.72) { reasons.push('too-similar-to-recent-material'); break; } } }
+  if (Array.isArray(recentTexts)) {
+    let repeatedOpening = false;
+    let tooSimilar = false;
+    for (const previous of recentTexts.slice(0, 40)) {
+      if (typeof previous !== 'string' || !previous.trim()) continue;
+      if (hasRepeatedOpening(clean, previous)) repeatedOpening = true;
+      if (qualitySimilarity(clean, previous) >= 0.72) tooSimilar = true;
+      if (repeatedOpening && tooSimilar) break;
+    }
+    if (repeatedOpening) reasons.push('repeated-opening');
+    if (tooSimilar) reasons.push('too-similar-to-recent-material');
+  }
   return { valid: reasons.length === 0, characterCount: clean.length, reasons };
 }
 
