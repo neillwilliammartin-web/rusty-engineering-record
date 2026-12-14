@@ -96,7 +96,7 @@ test('an uncertain accepted scheduled post is held for readback and never requeu
     liveStartedAt: '2026-12-13T00:00:00.000Z'
   });
   assert.equal(repository.jobs.get(jobId).state, 'held');
-  assert.equal(repository.jobs.get(jobId).reason, 'post-visible-verification-pending');
+  assert.equal(repository.jobs.get(jobId).reason, 'public-action-intent-conflict');
   assert.equal(repository.slots.get(slot.key).state, 'held');
   assert.equal(repository.jobs.size, 5);
 });
