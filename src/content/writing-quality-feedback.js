@@ -3,6 +3,7 @@ const GENERAL_WRITING_QUALITY_FEEDBACK_RULES = Object.freeze({
   'possible-secret-or-credential': 'Remove any possible secret or credential completely; never reproduce it.',
   'repeated-opening': 'Choose a different opening from recent writing.',
   'too-similar-to-recent-material': 'Use a genuinely new point and different wording.',
+  'technical-jargon-heavy': 'Rewrite in plain, conversational British English; keep only essential specialist terms, explain them simply and remove jargon stacks or unexplained acronyms.',
   'draft-length-out-of-range': 'Stay within the character and word limits for the current writing task.',
   'too-few-words': 'Meet the minimum word count required for the current writing task.',
   'line-break': 'Write a single clean paragraph without line breaks.',
