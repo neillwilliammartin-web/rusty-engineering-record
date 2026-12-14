@@ -310,8 +310,10 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   const thirdPrompt = aiCalls[2].input.messages.map(message => message.content).join('\\n');
   assert.match(thirdPrompt, /I reckon the parser is/u,
     'the latest accepted comment opening is supplied to the next writing prompt');
-  assert.doesNotMatch(thirdPrompt, /That queue is a proper/u,
-    'the compact prompt keeps the newest opening rather than an older one');
+  assert.match(thirdPrompt, /That queue is a proper/u,
+    'the compact prompt includes older accepted material as part of the recent anti-repetition window');
+  assert.match(thirdPrompt, /I reckon the parser is/u,
+    'the compact prompt also includes the newest accepted opening');
   assert.match(aiCalls[3].input.messages[0].content, /Change the first two or three words/i);
   assert.match(aiCalls[3].input.messages[0].content, /I reckon the grant list is a proper trap/i,
     'the repair sees the rejected draft rather than losing its original point');
