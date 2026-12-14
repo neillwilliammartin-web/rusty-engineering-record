@@ -2145,21 +2145,31 @@ export function createMoltbookVerificationHandler({
       const verificationAttempts = attempts.map(item => item);
       const safeAmbiguityReasons = new Set([
         'force-direction-ambiguous',
-        'multiple-or-conflicting-operation-cues',
-        'operand-dimensions-conflict'
+        'multiple-or-conflicting-operation-cues'
+      ]);
+      const ineligibleChallengeReasons = new Set([
+        'challenge-object-missing',
+        'challenge-shape-invalid',
+        'challenge-expiry-unknown'
       ]);
       const attemptFailures = verificationAttempts.map(item =>
         Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : []
       );
       const correctlyQuarantinedAmbiguity = result.status === 'quarantined' &&
-        attemptFailures.length >= 2 &&
-        attemptFailures.every(failures => failures.length > 0 &&
-          failures.every(reason => safeAmbiguityReasons.has(reason)));
+        (result.reason === 'operand-dimensions-conflict' ||
+          (attemptFailures.length >= 2 &&
+            attemptFailures.every(failures => failures.length > 0 &&
+              failures.every(reason => safeAmbiguityReasons.has(reason)))));
+      const challengeIneligible = ineligibleChallengeReasons.has(result.reason) ||
+        result.status === 'fresh-challenge-required';
       const challengeReliabilityClass = result.status === 'verified'
         ? 'passed'
-        : correctlyQuarantinedAmbiguity
-          ? 'safe-quarantine'
-          : 'failed';
+        : challengeIneligible
+          ? 'ineligible'
+          : correctlyQuarantinedAmbiguity
+            ? 'safe-quarantine'
+            : 'failed';
+      const challengeSloEligible = !['ineligible', 'safe-quarantine'].includes(challengeReliabilityClass);
       let learningRecordSaved = false;
       if (typeof saveAttempt === 'function') {
         const record = {
@@ -2169,8 +2179,9 @@ export function createMoltbookVerificationHandler({
           status: result.status,
           decision: result.decision ?? null,
           challengeReliabilityClass,
-          challengeSloEligible: challengeReliabilityClass !== 'safe-quarantine',
-          challengeSloVersion: 1,
+          challengeSloEligible,
+          challengeSloPass: challengeReliabilityClass === 'passed',
+          challengeSloVersion: 2,
           reconciliationRequired: result.reconciliationRequired === true,
           reason: result.reason ?? null,
           ...(result.sourceUnitDiagnostics ? { sourceUnitDiagnostics: result.sourceUnitDiagnostics } : {}),
