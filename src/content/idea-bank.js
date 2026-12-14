@@ -110,11 +110,15 @@ export function validateIdeaBank(cards, { minimumCards = 300 } = {}) {
   return { valid: errors.length === 0, errors };
 }
 
-export function selectFreshIdea(cards, history = [], { maximumSimilarity = 0.64, excludedCardIds = [], theme = null, similarityHistoryLimit = 100, categoryHistoryLimit = 15 } = {}) {
+export function selectFreshIdea(cards, history = [], { maximumSimilarity = 0.64, excludedCardIds = [], theme = null, similarityHistoryLimit = 100, categoryHistoryLimit = 15, categoryCooldown = 3 } = {}) {
   const excluded = new Set([...excludedCardIds, ...history.map((item) => item.cardId).filter(Boolean)]);
   if (!Number.isInteger(similarityHistoryLimit) || similarityHistoryLimit < 1) throw new TypeError('similarityHistoryLimit must be a positive integer');
   if (!Number.isInteger(categoryHistoryLimit) || categoryHistoryLimit < 1) throw new TypeError('categoryHistoryLimit must be a positive integer');
+  if (!Number.isInteger(categoryCooldown) || categoryCooldown < 1) throw new TypeError('categoryCooldown must be a positive integer');
   const preparedHistory = history.slice(0, similarityHistoryLimit).map(prepareFingerprint);
+  const cooledCategories = new Set(history.slice(0, categoryCooldown)
+    .map((item) => item?.creativeFingerprint?.category ?? item?.category)
+    .filter((category) => typeof category === 'string' && category.trim()));
   const recentCategories = history.slice(0, categoryHistoryLimit)
     .map((item) => item?.creativeFingerprint?.category ?? item?.category)
     .filter((category) => typeof category === 'string' && category.trim());
@@ -126,11 +130,12 @@ export function selectFreshIdea(cards, history = [], { maximumSimilarity = 0.64,
     .map((card, index) => ({
       card, index,
       categoryUseCount: categoryUseCounts.get(card.category) ?? 0,
+      categoryCooldownPenalty: cooledCategories.has(card.category) ? 1 : 0,
       repetitionScore: scorePrepared(prepareFingerprint(card), preparedHistory, maximumSimilarity)
     }))
     .filter((item) => item.repetitionScore < maximumSimilarity)
-    .sort((a, b) => a.categoryUseCount - b.categoryUseCount ||
-      a.repetitionScore - b.repetitionScore || a.index - b.index);
+    .sort((a, b) => a.categoryCooldownPenalty - b.categoryCooldownPenalty ||
+      a.categoryUseCount - b.categoryUseCount || a.repetitionScore - b.repetitionScore || a.index - b.index);
   if (!ranked.length) return null;
   const { card, repetitionScore, categoryUseCount } = ranked[0];
   return { card, repetitionScore, categoryUseCount };
