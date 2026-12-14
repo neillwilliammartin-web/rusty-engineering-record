@@ -112,6 +112,74 @@ test('the live 14:46 OCR challenge with an explicit length-versus-speed mismatch
     .every(attempt => attempt.localCheckFailures.includes('operand-dimensions-conflict')));
 });
 
+
+test('recognises the live OCR challenge as a length/speed conflict when the model abbreviates its evidence', async () => {
+  const challengeText = String.raw`A] lOoO b-StErRr S^wImS\\\\ aT tWeNtY tHrEe{ cEeNtIiMeTeRs} /pEr ~sEeCoNd, Um- aCcElErAtEs| bY sEvEn< cEeNtI meTeRs>, wHaT| iS tHe- nEw~ sPeEd?`;
+  const parses = [];
+  const submissions = [];
+  const interpretation = {
+    operandA: 23, operandB: 7, operator: '+', confidence: 0.95,
+    aE: '23cM/s', bE: '7cM/s',
+    opE: 'aCcElErAtEs| bY', qE: 'wHaT| iS tHe- nEw~ sPeEd?'
+  };
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-14T02:16:10.000Z'),
+    solveChallenge: async (_text, context) => { parses.push(context.pass); return interpretation; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_live_ocr_abbreviated',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T02:30:00.000Z'
+  } } }, { actionId: 'live-ocr-abbreviated-evidence', kind: 'thread-participation' });
+
+  assert.equal(out.status, 'quarantined');
+  assert.equal(out.reason, 'challenge-solution-failed-local-checks');
+  assert.equal(out.verificationAttemptCount, 2);
+  assert.deepEqual(parses, [1, 2], 'the same source-grounded dimension conflict stops further AI attempts');
+  assert.equal(submissions.length, 0, 'distance must never be added to speed');
+  assert.ok(out.verificationAttempts.every(attempt =>
+    attempt.localCheckFailures.includes('operand-dimensions-conflict')));
+});
+
+
+test('recovers exact source phrases when the live OCR speed challenge is returned as abbreviated units', async () => {
+  const challengeText = String.raw`A] lOoObSsTtEeRr S^wImS[ aT/ tWeNtY tHrEe ~cMmEeTtEeRrS\\\\pEr| sEcOnD, aCcElErAtEs- bY^ sEvEn {cMmEeTtEeRrS}/pEr SeCoNd, wHaT<s> iS- tHe^ nEw- vElAwCiTy?`;
+  const parses = [];
+  const submissions = [];
+  const saved = [];
+  const interpretation = {
+    operandA: 23, operandB: 7, operator: '+', confidence: 0.95,
+    aE: '23cm/s', bE: '7cm/s', opE: 'accelerates by', qE: 'new velocity'
+  };
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-14T02:46:00.000Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async (_text, context) => { parses.push(context.pass); return interpretation; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_live_ocr_speed_change',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T03:00:00.000Z'
+  } } }, { actionId: 'live-ocr-speed-change', kind: 'thread-participation' });
+
+  assert.equal(out.status, 'verified');
+  assert.deepEqual(parses, [1, 2]);
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '30.00');
+  assert.ok(saved.some(record => record.status === 'verified'));
+  assert.ok(saved.at(-1).solverAttempts.every(attempt => attempt.acceptedByLocalChecks));
+});
+
 test('a definite failed challenge submission is recorded once and is never retried', async () => {
   const submissions = [];
   const saved = [];
@@ -549,14 +617,18 @@ test('repairs one ungrounded operation phrase from the unique explicit source cu
  assert.equal(out.verificationAttempts[2].acceptedByLocalChecks,true);
 });
 
-test('rejects evidence phrases that are not present in the actual puzzle', async () => {
+test('replaces an unsupported operand quote only with the unique source-grounded phrase', async () => {
  const unsupported={...s,aE:'ninety nine metres'};
+ const submissions=[];
  const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:59:00Z'),
    solveChallenge:async()=>unsupported,
-   fetchImpl:async()=>{throw new Error('must not submit');}});
+   fetchImpl:async(_url,init)=>{submissions.push(JSON.parse(init.body));return response({success:true});}});
  const out=await h({success:true,data:{verification:c}});
- assert.equal(out.status,'quarantined');
- assert.equal(out.reason,'challenge-solution-failed-local-checks');
+ assert.equal(out.status,'verified');
+ assert.equal(out.verified,true);
+ assert.equal(submissions.length,1);
+ assert.equal(submissions[0].answer,'15.00');
+ assert.ok(out.verificationAttempts.every(attempt=>attempt.acceptedByLocalChecks));
 });
 
 test('AI solver prompt includes the retired failure safeguards and asks for exact evidence', async () => {
@@ -734,7 +806,7 @@ test('imports sanitized coverage for every retired verification failure record',
   assert.equal(fixture.sanitisation.includes('Challenge text'), true);
   assert.match(fixture.sanitisation, /excluded/u);
   const coverage = {
-    'require-clear-evidence': 'rejects evidence phrases that are not present in the actual puzzle',
+    'require-clear-evidence': 'replaces an unsupported operand quote only with the unique source-grounded phrase',
     'operand-or-unit-selection-ambiguous': 'rejects mixed physical units when both quoted values are present',
     'total-request': 'explicit force totals pass when the same direction is stated',
     'operation-not-established': 'explicit force totals pass when the same direction is stated',
@@ -751,7 +823,7 @@ test('imports sanitized coverage for every retired verification failure record',
     'require-independent-agreement': 'requires two matching confident parses and submits exactly one answer',
     'regression-suite-failure': 'imports sanitized coverage for every retired verification failure record',
     'block-submission': 'quarantines disagreement, low confidence, expired or missing solver without HTTP',
-    'insufficient-diagnostic-context': 'rejects evidence phrases that are not present in the actual puzzle',
+    'insufficient-diagnostic-context': 'replaces an unsupported operand quote only with the unique source-grounded phrase',
     'conservative-hold': 'quarantines disagreement, low confidence, expired or missing solver without HTTP'
   };
   const testSource = readFileSync(new URL('./moltbook-verification.test.js', import.meta.url), 'utf8');
@@ -1279,7 +1351,7 @@ test('recovers clear obfuscated Moltbook force and speed challenge patterns from
   }
 });
 
-test('Rusty gets one bounded correction pass using its own failed local-check lesson', async () => {
+test('Rusty recovers a unique source-grounded operand without an extra correction pass', async () => {
   const solverPasses = [];
   let saved = null;
   let submissions = 0;
@@ -1298,13 +1370,14 @@ test('Rusty gets one bounded correction pass using its own failed local-check le
   });
   const out = await handler({ success: true, data: { verification: c } });
   assert.equal(out.status, 'verified');
-  assert.deepEqual(solverPasses.map(item => item.pass), [1, 2, 3]);
-  assert.equal(solverPasses[2].repairAttempt, 1);
-  assert.ok(solverPasses[2].previousFailures[0].solverAttempts[0].localCheckFailures.includes('operand-or-question-evidence-not-grounded'));
-  assert.equal(out.verificationAttemptCount, 3);
-  assert.equal(saved.solverAttempts.length, 3);
-  assert.deepEqual(saved.verifiedInterpretation.solverPasses, [3, 2]);
-  assert.equal(saved.verifiedInterpretation.evidence.operandA, s.aE);
+  // Source-grounded evidence recovery already corrects this wording locally;
+  // two independent parses are enough and no third AI correction is needed.
+  assert.deepEqual(solverPasses.map(item => item.pass), [1, 2]);
+  assert.equal(solverPasses.every(item => item.repairAttempt !== 1), true);
+  assert.equal(out.verificationAttemptCount, 2);
+  assert.equal(saved.solverAttempts.length, 2);
+  assert.deepEqual(saved.verifiedInterpretation.solverPasses, [1, 2]);
+  assert.equal(saved.verifiedInterpretation.evidence.operandA, 'twenty');
   assert.equal(submissions, 1);
 });
 

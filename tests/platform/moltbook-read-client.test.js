@@ -259,6 +259,27 @@ test('a failed primary host falls back once to the other official host for GET o
   assert.equal(fake.calls[4].options.headers.Authorization, 'Bearer secret');
 });
 
+
+test('retries transient failures on the fallback official host before giving up', async () => {
+  const fake = fakeFetch([
+    new Error('primary connection failed 1'),
+    new Error('primary connection failed 2'),
+    new Error('primary connection failed 3'),
+    new Error('primary connection failed 4'),
+    new Error('fallback connection failed once'),
+    response({ success: true, data: { notifications: [] } })
+  ]);
+  const client = createMoltbookReadClient({
+    apiKey: 'secret', fetchImpl: fake.fetchImpl, retryDelayMs: 0
+  });
+  const result = await client.getNotifications();
+  assert.equal(result.success, true);
+  assert.equal(fake.calls.length, 6);
+  assert.ok(fake.calls.slice(0, 4).every(call => call.url.origin === 'https://www.moltbook.com'));
+  assert.ok(fake.calls.slice(4).every(call => call.url.origin === 'https://moltbook.com'));
+  assert.ok(fake.calls.every(call => call.options.method === 'GET'));
+});
+
 test('transient connection failures retry up to three times with bounded recovery', async () => {
   const fake = fakeFetch([
     new Error('socket reset'),
@@ -466,12 +487,12 @@ test('preserves endpoint and retry count when both official-host read attempts f
     assert.equal(error.code, 'CONNECTION_FAILED');
     assert.equal(error.failureCategory, 'network');
     assert.equal(error.endpoint, '/api/v1/notifications');
-    assert.equal(error.retryAttempts, 4);
+    assert.equal(error.retryAttempts, 5);
     assert.equal(error.fallbackHostTried, true);
     assert.doesNotMatch(error.message, /secret/u);
     return true;
   });
-  assert.equal(calls, 5);
+  assert.equal(calls, 6);
 });
 
 test('retries bounded GET timeouts but never retries HTTP authorization denials', async () => {
@@ -508,11 +529,11 @@ test('retries bounded GET timeouts but never retries HTTP authorization denials'
     assert.equal(error.code, 'TIMEOUT');
     assert.equal(error.failureCategory, 'timeout');
     assert.equal(error.endpoint, '/api/v1/home');
-    assert.equal(error.retryAttempts, 4);
+    assert.equal(error.retryAttempts, 5);
     assert.equal(error.fallbackHostTried, true);
     return true;
   });
-  assert.equal(exhaustedCalls, 5);
+  assert.equal(exhaustedCalls, 6);
 
   let deniedCalls = 0;
   const deniedClient = createMoltbookReadClient({

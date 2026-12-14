@@ -1016,7 +1016,9 @@ function deriveGroundedOperandEvidence(value, challengeText) {
     // Repeated occurrences of one speed unit still establish one unit system.
     const groundedSpeedUnit = singleGroundedSpeedUnitSignature(challengeText);
     const singleGroundedSpeedUnit = dimension === 'speed' && Boolean(groundedSpeedUnit);
-    const units = singleGroundedSpeedUnit ? groundedSpeedUnit : localUnits;
+    // Inherit the challenge's speed unit only when the amount has no unit of its own.
+    // An explicit length unit (for example centimetres) must never become cm/s.
+    const units = localUnits || (singleGroundedSpeedUnit ? groundedSpeedUnit : '');
     if (units) candidates.push({ evidence: phrase, units });
   }
   const numericText = String(value);
@@ -1154,7 +1156,9 @@ function deriveGroundedEvidence(value, challengeText) {
   const existingOperationSupportsModelOperator = Boolean(groundedOperator && existing.opE &&
     (existing.opE === groundedOperator ||
       operationCueMatches(OPERATION_CUES[groundedOperator], existing.opE)));
-  if (existing.aE && existing.bE && existing.opE && questionEvidence &&
+  const existingAIsGrounded = Boolean(existing.aE && evidenceOccursInSource(challengeText, existing.aE));
+  const existingBIsGrounded = Boolean(existing.bE && evidenceOccursInSource(challengeText, existing.bE));
+  if (existingAIsGrounded && existingBIsGrounded && existing.opE && questionEvidence &&
       existingOperationGrounded && existingOperationSupportsModelOperator &&
       groundedOperator === item.operator) {
     return { ...item, qE: questionEvidence };
@@ -1163,7 +1167,7 @@ function deriveGroundedEvidence(value, challengeText) {
   // operand/operation/question evidence and the full challenge contains one
   // unambiguous operation family. checkedSolution still validates dimensions,
   // units, arithmetic and all evidence before any one-use code is submitted.
-  if (existing.aE && existing.bE && existing.opE && questionEvidence &&
+  if (existingAIsGrounded && existingBIsGrounded && existing.opE && questionEvidence &&
       groundedOperator && existingOperationGrounded &&
       operationCueMatches(OPERATION_CUES[groundedOperator], existing.opE)) {
     return { ...item, operator: groundedOperator, qE: questionEvidence, _evidenceDerivedFromSource: true };
@@ -1199,10 +1203,10 @@ function deriveGroundedEvidence(value, challengeText) {
     const operation = findOperationCue(OPERATOR_INFERENCE_CUES[groundedOperator], challengeText);
     if (operation) return { ...item, operator: groundedOperator, opE: operation, qE: questionEvidence, _evidenceDerivedFromSource: true };
   }
-  const candidateA = existing.aE
+  const candidateA = existingAIsGrounded
     ? { evidence: existing.aE, units: unitSignature(existing.aE) || unitSignatureAfterEvidence(challengeText, existing.aE) || unitSignatureBeforeEvidence(challengeText, existing.aE) }
     : deriveGroundedOperandEvidence(finiteOperand(item.operandA), challengeText);
-  const candidateB = existing.bE
+  const candidateB = existingBIsGrounded
     ? { evidence: existing.bE, units: unitSignature(existing.bE) || unitSignatureAfterEvidence(challengeText, existing.bE) || unitSignatureBeforeEvidence(challengeText, existing.bE) }
     : deriveGroundedOperandEvidence(finiteOperand(item.operandB), challengeText);
   const sourceUnits = unitSignature(challengeText);
@@ -1223,9 +1227,13 @@ function deriveGroundedEvidence(value, challengeText) {
   const inheritedForceUnit = Boolean(sourceUnits && (explicitForceIncrease || explicitForceReduction || explicitForceScale) &&
     ((!candidateA?.units && candidateB?.units === sourceUnits) ||
       (!candidateB?.units && candidateA?.units === sourceUnits)));
+  // Different units are invalid for addition/subtraction, but can be valid
+  // for multiplication/division when the result dimension is checked below.
+  if (['+', '-'].includes(item.operator) && candidateA?.units && candidateB?.units && candidateA.units !== candidateB.units) {
+    return { ...item, _sourceUnitConflict: true };
+  }
   if (!candidateA || !candidateB ||
-      (!candidateA.units || !candidateB.units) && !inheritedForceUnit ||
-      candidateA.units && candidateB.units && candidateA.units !== candidateB.units) return item;
+      (!candidateA.units || !candidateB.units) && !inheritedForceUnit) return item;
   const operation = existingOperationGrounded ? existing.opE :
     (!existing.opE || operationAlias)
       ? findOperationCue(OPERATOR_INFERENCE_CUES[groundedOperator], challengeText)
@@ -1235,8 +1243,8 @@ function deriveGroundedEvidence(value, challengeText) {
   return {
     ...item,
     ...(groundedOperator ? { operator: groundedOperator } : {}),
-    aE: existing.aE || candidateA.evidence,
-    bE: existing.bE || candidateB.evidence,
+    aE: existingAIsGrounded ? existing.aE : candidateA.evidence,
+    bE: existingBIsGrounded ? existing.bE : candidateB.evidence,
     opE: operation,
     qE: question,
     _evidenceDerivedFromSource: true
@@ -1245,6 +1253,7 @@ function deriveGroundedEvidence(value, challengeText) {
 
 function checkedSolution(value, challengeText, diagnostics = null) {
   const fail = reason => { if (Array.isArray(diagnostics)) diagnostics.push(reason); return null; };
+  if (value?._sourceUnitConflict === true) return fail('operand-dimensions-conflict');
   if (!obj(value)) return fail('solver-output-not-object');
   const operandA = finiteOperand(value.operandA);
   const operandB = finiteOperand(value.operandB);
