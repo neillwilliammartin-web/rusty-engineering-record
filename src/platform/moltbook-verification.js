@@ -1190,7 +1190,10 @@ function hasMismatchedCountedForceSource(challengeText) {
   if (eachIndex < 0 || source.indexOf('each', eachIndex + 4) >= 0) return false;
   const hasIndex = source.indexOf('has', eachIndex + 4);
   if (hasIndex < 0) return false;
-  const sourceEntity = normaliseForceSourceEntity(source.slice(eachIndex + 4, hasIndex));
+  let sourceEntity = source.slice(eachIndex + 4, hasIndex);
+  // A known OCR artifact inserts "um" between "lobster" and "has".
+  if (sourceEntity.endsWith('um')) sourceEntity = sourceEntity.slice(0, -2);
+  sourceEntity = normaliseForceSourceEntity(sourceEntity);
   if (sourceEntity.length < 5) return false;
   const afterHas = source.slice(hasIndex + 3);
   const magnitude = matchLeadingChallengeNumber(afterHas);
