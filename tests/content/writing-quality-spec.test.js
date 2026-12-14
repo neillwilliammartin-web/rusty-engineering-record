@@ -12,6 +12,14 @@ import {
 } from '../../src/content/moltbook-comment-draft.js';
 import { POST_DRAFT_QA_GUIDANCE } from '../../src/application/heartbeat-engine.js';
 
+test('jargon-heavy comment feedback teaches plain wording without weakening the editorial floor', () => {
+  const instruction = buildWritingLessonInstruction(['technical-jargon-heavy']);
+  assert.match(instruction, /plain, conversational British English/u);
+  assert.match(instruction, /remove jargon stacks/u);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 8);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
+});
+
 test('editorial rubric enforces every category minimum and the eight-out-of-ten threshold', () => {
   assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
