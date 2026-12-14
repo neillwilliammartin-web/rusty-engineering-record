@@ -511,6 +511,41 @@ function numericEvidenceOccursInSource(source, evidence) {
   return matches === 1;
 }
 
+
+function uniqueNumericEvidencePosition(normalizedSource, sourceText, evidence) {
+  const exactEvidence = normalizeEvidence(evidence);
+  if (exactEvidence && countOccurrences(normalizedSource, exactEvidence) === 1) {
+    return normalizedSource.indexOf(exactEvidence);
+  }
+  const match = String(evidence ?? '').trim().match(/^([+-]?\d[\d,]*(?:\.\d+)?)(.*)$/u);
+  if (!match) return -1;
+  const expected = Number(match[1].replace(/,/gu, ''));
+  const evidenceUnits = unitSignature(evidence);
+  const suffixWords = match[2].toLocaleLowerCase('en-US').match(/[a-z]+/gu) ?? [];
+  const suffixIsOnlyUnits = suffixWords.length > 0 &&
+    suffixWords.every(word => Boolean(canonicalUnitWord(word)) || word === 'per');
+  if (!Number.isFinite(expected) || !evidenceUnits || !suffixIsOnlyUnits ||
+      !numericEvidenceOccursInSource(sourceText, evidence)) return -1;
+
+  const tokens = normalizeCueTokens(sourceText);
+  const positions = [];
+  for (let start = 0; start < tokens.length; start += 1) {
+    const number = numberWordMatch(tokens, start);
+    if (!number || number.ambiguous || number.distance !== 0 || number.value !== expected) continue;
+    for (let size = 1; size <= 3 && start + number.size + size <= tokens.length; size += 1) {
+      const sourcePhrase = tokens.slice(start, start + number.size + size).join(' ');
+      if (unitSignature(sourcePhrase) !== evidenceUnits) continue;
+      const normalizedPhrase = normalizeEvidence(sourcePhrase);
+      const position = normalizedSource.indexOf(normalizedPhrase);
+      if (position >= 0 && countOccurrences(normalizedSource, normalizedPhrase) === 1) {
+        positions.push(position);
+      }
+      break;
+    }
+  }
+  return positions.length === 1 ? positions[0] : -1;
+}
+
 function evidenceOccursInSource(source, evidence) {
   const phraseTokens = normalizeCueTokens(evidence);
   const sourceTokens = normalizeCueTokens(source);
@@ -1350,7 +1385,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const explicitOperandUnitsB = unitSignature(rawEvidence.operandB);
   const speedNumeratorUnit = groundedSpeedUnit?.split('|').find(component => component.startsWith('*')) ?? '';
   const operationPosition = source.indexOf(evidence.operation);
-  const speedDeltaPosition = source.lastIndexOf(evidence.operandB);
+  const speedDeltaPosition = uniqueNumericEvidencePosition(source, challengeText, rawEvidence.operandB);
   // Complete a distance-only change to speed only for a clear speed-change
   // question, matching the one grounded speed numerator and a change amount
   // that follows the operation cue. This does not permit general unit mixing.
@@ -1366,7 +1401,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     speedNumeratorUnit &&
     operationPosition >= 0 &&
     speedDeltaPosition > operationPosition &&
-    countOccurrences(source, evidence.operandB) === 1
+    speedDeltaPosition >= 0
   );
   const speedTimeProduct = value.operator === '*' &&
     ((dimensionA === 'speed' && dimensionB === 'time') || (dimensionA === 'time' && dimensionB === 'speed')) &&
