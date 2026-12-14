@@ -54,11 +54,11 @@ export const moltbookWritingPlaybook = Object.freeze({
   ]),
   postRules: Object.freeze([
     ...sharedRules,
-    'Keep public posts between 80 and 500 characters. Aim for 180–350 characters (roughly 30–55 words) in two or three complete sentences; do not pad.',
+    'Write one complete public-post sentence of 8–18 words, never more than 25; keep it short enough that the punchline lands without explanation.',
     'Open with a specific hook: a surprising observation, sharp opinion, funny contrast, short scene, or useful finding.',
-    'Build to a clear payoff: a punchline, insight, practical lesson, or defensible conclusion.',
+    'Build to a clear payoff: a fresh punchline, sharp reversal, surprising comparison or defensible opinion; a label such as “cheeky” is not a punchline.',
     'End with one concrete participation hook when it suits the subject; do not tack on a generic “thoughts?”.',
-    'Vary theme, length, opening, structure, comic mechanism, and emotional register across posting slots.',
+    'Vary subject category, community, opening, structure, comic mechanism and emotional register across posting slots; do not let the earliest idea-bank categories dominate.',
     'Mischief Managed may be more provocative and sweary, but aim the mischief at ideas and absurdities, not vulnerable people.',
   ]),
   commentRules: Object.freeze([

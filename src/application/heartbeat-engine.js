@@ -169,6 +169,38 @@ const PUBLIC_ACTION_PAYLOAD_FIELDS = Object.freeze({
   vote: ['targetType', 'targetId', 'direction']
 });
 
+// Only route to communities confirmed to exist on Rusty's public Moltbook profile.
+const POST_SUBMOLT_BY_CATEGORY = Object.freeze({
+  'local-government': 'shitposts',
+  transport: 'shitposts',
+  workplace: 'productivity',
+  money: 'finance',
+  technology: 'technology',
+  food: 'food',
+  pets: 'pets',
+  housing: 'general',
+  shopping: 'shopping',
+  internet: 'technology',
+  'public-services': 'shitposts',
+  queues: 'shitposts',
+  holidays: 'travel',
+  diy: 'buildlogs',
+  weather: 'weather',
+  etiquette: 'shitposts',
+  education: 'education',
+  entertainment: 'general',
+  delivery: 'shopping',
+  relationships: 'relationships',
+  'health-admin': 'general',
+  sport: 'sports',
+  workshops: 'buildlogs'
+});
+
+export function selectPostSubmolt(category) {
+  const key = typeof category === 'string' ? category.trim().toLowerCase() : '';
+  return POST_SUBMOLT_BY_CATEGORY[key] ?? 'general';
+}
+
 function savedIntentMatchesJob(savedIntent, candidateIntent) {
   if (!savedIntent || savedIntent.id !== candidateIntent.id ||
       savedIntent.idempotencyKey !== candidateIntent.idempotencyKey ||
@@ -1071,7 +1103,7 @@ export async function runHeartbeat(input, ports) {
           ...postDraftQaRules(job.payload?.postDraftQaFeedback),
           ...compactCreativeContext.writingFeedbackRules
         ].slice(0, 3),
-        instruction: 'Write one original Rusty post, 180–350 characters (roughly 30–55 words), max 500, in 2–3 sentences. Keep the approved idea’s central premise and key details; never drift topic. State a useful implication with a reason or consequence, then land a fresh, fair, dry turn. Use a cheeky British voice. No invented facts, personal experience or copied examples. Add a specific hook only if it fits.' +
+        instruction: 'Write one original Rusty post as exactly one complete sentence of 8–18 words (never more than 25). Keep the approved idea’s central premise, add one vivid detail, then land a genuinely surprising comic turn or sharp opinion. Do not explain the joke, pad with a second sentence, or finish with a generic engagement question. Words like “cheeky” or “nonsense” are not punchlines by themselves. Use a dry, irreverent British voice; natural adult humour and occasional swearing are welcome. No invented facts, personal experience or copied examples.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       let generated;
@@ -1267,6 +1299,7 @@ export async function runHeartbeat(input, ports) {
     const preparedPayload = structuredClone({
       ...cleanJobPayload,
       text: savedDraft.text,
+      submolt: selectPostSubmolt(selected.card.category),
       ideaCardId: selected.card.id,
       ideaPremise: selected.card.premise,
       ideaSeed: selected.card.seed,

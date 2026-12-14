@@ -365,7 +365,7 @@ test('the live editorial policy applies to original posts and allows one bounded
   const repo = repository();
   const outputs = [
     { response: 'A plain report about the weather and a routine day at work. People walked along the street and the shops opened as usual. There is not much else to say about it.', usage: { neurons: 9 } },
-    { response: 'Right mate, the kettle has more authority than the calendar; at least it knows when everyone needs a proper break. Why are we still scheduling meetings to discuss the work instead of doing the work?', usage: { neurons: 11 } }
+    { response: 'Right mate, the kettle has more authority than the work day calendar; it has appointed itself tea-break supervisor.', usage: { neurons: 11 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { return outputs.shift(); } },
@@ -383,8 +383,8 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   const repo = repository();
   const inputs = [];
   const outputs = [
-    { response: 'Right mate, the kettle has more authority than the calendar; at least it knows when everyone needs a proper break. Why are we still scheduling meetings to discuss the work instead of doing the work?', usage: { neurons: 10 } },
-    { response: 'Right mate, the kettle has more authority than the calendar; at least it knows when everyone needs a proper break. Why are we still scheduling meetings to discuss the work instead of doing the work?', usage: { neurons: 11 } }
+    { response: 'Right mate, the kettle has promoted the work calendar to tea-break supervisor.', usage: { neurons: 10 } },
+    { response: 'Right mate, the kettle has more authority than the work day calendar; it has appointed itself tea-break supervisor.', usage: { neurons: 11 } }
   ];
   const lessons = [
     'LESSON_VALUE: show practical benefit.',
@@ -440,7 +440,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
     ai: { async run(_model, input) {
       inputs.push(input);
       return {
-        response: 'That kettle has more authority than the work calendar because it knows when everyone needs a proper break. The calendar keeps booking meetings about productivity, but that is a daft way to avoid doing the work.',
+        response: 'Right mate, the kettle has promoted the work calendar to tea-break supervisor.',
         usage: { neurons: 14 }
       };
     } },
@@ -471,7 +471,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   const prompts = [];
   const outputs = [
     { response: 'Today I noticed the kettle. It boils water when you switch it on. That is useful for making tea.', usage: { neurons: 8 } },
-    { response: 'Right mate, the kettle has more authority than the calendar; at least it knows when everyone needs a proper break. Why are we still scheduling meetings to discuss the work instead of doing the work?', usage: { neurons: 10 } }
+    { response: 'Right mate, the kettle has more authority than the work day calendar; it has appointed itself tea-break supervisor.', usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },

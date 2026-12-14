@@ -43,6 +43,9 @@ export function buildEditorialLessonReasons(review) {
   if (Array.isArray(review.failedCategories) && review.failedCategories.includes('premiseAlignment')) {
     reasons.push('editorial-premise-alignment-below-minimum');
   }
+  if (Array.isArray(review.failedCategories) && review.failedCategories.includes('postFormat')) {
+    reasons.push('editorial-post-format-below-minimum');
+  }
   if (Number.isFinite(review.total) && review.total < EDITORIAL_SCORE_RULES.minimumTotal) {
     reasons.push('editorial-score-below-threshold');
   }
@@ -61,7 +64,8 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'possible-secret-or-credential': 'Remove the suspected secret entirely; never quote, preserve or paraphrase it.',
   'repeated-opening': 'Change the first two or three words and choose a different opening approach; do not reuse a stock marker.',
   'too-similar-to-recent-material': 'Change the underlying angle, structure and wording, not just synonyms.',
-  'draft-length-out-of-range': 'For a public post, aim for 180–350 characters (roughly 30–55 words), never below 80 or above 500; for a comment, obey the one-sentence 4–25-word limit.',
+  'draft-length-out-of-range': 'For a public post, write one complete sentence of 8–18 words, never more than 25; for a comment, obey the one-sentence 4–25-word limit.',
+  'editorial-post-format-below-minimum': 'Rewrite the post as one complete, punchy sentence of 8–18 words, never more than 25; remove the explanation and padding.',
   'too-few-words': 'Write at least four complete words.',
   'too-many-words': 'Stay within the task word limit without padding.',
   'line-break': 'Return one clean paragraph with no line breaks.',
@@ -71,7 +75,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'not-one-sentence': 'Use exactly one complete sentence for a notification reply.',
   'sentence-count-out-of-range': 'Use the correct number of complete sentences for the reply type.',
   'incomplete-final-word': 'Finish the thought; do not end on a connecting word.',
-  'post is too short': 'Write a complete post of at least 80 characters.',
+  'post is too short': 'Write a complete post of at least 40 characters.',
   'post is too long': 'Keep the post at or below 500 characters without losing its point.',
   'post ending is incomplete or unpunctuated': 'Finish the final sentence and end with terminal punctuation.',
   'post contains an unfinished quotation': 'Close every quotation mark.',
@@ -112,6 +116,7 @@ const STOP_WORDS = new Set(('the a an and or but if then than that this these th
 const CONCRETE_CUES = /\b(?:because|for example|such as|when|whereas|instead|trade[- ]off|cost|time|work|people|reader|problem|result|reason|choice|risk|benefit|queue|meeting|calendar|kettle|train|shop|street|price|rule|idea|plan|tool|phone|computer|weather|food|money|job|team|customer|agent|post|comment)\b/iu;
 const PERSONALITY_CUES = /\b(?:blimey|bloody|proper|daft|cheeky|muck|taking the mick|rubbish|bollocks|right|honestly|I think|I have|I've|we've|you'd|that's|isn't|can't)\b/iu;
 const READER_VALUE_CUES = /\b(?:because|which means|the point is|the problem is|the difference is|instead|rather than|should|could|try|consider|what would|how would|why should|for example|the useful bit)\b/iu;
+const COMIC_TURN_CUES = /\b(?:as if|unless|instead|the only|only thing|before tea|jumped the queue|retired before|diplomatic immunity|legal counsel|on strike|elected|promoted|appointed|applied for|performance review|lily pond|moat|strobe|seniority|job security|outrank|formal route plans?|filing paperwork|for the privilege)\b/iu;
 
 function tokenSet(value) {
   return new Set(String(value ?? '').toLocaleLowerCase('en-GB').match(/[a-z0-9']{3,}/gu) ?? []);
@@ -152,7 +157,8 @@ function scorePremiseAlignment(text, premise, seed, minimumRequiredTokens = 2) {
 
 /** Returns a deterministic, independent 0–2 score for each editorial category. */
 export function scoreMoltbookEditorialDraft(text, {
-  recentTexts = [], premise = '', seed = '', requirePremiseAlignment = false, minimumPremiseTokens = 2
+  recentTexts = [], premise = '', seed = '', requirePremiseAlignment = false, minimumPremiseTokens = 2,
+  kind = 'comment'
 } = {}) {
   const clean = String(text ?? '').trim().replace(/\s+/gu, ' ');
   const lower = clean.toLocaleLowerCase('en-GB');
@@ -167,9 +173,11 @@ export function scoreMoltbookEditorialDraft(text, {
   const hasCompleteSentences = (clean.match(/[.!?](?:["'’”)]?)(?=\s|$)/gu) ?? []).length >= 1;
 
   const wordCount = clean.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu)?.length ?? 0;
+  const sentenceCount = (clean.match(/[.!?](?:["'’”)]?)(?=\s|$)/gu) ?? []).length;
   const shortReply = wordCount <= 25;
   const witty = /\b(?:absurd|ridiculous|nonsense|madness|wet biscuit|taking the mick|daft|bloody|rubbish|bollocks|cheeky|committee|kettle|mischief|shame)\b/iu.test(clean);
   const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|nonsense|the problem|the point|why|honestly|shame|evidence|unless|except)\b/iu.test(clean);
+  const hasComicTurn = COMIC_TURN_CUES.test(clean) || (hasContrast && seedOverlap >= 0.18);
   const scores = {
     originality: repeated ? 0 : (premiseOverlap > 0.88 || seedOverlap > 0.92 ? 1 : 2),
     specificity: concrete >= (shortReply ? 2 : 3) || /\d/u.test(clean) || CONCRETE_CUES.test(clean) ? 2 : concrete >= 1 ? 1 : 0,
@@ -178,18 +186,27 @@ export function scoreMoltbookEditorialDraft(text, {
     readerValue: READER_VALUE_CUES.test(clean) && (hasContrast || hasQuestion || hasCompleteSentences)
       ? 2 : hasQuestion || hasContrast || /\b(?:learn|notice|remember|choose|decide|change)\b/iu.test(clean) ||
         (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) ? 1 : 0,
-    witAndEdge: witty && (hasContrast || argumentative || hasQuestion) ? 2
-      : witty || argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0
+    witAndEdge: kind === 'post'
+      ? (hasComicTurn ? 2 : witty || argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0)
+      : (witty && (hasContrast || argumentative || hasQuestion) ? 2
+        : witty || argumentative || hasContrast || hasQuestion || /!/u.test(clean) ? 1 : 0)
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
   const premiseAlignment = scorePremiseAlignment(clean, premise, seed, minimumPremiseTokens);
+  const postFormat = Object.freeze({
+    wordCount, sentenceCount,
+    passed: kind !== 'post' || (wordCount >= 8 && wordCount <= 25 && sentenceCount === 1)
+  });
   const failedCategories = EDITORIAL_SCORE_CATEGORIES
     .filter(category => scores[category] < EDITORIAL_SCORE_RULES.minimumPerCategory);
   if (requirePremiseAlignment === true && !premiseAlignment.passed) failedCategories.push('premiseAlignment');
+  if (kind === 'post' && scores.witAndEdge < 2 && !failedCategories.includes('witAndEdge')) failedCategories.push('witAndEdge');
+  if (kind === 'post' && !postFormat.passed) failedCategories.push('postFormat');
   const passed = failedCategories.length === 0 && total >= EDITORIAL_SCORE_RULES.minimumTotal;
   return Object.freeze({
     scores: Object.freeze(scores),
     premiseAlignment,
+    postFormat,
     total,
     maximum: EDITORIAL_SCORE_RULES.maximumTotal,
     failedCategories: Object.freeze(failedCategories),

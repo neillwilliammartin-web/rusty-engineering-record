@@ -192,16 +192,23 @@ function runPostDraftBenchmark() {
   const results = cards.map((card, index) => {
     const createdAt = '2026-12-12T08:' + String(index).padStart(2, '0') + ':00.000Z';
     const base = selectPostDraft(card, { createdAt, postSlotKey: 'offline-quality-post-' + index });
-    const premise = String(card.premise ?? 'a simple everyday idea')
-      .replace(/[.!?]+$/u, '').slice(0, 110).toLocaleLowerCase('en-GB');
-    const text = 'The daft proposal to ' + premise +
-      ' sounds neat until you picture the queue. A proper fix should solve the problem, but a fresh form only adds another hoop. What would you change first?';
+    const sourceWords = `${card.premise ?? ''} ${card.seed ?? ''}`
+      .toLocaleLowerCase('en-GB')
+      .match(/[a-z]{4,}/gu) ?? [];
+    const ignored = new Set(['about', 'after', 'again', 'being', 'could', 'every', 'first', 'from', 'have', 'into', 'just', 'more', 'most', 'other', 'people', 'really', 'should', 'their', 'there', 'these', 'thing', 'things', 'those', 'through', 'under', 'until', 'where', 'which', 'while', 'would']);
+    const anchors = [...new Set(sourceWords.filter(word => !ignored.has(word)))].slice(0, 3);
+    if (anchors.length < 2) anchors.push(card.category);
+    const text = `Right mate, ${anchors.slice(0, 3).join(' ')} has applied for diplomatic immunity.`;
     const draft = createAiPostDraft(card, base, text, { createdAt, history: [] });
-    const validation = validatePostDraft(draft);
+    const validation = draft?.status === 'ready'
+      ? validatePostDraft(draft)
+      : { valid: false, errors: draft?.errors ?? [draft?.reason ?? 'draft was held before validation'] };
     const editorial = scoreMoltbookEditorialDraft(text, {
       recentTexts: [],
       premise: card.premise,
-      seed: card.seed
+      seed: card.seed,
+      requirePremiseAlignment: true,
+      kind: 'post'
     });
     const writing = inspectMoltbookWritingQuality(text, { kind: 'post', recentTexts: [] });
     const passed = draft?.status === 'ready' && validation.valid &&
@@ -209,6 +216,9 @@ function runPostDraftBenchmark() {
     return {
       sample: index + 1,
       passed,
+      draftStatus: draft?.status ?? null,
+      draftReason: draft?.reason ?? null,
+      draftErrors: draft?.errors ?? [],
       validationReasons: validation.errors,
       writingReasons: writing.reasons,
       editorialScore: editorial.total,

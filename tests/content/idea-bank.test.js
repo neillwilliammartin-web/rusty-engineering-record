@@ -63,6 +63,19 @@ test('fresh selection skips an idea that repeats recent premises and structures'
   assert.ok(selected.repetitionScore < 0.64);
 });
 
+test('fresh selection spreads across idea categories before repeating a recent category', () => {
+  const participationCards = ideaCards.filter(card => card.postThemes.includes('participation'));
+  const history = [
+    { cardId: 'used-local-1', creativeFingerprint: { category: 'local-government' } },
+    { cardId: 'used-local-2', creativeFingerprint: { category: 'local-government' } },
+    { cardId: 'used-transport', creativeFingerprint: { category: 'transport' } },
+  ];
+  const selected = selectFreshIdea(participationCards, history, { theme: 'participation' });
+  assert.ok(selected);
+  assert.equal(selected.categoryUseCount, 0);
+  assert.ok(!['local-government', 'transport'].includes(selected.card.category));
+});
+
 test('selection returns no card when every available idea is too similar', () => {
   const card = {
     id: 'one', kind: 'original_post_idea', premise: 'The same premise', angle: 'The same angle',
