@@ -2106,7 +2106,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Use two finite numeric operands grounded in the source. Quote full numeric phrases exactly in aE/bE despite OCR noise; include attached units or counted nouns. Never use unit names or dimension labels as operands.',
       'Quote the exact final question in qE. In opE quote only the source words or symbol proving +, -, * or /. Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts.',
       'Addition/subtraction require compatible dimensions; multiplication may combine two explicitly quoted units only when the final question asks for their product. An explicit scalar count may multiply one physical quantity.',
-      'Each engine has twelve newtons and three engines push together means 12 × 3, not vector addition; count only the same named source.',
+      'A count of identical force sources is a scalar multiplier, not vector addition. If each lobster has N newtons of claw force and M lobsters push together, derive N × M only when the source explicitly says the sources are identical and asks for total force.',
       'Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.',
       'Compounds stay whole (twenty-five=25); Factor of N means multiply; total alone is not an operation cue. Quote “thirty two”, not 32.',
       'Only an explicit accelerates/slows-by new-speed question may complete a distance-only change to the unique speed unit when its numerator matches.',
