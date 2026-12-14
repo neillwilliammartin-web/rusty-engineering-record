@@ -46,6 +46,9 @@ export function buildEditorialLessonReasons(review) {
   if (Array.isArray(review.failedCategories) && review.failedCategories.includes('postFormat')) {
     reasons.push('editorial-post-format-below-minimum');
   }
+  if (Array.isArray(review.failedCategories) && review.failedCategories.includes('postFormat')) {
+    reasons.push('editorial-post-format-below-minimum');
+  }
   if (Number.isFinite(review.total) && review.total < EDITORIAL_SCORE_RULES.minimumTotal) {
     reasons.push('editorial-score-below-threshold');
   }
@@ -86,6 +89,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-personality-below-minimum': 'Make the voice recognisably Rusty: cheeky, sharp, warm and natural rather than corporate.',
   'editorial-reader-value-below-minimum': 'Give readers a worthwhile insight, useful distinction, fair challenge or natural reason to respond.',
   'editorial-wit-and-edge-below-minimum': 'Make the wit unmistakable with one fresh, fair contrast or playful turn tied to the thread; include but, yet, instead or a concise question when natural.',
+  'editorial-post-format-below-minimum': 'Rewrite as one complete, punchy sentence of 8–18 words (never more than 25); remove explanation and padding.',
   'editorial-premise-alignment-below-minimum': 'Keep the post anchored to its approved idea; include at least two distinctive details from the premise or seed.',
   'editorial-score-below-threshold': 'Pass at 8/10 or better while ensuring every editorial category scores at least one.',
   'editorial-originality-needs-improvement': 'Push the angle beyond the obvious premise; use a fresh observation or different comic mechanism without changing the facts.',
