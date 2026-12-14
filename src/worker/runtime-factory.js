@@ -187,7 +187,9 @@ export function createRustyWorkerRuntime(env, {
     'comedy', 'memes', 'culture', 'air conditioning', 'HVAC', 'cooling',
     'energy efficiency', 'UK economy', 'economy', 'stocks and shares', 'business',
     'corporate', 'insurance', 'consumer', 'consumer rights', 'transport', 'drivers',
-    'work', 'workplace', 'jobs', 'public policy'
+    'work', 'workplace', 'jobs', 'public policy',
+    'music', 'gaming', 'sports', 'football', 'food', 'film', 'television',
+    'books', 'science', 'history', 'travel', 'gardening', 'DIY', 'cars', 'pets'
   ]);
   const researchSources = {
     ...createMoltbookResearchSources({ client: readClient, interests: researchInterests }),
