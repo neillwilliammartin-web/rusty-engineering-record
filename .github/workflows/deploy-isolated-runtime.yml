@@ -176,7 +176,7 @@ jobs:
 
           health_status=""
           for attempt in $(seq 1 6); do
-            health_status="$(curl -sS -D "$RUNNER_TEMP/isolated-health-headers.txt" -o "$RUNNER_TEMP/isolated-health.json" -w '%{http_code}' -H "$user_agent" "$base/health")"
+            health_status="$(curl -sS -D "$RUNNER_TEMP/isolated-health-headers.txt" -o "$RUNNER_TEMP/isolated-health.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/health")"
             [[ "$health_status" == "200" ]] && break
             sleep 5
           done
@@ -187,14 +187,31 @@ jobs:
             cat "$RUNNER_TEMP/isolated-health-headers.txt" || true
             exit 1
           fi
-          if ! jq -e '.ok == true and .mode == "isolated-candidate-runtime" and .diagnosticTokenConfigured == true' "$RUNNER_TEMP/isolated-health.json" >/dev/null; then
+          if ! jq -e '.ok == true and .mode == "isolated-candidate-runtime" and .diagnosticTokenConfigured == true and .suppliedTokenMatches == true' "$RUNNER_TEMP/isolated-health.json" >/dev/null; then
             echo "::error::Isolated health response did not confirm the deployed diagnostic secret."
             exit 1
           fi
 
-          status="$(curl -sS -o "$RUNNER_TEMP/isolated-version.json" -w '%{http_code}' -X POST -H "$user_agent" -H "$header" "$base/version-probe")"
+          # First prove that the authenticated path reaches the Worker. GET is expected
+          # to return the Worker's deliberate 405; a Cloudflare 1042 here means
+          # the request never reached the Worker route.
+          route_status="$(curl -sS -D "$RUNNER_TEMP/isolated-route-headers.txt" -o "$RUNNER_TEMP/isolated-route.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/version-probe")"
+          echo "Authenticated route preflight HTTP $route_status (expected 405)"
+          if [[ "$route_status" != "405" ]]; then
+            echo "::error::Authenticated route preflight did not reach the Worker."
+            cat "$RUNNER_TEMP/isolated-route-headers.txt" || true
+            cat "$RUNNER_TEMP/isolated-route.json" || true
+            exit 1
+          fi
+
+          status="$(curl -sS -D "$RUNNER_TEMP/isolated-version-headers.txt" -o "$RUNNER_TEMP/isolated-version.json" -w '%{http_code}' -X POST -H "$user_agent" -H "$header" "$base/version-probe")"
           echo "Version probe HTTP $status"
-          [[ "$status" == "204" ]] || { cat "$RUNNER_TEMP/isolated-version.json"; exit 1; }
+          [[ "$status" == "204" ]] || {
+            echo "::error::Version probe failed; response headers follow."
+            cat "$RUNNER_TEMP/isolated-version-headers.txt" || true
+            cat "$RUNNER_TEMP/isolated-version.json" || true
+            exit 1
+          }
 
           diagnostic_run_id="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           echo "RUSTY_ISOLATED_DIAGNOSTIC_RUN_ID=$diagnostic_run_id" >> "$GITHUB_ENV"
