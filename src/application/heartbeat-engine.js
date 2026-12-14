@@ -6,6 +6,7 @@ import { getBudgetDecision, reserveUsage, settleUsage } from '../domain/resource
 import { getLondonDate } from '../domain/time.js';
 import { sortWorkByPriority } from './priority.js';
 import { reserveIdeaForPost } from '../content/idea-service.js';
+import { selectPostCommunity } from '../content/post-community.js';
 import { selectPostDraft, createAiPostDraft } from '../content/post-writer.js';
 import { buildInspirationContext, createCreativeUseRecord } from '../content/inspiration-context.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
@@ -1071,7 +1072,7 @@ export async function runHeartbeat(input, ports) {
           ...postDraftQaRules(job.payload?.postDraftQaFeedback),
           ...compactCreativeContext.writingFeedbackRules
         ].slice(0, 3),
-        instruction: 'Write one original Rusty post, 180–350 characters (roughly 30–55 words), max 500, in 2–3 sentences. Keep the approved idea’s central premise and key details; never drift topic. State a useful implication with a reason or consequence, then land a fresh, fair, dry turn. Use a cheeky British voice. No invented facts, personal experience or copied examples. Add a specific hook only if it fits.' +
+        instruction: 'Write one original Rusty post, 80–500 characters (roughly 120–320 is a useful target), in one to three sentences as the idea needs. Keep the approved premise and its key details; never drift topic. Find its funniest non-obvious angle and land it cleanly. Do not explain the punchline, force a lesson, contrast or question, or repeat stock phrases. Use natural cheeky British humour; no invented facts, personal experience or copied examples.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       let generated;
@@ -1268,9 +1269,11 @@ export async function runHeartbeat(input, ports) {
       ...cleanJobPayload,
       text: savedDraft.text,
       ideaCardId: selected.card.id,
+      ideaCategory: selected.card.category,
       ideaPremise: selected.card.premise,
       ideaSeed: selected.card.seed,
       ideaTheme: postSlotName,
+      submolt: selectPostCommunity(selected.card),
       ideaRepetitionScore: selected.repetitionScore,
       postDraftId: savedDraft.draftId,
       postDraftOpening: savedDraft.openingKey,
