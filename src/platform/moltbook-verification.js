@@ -1656,21 +1656,18 @@ const VERIFICATION_PROMPT_LESSONS = Object.freeze({
 
 function buildCompactVerificationLearningGuidance(records = []) {
   const source = Array.isArray(records) ? records.slice(0, 64) : [];
-  // Teach every known failed local check on every challenge, not just the
-  // subset that happened to appear in the most recent saved records.
-  const lessons = ['Failure lessons:', ...Object.values(VERIFICATION_PROMPT_LESSONS).map(lesson => '- ' + lesson)].join('\n');
-  const seen = new Set(Object.values(VERIFICATION_PROMPT_LESSONS));
+  // Every distinct known failure is included, in a compact form that fits the
+  // existing model-input budget without weakening any local validation.
+  const lessons = new Set(Object.values(VERIFICATION_PROMPT_LESSONS).map(lesson => 'Rule: ' + lesson));
   for (const record of source) {
     if (!record || record.status === 'verified') continue;
     for (const check of (Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
       .flatMap(item => Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : [])) {
       const lesson = VERIFICATION_PROMPT_LESSONS[check];
-      if (!lesson || seen.has(lesson)) continue;
-      seen.add(lesson);
-      lessons.push('Failure lesson: ' + lesson);
+      if (lesson) lessons.add('Rule: ' + lesson);
     }
   }
-  return lessons.join('\n');
+  return [...lessons].join('\n');
 }
 
 function sanitiseLearningAttempt(item) {
