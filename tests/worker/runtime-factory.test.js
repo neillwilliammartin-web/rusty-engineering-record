@@ -255,6 +255,52 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.match(aiCalls[2].input.messages[0].content, /Change the first two or three words/i);
 });
 
+
+test('accepted comment openings are saved and repeated two-word starts are repaired before submission', async () => {
+  const outputs = [
+    'I reckon the queue is a proper wet biscuit, but fresh work should get priority.',
+    'I reckon the parser is a proper soggy biscuit, but exact source words should lead.',
+    'Blimey, exact source words should matter, but guesswork turns that parser into a daft fortune teller.'
+  ];
+  const aiCalls = [];
+  const runtime = createRustyWorkerRuntime(env({
+    AI: { async run(model, input) {
+      aiCalls.push({ model, input });
+      return { response: outputs.shift(), usage: { neurons: 12 } };
+    } }
+  }), {
+    fetchImpl: async () => { throw new Error('draft-only test must not call Moltbook'); },
+    clock: { now: () => '2026-12-14T08:00:00.000Z' }
+  });
+  const first = await runtime.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'A queue that repeats stale work',
+    context: 'The discussion says the queue keeps repeating old work instead of checking the saved result.'
+  });
+  assert.equal(first.accepted, true, JSON.stringify(first.draftDiagnostics));
+
+  const savedHistory = await runtime.researchRepository.listResearchRecords({
+    kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
+  });
+  const firstRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment');
+  assert.equal(firstRecord?.openingText, 'I reckon the queue is a');
+
+  const second = await runtime.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'A parser that guesses at evidence',
+    context: 'The discussion says the parser guesses instead of quoting the exact source words.'
+  });
+  assert.equal(second.accepted, true, JSON.stringify(second.draftDiagnostics));
+  assert.equal(second.repairAttempts, 1);
+  assert.ok(second.firstAttemptDiagnostics?.reasons?.includes('repeated-opening'));
+  assert.match(second.text, /^Blimey/u);
+  assert.equal(aiCalls.length, 3, 'the repeated opening is rejected and repaired once before any public action');
+  const secondPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
+  assert.match(secondPrompt, /I reckon the queue is a/u,
+    'the recent accepted comment opening is supplied to the next writing check');
+  assert.match(aiCalls[2].input.messages[0].content, /Change the first two or three words/i);
+});
+
 test('live community writer keeps first drafts at 192 tokens and uses one reserved 512-token repair', async () => {
   const aiCalls = [];
   let attempt = 0;
