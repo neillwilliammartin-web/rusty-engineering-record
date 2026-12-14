@@ -27,6 +27,7 @@ const COMMENT_DRAFT_QA_GUIDANCE = Object.freeze({
   'possible-secret-or-credential': 'The previous draft appeared to contain a credential or secret; remove it completely and never reproduce it.',
   'repeated-opening': 'The previous draft repeated a recent opening; choose a genuinely different opening and structure.',
   'too-similar-to-recent-material': 'The previous draft was too similar to recent material; contribute a fresh point and different wording.',
+  'technical-jargon-heavy': 'Rewrite in plain, conversational British English; keep only essential specialist terms and explain them in everyday words.',
   'editorial-originality-below-minimum': 'Use a fresh angle and avoid familiar stock phrasing or repeated joke mechanisms.',
   'editorial-specificity-below-minimum': 'Anchor the reply in one concrete detail from the exact discussion.',
   'editorial-personality-below-minimum': 'Use Rusty’s natural cheeky, dry British voice without forced slang.',
