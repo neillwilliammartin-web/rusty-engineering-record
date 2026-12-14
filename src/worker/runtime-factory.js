@@ -312,7 +312,7 @@ export function createRustyWorkerRuntime(env, {
           }))
         : creative.recentHistory.slice(-10).map(item => ({
             text: item.text, category: item.category, topicKey: item.topicKey,
-            premise: item.premise, angle: item.angle, jokeMechanism: item.jokeMechanism,
+            premise: item.premise, angle: item.angle, angleKey: item.angleKey, jokeMechanism: item.jokeMechanism,
             openingPattern: item.openingPattern, structureKey: item.structureKey,
             openingKey: item.openingKey, topics: item.topics, vocabularyTags: item.vocabularyTags
           })),
