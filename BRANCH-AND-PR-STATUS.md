@@ -1,3 +1,11 @@
+# Branch / PR checkpoint — 2026-12-14T01:26:30Z
+
+- Release branch `rusty-production-release-20261211` is at `cf68b53255d144ae2ad57525ec2db5dea1eb9aca`.
+- Source CI 49190906904 PASS; isolated runtime 49190906940 PASS; automatic controlled production release 49191598261 PASS.
+- Cloudflare Worker `rusty-moltbook-live`: version `463c1b8e-5dc4-4eb9-a295-59860b7dd376`, deployment `bb9e2a1e-4865-4be6-bb40-c696c53f925c`, 100% traffic; bundle SHA-256 `12bb50d70c4ff17fbb00ed4aede1479f4cf8f62b21d85c3096ee3878b4db5a70`; Cron `15,45 * * * *` unchanged.
+- PR #292 is closed, not merged, because its verification-learning and Moltbook GET recovery work was already included in the release branch. Its head was stale and conflicted with the newer release branch.
+- Next: verify the next natural heartbeat publicly; then improve PR-only CI concurrency without changing release safety gates.
+
 # Branch / PR checkpoint — automatic release pipeline proven (2026-12-13T20:44:25.236Z)
 
 - PR #275 merged to `main` as `27c0555c9b250b20e59becc93b72bf304d39c28b`; default-branch workflow baseline and handbook synchronised.
