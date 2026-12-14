@@ -1,6 +1,6 @@
 # Rusty release and operations runbook
 
-**Authority:** This is the canonical operating procedure for Rusty's source, tests, isolated validation and production release. The current state is recorded at the top of [CURRENT-STATUS.md](CURRENT-STATUS.md). Historical notes below its snapshot are retained for audit, not as live instructions.
+**Authority:** This is the canonical operating procedure for Rusty's source, tests, isolated validation and production release. The current live completion and operating state is recorded in [RUSTY-COMPLETION-REGISTER.md](RUSTY-COMPLETION-REGISTER.md). [CURRENT-STATUS.md](CURRENT-STATUS.md) contains older dated snapshots and must not override the newer completion register. Historical notes are retained for audit, not as live instructions.
 
 ## Normal assistant-operated deployment process (proven 2026-12-13)
 
@@ -117,3 +117,13 @@ A release candidate is not accepted until tests and isolated evidence cover all 
 The canonical isolated workflow creates a random per-run `RUSTY_ISOLATED_TEST_TOKEN`, temporarily enables the isolated `workers.dev` hostname for protected diagnostic endpoints, and removes the Worker secret and disables the hostname on every exit path. The cleanup step must receive both the Cloudflare API token and account ID explicitly; step-level environment does not inherit values from earlier steps. It then reads Worker settings back and fails if the hostname or secret binding remains. The isolated Worker has no AI binding and makes no Workers AI calls. Never store the diagnostic token in repository variables, D1, KV, logs or artifacts.
 
 The `isolated-test-probe` KV key is an optional diagnostic. A successful KV binding read is distinct from the optional key being populated. Do not treat a missing probe value as an application failure unless the test explicitly seeds the key and verifies the write/read round trip.
+
+
+## 2026-12-14 live reliability notes
+
+- The current production source includes PR #313's source-grounded spelled-out-number recovery for the live speed-delta challenge and PR #315's balanced GET failover across the two official Moltbook hosts.
+- The GET retry ceiling remains six total attempts: one retry on the primary `www.moltbook.com` host, then up to three retries on `moltbook.com`. This applies to idempotent GET requests only.
+- Never retry a public POST or one-use verification submission automatically. Reconcile uncertain writes using exact public readback.
+- HTTP 403 `geo_blocked` is a platform refusal, not a transient connection failure. Do not retry it, proxy around it, spoof a region, or report public work as successful. Keep operation mode ONLINE; hold affected public work and preserve the evidence.
+- The release process now cancels superseded PR source runs but never cancels release-branch checks. Exact-SHA full tests, reproducible artifact checks and isolated restart/cleanup remain mandatory before automatic production promotion.
+- Record the next genuine scheduled heartbeat as live acceptance evidence; never trigger or replay a production heartbeat or challenge.
