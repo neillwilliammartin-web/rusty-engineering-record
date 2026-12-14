@@ -192,13 +192,35 @@ jobs:
             exit 1
           fi
 
-          # First prove that the authenticated path reaches the Worker. GET is expected
-          # to return the Worker's deliberate 405; a Cloudflare 1042 here means
-          # the request never reached the Worker route.
-          route_status="$(curl -sS -D "$RUNNER_TEMP/isolated-route-headers.txt" -o "$RUNNER_TEMP/isolated-route.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/version-probe")"
-          echo "Authenticated route preflight HTTP $route_status (expected 405)"
+          # First confirm that the live health endpoint sees this exact run's
+          # token. The route preflight is read-only and is never used to replay
+          # D1 work or the scheduled handler.
+          health_status=""
+          for attempt in $(seq 1 6); do
+            health_status="$(curl -sS --max-time 10 -D "$RUNNER_TEMP/isolated-health-headers.txt" -o "$RUNNER_TEMP/isolated-health.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/health")"
+            echo "Authenticated health preflight attempt $attempt: HTTP $health_status"
+            [[ "$health_status" == "200" ]] && jq -e '.ok == true and .mode == "isolated-candidate-runtime" and .diagnosticTokenConfigured == true and .suppliedTokenMatches == true' "$RUNNER_TEMP/isolated-health.json" >/dev/null 2>&1 && break
+            sleep 5
+          done
+          if [[ "$health_status" != "200" ]] || ! jq -e '.ok == true and .mode == "isolated-candidate-runtime" and .diagnosticTokenConfigured == true and .suppliedTokenMatches == true' "$RUNNER_TEMP/isolated-health.json" >/dev/null 2>&1; then
+            echo "::error::Isolated health route did not confirm this run's diagnostic token."
+            cat "$RUNNER_TEMP/isolated-health-headers.txt" || true
+            cat "$RUNNER_TEMP/isolated-health.json" || true
+            exit 1
+          fi
+
+          # Cloudflare can expose health before the authenticated diagnostic
+          # path is visible at every workers.dev edge. Retry only this GET;
+          # never repeat D1 replay or scheduled work as part of propagation.
+          route_status=""
+          for attempt in $(seq 1 6); do
+            route_status="$(curl -sS --max-time 10 -D "$RUNNER_TEMP/isolated-route-headers.txt" -o "$RUNNER_TEMP/isolated-route.json" -w '%{http_code}' -H "$user_agent" -H "$header" "$base/version-probe")"
+            echo "Authenticated route preflight attempt $attempt: HTTP $route_status (expected 405)"
+            [[ "$route_status" == "405" ]] && break
+            sleep 5
+          done
           if [[ "$route_status" != "405" ]]; then
-            echo "::error::Authenticated route preflight did not reach the Worker."
+            echo "::error::Authenticated diagnostic route was not available after bounded propagation retries."
             cat "$RUNNER_TEMP/isolated-route-headers.txt" || true
             cat "$RUNNER_TEMP/isolated-route.json" || true
             exit 1
