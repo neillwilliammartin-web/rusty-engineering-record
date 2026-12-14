@@ -1320,8 +1320,14 @@ function deriveGroundedEvidence(value, challengeText) {
   const source = normalizeEvidence(challengeText);
   const derivedQuestion = deriveQuestionEvidence(challengeText);
   const questionEvidence = derivedQuestion || existing.qE;
-  const repeatedForceSource = deriveRepeatedForceSourceSolution(challengeText, existing.qE);
-  if (repeatedForceSource) return { ...item, ...repeatedForceSource };
+  const repeatedForceSource = Number.isFinite(item.confidence) && item.confidence >= 0.95
+    ? deriveRepeatedForceSourceSolution(challengeText, existing.qE) : null;
+  if (repeatedForceSource &&
+      ['+', '*'].includes(item.operator) &&
+      finiteOperand(item.operandA) === repeatedForceSource.operandA &&
+      finiteOperand(item.operandB) === repeatedForceSource.operandB) {
+    return { ...item, ...repeatedForceSource };
+  }
   const detectedOperations = Object.entries(OPERATOR_INFERENCE_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText))
     .map(([operator]) => operator);
