@@ -29,8 +29,10 @@ export async function draftCommentWithOneRepair(draft, input, { feedbackRules = 
     : first.reason === 'ai-response-empty'
       ? 'The previous generation returned no usable text; return one complete original sentence.'
       : 'Correct the identified format or quality issue without adding a preamble.';
+  const rejectedDraft = typeof first?.text === 'string' ? first.text.trim() : '';
   const retryBrief = {
     ...(input.writingBrief ?? {}),
+    ...(rejectedDraft ? { draftToRepair: rejectedDraft.slice(0, 1_200) } : {}),
     rules: [
       ...(Array.isArray(input.writingBrief?.rules) ? input.writingBrief.rules : []).slice(0, 6),
       ...feedback.slice(0, 4),
