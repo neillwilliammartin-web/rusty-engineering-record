@@ -359,6 +359,13 @@ export default {
       if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
       return new Response(null, { status: 204 });
     }
+    if (url.pathname === '/d1-replay-probe') {
+      // Side-effect-free, path-specific preflight before the one-shot D1 proof.
+      // This distinguishes a deployed D1 diagnostic route from a stale edge
+      // version that only happens to answer the generic version probe.
+      if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+      return new Response(null, { status: 204 });
+    }
     if (url.pathname === '/run-scheduled-now') {
       if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
       if (Date.now() - lastScheduledDiagnosticAt < 60_000) {
