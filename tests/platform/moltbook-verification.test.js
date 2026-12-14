@@ -100,6 +100,40 @@ test('recovers the 14:46 live speed-change challenge only from its unique matchi
   assert.equal(saved.at(-1).verifiedInterpretation.operandB, 7);
 });
 
+test('matches a spelled-out speed change after an OCR operation cue using source token positions', async () => {
+  const challengeText = String.raw`A] lOoO b-StErRr S^wImS\ aT tWeNtY tHrEe{ cEeNtIiMeTeRs} /pEr ~sEeCoNd, Um- aCcElErAtEs| bY sEvEn< cEeNtI meTeRs>, wHaT| iS tHe- nEw~ sPeEd?`;
+  const interpretation = {
+    operandA: 23, operandB: 7, operator: '+', confidence: 0.95,
+    aE: '23cEeNtIiMeTeRs/pEr~sEeCoNd',
+    bE: '7cEeNtImeTeRs',
+    opE: 'aCcElErAtEs| bY',
+    qE: 'wHaT| iS tHe- nEw~ sPeEd?'
+  };
+  const passes = [];
+  const submissions = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-live-spelled-speed-delta',
+    clock: () => Date.parse('2026-12-14T05:46:00.000Z'),
+    solveChallenge: async (_text, context) => { passes.push(context.pass); return interpretation; },
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({ success: true });
+    }
+  });
+  const out = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_offline_live_spelled_speed_delta',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T05:51:00.000Z'
+  } } }, { actionId: 'offline-live-spelled-speed-delta', kind: 'thread-participation' });
+
+  assert.equal(out.status, 'verified', JSON.stringify(out.verificationAttempts));
+  assert.equal(out.verified, true);
+  assert.deepEqual(passes, [1, 2]);
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].answer, '30.00');
+  assert.ok(out.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks));
+});
+
 test('does not submit a distance-only speed delta when the independent parse disagrees', async () => {
   const replay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS.find(item => item.id === 'live-speed-unit-conflict-20261213-1446');
   const calls = [];
