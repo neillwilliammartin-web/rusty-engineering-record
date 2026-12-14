@@ -163,7 +163,7 @@ test('heartbeat report preserves nested summaries emitted by scheduled Profile A
     {
       profile: 'a', outcome: 'completed', workerRunId: 'worker-a',
       agentsFound: 1, feedItemsFound: 1, feedScans: 6, discussionsFound: 2,
-      initialThreadsChecked: 3, initialCommentsQueued: 2, initialCommentsSkipped: 1, followJobsQueued: 0, followCandidatesEligible: 0, followPlanning: null, warningCount: 0
+      initialThreadsChecked: 3, initialCommentsQueued: 2, initialCommentsSkipped: 1, warningCount: 0
     },
     {
       profile: 'b', outcome: 'completed', workerRunId: 'worker-b',
