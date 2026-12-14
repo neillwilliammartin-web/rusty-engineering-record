@@ -623,7 +623,7 @@ test('return visit prioritises a direct reply to Rusty over a newer unrelated co
   assert.equal(JSON.parse(writerInput.context).replyTarget.directReplyToRusty, true);
 });
 
-test('research requires fresh per-agent following evidence from a visible Moltbook interaction before queueing a follow', async t => {
+test('research queues a selective follow from repeated evidence without requiring a comment-side following signal', async t => {
   const { repository: researchRepository } = await temporaryRepository(t);
   const jobs = [];
   const repository = {
@@ -667,26 +667,20 @@ test('research requires fresh per-agent following evidence from a visible Moltbo
     settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxFollowsPerDay: 3 },
     sources, repository, ownAgentName: 'Rusty'
   });
-  assert.equal(first.followJobsQueued ?? 0, 0);
-  assert.equal(jobs.length, 0);
-  assert.equal(profileReads, 0);
+  assert.equal(first.followJobsQueued, 1);
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0].kind, 'follow-agent');
+  assert.deepEqual([...jobs[0].payload.evidencePostIds].sort(), ['post-1', 'post-2', 'post-3']);
+  assert.equal(jobs[0].payload.eligibilityObservedAt, '2026-12-08T12:00:00.000Z');
+  assert.equal(profileReads, 1);
 
-  await repository.saveResearchRecord({
-    id: 'follow-state:agent-a', kind: 'follow-state', lane: 'moltbook',
-    subjectId: 'agent-a', title: 'Alpha', status: 'not-following',
-    createdAt: '2026-12-08T18:00:00.000Z',
-    evidence: { source: 'moltbook-comment-response', alreadyFollowing: false, threadId: 'post-3' }
-  });
   const second = await runAutonomousResearchCycle({
     now: '2026-12-08T18:01:00.000Z',
     settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxFollowsPerDay: 3 },
     sources, repository, ownAgentName: 'Rusty'
   });
-  assert.equal(second.followJobsQueued, 1);
+  assert.equal(second.followJobsQueued ?? 0, 0);
   assert.equal(jobs.length, 1);
-  assert.equal(jobs[0].kind, 'follow-agent');
-  assert.deepEqual([...jobs[0].payload.evidencePostIds].sort(), ['post-1', 'post-2', 'post-3']);
-  assert.equal(jobs[0].payload.followingStateObservedAt, '2026-12-08T18:00:00.000Z');
   assert.equal(profileReads, 1);
 
   const third = await runAutonomousResearchCycle({
@@ -696,6 +690,7 @@ test('research requires fresh per-agent following evidence from a visible Moltbo
   });
   assert.equal(third.followJobsQueued ?? 0, 0);
   assert.equal(jobs.length, 1);
+  assert.equal(profileReads, 1);
 });
 
 
