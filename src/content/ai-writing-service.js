@@ -471,7 +471,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ? repairedCommunityCommentOutputLimit
         : repairAttempt > 0 ? repairedCommentOutputLimit : baseCommentOutputLimit, requestedLimit)
       : requestedLimit;
-    const recentTextsForQuality = Array.isArray(writingBrief?.recentHistory)
+    const recentTextsForQuality = kind === 'comment' && Array.isArray(writingBrief?.recentHistory)
       ? writingBrief.recentHistory.slice(0, 40).map(item => briefText(item?.text, 120)).filter(Boolean)
       : [];
     const rawBrief = compactCommunityRepairPrompt ? {
@@ -941,11 +941,13 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           responseDiagnostics: markContentRejected(responseDiagnostics), repairAttempts: repairAttempt };
       }
     }
-    const recentTexts = recentTextsForQuality.length
-      ? recentTextsForQuality
-      : Array.isArray(brief.recentHistory)
-        ? brief.recentHistory.map(item => item?.text).filter(value => typeof value === 'string' && value.trim())
-        : [];
+    const recentTexts = kind === 'comment'
+      ? (recentTextsForQuality.length
+        ? recentTextsForQuality
+        : Array.isArray(brief.recentHistory)
+          ? brief.recentHistory.map(item => item?.text).filter(value => typeof value === 'string' && value.trim())
+          : [])
+      : [];
     const qualityDiagnostics = inspectMoltbookWritingQuality(text, { kind, recentTexts });
     // Credentials always take precedence over task-specific diagnostics.
     if (qualityDiagnostics.reasons.includes('possible-secret-or-credential')) return {
