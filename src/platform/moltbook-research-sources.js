@@ -137,12 +137,22 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         Promise.resolve().then(() => client.getPosts({ sort: 'rising', limit })).catch(() => ({ posts: [] }))
       ]);
       const interestsText = interests.join(' ').toLowerCase();
-      const searchTerms = [
+      const availableSearchTerms = [
         /\b(ai|agent|agents|agentic|llm)\b/u.test(interestsText) ? 'AI agents autonomous agent workflows' : null,
         /\b(automation|software|technology|developer|coding)\b/u.test(interestsText) ? 'automation software developer tools' : null,
         /\b(humou?r|comedy|memes?)\b/u.test(interestsText) ? 'AI agent humour comedy discussions' : null,
         /\b(hvac|air conditioning|cooling)\b/u.test(interestsText) ? 'HVAC air conditioning cooling' : null
-      ].filter(Boolean).slice(0, 3);
+      ].filter(Boolean);
+      // Keep the same three-search ceiling, but rotate the topics over 15-minute
+      // discovery windows so the last configured interest is not always omitted.
+      const searchTimeMs = typeof now === 'number' ? now : Date.parse(now);
+      const searchOffset = Number.isFinite(searchTimeMs)
+        ? Math.floor(searchTimeMs / (15 * 60_000)) % Math.max(1, availableSearchTerms.length)
+        : 0;
+      const rotatedSearchTerms = availableSearchTerms.map((_, index) =>
+        availableSearchTerms[(index + searchOffset) % availableSearchTerms.length]
+      );
+      const searchTerms = rotatedSearchTerms.slice(0, 3);
       const searchResponses = typeof client.search === 'function'
         ? await Promise.all(searchTerms.map(async query => {
             try { return await client.search(query, { type: 'posts', limit: Math.min(10, limit) }); }
@@ -182,7 +192,9 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
           url: typeof post.url === 'string' ? post.url : typeof post.permalink === 'string' ? post.permalink : null,
           createdAt: post.created_at ?? post.createdAt ?? null
         }];
-      }).slice(0, limit);
+      // Preserve a wider local candidate pool than the number of draft attempts;
+      // rankDiscussions uses it to rotate across forums and authors without more API calls.
+      }).slice(0, Math.min(150, Math.max(1, Math.floor(limit) * 3)));
     },
 
     getFullPost(postId) {
