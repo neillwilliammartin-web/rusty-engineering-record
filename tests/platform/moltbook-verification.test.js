@@ -702,6 +702,38 @@ test('challenge solver distinguishes an identical-force-source count from vector
 });
 
 
+test('ambiguous sums of separate force vectors are safely quarantined before model inference', async () => {
+  const challenges = [
+    'A lobster has one claw exerting thirty two newtons and the other claw exerting twenty one newtons. What is the total force?',
+    'A lobster exerts twenty five newtons plus fifteen newtons during a dominance fight. What is the total claw force?'
+  ];
+  for (const challenge of challenges) {
+    let solverCalls = 0;
+    const submissions = [];
+    const saved = [];
+    const handler = createMoltbookVerificationHandler({
+      apiKey: 'k',
+      clock: () => Date.parse('2026-12-08T01:59:00.000Z'),
+      solveChallenge: async () => { solverCalls += 1; return s; },
+      saveAttempt: async record => saved.push(record),
+      fetchImpl: async (_url, options) => {
+        submissions.push(JSON.parse(options.body));
+        return response({ success: true, content_type: 'comment', content_id: 'must-not-submit' });
+      }
+    });
+    const result = await handler({ success: true, data: { verification: {
+      ...c, verification_code: 'ambiguous-force-sum', challenge_text: challenge
+    } } });
+    assert.equal(result.status, 'quarantined');
+    assert.equal(result.reason, 'force-direction-ambiguous');
+    assert.equal(result.decision, 'must-remain-held');
+    assert.equal(solverCalls, 0);
+    assert.equal(submissions.length, 0);
+    assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
+    assert.equal(saved.at(-1).challengeSloEligible, false);
+  }
+});
+
 test('same-source force-count repair refuses different source nouns and keeps the 95 percent confidence floor', async () => {
   const base = 'Each lobster has thirty two newtons claw force and two crabs push together, what is the total force?';
   const differentSource = {
