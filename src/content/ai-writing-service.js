@@ -241,6 +241,7 @@ function fitCompactWritingBrief(value, maxChars, {
       category: briefText(item?.category ?? item?.topicKey, 18),
       premise: briefText(item?.premise, 56),
       angle: briefText(item?.angle, 48),
+      angleKey: briefText(item?.angleKey, 24),
       jokeMechanism: briefText(item?.jokeMechanism, 24),
       openingPattern: briefText(item?.openingPattern, 24),
       structureKey: briefText(item?.structureKey ?? item?.structure, 20),
@@ -325,6 +326,7 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
       category: briefText(item?.category ?? item?.topicKey, 18),
       premise: briefText(item?.premise, 56),
       angle: briefText(item?.angle, 48),
+      angleKey: briefText(item?.angleKey, 24),
       jokeMechanism: briefText(item?.jokeMechanism, 24),
       openingPattern: briefText(item?.openingPattern, 24),
       structureKey: briefText(item?.structureKey ?? item?.structure, 20),
@@ -804,7 +806,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             recentHistory: Array.isArray(compactBriefSource.recentHistory)
               ? compactBriefSource.recentHistory.slice(-10).map(item => ({
                   text: briefText(item?.text, 100), category: briefText(item?.category ?? item?.topicKey, 18),
-                  premise: briefText(item?.premise, 56), angle: briefText(item?.angle, 48),
+                  premise: briefText(item?.premise, 56), angle: briefText(item?.angle, 48), angleKey: briefText(item?.angleKey, 24),
                   jokeMechanism: briefText(item?.jokeMechanism, 24), openingPattern: briefText(item?.openingPattern, 24),
                   structureKey: briefText(item?.structureKey ?? item?.structure, 20), openingKey: briefText(item?.openingKey, 20),
                   topics: briefStrings(item?.topics, 3, 18), vocabularyTags: briefStrings(item?.vocabularyTags, 3, 16)
