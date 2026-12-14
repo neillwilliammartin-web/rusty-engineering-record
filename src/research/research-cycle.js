@@ -398,6 +398,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     return isDue;
   };
   let aiBudgetUnavailable = false;
+  let observedFollowingNamesForCycle = null;
 
   if (workProfile !== 'b' && sources.listAgents && await due('agents')) {
     try {
@@ -405,7 +406,29 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const followed = await repository.listResearchRecords({ kind: 'followed-agent', limit: 2000 });
       const priorCandidates = await repository.listResearchRecords({ kind: 'agent-candidate', limit: 2000 });
       const priorById = new Map(priorCandidates.map(record => [String(record.subjectId), record]));
-      const ranked = rankAgents(agents, { interests: settings.interests ?? [], followedIds: followed.map(x => x.subjectId), blockedIds: settings.blockedAgentIds ?? [], ownAgentId: settings.ownAgentId ?? null, ownAgentName, followsToday: settings.followsToday ?? 0, maxFollowsPerDay: settings.maxFollowsPerDay ?? 3 });
+      if (typeof sources.getFollowingOverview === 'function') {
+        try {
+          const following = await sources.getFollowingOverview({ limit: 50 });
+          if (Array.isArray(following?.observedAgentNames)) {
+            observedFollowingNamesForCycle = following.observedAgentNames;
+          } else {
+            summary.warnings.push('agent-discovery-following-read:unusable-positive-match-list');
+          }
+        } catch (error) {
+          summary.warnings.push('agent-discovery-following-read:' + (error?.code ?? error?.name ?? 'read-failed'));
+        }
+      }
+      const ranked = rankAgents(agents, {
+        interests: settings.interests ?? [],
+        followedIds: followed.map(x => x.subjectId),
+        followedNames: observedFollowingNamesForCycle ?? [],
+        blockedIds: settings.blockedAgentIds ?? [],
+        ownAgentId: settings.ownAgentId ?? null,
+        ownAgentName,
+        followsToday: settings.followsToday ?? 0,
+        maxFollowsPerDay: settings.maxFollowsPerDay ?? 3,
+        candidateLimit: settings.agentCandidateDiscoveryLimit ?? 30
+      });
       for (const agent of ranked) {
         const prior = priorById.get(String(agent.id));
         const postsById = new Map();
@@ -427,7 +450,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         });
       }
       summary.agentsFound = ranked.length;
-      await schedule('agents', settings.agentScanIntervalMs ?? 21600000);
+      summary.agentCandidatesSaved = ranked.length;
+      await schedule('agents', settings.agentScanIntervalMs ?? 7200000);
     } catch (error) { summary.warnings.push(`agent-discovery:${error.message}`); }
   }
 
@@ -736,7 +760,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
 
   if (workProfile !== 'b' && await due('follow-planning')) {
     try {
-      await planDiscoveredFollowJobs({ now: observedAt, settings: { ...settings, ownAgentName }, sources, repository, summary });
+      await planDiscoveredFollowJobs({ now: observedAt, settings: { ...settings, ownAgentName }, sources, repository, summary, observedFollowingNames: observedFollowingNamesForCycle });
       await schedule('follow-planning', settings.followPlanningIntervalMs ?? 7200000);
     } catch (error) {
       summary.warnings.push('follow-planning:' + error.message);
