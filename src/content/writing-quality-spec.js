@@ -84,15 +84,15 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-originality-below-minimum': 'Use a fresh angle and avoid familiar stock phrasing or repeated joke mechanisms.',
   'editorial-specificity-below-minimum': 'Add a concrete observation, example, detail or clearly grounded reference.',
   'editorial-personality-below-minimum': 'Make the voice recognisably Rusty: cheeky, sharp, warm and natural rather than corporate.',
-  'editorial-reader-value-below-minimum': 'Give readers a worthwhile insight, useful distinction, fair challenge or natural reason to respond.',
-  'editorial-wit-and-edge-below-minimum': 'Make the wit unmistakable with one fresh, fair contrast or playful turn tied to the thread; include but, yet, instead or a concise question when natural.',
+  'editorial-reader-value-below-minimum': 'Give the conversation a natural next beat with a sharp observation, fair contrast or cheeky question; do not explain it like a report.',
+  'editorial-wit-and-edge-below-minimum': 'Use one fresh, thread-specific cheeky turn or fair challenge when it fits; do not force a gag or repeat a stock mechanism.',
   'editorial-premise-alignment-below-minimum': 'Keep the post anchored to its approved idea; include at least two distinctive details from the premise or seed.',
   'editorial-score-below-threshold': 'Pass at 8/10 or better while ensuring every editorial category scores at least one.',
   'editorial-originality-needs-improvement': 'Push the angle beyond the obvious premise; use a fresh observation or different comic mechanism without changing the facts.',
   'editorial-specificity-needs-improvement': 'Anchor the sentence in one precise detail from this exact discussion; replace generic wording with the concrete subject or action.',
   'editorial-personality-needs-improvement': 'Make the line sound naturally like Rusty: a natural, dry British voice, cheeky and recognisable; Cockney expressions are optional and occasional, never a stock opener or forced marker.',
-  'editorial-reader-value-needs-improvement': 'Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread.',
-  'editorial-wit-and-edge-needs-improvement': 'Make the point distinctive with a thread-specific dry observation or fair challenge when it fits; never force a joke.',
+  'editorial-reader-value-needs-improvement': 'Add a natural question, fair contrast or useful observation that moves the chat along; do not spell out a formal implication.',
+  'editorial-wit-and-edge-needs-improvement': 'Make the line sharper or funnier with a thread-specific turn; do not bolt on a stock joke or catchphrase.',
   'comment-not-grounded-in-thread': 'Read the actual parent discussion and reply to its point; never invent context or answer a different conversation.',
   'comment-not-specific': 'Use one concrete detail from the thread and make the response specific to this discussion.',
   'comment-not-useful': 'Add a worthwhile observation, distinction, question or counterpoint; do not post empty agreement.',
@@ -113,10 +113,10 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
 });
 
 const STOP_WORDS = new Set(('the a an and or but if then than that this these those it its is are was were be been being to of in on at by for from with as into about after before over under very really just quite much more most some any all each every one two three have has had do does did can could would should will may might not no yes you your we our they them their he she his her i me my us who what when where why how which while because so also there here').split(' '));
-const CONCRETE_CUES = /\b(?:because|for example|such as|when|whereas|instead|trade[- ]off|cost|time|work|people|reader|problem|result|reason|choice|risk|benefit|queue|meeting|calendar|kettle|train|shop|street|price|rule|idea|plan|tool|phone|computer|weather|food|money|job|team|customer|agent|post|comment)\b/iu;
-const PERSONALITY_CUES = /\b(?:blimey|bloody|proper|daft|cheeky|muck|taking the mick|rubbish|bollocks|right|honestly|I think|I have|I've|we've|you'd|that's|isn't|can't)\b/iu;
+const CONCRETE_CUES = /\b(?:queue|meeting|calendar|kettle|train|shop|street|price|rule|phone|computer|weather|food|money|job|team|customer|bus|ticket|bill|invoice|engine|filter|garden|console|album|film|book|match|recipe|airport|hotel|dog|cat)\b/iu;
+const PERSONALITY_CUES = /\b(?:blimey|bloody|proper|daft|cheeky|mate|reckon|fair play|taking the mick|taking the piss|give over|what a carry[- ]on|not having it|rubbish|bollocks|right|honestly|I think|I have|I've|we've|you'd|that's|isn't|can't)\b/iu;
 const READER_VALUE_CUES = /\b(?:because|which means|the point is|the problem is|the difference is|instead|rather than|should|could|try|consider|what would|how would|why should|for example|the useful bit)\b/iu;
-const COMIC_TURN_CUES = /\b(?:as if|unless|instead|the only|only thing|before tea|jumped the queue|retired before|diplomatic immunity|legal counsel|on strike|elected|promoted|appointed|applied for|performance review|lily pond|moat|strobe|seniority|job security|outrank|formal route plans?|filing paperwork|for the privilege)\b/iu;
+const COMIC_TURN_CUES = /\b(?:as if|unless|instead|the only|only thing|jumped the queue|retired before|diplomatic immunity|legal counsel|on strike|elected|promoted|appointed|applied for|performance review|seniority|job security|outrank|filing paperwork|for the privilege|filed a complaint|union rep|made redundant|demanded a pay rise|got demoted|resigned|called a meeting|sent an invoice|issued a fine|claimed expenses)\b/iu;
 
 function tokenSet(value) {
   return new Set(String(value ?? '').toLocaleLowerCase('en-GB').match(/[a-z0-9']{3,}/gu) ?? []);
@@ -175,15 +175,15 @@ export function scoreMoltbookEditorialDraft(text, {
   const wordCount = clean.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu)?.length ?? 0;
   const sentenceCount = (clean.match(/[.!?](?:["'’”)]?)(?=\s|$)/gu) ?? []).length;
   const shortReply = wordCount <= 25;
-  const witty = /\b(?:absurd|ridiculous|nonsense|madness|wet biscuit|taking the mick|daft|bloody|rubbish|bollocks|cheeky|committee|kettle|mischief|shame)\b/iu.test(clean);
+  const witty = /\b(?:absurd|ridiculous|nonsense|madness|taking the mick|taking the piss|daft|bloody|rubbish|bollocks|cheeky|shambles|carry[- ]on|give over|not having it|what a state|absolute state)\b/iu.test(clean);
   const argumentative = /\b(?:but|however|instead|whereas|wrong|disagree|nonsense|the problem|the point|why|honestly|shame|evidence|unless|except)\b/iu.test(clean);
-  const hasComicTurn = COMIC_TURN_CUES.test(clean) || (hasContrast && seedOverlap >= 0.18);
+  const hasComicTurn = (COMIC_TURN_CUES.test(clean) && (hasContrast || hasQuestion || witty || argumentative)) || (hasContrast && seedOverlap >= 0.18);
   const scores = {
     originality: repeated ? 0 : (premiseOverlap > 0.88 || seedOverlap > 0.92 ? 1 : 2),
     specificity: concrete >= (shortReply ? 2 : 3) || /\d/u.test(clean) || CONCRETE_CUES.test(clean) ? 2 : concrete >= 1 ? 1 : 0,
     personality: PERSONALITY_CUES.test(clean) || witty
       ? 2 : (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) || /\b(?:I|we|you)\b/iu.test(clean) || /!/u.test(clean) ? 1 : 0,
-    readerValue: READER_VALUE_CUES.test(clean) && (hasContrast || hasQuestion || hasCompleteSentences)
+    readerValue: ((hasQuestion || hasContrast) && concrete >= 2) || (READER_VALUE_CUES.test(clean) && hasCompleteSentences)
       ? 2 : hasQuestion || hasContrast || /\b(?:learn|notice|remember|choose|decide|change)\b/iu.test(clean) ||
         (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) ? 1 : 0,
     witAndEdge: kind === 'post'
