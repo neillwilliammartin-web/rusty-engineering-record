@@ -37,6 +37,7 @@ const COMMENT_DRAFT_QA_GUIDANCE = Object.freeze({
   'editorial-personality-needs-improvement': 'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
   'editorial-reader-value-needs-improvement': 'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
   'editorial-wit-and-edge-needs-improvement': 'Make the point distinctive with a thread-specific dry observation or fair challenge when it fits; never force a joke.',
+  'editorial-comment-too-technical': 'Use plain everyday British English; remove jargon and explain any necessary technical point with a familiar comparison.'
   'editorial-score-below-threshold': 'Improve the named editorial categories to reach at least 8/10 without padding or changing the thread’s facts.',
   'writing-quality-rejected': 'The previous draft failed the independent editorial review; make one fresh, useful contribution grounded in the exact discussion, with a materially stronger and more original point while preserving all evidence and safety rules.'
 });
