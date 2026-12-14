@@ -2021,6 +2021,7 @@ const VERIFICATION_PROMPT_LESSONS = Object.freeze({
   'force-source-count-not-grounded': 'Multiply only when the same named entity is explicitly tied to both the stated force and the counted group; otherwise hold.',
   'operation-symbol-or-cue-not-grounded': 'Total is not a cue.',
   'force-direction-ambiguous': 'Force direction explicit; same-source counts multiply only when source nouns match.',
+  'force-source-count-not-grounded': 'Count only objects explicitly shown in the source; every counted item must share the same named source and unit. Never infer an extra force or quantity.',
   'same-operand-evidence-not-distinct': 'Operands must be distinct.',
   'invalid-operands-operator-or-confidence': 'Finite values; confidence >=0.95; never inflate.',
   'solver-output-not-object': 'Return JSON only.',
