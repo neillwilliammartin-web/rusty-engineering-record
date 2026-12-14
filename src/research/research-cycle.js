@@ -695,9 +695,31 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         ...joined.map(item => item.subjectId), ...conversations.map(item => item.threadId ?? item.subjectId),
         ...muted.map(item => item.subjectId), ...temporarilySkipped, ...openThreadKeys
       ].filter(Boolean))];
+      const forumHistoryByThread = new Map();
+      const addForumHistory = (threadId, submolt, usedAt) => {
+        const forum = typeof submolt === 'string' ? submolt.trim() : '';
+        const thread = typeof threadId === 'string' ? threadId : '';
+        if (!forum || !thread) return;
+        const timestamp = Date.parse(usedAt ?? '') || 0;
+        const previous = forumHistoryByThread.get(thread);
+        if (!previous || timestamp > previous.timestamp) forumHistoryByThread.set(thread, { forum, timestamp });
+      };
+      for (const conversation of conversations) {
+        addForumHistory(conversation.threadId ?? conversation.subjectId, conversation.submolt,
+          conversation.joinedAt ?? conversation.createdAt);
+      }
+      for (const candidate of candidates) {
+        if (!['join-queued', 'ai-skipped', 'ai-deferred'].includes(candidate.status)) continue;
+        addForumHistory(candidate.subjectId, candidate.submolt,
+          candidate.joinDraftedAt ?? candidate.lastDraftAttemptAt ?? candidate.createdAt);
+      }
+      const recentCommunityHistory = [...forumHistoryByThread.values()]
+        .sort((a, b) => b.timestamp - a.timestamp)
+        .slice(0, 15).map(item => item.forum);
       const ranked = rankDiscussions(discussions, {
         interests: settings.interests ?? [], joinedThreadIds: blockedThreadIds,
         mutedThreadIds: muted.map(item => item.subjectId), ownAgentId: settings.ownAgentId ?? null,
+        recentCommunityHistory,
         // Inspect a wider ranked shortlist so one rejected draft cannot end the heartbeat's only chance to comment.
         // Public queueing remains capped separately below.
         maxPerHeartbeat: Math.min(settings.discussionCandidatesPerCycle ?? 5, 10),
