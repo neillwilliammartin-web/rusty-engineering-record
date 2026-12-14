@@ -511,7 +511,7 @@ test('runtime wires due conversation returns through live thread reads and the N
   for (const prompt of prompts) {
     assert.match(prompt, /Research marker for conversation follow-up writing/u);
     assert.match(prompt, /cockneyVocabulary/i);
-    assert.match(prompt, /ideaPromptPool/i);
+    assert.match(prompt, /Fresh robotics kettle research/);
     assert.match(prompt, /comedy-technique/u);
   }
   const usage = await runtime.repository.getAiUsageReport(now);
