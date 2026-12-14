@@ -234,9 +234,17 @@ function fitCompactWritingBrief(value, maxChars, {
       meaning: briefText(item?.meaning, 18)
     })) : [],
     ideaPromptPool: Array.isArray(source.ideaPromptPool) ? source.ideaPromptPool.slice(0, 1).map(item => ({ premise: briefText(item?.premise, 36) })).filter(item => item.premise) : [],
-    recentHistory: Array.isArray(source.recentHistory) ? source.recentHistory.slice(0, 1).map(item => ({
-      text: briefText(item?.text, 24)
-    })).filter(item => item.text) : []
+    recentHistory: Array.isArray(source.recentHistory)
+      ? (source.kind === 'comment' ? source.recentHistory.slice(-4) : source.recentHistory.slice(-10))
+        .map(item => ({
+          text: briefText(item?.text, source.kind === 'comment' ? 100 : 90),
+          ...(source.kind === 'post' ? {
+            category: briefText(item?.category, 18),
+            jokeMechanism: briefText(item?.jokeMechanism, 22),
+            openingKey: briefText(item?.openingKey, 22),
+            structureKey: briefText(item?.structureKey, 22)
+          } : {})
+        })).filter(item => item.text) : []
   };
   // Keep actionable editorial feedback and the repair instruction intact.
   // History, vocabulary and inspiration yield before those protected fields.
@@ -306,13 +314,22 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
   }
 
   if (Array.isArray(source.recentHistory)) {
-    compact.recentHistory = source.recentHistory.slice(source.kind === 'comment' ? -4 : 0, source.kind === 'comment' ? undefined : (compactMode ? 1 : 4)).map(item => ({
+    const recent = source.kind === 'comment'
+      ? source.recentHistory.slice(-4)
+      : source.recentHistory.slice(-10);
+    compact.recentHistory = recent.map(item => ({
       ...(!compactMode ? {
-        topicKey: briefText(item?.topicKey, 48),
-        structureKey: briefText(item?.structureKey, 48),
-        openingKey: briefText(item?.openingKey, 48)
-      } : {}),
-      text: briefText(item?.text, compactNotificationPrompt || compactDiscussionPrompt ? 100 : 160)
+        topicKey: briefText(item?.topicKey, 32),
+        category: briefText(item?.category, 18),
+        jokeMechanism: briefText(item?.jokeMechanism, 22),
+        structureKey: briefText(item?.structureKey, 22),
+        openingKey: briefText(item?.openingKey, 22)
+      } : {
+        category: briefText(item?.category, 18),
+        jokeMechanism: briefText(item?.jokeMechanism, 22),
+        openingKey: briefText(item?.openingKey, 22)
+      }),
+      text: briefText(item?.text, source.kind === 'comment' ? 100 : 90)
     }));
   }
 
