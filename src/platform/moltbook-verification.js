@@ -1889,19 +1889,22 @@ const VERIFICATION_PROMPT_LESSONS = Object.freeze({
 
 function buildCompactVerificationLearningGuidance(records = []) {
   const source = Array.isArray(records) ? records.slice(0, 64) : [];
-  // Every distinct known failure is included, in a compact form that fits the
-  // existing model-input budget without weakening any local validation.
-  const lessons = new Set(Object.values(VERIFICATION_PROMPT_LESSONS).map(lesson => 'Rule: ' + lesson));
-  lessons.add('Failure lesson: Force needs direction; totals do not show it.');
-  for (const record of source) {
-    if (!record || record.status === 'verified') continue;
-    for (const check of (Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
-      .flatMap(item => Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : [])) {
-      const lesson = VERIFICATION_PROMPT_LESSONS[check];
-      if (lesson) lessons.add('Rule: ' + lesson);
-    }
-  }
-  return [...lessons].join('\n');
+  const failedChecks = new Set(source.filter(record => record && record.status !== 'verified')
+    .flatMap(record => (Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
+      .flatMap(item => Array.isArray(item?.localCheckFailures) ? item.localCheckFailures : []))
+    .filter(check => Object.hasOwn(VERIFICATION_PROMPT_LESSONS, check)));
+  // Keep every known failure family represented without letting a long list
+  // crowd the actual challenge out of the fixed 2,300-character prompt.
+  const lessons = [
+    'Rule: Quote source number phrases and the exact question; preserve number words, attached units and counted nouns through OCR noise.',
+    'Rule: One cue; conflicts hold. Quote a complete operation phrase; totals, names and partial OCR fragments are not operation cues.',
+    'Rule: Force direction explicit; only identical named sources may multiply one source magnitude. Separate vectors need a stated same/opposite direction.',
+    'Rule: Match physical dimensions and explicit speed-change cues; operands must be distinct and finite; confidence >=0.95; never guess or inflate.'
+  ];
+  // A recorded failure still selects the same invariant lesson set; the
+  // individual codes remain available in the learning record for diagnosis.
+  if (failedChecks.size) return lessons.join('\n');
+  return lessons.join('\n');
 }
 
 function sanitiseLearningAttempt(item) {
