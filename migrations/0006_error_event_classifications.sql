@@ -6,6 +6,7 @@ UPDATE rusty_runtime_records
 SET payload_json = json_set(
   payload_json,
   '$.details.error', json('true'),
+  '$.details.sourceErrorCode', json_extract(payload_json,'$.details.errorCode'),
   '$.details.errorCode',
     CASE
       WHEN json_extract(payload_json,'$.details.failureCategory') IN ('geo_blocked','forbidden')
