@@ -575,7 +575,10 @@ test('research requires fresh per-agent following evidence from a visible Moltbo
     async getCommunityActionBudgetSnapshot(at) {
       return {
         dayUtc: at.slice(0, 10),
-        buckets: { follow: { committed: 0, reserved: 0 }, ordinary_comment: { committed: 0, reserved: 0 } }
+        buckets: {
+          follow: { bucket: 'follow', dailyLimit: 3, used: 0, pending: 0, uncertain: 0, committed: 0, remaining: 3 },
+          ordinary_comment: { bucket: 'ordinary_comment', dailyLimit: 45, used: 0, pending: 0, uncertain: 0, committed: 0, remaining: 45 }
+        }
       };
     }
   };
