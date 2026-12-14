@@ -229,8 +229,11 @@ export async function planCommunityActionJobsFromRepository({ repository, ...inp
       ? repository.getBudgetSnapshot('commentReplyAttempts', now)
       : Promise.resolve(null)
   ]);
-  if (!snapshot || !snapshot.buckets?.follow || !snapshot.buckets?.ordinary_comment ||
-      !sharedSnapshot || !Number.isFinite(Number(sharedSnapshot.committed))) {
+  if (!snapshot || snapshot.dayUtc !== new Date(Date.parse(now)).toISOString().slice(0, 10) ||
+      !snapshot.buckets?.follow || !snapshot.buckets?.ordinary_comment ||
+      !sharedSnapshot || sharedSnapshot.status === 'unknown' ||
+      sharedSnapshot.dayUtc !== new Date(Date.parse(now)).toISOString().slice(0, 10) ||
+      !Number.isFinite(Number(sharedSnapshot.committed))) {
     throw new Error('shared community action budget snapshot is incomplete');
   }
   return {
