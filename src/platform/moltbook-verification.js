@@ -1198,6 +1198,7 @@ function hasAmbiguousForceResultant(challengeText) {
   const forceUnitCount = (normalized.match(/newtons?/gu) ?? []).length;
   if (forceUnitCount < 2) return false;
   if (/(?:samedirection|oppositedirection|actinginthesamedirection|actinginoppositedirections)/u.test(normalized)) return false;
+  if (explicitForceIncrease(challengeText) || explicitForceReduction(challengeText)) return false;
   if (deriveCountedForceSourceScale(challengeText)) return false;
   return true;
 }
