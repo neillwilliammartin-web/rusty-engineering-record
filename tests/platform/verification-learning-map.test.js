@@ -88,7 +88,7 @@ test('solver receives every distinct recorded local verification failure, not on
   assert.equal((capturedPrompt.match(/^Rule:/gmu) ?? []).length, 13);
   assert.equal(parsed._responseDiagnostics.learningRuleCount, 13);
   assert.match(capturedPrompt, /Failure lesson: Force needs direction/u);
-  assert.ok(capturedPrompt.length <= 2_800);
+  assert.ok(capturedPrompt.length <= 2_500);
 });
 
 test('learning guidance keeps distinct failure classes instead of repeating the same recent record', () => {
