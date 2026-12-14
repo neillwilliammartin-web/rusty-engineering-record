@@ -271,6 +271,10 @@ export function createD1HeartbeatRuntime({
       );
       for (const reservation of inspection.staleRun.pendingReservations) {
         if (actionJobIds.has(reservation.job_id)) continue;
+        // Only abandoned AI reservations are safe to settle here. Ordinary
+        // resource reservations and public-action budgets must keep blocking
+        // stale lease release until their own recovery path resolves them.
+        if (!reservation.bucket?.startsWith('ai') || !reservation.job_id?.startsWith('ai-')) continue;
         if (!Number.isFinite(reservation.estimate)) {
           throw new Error('stale-run-usage-estimate-unavailable');
         }
