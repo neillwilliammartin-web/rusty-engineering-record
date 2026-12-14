@@ -767,12 +767,12 @@ for (const scenario of [
     assert.match(repairPrompt, /Vary the opening from recent comments/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(repairPrompt, /Use two precise details from the thread/i);
-      assert.match(repairPrompt, /never bolt on a joke or formulaic contrast/i);
+      assert.match(repairPrompt, /Do not bolt on a joke or formulaic contrast/i);
       assert.match(repairPrompt, /failed-category lesson/i);
       assert.match(repairPrompt, /two precise details from the thread/i);
     }
     assert.match(repairPrompt, /8\/10/iu);
-    assert.match(repairPrompt, /every (?:editorial )?category (?:must score|scores) at least one/iu);
+    assert.match(repairPrompt, /every category at least one/iu);
     assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280));
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
@@ -1192,7 +1192,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
   assert.equal(calls, 2);
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
-  assert.match(prompts[1], /Make the line sound naturally like Rusty: dry, cheeky British phrasing/u);
+  assert.match(prompts[1], /Make the line sound like Rusty’s natural, dry British voice: cheeky phrasing/u);
   assert.match(prompts[1], /Use dry wit or a playful turn only when it naturally fits/u);
   assert.match(prompts[1], /dry, cheeky British phrasing/u);
   assert.match(prompts[1], /Use dry wit or a playful turn only when it naturally fits/u);
@@ -1282,7 +1282,7 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   assert.match(prompt, /8\/10/i);
   assert.match(prompt, /every category must score at least one/i);
   assert.match(prompt, /two precise details from this thread/i);
-  assert.match(prompt, /retain at least one distinctive subject term from the source/i);
+  assert.match(prompt, /retain distinctive subject terms/i);
   assert.match(prompt, /one useful point/i);
   assert.match(prompt, /Make one useful point, not a summary or bland agreement/i);
   assert.match(prompt, /thread-specific dry cue/i);
