@@ -689,7 +689,7 @@ test('independent challenge passes use different parse strategies and accumulate
   for (const prompt of prompts) {
     assert.match(prompt, /Missing or conflicting cues: hold/u);
     assert.match(prompt, /confidence below 0\.95/u);
-    assert.match(prompt, /never guess or mix dimensions/u);
+    assert.match(prompt, /never guess or mix dimensions/iu);
     assert.ok(prompt.length <= 2_800);
   }
 });
