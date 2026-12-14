@@ -1186,54 +1186,6 @@ function normalizeChallengeSolverOutput(value) {
   };
 }
 
-function deriveRepeatedForceSourceSolution(challengeText) {
-  const tokens = normalizeCueTokens(challengeText);
-  const eachIndex = tokens.indexOf('each');
-  const hasIndex = tokens.indexOf('has');
-  const pushIndex = tokens.indexOf('push');
-  const togetherIndex = tokens.indexOf('together', Math.max(0, pushIndex));
-  const question = deriveQuestionEvidence(challengeText);
-  if (eachIndex < 0 || hasIndex <= eachIndex || pushIndex < 0 || togetherIndex !== pushIndex + 1 ||
-      !question || !containsNoisyTerm(question, ['total']) || !containsNoisyTerm(question, ['force'])) return null;
-
-  const numbers = [];
-  for (let index = 0; index < tokens.length; index += 1) {
-    const match = numberWordMatch(tokens, index);
-    if (!match || match.ambiguous || match.distance !== 0) continue;
-    numbers.push({ index, end: index + match.size, value: match.value });
-    index += match.size - 1;
-  }
-  if (numbers.length !== 2) return null;
-  const [perSource, sourceCount] = numbers;
-  if (!(eachIndex < hasIndex && hasIndex < perSource.index && perSource.end < sourceCount.index &&
-      tokens.slice(perSource.end, sourceCount.index).includes('and') &&
-      sourceCount.end <= pushIndex)) return null;
-
-  const forceUnitTokens = tokens.slice(perSource.end, perSource.end + 3);
-  const forceUnits = unitSignature(forceUnitTokens.join(' '));
-  if (!forceUnits.startsWith('*') || !forceUnitTokens.some(token => token === 'newton' || token === 'newtons')) return null;
-  const clawIndex = tokens.indexOf('claw', perSource.end);
-  const forceIndex = tokens.indexOf('force', perSource.end);
-  if (clawIndex < perSource.end || forceIndex < clawIndex || forceIndex >= sourceCount.index) return null;
-
-  const entityAfterCount = tokens.slice(sourceCount.end, pushIndex);
-  const normalizedSource = normalizeEvidence(challengeText);
-  if (!entityAfterCount.includes('lobster') || !/each[a-z]*lobster.*?has/u.test(normalizedSource)) return null;
-  if (sourceCount.value <= 0 || perSource.value <= 0) return null;
-
-  return {
-    operandA: perSource.value,
-    operandB: sourceCount.value,
-    operator: '*',
-    confidence: 0.99,
-    aE: tokens.slice(perSource.index, perSource.end).join(' ') + ' ' + forceUnitTokens[0],
-    bE: tokens.slice(sourceCount.index, sourceCount.end).join(' ') + ' ' + entityAfterCount[0],
-    opE: 'push together',
-    qE: question,
-    _evidenceDerivedFromSource: true
-  };
-}
-
 function deriveGroundedEvidence(value, challengeText) {
   let item = obj(value);
   if (!item) return value;
@@ -1246,8 +1198,6 @@ function deriveGroundedEvidence(value, challengeText) {
   const source = normalizeEvidence(challengeText);
   const derivedQuestion = deriveQuestionEvidence(challengeText);
   const questionEvidence = derivedQuestion || existing.qE;
-  const repeatedForceSource = deriveRepeatedForceSourceSolution(challengeText);
-  if (repeatedForceSource) return { ...item, ...repeatedForceSource };
   const detectedOperations = Object.entries(OPERATOR_INFERENCE_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText))
     .map(([operator]) => operator);
