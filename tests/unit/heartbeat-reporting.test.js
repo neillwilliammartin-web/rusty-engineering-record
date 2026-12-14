@@ -583,3 +583,33 @@ test('the isolated network-disabled profile check is a safe test outcome, not a 
   assert.equal(report.counts.profileChecksUnavailable, 1);
   assert.equal(report.counts.errors, 0);
 });
+
+
+test('plain-English report lists genuine errors with stable codes separately from operational notes', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-readable-errors',
+    startedAt: '2026-12-14T20:20:00.000Z',
+    updatedAt: '2026-12-14T20:21:00.000Z',
+    status: 'completed-with-holds',
+    events: [
+      createHeartbeatEvent({
+        id: 'readable-error', heartbeatId: 'hb-readable-errors',
+        at: '2026-12-14T20:20:30.000Z', type: 'notification-inbox-unavailable',
+        description: 'Notification inbox request failed.',
+        details: { reason: 'CONNECTION_FAILED', errorCode: 'CONNECTION_FAILED' }
+      }),
+      createHeartbeatEvent({
+        id: 'readable-hold', heartbeatId: 'hb-readable-errors',
+        at: '2026-12-14T20:20:40.000Z', type: 'public-action-held',
+        description: 'A public action is held pending readback.',
+        details: { reason: 'public-readback-unavailable' }
+      })
+    ],
+    problems: ['One public action is safely held pending readback.']
+  });
+  assert.equal(report.errorDetails.length, 1);
+  assert.equal(report.errorDetails[0].errorCode, 'RST-NET-001');
+  assert.match(report.plainEnglish, /GENUINE ERRORS[\s\S]*RST-NET-001: Rusty could not connect to Moltbook/);
+  assert.match(report.plainEnglish, /NOTES AND ITEMS NEEDING ATTENTION[\s\S]*safely held/);
+  assert.doesNotMatch(report.plainEnglish, /RST-PUB-001/);
+});
