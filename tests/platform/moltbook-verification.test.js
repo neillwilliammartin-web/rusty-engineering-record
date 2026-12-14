@@ -130,78 +130,44 @@ test('one transient solver-provider failure gets one bounded internal retry befo
   assert.deepEqual(saved.at(-1).verifiedInterpretation.solverPasses, [1, 6]);
 });
 
-test('recovers the 14:46 live speed-change challenge only from its unique matching speed numerator', async () => {
+test('holds the 14:46 live speed-change challenge when the change amount is explicitly distance-only', async () => {
   const replay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS.find(item => item.id === 'live-speed-unit-conflict-20261213-1446');
   assert.ok(replay);
-  const calls = [];
-  const submissions = [];
-  const saved = [];
+  let submissions = 0;
   const handler = createMoltbookVerificationHandler({
-    apiKey: 'offline-live-speed-unit-completion',
+    apiKey: 'offline-live-speed-unit-conflict-hold',
     clock: () => Date.parse('2026-12-13T14:46:30.000Z'),
-    solveChallenge: async (_text, context) => {
-      calls.push(context);
-      return { ...replay.observedSolverShape };
-    },
-    saveAttempt: async record => { saved.push(record); return true; },
-    fetchImpl: async (_url, options) => {
-      submissions.push(JSON.parse(options.body));
-      return response({ success: true, content_type: 'comment', content_id: 'live-speed-replay' });
-    }
+    solveChallenge: async () => ({ ...replay.observedSolverShape }),
+    fetchImpl: async () => { submissions += 1; throw new Error('explicit distance must not be converted into speed'); }
   });
   const result = await handler({ success: true, data: { verification: {
-    verification_code: 'moltbook_verify_live_speed_unit_completion',
+    verification_code: 'moltbook_verify_live_speed_unit_conflict_hold',
     challenge_text: replay.challengeText,
     expires_at: '2026-12-13T14:51:00.000Z'
-  } } }, { actionId: replay.id, kind: 'comment' });
-
-  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
-  assert.equal(result.verified, true);
-  assert.equal(result.verificationAttemptCount, 2);
-  assert.equal(calls.length, 2, 'two independent parses must agree before submission');
-  assert.deepEqual(submissions, [{
-    verification_code: 'moltbook_verify_live_speed_unit_completion',
-    answer: '30.00'
-  }]);
-  assert.equal(saved.at(-1).verifiedInterpretation.operandA, 23);
-  assert.equal(saved.at(-1).verifiedInterpretation.operandB, 7);
+  } } }, { actionId: replay.id + ':hold', kind: 'comment' });
+  assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
+  assert.ok(result.verificationAttempts.every(attempt => attempt.localCheckFailures.includes('operand-dimensions-conflict')));
+  assert.equal(submissions, 0);
 });
 
-
-test('recovers the 05:45 live speed delta when the solver writes the amount as digits', async () => {
+test('holds the 05:45 live speed delta when the solver writes an explicit distance unit', async () => {
   const replay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS.find(item => item.id === 'live-speed-delta-20261214-0545');
   assert.ok(replay);
-  const passes = [];
-  const submissions = [];
-  const saved = [];
+  let submissions = 0;
   const handler = createMoltbookVerificationHandler({
-    apiKey: 'offline-live-numeric-speed-delta',
+    apiKey: 'offline-live-numeric-speed-delta-hold',
     clock: () => Date.parse('2026-12-14T05:46:30.000Z'),
-    solveChallenge: async (_text, context) => {
-      passes.push(context.pass);
-      return { ...replay.observedSolverShape };
-    },
-    saveAttempt: async record => { saved.push(record); return true; },
-    fetchImpl: async (_url, options) => {
-      submissions.push(JSON.parse(options.body));
-      return response({ success: true, content_type: 'comment', content_id: 'offline-speed-delta' });
-    }
+    solveChallenge: async () => ({ ...replay.observedSolverShape }),
+    fetchImpl: async () => { submissions += 1; throw new Error('explicit distance must not be converted into speed'); }
   });
   const result = await handler({ success: true, data: { verification: {
-    verification_code: 'moltbook_verify_offline_numeric_speed_delta',
+    verification_code: 'moltbook_verify_offline_numeric_speed_delta_hold',
     challenge_text: replay.challengeText,
     expires_at: '2026-12-14T05:51:00.000Z'
-  } } }, { actionId: replay.id, kind: 'thread-participation' });
-
-  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
-  assert.equal(result.verified, true);
-  assert.deepEqual(passes, [1, 2]);
-  assert.deepEqual(submissions, [{
-    verification_code: 'moltbook_verify_offline_numeric_speed_delta',
-    answer: '30.00'
-  }]);
-  assert.equal(saved.at(-1).verifiedInterpretation.operandA, 23);
-  assert.equal(saved.at(-1).verifiedInterpretation.operandB, 7);
+  } } }, { actionId: replay.id + ':hold', kind: 'thread-participation' });
+  assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
+  assert.ok(result.verificationAttempts.every(attempt => attempt.localCheckFailures.includes('operand-dimensions-conflict')));
+  assert.equal(submissions, 0);
 });
 
 test('does not inherit the speed numerator when the same numeric distance appears twice', async () => {
