@@ -2014,6 +2014,7 @@ const VERIFICATION_PROMPT_LESSONS = Object.freeze({
   'multiple-or-conflicting-operation-cues': 'One cue; conflicts hold.',
   'operation-evidence-not-grounded': 'Quote the source operation cue.',
   'operation-evidence-not-recognised': 'For “push together”, count only the same clearly named source; otherwise hold.',
+  'force-source-count-not-grounded': 'Multiply only when the same named entity is explicitly tied to both the stated force and the counted group; otherwise hold.',
   'operation-symbol-or-cue-not-grounded': 'Total is not a cue.',
   'force-direction-ambiguous': 'Force direction explicit; same-source counts multiply only when source nouns match.',
   'same-operand-evidence-not-distinct': 'Operands must be distinct.',
