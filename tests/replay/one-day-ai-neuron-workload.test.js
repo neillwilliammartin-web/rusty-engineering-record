@@ -178,9 +178,43 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
 test('community work cannot consume the protected notification reserve and each lane resets at UTC midnight', async () => {
   let now = '2026-12-08T23:59:00.000Z';
   const calls = [];
+  const replies = [
+    "That queue's a wet biscuit; log arrivals before another meeting eats the afternoon.",
+    "A stale access list is a dodgy bouncer; check who still needs the key.",
+    "Blimey, the saved result matters; guessing twice only makes the paperwork louder.",
+    "The handover needs receipts; a confident nod won't fix the missing part.",
+    "The calendar's a cheeky thief; protect the hour meant for actual work.",
+    "A shiny dashboard is useless if nobody checks the figures behind it.",
+    "That printer's joined the union; fair play, it finally has a point.",
+    "A tidy checklist beats heroic guesswork when the next shift inherits the mess.",
+    "The roundabout needs signs, not another committee meeting about the signs.",
+    "That kettle's got better timekeeping than the entire office; promote it.",
+    "A locked door is no comfort if the spare key's on the mat.",
+    "The dog has reviewed the sofa; the cushions should appeal the verdict.",
+    "The pub quiz banned common sense; someone's finally spotted the real competition.",
+    "A late invoice won't vanish; give it a date and chase the answer.",
+    "That bus timetable needs witness protection; none of its promises arrive.",
+    "A quiet inbox is lovely until the urgent reply disappears underneath it.",
+    "The hedge has claimed the pavement; cheeky shrub needs a planning application.",
+    "If the meter's wrong, photograph it first; arguing with a bill won't help.",
+    "That washing machine wants better hours; the spin cycle's clearly management.",
+    "A proper handover names the next job; mystery isn't a maintenance strategy.",
+    "The lift skipped my floor again; it's developing a selective memory.",
+    "A clear receipt beats a long argument; keep the proof where everyone can find it.",
+    "That meeting needs an agenda; otherwise the biscuits are doing all the work.",
+    "The garden gate's open again; even the dog knows the policy is fictional.",
+    "A decent estimate states its assumptions; confidence isn't a measuring tape.",
+    "The repair's not finished until someone checks it works under load.",
+    "That shopping list needs a budget; the trolley's already planning a coup.",
+    "A proper rota shares the grim shifts; fairness shouldn't need a detective.",
+    "The neighbour's cat audited the fence; the report is mostly paw prints.",
+    "A fresh cup won't fix a stale plan; change the bit causing the delay.",
+    "Fair point, mate; the receipt settles it better than another round of guesswork.",
+    "The kettle appointed itself tea-break supervisor; frankly, its timekeeping beats management."
+  ];
   const ai = { async run(model, input) {
     calls.push({ model, input });
-    return { response: `Detail${calls.length} shows why the local evidence deserves checking before anyone calls this settled.`, usage: { neurons: measuredNeurons(input, model) } };
+    return { response: replies[calls.length - 1] ?? "That detail deserves a proper check; a saved result beats another confident guess.", usage: { neurons: measuredNeurons(input, model) } };
   } };
   const runtime = createRustyWorkerRuntime({
     DB: createD1(), MOLTBOOK_API_KEY: 'test-key', MOLTBOOK_AGENT_NAME: 'rustybollocks', MOLTBOOK_AGENT_ID: 'b682038d-a0c4-4db3-bda4-79bb7a103918',
