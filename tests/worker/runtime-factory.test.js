@@ -281,6 +281,10 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.equal(firstRecord?.outcomeClass, 'passed');
   assert.equal(firstRecord?.sloVersion, 2);
   assert.equal(firstRecord?.sloEligible, true);
+  assert.equal(firstRecord?.sloPass, true);
+  assert.equal(firstRecord?.sloTargetPercent, 99);
+  assert.equal(firstRecord?.sloFirstPass, true);
+  assert.equal(firstRecord?.sloRepairedPass, false);
   assert.equal(firstRecord?.qualityCheckPassed, true);
   assert.equal(firstRecord?.firstPass, true);
   assert.equal(firstRecord?.finalPass, true);
@@ -299,6 +303,10 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   assert.equal(latestRecord?.openingText, 'I reckon the parser is');
   assert.equal(latestRecord?.outcomeClass, 'passed');
   assert.equal(latestRecord?.sloEligible, true);
+  assert.equal(latestRecord?.sloPass, true);
+  assert.equal(latestRecord?.sloTargetPercent, 99);
+  assert.equal(latestRecord?.sloFirstPass, true);
+  assert.equal(latestRecord?.sloRepairedPass, false);
   assert.equal(latestRecord?.qualityCheckPassed, true);
   assert.equal(latestRecord?.firstPass, true, 'the new opening is distinct from the first accepted comment');
   assert.equal(latestRecord?.finalPass, true);
