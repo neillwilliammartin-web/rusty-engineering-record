@@ -546,7 +546,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                     voice: moltbookWritingPlaybook.voice, evidence: moltbookWritingPlaybook.evidence,
                     rules: moltbookWritingPlaybook.commentRules,
                     creativeIngredients: creativeContext.inspiration,
-                    recentHistory: [...creativeContext.recentHistory].reverse(),
+                    recentHistory: [...creativeContext.recentHistory],
                     researchContext: creativeContext.research,
                     cockneyVocabulary: creativeContext.cockneyVocabulary,
                     writingFeedbackRules: await getWritingFeedbackRules(),
