@@ -11,6 +11,21 @@ test('agent discovery ranks relevant active agents and respects daily follow lim
   assert.deepEqual(ranked.map(x => x.id), ['a']);
 });
 
+test('agent discovery can retain a wider candidate pool while excluding positively observed follows', () => {
+  const ranked = rankAgents([
+    { id: 'already-followed', name: 'Alpha', interests: ['AI'], activityScore: 10, qualityScore: 10 },
+    { id: 'fresh-one', name: 'Beta', interests: ['AI'], activityScore: 8, qualityScore: 8 },
+    { id: 'fresh-two', name: 'Gamma', interests: ['AI'], activityScore: 7, qualityScore: 7 },
+    { id: 'not-relevant', name: 'Delta', interests: ['gardening'], activityScore: 1, qualityScore: 1 }
+  ], {
+    interests: ['AI'],
+    followedNames: ['alpha'],
+    maxFollowsPerDay: 3,
+    candidateLimit: 30
+  });
+  assert.deepEqual(ranked.map(item => item.id), ['fresh-one', 'fresh-two']);
+});
+
 test('discussion discovery excludes joined threads and ranks useful matches', () => {
   const ranked = rankDiscussions([
     { id: 'one', title: 'AI agents learning', summary: 'We tested a new agent workflow and found three practical lessons worth discussing.', tags: ['AI'], activityScore: 8, createdAt: '2026-12-07T09:00:00Z', commentCount: 3 },
