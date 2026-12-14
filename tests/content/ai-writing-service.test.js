@@ -365,7 +365,7 @@ test('the live editorial policy applies to original posts and allows one bounded
   const repo = repository();
   const outputs = [
     { response: 'A plain report about the weather and a routine day at work. People walked along the street and the shops opened as usual. There is not much else to say about it.', usage: { neurons: 9 } },
-    { response: 'Right mate, the kettle has promoted the work calendar to tea-break supervisor.', usage: { neurons: 11 } }
+    { response: 'Right mate, the kettle promoted itself tea boss, but management still wants minutes.', usage: { neurons: 11 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { return outputs.shift(); } },
@@ -375,7 +375,7 @@ test('the live editorial policy applies to original posts and allows one bounded
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
-  assert.match(result.text, /kettle has promoted the work calendar/u);
+  assert.match(result.text, /kettle promoted itself tea boss/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
 });
 
@@ -383,8 +383,8 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   const repo = repository();
   const inputs = [];
   const outputs = [
-    { response: 'Right mate, the kettle has promoted the work calendar to tea-break supervisor.', usage: { neurons: 10 } },
-    { response: 'Right mate, the kettle has promoted the work calendar to tea-break supervisor.', usage: { neurons: 11 } }
+    { response: 'Right mate, the kettle promoted itself tea boss, but management still wants minutes.', usage: { neurons: 10 } },
+    { response: 'Right mate, the kettle promoted itself tea boss, but management still wants minutes.', usage: { neurons: 11 } }
   ];
   const lessons = [
     'LESSON_VALUE: show practical benefit.',
@@ -440,7 +440,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
     ai: { async run(_model, input) {
       inputs.push(input);
       return {
-        response: 'Right mate, the kettle has promoted the work calendar to tea-break supervisor.',
+        response: 'Right mate, the kettle promoted itself tea boss, but management still wants minutes.',
         usage: { neurons: 14 }
       };
     } },
@@ -459,10 +459,10 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   assert.match(prompt, /preserve the approved idea card’s central premise/i);
-  assert.match(prompt, /because, which means, the point is or the difference is/i);
-  assert.match(prompt, /a question alone is not enough/i);
-  assert.match(prompt, /fresh, fair contrast and genuinely dry turn/i);
-  assert.match(prompt, /daft, shame, cheeky, nonsense/i);
+  assert.match(prompt, /exactly one complete 8–18-word sentence/i);
+  assert.match(prompt, /do not explain the joke/i);
+  assert.match(prompt, /fresh, funny one-liner/i);
+  assert.match(prompt, /cheeky, sharp and naturally British/i);
   assert.match(prompt, /8\/10/i);
 });
 
@@ -471,7 +471,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   const prompts = [];
   const outputs = [
     { response: 'Today I noticed the kettle. It boils water when you switch it on. That is useful for making tea.', usage: { neurons: 8 } },
-    { response: 'Right mate, the kettle has promoted the work calendar to tea-break supervisor.', usage: { neurons: 10 } }
+    { response: 'Right mate, the kettle promoted itself tea boss, but management still wants minutes.', usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -496,13 +496,13 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   for (const category of ['originality', 'specificity', 'personality', 'reader value', 'wit and edge']) {
     assert.ok(firstPrompt.toLowerCase().includes(category), 'first-pass prompt must explicitly guide ' + category);
   }
-  assert.ok(firstPrompt.includes('without forcing 2/2 everywhere'));
+  assert.ok(firstPrompt.includes('at least one in every category'));
   const repairPrompt = prompts[1].messages[0].content;
   assert.ok(repairPrompt.includes('Original task: ' + task), 'repair must retain the original scheduled-post task');
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
-  assert.match(repairPrompt, /Preserve the approved idea card’s central premise/i);
-  assert.match(repairPrompt, /because, which means, the point is/i);
-  assert.match(repairPrompt, /fresh, fair contrast and genuinely dry turn/i);
+  assert.match(repairPrompt, /Preserve the approved idea card’s premise/i);
+  assert.match(repairPrompt, /one fresh, funny one-liner/i);
+  assert.match(repairPrompt, /one complete 8–18-word sentence/i);
   const failedCategories = result.firstAttemptDiagnostics.reasons
     .filter(reason => reason.startsWith('editorial-') && reason !== 'editorial-score-below-threshold')
     .map(reason => reason.replace(/^editorial-/u, '')
@@ -520,7 +520,7 @@ test('AI writer repairs an incomplete post ending once before accepting it', asy
   const repo = repository();
   const outputs = [
     { response: 'A perfectly ordinary observation that starts well but never quite reaches its final point', usage: { neurons: 7 } },
-    { response: 'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust?', usage: { neurons: 9 } }
+    { response: 'Right mate, the kettle promoted itself tea boss, but management still wants minutes.', usage: { neurons: 9 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { return outputs.shift(); } },
@@ -532,7 +532,7 @@ test('AI writer repairs an incomplete post ending once before accepting it', asy
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'post-incomplete-or-unpunctuated');
-  assert.match(result.text, /What would you trust\?/u);
+  assert.match(result.text, /management still wants minutes/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
@@ -887,7 +887,7 @@ test('AI writer records safe completion metadata without retaining provider outp
   const writer = createAccountedAiWritingService({
     ai: { async run() {
       return {
-        response: 'The kettle has more authority in this house than the calendar; at least it knows when everyone needs a proper break.',
+        response: 'Right mate, the kettle promoted itself tea boss, but management still wants minutes.',
         finish_reason: 'stop',
         status: 'completed',
         usage: { neurons: 8, output_tokens: 14 }
@@ -907,7 +907,7 @@ test('AI writer records safe completion metadata without retaining provider outp
     status: 'completed',
     refusal: false,
     textReturned: true,
-    textCharacters: 'The kettle has more authority in this house than the calendar; at least it knows when everyone needs a proper break.'.length,
+    textCharacters: 'Right mate, the kettle promoted itself tea boss, but management still wants minutes.'.length,
     inputTokens: null,
     outputTokens: 14
   });
