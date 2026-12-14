@@ -812,6 +812,8 @@ for (const scenario of [
     assert.match(firstPrompt, /observation.*question.*disagreement.*detail.*dry joke/iu);
     assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
     assert.match(firstPrompt, /plain, everyday British English|plain everyday English/i);
+    assert.match(firstPrompt, /plain, conversational British English|plain-spoken British English/i);
+    assert.match(firstPrompt, /jargon stacks|avoid jargon stacks/i);
     assert.match(firstPrompt, /technical-helpdesk language|technical explanation/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
@@ -1311,6 +1313,8 @@ test('compact scheduled-post prompts preserve full QA repair feedback and state 
   assert.match(prompt, /specificity/i);
   assert.match(prompt, /reader value/i);
   assert.match(prompt, /wit and edge/i);
+  assert.match(prompt, /one complete sentence of 8–18 words/i);
+  assert.doesNotMatch(prompt, /two or three complete sentences|180–350 characters/i);
 });
 
 test('compact first-pass discussion prompt preserves source evidence and produces an 8/10-ready sentence', async () => {
