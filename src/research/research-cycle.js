@@ -765,13 +765,16 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         const maxDraftAttempts = Math.max(1, Math.min(5, Math.floor(settings.maxInitialDraftAttemptsPerCycle ?? 3)));
         if (aiBudgetUnavailable || summary.initialCommentsQueued >= dailyCommentSlots || summary.initialThreadsChecked >= maxDraftAttempts) break;
         const priorCandidate = candidates.find(record => record.subjectId === item.id) ?? null;
-        const priorQaAttemptCount = priorCandidate?.status === 'ai-deferred'
-          ? Number(priorCandidate.draftQaAttemptCount ?? 0) : 0;
+        const priorQaAttemptCount = Number(priorCandidate?.draftQaAttemptCount ?? 0);
+        const priorDraftAttemptCount = Number(priorCandidate?.draftAttemptCount ?? 0);
         const priorQaFeedback = priorQaAttemptCount > 0 ? priorCandidate?.draftQaFeedback ?? null : null;
         const candidateRecord = {
           id: `discussion-candidate:${item.id}`, kind: 'discussion-candidate', lane: 'moltbook',
           subjectId: item.id, title: String(item.title ?? 'Untitled discussion').slice(0, 200),
-          url: item.url ?? null, score: item.relevanceScore, status: 'discovered', createdAt: observedAt,
+          url: item.url ?? null, submolt: item.submolt ?? priorCandidate?.submolt ?? null,
+          score: item.relevanceScore, status: 'discovered', createdAt: observedAt,
+          firstDiscoveredAt: priorCandidate?.firstDiscoveredAt ?? priorCandidate?.createdAt ?? observedAt,
+          draftAttemptCount: priorDraftAttemptCount,
           draftQaAttemptCount: priorQaAttemptCount,
           draftQaFeedback: priorQaFeedback,
           summary: String(item.summary ?? '').slice(0, 1600), sourceUrl: item.url ?? null,
@@ -805,16 +808,25 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           }));
           const postTitle = String(post.title ?? item.title ?? '').slice(0, 300);
           const postBody = String(post.content ?? post.body ?? post.text ?? item.summary ?? '').slice(0, 1250);
+          let creativeHistory = [];
+          try {
+            creativeHistory = await repository.listResearchRecords({ kind: 'creative-use', limit: 100 });
+          } catch (error) {
+            summary.warnings.push('discussion-creative-history-unavailable:' + (error?.code ?? error?.name ?? 'Error'));
+            continue;
+          }
           const creativeContext = buildInspirationContext({
-            now: observedAt, history: [], research: [candidateRecord, ...rustyResearchContext], ideaCards: [],
+            now: observedAt, history: creativeHistory, research: [candidateRecord, ...rustyResearchContext], ideaCards: [],
             maxInspiration: 3, maxResearch: 2, maxVocabulary: 8,
             vocabularySeed: `discussion:${item.id}`
           });
           const writingBrief = {
             version: 'rusty-final-v1-initial-comment-2026-12-08', kind: 'comment',
             voice: moltbookWritingPlaybook.voice, evidence: moltbookWritingPlaybook.evidence,
-            rules: moltbookWritingPlaybook.commentRules,
+            rules: [...moltbookWritingPlaybook.commentRules,
+              'Use recentHistory to avoid repeating Rusty’s own recent points, openings and punchlines.'],
             creativeIngredients: creativeContext.inspiration,
+            recentHistory: [...creativeContext.recentHistory].reverse(),
             researchContext: creativeContext.research,
             cockneyVocabulary: creativeContext.cockneyVocabulary,
             writingFeedbackRules: await getWritingFeedbackRules(),
