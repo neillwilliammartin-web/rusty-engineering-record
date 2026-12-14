@@ -245,6 +245,8 @@ export function createRustyWorkerRuntime(env, {
     : null;
   let sharedDraftHistoryPromise;
   let sharedResearchRecordsPromise;
+  let sharedCommentHistoryPromise;
+  let sharedCommentHistory;
   let sharedCreativeHistory;
   let sharedWritingLessons;
   const buildSharedWritingMaterials = async (input = {}, lane = 'community-writing', limits = {}) => {
@@ -261,10 +263,18 @@ export function createRustyWorkerRuntime(env, {
           ? await runtime.researchRepository.listResearchRecords({ limit: 40 }) : [];
       } catch { return []; }
     })();
-    const [history, researchRecords] = await Promise.all([
+    sharedCommentHistoryPromise ??= (async () => {
+      try {
+        return typeof runtime.researchRepository?.listResearchRecords === 'function'
+          ? await runtime.researchRepository.listResearchRecords({ kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 40 }) : [];
+      } catch { return []; }
+    })();
+    const [history, researchRecords, commentHistory] = await Promise.all([
       sharedDraftHistoryPromise,
-      sharedResearchRecordsPromise
+      sharedResearchRecordsPromise,
+      sharedCommentHistoryPromise
     ]);
+    sharedCommentHistory ??= commentHistory.filter(item => item?.status === 'accepted' && typeof item.openingText === 'string' && item.openingText.trim()).slice(0, 40);
     sharedCreativeHistory ??= [...history, ...researchRecords.filter(item => item.kind === 'creative-use' && item.status === 'used')];
     sharedWritingLessons ??= researchRecords.filter(item => item.kind === 'writing-draft-learning' && item.status === 'rejected').slice(0, 12);
     const creative = buildInspirationContext({
@@ -284,8 +294,11 @@ export function createRustyWorkerRuntime(env, {
       research: creative.research.slice(0, limits.maxResearch ?? 1).map(item => ({ id: item.id, kind: item.kind ?? null, title: String(item.title ?? '').slice(0, 70), summary: String(item.summary ?? '').slice(0, 100), source: String(item.source ?? '').slice(0, 60), sourceUrl: item.sourceUrl ?? item.url ?? null, publishedAt: item.publishedAt ?? null })),
       cockneyVocabulary: creative.cockneyVocabulary.slice(0, limits.maxVocabulary ?? 3).map(item => ({ phrase: String(item.phrase ?? '').slice(0, 30), meaning: String(item.meaning ?? '').slice(0, 35), category: item.category ?? null })),
       ideaPromptPool: creative.ideaPromptPool.slice(0, limits.maxIdeaPromptPool ?? 1).map(item => ({ id: item.id, premise: String(item.premise ?? '').slice(0, 100), category: item.category ?? null })),
-      recentHistory: history.filter(item => typeof item?.text === 'string' && item.text.trim())
-        .slice(0, 4).map(item => ({ text: item.text.slice(0, 220) })),
+      recentHistory: [
+        ...sharedCommentHistory.slice(0, 36).map(item => ({ text: item.openingText })),
+        ...history.filter(item => typeof item?.text === 'string' && item.text.trim())
+          .slice(0, 4).map(item => ({ text: item.text.slice(0, 220) }))
+      ],
       writingFeedbackRules: buildWritingQualityFeedbackRules(sharedWritingLessons)
     };
   };
@@ -320,6 +333,8 @@ export function createRustyWorkerRuntime(env, {
       kind: 'writing-draft-outcome', lane: 'writing-quality', subjectId: null,
       createdAt, status: result?.accepted === true ? 'accepted' : 'rejected',
       contentType: 'comment', purpose: input.purpose ?? lane,
+      ...(result?.accepted === true && typeof result.text === 'string' && result.text.trim()
+        ? { openingText: result.text.trim().split(/\s+/u).slice(0, 5).join(' ').slice(0, 80) } : {}),
       attemptCount: repairAttempts + 1,
       firstPass: result?.accepted === true && repairAttempts === 0,
       repairAttempted: repairAttempts > 0,
@@ -344,6 +359,7 @@ export function createRustyWorkerRuntime(env, {
         providerInvoked: result.reservationDiagnostics.providerInvoked === false ? false : null
       } : null
     };
+    if (record.status === 'accepted' && record.openingText) sharedCommentHistory = [record, ...(sharedCommentHistory ?? [])].slice(0, 40);
     try { await runtime.researchRepository.saveResearchRecord(record); } catch { /* Metrics must never block a safe draft or public-action checks. */ }
   };
 
