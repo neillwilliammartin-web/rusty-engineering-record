@@ -92,7 +92,7 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
   }));
   const community = Array.from({ length: 30 }, (_, index) => ({
     id: index === 11 ? 'community-12-recovery' : `community-${index + 1}`,
-    kind: index < 25 ? 'ordinary-comment' : index < 28 ? 'conversation-follow-up' : 'initial-discussion-comment',
+    kind: index < 20 ? 'ordinary-comment' : index < 23 ? 'conversation-follow-up' : 'initial-discussion-comment',
     priority: 2,
     dueAt: triggerTimes[Math.floor(index * 96 / 30)]
   }));
