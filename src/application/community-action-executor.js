@@ -417,16 +417,21 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       });
       followedRecordSaved = true;
       if (alreadyFollowingNoOp) {
-        await storage.saveResearchRecord({
-          id: 'follow-state:' + String(job.payload?.agentId ?? ''),
-          kind: 'follow-state',
-          lane: 'moltbook',
-          subjectId: String(job.payload?.agentId ?? ''),
-          title: String(job.payload?.agentName ?? ''),
-          status: 'already-following',
-          createdAt: observedAt,
-          evidence: { source: 'follow-endpoint-already-following', alreadyFollowing: true, jobId: job.id }
-        });
+        try {
+          await storage.saveResearchRecord({
+            id: 'follow-state:' + String(job.payload?.agentId ?? ''),
+            kind: 'follow-state',
+            lane: 'moltbook',
+            subjectId: String(job.payload?.agentId ?? ''),
+            title: String(job.payload?.agentName ?? ''),
+            status: 'already-following',
+            createdAt: observedAt,
+            evidence: { source: 'follow-endpoint-already-following', alreadyFollowing: true, jobId: job.id }
+          });
+          followStateSaved = true;
+        } catch {
+          // The durable followed-agent record is sufficient to prevent another follow.
+        }
       }
     } catch {
       followedRecordSaved = false;
