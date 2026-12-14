@@ -1,6 +1,6 @@
 import { createFakeClock, createFakePlatform, createFakeStorage } from './fakes.js';
 import { createLimitTable } from '../../src/domain/limits.js';
-import { createResourceLedger } from '../../src/domain/resource-ledger.js';
+import { createResourceLedger, getBudgetDecision } from '../../src/domain/resource-ledger.js';
 
 export function createHarness({ now, visibleIds = [], saveIntent = true } = {}) {
   const clock = createFakeClock(now);
@@ -37,6 +37,13 @@ export function createHarness({ now, visibleIds = [], saveIntent = true } = {}) 
     commentReplyAttempts: { dailyLimit: 45 }
   });
   const ledger = createResourceLedger(limits, { clock });
+  // The heartbeat now checks the durable shared 45-action budget before any
+  // comment/reply. Unit harnesses model the ordinary/notification ledger and
+  // an empty joined-discussion reservation bucket unless a test overrides it.
+  storage.getBudgetSnapshot = async (bucket, at) => getBudgetDecision(ledger, bucket, at);
+  storage.getCommunityActionBudgetSnapshot = async () => ({
+    buckets: { ordinary_comment: { committed: 0 } }
+  });
   const nextHeartbeatAt = new Date(Date.parse(now) + 15 * 60_000).toISOString();
   const heartbeatState = {
     activeRun: null,
