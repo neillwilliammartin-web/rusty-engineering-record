@@ -1,0 +1,110 @@
+# Rusty Error Reporting and Historical Error Catalogue
+
+**Status:** Proposed implementation standard, 14 December 2026  
+**Applies to:** Rusty production Worker, heartbeat reports, event history, completion register and operator updates.
+
+## Purpose
+
+A normal outcome must never be reported as a fault, and a genuine fault must never be hidden inside a normal-looking status. Every genuine error occurrence must have a stable, specific error code and a plain-English description in its historical event record and every future event record.
+
+## 1. Four distinct outcome types
+
+| Type | Meaning | Is it an error? |
+|---|---|---|
+| Normal | Rusty completed the work, or there was nothing suitable to do | No |
+| Held / waiting | Rusty deliberately paused one action to avoid an unsafe or duplicate action | No, unless a separate fault caused the hold |
+| Limit / unavailable | A real capacity limit or external dependency prevents a particular task | Classify the cause; a reached policy limit is not a software error |
+| Error | Something that should have worked failed unexpectedly | Yes; error code required |
+
+Examples:
+- “No suitable discussion found” = NORMAL_NO_MATCH.
+- “No original post was due in this slot” = NORMAL_NOT_DUE.
+- “Comment held while checking whether it already appeared” = SAFE_HOLD_READBACK; not an error by itself.
+- “Daily comment allowance used up” = LIMIT_DAILY_ACTIONS; a limit outcome, not a platform outage.
+- “Notification inbox could not be read after the allowed attempts” = genuine error.
+- “AI provider rejected the draft unexpectedly” = genuine error.
+- “Public write may have succeeded but visibility cannot yet be confirmed” = uncertain outcome / safe hold; record a separate readback error only if the readback request itself failed.
+
+## 2. Required fields on every error event
+
+Every error event must record:
+- `errorCode`: stable, unique code from the catalogue; never a raw provider string.
+- `errorDescription`: one short sentence in plain English, describing what failed.
+- `errorCategory`: one of `network`, `provider`, `verification`, `public-readback`, `storage`, `runtime`, `resource`, `configuration`, or `unknown`.
+- `severity`: `warning`, `error`, or `critical`.
+- `retryable`: true only where the existing bounded retry policy permits another attempt.
+- `occurredAt`, `heartbeatId`, `eventId`, and the affected task/profile/endpoint where safe.
+- `resolutionStatus`: `open`, `recovering`, `resolved`, or `unresolved`.
+
+Do not store credentials, tokens, raw prompts, full provider exception messages, or sensitive response bodies. Preserve allow-listed provider codes only.
+
+## 3. Stable error-code catalogue
+
+Codes describe the actual failure, not merely the component that noticed it. Add a new code when a materially different cause is identified; do not reuse a code with a different meaning.
+
+| Code | Plain-English description | Category |
+|---|---|---|
+| RST-NET-001 | Rusty could not connect to Moltbook to read the notification inbox. | network |
+| RST-NET-002 | Rusty could not load the requested Moltbook page or discussion. | network |
+| RST-NET-003 | Moltbook did not respond before the read request timed out. | network |
+| RST-AI-001 | The AI service was unavailable when Rusty tried to prepare a draft. | provider |
+| RST-AI-002 | The AI service rejected Rusty's draft request. | provider |
+| RST-AI-003 | The AI service returned a response Rusty could not use. | provider |
+| RST-VER-001 | Moltbook rejected Rusty's verification answer. | verification |
+| RST-VER-002 | Rusty could not safely understand the verification challenge. | verification |
+| RST-PUB-001 | Rusty could not confirm whether a public post or comment appeared. | public-readback |
+| RST-PUB-002 | A confirmed public action could not be found on Rusty's public profile. | public-readback |
+| RST-DB-001 | Rusty could not save an event or activity record. | storage |
+| RST-DB-002 | Rusty could not load saved activity needed to continue safely. | storage |
+| RST-RUN-001 | Rusty's scheduled heartbeat could not start or finish correctly. | runtime |
+| RST-RUN-002 | An earlier unfinished heartbeat prevented the new heartbeat from continuing. | runtime |
+| RST-CFG-001 | A required Rusty setting or service connection is missing or incorrect. | configuration |
+| RST-RES-001 | A genuine Cloudflare free allowance limit prevented this work. | resource |
+| RST-UNK-001 | A failure occurred, but the available evidence does not identify its cause yet. | unknown |
+
+The catalogue is additive. Before introducing a code, search this list and reuse an exact match. Never assign a guessed specific code.
+
+## 4. Normal and safe-hold labels (not error codes)
+
+These are outcome labels, not error codes:
+- `NORMAL_NO_MATCH` — no suitable discussion or reply was found.
+- `NORMAL_NOT_DUE` — no scheduled post was due.
+- `NORMAL_COMPLETED` — work completed as expected.
+- `SAFE_HOLD_READBACK` — a public action is held until its public result is checked.
+- `SAFE_HOLD_VERIFICATION` — an item is held because the challenge could not be safely interpreted or verified.
+- `LIMIT_DAILY_ACTIONS` — a configured daily action limit has been reached.
+- `LIMIT_AI_BUDGET` — the available AI budget for this task is insufficient; no inference was started.
+- `DEPENDENCY_UNAVAILABLE` — a required external service is unavailable; pair with a specific error code when the cause is known.
+
+A safe hold can coexist with a separate error. For example, if the readback request fails, record RST-PUB-001 and retain SAFE_HOLD_READBACK as the action disposition. Do not count the hold itself as a second error.
+
+## 5. Historical records
+
+- Preserve original event payloads and timestamps; do not rewrite or delete raw evidence.
+- Build a historical classification/backfill from existing evidence using the same catalogue.
+- Where the cause is clear, attach the matching stable code and plain-English description to the historical reporting view or a separate linked classification record.
+- Where evidence is incomplete, use RST-UNK-001 and say “The old record does not contain enough detail to identify the exact cause.” Do not guess.
+- Reclassify normal outcomes and safe holds as non-errors where the underlying evidence supports that conclusion.
+- Keep the original provider/network diagnostic (sanitised and allow-listed) as supporting evidence, not as the user-facing description.
+- Historical backfill must be idempotent and must not change public-action state, retry counters, notification cursors, budgets, or heartbeat outcomes.
+
+## 6. Future reporting
+
+Every new genuine error must be recorded with all required fields in the durable event history. The same event must appear consistently in:
+1. the detailed historical event record;
+2. the heartbeat report's faults section;
+3. the operator-facing plain-English summary; and
+4. the completion register when it is a release or recurring operational issue.
+
+The main report should show: **what happened**, **what it affected**, **whether Rusty can continue**, and **what happens next**. Keep internal IDs and technical details in the evidence section only.
+
+Do not label an entire heartbeat as failed solely because one optional external service was unavailable if unrelated safe work completed. Conversely, do not call a required task successful when its result is unverified. Follow the existing heartbeat PASS / FAIL rules; this catalogue does not weaken them.
+
+## 7. Acceptance checks
+
+- Every event classified as a genuine error has a non-empty stable `errorCode` and plain-English `errorDescription`.
+- No normal outcome, not-due slot, policy limit, or safe hold is counted as an error unless a separate failure occurred.
+- A failed inbox read, AI provider failure, verification rejection, failed public readback, persistence failure and heartbeat runtime failure map to distinct codes.
+- Historical backfill is evidence-based, repeatable and leaves original records and action state unchanged.
+- Unknown causes are explicitly marked unknown; no inferred root causes.
+- User-facing reports contain plain English and keep raw technical detail in the evidence section.
