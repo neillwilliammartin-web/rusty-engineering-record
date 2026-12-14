@@ -8,7 +8,7 @@ import { assertRepositoryContract } from '../../src/ports/repository.js';
 const limits = createLimitTable({
   aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
   aiCalls: { dailyLimit: null },
-  ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+  ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
   notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
   commentReplyAttempts: { dailyLimit: 45 }
 });
@@ -37,17 +37,17 @@ test('follow reservations are atomic, idempotent and capped at three per UTC day
   assert.equal(snapshot.buckets.follow.remaining, 0);
 });
 
-test('ordinary comments have a thirty-action cap and cannot borrow the fifteen notification reserves', async () => {
+test('joined discussion reservations can use the full shared 45-action ceiling', async () => {
   const { repository } = fixture();
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 45; i++) {
     const result = await repository.reserveCommunityAction({ idempotencyKey: `comment-${i}`, actionType: 'thread-participation', now: '2026-12-07T12:00:00Z' });
     assert.equal(result.ok, true);
   }
   const blocked = await repository.reserveCommunityAction({ idempotencyKey: 'comment-overflow', actionType: 'thread-participation', now: '2026-12-07T12:00:00Z' });
   assert.equal(blocked.ok, false);
-  assert.equal(blocked.limit, 30);
+  assert.equal(blocked.limit, 45);
   const snapshot = await repository.getCommunityActionBudgetSnapshot('2026-12-07T12:00:00Z');
-  assert.equal(snapshot.buckets.ordinary_comment.committed, 30);
+  assert.equal(snapshot.buckets.ordinary_comment.committed, 45);
   assert.equal(snapshot.buckets.follow.committed, 0);
 });
 
