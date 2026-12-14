@@ -164,7 +164,10 @@ export function createMoltbookReadClient({
           method: 'GET',
           headers: {
             ...(authenticated ? { Authorization: 'Bearer ' + key } : {}),
-            Accept: 'application/json'
+            Accept: 'application/json',
+            // Moltbook's edge has intermittently dropped API GETs without a
+            // normal User-Agent. Identify Rusty honestly; never impersonate a browser.
+            'User-Agent': 'RustyMoltbookAgent/1.0'
           },
           signal: AbortSignal.timeout(timeoutMs)
         });
