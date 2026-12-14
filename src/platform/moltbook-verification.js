@@ -1906,7 +1906,7 @@ function buildCompactVerificationLearningGuidance(records = []) {
         'Rule: One cue; conflicts hold. Totals, names and OCR fragments are not operation cues.',
         'Rule: Match dimensions; speed changes need explicit new-speed cues; operands distinct; confidence >=0.95; never guess or inflate.'
       ];
-  return lessons.join('\\n');
+  return lessons.join('\n');
 }
 
 function sanitiseLearningAttempt(item) {
