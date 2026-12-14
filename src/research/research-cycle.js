@@ -96,17 +96,15 @@ async function planDiscoveredFollowJobs({
     return;
   }
 
-  // Following state must be readable before a new follow is planned. An
-  // absent handle in a partial list is not proof of not-following, and an
-  // unavailable feed must never trigger a speculative follow attempt.
-  let observedFollowingNames = Array.isArray(suppliedFollowingNames) ? suppliedFollowingNames : null;
-  let followingStateAvailable = Array.isArray(suppliedFollowingNames);
-  if (!followingStateAvailable && typeof sources.getFollowingOverview === 'function') {
+  // The following overview is a partial positive-match list, never proof that
+  // an absent handle is not followed. Use it to skip known follows when available;
+  // the idempotent follow endpoint and authoritative readback resolve unknowns.
+  let observedFollowingNames = Array.isArray(suppliedFollowingNames) ? suppliedFollowingNames : [];
+  if (!Array.isArray(suppliedFollowingNames) && typeof sources.getFollowingOverview === 'function') {
     try {
       const following = await sources.getFollowingOverview({ limit: 50 });
       if (Array.isArray(following?.observedAgentNames)) {
         observedFollowingNames = following.observedAgentNames;
-        followingStateAvailable = true;
       } else {
         summary.warnings.push('follow-planning-following-read-unusable:positive-match-list-missing');
       }
@@ -114,13 +112,6 @@ async function planDiscoveredFollowJobs({
       summary.warnings.push('follow-planning-following-read-failed:' + (error?.code ?? error?.name ?? 'read-failed'));
     }
   }
-  if (!followingStateAvailable) {
-    const retryAt = new Date(Date.parse(now) + 15 * 60 * 1000).toISOString();
-    summary.followPlanning = { status: 'deferred', reason: 'following-state-unavailable', jobsQueued: 0, retryAt };
-    summary.followPlanningRetryAt = retryAt;
-    return;
-  }
-  observedFollowingNames ??= [];
 
   const [records, followedRecords, followStateRecords, openJobs] = await Promise.all([
     repository.listResearchRecords({ kind: 'agent-candidate', limit: 2000 }),
