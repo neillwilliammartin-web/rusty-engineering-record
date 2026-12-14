@@ -136,7 +136,7 @@ function candidateIsFresh(candidate, history) {
   return true;
 }
 
-export function validatePostDraft(draft, { minimumCharacters = 80, maximumCharacters = 500 } = {}) {
+export function validatePostDraft(draft, { minimumCharacters = 40, maximumCharacters = 500 } = {}) {
   const errors = [];
   if (!draft || typeof draft !== 'object') return { valid: false, errors: ['draft must be an object'] };
   if (typeof draft.cardId !== 'string' || !draft.cardId) errors.push('card ID is missing');
@@ -277,7 +277,8 @@ export function createAiPostDraft(card, baseDraft, generatedText, {
       recentTexts: history.slice(-40).map(entry => entry?.text).filter(value => typeof value === 'string'),
       premise: card.premise,
       seed: card.seed,
-      requirePremiseAlignment: true
+      requirePremiseAlignment: true,
+      kind: 'post'
     }),
     mechanismKey: 'ai-original',
     status: 'ready',
@@ -326,7 +327,8 @@ export function selectPostDraft(card, { history = [], createdAt = null, maximumC
         recentTexts,
         premise: existing.premise ?? card.premise,
         seed: existing.sourceSeed ?? card.seed,
-        requirePremiseAlignment: true
+        requirePremiseAlignment: true,
+        kind: 'post'
       });
       const validation = validatePostDraft(existing, { maximumCharacters });
       const editorialErrors = [
