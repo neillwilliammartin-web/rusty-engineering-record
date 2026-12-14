@@ -57,6 +57,27 @@ test('short Rusty comments must earn eight out of ten with a distinctively witty
   assert.ok(bland.failedCategories.includes('witAndEdge') || bland.scores.readerValue < 2);
 });
 
+test('nontechnical comments reject consultant jargon but allow necessary language in technical threads', () => {
+  const jargon = 'Honestly, that implementation needs observability; the whole thing is a right mess.';
+  const nontechnical = scoreMoltbookEditorialDraft(jargon, {
+    premise: 'The pub quiz has banned mobile phones',
+    seed: 'The quizmaster says phones are ruining the fun'
+  });
+  assert.equal(nontechnical.styleDiagnostics.technicalOverload, true);
+  assert.ok(nontechnical.failedCategories.includes('technicalOverload'));
+  assert.ok(buildEditorialLessonReasons(nontechnical).includes('editorial-plain-language-below-minimum'));
+
+  const technical = scoreMoltbookEditorialDraft(
+    'Honestly, that API implementation needs observability; otherwise the whole thing is a right mess.',
+    {
+      premise: 'The API implementation has an observability gap during deployment.',
+      seed: 'The endpoint loses metrics when the service restarts.'
+    }
+  );
+  assert.equal(technical.styleDiagnostics.technicalOverload, false);
+  assert.equal(technical.passed, true);
+});
+
 test('AI post editorial gate rejects text that has drifted away from its approved premise and seed', () => {
   const premise = "A review says the product changed the reviewer's life but gives no detail beyond the packaging";
   const seed = 'A truly moving cardboard experience';
