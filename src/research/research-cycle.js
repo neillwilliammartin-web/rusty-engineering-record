@@ -118,6 +118,7 @@ async function planDiscoveredFollowJobs({ now, settings, sources, repository, su
   const followedIds = new Set(followedRecords.map(record => String(record.subjectId ?? '')));
   const followedNames = new Set(observedFollowingNames
     .filter(name => typeof name === 'string').map(name => name.toLowerCase()));
+  const openFollowKeys = new Set(openJobs.map(job => job.idempotencyKey).filter(Boolean));
   const confirmedFollowStateIds = new Set(followStateRecords
     .filter(record => record?.evidence?.alreadyFollowing === true || record?.status === 'already-following')
     .map(record => String(record.subjectId ?? '')));
@@ -129,6 +130,7 @@ async function planDiscoveredFollowJobs({ now, settings, sources, repository, su
     const id = String(record.subjectId ?? '');
     const name = String(record.title ?? '');
     if (!id || !name || (record.score ?? 0) < 8 || followedIds.has(id) ||
+        openFollowKeys.has('follow-agent:' + id) ||
         confirmedFollowStateIds.has(id) || blockedIds.has(id) ||
         followedNames.has(name.toLowerCase()) ||
         (settings.ownAgentId && id === String(settings.ownAgentId)) ||
