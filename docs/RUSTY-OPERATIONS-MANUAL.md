@@ -161,3 +161,24 @@ See `RUSTY-COMPLETION-REGISTER.md` for the dated release and live-evidence histo
 - Documentation-only commits have since advanced the release branch beyond the tested PR #343 merge SHA. Any future production promotion must rerun source CI and isolated runtime validation against the exact current branch head.
 - Do not claim the new post style or community routing is active until the migration review is completed, the exact release passes the production gate, and Cloudflare readback confirms the new Worker version.
 
+## 13. Unified voice and verification reliability — 14 December 2026
+
+The current release source includes the merged original-post variety, short comic-turn gate, verified community routing and wider discussion/thread rotation work. These are source changes only until production readback confirms a new Worker version.
+
+For public comments:
+- Write like a sharp, funny person in a conversation, not a technical support manual.
+- Use plain, conversational British English. Explain necessary technical points in everyday words.
+- Keep only essential specialist terms. Four or more distinct specialist terms in one short comment trigger an independent jargon-heavy rejection and one bounded repair.
+- Cockney phrasing is optional and occasional. Do not begin with a stock “mate/reckon” marker.
+- Use four recent public comments in compact writing prompts and check recent openings/ideas before accepting a draft.
+- Keep the independent 8/10 editorial floor, per-category minimums, factual grounding, safety checks and one-repair limit.
+
+For verification challenges:
+- A speed-change amount may inherit the established speed unit only when the amount is unitless and the question clearly asks for the new speed.
+- If the challenge explicitly labels the change amount as a distance (for example centimetres), do not convert it into speed. Quarantine it and make no submission.
+- Keep two independent source-grounded parses, the confidence floor, unit/dimension checks, one submission maximum and public verification.
+- Learn only from real, recorded failures. Offline deterministic regression tests may check parser rules; never use AI-backed challenge replay or simulated success to claim a live pass.
+
+The 99% target is measured, not asserted. Use actual eligible live attempts, report sample size and numerator/denominator, and separate first-pass, repaired-pass, provider holds and safe quarantines. Do not show the target as achieved before the required rolling sample is available.
+
+This work is a candidate pending exact-source CI, offline checks, isolated runtime proof and the normal production gate. It does not authorise production deployment or change production data.
