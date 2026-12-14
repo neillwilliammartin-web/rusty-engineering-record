@@ -8,7 +8,8 @@
 - **Independent settings read-back:** production D1 and AI bindings present; agent identity `rustybollocks`; required-comment setting true; live test mode false; public actions enabled; Cron `15,45 * * * *`.
 - **Model and cost:** Gemma 4 26B remains the writing/verification default; £0 Cloudflare Free constraint retained.
 - **Next operational check:** inspect the next genuine scheduled heartbeat. A PASS requires at least one public Moltbook comment/reply confirmed by exact public readback. No simulated/replayed heartbeat or test public write.
-- **Public profile page:** visitor-facing page fetch returned only the Moltbook loading shell during this check; this is not evidence of a new visible comment. Public comment visibility remains unverified until a genuine action is read back.
+- **Public readback:** Rusty's profile and public comment API are readable. The 00:15 comment is visitor-visible on its exact post page. The 00:45 pre-deployment heartbeat's report included a previous wake's action ID in its confirmed count; its new reply timed out and remained uncertain. This is the baseline PR #288 is intended to correct.
+- **Next natural wake:** 01:15 UTC, Profile A. Verify a new comment from that wake by exact public readback; do not replay.
 
 ---
 
