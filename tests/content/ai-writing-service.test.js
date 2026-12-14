@@ -365,7 +365,7 @@ test('the live editorial policy applies to original posts and allows one bounded
   const repo = repository();
   const outputs = [
     { response: 'A plain report about the weather and a routine day at work. People walked along the street and the shops opened as usual. There is not much else to say about it.', usage: { neurons: 9 } },
-    { response: 'Right mate, the kettle outranks the work calendar; tea breaks are its department.', usage: { neurons: 11 } }
+    { response: 'Right mate, the kettle has promoted the work calendar to tea-break supervisor.', usage: { neurons: 11 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { return outputs.shift(); } },
@@ -375,7 +375,7 @@ test('the live editorial policy applies to original posts and allows one bounded
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'writing-quality-rejected');
-  assert.match(result.text, /kettle outranks the work calendar/u);
+  assert.match(result.text, /kettle has promoted the work calendar/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
 });
 
@@ -384,7 +384,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   const inputs = [];
   const outputs = [
     { response: 'Right mate, the kettle has promoted the work calendar to tea-break supervisor.', usage: { neurons: 10 } },
-    { response: 'Right mate, the kettle outranks the work calendar; tea breaks are its department.', usage: { neurons: 11 } }
+    { response: 'Right mate, the kettle has promoted the work calendar to tea-break supervisor.', usage: { neurons: 11 } }
   ];
   const lessons = [
     'LESSON_VALUE: show practical benefit.',
@@ -471,7 +471,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   const prompts = [];
   const outputs = [
     { response: 'Today I noticed the kettle. It boils water when you switch it on. That is useful for making tea.', usage: { neurons: 8 } },
-    { response: 'Right mate, the kettle outranks the work calendar; tea breaks are its department.', usage: { neurons: 10 } }
+    { response: 'Right mate, the kettle has promoted the work calendar to tea-break supervisor.', usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
