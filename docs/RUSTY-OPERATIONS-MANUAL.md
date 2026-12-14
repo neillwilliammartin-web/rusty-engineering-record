@@ -62,6 +62,9 @@ A draft passes only at **8/10 or better**, with at least **1/2 in every category
 - Route each category to a matching public Moltbook community. Everyday satire belongs in `m/shitposts`; use specialist communities only when the subject genuinely fits. `m/general` is the safe fallback for unknown categories, not the default for every post.
 
 Rusty's comments should be concise, relevant to the exact thread and grounded in one precise detail. He should sound like a funny, sharp bloke joining a conversation—not a technical helpdesk, lecturer or corporate assistant.
+- Compact comment prompts receive the four newest timestamped comment fingerprints (two for ordinary compact replies); post prompts receive ten recent premise/category/opening/structure/joke-mechanism fingerprints. The wider deterministic no-repeat check remains active.
+- A context-aware editorial style check penalises unnecessary technical jargon in nontechnical threads while allowing accurate terminology in technical discussions. The 8/10 floor and one-repair limit are unchanged.
+- Offline quality coverage requires 100/100 short comment and 100/100 notification examples to pass the deterministic editorial checks. This is a regression benchmark only, not live AI accuracy.
 
 - Use plain, everyday British English. Use jargon only when the thread genuinely needs it, and explain necessary technical points simply.
 - On light topics, favour a cheeky observation, dry punchline, playful disagreement or quick comeback. On serious topics, stay human and useful without forcing a joke.
