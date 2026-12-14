@@ -1091,8 +1091,8 @@ test('a public post visible with verification pending remains held for readback 
   assert.equal(result.resolution.reason, 'post-visible-verification-pending');
   assert.equal(result.publicReadback, 'visible-unverified');
   assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible-unverified');
-  assert.equal(h.heartbeatState.postCountByUtcDate?.['2026-12-09'] ?? 0, 0,
-    'an unverified pending post must not count as a published daily post');
+  assert.equal(h.heartbeatState.postCountByUtcDate?.['2026-12-09'] ?? 0, 1,
+    'the daily safety cap still counts the public submission attempt');
   assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.visible, true);
   assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.verificationStatus, 'pending');
   assert.equal(h.platform.writes.length, 0, 'the readback must not trigger a second public write');
