@@ -589,6 +589,20 @@ export function createMoltbookNotificationSynchronizer({
         notificationInboxReadErrorCode: notificationInboxReadError?.code ?? null,
         notificationInboxRetryAttempts: notificationInboxReadError?.retryAttempts ?? null,
         notificationInboxFallbackHostTried: notificationInboxReadError?.fallbackHostTried === true,
+        reason: notificationInboxReadFailed
+          ? (notificationInboxReadError?.message === 'Moltbook notifications response had no valid list.'
+            ? 'moltbook-notifications-response-had-no-valid-list'
+            : notificationInboxReadError?.code ?? 'notification-inbox-unavailable')
+          : null,
+        retryAttempts: notificationInboxReadError?.retryAttempts ?? null,
+        fallbackHostTried: notificationInboxReadError?.fallbackHostTried === true,
+        errorCode: notificationInboxReadError?.code ?? null,
+        errorStatus: notificationInboxReadError?.status ?? null,
+        failureCategory: notificationInboxReadError?.failureCategory ?? null,
+        errorEndpoint: notificationInboxReadError?.endpoint ?? null,
+        platformError: notificationInboxReadError?.platformError ?? null,
+        platformHint: notificationInboxReadError?.platformHint ?? null,
+        responseBodyKind: notificationInboxReadError?.responseBodyKind ?? null,
         homeActivityCommentsReported: homeActivityRows.reduce((total, row) => total + row.newNotificationCount, 0),
         commentsRecoveredFromHomeActivity: 0,
         draftAttempts: 0,
