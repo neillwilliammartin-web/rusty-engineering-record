@@ -720,6 +720,7 @@ test('scheduled heartbeat requires a comment and carries public confirmation acr
       return {
         job: { kind: 'thread-participation', id: 'visible-comment-1' },
         resolution: { state: 'visible' },
+        publicWrites: 1,
         heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:15:20.000Z' }
       };
     }
@@ -744,6 +745,30 @@ test('scheduled heartbeat requires a comment and carries public confirmation acr
   assert.equal(secondInput.isContinuation, true);
   assert.equal(secondInput.requireCommentPerHeartbeat, true);
   assert.equal(secondInput.commentConfirmedThisWake, true);
+});
+
+test('readback of an older visible comment does not satisfy the current wake comment requirement', async () => {
+  const store = repository();
+  const slot = '2026-12-11T03:45:00.000Z';
+  let continuation;
+  await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-11T03:45:10.000Z',
+    wakeAt: slot,
+    runId: 'older-comment-readback',
+    runStep: async input => {
+      continuation = input;
+      return {
+        job: { kind: 'thread-participation', id: 'comment-from-previous-wake', createdAt: '2026-12-11T03:15:20.000Z' },
+        resolution: { state: 'visible' },
+        publicWrites: 0,
+        reconciledExistingReservation: true,
+        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:45:20.000Z' }
+      };
+    }
+  });
+  assert.equal(continuation.commentConfirmedThisWake, false);
+  assert.deepEqual(store.state.activeLogicalHeartbeat.commentConfirmedWakeSlots ?? [], []);
 });
 
 test('both official research slots require a publicly confirmed comment before passing', async () => {
