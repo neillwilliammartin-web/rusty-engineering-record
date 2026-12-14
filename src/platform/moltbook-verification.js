@@ -1274,7 +1274,35 @@ function deriveRepeatedForceSourceSolution(challengeText, questionEvidence = nul
   const question = rawQuestion || derivedQuestion || questionEvidence;
   const numberWords = [...new Set([...NUMBER_WORD_VALUES.keys()].map(normalizeEvidence))]
     .sort((left, right) => right.length - left.length)
-    .map(word => word.replace(/[.*+?^${}()|[\\]\\]/gu, '\\function deriveGroundedEvidence(value, challengeText) {'));
+    .map(word => word.replace(/[.*+?^${}()|[\\]\\\\]/gu, '\\\\$&'));
+  const numberPattern = '(?:' + numberWords.join('|') + '|\\\\d+(?:\\\\.\\\\d+)?)';
+  const structure = new RegExp('eachlobster(?:um)?has(' + numberPattern +
+    ')newtons?clawforceand(' + numberPattern + ')lobster.*?pushtogether', 'u');
+  const match = structure.exec(normalizedSource);
+  const numberMatches = normalizedSource.match(new RegExp(numberPattern, 'gu')) ?? [];
+  if (!match || numberMatches.length !== 2 || !question ||
+      !normalizedSource.includes('whatstotalforce')) return null;
+  const operandA = parseLeadingNumberEvidence(match[1]);
+  const operandB = parseLeadingNumberEvidence(match[2]);
+  const sourceUnits = unitSignature(challengeText);
+  const operandUnits = unitSignature(match[1] + ' newtons');
+  if (!Number.isFinite(operandA) || operandA <= 0 ||
+      !Number.isFinite(operandB) || operandB <= 0 ||
+      !sourceUnits.startsWith('*') || sourceUnits !== operandUnits) return null;
+
+  return {
+    operandA,
+    operandB,
+    operator: '*',
+    confidence: 0.99,
+    aE: match[1] + ' newtons',
+    bE: match[2] + ' lobster',
+    opE: 'push together',
+    qE: question,
+    _evidenceDerivedFromSource: true
+  };
+}
+function deriveGroundedEvidence(value, challengeText) {'));
   const numberPattern = '(?:' + numberWords.join('|') + '|\\d+(?:\\.\\d+)?)';
   const structure = new RegExp('eachlobster(?:um)?has(' + numberPattern +
     ')newtons?clawforceand(' + numberPattern + ')lobster.*?pushtogether', 'u');
