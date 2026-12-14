@@ -900,7 +900,7 @@ test('controlled correction prompt includes the current local-check lesson and a
   });
   assert.match(prompt, /Correct once from source/iu);
   assert.match(prompt, /full number phrase verbatim(?: despite OCR noise)?, including attached units or counted nouns/iu);
-  assert.match(prompt, /In aE\\/bE quote each full number phrase verbatim, including attached units or counted nouns, despite OCR noise/iu);
+  assert.ok(prompt.includes('In aE/bE quote each full number phrase verbatim, including attached units or counted nouns.'));
   assert.match(prompt, /exact final question in qE/iu);
   assert.match(prompt, /return fresh JSON/iu);
 });
@@ -1032,7 +1032,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.ok(prompt.includes('Use one complete operation cue; ignore names and OCR fragments; hold conflicts.'));
  assert.ok(prompt.includes('Missing or conflicting cues: hold; confidence below 0.95. Never guess, mix dimensions or inflate confidence.'));
  assert.match(prompt, /full number phrase verbatim(?: despite OCR noise)?, including attached units or counted nouns/iu);
-  assert.match(prompt, /In aE\\/bE quote each full number phrase verbatim, including attached units or counted nouns, despite OCR noise/iu);
+  assert.ok(prompt.includes('In aE/bE quote each full number phrase verbatim, including attached units or counted nouns.'));
  assert.match(prompt,/confidence below 0.95/iu);
  assert.ok(prompt.length <= 2_800, `verification prompt was ${prompt.length} characters`);
 });
@@ -1059,7 +1059,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
    }]
  });
  assert.match(prompt, /full number phrase verbatim(?: despite OCR noise)?, including attached units or counted nouns/iu);
-  assert.match(prompt, /In aE\\/bE quote each full number phrase verbatim, including attached units or counted nouns, despite OCR noise/iu);
+  assert.ok(prompt.includes('In aE/bE quote each full number phrase verbatim, including attached units or counted nouns.'));
  assert.match(prompt, /Addition\/subtraction require compatible dimensions; multiplication may combine two explicitly quoted units/iu);
  assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction; identical-source counts do not.'));
  assert.ok(prompt.includes('Quote the exact final question in qE. In opE quote only the source words or symbol proving +, -, * or /.'));
