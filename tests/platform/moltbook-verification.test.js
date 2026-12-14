@@ -711,7 +711,7 @@ test('AI solver prompt includes the retired failure safeguards and asks for exac
  assert.equal(parsed.operandA,20);
  assert.match(prompt,/distractor/iu);
  assert.match(prompt,/compatible dimensions. An explicit scalar count may multiply one physical quantity/iu);
- assert.match(prompt,/An explicit accelerates\/slows by X may inherit one unambiguous speed unit/iu);
+ assert.match(prompt,/Only an explicit accelerates\/slows-by new-speed question may complete a distance-only change to the unique speed unit when its numerator matches/iu);
  assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
  assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
  assert.match(prompt,/Missing or conflicting cues/iu);
@@ -749,7 +749,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.match(prompt, /never guess or mix dimensions/iu);
  assert.match(prompt, /Compounds stay whole \(twenty-five=25\)/u);
  assert.match(prompt, /Factor of N means multiply/u);
- assert.match(prompt, /An explicit accelerates\/slows by X may inherit one unambiguous speed unit/u);
+ assert.match(prompt, /Only an explicit accelerates\/slows-by new-speed question may complete a distance-only change to the unique speed unit when its numerator matches/u);
  assert.match(prompt, /finite numeric operands/u);
  assert.ok(prompt.length <= 2_300, `verification prompt was ${prompt.length} characters`);
 });
