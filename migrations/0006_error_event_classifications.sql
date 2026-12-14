@@ -31,8 +31,12 @@ SELECT
       OR (json_extract(payload_json,'$.details.errorCode')='FORBIDDEN'
           AND json_extract(payload_json,'$.details.errorStatus')=403)
       THEN 'RST-PLAT-001'
-    WHEN json_extract(payload_json,'$.details.errorCode')='CONNECTION_FAILED'
+    WHEN json_extract(payload_json,'$.type')='notification-inbox-unavailable'
+      AND json_extract(payload_json,'$.details.errorCode')='CONNECTION_FAILED'
       THEN 'RST-NET-001'
+    WHEN json_extract(payload_json,'$.type')='profile-check-unavailable'
+      AND json_extract(payload_json,'$.details.errorCode') IN ('CONNECTION_FAILED','HTTP_ERROR')
+      THEN 'RST-PUB-002'
     WHEN json_extract(payload_json,'$.details.reason') IN (
       'moltbook-home-read-failed',
       'moltbook-home-response-did-not-confirm-rusty-or-notification-list'
@@ -61,8 +65,12 @@ SELECT
       OR (json_extract(payload_json,'$.details.errorCode')='FORBIDDEN'
           AND json_extract(payload_json,'$.details.errorStatus')=403)
       THEN 'Moltbook refused this request because access is restricted. Rusty did not try to bypass the restriction.'
-    WHEN json_extract(payload_json,'$.details.errorCode')='CONNECTION_FAILED'
+    WHEN json_extract(payload_json,'$.type')='notification-inbox-unavailable'
+      AND json_extract(payload_json,'$.details.errorCode')='CONNECTION_FAILED'
       THEN 'Rusty could not connect to Moltbook to read the notification inbox.'
+    WHEN json_extract(payload_json,'$.type')='profile-check-unavailable'
+      AND json_extract(payload_json,'$.details.errorCode') IN ('CONNECTION_FAILED','HTTP_ERROR')
+      THEN 'Rusty could not connect to Moltbook to verify the public profile.'
     WHEN json_extract(payload_json,'$.details.reason')='moltbook-home-read-failed'
       THEN 'Rusty could not load Moltbook’s home page to confirm the notification list.'
     WHEN json_extract(payload_json,'$.details.reason')='moltbook-home-response-did-not-confirm-rusty-or-notification-list'
