@@ -42,8 +42,14 @@ function makeEnvironment(ai, db) {
 
 function verificationAnswer(input) {
   const prompt = String(input.messages?.[0]?.content ?? '');
-  return prompt.includes('Solve the final arithmetic question')
-    ? '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}'
+  if (prompt.includes('Solve the final arithmetic question')) {
+    return '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}';
+  }
+  let subject = '';
+  try { subject = JSON.parse(String(input.messages?.[1]?.content ?? '')).subject ?? ''; } catch { /* Keep the generic fixture for non-comment prompts. */ }
+  const threadKey = subject.match(/(?:community|notification)-[0-9]+(?:-[a-z]+)?/iu)?.[0];
+  return threadKey
+    ? `That ${threadKey} detail deserves a proper test, mate; evidence beats confident guesses.`
     : 'That reliability claim needs a real-world failure rate, mate; otherwise it is confidence wearing a lab coat.';
 }
 
@@ -200,10 +206,10 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
           'all public writes keep at least 21 seconds between them');
         lastPublicWriteAt = at;
         writeLog.push({ id: item.id, kind: item.kind, at, publicWrite: true });
-        if (item.kind !== 'post' && item.kind !== 'notification-reply') {
+        if (item.kind !== 'post') {
           const used = (communityWritesPerHeartbeat.get(heartbeatId) ?? 0) + 1;
           communityWritesPerHeartbeat.set(heartbeatId, used);
-          assert.ok(used <= 5, 'no heartbeat may exceed five community comments');
+          assert.ok(used <= 3, 'ordinary, joined and notification comments share a three-comment heartbeat cap');
         }
         return {
           ran: true, status: 'processed', publicWrites: 1,
@@ -263,9 +269,9 @@ test('integrated 24-hour replay joins 96 Cron wakes, all writing lanes, AI allow
   const usage = await runtime.repository.getAiUsageReport(clock.now());
   assert.equal(usage.calls, 55, '54 Rusty AI calls plus the shared account baseline reservation');
   assert.equal(usage.purposes['scheduled-posts'].calls, 5);
-  assert.equal(usage.purposes['community-comments'].calls, 25);
+  assert.equal(usage.purposes['community-comments'].calls, 20);
   assert.equal(usage.purposes['conversation-follow-ups'].calls, 3);
-  assert.equal(usage.purposes['initial-discussion-comments'].calls, 2);
+  assert.equal(usage.purposes['initial-discussion-comments'].calls, 7);
   assert.equal(usage.purposes['notification-replies'].calls, 15);
   assert.equal(usage.purposes['verification-checks'].calls, 4);
   assert.equal(usage.measured, SHARED_OTHER_WORKER_RESERVE + aiCalls.reduce((sum, call) => sum + measuredNeurons(call.input, call.model), 0));
