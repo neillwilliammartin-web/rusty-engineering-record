@@ -2014,13 +2014,13 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       correction,
       'Puzzle:', JSON.stringify(puzzle)
     ].filter(Boolean);
-    const basePrompt = promptParts.join('\\n');
+    const basePrompt = promptParts.join('\n');
     if (basePrompt.length > 2_300) return null;
     const lessonBudget = Math.max(0, 2_300 - basePrompt.length - 1);
     // Include whole lesson sentences only; never send misleading fragments.
     const completeLessons = lessons.length <= lessonBudget ? lessons : '';
     const prompt = completeLessons
-      ? basePrompt.replace('\\nPuzzle:', '\\n' + completeLessons + '\\nPuzzle:')
+      ? basePrompt.replace('\nPuzzle:', '\n' + completeLessons + '\nPuzzle:')
       : basePrompt;
     if (prompt.length > 2_300) return null;
     const r = await ai.run(model, {
