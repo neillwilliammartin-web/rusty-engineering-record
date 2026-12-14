@@ -76,7 +76,7 @@ test('AI writer reserves before inference and settles measured neurons', async (
     assert.ok(input.messages[0].content.includes('wet biscuit'));
     assert.equal(input.reasoning_effort, 'low');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
-    return { response: "That queue's a wet biscuit, but tracking arrivals beats another pointless meeting.", usage: { neurons: 23.75 } };
+    return { response: "Blimey, that queue's a wet biscuit, but tracking arrivals could save lunch from another meeting.", usage: { neurons: 23.75 } };
   } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'comment', subject: 'A thread about queue delays and repeated meetings', context: 'The queue keeps backing up because no one tracks arrival times.', sourceText: 'The thread discusses queue delays, arrival times and repeated meetings.' });
   assert.equal(called, true);
@@ -468,7 +468,7 @@ test('scheduled-post compact prompt carries the ten newest creative fingerprints
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
-      return { response: "The office kettle called a meeting, but its tea-break policy is daft.", usage: { neurons: 14 } };
+      return { response: "The kettle outranks the work calendar, but proper tea breaks could save the office.", usage: { neurons: 14 } };
     } },
     repository: repo, clock, enforceEditorialScore: true
   });
