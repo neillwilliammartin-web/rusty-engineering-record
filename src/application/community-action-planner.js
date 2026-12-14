@@ -143,12 +143,11 @@ export function planCommunityActionJobs({
   const persistedFollowCount = budgetSnapshot === null ? followsToday : budgetSnapshot.buckets?.follow?.committed;
   const persistedCommentCount = budgetSnapshot === null ? ordinaryCommentsToday : budgetSnapshot.buckets?.ordinary_comment?.committed;
   const followSlots = Math.max(0, followLimit - count(persistedFollowCount, 'persisted follow count'));
-  const persistedJoinedCount = count(persistedCommentCount, 'persisted ordinary comment count');
+  // The shared snapshot already includes joined discussions, ordinary
+  // comments and notification replies. Subtracting the joined sub-bucket again
+  // would recreate the very hidden 30-action ceiling this planner must avoid.
   const sharedCount = count(sharedCommentRepliesToday, 'shared comment/reply count');
-  const commentSlots = Math.min(
-    Math.max(0, commentLimit - persistedJoinedCount),
-    Math.max(0, COMMENT_POLICY.PER_DAY - sharedCount)
-  );
+  const commentSlots = Math.max(0, Math.min(commentLimit, COMMENT_POLICY.PER_DAY) - sharedCount);
   const jobs = [];
   const held = [];
 
