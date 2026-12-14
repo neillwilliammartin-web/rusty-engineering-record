@@ -245,6 +245,7 @@ export function createRustyWorkerRuntime(env, {
     : null;
   let sharedDraftHistoryPromise;
   let sharedPublicActionHistoryPromise;
+  let sharedRecentCommentHistory;
   let sharedResearchRecordsPromise;
   let sharedCreativeHistory;
   let sharedWritingLessons;
@@ -273,6 +274,14 @@ export function createRustyWorkerRuntime(env, {
       sharedPublicActionHistoryPromise,
       sharedResearchRecordsPromise
     ]);
+    const recentComments = publicActionHistory
+      .filter(item => ['ordinary-comment', 'thread-participation', 'notification-reply', 'comment'].includes(item?.kind))
+      .filter(item => item?.transportOutcome === 'accepted' || item?.publicReadback?.visible === true)
+      .filter(item => typeof item.publicText === 'string' && item.publicText.trim())
+      .sort((a, b) => Date.parse(b.createdAt ?? 0) - Date.parse(a.createdAt ?? 0))
+      .slice(0, 4)
+      .map(item => ({ text: item.publicText.slice(0, 220) }));
+    sharedRecentCommentHistory ??= recentComments;
     sharedCreativeHistory ??= [...history, ...researchRecords.filter(item => item.kind === 'creative-use' && item.status === 'used')];
     sharedWritingLessons ??= researchRecords.filter(item => item.kind === 'writing-draft-learning' && item.status === 'rejected').slice(0, 12);
     const creative = buildInspirationContext({
@@ -292,22 +301,18 @@ export function createRustyWorkerRuntime(env, {
       research: creative.research.slice(0, limits.maxResearch ?? 1).map(item => ({ id: item.id, kind: item.kind ?? null, title: String(item.title ?? '').slice(0, 70), summary: String(item.summary ?? '').slice(0, 100), source: String(item.source ?? '').slice(0, 60), sourceUrl: item.sourceUrl ?? item.url ?? null, publishedAt: item.publishedAt ?? null })),
       cockneyVocabulary: creative.cockneyVocabulary.slice(0, limits.maxVocabulary ?? 3).map(item => ({ phrase: String(item.phrase ?? '').slice(0, 30), meaning: String(item.meaning ?? '').slice(0, 35), category: item.category ?? null })),
       ideaPromptPool: creative.ideaPromptPool.slice(0, limits.maxIdeaPromptPool ?? 1).map(item => ({ id: item.id, premise: String(item.premise ?? '').slice(0, 100), category: item.category ?? null })),
-      recentHistory: (() => {
-        const recentComments = publicActionHistory
-          .filter(item => ['ordinary-comment', 'thread-participation', 'notification-reply', 'comment'].includes(item?.kind))
-          .filter(item => item?.transportOutcome === 'accepted' || item?.publicReadback?.visible === true)
-          .filter(item => typeof item.publicText === 'string' && item.publicText.trim())
-          .sort((a, b) => Date.parse(b.createdAt ?? 0) - Date.parse(a.createdAt ?? 0))
-          .slice(0, 4)
-          .map(item => ({ text: item.publicText.slice(0, 220) }));
-        if (lane === 'scheduled-post') return history
-          .filter(item => typeof item?.text === 'string' && item.text.trim())
-          .slice(0, 4).map(item => ({ text: item.text.slice(0, 220) }));
-        if (lane === 'research-recommendation') return [];
-        return recentComments;
-      })(),
+      recentHistory: lane === 'scheduled-post'
+        ? history.filter(item => typeof item?.text === 'string' && item.text.trim())
+          .slice(0, 4).map(item => ({ text: item.text.slice(0, 220) }))
+        : lane === 'research-recommendation' ? [] : sharedRecentCommentHistory,
       writingFeedbackRules: buildWritingQualityFeedbackRules(sharedWritingLessons)
     };
+  };
+
+  const rememberRecentComment = (drafted) => {
+    const text = typeof drafted?.text === 'string' ? drafted.text.trim() : '';
+    if (!text) return;
+    sharedRecentCommentHistory = [{ text: text.slice(0, 220) }, ...(sharedRecentCommentHistory ?? [])].slice(0, 4);
   };
 
   const recordWritingDraftFeedback = async (input, result, kind, lane) => {
@@ -414,6 +419,7 @@ export function createRustyWorkerRuntime(env, {
       maxOutputTokens: input.maxOutputTokens ?? (kind === 'post' ? 320 : lane === 'community-comment' ? 512 : 400),
       compactPrompt: input.compactPrompt ?? (kind === 'post' ? 'scheduled-post' : undefined)
     });
+    if (kind === 'comment' && drafted?.accepted === true) rememberRecentComment(drafted);
     if (drafted?.accepted !== true) await recordWritingDraftFeedback(input, drafted, kind, lane);
     await recordWritingDraftOutcome(input, drafted, kind, lane);
     return drafted;
@@ -481,6 +487,7 @@ export function createRustyWorkerRuntime(env, {
         rules: (input.writingBrief?.rules ?? []).slice(0, 5)
       }
     });
+    if (drafted?.accepted === true) rememberRecentComment(drafted);
     // Persist sanitised QA lessons so later notification and ordinary writing routes improve too.
     if (!drafted || drafted.accepted !== true) {
       await recordWritingDraftFeedback(input, drafted, 'comment', 'notification-reply');
