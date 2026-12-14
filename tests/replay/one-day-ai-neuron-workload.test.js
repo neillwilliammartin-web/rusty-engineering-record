@@ -120,7 +120,7 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
   }
 
   assert.equal(accepted.length, 95);
-  assert.ok(accepted.every(result => result.accepted === true));
+  assert.ok(accepted.every(result => result.accepted === true), JSON.stringify(accepted.flatMap((result, index) => result.accepted === true ? [] : [{ index, reason: result.reason, diagnostics: result.draftDiagnostics ?? result.editorialReview ?? result.reservationDiagnostics }])));
   assert.equal(calls.length, 170);
   assert.ok(calls.every(call => call.input.reasoning_effort === 'low'));
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
