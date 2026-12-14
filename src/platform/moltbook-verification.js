@@ -1205,7 +1205,8 @@ export function debugRepeatedForceSourceChallenge(challengeText, questionEvidenc
     match: match ? { whole: match[0], a: match[1], b: match[2] } : null,
     parsedA: match ? parseLeadingNumberEvidence(match[1]) : null,
     parsedB: match ? parseLeadingNumberEvidence(match[2]) : null,
-    forceUnit: unitSignature('newtons')
+    forceUnit: unitSignature('newtons'),
+    sourceUnitSignature: unitSignature(challengeText)
   };
 }
 
