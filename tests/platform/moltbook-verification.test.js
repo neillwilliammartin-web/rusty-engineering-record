@@ -127,6 +127,59 @@ test('does not submit a distance-only speed delta when the independent parse dis
   assert.ok(calls.length >= 2);
 });
 
+test('matches digit evidence to one exact spelled-out source number without repairing the parse', async () => {
+  const challengeText = String.raw`A] Lobster exerts TwEnTy FiVe] NeWtOnS~ PlUs+ FiFtEeN} NeWtOnS< during a fight. HoW^ MuCh] ToTaL} ClAw| FoRcE?`;
+  const interpretation = {
+    operandA: 25, operandB: 15, operator: '+', confidence: 1,
+    aE: '25 Newtons', bE: '15 Newtons', opE: 'plus',
+    qE: 'How much total claw force?'
+  };
+  const passes = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-numeric-evidence',
+    clock: () => Date.parse('2026-12-14T03:00:00.000Z'),
+    solveChallenge: async (_text, context) => { passes.push(context.pass); return interpretation; },
+    fetchImpl: async () => { submissions += 1; throw new Error('ambiguous force direction must never submit'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_offline_numeric_evidence',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T03:05:00.000Z'
+  } } });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
+  assert.deepEqual(passes, [1, 2], 'identical grounded force-direction failures must not spend repair calls');
+  assert.ok(result.verificationAttempts.every(attempt => attempt.localCheckFailures.includes('force-direction-ambiguous')));
+  assert.equal(submissions, 0);
+});
+
+test('matches numeric evidence to a spelled-out source value but keeps an incomplete force product held', async () => {
+  const challengeText = String.raw`The claw force is ThIrTy TwO NeW/ToNs and its push makes a wave with velocity of FoUr. What is the multiplication product?`;
+  const interpretation = {
+    operandA: 32, operandB: 4, operator: '*', confidence: 0.95,
+    aE: '32 Newtons', bE: '4', opE: 'multiplication product',
+    qE: 'What is the multiplication product?'
+  };
+  const passes = [];
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-incomplete-force-product',
+    clock: () => Date.parse('2026-12-14T03:00:00.000Z'),
+    solveChallenge: async (_text, context) => { passes.push(context.pass); return interpretation; },
+    fetchImpl: async () => { submissions += 1; throw new Error('incomplete physical evidence must never submit'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_offline_incomplete_product',
+    challenge_text: challengeText,
+    expires_at: '2026-12-14T03:05:00.000Z'
+  } } });
+  assert.equal(result.status, 'quarantined');
+  assert.deepEqual(passes, [1, 2]);
+  assert.equal(submissions, 0);
+  assert.ok(result.verificationAttempts.every(attempt => attempt.localCheckFailures.length > 0));
+});
+
 test('recognises the live OCR challenge as a length/speed conflict when the model abbreviates its evidence', async () => {
   const challengeText = String.raw`A] lOoO b-StErRr S^wImS\\\\ aT tWeNtY tHrEe{ cEeNtIiMeTeRs} /pEr ~sEeCoNd, Um- aCcElErAtEs| bY sEvEn< cEeNtI meTeRs>, wHaT| iS tHe- nEw~ sPeEd?`;
   const parses = [];

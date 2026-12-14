@@ -453,6 +453,38 @@ function collapseRepeatedLetters(value) {
     .replace(/([elo])\1{2,}/gu, '$1$1');
 }
 
+function numericEvidenceOccursInSource(source, evidence) {
+  // Models often render a spelled-out source number as digits ("twenty five"
+  // -> "25"). Accept that representation only when one exact source number
+  // phrase has the same value and its attached unit text also matches.
+  const match = String(evidence ?? '').trim().match(/^([+-]?\d[\d,]*(?:\.\d+)?)(.*)$/u);
+  if (!match) return false;
+  const expected = Number(match[1].replace(/,/gu, ''));
+  if (!Number.isFinite(expected)) return false;
+  const suffix = normalizeEvidence(match[2]);
+  const tokens = normalizeCueTokens(source);
+  let matches = 0;
+  for (let start = 0; start < tokens.length; start += 1) {
+    const number = numberWordMatch(tokens, start);
+    if (!number || number.ambiguous || number.distance !== 0 || number.value !== expected) continue;
+    if (!suffix) {
+      matches += 1;
+      continue;
+    }
+    let joined = '';
+    for (let size = 1; size <= 8 && start + number.size + size <= tokens.length; size += 1) {
+      joined += tokens[start + number.size + size - 1];
+      const normalized = normalizeEvidence(joined);
+      if (normalized === suffix) {
+        matches += 1;
+        break;
+      }
+      if (normalized.length > suffix.length + 3) break;
+    }
+  }
+  return matches === 1;
+}
+
 function evidenceOccursInSource(source, evidence) {
   const phraseTokens = normalizeCueTokens(evidence);
   const sourceTokens = normalizeCueTokens(source);
@@ -469,7 +501,7 @@ function evidenceOccursInSource(source, evidence) {
       if (joined.length > phrase.length + 4) break;
     }
   }
-  return false;
+  return numericEvidenceOccursInSource(source, evidence);
 }
 
 function containsNoisyTerm(value, terms) {
@@ -2140,12 +2172,15 @@ export function createMoltbookVerificationHandler({
     const sourceHasExplicitOperationCue = operationCuePhrases.some(phrase =>
       explicitOperationCuePhrases.has(phrase));
     const repeatedGroundedOperationFailure = Boolean(sharedDeterministicFailure) &&
-      (sharedDeterministicFailure === 'force-direction-ambiguous' || !sourceHasExplicitOperationCue) &&
       attempts[0].operandA === attempts[1].operandA &&
       attempts[0].operandB === attempts[1].operandB &&
       attempts[0].operator === attempts[1].operator &&
-      attempts[0].evidence?.operation === attempts[1].evidence?.operation &&
-      attempts[0].evidence?.question === attempts[1].evidence?.question;
+      attempts[0].evidence?.operandA === attempts[1].evidence?.operandA &&
+      attempts[0].evidence?.operandB === attempts[1].evidence?.operandB &&
+      (sharedDeterministicFailure === 'force-direction-ambiguous' ||
+        (!sourceHasExplicitOperationCue &&
+          attempts[0].evidence?.operation === attempts[1].evidence?.operation &&
+          attempts[0].evidence?.question === attempts[1].evidence?.question));
 
     // Rusty gets one bounded correction opportunity for correctable local
     // failures. The failed checks are fed back as learning guidance; no answer
