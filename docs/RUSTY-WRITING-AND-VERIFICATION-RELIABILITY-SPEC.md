@@ -166,3 +166,8 @@ The operating target is **at least 99%** for both challenge verification and fin
 - Verification learning is bounded to the five most recent distinct failure lessons in the compact prompt. The complete base prompt continues to enforce every non-negotiable evidence and safety rule, so accumulated history cannot crowd out a live challenge or cause a solver call to be silently skipped.
 - The 99% writing and verification targets remain measured SLOs, not promises. Keep the 8/10 five-category editorial floor, one-repair maximum, 0.95 confidence floor, dimensional checks, one-use submission rule and public readback unchanged. Use only natural live outcomes for SLO reporting; never use challenge replays or synthetic drafts to inflate rates.
 
+### Additional style and dimensional safeguards
+
+- A short comment containing four or more distinct specialist terms is classified as jargon-heavy and receives one targeted repair. Essential specialist vocabulary remains permitted; the goal is readable explanation, not banning technical subjects.
+- Explicit distance-only speed-change amounts are not eligible for unit completion. Only an amount with no explicit unit may inherit the one grounded speed unit for a clear new-speed question. This rule is enforced locally before submission.
+- These additions do not change the 8/10 editorial threshold, per-category minimum, one-repair limit, two independent verification parses, confidence floor, one-submit maximum or public-success requirement.
