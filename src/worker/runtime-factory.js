@@ -151,7 +151,12 @@ export function createRustyWorkerRuntime(env, {
   if (!clock || typeof clock.now !== 'function') throw new TypeError('runtime clock is required');
   if (draftNotificationReply !== null && typeof draftNotificationReply !== 'function') throw new TypeError('notification reply writer must be a function');
 
-  const readClient = createMoltbookReadClient({ apiKey, fetchImpl: runtimeFetch });
+  const readClient = createMoltbookReadClient({
+    apiKey, fetchImpl: runtimeFetch,
+    // Isolated no-network proofs must fail immediately rather than spend the
+    // production GET retry budget against a deliberately blocked fetch.
+    connectionRetries: env.RUSTY_ISOLATED_NO_NETWORK === 'true' ? 0 : 3
+  });
   let verificationHandler = null;
   const verificationAdapter = async (response, context) => verificationHandler
     ? verificationHandler(response, context)
