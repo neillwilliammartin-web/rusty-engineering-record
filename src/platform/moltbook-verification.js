@@ -979,7 +979,7 @@ function finiteOperand(value) {
 }
 
 const OPERATION_CUES = Object.freeze({
-  '+': /(?:receiv\w*more|plus|ad(?:s|ed|ing)?|sum|altogether|inall|combined|together|increaseby|increasesby|increasingby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby|samedirection)/u,
+  '+': /(?:receiv\w*more|plus|ad(?:s|ed|ing)?|sum|altogether|inall|combined|increaseby|increasesby|increasingby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby|samedirection)/u,
   '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|grabs?away|slowsby|reducedby|reduces(?:the)?forceby|reduces|reducespeedby|reducesspeedby|reducesspedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
   '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|product(?:of)?|factorof|forcedistance|triple|triples|tripled|tripling|uses?twoclaw(?:s)?)/u,
   '/': /(?:dividedby|quotient|over)/u
@@ -1096,6 +1096,84 @@ function deriveExplicitScalarMultiplier(challengeText) {
   return null;
 }
 
+
+function normaliseForceSourceEntity(value) {
+  return String(value ?? '')
+    .replace(/loobster/gu, 'lobster')
+    .replace(/lobors?$/u, 'lobster')
+    .replace(/s$/u, '');
+}
+
+function matchLeadingChallengeNumber(value) {
+  const normalized = String(value ?? '');
+  const entries = [...NUMBER_WORD_VALUES.entries()]
+    .map(([phrase, number]) => ({ phrase: normalizeEvidence(phrase), number, display: phrase }))
+    .filter(item => item.phrase)
+    .sort((left, right) => right.phrase.length - left.phrase.length);
+  const wordMatch = entries.find(item => normalized.startsWith(item.phrase));
+  if (wordMatch) {
+    let display = wordMatch.display;
+    for (const [tensWord, tensValue] of Object.entries(TENS_NUMBER_WORDS)) {
+      if (wordMatch.number > tensValue && wordMatch.number < tensValue + 10) {
+        const unitWord = Object.entries(SMALL_NUMBER_WORDS)
+          .find(([, unitValue]) => unitValue === wordMatch.number - tensValue)?.[0];
+        if (unitWord) display = tensWord + ' ' + unitWord;
+        break;
+      }
+    }
+    return { ...wordMatch, display };
+  }
+  const numeric = normalized.match(/^(\d+(?:\.\d+)?)/u);
+  return numeric ? { phrase: numeric[1], number: Number(numeric[1]), display: numeric[1] } : null;
+}
+
+// A same-source count is a scalar multiplier only when the wording names
+// one source, gives its force, then counts that same source pushing together.
+function deriveCountedForceSourceScale(challengeText) {
+  const source = normalizeEvidence(challengeText);
+  const eachIndex = source.indexOf('each');
+  if (eachIndex < 0 || source.indexOf('each', eachIndex + 4) >= 0) return null;
+  const hasIndex = source.indexOf('has', eachIndex + 4);
+  if (hasIndex < 0) return null;
+  let sourceEntity = source.slice(eachIndex + 4, hasIndex);
+  if (sourceEntity.endsWith('um')) sourceEntity = sourceEntity.slice(0, -2);
+  sourceEntity = normaliseForceSourceEntity(sourceEntity);
+  if (sourceEntity.length < 5) return null;
+
+  const afterHas = source.slice(hasIndex + 3);
+  const magnitude = matchLeadingChallengeNumber(afterHas);
+  if (!magnitude || magnitude.number <= 0) return null;
+  const afterMagnitude = afterHas.slice(magnitude.phrase.length);
+  const unit = afterMagnitude.match(/^newtons?/u);
+  if (!unit) return null;
+  const afterUnit = afterMagnitude.slice(unit[0].length);
+  const andIndex = afterUnit.indexOf('and');
+  if (andIndex < 0) return null;
+  const afterAnd = afterUnit.slice(andIndex + 3);
+  const count = matchLeadingChallengeNumber(afterAnd);
+  if (!count || count.number <= 1) return null;
+  const afterCount = afterAnd.slice(count.phrase.length);
+  const pushIndex = afterCount.indexOf('pushtogether');
+  if (pushIndex < 0) return null;
+  const countedEntityText = afterCount.slice(0, pushIndex);
+  const normalizedCountedEntity = normaliseForceSourceEntity(countedEntityText);
+  if (!normalizedCountedEntity.startsWith(sourceEntity)) return null;
+  const remainder = normalizedCountedEntity.slice(sourceEntity.length);
+  if (!['', 's', sourceEntity, sourceEntity + 's'].includes(remainder)) return null;
+
+  const question = deriveQuestionEvidence(challengeText);
+  if (!question || !normalizeEvidence(question).includes('totalforce')) return null;
+  if (physicalDimension(challengeText) !== 'force' || unitSignature(challengeText) !== '*newton') return null;
+
+  const aE = magnitude.display + ' newtons';
+  const bE = count.display + ' ' + sourceEntity;
+  const opE = 'push together';
+  if (!evidenceOccursInSource(challengeText, aE) ||
+      !evidenceOccursInSource(challengeText, bE) ||
+      !evidenceOccursInSource(challengeText, opE)) return null;
+  return { operandA: magnitude.number, operandB: count.number, aE, bE, opE, qE: question };
+}
+
 function deriveGroundedOperandEvidence(value, challengeText) {
   if (!Number.isFinite(value)) return null;
   const source = normalizeEvidence(challengeText);
@@ -1199,6 +1277,17 @@ function deriveGroundedEvidence(value, challengeText) {
   const detectedOperations = Object.entries(OPERATOR_INFERENCE_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText))
     .map(([operator]) => operator);
+  const countedForceScale = detectedOperations.length === 0 ? deriveCountedForceSourceScale(challengeText) : null;
+  if (countedForceScale && ['+', '*'].includes(item.operator) &&
+      finiteOperand(item.operandA) === countedForceScale.operandA &&
+      finiteOperand(item.operandB) === countedForceScale.operandB &&
+      Number.isFinite(item.confidence) && item.confidence >= 0.95) {
+    item = { ...item, ...countedForceScale, operator: '*', _evidenceDerivedFromSource: true };
+    existing.aE = countedForceScale.aE;
+    existing.bE = countedForceScale.bE;
+    existing.opE = countedForceScale.opE;
+    existing.qE = countedForceScale.qE;
+  }
   // Recover an omitted or contradictory operator only from an actual
   // arithmetic symbol placed between the two separately quoted operands.
   // A symbol elsewhere in the puzzle is not sufficient evidence.
@@ -1248,7 +1337,9 @@ function deriveGroundedEvidence(value, challengeText) {
     OPERATOR_EVIDENCE_ALIASES[groundedOperator].includes(normalizeEvidence(existing.opE)));
   const existingOperationSupportsModelOperator = Boolean(groundedOperator && existing.opE &&
     (existing.opE === groundedOperator ||
-      operationCueMatches(OPERATION_CUES[groundedOperator], existing.opE)));
+      operationCueMatches(OPERATION_CUES[groundedOperator], existing.opE) ||
+      (groundedOperator === '*' && countedForceScale &&
+        normalizeEvidence(existing.opE) === normalizeEvidence(countedForceScale.opE))));
   const existingAIsGrounded = Boolean(existing.aE && evidenceOccursInSource(challengeText, existing.aE));
   const existingBIsGrounded = Boolean(existing.bE && evidenceOccursInSource(challengeText, existing.bE));
   if (existingAIsGrounded && existingBIsGrounded && existing.opE && questionEvidence &&
@@ -1423,6 +1514,12 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   }
   const detectedOperations = Object.entries(OPERATION_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText)).map(([operator]) => operator);
+  const countedForceScale = detectedOperations.length === 0 ? deriveCountedForceSourceScale(challengeText) : null;
+  const countedForceScaleEvidence = Boolean(countedForceScale && value.operator === '*' &&
+    operandA === countedForceScale.operandA && operandB === countedForceScale.operandB &&
+    normalizeEvidence(rawEvidence.operandA) === normalizeEvidence(countedForceScale.aE) &&
+    normalizeEvidence(rawEvidence.operandB) === normalizeEvidence(countedForceScale.bE) &&
+    normalizeEvidence(rawEvidence.operation) === normalizeEvidence(countedForceScale.opE));
   if (detectedOperations.length > 1 || (detectedOperations.length === 1 && detectedOperations[0] !== value.operator)) return fail('multiple-or-conflicting-operation-cues');
   // "Total force" is a source-grounded request for a resultant, but it
   // does not establish vector direction. Recognise it as operation evidence
@@ -1431,7 +1528,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     operationCueMatches(/totalforce/u, rawEvidence.operation) &&
     operationCueMatches(/totalforce/u, challengeText);
   const sourceCueSupportsOperator = (detectedOperations.length === 1 && detectedOperations[0] === value.operator) ||
-    totalForceEvidence || speedTimeProduct || torqueProduct;
+    totalForceEvidence || speedTimeProduct || torqueProduct || countedForceScaleEvidence;
   const symbolSupportsOperator = operatorSymbolBetweenEvidence(
     challengeText, rawEvidence.operandA, rawEvidence.operandB, rawOperationEvidence
   );
@@ -1452,7 +1549,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\\d+more|ads?\w+more)/u, rawEvidence.operation + ' ' + challengeText) &&
     /(?:newforce|newtotal|totalforce|now|after)/u.test(questionAndSource);
   const explicitForceScale = value.operator === '*' &&
-    operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText) &&
+    (countedForceScaleEvidence || operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, rawEvidence.operation + ' ' + challengeText)) &&
     /(?:newforce|newtotal|totalforce|resultingforce|force)/u.test(questionAndSource);
   if (asksForce && !hasForceDirection && !explicitForceReduction && !explicitForceIncrease && !explicitForceScale && !torqueProduct) return fail('force-direction-ambiguous');
   if (evidence.operandA === evidence.operandB && countOccurrences(source, evidence.operandA) < 2) return fail('same-operand-evidence-not-distinct');
@@ -1771,9 +1868,9 @@ export function buildVerificationLearningGuidance(records = []) {
   return bounded.join('\n');
 }
 const VERIFICATION_PROMPT_LESSONS = Object.freeze({
-  'operand-or-question-evidence-not-grounded': 'Quote operands and question.',
+  'operand-or-question-evidence-not-grounded': 'Quote source number words verbatim; never convert them to digits. Include the attached unit or counted noun to distinguish repeated values.',
   'scrambled-source-evidence': 'Read through case, punctuation and repeated-letter noise; quote the original source spans exactly.',
-  'numeric-operand-evidence-mismatch': 'Match each number phrase.',
+  'numeric-operand-evidence-mismatch': 'Keep compound numbers whole and match each value to its exact source phrase and unit or counted object.',
   'unit-evidence-mismatch': 'A distance-only speed change needs one matching source speed numerator and an explicit new-speed question.',
   'operand-dimensions-conflict': 'Never mix dimensions.',
   'multiple-or-conflicting-operation-cues': 'One cue; conflicts hold.',
@@ -1782,7 +1879,7 @@ const VERIFICATION_PROMPT_LESSONS = Object.freeze({
   'operation-symbol-or-cue-not-grounded': 'Total is not a cue.',
   'force-direction-ambiguous': 'Force direction explicit.',
   'same-operand-evidence-not-distinct': 'Operands must be distinct.',
-  'invalid-operands-operator-or-confidence': 'Finite values; confidence >=0.95.',
+  'invalid-operands-operator-or-confidence': 'Finite values; confidence >=0.95; never inflate confidence.',
   'solver-output-not-object': 'Return JSON object only.',
   'answer-out-of-range': 'Recalculate; check range.'
 });
@@ -1885,11 +1982,11 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Choose two source-grounded numeric operands with compatible dimensions. An explicit scalar count may multiply one physical quantity; it is dimensionless and preserves the unit of that quantity.',
       'Read deliberately scrambled text through random capitals, inserted punctuation, spacing and repeated letters; these are presentation noise, not new words or operations. Quote the original source spans exactly in evidence fields.',
       'For number words, convert only the operand value to a number; keep aE/bE as the exact original words and attached unit, never rewrite the evidence as digits. Keep a count separate from a physical quantity.',
-      'Quote full numeric phrases exactly in aE/bE; include only attached units. Never use unit names or dimension labels as operands.',
+      'aE/bE are source evidence, not conversions: if text says “thirty two”, quote “thirty two”, not 32. Include the attached unit or counted noun to distinguish repeated numbers; never use a unit as an operand.',
       'Quote the exact final question in qE and the shortest source phrase proving the operation in opE; if none, hold.',
-      'Compounds stay whole (twenty-five=25); Factor of N means multiply; total alone is not an operation cue. A stated count of identical force sources multiplies the per-source magnitude as a dimensionless scalar; it is not vector addition. After rejection, re-parse the full challenge.',
+      'Compounds stay whole. Example: each engine has twelve newtons and three engines push together means 12 × 3, not vector addition; quote “twelve newtons” and “three engines”. Count only the same clearly named source. Total alone is no operation cue. After rejection, re-parse the full challenge.',
       'Only an explicit accelerates/slows-by new-speed question may complete a distance-only change to the unique speed unit when its numerator matches; never mix unrelated dimensions.',
-      'Missing or conflicting cues: hold; confidence below 0.95; never guess or mix dimensions.',
+      'Missing or conflicting cues: hold; confidence below 0.95; never guess, inflate confidence or mix dimensions.',
       'Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.',
       'Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts.',
       'JSON only: finite numeric operands; operator +, -, *, /; numeric confidence; aE, bE, opE and qE strings; no nested objects.',
