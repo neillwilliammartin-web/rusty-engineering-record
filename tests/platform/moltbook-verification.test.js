@@ -652,6 +652,48 @@ test('the solver prompt warns against repeating an answer from a recorded failur
   assert.equal(prompt.includes('99.00'), false);
 });
 
+test('independent challenge passes use different parse strategies and accumulated lessons stay bounded', async () => {
+  const prompts = [];
+  const solver = createWorkersAiChallengeSolver({
+    async run(_model, request) {
+      prompts.push(request.messages[0].content);
+      return { response: JSON.stringify(s) };
+    }
+  });
+  const previousFailures = [{
+    status: 'failed',
+    solverAttempts: [{
+      localCheckFailures: [
+        'operand-or-question-evidence-not-grounded',
+        'numeric-operand-evidence-mismatch',
+        'unit-evidence-mismatch',
+        'operand-dimensions-conflict',
+        'multiple-or-conflicting-operation-cues',
+        'operation-evidence-not-grounded',
+        'operation-evidence-not-recognised',
+        'operation-symbol-or-cue-not-grounded',
+        'force-direction-ambiguous',
+        'same-operand-evidence-not-distinct',
+        'invalid-operands-operator-or-confidence',
+        'solver-output-not-object',
+        'answer-out-of-range'
+      ]
+    }]
+  }];
+  await solver(c.challenge_text, { pass: 1, previousFailures });
+  await solver(c.challenge_text, { pass: 2, previousFailures });
+  assert.equal(prompts.length, 2);
+  assert.notEqual(prompts[0], prompts[1]);
+  assert.match(prompts[0], /Independent parse A/u);
+  assert.match(prompts[1], /Independent parse B/u);
+  for (const prompt of prompts) {
+    assert.match(prompt, /Missing or conflicting cues: hold/u);
+    assert.match(prompt, /confidence below 0\.95/u);
+    assert.match(prompt, /never guess or mix dimensions/u);
+    assert.ok(prompt.length <= 2_800);
+  }
+});
+
 test('challenge solver distinguishes an identical-force-source count from vector addition', async () => {
   const challenge = String.raw`U]m Lo bS tEr^ ClAw] Fo RcE] Is^ ThIrTy NeW]To Ns- AnD] It^ UsEs/ TwO ClAwS, WhAt] Is^ ThE To TaL Fo RcE?`;
   const expected = {
