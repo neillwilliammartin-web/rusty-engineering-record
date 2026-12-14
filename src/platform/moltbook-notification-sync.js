@@ -509,7 +509,10 @@ export function createMoltbookNotificationSynchronizer({
       const homeActivityPostIds = homeActivityRows.map((row) => row.postId);
       let postIds = [...new Set([
         ...publicNotifications.map((item) => item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null),
-        ...pendingNotificationRecords.filter(item => !item?.replyJobId && !item?.acknowledgedAt).map((item) => item?.postId ?? null),
+        // A linked held job is still pending inbox work. Include its post so the
+        // retry policy below can safely replace draft-only holds while preserving
+        // uncertain public actions as readback-only work.
+        ...pendingNotificationRecords.filter(item => !item?.acknowledgedAt).map((item) => item?.postId ?? null),
         ...homeActivityPostIds,
         ...persistedRetryStates.map((item) => item?.postId ?? null)
       ].filter((id) => typeof id === 'string' && id.trim()).map((id) => id.trim()))];
@@ -531,7 +534,7 @@ export function createMoltbookNotificationSynchronizer({
       for (const item of pendingNotificationRecords) {
         const post = typeof item?.postId === 'string' ? item.postId.trim() : '';
         const comment = typeof item?.commentId === 'string' ? item.commentId.trim() : '';
-        if (!post || !comment || item.acknowledgedAt || item.replyJobId) continue;
+        if (!post || !comment || item.acknowledgedAt) continue;
         if (!notifiedCommentIdsByPost.has(post)) notifiedCommentIdsByPost.set(post, new Set());
         notifiedCommentIdsByPost.get(post).add(comment);
         if (!pendingNotificationsByPost.has(post)) pendingNotificationsByPost.set(post, []);
