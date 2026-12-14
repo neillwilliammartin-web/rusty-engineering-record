@@ -612,7 +612,7 @@ test('the solver prompt warns against repeating an answer from a recorded failur
     }]
   });
   assert.match(prompt, /Rule: Force direction explicit/iu);
-  assert.match(prompt, /Rule: One cue; conflicts hold/iu);
+  assert.match(prompt, /Rule: One cue; conflicts and total-only wording hold/iu);
   assert.ok(prompt.includes('Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.'));
   assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts.'));
   assert.equal(prompt.includes('99.00'), false);
@@ -654,7 +654,7 @@ test('challenge solver verifies only an explicitly repeated identical force sour
   for (const prompt of prompts) {
     assert.match(prompt, /In opE quote only the source words or symbol proving/u);
     assert.match(prompt, /Count only the same named source/iu);
-    assert.match(prompt, /Keep compound numbers whole (twenty-five=25)/iu);
+    assert.match(prompt, /Compounds stay whole \\(twenty-five=25\\)/iu);
     assert.match(prompt, /Separate force vectors require explicit same\/opposite direction; scalar counts of identical sources do not/u);
   }
 });
