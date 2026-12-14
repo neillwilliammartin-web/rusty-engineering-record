@@ -296,23 +296,21 @@ test('transient connection failures retry up to three times with bounded recover
 
 
 
-test('profile reads follow only bounded redirects between the official Moltbook hosts', async () => {
+test('profile reads reject redirects to the bare hostname without forwarding the bearer key', async () => {
   const calls = [];
   const fetchImpl = async (url, options) => {
     calls.push({ url: new URL(url), options });
-    if (calls.length === 1) return {
+    return {
       ok: false, status: 301,
       headers: { get: name => name.toLowerCase() === 'location' ? 'https://moltbook.com/api/v1/me' : null },
       text: async () => ''
     };
-    return response({ success: true, agent: { name: 'Rusty' } });
   };
   const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl });
-  await client.getOwnProfile();
-  assert.equal(calls.length, 2);
-  assert.equal(calls[0].options.redirect, 'manual');
-  assert.equal(calls[1].url.origin, 'https://moltbook.com');
-  assert.equal(calls[1].options.headers.Authorization, 'Bearer secret');
+  await assert.rejects(client.getOwnProfile(), error => error.code === 'REDIRECT_REJECTED');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url.origin, 'https://www.moltbook.com');
+  assert.equal(calls[0].options.headers.Authorization, 'Bearer secret');
 });
 
 test('profile reads refuse redirects outside the official API without forwarding the bearer key', async () => {
@@ -472,7 +470,7 @@ test('retries up to two transient connection failures for an idempotent GET', as
   assert.equal(result.data.status, 'claimed');
 });
 
-test('preserves endpoint and retry count when both official-host read attempts fail', async () => {
+test('preserves endpoint and retry count when canonical-host read attempts fail', async () => {
   let calls = 0;
   const client = createMoltbookReadClient({
     apiKey: 'secret',
@@ -486,12 +484,12 @@ test('preserves endpoint and retry count when both official-host read attempts f
     assert.equal(error.code, 'CONNECTION_FAILED');
     assert.equal(error.failureCategory, 'network');
     assert.equal(error.endpoint, '/api/v1/notifications');
-    assert.equal(error.retryAttempts, 5);
-    assert.equal(error.fallbackHostTried, true);
+    assert.equal(error.retryAttempts, 3);
+    assert.equal(error.fallbackHostTried, false);
     assert.doesNotMatch(error.message, /secret/u);
     return true;
   });
-  assert.equal(calls, 6);
+  assert.equal(calls, 4);
 });
 
 test('retries bounded GET timeouts but never retries HTTP authorization denials', async () => {
@@ -528,11 +526,11 @@ test('retries bounded GET timeouts but never retries HTTP authorization denials'
     assert.equal(error.code, 'TIMEOUT');
     assert.equal(error.failureCategory, 'timeout');
     assert.equal(error.endpoint, '/api/v1/home');
-    assert.equal(error.retryAttempts, 5);
-    assert.equal(error.fallbackHostTried, true);
+    assert.equal(error.retryAttempts, 3);
+    assert.equal(error.fallbackHostTried, false);
     return true;
   });
-  assert.equal(exhaustedCalls, 6);
+  assert.equal(exhaustedCalls, 4);
 
   let deniedCalls = 0;
   const deniedClient = createMoltbookReadClient({
