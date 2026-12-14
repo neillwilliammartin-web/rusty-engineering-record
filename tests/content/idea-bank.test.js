@@ -9,10 +9,13 @@ import {
   validateIdeaBank,
 } from '../../src/content/idea-bank.js';
 
-test('the original post bank contains at least 300 complete, uniquely identified cards', () => {
+test('the complete original post bank keeps every authored category available', () => {
   const result = validateIdeaBank(ideaCards);
   assert.equal(result.valid, true, JSON.stringify(result.errors));
-  assert.ok(ideaCards.length >= 300);
+  assert.equal(ideaCards.length, 459);
+  const categories = new Set(ideaCards.map(card => card.category));
+  assert.equal(categories.size, 23);
+  for (const category of ['holidays', 'diy', 'entertainment', 'sport', 'workshops']) assert.ok(categories.has(category));
   assert.equal(new Set(ideaCards.map((card) => card.id)).size, ideaCards.length);
   assert.ok(ideaCards.every((card) => card.kind === 'original_post_idea'));
 });
@@ -76,19 +79,21 @@ test('fresh selection spreads across idea categories before repeating a recent c
   assert.ok(!['local-government', 'transport'].includes(selected.card.category));
 });
 
-test('category cooldown prevents the last three subject areas from immediately repeating', () => {
+test('category cooldown prevents the last five subject areas from immediately repeating', () => {
   const eligible = ideaCards.filter(card => card.postThemes.includes('participation'));
   const history = [
     { cardId: 'recent-transport', creativeFingerprint: { category: 'transport' } },
     { cardId: 'recent-civic', creativeFingerprint: { category: 'local-government' } },
     { cardId: 'recent-food', creativeFingerprint: { category: 'food' } },
+    { cardId: 'recent-holidays', creativeFingerprint: { category: 'holidays' } },
+    { cardId: 'recent-workplace', creativeFingerprint: { category: 'workplace' } },
     ...[...new Set(eligible.map(card => card.category))]
-      .filter(category => !['transport', 'local-government', 'food'].includes(category))
+      .filter(category => !['transport', 'local-government', 'food', 'holidays', 'workplace'].includes(category))
       .map((category, index) => ({ cardId: `older-${index}`, creativeFingerprint: { category } }))
   ];
   const selected = selectFreshIdea(eligible, history, { theme: 'participation' });
   assert.ok(selected);
-  assert.ok(!['transport', 'local-government', 'food'].includes(selected.card.category));
+  assert.ok(!['transport', 'local-government', 'food', 'holidays', 'workplace'].includes(selected.card.category));
 });
 
 test('selection returns no card when every available idea is too similar', () => {
