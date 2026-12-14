@@ -1639,13 +1639,13 @@ export function buildVerificationLearningGuidance(records = []) {
   return bounded.join('\n');
 }
 const VERIFICATION_PROMPT_LESSONS = Object.freeze({
-  'operand-or-question-evidence-not-grounded': 'Quote operands and question.',
-  'numeric-operand-evidence-mismatch': 'Match each number phrase.',
+  'operand-or-question-evidence-not-grounded': 'Copy both operands and final question verbatim.',
+  'numeric-operand-evidence-mismatch': 'Match every number phrase exactly.',
   'unit-evidence-mismatch': 'Units must match.',
   'operand-dimensions-conflict': 'Never mix dimensions.',
   'multiple-or-conflicting-operation-cues': 'One cue; conflicts hold.',
-  'operation-evidence-not-grounded': 'Quote cue verbatim.',
-  'operation-evidence-not-recognised': 'Require a clear cue.',
+  'operation-evidence-not-grounded': 'Copy operation cue verbatim.',
+  'operation-evidence-not-recognised': 'Require a clear operation cue.',
   'operation-symbol-or-cue-not-grounded': 'Total is not a cue.',
   'force-direction-ambiguous': 'Force direction explicit.',
   'same-operand-evidence-not-distinct': 'Operands must be distinct.',
@@ -1659,7 +1659,7 @@ function buildCompactVerificationLearningGuidance(records = []) {
   // Every distinct known failure is included, in a compact form that fits the
   // existing model-input budget without weakening any local validation.
   const lessons = new Set(Object.values(VERIFICATION_PROMPT_LESSONS).map(lesson => 'Rule: ' + lesson));
-  lessons.add('Failure lesson: Force needs direction; totals do not show it.');
+  lessons.add('Failure lesson: Force needs direction.');
   for (const record of source) {
     if (!record || record.status === 'verified') continue;
     for (const check of (Array.isArray(record.solverAttempts) ? record.solverAttempts : [])
