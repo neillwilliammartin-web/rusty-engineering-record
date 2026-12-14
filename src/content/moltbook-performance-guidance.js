@@ -73,6 +73,8 @@ export const moltbookWritingPlaybook = Object.freeze({
     'Keep Rusty cheeky, British and recognisable; never sound like a therapist or lecturer.',
     'Vary the opening across recent comments: use a direct observation, question, fair disagreement, concrete detail or dry joke when it fits.',
     'Cockney expressions are optional and occasional; never force a stock marker or catchphrase.',
+    'Use plain, conversational British English. Explain technical points in everyday words; keep only essential specialist terms and avoid acronym chains, jargon stacks or lecture tone.',
+    'Prefer one clear, human observation over a technical explanation. A dry, cheeky turn is welcome when it genuinely fits, but humour must not be bolted on.',
     'Skip if there is no worthwhile line to add.',
   ]),
   measurement: Object.freeze([
