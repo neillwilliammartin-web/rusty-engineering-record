@@ -1448,6 +1448,8 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const explicitOperandUnitsA = unitSignature(rawEvidence.operandA);
   const explicitOperandUnitsB = unitSignature(rawEvidence.operandB);
   const speedNumeratorUnit = groundedSpeedUnit?.split('|').find(component => component.startsWith('*')) ?? '';
+  const accelerationWithDistanceOnly = dimensionB === 'distance' &&
+    /accelerat\\w*by/u.test(speedChangeText);
   const operationPosition = source.indexOf(evidence.operation);
   const speedDeltaPosition = uniqueNumericEvidencePosition(source, challengeText, rawEvidence.operandB);
   // Complete a distance-only change to speed only for a clear speed-change
@@ -1455,6 +1457,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   // that follows the operation cue. This does not permit general unit mixing.
   const speedDeltaUnitCompletion = Boolean(
     ['+', '-'].includes(value.operator) &&
+    !accelerationWithDistanceOnly &&
     speedMagnitudeChange &&
     dimensionA === 'speed' &&
     dimensionB === 'distance' &&
