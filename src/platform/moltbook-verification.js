@@ -2042,6 +2042,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       : basePrompt;
     if (prompt.length > 2_300) return null;
     const learningRuleCount = completeLessons ? (completeLessons.match(/^Rule:/gmu) ?? []).length : 0;
+    const learningRuleCount = completeLessons ? (completeLessons.match(/^Rule:/gmu) ?? []).length : 0;
     const r = await ai.run(model, {
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
@@ -2086,6 +2087,8 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       responsePayloadType: Array.isArray(r?.response) ? 'array' : r?.response === null ? 'null' : typeof r?.response,
       structuredPayloadFound: Boolean(structuredPayload),
       parseFailed: !parsed,
+      promptCharacters: prompt.length,
+      learningRuleCount,
       promptCharacters: prompt.length,
       learningRuleCount,
       finishReason: safeText(r?.finish_reason ?? r?.choices?.[0]?.finish_reason ?? r?.stop_reason, 40),
