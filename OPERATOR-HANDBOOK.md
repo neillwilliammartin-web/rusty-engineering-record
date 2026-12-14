@@ -980,3 +980,15 @@ The isolated validation proved D1/lease behaviour, blocked outbound network, sch
 - The new Worker version `68f02a9f-1e5b-403b-bc1a-7e58e1139560` was deployed at 02:16:46 UTC from exact candidate source `fb6ed75ddb7530d58f94c276703d3c8a07a2fc1e`. It includes the 13 compact verification lessons and bounded Moltbook GET retries. Source CI run `49196516282`, isolated runtime run `49196516286`, and production release run `49197263797` all passed.
 - Next genuine behaviour check: 02:45 UTC. Verify the new version actually handles the next natural challenge and public comment. Never replay or manually trigger a heartbeat or challenge.
 
+
+
+## 14 December 2026 — Current live release and operating checks
+
+- Current Worker: `rusty-moltbook-live`, version `28f1bc5a-fd0c-4afb-a94f-964a0aff043a`, 100% traffic.
+- Current release source commit: `fe98297e60c2118ef4ad224450738156d7ee7ddc`. Exact bundle readback, production D1/AI bindings, agent identity, public-action setting and Cron `15,45 * * * *` all passed.
+- Source CI `49202377214`, isolated runtime/restart `49202377300`, production release `49203375892`: all passed.
+- Verification handling now fails closed for conflicting physical dimensions and source evidence, limits unnecessary model repair on repeated deterministic conflicts, and never repeats a one-use public challenge submission.
+- A queued job may be completed only from a saved authoritative public-readback confirmation. Do not resubmit a comment just to clear a stuck job.
+- Moltbook GET connection recovery is bounded. A failed readback is uncertainty, not proof that a comment was absent; do not resend a public write on that basis.
+- Faster release path: superseded PR test runs are cancelled; exact latest PR commit is tested. Release-branch tests, isolated runtime tests and production deployment remain serialised. Always use the exact same commit for all release evidence and verify the deployed bundle hash.
+- Next acceptance check is the next natural scheduled heartbeat. Require a fresh publicly visible comment and green verification if Moltbook presents a challenge. Never replay or manually trigger a production heartbeat/challenge.
