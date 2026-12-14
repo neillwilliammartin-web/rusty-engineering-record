@@ -88,6 +88,44 @@ test('AI writer reserves before inference and settles measured neurons', async (
   assert.equal(repo.calls[1][2], 23.75);
 });
 
+test('initial discussion prompts avoid stock mate/reckon markers and reject openings repeated in recent public comments', async () => {
+  const repo = repository();
+  const prompts = [];
+  const repeated = 'I reckon the cache is serving stale results after invalidation.';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      prompts.push(input.messages[0].content);
+      return { response: repeated, usage: { neurons: 8 } };
+    } },
+    repository: repo, clock, enforceEditorialScore: false
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    compactPrompt: 'initial-discussion',
+    subject: 'Cache invalidation',
+    context: 'The cache continues to serve stale values after the invalidation event.',
+    sourceText: 'The discussion is about stale cache results after invalidation.',
+    writingBrief: {
+      instruction: 'Reply directly to the stale cache issue.',
+      recentHistory: [
+        { text: 'I reckon the cache is still serving stale results.' },
+        { text: 'The queue needs a clear owner before another worker starts.' },
+        { text: 'Why does the alert fire after the service is already healthy?' },
+        { text: 'That retry loop hides the original error.' }
+      ]
+    }
+  });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'writing-quality-rejected');
+  assert.ok(result.draftDiagnostics.reasons.includes('repeated-opening'));
+  assert.equal(prompts.length, 2, 'one bounded repair is allowed, but the repeated opening remains blocked');
+  for (const prompt of prompts) {
+    assert.match(prompt, /never use a stock conversational marker or catchphrase/iu);
+    assert.doesNotMatch(prompt, /\\b(?:mate|reckon)\\b/iu);
+  }
+});
+
 test('per-request output token limits are honoured in both reservation and model call', async () => {
   const repo = repository();
   let modelInput;
