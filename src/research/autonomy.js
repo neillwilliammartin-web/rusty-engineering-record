@@ -70,7 +70,7 @@ export function rankDiscussions(discussions, {
     if (item.activityScore >= 2) reasons.push('some community activity');
     const communityValue = item.submolt ?? item.community ?? item.communityName ?? 'unknown';
     const communityKey = String(communityValue).trim().toLowerCase()
-      .replace(/^m\\//u, '').replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '') || 'unknown';
+      .replace(/^m\//u, '').replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '') || 'unknown';
     return [{
       ...item, id, authorId: authorId || null, title, summary,
       communityKey,
@@ -86,7 +86,7 @@ export function rankDiscussions(discussions, {
   const recent = new Map();
   for (const [index, value] of (Array.isArray(recentCommunityIds) ? recentCommunityIds : []).entries()) {
     const key = String(value?.communityKey ?? value?.community ?? value?.submolt ?? value ?? '')
-      .trim().toLowerCase().replace(/^m\\//u, '').replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '');
+      .trim().toLowerCase().replace(/^m\//u, '').replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '');
     if (key && !recent.has(key)) recent.set(key, index);
   }
   const groups = new Map();
