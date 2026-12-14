@@ -36,3 +36,14 @@ test('shared daily budget fails closed when the combined snapshot is missing, st
     async getBudgetSnapshot() { throw new Error('D1 unavailable'); }
   }, now)).ok, false);
 });
+
+test('shared daily budget preserves a one-action warning balance from the combined snapshot', async () => {
+  const storage = {
+    async getBudgetSnapshot() {
+      return { dayUtc, committed: 44, remaining: 1, status: 'warning' };
+    }
+  };
+  assert.deepEqual(await getSharedCommentReplyBudget(storage, now), {
+    ok: true, committed: 44, limit: 45, remaining: 1
+  });
+});
