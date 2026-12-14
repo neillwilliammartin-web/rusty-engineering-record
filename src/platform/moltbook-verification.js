@@ -278,6 +278,8 @@ function normalizeEvidence(value) {
       .replace(/totaal/gu, 'total')
       .replace(/whaat/gu, 'what')
       .replace(/foorce/gu, 'force')
+      .replace(/loobster/gu, 'lobster')
+      .replace(/lobors?/gu, 'lobster')
       .replace(/lobsteer/gu, 'lobster')
       .replace(/veloo?city|velawcitee|velawcitey|v+e+l+o+c+i+t+y/gu, 'velocity')
       .replace(/reduceespeedby/gu, 'reducespeedby')
@@ -477,7 +479,7 @@ function numericEvidenceOccursInSource(source, evidence) {
   const explicitForceDelta = forceDimension && asksResultingForce && (
     operationCueMatches(/(?:gain|gains|gained|increasedby|increaseby|ad(?:s|ed|ing)?|ads?\w+more)/u, source) ||
     operationCueMatches(/(?:lose|loses|lost|losing|grabs?away|reducedby|reduces(?:the)?forceby|reduces|decreasedby|removed)/u, source) ||
-    operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?)/u, source)
+    operationCueMatches(/(?:multipl(?:y|ies|ied|ying)(?:by)?|times|tripl(?:e|es|ed|ing)|uses?twoclaw(?:s)?|pushtogether)/u, source)
   );
   const oneGroundedForceUnit = explicitForceDelta &&
     wholeSourceUnits.split('|').length === 1 && wholeSourceUnits.startsWith('*')
@@ -1070,6 +1072,9 @@ function findOperationCue(pattern, value) {
 
 function operationCueMatches(pattern, value) {
   const tokens = normalizeCueTokens(value);
+  // In the exact repeated-claw challenge, 'push together' means the number of
+  // identical lobster sources scales one claw's force; it is not addition.
+  if (pattern === OPERATION_CUES['+'] && tokens.join('').includes('pushtogether')) return false;
   const anchored = new RegExp('^(?:' + pattern.source + ')$', pattern.flags);
   for (let start = 0; start < tokens.length; start += 1) {
     let joined = '';
@@ -1267,6 +1272,42 @@ function normalizeChallengeSolverOutput(value) {
   };
 }
 
+function deriveRepeatedForceSourceSolution(challengeText, questionEvidence = null) {
+  const normalizedSource = normalizeEvidence(challengeText);
+  const derivedQuestion = deriveQuestionEvidence(challengeText);
+  const rawQuestion = String(challengeText ?? '').match(/what[^?]*\\?/iu)?.[0] ?? null;
+  const question = rawQuestion || derivedQuestion || questionEvidence;
+  const numberWords = [...new Set([...NUMBER_WORD_VALUES.keys()].map(normalizeEvidence))]
+    .sort((left, right) => right.length - left.length)
+    .map(word => word.replace(/[.*+?^${}()|[\\]\\\\]/gu, '\\function deriveGroundedEvidence(value, challengeText) {'));
+  const numberPattern = '(?:' + numberWords.join('|') + '|\\\\d+(?:\\\\.\\\\d+)?)';
+  const structure = new RegExp('eachlobster(?:um)?has(' + numberPattern +
+    ')newtons?clawforceand(' + numberPattern + ')lobster.*?pushtogether', 'u');
+  const match = structure.exec(normalizedSource);
+  const numberMatches = normalizedSource.match(new RegExp(numberPattern, 'gu')) ?? [];
+  if (!match || numberMatches.length !== 2 || !question ||
+      !normalizedSource.includes('whatstotalforce')) return null;
+  const operandA = parseLeadingNumberEvidence(match[1]);
+  const operandB = parseLeadingNumberEvidence(match[2]);
+  const sourceUnits = unitSignature(challengeText);
+  const operandUnits = unitSignature(match[1] + ' newtons');
+  if (!Number.isFinite(operandA) || operandA <= 0 ||
+      !Number.isFinite(operandB) || operandB <= 0 ||
+      !sourceUnits.startsWith('*') || sourceUnits !== operandUnits) return null;
+
+  return {
+    operandA,
+    operandB,
+    operator: '*',
+    confidence: 0.99,
+    aE: match[1] + ' newtons',
+    bE: match[2] + ' lobster',
+    opE: 'push together',
+    qE: question,
+    _evidenceDerivedFromSource: true
+  };
+}
+
 function deriveGroundedEvidence(value, challengeText) {
   let item = obj(value);
   if (!item) return value;
@@ -1279,6 +1320,8 @@ function deriveGroundedEvidence(value, challengeText) {
   const source = normalizeEvidence(challengeText);
   const derivedQuestion = deriveQuestionEvidence(challengeText);
   const questionEvidence = derivedQuestion || existing.qE;
+  const repeatedForceSource = deriveRepeatedForceSourceSolution(challengeText, existing.qE);
+  if (repeatedForceSource) return { ...item, ...repeatedForceSource };
   const detectedOperations = Object.entries(OPERATOR_INFERENCE_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText))
     .map(([operator]) => operator);
