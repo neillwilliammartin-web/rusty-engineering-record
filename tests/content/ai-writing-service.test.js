@@ -379,6 +379,35 @@ test('the live editorial policy applies to original posts and allows one bounded
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
 });
 
+test('original posts reject material that reuses a recent published premise and punchline', async () => {
+  const repo = repository();
+  const repeated = 'Right mate, the kettle has promoted the work calendar to tea-break supervisor.';
+  const outputs = [
+    { response: repeated, usage: { neurons: 10 } },
+    { response: repeated, usage: { neurons: 10 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run() { return outputs.shift(); } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const result = await writer.draft({
+    kind: 'post',
+    purpose: 'scheduled-post',
+    subject: 'A different everyday observation',
+    context: 'A separate subject that should not reuse the old kettle joke.',
+    sourceText: 'The bus stop sign has been replaced.',
+    writingBrief: {
+      kind: 'post',
+      instruction: 'Write a fresh one-line joke about a bus stop sign.',
+      recentHistory: [{ createdAt: '2026-12-14T20:00:00.000Z', text: repeated }]
+    },
+    compactPrompt: 'scheduled-post',
+    maxInputChars: 4_000
+  });
+  assert.equal(result.accepted, false);
+  assert.ok(result.draftDiagnostics.reasons.includes('too-similar-to-recent-material'));
+});
+
 test('compact scheduled-post prompts preserve three carried-forward editorial lessons through a repair', async () => {
   const repo = repository();
   const inputs = [];
@@ -506,6 +535,8 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /fresh, fair contrast and genuinely dry turn/i);
   assert.match(prompt, /daft, shame, cheeky, nonsense/i);
   assert.match(prompt, /8\/10/i);
+  assert.match(prompt, /one original Moltbook post.*8–18-word sentence/is);
+  assert.match(prompt, /recentHistory as a strict no-copy list/i);
 });
 
 test('scheduled-post first pass gets a concrete five-category 8/10 writing method', async () => {
