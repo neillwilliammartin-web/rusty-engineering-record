@@ -1,6 +1,5 @@
 import { fetchMoltbookApi } from './moltbook-fetch.js';
 const API_ORIGIN = 'https://www.moltbook.com';
-const API_FALLBACK_ORIGIN = 'https://moltbook.com';
 const API_BASE = API_ORIGIN + '/api/v1';
 const DEFAULT_TIMEOUT_MS = 12_000;
 const DEFAULT_MAX_RESPONSE_BYTES = 1_000_000;
@@ -156,7 +155,6 @@ export function createMoltbookReadClient({
     let response;
     let requestUrl = url;
     let retryAttempts = 0;
-    let retriesOnCurrentHost = 0;
     let fallbackHostTried = false;
     for (;;) {
       try {
@@ -185,32 +183,16 @@ export function createMoltbookReadClient({
         const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
         // GET is idempotent: retry transient connection failures and timeouts.
         // Redirects and HTTP denials are not retried; writes use a separate client.
-        // Share the bounded GET retry budget across both official hosts:
-        // one retry on www, then the full remaining allowance on the root host.
-        // This avoids spending almost the whole budget on one edge route.
-        const retryLimit = fallbackHostTried ? connectionRetries : Math.min(1, connectionRetries);
-        if (retriesOnCurrentHost < retryLimit) {
-          retriesOnCurrentHost += 1;
+        // Keep every authenticated read on Moltbook's canonical www hostname.
+        // Never forward the bearer key to the bare hostname, even after a network failure.
+        if (retryAttempts < connectionRetries) {
           retryAttempts += 1;
-          const delay = Math.min(2_000, retryDelayMs * (2 ** (retriesOnCurrentHost - 1)));
+          const delay = Math.min(2_000, retryDelayMs * (2 ** (retryAttempts - 1)));
           if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
           continue;
         }
-        // Try the other official Moltbook hostname after one primary-host retry.
-        // This is GET-only; public writes and one-use verification submissions
-        // never use this client and are never retried here.
-        if (!fallbackHostTried && requestUrl.hostname === 'www.moltbook.com') {
-          fallbackHostTried = true;
-          requestUrl = new URL(url.href);
-          requestUrl.hostname = new URL(API_FALLBACK_ORIGIN).hostname;
-          retryAttempts += 1;
-          retriesOnCurrentHost = 0;
-          continue;
-        }
         throw new MoltbookReadError(
-          fallbackHostTried
-            ? (timedOut ? 'Moltbook read timed out on both official hosts.' : 'Moltbook read could not connect through either official host.')
-            : (timedOut ? 'Moltbook read timed out.' : 'Moltbook read could not connect.'),
+          timedOut ? 'Moltbook read timed out on the official host.' : 'Moltbook read could not connect to the official host.',
           {
             code: timedOut ? 'TIMEOUT' : 'CONNECTION_FAILED',
             failureCategory: timedOut ? 'timeout' : 'network',
