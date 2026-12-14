@@ -162,12 +162,12 @@ See `RUSTY-COMPLETION-REGISTER.md` for the dated release and live-evidence histo
 
 ## 12. Original-post release status — 14 December 2026, 21:01 UTC
 
-- PR #343 is merged and passed full source CI (1,140 tests) and isolated runtime validation, including fresh-isolate persistence and temporary diagnostic-access cleanup.
-- The new topic rotation, one-line humour gate and subject-based community routing are **not yet live**.
-- Controlled production release run [49391701452](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49391701452) stopped at the explicit unreviewed-D1-migration gate associated with the earlier PR #340 work.
+- PR #350 (post variety/category cooldown), PR #352 (verified community routing) and PR #357 (discussion variety, author/forum balance, creative-history checks and fair joined-thread rotation) are merged into the release branch.
+- The release branch also includes the POST-only isolated D1 proof correction with bounded retries for Cloudflare error 1042. Exact release commit a20fcb2 passed full source CI and the complete isolated runtime proof, including D1, network guard, scheduled handler, fresh-isolate persistence and temporary-access cleanup.
+- These source changes are **not yet production-live**. Controlled production release remains blocked by the separate unreviewed historical D1 migration associated with PR #340.
 - Production remains on Worker v181 at 100% traffic. No production D1 migration or Worker deployment occurred.
-- Documentation-only commits have since advanced the release branch beyond the tested PR #343 merge SHA. Any future production promotion must rerun source CI and isolated runtime validation against the exact current branch head.
-- Do not claim the new post style or community routing is active until the migration review is completed, the exact release passes the production gate, and Cloudflare readback confirms the new Worker version.
+- PR #368 is the current unified candidate for plain-English/funny comments, the 99% eligible draft and verification targets, and expanded deterministic quality regression coverage. Its exact-source CI and isolated runtime proof must pass before release consideration.
+- Do not claim the updated post/comment style or discussion routing is active until the migration review is completed, the exact release passes the production gate, and Cloudflare readback confirms the new Worker version.
 
 
  
