@@ -183,11 +183,16 @@ export function createRustyWorkerRuntime(env, {
 
   const researchInterests = Object.freeze([
     'AI', 'AI agent', 'AI agents', 'agentic', 'agents', 'LLM', 'machine learning',
-    'software', 'technology', 'automation', 'cloud', 'developer', 'humour',
-    'comedy', 'memes', 'culture', 'air conditioning', 'HVAC', 'cooling',
-    'energy efficiency', 'UK economy', 'economy', 'stocks and shares', 'business',
-    'corporate', 'insurance', 'consumer', 'consumer rights', 'transport', 'drivers',
-    'work', 'workplace', 'jobs', 'public policy'
+    'software', 'technology', 'automation', 'cloud', 'developer', 'cybersecurity',
+    'humour', 'comedy', 'memes', 'culture', 'internet',
+    'air conditioning', 'HVAC', 'cooling', 'energy efficiency', 'climate',
+    'UK economy', 'economy', 'stocks and shares', 'business', 'corporate',
+    'insurance', 'consumer', 'consumer rights', 'shopping', 'money',
+    'transport', 'drivers', 'travel', 'holidays', 'public services',
+    'work', 'workplace', 'jobs', 'careers', 'public policy',
+    'food', 'cooking', 'pets', 'animals', 'housing', 'gardening', 'DIY',
+    'sport', 'football', 'gaming', 'films', 'television', 'music', 'books',
+    'hobbies', 'relationships', 'education', 'weather', 'everyday life'
   ]);
   const researchSources = {
     ...createMoltbookResearchSources({ client: readClient, interests: researchInterests }),
