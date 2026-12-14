@@ -263,8 +263,8 @@ test('discussion discovery samples rotating non-general communities and preserve
 test('discussion discovery combines newest and hot feeds, deduplicates posts and matches whole interests', async () => {
   const calls = [];
   const client = {
-    async getPosts({ sort, limit }) {
-      calls.push({ sort, limit });
+    async getPosts({ sort, limit, submolt }) {
+      calls.push({ sort, limit, submolt });
       return { posts: sort === 'new' ? [
         { id: 'new-ai', title: 'A new AI agent', content: 'A useful discussion about agent memory and automation.', created_at: '2026-12-08T12:00:00Z', author_name: 'Maker' },
         { id: 'false-match', title: 'I said hello', content: 'A short story about a chair and a railway station.', created_at: '2026-12-08T11:00:00Z', author_name: 'Other' }
@@ -278,7 +278,8 @@ test('discussion discovery combines newest and hot feeds, deduplicates posts and
   };
   const sources = createMoltbookResearchSources({ client, interests: ['AI', 'agent', 'cloud'] });
   const items = await sources.listDiscussions({ limit: 5 });
-  assert.deepEqual(calls, [{ sort: 'new', limit: 5 }, { sort: 'hot', limit: 5 }, { sort: 'rising', limit: 5 }]);
+  assert.deepEqual(calls.filter(call => !call.submolt).map(({ sort, limit }) => ({ sort, limit })), [{ sort: 'new', limit: 5 }, { sort: 'hot', limit: 5 }, { sort: 'rising', limit: 5 }]);
+  assert.equal(calls.filter(call => call.submolt).length, 2);
   assert.deepEqual(items.map(item => item.id), ['new-ai', 'hot-ai']);
   assert.equal(items[0].authorName, 'Maker');
 });
@@ -287,8 +288,8 @@ test('discussion discovery combines newest and hot feeds, deduplicates posts and
 test('discussion discovery matches relevant AI and developer terms without requiring an exact phrase', async () => {
   const calls = [];
   const client = {
-    async getPosts({ sort }) {
-      calls.push(sort);
+    async getPosts({ sort, submolt }) {
+      calls.push({ sort, submolt });
       return { posts: sort === 'new' ? [
         { id: 'agentic-thread', title: 'Agentic workflows in practice', content: 'A detailed look at an LLM agent, software developer workflows and its memory tools.', author: { id: 'writer', name: 'Writer' }, created_at: '2026-12-09T00:30:00Z', comment_count: 1 }
       ] : [] };
