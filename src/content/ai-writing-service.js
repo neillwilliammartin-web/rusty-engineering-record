@@ -302,7 +302,7 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
   }
 
   if (Array.isArray(source.recentHistory)) {
-    compact.recentHistory = source.recentHistory.slice(compactMode ? -1 : -4).map(item => ({
+    compact.recentHistory = source.recentHistory.slice(-4).map(item => ({
       ...(!compactMode ? {
         topicKey: briefText(item?.topicKey, 48),
         structureKey: briefText(item?.structureKey, 48),
@@ -603,7 +603,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           ...(brief.research?.length ? { research: brief.research.slice(0, 1) } : {}),
           ...(brief.inspiration?.length ? { inspiration: brief.inspiration.slice(0, 1) } : {}),
           ...(brief.cockneyVocabulary?.length ? { cockneyVocabulary: brief.cockneyVocabulary.slice(0, 1) } : {}),
-          ...(brief.ideaPromptPool?.length ? { ideaPromptPool: brief.ideaPromptPool.slice(0, 1) } : rawBrief.ideaPromptPool?.length ? { ideaPromptPool: rawBrief.ideaPromptPool.slice(0, 1) } : {})
+          ...(brief.ideaPromptPool?.length ? { ideaPromptPool: brief.ideaPromptPool.slice(0, 1) } : rawBrief.ideaPromptPool?.length ? { ideaPromptPool: rawBrief.ideaPromptPool.slice(0, 1) } : {}),
+          ...(Array.isArray(brief.recentHistory) && brief.recentHistory.length ? { recentHistory: brief.recentHistory.slice(0, 4) } : {})
         };
       }
     }
