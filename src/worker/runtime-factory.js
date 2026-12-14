@@ -11,9 +11,9 @@ import { createMoltbookResearchSources } from '../platform/moltbook-research-sou
 import { createDefaultResearchSettings } from '../research/default-feeds.js';
 import { runAutonomousResearchCycle } from '../research/research-cycle.js';
 import { createRssFeedReader } from '../research/rss-reader.js';
-import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver } from '../platform/moltbook-verification.js';
+import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFAULT_CHALLENGE_SOLVER_MODEL } from '../platform/moltbook-verification.js';
 import { createMoltbookCommentDraftAdapter } from '../content/moltbook-performance-guidance.js';
-import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL, DEFAULT_VERIFICATION_MODEL } from '../content/ai-writing-service.js';
+import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL } from '../content/ai-writing-service.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
 import { classifyWritingDraftOutcome } from '../content/writing-reliability.js';
 
@@ -79,7 +79,7 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 27, maxInputChars: 2_048, maxOutputTokens: 112 },
   // The one controlled community-comment repair uses the compact 689-character prompt and its full 512-token output reservation.
   // Up to thirty-six daily verification challenges receive two independent parses each.
-  { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 72, maxInputChars: 2_500, maxOutputTokens: 192 },
+  { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_CHALLENGE_SOLVER_MODEL, calls: 72, maxInputChars: 2_500, maxOutputTokens: 320 },
   // Reserve two low-priority private recommendations separately so they cannot
   // consume capacity already allocated to the scheduled public work lanes.
   { bucket: 'aiResearchRecommendations', purpose: 'research-recommendation', model: DEFAULT_WRITING_MODEL, calls: 2, maxInputChars: 12_000, maxOutputTokens: 400 }
@@ -219,7 +219,7 @@ export function createRustyWorkerRuntime(env, {
 
   const accountedChallengeAi = env.AI ? createAccountedAiRunner({
     ai: env.AI, repository: runtime.repository, clock, purpose: 'verification',
-    maxInputChars: 2_500, maxOutputTokens: 512
+    maxInputChars: 2_500, maxOutputTokens: 320
   }) : null;
   const challengeSolver = createWorkersAiChallengeSolver(accountedChallengeAi);
   verificationHandler = createMoltbookVerificationHandler({
