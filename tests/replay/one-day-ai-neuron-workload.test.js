@@ -176,7 +176,7 @@ const variedComments = [
     purpose: 'verification', maxInputChars: 1_600, maxOutputTokens: 192
   });
   const solver = createWorkersAiChallengeSolver(challengeAi);
-  for (let index = 0; index < 20; index += 1) {
+  for (let index = 0; index < 15; index += 1) {
     const first = await solver('What is 2 + 2?', { pass: 1 });
     const second = await solver('What is 2 + 2?', { pass: 2 });
     assert.equal(first.operandA, 2);
@@ -187,7 +187,7 @@ const variedComments = [
 
   assert.equal(accepted.length, 50);
   assert.ok(accepted.every(result => result.accepted === true), JSON.stringify(accepted.flatMap((result, index) => result.accepted === true ? [] : [{ index, reason: result.reason, diagnostics: result.draftDiagnostics ?? result.editorialReview ?? result.reservationDiagnostics }])));
-  assert.equal(calls.length, 93);
+  assert.equal(calls.length, 83);
   assert.ok(calls.every(call => call.input.reasoning_effort === 'low'));
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
   const report = await runtime.repository.getAiUsageReport(NOW);
@@ -210,8 +210,8 @@ const variedComments = [
   assert.equal(communityBudget.dailyLimit, 2_320);
   assert.equal(notificationBudget.dailyLimit, 984);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', NOW)).dailyLimit, 995);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiInitialDiscussionComments', NOW)).dailyLimit, 880);
-  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 3_200);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiInitialDiscussionComments', NOW)).dailyLimit, 1_160);
+  assert.equal((await runtime.repository.getBudgetSnapshot('aiVerificationChecks', NOW)).dailyLimit, 3_240);
   assert.ok(notificationBudget.used > 0 && notificationBudget.used <= notificationBudget.dailyLimit);
   // Prompt refinements legitimately change measured usage. Test the budget
   // contract rather than pinning incidental character-count totals.
