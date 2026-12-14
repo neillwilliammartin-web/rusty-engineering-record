@@ -433,6 +433,47 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
 });
 
 
+test('scheduled-post compact prompt carries the ten newest creative fingerprints, not the oldest entry', async () => {
+  const repo = repository();
+  const inputs = [];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      inputs.push(input);
+      return { response: 'Right mate, the kettle has promoted the work calendar to tea-break supervisor.', usage: { neurons: 14 } };
+    } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const recentHistory = Array.from({ length: 12 }, (_, index) => {
+    const n = String(index + 1).padStart(2, '0');
+    return {
+      text: `RECENT_POST_TEXT_${n}`,
+      category: `RECENT_CATEGORY_${n}`,
+      jokeMechanism: `RECENT_MECHANISM_${n}`,
+      structureKey: `RECENT_STRUCTURE_${n}`,
+      openingKey: `RECENT_OPENING_${n}`
+    };
+  });
+  const premise = 'The kettle has more authority than the work calendar because it knows when everyone needs a proper break.';
+  const result = await writer.draft({
+    kind: 'post', purpose: 'scheduled-post', compactPrompt: 'scheduled-post',
+    maxInputChars: 12_000,
+    writingBrief: { kind: 'post', instruction: premise, recentHistory },
+    subject: premise,
+    context: 'The approved idea is that a kettle respects breaks better than the work calendar.',
+    sourceText: JSON.stringify({ ideaPremise: premise, ideaCategory: 'observational-comedy', ideaSeed: 'kettle respects breaks; calendar schedules meetings' })
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(inputs.length, 1);
+  const prompt = inputs[0].messages.map(message => message.content).join('\\n');
+  assert.ok(prompt.includes('RECENT_POST_TEXT_03'));
+  assert.ok(prompt.includes('RECENT_POST_TEXT_12'));
+  assert.ok(!prompt.includes('RECENT_POST_TEXT_01'));
+  assert.ok(prompt.includes('RECENT_CATEGORY_12'));
+  assert.ok(prompt.includes('RECENT_MECHANISM_12'));
+  assert.ok(prompt.includes('RECENT_STRUCTURE_12'));
+  assert.ok(prompt.includes('RECENT_OPENING_12'));
+});
+
 test('scheduled-post first pass can pass all five categories without a repair', async () => {
   const repo = repository();
   const inputs = [];
@@ -737,7 +778,19 @@ for (const scenario of [
       context: 'The thread says a worker repeats the same API action because nobody checks whether the first result was saved.',
       sourceText: 'The worker repeats the same API action because nobody checks whether the first result was saved.',
       ...(scenario.purpose === 'initial-discussion-comment' ? { discussionContext: { post: { id: 'discussion-1', title: 'An unchecked API response causes duplicate actions', content: 'The worker repeats the same API action because nobody checks whether the first result was saved.' }, comments: [] } } : {}),
-      writingBrief: { instruction: 'Answer the actual point in one useful sentence.' },
+      writingBrief: {
+        instruction: 'Answer the actual point in one useful sentence.',
+        recentHistory: Array.from({ length: 8 }, (_, index) => {
+          const n = String(index + 1).padStart(2, '0');
+          return {
+            text: `RECENT_COMMENT_TEXT_${n}`,
+            category: `RECENT_COMMENT_CATEGORY_${n}`,
+            jokeMechanism: `RECENT_COMMENT_MECHANISM_${n}`,
+            structureKey: `RECENT_COMMENT_STRUCTURE_${n}`,
+            openingKey: `RECENT_COMMENT_OPENING_${n}`
+          };
+        })
+      },
       compactPrompt: scenario.compactPrompt,
       maxInputChars: scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280
     });
@@ -753,23 +806,30 @@ for (const scenario of [
     assert.match(firstPrompt, /adult humour, innuendo and natural swearing/i);
     assert.match(firstPrompt, /no threats, harassment, hateful slurs/i);
     assert.match(firstPrompt, /Vary the opening(?: from recent comments)?:/i);
+    assert.ok(firstPrompt.includes('RECENT_COMMENT_TEXT_08'));
+    assert.ok(firstPrompt.includes('RECENT_COMMENT_CATEGORY_08'));
+    assert.ok(firstPrompt.includes('RECENT_COMMENT_MECHANISM_08'));
     assert.match(firstPrompt, /observation.*question.*disagreement.*detail.*dry joke/iu);
     assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
+    assert.match(firstPrompt, /plain, everyday British English|plain everyday English/i);
+    assert.match(firstPrompt, /technical-helpdesk language|technical explanation/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /two precise details from this thread/i);
-      assert.match(firstPrompt, /thread-specific dry cue/i);
-      assert.match(firstPrompt, /never force a joke, contrast, question, slang or catchphrase/i);
-      assert.match(firstPrompt, /two precise details from this thread/i);
+      assert.match(firstPrompt, /one precise thread detail/i);
+      assert.match(firstPrompt, /prefer a cheeky, funny observation or quick retort/i);
+      assert.match(firstPrompt, /never force a joke/i);
+      assert.match(firstPrompt, /plain-English answer with a dry edge/i);
+      assert.match(firstPrompt, /technical jargon unless the thread genuinely needs it/i);
+      assert.match(firstPrompt, /one precise thread detail/i);
       assert.doesNotMatch(firstPrompt, /a question alone is not reader value/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
     assert.match(repairPrompt, /Vary the opening from recent comments/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(repairPrompt, /Use two precise details from the thread/i);
+      assert.match(repairPrompt, /Use one precise detail from the thread/i);
       assert.match(repairPrompt, /Do not bolt on a joke or formulaic contrast/i);
       assert.match(repairPrompt, /failed-category lesson/i);
-      assert.match(repairPrompt, /two precise details from the thread/i);
+      assert.match(repairPrompt, /one precise detail from the thread/i);
     }
     assert.match(repairPrompt, /8\/10/iu);
     assert.match(repairPrompt, /every category (?:must score )?at least one/iu);
@@ -803,6 +863,12 @@ test('compact initial-discussion prompts retain several carried-forward editoria
         'LESSON_ORIGINALITY: use a fresh angle.',
         'LESSON_SPECIFICITY: cite one concrete detail.',
         'LESSON_READER_VALUE: explain the practical consequence.'
+      ],
+      recentHistory: [
+        { text: 'The queue is a one-man conga line.' },
+        { text: 'That kettle has unionised before breakfast.' },
+        { text: 'The calendar has promoted Tuesday to manager.' },
+        { text: 'The printer has filed a complaint about paper cuts.' }
       ]
     }
   });
@@ -810,6 +876,10 @@ test('compact initial-discussion prompts retain several carried-forward editoria
   assert.match(prompt, /LESSON_ORIGINALITY: use a fresh angle\./u);
   assert.match(prompt, /LESSON_SPECIFICITY: cite one concrete detail\./u);
   assert.match(prompt, /LESSON_READER_VALUE: explain the practical consequence\./u);
+  assert.match(prompt, /one-man conga line/u);
+  assert.match(prompt, /unionised before breakfast/u);
+  assert.match(prompt, /promoted Tuesday to manager/u);
+  assert.match(prompt, /filed a complaint about paper cuts/u);
 });
 
 test('initial discussion comments must be grounded in the exact source even when the style score is high', async () => {
@@ -1281,12 +1351,13 @@ test('compact first-pass discussion prompt preserves source evidence and produce
   const userPrompt = inputs[0].messages[1].content;
   assert.match(prompt, /8\/10/i);
   assert.match(prompt, /every category must score at least one/i);
-  assert.match(prompt, /two precise details from this thread/i);
+  assert.match(prompt, /one precise thread detail/i);
   assert.match(prompt, /retain distinctive subject terms/i);
   assert.match(prompt, /one useful point/i);
-  assert.match(prompt, /Make one useful point,? (?:not a summary or bland agreement|rather than summarising or blandly agreeing); add a fresh implication/i);
-  assert.match(prompt, /thread-specific dry cue/i);
-  assert.match(prompt, /never force a joke, contrast, question, slang or catchphrase/i);
+  assert.match(prompt, /one fresh point in plain, everyday English/i);
+  assert.match(prompt, /Avoid technical jargon unless the thread genuinely needs it/i);
+  assert.match(prompt, /cheeky observation or dry punchline when it fits/i);
+  assert.match(prompt, /never bolt on a joke or formulaic contrast/i);
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
   assert.ok(prompt.length + userPrompt.length <= 5_200);
 });
@@ -1519,7 +1590,7 @@ for (const historical of [
       assert.match(prompts[0].messages[0].content, /8\/10/u);
     } else {
     const repairPrompt = prompts[1].messages[0].content;
-    assert.match(repairPrompt, /two precise details from the thread/u);
+    assert.match(repairPrompt, /one precise detail from this thread/u);
     assert.match(repairPrompt, /dry observation or playful turn/u);
     assert.match(repairPrompt, /natural, dry British voice/u);
     assert.match(repairPrompt, /Apply the failed-category lessons in Brief without turning the reply into a checklist/u);
