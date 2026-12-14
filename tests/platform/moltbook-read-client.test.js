@@ -251,22 +251,7 @@ test('transient connection failures retry up to three times with bounded recover
   assert.equal(fake.calls.length, 3);
 });
 
-test('GET timeouts are retried but stop at the configured retry ceiling', async () => {
-  const timeout = () => Object.assign(new Error('request timed out'), { name: 'TimeoutError' });
-  const fake = fakeFetch([timeout(), response({ success: true })]);
-  const client = createMoltbookReadClient({ apiKey: 'key', fetchImpl: fake.fetchImpl, retryDelayMs: 0 });
-  await client.getHome();
-  assert.equal(fake.calls.length, 2);
 
-  const exhausted = fakeFetch([timeout(), timeout(), timeout(), timeout()]);
-  const bounded = createMoltbookReadClient({ apiKey: 'key', fetchImpl: exhausted.fetchImpl, retryDelayMs: 0 });
-  await assert.rejects(bounded.getHome(), error => {
-    assert.equal(error.code, 'TIMEOUT');
-    assert.equal(error.retryAttempts, 3);
-    return true;
-  });
-  assert.equal(exhausted.calls.length, 4);
-});
 
 test('profile reads follow only bounded redirects between the official Moltbook hosts', async () => {
   const calls = [];
@@ -464,7 +449,7 @@ test('preserves endpoint and retry count when both read-only connection retries 
   assert.equal(calls, 3);
 });
 
-test('retries transient timeouts but never retries HTTP authorization denials', async () => {
+test('does not retry timeouts or HTTP authorization denials', async () => {
   let timeoutCalls = 0;
   const timeoutClient = createMoltbookReadClient({
     apiKey: 'secret',
@@ -480,10 +465,10 @@ test('retries transient timeouts but never retries HTTP authorization denials', 
     assert.equal(error.code, 'TIMEOUT');
     assert.equal(error.failureCategory, 'timeout');
     assert.equal(error.endpoint, '/api/v1/home');
-    assert.equal(error.retryAttempts, 3);
+    assert.equal(error.retryAttempts, 0);
     return true;
   });
-  assert.equal(timeoutCalls, 4);
+  assert.equal(timeoutCalls, 1);
 
   let deniedCalls = 0;
   const deniedClient = createMoltbookReadClient({
