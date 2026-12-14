@@ -195,7 +195,7 @@ export function scoreMoltbookEditorialDraft(text, {
   const premiseAlignment = scorePremiseAlignment(clean, premise, seed, minimumPremiseTokens);
   const postFormat = Object.freeze({
     wordCount, sentenceCount,
-    passed: kind !== 'post' || (wordCount >= 8 && wordCount <= 25 && sentenceCount === 1)
+    passed: kind !== 'post' || (wordCount >= 8 && wordCount <= 18 && sentenceCount === 1)
   });
   const failedCategories = EDITORIAL_SCORE_CATEGORIES
     .filter(category => scores[category] < EDITORIAL_SCORE_RULES.minimumPerCategory);
