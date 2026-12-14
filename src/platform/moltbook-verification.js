@@ -274,7 +274,7 @@ function normalizeEvidence(value) {
       // Moltbook challenge OCR commonly inserts a vowel into Newton and force.
       // These corrections normalise evidence matching only; numeric values,
       // units and operation direction are still checked independently.
-      .replace(/(?:neuwtons?|neutons?|neootons?|nootons?|noottons?|newtoons?)/gu, 'newtons')
+      .replace(/(?:neuwtons?|neutons?|neootons?|neowotons?|nootons?|noottons?|newtoons?)/gu, 'newtons')
       .replace(/foorce/gu, 'force')
       .replace(/lobsteer/gu, 'lobster')
       .replace(/veloo?city|velawcitee|velawcitey|v+e+l+o+c+i+t+y/gu, 'velocity')
@@ -335,6 +335,7 @@ function normalizedTextWithOffsets(value) {
     { from: 'veloocity', to: 'velocity', kept: [0, 1, 2, 3, 5, 6, 7, 8] },
     { from: 'velawcitey', to: 'velocity', kept: [0, 1, 2, 3, 5, 6, 7, 9] },
     { from: 'multipliies', to: 'multiplies', kept: [0, 1, 2, 3, 4, 5, 6, 7, 9, 10] },
+    { from: 'neowotons', to: 'newtons', kept: [0, 1, 3, 5, 6, 7, 8] },
     { from: 'reduceespeedby', to: 'reducespeedby', kept: [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13] }
   ];
   for (const correction of corrections) {
@@ -1896,7 +1897,7 @@ function buildCompactVerificationLearningGuidance(records = []) {
   // Keep one short, complete rule for every distinct recorded failure.
   // The compact wording leaves room for the full puzzle and all evidence.
   const compactRules = {
-    'operand-or-question-evidence-not-grounded': 'Quote source evidence.',
+    'operand-or-question-evidence-not-grounded': 'Quote full source phrases; tolerate only known OCR variants.',
     'numeric-operand-evidence-mismatch': 'Keep whole source numbers.',
     'unit-evidence-mismatch': 'Match units.',
     'operand-dimensions-conflict': 'Never mix dimensions.',

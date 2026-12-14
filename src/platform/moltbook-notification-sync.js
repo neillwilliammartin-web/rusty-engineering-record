@@ -263,6 +263,38 @@ function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null
   return { allowed: true, attemptsToday };
 }
 
+async function pendingNotificationsNeedingRecovery(records, repository, checkedAt) {
+  const recoverableReplacementReasons = new Set([
+    'replaced-by-short-comment-draft',
+    'replaced-by-incomplete-short-comment-draft'
+  ]);
+  const result = [];
+  for (const notification of records) {
+    if (!notification || notification.acknowledgedAt) continue;
+    if (!notification.replyJobId) {
+      result.push(notification);
+      continue;
+    }
+    if (typeof repository.getJob !== 'function') continue;
+    let linkedJob = null;
+    try {
+      linkedJob = await repository.getJob(notification.replyJobId);
+    } catch {
+      continue;
+    }
+    if (linkedJob?.state !== 'held') continue;
+    if (recoverableReplacementReasons.has(linkedJob.reason)) {
+      result.push(notification);
+      continue;
+    }
+    const retry = inspectRejectedDraftRetry(linkedJob, checkedAt, notification.receivedAt);
+    if (retry && !['draft-content-rejected-terminal', 'notification-reply-expired'].includes(retry.reason)) {
+      result.push(notification);
+    }
+  }
+  return result;
+}
+
 function sanitizeDraftDiagnostics(value) {
   if (!value || typeof value !== 'object') return null;
   return {
@@ -498,6 +530,9 @@ export function createMoltbookNotificationSynchronizer({
       pendingNotificationRecords = pendingNotificationRecords.filter((item) =>
         !expiredPendingNotificationIds.has(item?.id) && !item?.expiredAt
       );
+      const pendingNotificationScanRecords = await pendingNotificationsNeedingRecovery(
+        pendingNotificationRecords, repository, checkedAt
+      );
 
       let persistedRetryStates = [];
       let retryPostIds = [];
@@ -509,7 +544,10 @@ export function createMoltbookNotificationSynchronizer({
       const homeActivityPostIds = homeActivityRows.map((row) => row.postId);
       let postIds = [...new Set([
         ...publicNotifications.map((item) => item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null),
-        ...pendingNotificationRecords.filter(item => !item?.replyJobId && !item?.acknowledgedAt).map((item) => item?.postId ?? null),
+        // Resume only unlinked records and explicitly retryable held drafts.
+        // Active/completed jobs, manual-resume holds and uncertain public writes
+        // remain outside the drafting scan.
+        ...pendingNotificationScanRecords.map((item) => item?.postId ?? null),
         ...homeActivityPostIds,
         ...persistedRetryStates.map((item) => item?.postId ?? null)
       ].filter((id) => typeof id === 'string' && id.trim()).map((id) => id.trim()))];
@@ -528,10 +566,10 @@ export function createMoltbookNotificationSynchronizer({
       }
 
       const pendingNotificationsByPost = new Map();
-      for (const item of pendingNotificationRecords) {
+      for (const item of pendingNotificationScanRecords) {
         const post = typeof item?.postId === 'string' ? item.postId.trim() : '';
         const comment = typeof item?.commentId === 'string' ? item.commentId.trim() : '';
-        if (!post || !comment || item.acknowledgedAt || item.replyJobId) continue;
+        if (!post || !comment || item.acknowledgedAt) continue;
         if (!notifiedCommentIdsByPost.has(post)) notifiedCommentIdsByPost.set(post, new Set());
         notifiedCommentIdsByPost.get(post).add(comment);
         if (!pendingNotificationsByPost.has(post)) pendingNotificationsByPost.set(post, []);

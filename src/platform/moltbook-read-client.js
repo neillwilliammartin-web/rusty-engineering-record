@@ -382,6 +382,11 @@ export function createMoltbookReadClient({
         limit: boundedInteger(limit, 50, 1, 100, 'limit')
       });
     },
+    getPublicAgentComments(name, { limit = 50 } = {}) {
+      return get('/agents/' + safeSegment(name, 'agent name') + '/comments', {
+        limit: boundedInteger(limit, 50, 1, 100, 'limit')
+      }, { authenticated: false });
+    },
     getPost(postId) {
       return get('/posts/' + safeSegment(postId, 'postId'));
     },

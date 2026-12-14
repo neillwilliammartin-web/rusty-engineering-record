@@ -368,6 +368,7 @@ export function createMoltbookCommunityActionClient({
       let ownId = configuredAgentId;
       let ownName = configuredAgentName;
       let profileReadbackError = null;
+      let publicProfileReadbackError = null;
       if ((!ownId || !ownName) && typeof readClient.getOwnProfile === 'function') {
         try {
           const profileResponse = await readClient.getOwnProfile();
@@ -382,7 +383,8 @@ export function createMoltbookCommunityActionClient({
         return {
           available: false, authoritative: false, visible: false,
           evidence: 'comment-readback-shape-or-identity-unavailable',
-          ...(profileReadbackError ? { fallbackReadbackError: readbackErrorDetails(profileReadbackError) } : {})
+          ...(profileReadbackError ? { fallbackReadbackError: readbackErrorDetails(profileReadbackError) } : {}),
+          ...(publicProfileReadbackError ? { publicProfileReadbackError: readbackErrorDetails(publicProfileReadbackError) } : {})
         };
       }
 
@@ -445,6 +447,26 @@ export function createMoltbookCommunityActionClient({
           profileReadbackError = error;
         }
       }
+      // The public profile Comments endpoint is independently readable without
+      // an agent token. Use it when the authenticated profile route is missing
+      // or unavailable so visible comments can be reconciled without resending.
+      if (!inspected.match && !inspected.mismatch && ownName &&
+          typeof readClient.getPublicAgentComments === 'function') {
+        try {
+          const publicProfileResponse = await readClient.getPublicAgentComments(ownName, { limit: 100 });
+          const publicProfileRows = commentRows(publicProfileResponse);
+          if (publicProfileRows) {
+            const publicProfileInspection = inspectCommentRows(publicProfileRows, {
+              expectedCommentId, content, postId, parentId: expectedParentId,
+              ownId, ownName, submittedAt, profileFeed: true
+            });
+            readbackSource = 'public-agent-profile-comments';
+            if (publicProfileInspection.match || publicProfileInspection.mismatch) inspected = publicProfileInspection;
+          }
+        } catch (error) {
+          publicProfileReadbackError = error;
+        }
+      }
 
       if (inspected.mismatch) {
         return {
@@ -454,6 +476,7 @@ export function createMoltbookCommunityActionClient({
         };
       }
 
+      const profileFeedReadback = ['agent-profile-comments', 'public-agent-profile-comments'].includes(readbackSource);
       const match = inspected.match;
       if (match) {
         const apiVerificationStatus = typeof match.verification_status === 'string'
@@ -475,7 +498,7 @@ export function createMoltbookCommunityActionClient({
           verificationStatus,
           readbackSource,
           evidence: verified ? (noChallengeRequired
-            ? (readbackSource === 'agent-profile-comments'
+            ? (profileFeedReadback
               ? 'matching-public-profile-comment-and-no-challenge-required-confirmed'
               : 'matching-public-comment-and-no-challenge-required-confirmed')
             : (readbackSource === 'agent-profile-comments'

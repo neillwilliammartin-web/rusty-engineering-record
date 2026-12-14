@@ -74,6 +74,16 @@ test('public profile Comments tab uses the author comments endpoint', async () =
   assert.equal(fake.calls[0].options.method, 'GET');
 });
 
+test('public agent comments endpoint works without an agent token', async () => {
+  const fake = fakeFetch([response({ success: true, comments: [] })]);
+  const client = createMoltbookReadClient({ apiKey: 'secret', fetchImpl: fake.fetchImpl });
+  await client.getPublicAgentComments('rustybollocks', { limit: 100 });
+  assert.equal(fake.calls[0].url.pathname, '/api/v1/agents/rustybollocks/comments');
+  assert.equal(fake.calls[0].url.searchParams.get('limit'), '100');
+  assert.equal(fake.calls[0].options.headers.Authorization, undefined);
+  assert.equal(fake.calls[0].options.method, 'GET');
+});
+
 test('rendered public profile read rejects redirects and oversized HTML pages', async () => {
   const redirected = fakeFetch([{
     ok: false, status: 302,
@@ -335,7 +345,7 @@ test('the public read allowlist exposes no private-message or direct-message rea
   const client = createMoltbookReadClient({ apiKey: 'key', fetchImpl: fake.fetchImpl });
   assert.deepEqual(
     Object.keys(client).sort(),
-    ['getAgentProfile', 'getAgentComments', 'getAgentStatus', 'getPublicAgentProfilePage', 'getFeed', 'getFollowingOverview', 'getHome', 'getNotifications', 'getOwnProfile', 'getPost', 'getPublicPost', 'getPostComments', 'getPublicPostComments', 'getPosts', 'getPostPerformance', 'search'].sort()
+    ['getAgentProfile', 'getAgentComments', 'getPublicAgentComments', 'getAgentStatus', 'getPublicAgentProfilePage', 'getFeed', 'getFollowingOverview', 'getHome', 'getNotifications', 'getOwnProfile', 'getPost', 'getPublicPost', 'getPostComments', 'getPublicPostComments', 'getPosts', 'getPostPerformance', 'search'].sort()
   );
   for (const method of ['getDirectMessages', 'getMessages', 'getInbox', 'getPrivateMessages', 'sendDirectMessage']) {
     assert.equal(client[method], undefined, `${method} must not exist`);
