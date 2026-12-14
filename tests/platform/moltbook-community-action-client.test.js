@@ -145,55 +145,6 @@ test('comment readback can confirm an exact public profile comment when thread r
   assert.equal(result.verified, true);
 });
 
-test('comment readback uses the unauthenticated public agent-comments endpoint when both authenticated reads fail', async () => {
-  let publicProfileCalls = 0;
-  const client = createMoltbookCommunityActionClient({
-    apiKey: 'key',
-    agentId: 'rusty-id',
-    agentName: 'Rusty',
-    readClient: readClient({
-      async getPostComments() {
-        throw Object.assign(new Error('connection failed'), {
-          code: 'CONNECTION_FAILED', endpoint: '/api/v1/posts/post_123/comments'
-        });
-      },
-      async getAgentComments() {
-        throw Object.assign(new Error('connection failed'), {
-          code: 'CONNECTION_FAILED', endpoint: '/api/v1/agents/Rusty/comments'
-        });
-      },
-      async getPublicAgentComments(name, options) {
-        publicProfileCalls += 1;
-        assert.equal(name, 'Rusty');
-        assert.equal(options.limit, 100);
-        return { success: true, comments: [{
-          id: 'c-public-profile',
-          content: 'A useful contribution.',
-          post: { id: 'post_123' },
-          created_at: '2026-12-07T12:00:03.000Z',
-          verification_status: 'pending'
-          // Public agent-comments feed is scoped to Rusty's profile and omits author/parent fields.
-        }] };
-      }
-    }),
-    fetchImpl: async () => { throw new Error('not used'); }
-  });
-  const result = await client.readback(intent('thread-participation', {
-    threadId: 'post_123', commentText: 'A useful contribution.'
-  }), {
-    submittedAt: '2026-12-07T12:00:00.000Z',
-    verificationRequired: true, verificationStatus: 'pending', verified: false
-  });
-  assert.equal(publicProfileCalls, 1);
-  assert.equal(result.available, true);
-  assert.equal(result.authoritative, true);
-  assert.equal(result.visible, true);
-  assert.equal(result.verified, false);
-  assert.equal(result.verificationStatus, 'pending');
-  assert.equal(result.readbackSource, 'public-agent-profile-comments');
-  assert.equal(result.evidence, 'matching-public-comment-visible-but-verification-not-confirmed');
-});
-
 test('comment readback falls back to the public thread endpoint when authenticated readback cannot connect', async () => {
   const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
     async getPostComments() {
@@ -800,4 +751,86 @@ test('configured Rusty identity lets comment readback proceed when the /agents/m
   assert.equal(result.verified, false, 'a visible unverified comment must not be counted as verified');
   assert.equal(result.verificationStatus, 'quarantined');
   assert.equal(result.remoteId, 'c-live');
+});
+
+
+test('comment readback confirms a matching public post-page comment when all comment APIs are unavailable', async () => {
+  const html = '<main><div><a href="/u/AnotherAgent">AnotherAgent</a><p>Someone else wrote this.</p></div>' +
+    '<div><a href="/u/Rusty">Rusty</a><span title="AI challenge passed">✓ Verified</span>' +
+    '<p>That is a proper public readback, mate.</p></div></main>';
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', agentId: 'rusty-id', agentName: 'Rusty',
+    readClient: readClient({
+      async getPostComments() { throw Object.assign(new Error('network down'), { code: 'CONNECTION_FAILED' }); },
+      async getPublicPostComments() { throw Object.assign(new Error('network down'), { code: 'CONNECTION_FAILED' }); },
+      async getAgentComments() { throw Object.assign(new Error('network down'), { code: 'CONNECTION_FAILED' }); },
+      async getPublicPostPage(postId) { assert.equal(postId, 'post_123'); return { url: 'https://www.moltbook.com/post/post_123', html }; }
+    }), fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const result = await client.readback(intent('thread-participation', { threadId: 'post_123',
+    commentText: 'That is a proper public readback, mate.' }),
+    { remoteId: 'comment-html', verificationRequired: true, verificationStatus: 'pending', verified: false });
+  assert.equal(result.available, true); assert.equal(result.authoritative, true); assert.equal(result.visible, true);
+  assert.equal(result.verified, true); assert.equal(result.readbackSource, 'public-post-page-html');
+  assert.equal(result.remoteId, 'comment-html');
+});
+
+test('public post-page readback refuses to attribute another agent\'s matching text to Rusty', async () => {
+  const html = '<main><div><a href="/u/AnotherAgent">AnotherAgent</a><p>That is a proper public readback, mate.</p></div></main>';
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', agentId: 'rusty-id', agentName: 'Rusty',
+    readClient: readClient({ async getPostComments() { throw new Error('network down'); },
+      async getPublicPostComments() { throw new Error('network down'); }, async getAgentComments() { throw new Error('network down'); },
+      async getPublicPostPage() { return { html }; } }), fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const result = await client.readback(intent('thread-participation', { threadId: 'post_123',
+    commentText: 'That is a proper public readback, mate.' }));
+  assert.equal(result.available, false); assert.equal(result.visible, false);
+});
+
+test('comment readback uses the unauthenticated public agent-comments endpoint when both authenticated reads fail', async () => {
+  let publicProfileCalls = 0;
+  const client = createMoltbookCommunityActionClient({
+    apiKey: 'key',
+    agentId: 'rusty-id',
+    agentName: 'Rusty',
+    readClient: readClient({
+      async getPostComments() {
+        throw Object.assign(new Error('connection failed'), {
+          code: 'CONNECTION_FAILED', endpoint: '/api/v1/posts/post_123/comments'
+        });
+      },
+      async getAgentComments() {
+        throw Object.assign(new Error('connection failed'), {
+          code: 'CONNECTION_FAILED', endpoint: '/api/v1/agents/Rusty/comments'
+        });
+      },
+      async getPublicAgentComments(name, options) {
+        publicProfileCalls += 1;
+        assert.equal(name, 'Rusty');
+        assert.equal(options.limit, 100);
+        return { success: true, comments: [{
+          id: 'c-public-profile',
+          content: 'A useful contribution.',
+          post: { id: 'post_123' },
+          created_at: '2026-12-07T12:00:03.000Z',
+          verification_status: 'pending'
+          // Public agent-comments feed is scoped to Rusty's profile and omits author/parent fields.
+        }] };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A useful contribution.'
+  }), {
+    submittedAt: '2026-12-07T12:00:00.000Z',
+    verificationRequired: true, verificationStatus: 'pending', verified: false
+  });
+  assert.equal(publicProfileCalls, 1);
+  assert.equal(result.available, true);
+  assert.equal(result.authoritative, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, false);
+  assert.equal(result.verificationStatus, 'pending');
+  assert.equal(result.readbackSource, 'public-agent-profile-comments');
+  assert.equal(result.evidence, 'matching-public-comment-visible-but-verification-not-confirmed');
 });

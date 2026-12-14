@@ -457,46 +457,50 @@ export function createMoltbookNotificationSynchronizer({
       let notificationPagesRead = 0;
       let notificationPagesRemaining = false;
       let paginationCursorUnavailable = false;
+      let notificationInboxReadFailed = false;
+      let notificationInboxReadError = null;
       try {
         // Read one bounded API page per wake. Do not advance its cursor until
         // every post and every bounded draft opportunity in that page is done.
         const pageResponse = await readClient.getNotifications({ limit: 50, cursor: pageCursor });
         const page = notificationPage(pageResponse);
-        if (!Array.isArray(page.items)) return {
-          available: false, reason: 'moltbook-notifications-response-had-no-valid-list',
-          checkedAt, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: []
-        };
-        for (const item of page.items) {
-          const post = item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? '';
-          const comment = item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? '';
-          const id = item?.id ?? item?.notification_id ?? item?.notificationId ?? '';
-          const key = String(id || ((post || comment) ? post + ':' + comment : JSON.stringify(item)));
-          if (seenNotificationKeys.has(key)) continue;
-          seenNotificationKeys.add(key);
-          notifications.push(item);
-        }
-        notificationPagesRead = 1;
-        notificationPagesRemaining = page.hasMore;
-        nextPageCursor = page.nextCursor;
-        if (page.hasMore && (!nextPageCursor || nextPageCursor === pageCursorAtStart)) {
-          paginationCursorUnavailable = true;
+        if (!Array.isArray(page.items)) {
+          notificationInboxReadFailed = true;
+          notificationInboxReadError = { code: 'INVALID_RESPONSE', message: 'Moltbook notifications response had no valid list.' };
+        } else {
+          for (const item of page.items) {
+            const post = item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? '';
+            const comment = item?.comment_id ?? item?.comment?.id ?? item?.target_comment_id ?? item?.target?.comment_id ?? '';
+            const id = item?.id ?? item?.notification_id ?? item?.notificationId ?? '';
+            const key = String(id || ((post || comment) ? post + ':' + comment : JSON.stringify(item)));
+            if (seenNotificationKeys.has(key)) continue;
+            seenNotificationKeys.add(key);
+            notifications.push(item);
+          }
+          notificationPagesRead = 1;
+          notificationPagesRemaining = page.hasMore;
+          nextPageCursor = page.nextCursor;
+          if (page.hasMore && (!nextPageCursor || nextPageCursor === pageCursorAtStart)) {
+            paginationCursorUnavailable = true;
+          }
         }
       } catch (error) {
-        return {
-          available: false, reason: 'moltbook-notifications-read-failed',
-          errorCode: error?.code ?? error?.name ?? 'unknown',
+        // Do not abandon durable notification work when the live inbox endpoint
+        // is unavailable. The saved records below remain safe to process; the
+        // inbox cursor is retained so this page is retried on the next wake.
+        notificationInboxReadFailed = true;
+        notificationInboxReadError = {
+          code: error?.code ?? error?.name ?? 'unknown',
           retryAttempts: Number.isSafeInteger(error?.retryAttempts) && error.retryAttempts >= 0
             ? error.retryAttempts : null,
           fallbackHostTried: error?.fallbackHostTried === true,
-          errorMessage: typeof error?.message === 'string' && error.message ? error.message.slice(0, 180) : null,
-          errorStatus: Number.isInteger(error?.status) ? error.status : null,
+          message: typeof error?.message === 'string' && error.message ? error.message.slice(0, 180) : null,
+          status: Number.isInteger(error?.status) ? error.status : null,
           failureCategory: typeof error?.failureCategory === 'string' ? error.failureCategory : null,
-          errorEndpoint: typeof error?.endpoint === 'string' ? error.endpoint : null,
+          endpoint: typeof error?.endpoint === 'string' ? error.endpoint : null,
           platformError: typeof error?.platformError === 'string' ? error.platformError : null,
           platformHint: typeof error?.platformHint === 'string' ? error.platformHint : null,
-          responseBodyKind: typeof error?.responseBodyKind === 'string' ? error.responseBodyKind : null,
-          responsePreview: typeof error?.responsePreview === 'string' ? error.responsePreview : null,
-          checkedAt, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: []
+          responseBodyKind: typeof error?.responseBodyKind === 'string' ? error.responseBodyKind : null
         };
       }
 
@@ -530,10 +534,10 @@ export function createMoltbookNotificationSynchronizer({
       pendingNotificationRecords = pendingNotificationRecords.filter((item) =>
         !expiredPendingNotificationIds.has(item?.id) && !item?.expiredAt
       );
+
       const pendingNotificationScanRecords = await pendingNotificationsNeedingRecovery(
         pendingNotificationRecords, repository, checkedAt
       );
-
       let persistedRetryStates = [];
       let retryPostIds = [];
 
@@ -544,9 +548,6 @@ export function createMoltbookNotificationSynchronizer({
       const homeActivityPostIds = homeActivityRows.map((row) => row.postId);
       let postIds = [...new Set([
         ...publicNotifications.map((item) => item?.post_id ?? item?.post?.id ?? item?.target_post_id ?? item?.target?.post_id ?? null),
-        // Resume only unlinked records and explicitly retryable held drafts.
-        // Active/completed jobs, manual-resume holds and uncertain public writes
-        // remain outside the drafting scan.
         ...pendingNotificationScanRecords.map((item) => item?.postId ?? null),
         ...homeActivityPostIds,
         ...persistedRetryStates.map((item) => item?.postId ?? null)
@@ -577,11 +578,31 @@ export function createMoltbookNotificationSynchronizer({
       }
 
       const summary = {
-        available: true,
+        // Durable saved records may still be processed after an inbox outage,
+        // but the live inbox itself is not available until its read succeeds.
+        available: !notificationInboxReadFailed,
         checkedAt,
         unreadNotificationCount: publicNotifications.length,
         notificationPagesRead,
         notificationPagesRemaining,
+        notificationInboxReadFailed,
+        notificationInboxReadErrorCode: notificationInboxReadError?.code ?? null,
+        notificationInboxRetryAttempts: notificationInboxReadError?.retryAttempts ?? null,
+        notificationInboxFallbackHostTried: notificationInboxReadError?.fallbackHostTried === true,
+        reason: notificationInboxReadFailed
+          ? (notificationInboxReadError?.message === 'Moltbook notifications response had no valid list.'
+            ? 'moltbook-notifications-response-had-no-valid-list'
+            : notificationInboxReadError?.code ?? 'notification-inbox-unavailable')
+          : null,
+        retryAttempts: notificationInboxReadError?.retryAttempts ?? null,
+        fallbackHostTried: notificationInboxReadError?.fallbackHostTried === true,
+        errorCode: notificationInboxReadError?.code ?? null,
+        errorStatus: notificationInboxReadError?.status ?? null,
+        failureCategory: notificationInboxReadError?.failureCategory ?? null,
+        errorEndpoint: notificationInboxReadError?.endpoint ?? null,
+        platformError: notificationInboxReadError?.platformError ?? null,
+        platformHint: notificationInboxReadError?.platformHint ?? null,
+        responseBodyKind: notificationInboxReadError?.responseBodyKind ?? null,
         homeActivityCommentsReported: homeActivityRows.reduce((total, row) => total + row.newNotificationCount, 0),
         commentsRecoveredFromHomeActivity: 0,
         draftAttempts: 0,
@@ -605,11 +626,15 @@ export function createMoltbookNotificationSynchronizer({
         commentPagesRemaining: false,
         notificationsSeen: 0,
         replyJobsCreated: 0,
+        replyJobsResumed: 0,
         alreadyHandled: 0,
         notificationIds: [],
         replyJobIds: [],
-        pendingWork: [],
-        warnings: expiryWarnings,
+        pendingWork: notificationInboxReadFailed
+          ? ['The inbox page could not be refreshed; durable saved notifications are still being processed and the inbox cursor is retained.'] : [],
+        warnings: notificationInboxReadFailed
+          ? [...expiryWarnings, 'The live notification inbox read failed; the saved backlog will be processed without advancing the page cursor.']
+          : expiryWarnings,
         pendingNotificationReplyJobs: 0,
         maxPendingNotificationReplyJobs: maxPendingReplyJobs,
         outstandingNotificationReplyJobs: 0,
@@ -809,6 +834,7 @@ export function createMoltbookNotificationSynchronizer({
           }
         }
         let commentsResponse;
+        let usedSavedNotificationFallback = false;
         try {
           commentsResponse = await readClient.getPostComments(currentPostId, {
             sort: 'new',
@@ -817,48 +843,65 @@ export function createMoltbookNotificationSynchronizer({
               ? { cursor: commentPageState.cursor } : {})
           });
         } catch (error) {
-          const readFailure = [
-            error?.code ?? error?.name ?? 'unknown',
-            error?.endpoint ? 'endpoint=' + error.endpoint : null,
-            Number.isInteger(error?.status) ? 'http=' + error.status : null,
-            error?.platformError ? 'platformError=' + error.platformError : null,
-            error?.platformHint ? 'platformHint=' + error.platformHint : null,
-            Number.isInteger(error?.retryAttempts) ? 'retries=' + error.retryAttempts : null
-          ].filter(Boolean).join('; ');
-          summary.warnings.push(`Could not read comments for post ${currentPostId}: ${readFailure}`);
-          summary.pendingWork.push(`New replies on post ${currentPostId} could not be checked; the post is marked for a safe round-robin retry.`);
-          let retryMarkerSaved = false;
-          if (typeof repository.setNotificationCommentPageState === 'function') {
-            try {
-              const retryState = {
-                cursor: commentPageState?.cursor ?? null,
-                processedCommentIds: Array.isArray(commentPageState?.processedCommentIds)
-                  ? [...commentPageState.processedCommentIds].slice(-500) : [],
-                retry: true
-              };
-              await repository.setNotificationCommentPageState(currentPostId, retryState);
-              commentPageStates.set(currentPostId, retryState);
-              pendingCommentPagePostIds.add(currentPostId);
-              retryMarkerSaved = true;
-            } catch {
-              summary.warnings.push(`The retry marker for post ${currentPostId} could not be saved; its scan cursor will not advance.`);
+          const savedForPost = pendingNotificationsByPost.get(currentPostId) ?? [];
+          if (savedForPost.length > 0) {
+            // The comment API may be unavailable after a notification was already
+            // captured. Its durable record contains the original comment text,
+            // author, ID and timestamp, so process that known work without
+            // pretending the full thread scan succeeded.
+            usedSavedNotificationFallback = true;
+            commentsResponse = {
+              comments: savedForPost.map(saved => ({
+                id: saved.commentId,
+                content: saved.content,
+                author: { name: saved.authorName },
+                created_at: saved.receivedAt,
+                parent_id: saved.parentCommentId ?? null
+              }))
+            };
+            summary.warnings.push(`Could not refresh comments for post ${currentPostId}; processing only previously captured notifications.`);
+            summary.pendingWork.push(`New comments on post ${currentPostId} remain queued until the comment API is reachable.`);
+          } else {
+            const readFailure = [
+              error?.code ?? error?.name ?? 'unknown',
+              error?.endpoint ? 'endpoint=' + error.endpoint : null,
+              Number.isInteger(error?.status) ? 'http=' + error.status : null,
+              error?.platformError ? 'platformError=' + error.platformError : null,
+              error?.platformHint ? 'platformHint=' + error.platformHint : null,
+              Number.isInteger(error?.retryAttempts) ? 'retries=' + error.retryAttempts : null
+            ].filter(Boolean).join('; ');
+            summary.warnings.push(`Could not read comments for post ${currentPostId}: ${readFailure}`);
+            summary.pendingWork.push(`New replies on post ${currentPostId} could not be checked; the post is marked for a safe round-robin retry.`);
+            let retryMarkerSaved = false;
+            if (typeof repository.setNotificationCommentPageState === 'function') {
+              try {
+                const retryState = {
+                  cursor: commentPageState?.cursor ?? null,
+                  processedCommentIds: Array.isArray(commentPageState?.processedCommentIds)
+                    ? [...commentPageState.processedCommentIds].slice(-500) : [],
+                  retry: true
+                };
+                await repository.setNotificationCommentPageState(currentPostId, retryState);
+                commentPageStates.set(currentPostId, retryState);
+                pendingCommentPagePostIds.add(currentPostId);
+                retryMarkerSaved = true;
+              } catch {
+                summary.warnings.push(`The retry marker for post ${currentPostId} could not be saved; its scan cursor will not advance.`);
+              }
             }
-          }
-          // Advance past the failed post only when its retry marker is durable.
-          // If the marker cannot be saved, keep the previous cursor so this post
-          // is the next item attempted on the next wake.
-          if (retryMarkerSaved && !isPrioritizedRetry && typeof repository.setNotificationScanCursor === 'function') {
-            try {
-              await repository.setNotificationScanCursor(currentPostId);
-              lastCompletedPostId = currentPostId;
-            } catch {
-              summary.warnings.push('The post cursor could not be saved after a failed comment read; the previous cursor remains authoritative.');
-              summary.postScanBlocked = true;
-              break;
+            if (retryMarkerSaved && !isPrioritizedRetry && typeof repository.setNotificationScanCursor === 'function') {
+              try {
+                await repository.setNotificationScanCursor(currentPostId);
+                lastCompletedPostId = currentPostId;
+              } catch {
+                summary.warnings.push('The post cursor could not be saved after a failed comment read; the previous cursor remains authoritative.');
+                summary.postScanBlocked = true;
+                break;
+              }
             }
+            summary.postScanBlocked = true;
+            break;
           }
-          summary.postScanBlocked = true;
-          break;
         }
         const commentPageResult = commentPage(commentsResponse);
         const comments = commentPageResult.items ?? dataRoot(commentsResponse)?.comments;
@@ -1263,6 +1306,35 @@ export function createMoltbookNotificationSynchronizer({
         }
         if (summary.postScanBlocked) break;
 
+        if (usedSavedNotificationFallback) {
+          const retryState = {
+            cursor: commentPageState?.cursor ?? null,
+            processedCommentIds: [...new Set([...processedCommentIds, ...selectedComments.keys()])].slice(-500),
+            retry: true
+          };
+          try {
+            if (typeof repository.setNotificationCommentPageState !== 'function') throw new Error('durable-comment-retry-storage-unavailable');
+            const markerSaved = await repository.setNotificationCommentPageState(currentPostId, retryState);
+            if (markerSaved === false) throw new Error('durable-comment-retry-marker-not-confirmed');
+            commentPageStates.set(currentPostId, retryState);
+            pendingCommentPagePostIds.add(currentPostId);
+            if (!isPrioritizedRetry && typeof repository.setNotificationScanCursor === 'function') {
+              const cursorSaved = await repository.setNotificationScanCursor(currentPostId);
+              if (cursorSaved === false) throw new Error('notification-scan-cursor-not-confirmed');
+            }
+            summary.commentPagesRemaining = true;
+            summary.postScanIncomplete = true;
+            if (!isPrioritizedRetry) lastCompletedPostId = currentPostId;
+          } catch {
+            summary.warnings.push(`The saved-notification retry marker for post ${currentPostId} could not be confirmed.`);
+            summary.postScanBlocked = true;
+          }
+          if (summary.postScanBlocked) break;
+          // We have handled durable notifications only; the full thread remains
+          // scheduled for a real API read on a later natural heartbeat.
+          continue;
+        }
+
         const coveredCommentIds = new Set([...processedCommentIds, ...selectedComments.keys()]);
         const missingNotificationIds = [...postNotifiedCommentIds].some(id => !coveredCommentIds.has(id));
         const unreadCommentsRemain = homeReportedCount > coveredCommentIds.size;
@@ -1378,7 +1450,7 @@ export function createMoltbookNotificationSynchronizer({
 
       summary.commentPagesRemaining = pendingCommentPagePostIds.size > 0;
       const pageFullyProcessed = scanOrder.length <= postsToCheck.length &&
-        !pendingNotificationReadFailed && !summary.postScanBlocked &&
+        !pendingNotificationReadFailed && !notificationInboxReadFailed && !summary.postScanBlocked &&
         !summary.postScanIncomplete && !summary.commentPagesRemaining &&
         !paginationCursorUnavailable;
       summary.postsRemainingInPage = !pageFullyProcessed;

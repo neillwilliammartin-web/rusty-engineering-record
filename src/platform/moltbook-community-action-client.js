@@ -65,6 +65,37 @@ function safeReadbackDiagnostic(value, maxLength = 200) {
     .slice(0, maxLength);
 }
 
+function decodeHtmlEntities(value) {
+  return String(value ?? '').replace(/&nbsp;/giu, ' ').replace(/&amp;/giu, '&')
+    .replace(/&quot;/giu, '"').replace(/&#39;|&#x27;/giu, "'")
+    .replace(/&lt;/giu, '<').replace(/&gt;/giu, '>');
+}
+
+function publicPageText(html) {
+  return decodeHtmlEntities(html).replace(/<script\b[\s\S]*?<\/script>/giu, ' ')
+    .replace(/<style\b[\s\S]*?<\/style>/giu, ' ').replace(/<[^>]+>/gu, ' ')
+    .replace(/\s+/gu, ' ').trim();
+}
+
+function findPublicPostComment(html, content, ownName) {
+  if (typeof html !== 'string' || !html || typeof content !== 'string' || !content.trim()) return null;
+  const flattened = publicPageText(html);
+  const expected = decodeHtmlEntities(content).replace(/\s+/gu, ' ').trim();
+  if (!flattened.includes(expected)) return null;
+  const firstParagraph = content.split(/\n\s*\n/u)[0].replace(/\s+/gu, ' ').trim();
+  const escaped = firstParagraph.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;')
+    .replace(/"/gu, '&quot;').replace(/'/gu, '&#39;');
+  let contentIndex = html.indexOf(firstParagraph);
+  if (contentIndex < 0) contentIndex = html.indexOf(escaped);
+  if (contentIndex < 0) return null;
+  const prefix = html.slice(Math.max(0, contentIndex - 6000), contentIndex);
+  const anchors = [...prefix.matchAll(/<a\b[^>]*href=["']\/u\/([^"'/?#]+)["'][^>]*>/giu)];
+  const authorAnchor = anchors.at(-1);
+  if (!authorAnchor || decodeHtmlEntities(authorAnchor[1]).toLowerCase() !== String(ownName ?? '').toLowerCase()) return null;
+  const header = prefix.slice(authorAnchor.index);
+  return { verified: /AI challenge passed|(?:✓|✅)\s*Verified/iu.test(header) };
+}
+
 function readbackErrorDetails(error) {
   let endpoint = null;
   if (typeof error?.endpoint === 'string') {
@@ -369,6 +400,7 @@ export function createMoltbookCommunityActionClient({
       let ownName = configuredAgentName;
       let profileReadbackError = null;
       let publicProfileReadbackError = null;
+      let publicPostPageReadbackError = null;
       if ((!ownId || !ownName) && typeof readClient.getOwnProfile === 'function') {
         try {
           const profileResponse = await readClient.getOwnProfile();
@@ -383,8 +415,7 @@ export function createMoltbookCommunityActionClient({
         return {
           available: false, authoritative: false, visible: false,
           evidence: 'comment-readback-shape-or-identity-unavailable',
-          ...(profileReadbackError ? { fallbackReadbackError: readbackErrorDetails(profileReadbackError) } : {}),
-          ...(publicProfileReadbackError ? { publicProfileReadbackError: readbackErrorDetails(publicProfileReadbackError) } : {})
+          ...(profileReadbackError ? { fallbackReadbackError: readbackErrorDetails(profileReadbackError) } : {})
         };
       }
 
@@ -447,6 +478,27 @@ export function createMoltbookCommunityActionClient({
           profileReadbackError = error;
         }
       }
+
+      if (!inspected.match && !inspected.mismatch && ownName && typeof readClient.getPublicPostPage === 'function') {
+        try {
+          const publicPage = await readClient.getPublicPostPage(postId);
+          const pageMatch = findPublicPostComment(publicPage?.html, content, ownName);
+          if (pageMatch) {
+            const verified = pageMatch.verified === true || (noChallengeRequired && submissionVerified);
+            const verificationStatus = verified ? 'verified'
+              : (typeof submission?.verificationStatus === 'string' ? submission.verificationStatus : 'unknown');
+            return { available: true, authoritative: true, found: true, visible: true, verified,
+              remoteId: expectedCommentId, commentId: expectedCommentId, verificationStatus,
+              readbackSource: 'public-post-page-html',
+              evidence: verified ? 'matching-public-post-page-comment-and-verification-confirmed'
+                : 'matching-public-post-page-comment-visible-but-verification-not-confirmed',
+              ...(threadReadbackError ? { primaryReadbackError: readbackErrorDetails(threadReadbackError) } : {}),
+              ...(publicThreadReadbackError ? { publicReadbackError: readbackErrorDetails(publicThreadReadbackError) } : {}),
+              ...(profileReadbackError ? { fallbackReadbackError: readbackErrorDetails(profileReadbackError) } : {}) };
+          }
+        } catch (error) { publicPostPageReadbackError = error; }
+      }
+
       // The public profile Comments endpoint is independently readable without
       // an agent token. Use it when the authenticated profile route is missing
       // or unavailable so visible comments can be reconciled without resending.
@@ -501,7 +553,7 @@ export function createMoltbookCommunityActionClient({
             ? (profileFeedReadback
               ? 'matching-public-profile-comment-and-no-challenge-required-confirmed'
               : 'matching-public-comment-and-no-challenge-required-confirmed')
-            : (readbackSource === 'agent-profile-comments'
+            : (profileFeedReadback
               ? 'matching-public-profile-comment-and-verification-confirmed'
               : 'matching-public-comment-and-verification-confirmed'))
             : 'matching-public-comment-visible-but-verification-not-confirmed',
@@ -518,7 +570,9 @@ export function createMoltbookCommunityActionClient({
         readbackSource,
         ...(threadReadbackError ? { primaryReadbackError: readbackErrorDetails(threadReadbackError) } : {}),
         ...(publicThreadReadbackError ? { publicReadbackError: readbackErrorDetails(publicThreadReadbackError) } : {}),
-        ...(profileReadbackError ? { fallbackReadbackError: readbackErrorDetails(profileReadbackError) } : {})
+        ...(profileReadbackError ? { fallbackReadbackError: readbackErrorDetails(profileReadbackError) } : {}),
+        ...(publicProfileReadbackError ? { publicProfileReadbackError: readbackErrorDetails(publicProfileReadbackError) } : {}),
+        ...(publicPostPageReadbackError ? { publicPostPageReadbackError: readbackErrorDetails(publicPostPageReadbackError) } : {})
       };
     } catch (error) {
       return {

@@ -283,6 +283,42 @@ export function createMoltbookReadClient({
     return data;
   }
 
+  async function getPublicPostPage(postId) {
+    const postUrl = new URL('/post/' + safeSegment(postId, 'postId'), API_ORIGIN);
+    let response;
+    try {
+      response = await fetchImpl(postUrl, { method: 'GET', headers: { Accept: 'text/html' },
+        redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
+    } catch (error) {
+      const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+      throw new MoltbookReadError(timedOut ? 'Public Moltbook post page read timed out.' : 'Public Moltbook post page could not be reached.',
+        { code: timedOut ? 'TIMEOUT' : 'CONNECTION_FAILED', endpoint: postUrl.pathname });
+    }
+    if (response.status >= 300 && response.status < 400) throw new MoltbookReadError(
+      'Public post page redirected; the destination was not followed.', { status: response.status, code: 'REDIRECT_REJECTED', endpoint: postUrl.pathname });
+    if (!response.ok) throw new MoltbookReadError('Public post page returned HTTP ' + response.status + '.',
+      { status: response.status, code: response.status === 429 ? 'RATE_LIMITED' : 'HTTP_ERROR', endpoint: postUrl.pathname });
+    if (response.url) {
+      let finalUrl;
+      try { finalUrl = new URL(response.url); } catch { throw new MoltbookReadError(
+        'Public post page returned an invalid final address.', { code: 'INVALID_URL', endpoint: postUrl.pathname }); }
+      if (finalUrl.origin !== API_ORIGIN || finalUrl.pathname !== postUrl.pathname) throw new MoltbookReadError(
+        'Public post page finished at a different address.', { code: 'REDIRECT_REJECTED', endpoint: postUrl.pathname });
+    }
+    const contentType = response.headers?.get?.('content-type') ?? '';
+    if (contentType && !/text\/html/iu.test(contentType)) throw new MoltbookReadError(
+      'Public post page did not return HTML.', { code: 'INVALID_CONTENT_TYPE', endpoint: postUrl.pathname });
+    const contentLength = Number(response.headers?.get?.('content-length'));
+    if (Number.isFinite(contentLength) && contentLength > maxResponseBytes) throw new MoltbookReadError(
+      'Public post page exceeded the safe size limit.', { code: 'RESPONSE_TOO_LARGE', endpoint: postUrl.pathname });
+    let html;
+    try { html = await response.text(); } catch { throw new MoltbookReadError(
+      'Public post page body could not be read.', { code: 'BODY_READ_FAILED', endpoint: postUrl.pathname }); }
+    if (new TextEncoder().encode(html).byteLength > maxResponseBytes) throw new MoltbookReadError(
+      'Public post page exceeded the safe size limit.', { code: 'RESPONSE_TOO_LARGE', endpoint: postUrl.pathname });
+    return { url: postUrl.href, html };
+  }
+
   async function getPublicAgentProfilePage(name) {
     const profileUrl = new URL('/u/' + safeSegment(name, 'agent name'), API_ORIGIN);
     let response;
@@ -361,6 +397,9 @@ export function createMoltbookReadClient({
     },
     getPublicAgentProfilePage(name) {
       return getPublicAgentProfilePage(name);
+    },
+    getPublicPostPage(postId) {
+      return getPublicPostPage(postId);
     },
     getFeed({ sort = 'new', limit = 25, filter = 'all', cursor } = {}) {
       if (!SORTS.has(sort)) throw new TypeError('Unsupported feed sort');
