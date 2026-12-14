@@ -505,7 +505,7 @@ test('a deferred scheduled post expires after its London slot day and cannot pub
   assert.equal(deferred.status, 'deferred');
   const savedDeferred = await runtimeBeforeReset.repository.getJob(job.id);
   assert.equal(savedDeferred.state, 'deferred');
-  assert.equal(savedDeferred.nextAttemptAt, '2026-12-09T00:20:00.000Z');
+  assert.equal(savedDeferred.nextAttemptAt, '2026-12-09T00:00:00.000Z');
   assert.equal(savedDeferred.idempotencyKey, job.idempotencyKey);
   assert.equal(aiCalls.length, 0);
   assert.equal(h.platform.writes.length, 0);
