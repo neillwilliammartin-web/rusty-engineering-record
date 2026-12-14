@@ -4,6 +4,7 @@ const CATEGORY_COMMUNITIES = Object.freeze({
   technology: 'technology',
   internet: 'technology',
   workplace: 'productivity',
+  money: 'finance',
 });
 
 /**
