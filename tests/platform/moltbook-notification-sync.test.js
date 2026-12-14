@@ -2028,63 +2028,41 @@ test('notification HTTP failures retain typed status, endpoint, platform error a
 });
 
 
-test('revisits a pending notification linked to a held replacement job even when it is absent from the current inbox page', async () => {
+test('restores a saved notification with an existing held reply job when absent from the current inbox page', async () => {
   const repository = makeRepository();
-  const notificationId = 'moltbook-notification:comment-saved-held';
-  const oldJobId = 'notification-reply:comment-saved-held';
-  const receivedAt = '2026-12-14T12:04:00.000Z';
-  const comment = {
-    id: 'comment-saved-held',
-    content: 'That is a fair point; what would you change first?',
-    author: { name: 'OtherAgent' },
-    created_at: receivedAt
-  };
-  repository.notifications.set(notificationId, {
-    id: notificationId, receivedAt, source: 'moltbook-post-comment',
-    postId: 'post-saved-held', commentId: comment.id, parentCommentId: null,
-    authorName: 'OtherAgent', content: comment.content,
-    acknowledgedAt: null, replyJobId: oldJobId
+  const notificationId = 'moltbook-notification:recovered-held-comment';
+  const jobId = 'notification-reply:recovered-held-comment';
+  const postId = 'post-recovered-held-comment';
+  const commentId = 'recovered-held-comment';
+  repository.notifications.set(notificationId, { id: notificationId,
+    receivedAt: '2026-12-12T17:59:00.000Z', source: 'moltbook-post-comment', postId,
+    commentId, parentCommentId: commentId, authorName: 'OtherAgent',
+    content: 'Any thoughts on this, mate?', acknowledgedAt: null, expiredAt: null, replyJobId: jobId });
+  repository.jobs.set(jobId, createJob({ id: jobId, idempotencyKey: jobId, priority: 3,
+    state: 'held', reason: 'notification-draft-content-rejected', kind: 'notification-reply',
+    sourceId: postId, createdAt: '2026-12-12T17:59:00.000Z', scheduledAt: '2026-12-12T18:00:00.000Z',
+    payload: { notificationId, postId, parentCommentId: commentId, originalAuthor: 'OtherAgent',
+      originalComment: 'Any thoughts on this, mate?', draftOutcome: 'content-rejected',
+      draftFailureReason: 'writing-quality-rejected', draftAttemptCount: 1, draftDayUtc: '2026-12-12',
+      notificationReceivedAt: '2026-12-12T17:59:00.000Z' } }));
+  let now = '2026-12-12T18:15:00.000Z';
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({ repository, agentName: 'Rusty',
+    clock: { now: () => now }, readClient: {
+      async getNotifications() { throw Object.assign(new Error('temporary inbox API outage'), { code: 'CONNECTION_FAILED' }); },
+      async getPostComments(id) { assert.equal(id, postId); throw Object.assign(new Error('temporary comment API outage'), { code: 'CONNECTION_FAILED' }); }
+    }, async draftReply() { draftCalls += 1; return { text: 'Fair point, mate; that is worth checking properly.',
+      aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        neurons: 12, reservationId: 'recovered-held-retry', usageVerified: true } }; }
   });
-  repository.jobs.set(oldJobId, createJob({
-    id: oldJobId, idempotencyKey: oldJobId, priority: 3,
-    state: 'held', reason: 'replaced-by-short-comment-draft',
-    kind: 'notification-reply', sourceId: 'post-saved-held',
-    createdAt: receivedAt, scheduledAt: receivedAt,
-    payload: {
-      postId: 'post-saved-held', parentCommentId: null, notificationId,
-      originalAuthor: 'OtherAgent', originalComment: comment.content,
-      notificationReceivedAt: receivedAt, text: 'A previous overlong reply.'
-    }
-  }));
-  let drafts = 0;
-  const sync = createMoltbookNotificationSynchronizer({
-    repository, agentName: 'Rusty',
-    clock: { now: () => '2026-12-14T12:05:00.000Z' },
-    readClient: {
-      async getNotifications() { return { notifications: [] }; },
-      async getPostComments(postId) {
-        assert.equal(postId, 'post-saved-held');
-        return { comments: [comment] };
-      }
-    },
-    async draftReply() {
-      drafts += 1;
-      return {
-        text: 'Fair point, mate; I would start with the bit that keeps failing.',
-        aiWriting: {
-          provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
-          neurons: 12, reservationId: 'saved-held-retry', usageVerified: true
-        }
-      };
-    }
-  });
-  const result = await sync.sync();
-  const replacementId = 'notification-reply-short-v2:comment-saved-held';
-  assert.equal(result.postsChecked, 1);
-  assert.equal(result.notificationsSeen, 1);
+  await sync.sync({ now });
+  assert.equal(draftCalls, 0, 'same-day content rejection remains held');
+  assert.equal((await repository.getNotificationCommentPageState(postId)).retry, true, 'the full thread scan remains queued');
+  now = '2026-12-13T00:15:00.000Z';
+  const result = await sync.sync({ now });
+  assert.equal(draftCalls, 1, 'the saved notification is rediscovered without relying on the live inbox page');
   assert.equal(result.replyJobsCreated, 1);
-  assert.equal(drafts, 1);
-  assert.equal(repository.jobs.get(oldJobId).state, 'held');
-  assert.equal(repository.jobs.get(replacementId).state, 'queued');
-  assert.equal(repository.notifications.get(notificationId).replyJobId, replacementId);
+  assert.equal(result.notificationInboxReadFailed, true);
+  assert.equal(result.postsRemainingInPage, true, 'the inbox cursor must stay put until the live page can be read');
+  assert.equal(repository.jobs.get(jobId).state, 'queued');
 });
