@@ -6,6 +6,7 @@ import { transitionJob } from '../domain/jobs.js';
 import { saveConfirmedConversationRecord } from '../application/conversation-record.js';
 import { createD1HeartbeatRepository, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_KINDS, RECOVERABLE_HELD_JOB_REASONS } from './d1-heartbeat-repository.js';
 import { createD1ResearchRepository } from '../research/d1-research-repository.js';
+import { createD1CommunityActionBudgetRepository } from '../research/d1-community-action-budget.js';
 import { createDefaultResearchSettings } from '../research/default-feeds.js';
 import { saveHeartbeatProgress } from '../application/heartbeat-reporting.js';
 import { runScheduledHeartbeatStep } from '../application/heartbeat-scheduler.js';
@@ -108,6 +109,7 @@ export function createD1HeartbeatRuntime({
     limits, clock: () => clock.now()
   }));
   const researchRepository = createD1ResearchRepository(db, { clock: () => clock.now() });
+  const communityActionBudgetRepository = createD1CommunityActionBudgetRepository(db);
   const researchAdapter = research ?? (
     researchSettings && researchSources
       ? { runCycle: ({ now, workProfile = 'all' }) => runAutonomousResearchCycle({
@@ -582,9 +584,7 @@ export function createD1HeartbeatRuntime({
       const resources = await resourceSnapshot(finishedAt);
       let communityBudgetSnapshot = null;
       try {
-        if (typeof repository.getCommunityActionBudgetSnapshot === 'function') {
-          communityBudgetSnapshot = await repository.getCommunityActionBudgetSnapshot(finishedAt);
-        }
+        communityBudgetSnapshot = await communityActionBudgetRepository.getCommunityActionBudgetSnapshot(finishedAt);
       } catch { communityBudgetSnapshot = null; }
       const activityCounter = (snapshot, fallbackLimit) => {
         if (!snapshot || typeof snapshot !== 'object') return null;
