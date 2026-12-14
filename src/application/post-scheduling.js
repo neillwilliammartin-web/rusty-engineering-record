@@ -36,12 +36,25 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
       if (savedIntent) {
         const outcome = typeof repository.getPublicOutcome === 'function'
           ? await repository.getPublicOutcome(jobId) : null;
-        const alreadyConfirmedVisible = outcome?.resolution?.state === 'visible' ||
-          outcome?.publicReadback === 'visible';
+        const submission = outcome?.submissionEvidence ?? {};
+        const verificationStatus = submission.verificationStatus ??
+          outcome?.publicReadbackEvidence?.verificationStatus;
+        const verificationPending = submission.verificationRequired === true ||
+          verificationStatus === 'pending' || verificationStatus === 'quarantined' ||
+          outcome?.publicReadback === 'visible-unverified';
+        const verificationPassed = submission.verified === true ||
+          verificationStatus === 'verified' || verificationStatus === 'not-required';
+        const alreadyConfirmedVisible = (outcome?.resolution?.state === 'visible' ||
+          outcome?.publicReadback === 'visible') && (!verificationPending || verificationPassed);
         const confirmedNotVisibleRetryable = outcome?.transportOutcome === 'not-sent' &&
           outcome.resolution?.state === 'not-visible' && outcome.resolution.retryable === true;
         let protectedJob = existingJob;
-        if (alreadyConfirmedVisible && existingJob &&
+        if (verificationPending && !verificationPassed && existingJob?.state === 'completed') {
+          // Repair legacy completion rows from releases that counted a pending
+          // challenge as a successful post. This only reopens readback recovery.
+          protectedJob = createJob({ ...existingJob, state: 'held',
+            reason: 'post-visible-verification-pending', nextAttemptAt: null });
+        } else if (alreadyConfirmedVisible && existingJob &&
             ['queued', 'deferred', 'held', 'running'].includes(existingJob.state)) {
           let next = existingJob;
           if (next.state === 'held' || next.state === 'deferred') {
@@ -64,7 +77,8 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
         } else if (!confirmedNotVisibleRetryable && existingJob &&
             ['queued', 'deferred', 'running'].includes(existingJob.state)) {
           protectedJob = transitionJob(existingJob, 'held', {
-            reason: 'public-action-intent-conflict',
+            reason: verificationPending && !verificationPassed
+              ? 'post-visible-verification-pending' : 'public-action-intent-conflict',
             nextAttemptAt: null
           });
         }
