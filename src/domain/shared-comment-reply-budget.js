@@ -1,31 +1,20 @@
 import { COMMENT_POLICY } from './comment-policy.js';
 
 /**
- * The ordinary/notification ledger and joined-discussion reservation store are
- * durable but separate. The heartbeat lease serialises public actions, so this
- * read-before-reserve check safely combines their committed totals.
+ * Both D1 and in-memory repositories expose commentReplyAttempts as the
+ * combined ordinary-comment, notification-reply and joined-discussion total.
+ * Reading it once avoids double-counting the joined-discussion sub-bucket.
  */
 export async function getSharedCommentReplyBudget(storage, now) {
-  if (typeof storage?.getBudgetSnapshot !== 'function' ||
-      typeof storage?.getCommunityActionBudgetSnapshot !== 'function') {
+  if (typeof storage?.getBudgetSnapshot !== 'function') {
     return { ok: false, reason: 'shared-comment-reply-budget-store-unavailable' };
   }
   try {
-    const [shared, community] = await Promise.all([
-      storage.getBudgetSnapshot('commentReplyAttempts', now),
-      storage.getCommunityActionBudgetSnapshot(now)
-    ]);
-    const dayUtc = new Date(Date.parse(now)).toISOString().slice(0, 10);
-    const sharedCommitted = Number(shared?.committed);
-    const joined = community?.buckets?.ordinary_comment;
-    const joinedCommitted = Number(joined?.committed);
-    if (shared?.dayUtc !== dayUtc || community?.dayUtc !== dayUtc ||
-        joined?.dayUtc !== dayUtc ||
-        !Number.isFinite(sharedCommitted) || sharedCommitted < 0 ||
-        !Number.isFinite(joinedCommitted) || joinedCommitted < 0) {
+    const shared = await storage.getBudgetSnapshot('commentReplyAttempts', now);
+    const committed = Number(shared?.committed);
+    if (!Number.isFinite(committed) || committed < 0 || shared?.status === 'unknown') {
       return { ok: false, reason: 'shared-comment-reply-budget-snapshot-incomplete' };
     }
-    const committed = sharedCommitted + joinedCommitted;
     return {
       ok: true,
       committed,
