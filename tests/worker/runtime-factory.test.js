@@ -241,6 +241,12 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   });
   const firstRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment');
   assert.equal(firstRecord?.openingText, 'That queue is a proper');
+  assert.equal(firstRecord?.outcomeClass, 'passed');
+  assert.equal(firstRecord?.sloVersion, 2);
+  assert.equal(firstRecord?.sloEligible, true);
+  assert.equal(firstRecord?.qualityCheckPassed, true);
+  assert.equal(firstRecord?.firstPass, true);
+  assert.equal(firstRecord?.finalPass, true);
 
   const second = await runtime.writing.draftComment({
     purpose: 'community-comment',
@@ -254,6 +260,12 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   const latestRecord = savedHistory.find(record => record.status === 'accepted' &&
     record.purpose === 'community-comment' && record.openingText === 'I reckon the parser is');
   assert.equal(latestRecord?.openingText, 'I reckon the parser is');
+  assert.equal(latestRecord?.outcomeClass, 'passed');
+  assert.equal(latestRecord?.sloEligible, true);
+  assert.equal(latestRecord?.qualityCheckPassed, true);
+  assert.equal(latestRecord?.firstPass, false);
+  assert.equal(latestRecord?.finalPass, true);
+  assert.equal(latestRecord?.repairAttempts, 1);
 
   const third = await runtime.writing.draftComment({
     purpose: 'community-comment',
