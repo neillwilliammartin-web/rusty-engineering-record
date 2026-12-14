@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createD1HeartbeatRuntime } from '../../src/persistence/d1-heartbeat-runtime.js';
+import { createD1CommunityActionBudgetRepository } from '../../src/research/d1-community-action-budget.js';
 import { saveHeartbeatProgress, readHeartbeatReport } from '../../src/application/heartbeat-reporting.js';
 import { createMoltbookNotificationSynchronizer } from '../../src/platform/moltbook-notification-sync.js';
 import { claimNextResearchTask, updateResearchTask } from '../../src/research/task-queue.js';
@@ -2528,4 +2529,29 @@ test('a heartbeat satisfies its comment requirement only after exact public read
   assert.equal(result.status, 'processed');
   assert.equal(result.resolution.state, 'visible');
   assert.equal(result.heartbeatReport.status, 'completed');
+});
+
+
+test('heartbeat report reads joined-discussion usage from its separate D1 budget', async () => {
+  const db = createD1();
+  const clock = createFakeClock('2026-12-14T12:00:00.000Z');
+  const communityBudget = createD1CommunityActionBudgetRepository(db);
+  await communityBudget.reserveCommunityAction({
+    idempotencyKey: 'heartbeat-report-joined-discussion-use',
+    actionType: 'thread-participation',
+    now: clock.now()
+  });
+
+  const runtime = createD1HeartbeatRuntime({
+    db, limits: limits(), clock, platform: createFakePlatform()
+  });
+  const result = await runtime.run({
+    runId: 'heartbeat-report-joined-discussion-use',
+    leaseMs: 60_000
+  });
+  assert.equal(result.heartbeatReport.status, 'completed');
+  const report = await runtime.repository.getHeartbeatReport('heartbeat-report-joined-discussion-use');
+  assert.equal(report.dailyActivity.joinedDiscussionComments.used, 1);
+  assert.equal(report.dailyActivity.joinedDiscussionComments.limit, 30);
+  assert.equal(report.dailyActivity.joinedDiscussionComments.remaining, 29);
 });
