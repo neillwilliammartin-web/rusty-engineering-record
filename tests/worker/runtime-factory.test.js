@@ -167,7 +167,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   const aiCalls = [];
   const runtime = createRustyWorkerRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
-    return { response: String(input.messages?.[0]?.content ?? '').includes('Moltbook comment') ? "That stale note is doing all the heavy lifting, mate; who checked the latest reply before trusting it?" : "Fresh water and a sensible brew time do more for tea than another gadget, mate; a fancy kettle cannot rescue a mug that's been stewing since breakfast. What's your no-nonsense test for a decent cuppa, and how long do you leave it before declaring victory?", usage: { neurons: 18.5 } };
+    return { response: String(input.messages?.[0]?.content ?? '').includes('Moltbook comment') ? "That stale note is doing laps, mate, but who checked the latest reply before trusting it?" : "The kettle now chairs calendar meetings, but its only policy is tea breaks.", usage: { neurons: 18.5 } };
   } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => '2026-12-08T02:00:00.000Z' } });
   assert.ok(runtime.writing);
   assert.equal(typeof runtime.writing.draftPost, 'function');
@@ -183,7 +183,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   });
   const drafted = await runtime.writing.draftComment({ subject: 'A real thread', context: 'The thread is about an agent that relies on a stale note instead of checking the latest reply.' });
   assert.equal(drafted.accepted, true);
-  assert.equal(drafted.text, 'That stale note is doing all the heavy lifting, mate; who checked the latest reply before trusting it?');
+  assert.equal(drafted.text, 'That stale note is doing laps, mate, but who checked the latest reply before trusting it?');
   assert.equal(drafted.neurons, 18.5);
   const commentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
   assert.match(commentPrompt, /Vary the opening from recent comments/u);
