@@ -1284,7 +1284,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const speedQuestionText = normalizeEvidence(evidence.question + source).replace(/n+e+w+/gu, 'new');
   const speedMagnitudeChange = (physicalDimension(challengeText) === 'speed' ||
     Boolean(singleGroundedSpeedUnitSignature(challengeText))) &&
-    /(?:acc?elerat\\w*by|boost\\w*by|slow\\w*by|reduc\\w*by|decreas\\w*by|spe+ds?\\w*by|speed\\w*by|gain\\w*by|lose\\w*by|increase\\w*by)/u.test(speedChangeText) &&
+    /(?:acc?elerat\w*by|boost\w*by|slow\w*by|reduc\w*by|decreas\w*by|spe+ds?\w*by|speed\w*by|gain\w*by|lose\w*by|increase\w*by)/u.test(speedChangeText) &&
     (/(?:new|total)(?:speed|velocity)/u.test(speedQuestionText) ||
       containsNoisyTerm(rawEvidence.question + ' ' + challengeText, ['speed', 'velocity']));
   const groundedSpeedUnit = singleGroundedSpeedUnitSignature(challengeText);
