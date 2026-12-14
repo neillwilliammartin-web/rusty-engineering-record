@@ -382,7 +382,19 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   // planner without ever posting from a summary or stale snapshot.
   if (workProfile !== 'a' && typeof sources.getDiscussionThread === 'function') {
     try {
-      const conversations = await repository.listResearchRecords({ kind: 'joined-conversation', limit: 2000 });
+      const conversations = (await repository.listResearchRecords({ kind: 'joined-conversation', limit: 2000 }))
+        .sort((a, b) => {
+          const dueA = Date.parse(a?.nextCheckAt ?? a?.lastCheckedAt ?? a?.joinedAt ?? a?.createdAt ?? '') || 0;
+          const dueB = Date.parse(b?.nextCheckAt ?? b?.lastCheckedAt ?? b?.joinedAt ?? b?.createdAt ?? '') || 0;
+          return dueA - dueB ||
+            (Date.parse(a?.lastCheckedAt ?? a?.joinedAt ?? a?.createdAt ?? '') || 0) -
+            (Date.parse(b?.lastCheckedAt ?? b?.joinedAt ?? b?.createdAt ?? '') || 0) ||
+            String(a?.threadId ?? a?.subjectId ?? '').localeCompare(String(b?.threadId ?? b?.subjectId ?? ''));
+        });
+      const configuredConversationChecks = Number.isInteger(settings.maxConversationChecksPerCycle)
+        ? settings.maxConversationChecksPerCycle : 20;
+      const maxConversationChecksPerCycle = Math.max(1, Math.min(100, configuredConversationChecks));
+      let conversationChecksThisCycle = 0;
       for (const conversation of conversations) {
         if (conversation.status === 'closed' || conversation.status === 'muted') continue;
         if (conversationFollowUpLimitReached(conversation)) {
@@ -398,6 +410,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           continue;
         }
         if (conversation.nextCheckAt && Date.parse(conversation.nextCheckAt) > Date.parse(observedAt)) continue;
+        if (conversationChecksThisCycle >= maxConversationChecksPerCycle) continue;
+        conversationChecksThisCycle += 1;
         try {
           const snapshot = await sources.getDiscussionThread(conversation.threadId ?? conversation.subjectId);
           if (snapshot?.available !== true || !Array.isArray(snapshot.comments)) {
@@ -532,6 +546,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                     voice: moltbookWritingPlaybook.voice, evidence: moltbookWritingPlaybook.evidence,
                     rules: moltbookWritingPlaybook.commentRules,
                     creativeIngredients: creativeContext.inspiration,
+                    recentHistory: [...creativeContext.recentHistory].reverse(),
                     researchContext: creativeContext.research,
                     cockneyVocabulary: creativeContext.cockneyVocabulary,
                     writingFeedbackRules: await getWritingFeedbackRules(),
