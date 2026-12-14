@@ -2028,7 +2028,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Each engine has twelve newtons and three engines push together means 12 × 3, not vector addition; count only the same named source.',
       'Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.',
       'Compounds stay whole (twenty-five=25); Factor of N means multiply; total alone is not an operation cue. Quote “thirty two”, not 32.',
-      'Only an explicit accelerates/slows-by new-speed question may complete a distance-only change to the unique speed unit when its numerator matches.',
+      'Only a unitless accelerates/slows-by amount may inherit the established speed unit; never convert an explicitly stated distance unit into speed.',
       'Missing or conflicting cues: hold; confidence below 0.95. Never guess or mix dimensions; never inflate confidence.',
       'JSON only: finite numeric operands; operator + - * /; numeric confidence; string aE, bE, opE, qE; no nested objects.',
       'After rejection, re-parse the full source and derive again; never repeat an earlier rejected answer.',
