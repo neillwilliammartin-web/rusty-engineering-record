@@ -2131,7 +2131,7 @@ test('revisits a pending notification linked to a held replacement job even when
 
 test('a manually repaired notification reply remains held until controlled resume', async () => {
   const repository = makeRepository();
-  const notificationId = 'moltbook-notification:manual-resume-protected';
+  const notificationId = 'moltbook-notification:comment-manual';
   const jobId = 'notification-reply:manual-resume-protected';
   repository.notifications.set(notificationId, {
     id: notificationId, receivedAt: '2026-12-14T10:04:00.000Z', source: 'moltbook-post-comment',
