@@ -1166,7 +1166,10 @@ function deriveCountedForceSourceScale(challengeText) {
   if (physicalDimension(challengeText) !== 'force' || unitSignature(challengeText) !== '*newton') return null;
 
   const aE = magnitude.display + ' newtons';
-  const bE = count.display + ' ' + sourceEntity;
+  // Preserve the full noisy source span for the counted entity. Some
+  // challenges append a second OCR-corrupted spelling of the same creature;
+  // quoting only the canonical name would fail exact evidence matching.
+  const bE = count.display + ' ' + countedEntityText;
   const opE = 'push together';
   if (!evidenceOccursInSource(challengeText, aE) ||
       !evidenceOccursInSource(challengeText, bE) ||
