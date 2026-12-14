@@ -523,7 +523,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
     ai: { async run(_model, input) {
       inputs.push(input);
       return {
-        response: 'The self-checkout wants a character reference, but its biscuits think that's daft.',
+        response: "The self-checkout wants a character reference, but its biscuits think that's daft.",
         usage: { neurons: 14 }
       };
     } },
