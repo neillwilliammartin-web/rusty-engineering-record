@@ -58,3 +58,73 @@ test('numbered D1 migrations are safe when the live usage_source column already 
   assert.equal(columns.filter((column) => column === 'usage_source').length, 1);
   database.close();
 });
+
+
+test('error classification migration annotates historical faults without changing their identity or normal holds', () => {
+  const database = new DatabaseSync(':memory:');
+  runMigrations(database);
+  const insert = database.prepare(`
+    INSERT INTO rusty_runtime_records
+      (record_type, record_id, parent_id, created_at, updated_at, payload_json)
+    VALUES ('heartbeat_event', ?, 'hb-migration', '2026-12-14T19:45:00.000Z',
+      '2026-12-14T19:45:00.000Z', ?)
+  `);
+  insert.run('old-inbox-error', JSON.stringify({
+    id: 'old-inbox-error', heartbeatId: 'hb-migration', at: '2026-12-14T19:45:00.000Z',
+    type: 'notification-inbox-unavailable', description: 'Inbox unavailable.',
+    details: { reason: 'CONNECTION_FAILED', errorCode: 'CONNECTION_FAILED', retryAttempts: 3 }
+  }));
+  insert.run('old-geo-block', JSON.stringify({
+    id: 'old-geo-block', heartbeatId: 'hb-migration', at: '2026-12-14T19:45:01.000Z',
+    type: 'notification-inbox-unavailable', description: 'Access refused.',
+    details: { reason: 'FORBIDDEN', errorCode: 'FORBIDDEN', errorStatus: 403, failureCategory: 'geo_blocked' }
+  }));
+  insert.run('old-profile-network-error', JSON.stringify({
+    id: 'old-profile-network-error', heartbeatId: 'hb-migration', at: '2026-12-14T19:45:03.000Z',
+    type: 'profile-check-unavailable', description: 'Profile check unavailable.',
+    details: { reason: 'public-profile-check-failed', errorCode: 'CONNECTION_FAILED', failureCategory: 'network' }
+  }));
+  insert.run('old-safe-hold', JSON.stringify({
+    id: 'old-safe-hold', heartbeatId: 'hb-migration', at: '2026-12-14T19:45:02.000Z',
+    type: 'public-action-held', description: 'Held pending readback.',
+    details: { reason: 'public-readback-unavailable' }
+  }));
+
+  const migration = readFileSync(new URL('../../migrations/0006_error_event_classifications.sql', import.meta.url), 'utf8');
+  database.exec(migration);
+  database.exec(migration);
+
+  const inbox = JSON.parse(database.prepare(
+    "SELECT payload_json FROM rusty_runtime_records WHERE record_id='old-inbox-error'"
+  ).get().payload_json);
+  assert.equal(inbox.id, 'old-inbox-error');
+  assert.equal(inbox.description, 'Inbox unavailable.');
+  assert.equal(inbox.details.errorCode, 'CONNECTION_FAILED');
+  assert.equal(inbox.details.error, undefined);
+  assert.equal(inbox.details.retryAttempts, 3);
+
+  const inboxClassification = database.prepare(
+    "SELECT * FROM rusty_error_classifications WHERE event_record_id='old-inbox-error'"
+  ).get();
+  assert.equal(inboxClassification.error_code, 'RST-NET-001');
+  assert.equal(inboxClassification.source_error_code, 'CONNECTION_FAILED');
+  assert.match(inboxClassification.error_description, /could not connect to Moltbook/);
+
+  const blockedClassification = database.prepare(
+    "SELECT * FROM rusty_error_classifications WHERE event_record_id='old-geo-block'"
+  ).get();
+  assert.equal(blockedClassification.error_code, 'RST-PLAT-001');
+  assert.match(blockedClassification.error_description, /did not try to bypass/);
+
+  const profileClassification = database.prepare(
+    "SELECT * FROM rusty_error_classifications WHERE event_record_id='old-profile-network-error'"
+  ).get();
+  assert.equal(profileClassification.error_code, 'RST-PUB-002');
+  assert.match(profileClassification.error_description, /verify the public profile/);
+
+  const heldClassification = database.prepare(
+    "SELECT * FROM rusty_error_classifications WHERE event_record_id='old-safe-hold'"
+  ).get();
+  assert.equal(heldClassification, undefined);
+  database.close();
+});

@@ -352,7 +352,8 @@ test('heartbeat proof keeps notification inbox read failures and bounded retry c
   assert.deepEqual(report.proof.notificationReadFailures, [{
     at: '2026-12-13T11:15:30.000Z',
     reason: 'moltbook-notifications-read-failed',
-    errorCode: 'CONNECTION_FAILED',
+    errorCode: 'RST-NET-001',
+    sourceErrorCode: 'CONNECTION_FAILED',
     errorStatus: null,
     failureCategory: 'network',
     errorEndpoint: '/api/v1/notifications',
@@ -468,4 +469,147 @@ test('heartbeat report names the ordinary community-comment cap when post slots 
   assert.match(report.plainEnglish, /Original post slots: 2\/5 used/);
   assert.match(report.plainEnglish, /Joined-discussion comments: 12\/30 used/);
   assert.match(report.plainEnglish, /reset at 00:00 UTC \(in 5 hours 20 minutes\)/);
+});
+
+
+test('genuine heartbeat errors receive stable plain-English codes while safe holds remain non-errors', () => {
+  const inboxFailure = createHeartbeatEvent({
+    id: 'inbox-error-coded', heartbeatId: 'hb-error-catalogue',
+    at: '2026-12-14T20:10:00.000Z', type: 'error-detected',
+    description: 'Notification inbox request failed.',
+    details: { error: true, errorCode: 'CONNECTION_FAILED', errorEndpoint: '/api/v1/notifications' }
+  });
+  assert.equal(inboxFailure.details.errorCode, 'RST-NET-001');
+  assert.equal(inboxFailure.details.errorCategory, 'network');
+  assert.equal(inboxFailure.details.errorDescription, 'Rusty could not connect to Moltbook to read the notification inbox.');
+
+  const providerFailure = createHeartbeatEvent({
+    id: 'provider-error-coded', heartbeatId: 'hb-error-catalogue',
+    at: '2026-12-14T20:10:01.000Z', type: 'research-warning',
+    description: 'Draft provider failed.',
+    details: { error: true, reason: 'ai-provider-error', providerCode: 'upstream-unavailable' }
+  });
+  assert.equal(providerFailure.details.errorCode, 'RST-AI-001');
+
+  const safeHold = createHeartbeatEvent({
+    id: 'safe-hold-not-error', heartbeatId: 'hb-error-catalogue',
+    at: '2026-12-14T20:10:02.000Z', type: 'public-action-held',
+    description: 'Held pending public readback.',
+    details: { held: true, reason: 'public-readback-unavailable' }
+  });
+  assert.equal(Object.hasOwn(safeHold.details, 'errorCode'), false);
+
+  const unknown = createHeartbeatEvent({
+    id: 'unknown-error-coded', heartbeatId: 'hb-error-catalogue',
+    at: '2026-12-14T20:10:03.000Z', type: 'error-detected',
+    description: 'An error occurred.',
+    details: { error: true }
+  });
+  assert.equal(unknown.details.errorCode, 'RST-UNK-001');
+  assert.match(unknown.details.errorDescription, /does not identify its exact cause/);
+});
+
+
+test('historical fault events are classified by evidence and normal holds stay out of the error count', () => {
+  const blocked = createHeartbeatEvent({
+    id: 'historic-blocked', heartbeatId: 'hb-history',
+    at: '2026-12-14T19:15:00.000Z', type: 'notification-inbox-unavailable',
+    description: 'Moltbook refused the request.',
+    details: { reason: 'FORBIDDEN', errorCode: 'FORBIDDEN', errorStatus: 403, failureCategory: 'geo_blocked' }
+  });
+  assert.equal(blocked.details.errorCode, 'RST-PLAT-001');
+  assert.match(blocked.details.errorDescription, /did not try to bypass/);
+
+  const identity = createHeartbeatEvent({
+    id: 'historic-identity', heartbeatId: 'hb-history',
+    at: '2026-12-14T19:15:01.000Z', type: 'profile-check-unavailable',
+    description: 'Profile identity mismatch.',
+    details: { reason: 'profile-name-does-not-match-configured-rusty-account' }
+  });
+  assert.equal(identity.details.errorCode, 'RST-CFG-002');
+
+  const ai = createHeartbeatEvent({
+    id: 'historic-ai', heartbeatId: 'hb-history',
+    at: '2026-12-14T19:15:02.000Z', type: 'worker-step-finished',
+    description: 'Draft provider error.',
+    details: { reason: 'ai-post-ai-provider-error' }
+  });
+  assert.equal(ai.details.errorCode, 'RST-AI-002');
+
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-history', startedAt: '2026-12-14T19:15:00.000Z',
+    updatedAt: '2026-12-14T19:16:00.000Z', status: 'in-progress',
+    events: [blocked, identity, ai, {
+      id: 'historic-hold', heartbeatId: 'hb-history',
+      at: '2026-12-14T19:15:03.000Z', type: 'public-action-held',
+      description: 'Public action held pending readback.',
+      details: { reason: 'public-readback-unavailable' }
+    }]
+  });
+  assert.equal(report.counts.errors, 3);
+});
+
+
+test('an expected offline test adapter does not turn an unavailable inbox into a production error', () => {
+  const event = createHeartbeatEvent({
+    id: 'offline-inbox', heartbeatId: 'hb-offline',
+    at: '2026-12-14T20:00:00.000Z', type: 'notification-inbox-unavailable',
+    description: 'The isolated test has no external network.',
+    details: { reason: 'isolated-network-disabled' }
+  });
+  assert.equal(Object.hasOwn(event.details, 'errorCode'), false);
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-offline', startedAt: '2026-12-14T20:00:00.000Z',
+    updatedAt: '2026-12-14T20:01:00.000Z', status: 'completed',
+    events: [event]
+  });
+  assert.equal(report.counts.errors, 0);
+});
+
+
+test('the isolated network-disabled profile check is a safe test outcome, not a production error', () => {
+  const event = createHeartbeatEvent({
+    id: 'isolated-profile-disabled', heartbeatId: 'hb-isolated',
+    at: '2026-12-10T19:45:00.000Z', type: 'profile-check-unavailable',
+    description: 'Rusty could not confirm his public profile in the isolated test.',
+    details: { reason: 'isolated-network-disabled', available: false }
+  });
+  assert.equal(Object.hasOwn(event.details, 'errorCode'), false);
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-isolated', startedAt: '2026-12-10T19:45:00.000Z',
+    updatedAt: '2026-12-10T19:46:00.000Z', status: 'completed',
+    events: [event]
+  });
+  assert.equal(report.counts.profileChecksUnavailable, 1);
+  assert.equal(report.counts.errors, 0);
+});
+
+
+test('plain-English report lists genuine errors with stable codes separately from operational notes', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-readable-errors',
+    startedAt: '2026-12-14T20:20:00.000Z',
+    updatedAt: '2026-12-14T20:21:00.000Z',
+    status: 'completed-with-holds',
+    events: [
+      createHeartbeatEvent({
+        id: 'readable-error', heartbeatId: 'hb-readable-errors',
+        at: '2026-12-14T20:20:30.000Z', type: 'notification-inbox-unavailable',
+        description: 'Notification inbox request failed.',
+        details: { reason: 'CONNECTION_FAILED', errorCode: 'CONNECTION_FAILED' }
+      }),
+      createHeartbeatEvent({
+        id: 'readable-hold', heartbeatId: 'hb-readable-errors',
+        at: '2026-12-14T20:20:40.000Z', type: 'public-action-held',
+        description: 'A public action is held pending readback.',
+        details: { reason: 'public-readback-unavailable' }
+      })
+    ],
+    problems: ['One public action is safely held pending readback.']
+  });
+  assert.equal(report.errorDetails.length, 1);
+  assert.equal(report.errorDetails[0].errorCode, 'RST-NET-001');
+  assert.match(report.plainEnglish, /GENUINE ERRORS[\s\S]*RST-NET-001: Rusty could not connect to Moltbook/);
+  assert.match(report.plainEnglish, /NOTES AND ITEMS NEEDING ATTENTION[\s\S]*safely held/);
+  assert.doesNotMatch(report.plainEnglish, /RST-PUB-001/);
 });

@@ -194,6 +194,65 @@ function buildScheduledWakeSummaries(events) {
     }));
 }
 
+const ERROR_CODE_CATALOGUE = Object.freeze({
+  'CONNECTION_FAILED': { errorCode: 'RST-NET-001', errorDescription: 'Rusty could not connect to Moltbook to read the notification inbox.', errorCategory: 'network' },
+  'ai-provider-error': { errorCode: 'RST-AI-002', errorDescription: 'The AI service rejected Rusty\'s draft request.', errorCategory: 'provider' },
+  'upstream-unavailable': { errorCode: 'RST-AI-001', errorDescription: 'The AI service was unavailable when Rusty tried to prepare a draft.', errorCategory: 'provider' },
+  'public-readback-unavailable': { errorCode: 'RST-PUB-001', errorDescription: 'Rusty could not confirm whether a public post or comment appeared.', errorCategory: 'public-readback' },
+  'moltbook-home-read-failed': { errorCode: 'RST-NET-004', errorDescription: 'Rusty could not load Moltbook’s home page to confirm the notification list.', errorCategory: 'network' },
+  'moltbook-home-response-did-not-confirm-rusty-or-notification-list': { errorCode: 'RST-NET-004', errorDescription: 'Moltbook’s home page did not confirm Rusty’s account or notification list.', errorCategory: 'network' },
+  'profile-name-does-not-match-configured-rusty-account': { errorCode: 'RST-CFG-002', errorDescription: 'The public profile name did not match the Rusty account configured for this worker.', errorCategory: 'configuration' },
+  'rendered-profile-identity-mismatch': { errorCode: 'RST-CFG-003', errorDescription: 'The public profile identity did not match the expected Rusty account.', errorCategory: 'configuration' },
+  'public-profile-identity-metadata-mismatch': { errorCode: 'RST-CFG-003', errorDescription: 'The public profile identity details did not match the expected Rusty account.', errorCategory: 'configuration' },
+  'rendered-profile-posts-tab-missing': { errorCode: 'RST-PUB-003', errorDescription: 'Rusty’s public profile did not show the expected posts section.', errorCategory: 'public-readback' },
+  'invalid job state transition': { errorCode: 'RST-RUN-003', errorDescription: 'Rusty tried to move a job into a state that was not allowed.', errorCategory: 'runtime' }
+});
+
+function isGenuineErrorEvent(type, details) {
+  if (details.error === true || [
+    'error-detected', 'worker-step-failed', 'research-profile-failed', 'research-profile-execution-failed'
+  ].includes(type)) return true;
+  const reason = typeof details.reason === 'string' ? details.reason : '';
+  const benignUnavailableReasons = new Set(['offline-no-network', 'isolated-no-network', 'isolated-network-disabled', 'test-no-network', 'offline-test']);
+  const hasFaultEvidence = Boolean(details.errorCode || details.failureCategory ||
+    (reason && !benignUnavailableReasons.has(reason)));
+  if (['notification-inbox-unavailable', 'profile-check-unavailable'].includes(type)) return hasFaultEvidence;
+  if (type === 'research-profile-execution' &&
+      (details.status === 'failed' || details.completed === false || details.outcome === 'failed')) return true;
+  return type === 'worker-step-finished' && details.reason === 'ai-post-ai-provider-error';
+}
+
+function classifyErrorDetails(type, details) {
+  if (!isGenuineErrorEvent(type, details)) return details;
+  const sourceCode = typeof details.errorCode === 'string' ? details.errorCode : null;
+  const reason = typeof details.reason === 'string' ? details.reason : null;
+  const blocked = ['geo_blocked', 'forbidden'].includes(details.failureCategory) ||
+    (sourceCode === 'FORBIDDEN' && details.errorStatus === 403);
+  const known = blocked
+    ? { errorCode: 'RST-PLAT-001', errorDescription: 'Moltbook refused this request because access is restricted. Rusty did not try to bypass the restriction.', errorCategory: 'platform-access' }
+    : type === 'profile-check-unavailable' && ['CONNECTION_FAILED', 'HTTP_ERROR'].includes(sourceCode)
+      ? { errorCode: 'RST-PUB-002', errorDescription: 'Rusty could not connect to Moltbook to verify the public profile.', errorCategory: 'public-readback' }
+      : ERROR_CODE_CATALOGUE[sourceCode] ?? ERROR_CODE_CATALOGUE[details.sourceErrorCode] ?? ERROR_CODE_CATALOGUE[details.providerCode] ??
+      ERROR_CODE_CATALOGUE[reason] ?? (reason === 'ai-post-ai-provider-error' ? ERROR_CODE_CATALOGUE['ai-provider-error'] : null) ??
+      (type === 'notification-inbox-unavailable'
+        ? { errorCode: 'RST-NET-002', errorDescription: 'Rusty could not read the Moltbook notification inbox.', errorCategory: 'network' }
+        : type === 'profile-check-unavailable'
+          ? { errorCode: 'RST-PUB-002', errorDescription: 'Rusty could not verify the public profile.', errorCategory: 'public-readback' }
+          : type === 'worker-step-failed'
+            ? { errorCode: 'RST-RUN-003', errorDescription: 'A Rusty background task failed before it could finish.', errorCategory: 'runtime' }
+            : null);
+  return {
+    ...details,
+    errorCode: known?.errorCode ?? (sourceCode?.startsWith('RST-') ? sourceCode : 'RST-UNK-001'),
+    sourceErrorCode: details.sourceErrorCode ?? (sourceCode && !sourceCode.startsWith('RST-') ? sourceCode : null),
+    errorDescription: cleanLine(details.errorDescription) ?? known?.errorDescription ??
+      'A failure occurred, but the available evidence does not identify its exact cause.',
+    errorCategory: details.errorCategory ?? known?.errorCategory ?? 'unknown',
+    severity: details.severity ?? (known?.errorCategory === 'platform-access' ? 'warning' : 'error'),
+    retryable: details.retryable === true
+  };
+}
+
 export function createHeartbeatEvent({ id, heartbeatId, at, type, description, details = {} }) {
   if (typeof id !== 'string' || !id.trim()) throw new TypeError('event id required');
   if (typeof heartbeatId !== 'string' || !heartbeatId.trim()) throw new TypeError('heartbeat id required');
@@ -207,7 +266,7 @@ export function createHeartbeatEvent({ id, heartbeatId, at, type, description, d
     at: validTime(at, 'event time'),
     type: type.trim(),
     description: cleanLine(description) ?? 'An event was recorded without a description.',
-    details: structuredClone(details)
+    details: structuredClone(classifyErrorDetails(type.trim(), details))
   };
 }
 
@@ -272,10 +331,10 @@ export function buildHeartbeatReport({
     researchProfilesCompleted: countEvents(normalizedEvents, (event) => event.type === 'research-profile-completed' || (event.type === 'research-profile-execution' && event.details?.status !== 'failed' && event.details?.completed !== false && event.details?.outcome !== 'failed')),
     researchProfilesFailed: countEvents(normalizedEvents, (event) => event.type === 'research-profile-failed' || event.type === 'research-profile-execution-failed' || (event.type === 'research-profile-execution' && (event.details?.status === 'failed' || event.details?.completed === false || event.details?.outcome === 'failed'))),
     heldItems: countEvents(normalizedEvents, (event) => event.type === 'public-action-held' || event.type === 'work-item-held'),
-    errors: countEvents(normalizedEvents, (event) => event.type === 'error-detected' || event.details?.error === true)
+    errors: countEvents(normalizedEvents, (event) => isGenuineErrorEvent(event.type, event.details ?? {}))
   };
   const descriptions = normalizedEvents
-    .filter((event) => ['worker-step-finished', 'research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed', 'public-action-confirmed', 'public-action-held', 'error-detected'].includes(event.type))
+    .filter((event) => ['worker-step-finished', 'research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed', 'public-action-confirmed', 'public-action-held', 'error-detected', 'notification-inbox-unavailable', 'profile-check-unavailable', 'worker-step-failed', 'research-profile-failed', 'research-profile-execution-failed'].includes(event.type))
     .map((event) => event.description);
   const scheduledWakes = buildScheduledWakeSummaries(normalizedEvents);
   const cleanPending = pendingWork.map(cleanLine).filter(Boolean);
@@ -299,6 +358,7 @@ export function buildHeartbeatReport({
         at: event.at,
         reason: event.details?.reason ?? null,
         errorCode: event.details?.errorCode ?? null,
+        sourceErrorCode: event.details?.sourceErrorCode ?? null,
         errorStatus: event.details?.errorStatus ?? null,
         failureCategory: event.details?.failureCategory ?? null,
         errorEndpoint: event.details?.errorEndpoint ?? null,
@@ -377,6 +437,18 @@ export function buildHeartbeatReport({
     scheduledWakes,
     stillWaiting: cleanPending,
     problems: cleanProblems,
+    errorDetails: normalizedEvents
+      .filter((event) => isGenuineErrorEvent(event.type, event.details ?? {}))
+      .map((event) => ({
+        eventId: event.id,
+        occurredAt: event.at,
+        errorCode: event.details?.errorCode ?? 'RST-UNK-001',
+        errorDescription: cleanLine(event.details?.errorDescription) ?? event.description,
+        errorCategory: event.details?.errorCategory ?? 'unknown',
+        severity: event.details?.severity ?? 'error',
+        retryable: event.details?.retryable === true,
+        ...(event.details?.sourceErrorCode ? { sourceErrorCode: event.details.sourceErrorCode } : {})
+      })),
     resourceUsage: resourceSnapshot,
     dailyActivity: activitySnapshot,
     profileCheck: profileCheck && typeof profileCheck === 'object' ? structuredClone(profileCheck) : null,
@@ -432,9 +504,14 @@ export function formatHeartbeatReport(report) {
   lines.push('', 'STILL WAITING');
   const waiting = Array.isArray(report.stillWaiting) ? report.stillWaiting : [];
   lines.push(...(waiting.length ? waiting.map((line) => `- ${line}`) : ['- No waiting work was reported.']));
-  lines.push('', 'PROBLEMS');
+  lines.push('', 'GENUINE ERRORS');
+  const errorDetails = Array.isArray(report.errorDetails) ? report.errorDetails : [];
+  lines.push(...(errorDetails.length
+    ? errorDetails.map((item) => `- ${item.errorCode}: ${item.errorDescription} [${item.severity}]`)
+    : ['- No genuine errors recorded.']));
+  lines.push('', 'NOTES AND ITEMS NEEDING ATTENTION');
   const problems = Array.isArray(report.problems) ? report.problems : [];
-  lines.push(...(problems.length ? problems.map((line) => `- ${line}`) : ['- No problems recorded.']));
+  lines.push(...(problems.length ? problems.map((line) => `- ${line}`) : ['- No additional notes.']));
   lines.push('', 'RECORDED COUNTS');
   for (const [label, value] of Object.entries(report.counts ?? {})) {
     lines.push(`- ${label.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`)}: ${value}`);

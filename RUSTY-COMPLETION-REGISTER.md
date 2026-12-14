@@ -245,3 +245,14 @@
 - **Scope boundary:** this release improves provider error diagnostics only. It does not claim the external Moltbook connectivity or Workers AI provider failures are fixed. Existing GET retry bounds, daily AI caps, public-action spacing/ceilings, fail-closed readback and duplicate-prevention rules are unchanged.
 - **Next:** use the next natural scheduled heartbeat for live acceptance. No artificial heartbeat, AI-backed challenge replay, proxy, relay, alternate egress or extra spend was used.
 
+
+## 2026-12-14 — Plain-English error reporting and historical classification (PR #340)
+
+- **Status:** implementation and historical backfill candidate are under review; not merged or deployed. Production remains on Worker v181.
+- **Reporting rule:** normal outcomes, safe holds and policy limits are not errors. Every genuine fault must carry a stable `RST-...` code, one-sentence plain-English description, category, severity and retryability. Preserve any upstream diagnostic separately as `sourceErrorCode`.
+- **Heartbeat summaries:** the proposed report separates a `GENUINE ERRORS` section from `NOTES AND ITEMS NEEDING ATTENTION`, so a safely held action is not presented as a fault.
+- **Historical evidence:** read-only inspection found 5,825 heartbeat events and 234 evidenced historical fault candidates: 117 notification-inbox unavailable events, 113 profile-check unavailable events, two AI provider failures, one worker-step failure and one generic error event. Intentional isolated-network test outcomes and public-action safe holds are excluded.
+- **Preservation:** historical classifications are designed for a separate linked D1 table keyed to the original heartbeat event. Original event payloads, timestamps, descriptions, retry counts and public-action state remain unchanged. The migration is idempotent.
+- **Validation:** the exact commit 3219ea8ff548fee14edca59ffbb54ff5ff9ba2d5 passed full offline tests, acceptance proof, reproducible build, exact artifact dry-run upload and isolated dry-run checks. Later refinements for report formatting and profile-connectivity classification are still in CI.
+- **Deployment boundary:** the existing production release workflow explicitly rejects D1 migration files for separate migration review. No production D1 write or Worker deployment has been made for PR #340. Do not bypass that gate.
+- **Next:** complete CI on the latest PR head, then separate the future-reporting release from the historical D1 migration review/application if required by the controlled release process.
