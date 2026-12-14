@@ -1,7 +1,6 @@
 import { createJob, transitionJob } from '../domain/jobs.js';
 import { saveConfirmedConversationRecord } from './conversation-record.js';
 import { createPublicActionIntent, resolvePublicAction } from '../domain/public-actions.js';
-import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
 
 const WRITE_GAP_MS = 21_000;
 
@@ -201,30 +200,6 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       return { status: 'safe-work-pending', reason: 'community-action-budget-store-unavailable', publicWrites: 0, ordinaryCommentsSent: 0 };
     }
   }
-  // The durable reservation write is the final atomic authority. This early
-  // snapshot is an optimisation; adapters without it still enforce the cap
-  // inside reserveCommunityAction before a public send can occur.
-  if (job.kind === 'thread-participation' &&
-      typeof storage.getBudgetSnapshot === 'function' &&
-      typeof storage.getCommunityActionReservation === 'function' &&
-      (!existingCommunityReservation || existingCommunityReservation.status === 'released')) {
-    const sharedBudget = await getSharedCommentReplyBudget(storage, observedAt);
-    if (!sharedBudget.ok) {
-      const held = transitionJob(job, 'held', { reason: 'shared-comment-reply-budget-unavailable' });
-      await saveJob(held, storage, jobs);
-      return { status: 'held', job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsSent: 0 };
-    }
-    if (sharedBudget.committed >= sharedBudget.limit) {
-      const deferred = transitionJob(job, 'deferred', {
-        reason: 'shared-comment-reply-daily-limit',
-        nextAttemptAt: nextMidnight(observedAt)
-      });
-      await saveJob(deferred, storage, jobs);
-      return { status: 'deferred', job: deferred, reason: deferred.reason,
-        nextAttemptAt: deferred.nextAttemptAt, publicWrites: 0, ordinaryCommentsSent: 0 };
-    }
-  }
-
   let intentSaved = false;
   try {
     if (job.payload?.communityReservationKey && typeof storage.getPublicActionIntent === 'function') {
