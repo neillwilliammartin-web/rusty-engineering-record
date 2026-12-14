@@ -37,6 +37,6 @@ Date: 8 December 2026
 ## 14 December 2026 — transient read recovery
 
 - Live heartbeat evidence showed intermittent connection failures on idempotent Moltbook GET reads, including the notifications inbox and public comment readback.
-- The read client now allows up to three retries for transient connection failures, using bounded exponential backoff (250 ms, 500 ms, then 1,000 ms by default).
+- The read client now allows up to three retries for transient connection failures, using bounded exponential backoff in the live runtime (250 ms, 500 ms, then 1,000 ms).
 - This retry policy applies only to GET reads with connection failures. Timeouts, HTTP denials, POST actions and one-use verification submissions are not automatically retried.
 - Added offline regression tests for connection recovery and timeout exhaustion. Production rollout remains gated on the exact commit passing the full suite and isolated runtime checks.
