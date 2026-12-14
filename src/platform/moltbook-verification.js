@@ -2081,7 +2081,10 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     // than serialised text. Accept only a recognised solver payload beneath
     // known response-envelope keys; all values still pass strict normalisers
     // and the independent local evidence checks below.
-    const structuredPayload = findStructuredSolverPayload(r);
+    const structuredPayload =
+      findStructuredSolverPayload(r) ??
+      findStructuredSolverPayload(r?.choices?.[0]?.message?.content) ??
+      findStructuredSolverPayload(r?.response);
     const rawParsed = structuredPayload ?? parseJson(raw);
     const parsed = normalizeWorkersAiInterpretation(rawParsed);
     const usage = obj(r?.usage) ?? {};
