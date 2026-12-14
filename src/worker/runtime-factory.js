@@ -452,7 +452,7 @@ export function createRustyWorkerRuntime(env, {
 
   const purposeInputLimits = Object.freeze({
     'scheduled-post': 4_299,
-    'community-comment': 4_000,
+    'community-comment': 1_600,
     'community-comment-repair': 1_800,
     'conversation-follow-up': 3_444,
     'initial-discussion-comment': 2_300,
