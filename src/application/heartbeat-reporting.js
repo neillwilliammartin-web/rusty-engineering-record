@@ -266,9 +266,13 @@ export function buildHeartbeatReport({
           profile: event.details?.profile ?? event.details?.workProfile ?? null,
           outcome: event.details?.outcome ?? event.details?.status ?? (event.type === 'research-profile-execution-failed' ? 'failed' : event.type === 'research-profile-execution' ? 'completed' : event.type),
           workerRunId: event.details?.workerRunId ?? null,
+          agentsFound: event.details?.agentsFound ?? summary.agentsFound ?? 0,
           feedItemsFound: event.details?.feedItemsFound ?? summary.feedItemsFound ?? 0,
+          feedScans: event.details?.feedScans ?? summary.feedScans ?? 0,
           discussionsFound: event.details?.discussionsFound ?? summary.discussionsFound ?? 0,
+          initialThreadsChecked: event.details?.initialThreadsChecked ?? summary.initialThreadsChecked ?? 0,
           initialCommentsQueued: event.details?.initialCommentsQueued ?? summary.initialCommentsQueued ?? 0,
+          initialCommentsSkipped: event.details?.initialCommentsSkipped ?? summary.initialCommentsSkipped ?? 0,
           warningCount: event.details?.warningCount ?? summary.warningCount ?? summary.warnings ?? 0
         };
       }),
