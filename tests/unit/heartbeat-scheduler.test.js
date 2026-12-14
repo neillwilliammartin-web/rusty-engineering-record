@@ -22,6 +22,7 @@ function repository(initial = createOperationModeState(), initialReports = []) {
     async getHeartbeatReport(id) { return structuredClone(reports.get(id) ?? null); },
     async saveHeartbeatReport(report) { reports.set(report.heartbeatId, structuredClone(report)); return { saved: true, report: structuredClone(report) }; },
     async recordHeartbeatEvent(event) { events.push(structuredClone(event)); return { saved: true, event: structuredClone(event) }; },
+    async listHeartbeatEvents(id) { return structuredClone(events.filter(event => event.heartbeatId === id)); },
     get state() { return structuredClone(state); },
     get reports() { return structuredClone([...reports.values()]); },
     get events() { return structuredClone(events); }
@@ -625,8 +626,16 @@ test('A and B research profiles run in separate logical heartbeats on :15 and :4
 });
 
 
-test('held notification completion preserves the profile outcome and emits a profile event', async () => {
-  const store = repository();
+test('held notification completion preserves the profile outcome and refreshes its stored report', async () => {
+  const heartbeatId = 'rusty-online-20261211041500000';
+  const store = repository(createOperationModeState(), [{
+    heartbeatId, startedAt: '2026-12-11T04:15:00.000Z',
+    updatedAt: '2026-12-11T04:15:10.000Z',
+    finishedAt: '2026-12-11T04:15:12.000Z',
+    scheduledSlot: '2026-12-11T04:15:00.000Z',
+    status: 'completed-with-holds', pendingWork: [], problems: [],
+    resourceUsage: {}, profileCheck: null, evidence: {}
+  }]);
   const result = await runScheduledHeartbeatStep({
     repository: store,
     at: '2026-12-11T04:15:05.000Z',
@@ -649,6 +658,11 @@ test('held notification completion preserves the profile outcome and emits a pro
   assert.equal(store.state.activeLogicalHeartbeat.researchProfileRuns[0].status, 'completed-with-warnings');
   assert.equal(store.state.activeLogicalHeartbeat.researchProfileRuns[0].summary.feedItemsFound, 12);
   assert.equal(store.events.some(event => event.type === 'research-profile-completed' && event.details.profile === 'a'), true);
+  const storedReport = store.reports.find(report => report.heartbeatId === heartbeatId);
+  assert.equal(storedReport.counts.researchProfilesAttempted, 1);
+  assert.equal(storedReport.counts.researchProfilesCompleted, 1);
+  assert.equal(storedReport.proof.researchProfiles[0].profile, 'a');
+  assert.equal(storedReport.proof.researchProfiles[0].feedItemsFound, 12);
 });
 
 test('persists unfinished inbox pagination flags for the next bounded worker step', async () => {
