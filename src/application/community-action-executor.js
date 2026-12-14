@@ -248,10 +248,8 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   let reserved;
   try {
     const stableKey = reservationKey(job, observedAt);
-    const existingReservation = typeof storage.getCommunityActionReservation === 'function'
-      ? await storage.getCommunityActionReservation(stableKey) : null;
-    if (existingReservation && existingReservation.status !== 'released') {
-      reserved = { ok: true, reservation: existingReservation, reused: true };
+    if (existingCommunityReservation && existingCommunityReservation.status !== 'released') {
+      reserved = { ok: true, reservation: existingCommunityReservation, reused: true };
     } else {
       reserved = await storage.reserveCommunityAction({
         idempotencyKey: stableKey,
