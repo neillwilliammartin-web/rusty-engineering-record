@@ -1902,7 +1902,7 @@ function buildCompactVerificationLearningGuidance(records = []) {
     'operand-dimensions-conflict': 'Never mix physical dimensions.',
     'multiple-or-conflicting-operation-cues': 'One clear cue; conflicts hold.',
     'operation-evidence-not-grounded': 'Quote the operation cue from source.',
-    'operation-not-recognised': 'Require a recognised operation cue.',
+    'operation-evidence-not-recognised': 'Require a recognised operation cue.',
     'operation-symbol-or-cue-not-grounded': 'Ground operation in source or symbol.',
     'force-direction-ambiguous': 'Force direction explicit; same-source counts only.',
     'same-operand-evidence-not-distinct': 'Prove operands are distinct source occurrences.',
