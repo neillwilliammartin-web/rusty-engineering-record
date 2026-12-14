@@ -487,12 +487,12 @@ test('preserves endpoint and retry count when both official-host read attempts f
     assert.equal(error.code, 'CONNECTION_FAILED');
     assert.equal(error.failureCategory, 'network');
     assert.equal(error.endpoint, '/api/v1/notifications');
-    assert.equal(error.retryAttempts, 7);
+    assert.equal(error.retryAttempts, 5);
     assert.equal(error.fallbackHostTried, true);
     assert.doesNotMatch(error.message, /secret/u);
     return true;
   });
-  assert.equal(calls, 8);
+  assert.equal(calls, 6);
 });
 
 test('retries bounded GET timeouts but never retries HTTP authorization denials', async () => {
@@ -533,7 +533,7 @@ test('retries bounded GET timeouts but never retries HTTP authorization denials'
     assert.equal(error.fallbackHostTried, true);
     return true;
   });
-  assert.equal(exhaustedCalls, 8);
+  assert.equal(exhaustedCalls, 6);
 
   let deniedCalls = 0;
   const deniedClient = createMoltbookReadClient({
