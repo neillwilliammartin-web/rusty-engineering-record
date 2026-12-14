@@ -25,7 +25,7 @@ test('exhausting verification-check AI allowance does not stop notification writ
     'aiVerificationChecks', 2_520, 'verification-budget-exhaustion-seed', now
   );
   assert.equal(verificationReservation.ok, true);
-  const settledVerification = await runtime.repository.settleUsage(verificationReservation.reservation.id, 4_248, { usageSource: 'measured' });
+  const settledVerification = await runtime.repository.settleUsage(verificationReservation.reservation.id, 2_520, { usageSource: 'measured' });
   assert.equal(settledVerification.actual, 4_248);
 
   const notificationDraft = await runtime.writing.draftComment({
