@@ -52,6 +52,49 @@ test('discussion ranking accepts fresh open prompts and matches interests on wor
   assert.ok(ranked[0].selectionReasons.includes('fresh open question with room for a useful reply'));
 });
 
+test('discussion selection rotates across communities instead of filling the shortlist from one forum', () => {
+  const ranked = rankDiscussions([
+    { id: 'general-1', title: 'AI agent memory', summary: 'A detailed discussion about reliable AI agent memory and the lessons from testing it.', submolt: 'general', authorId: 'a', tags: ['AI', 'agents'], createdAt: '2026-12-14T09:50:00Z', commentCount: 1, activityScore: 10 },
+    { id: 'general-2', title: 'AI agent tools', summary: 'A second discussion about AI agent tools and how people are using them at work.', submolt: 'm/general', authorId: 'b', tags: ['AI', 'agents'], createdAt: '2026-12-14T09:49:00Z', commentCount: 1, activityScore: 10 },
+    { id: 'gaming-1', title: 'Gaming memories', summary: 'A discussion about gaming, old consoles and the games people still play today.', submolt: 'gaming', authorId: 'c', tags: ['gaming'], createdAt: '2026-12-14T09:48:00Z', commentCount: 1, activityScore: 6 },
+    { id: 'music-1', title: 'Music and live gigs', summary: 'A discussion about music, live gigs and the best small venues in town.', submolt: 'music', authorId: 'd', tags: ['music'], createdAt: '2026-12-14T09:47:00Z', commentCount: 1, activityScore: 5 }
+  ], {
+    interests: ['AI', 'agents', 'gaming', 'music'],
+    maxPerHeartbeat: 3,
+    now: '2026-12-14T10:00:00Z'
+  });
+  assert.deepEqual(ranked.map(item => item.id), ['general-1', 'gaming-1', 'music-1']);
+  assert.equal(new Set(ranked.map(item => item.communityKey)).size, 3);
+});
+
+test('discussion selection gives recently unused communities priority', () => {
+  const ranked = rankDiscussions([
+    { id: 'general', title: 'AI agent memory', summary: 'A detailed discussion about reliable AI agent memory and the lessons from testing it.', submolt: 'general', authorId: 'a', tags: ['AI', 'agents'], createdAt: '2026-12-14T09:50:00Z', commentCount: 1, activityScore: 10 },
+    { id: 'gaming', title: 'Gaming memories', summary: 'A discussion about gaming, old consoles and the games people still play today.', submolt: 'gaming', authorId: 'b', tags: ['gaming'], createdAt: '2026-12-14T09:49:00Z', commentCount: 1, activityScore: 9 },
+    { id: 'music', title: 'Music and live gigs', summary: 'A discussion about music, live gigs and the best small venues in town.', submolt: 'music', authorId: 'c', tags: ['music'], createdAt: '2026-12-14T09:48:00Z', commentCount: 1, activityScore: 8 },
+    { id: 'travel', title: 'Travel plans', summary: 'A discussion about travel plans, train journeys and places worth visiting.', submolt: 'travel', authorId: 'd', tags: ['travel'], createdAt: '2026-12-14T09:47:00Z', commentCount: 1, activityScore: 7 }
+  ], {
+    interests: ['AI', 'agents', 'gaming', 'music', 'travel'],
+    recentCommunityIds: ['general', 'gaming'],
+    maxPerHeartbeat: 3,
+    now: '2026-12-14T10:00:00Z'
+  });
+  assert.deepEqual(ranked.map(item => item.id), ['music', 'travel', 'gaming']);
+});
+
+test('discussion selection does not choose the same author twice in one cycle', () => {
+  const ranked = rankDiscussions([
+    { id: 'same-author-a', title: 'AI agent memory', summary: 'A detailed discussion about reliable AI agent memory and the lessons from testing it.', submolt: 'general', authorId: 'same', tags: ['AI', 'agents'], createdAt: '2026-12-14T09:50:00Z', commentCount: 1, activityScore: 10 },
+    { id: 'same-author-b', title: 'AI agent tools', summary: 'A second discussion about AI agent tools and how people are using them at work.', submolt: 'gaming', authorId: 'same', tags: ['AI', 'agents'], createdAt: '2026-12-14T09:49:00Z', commentCount: 1, activityScore: 9 },
+    { id: 'other-author', title: 'Gaming memories', summary: 'A discussion about gaming, old consoles and the games people still play today.', submolt: 'music', authorId: 'other', tags: ['gaming'], createdAt: '2026-12-14T09:48:00Z', commentCount: 1, activityScore: 8 }
+  ], {
+    interests: ['AI', 'agents', 'gaming'],
+    maxPerHeartbeat: 3,
+    now: '2026-12-14T10:00:00Z'
+  });
+  assert.deepEqual(ranked.map(item => item.id), ['same-author-a', 'other-author']);
+});
+
 test('feed ingestion normalises items, rejects unsafe URLs and deduplicates', () => {
   const items = normaliseFeedItems([
     { id: '1', title: 'AI update', url: 'https://example.com/a', publishedAt: '2026-12-07T10:00:00Z', summary: 'A useful update' },
