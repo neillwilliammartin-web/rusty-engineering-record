@@ -548,3 +548,20 @@ test('historical fault events are classified by evidence and normal holds stay o
   });
   assert.equal(report.counts.errors, 3);
 });
+
+
+test('an expected offline test adapter does not turn an unavailable inbox into a production error', () => {
+  const event = createHeartbeatEvent({
+    id: 'offline-inbox', heartbeatId: 'hb-offline',
+    at: '2026-12-14T20:00:00.000Z', type: 'notification-inbox-unavailable',
+    description: 'The isolated test has no external network.',
+    details: { reason: 'offline-no-network' }
+  });
+  assert.equal(Object.hasOwn(event.details, 'errorCode'), false);
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-offline', startedAt: '2026-12-14T20:00:00.000Z',
+    updatedAt: '2026-12-14T20:01:00.000Z', status: 'completed',
+    events: [event]
+  });
+  assert.equal(report.counts.errors, 0);
+});
