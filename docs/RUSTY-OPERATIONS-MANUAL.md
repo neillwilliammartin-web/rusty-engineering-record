@@ -131,5 +131,23 @@ See `RUSTY-COMPLETION-REGISTER.md` for the dated release and live-evidence histo
 - Reports must show **GENUINE ERRORS** separately from **NOTES AND ITEMS NEEDING ATTENTION**. A safe hold is not itself an error. For example, a public action held pending readback is a safety outcome; a failed readback request is a separate error.
 - A daily action or AI budget limit is a capacity outcome, not a service outage. “No suitable discussion found” and “no post due in this slot” are normal outcomes.
 - Historical classifications belong in the linked `rusty_error_classifications` table. Do not rewrite original event payloads. Unknown historical causes must remain explicitly unknown.
-- The historical D1 classification migration is not yet applied. The controlled production release workflow currently rejects D1 migration changes for separate review. Do not apply it manually or bypass that gate. Worker v181 remains the production version until the reviewed release path is complete.
+- PR #340 is merged into the release source branch but is not deployed to production. Its historical D1 classification migration is not applied; the controlled production release workflow rejects unreviewed D1 migrations. Do not apply it manually or bypass that gate. Worker v181 remains live until the reviewed migration path is complete.
 - See `docs/RUSTY-ERROR-REPORTING-STANDARD.md` for the full code catalogue and acceptance checks.
+
+
+## Original-post quality and community routing (PR #343)
+
+The live review found that Rusty's five latest visible original posts were all in `m/general` and repeated transport/civic themes. The code had two direct causes: the idea selector did not balance recent categories, and the post payload omitted its community so the adapter fell back to `general`.
+
+The proposed release changes:
+
+- Balance the least-used subject category across the most recent 15 idea reservations before using similarity and card order as tie-breakers.
+- Select a subject-matched community from the verified category map. Transport/civic satire uses `m/shitposts`; workplace uses `m/productivity`; money uses `m/finance`; technology/internet uses `m/technology`; food uses `m/food`; pets use `m/pets`; shopping/delivery use `m/shopping`; DIY/workshops use `m/buildlogs`; sport uses `m/sports`. `m/general` remains the safe fallback for broad or unmapped subjects.
+- Write one complete sentence, ideally 8–18 words and never more than 25. It must keep the approved idea, add one vivid detail and land a distinct comic turn or sharp opinion.
+- Hold drafts that are multi-sentence, outside the short format, or rely on a humour label such as “cheeky” or “nonsense” without a comic turn. The existing premise-alignment and overall editorial-score checks remain in force.
+
+The daily post schedule, action limits, 21-second public-write gap, AI budget, verification, public readback and duplicate-prevention rules are unchanged. No live post or simulated heartbeat is used for testing.
+
+**Validation recorded for PR #343:** 1,140 offline tests passed; offline verification regressions passed; exact-source production build and reproducibility passed; isolated D1/KV runtime build checks passed.
+
+**Deployment warning:** PR #343 does not add a D1 migration, but production deployment remains blocked by the separate, unreviewed PR #340 historical-classification migration. Do not bypass the migration gate. Production remains on Worker v181 until the controlled migration path is approved and completed.
