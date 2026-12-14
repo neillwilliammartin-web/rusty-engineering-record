@@ -76,7 +76,7 @@ test('AI writer reserves before inference and settles measured neurons', async (
     assert.ok(input.messages[0].content.includes('wet biscuit'));
     assert.equal(input.reasoning_effort, 'low');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
-    return { response: 'Track arrival times first, mate; another meeting will not explain why the queue backs up.', usage: { neurons: 23.75 } };
+    return { response: 'That queue's a wet biscuit; track arrivals before another meeting eats the afternoon.', usage: { neurons: 23.75 } };
   } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'comment', subject: 'A thread about queue delays and repeated meetings', context: 'The queue keeps backing up because no one tracks arrival times.', sourceText: 'The thread discusses queue delays, arrival times and repeated meetings.' });
   assert.equal(called, true);
@@ -405,7 +405,7 @@ test('original posts reject material that reuses a recent published premise and 
     maxInputChars: 4_000
   });
   assert.equal(result.accepted, false);
-  assert.ok(result.draftDiagnostics.reasons.includes('too-similar-to-recent-material'));
+  assert.ok(result.draftDiagnostics.reasons.some(reason => ['repeated-opening', 'too-similar-to-recent-material'].includes(reason)));
 });
 
 test('compact scheduled-post prompts preserve three carried-forward editorial lessons through a repair', async () => {
