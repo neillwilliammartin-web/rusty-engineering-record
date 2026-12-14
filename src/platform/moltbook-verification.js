@@ -1217,7 +1217,8 @@ function deriveRepeatedForceSourceSolution(challengeText) {
   if (clawIndex < perSource.end || forceIndex < clawIndex || forceIndex >= sourceCount.index) return null;
 
   const entityAfterCount = tokens.slice(sourceCount.end, pushIndex);
-  if (!entityAfterCount.includes('lobster') || !tokens.slice(eachIndex + 1, hasIndex).includes('lobster')) return null;
+  const normalizedSource = normalizeEvidence(challengeText);
+  if (!entityAfterCount.includes('lobster') || !/each[a-z]*lobster.*?has/u.test(normalizedSource)) return null;
   if (sourceCount.value <= 0 || perSource.value <= 0) return null;
 
   return {
@@ -1831,7 +1832,6 @@ const VERIFICATION_PROMPT_LESSONS = Object.freeze({
   'operation-evidence-not-recognised': 'Require a clear cue.',
   'operation-symbol-or-cue-not-grounded': 'Total is not a cue.',
   'force-direction-ambiguous': 'Force direction explicit.',
-  'force-source-count-multiplier': 'Each identical force source times its stated count.',
   'same-operand-evidence-not-distinct': 'Operands must be distinct.',
   'invalid-operands-operator-or-confidence': 'Finite values; confidence >=0.95.',
   'solver-output-not-object': 'Return JSON object only.',
@@ -1936,12 +1936,11 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Choose two source-grounded numeric operands with compatible dimensions. An explicit scalar count may multiply one physical quantity; it is dimensionless and preserves the unit of that quantity.',
       'Quote full numeric phrases exactly in aE/bE; include only attached units. Never use unit names or dimension labels as operands.',
       'Quote the exact final question in qE and the shortest source phrase proving the operation in opE; if none, hold.',
-      'Compounds stay whole (twenty-five=25); Factor of N means multiply; total alone is not an operation cue. A stated count of identical force sources multiplies the per-source magnitude as a dimensionless scalar; it is not vector addition. After rejection, re-parse the full challenge.',
-      'Only an explicit accelerates/slows-by new-speed question may complete a distance-only change to the unique speed unit when its numerator matches; never mix unrelated dimensions.',
+      'Compounds stay whole (twenty-five=25); Factor of N means multiply; total alone is not a cue. Each identical force source count is a scalar multiplier, not vector addition: each source has N newtons and C sources push together means N × C. After rejection, re-parse the full challenge.',
+      'Only a clear accelerates/slows-by new-speed question may inherit the matching speed unit; never mix dimensions.',
       'Missing or conflicting cues: hold; confidence below 0.95; never guess or mix dimensions.',
       'Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.',
-      'For “each source has N newtons and C sources push together”, multiply N by C; do not add the dimensionless source count as though it were newtons.',
-      'Read through case changes, inserted punctuation and repeated OCR letters before interpreting numbers. Quote complete source-grounded number-and-unit phrases, the count with its object, the exact question and the shortest clear operation phrase.',
+      'Read through case changes, inserted punctuation and repeated OCR letters. Quote full grounded number-and-unit phrases, the count with its object, the exact question and the shortest operation phrase.',
       'Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts.',
       'JSON only: finite numeric operands; operator +, -, *, /; numeric confidence; aE, bE, opE and qE strings; no nested objects.',
       correction,
