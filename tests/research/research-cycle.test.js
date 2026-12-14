@@ -546,6 +546,51 @@ test('conversation follow-up drafting is capped at three attempts per research c
   assert.equal(saved.filter(item => Array.isArray(item.deferredCommentIds) && item.deferredCommentIds.length === 1).length, 2);
 });
 
+test('joined conversation checks rotate by overdue visit rather than repository creation order', async t => {
+  const { repository } = await temporaryRepository(t);
+  for (let index = 1; index <= 5; index += 1) {
+    const dayMinute = String(index).padStart(2, '0');
+    await repository.saveResearchRecord({
+      id: `conversation:fair-${index}`, kind: 'joined-conversation', lane: 'moltbook',
+      subjectId: `fair-${index}`, threadId: `fair-${index}`,
+      joinedAt: '2026-12-07T09:00:00Z',
+      // Newer records are returned first by the repository, deliberately opposite
+      // to the least-recently-checked order below.
+      createdAt: `2026-12-07T09:${String(60-index).padStart(2,'0')}:00Z`,
+      lastCheckedAt: `2026-12-08T09:${String(index).padStart(2,'0')}:00Z`,
+      lastCommentCount: 1, lastCommentIds: [`old-${index}`],
+      nextCheckAt: '2026-12-08T09:30:00Z',
+      followUpCount: 0, status: 'active'
+    });
+  }
+  const queued = [];
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-08T10:00:00Z',
+    settings: { maxConversationRepliesPerCycle: 3, maxConversationChecksPerCycle: 5 },
+    sources: {
+      async getDiscussionThread(id) {
+        const index = Number(id.split('-')[1]);
+        return { available: true, post: { title: `Thread ${index}`, content: 'The original discussion.' }, comments: [
+          { id: `old-${index}`, author_name: 'Human', content: 'Earlier contribution.' },
+          { id: `new-${index}`, author_name: 'Human', content: `A new human point for discussion number ${index} with useful context.` }
+        ] };
+      }
+    },
+    writing: {
+      async draftComment() {
+        return {
+          accepted: true, text: 'A distinct follow-up point that moves this discussion forward.',
+          aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'fairness-test', usageVerified: true }
+        };
+      }
+    },
+    repository: { ...repository, async saveJob(job) { queued.push(job); } }
+  });
+  assert.equal(result.conversationRepliesAttempted, 3);
+  assert.equal(result.conversationRepliesQueued, 3);
+  assert.deepEqual(queued.map(job => job.sourceId), ['fair-1', 'fair-2', 'fair-3']);
+});
+
 test('a terminally failed return-reply job clears its pending lock and preserves the human reply for retry', async t => {
   const { repository } = await temporaryRepository(t);
   await repository.saveResearchRecord({ id: 'conversation:failed-pending', kind: 'joined-conversation', lane: 'moltbook', subjectId: 'failed-pending', threadId: 'failed-pending', joinedAt: '2026-12-07T09:00:00Z', createdAt: '2026-12-07T09:00:00Z', lastCommentCount: 1, lastCommentIds: ['old'], pendingReplyJobId: 'reply-job-failed', nextCheckAt: '2026-12-07T09:30:00Z', status: 'reply-queued' });
