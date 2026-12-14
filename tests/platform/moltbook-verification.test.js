@@ -1058,7 +1058,7 @@ test('sanitised archive patterns fail closed on mixed physical dimensions and co
   { challenge:'A swimmer travels 20 metres per second and gains 5 newtons. What is the new speed?',
     solution:{operandA:20,operator:'+',operandB:5,confidence:1,aE:'20 metres per second',bE:'5 newtons',opE:'gains',qE:'new speed'} },
   { challenge:'A] lOoO b-StErRr S^wImS\\\\ aT tWeNtY tHrEe{ cEeNtIiMeTeRs} /pEr ~sEeCoNd, Um- aCcElErAtEs| bY sEvEn< cEeNtI meTeRs>, wHaT| iS tHe- nEw~ sPeEd?',
-    solution:{operandA:23,operator:'+',operandB:7,confidence:0.95,aE:'23 centimeters per second',bE:'7 centimeters',opE:'accelerates by',qE:'what is the new speed'} },
+    solution:{operandA:23,operator:'+',operandB:7,confidence:0.95,aE:'23cEeNtIiMeTeRs/pEr~sEeCoNd',bE:'7cEeNtImeTeRs',opE:'aCcElErAtEs|bY',qE:'wHaT| iS tHe- nEw~ sPeEd?'} },
   { challenge:'Twenty plus seven, then subtract three. What is the total?',
     solution:{operandA:20,operator:'+',operandB:7,confidence:1,aE:'Twenty',bE:'seven',opE:'plus',qE:'the total'} }
  ];
