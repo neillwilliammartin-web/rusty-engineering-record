@@ -12,6 +12,7 @@ import { buildWritingQualityFeedbackRules } from '../content/writing-quality-fee
 import { WRITING_LESSON_GUIDANCE } from '../content/writing-quality-spec.js';
 import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
 import { executeCommunityActionJob } from './community-action-executor.js';
+import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
 import { MAX_COMMENT_ACTIONS_PER_HEARTBEAT, canAttemptCommentAction, commentActionsUsed, recordCommentActionAttempt } from '../domain/comment-heartbeat-limit.js';
 
 const WRITE_GAP_MS = 21_000;
@@ -186,13 +187,29 @@ function savedIntentMatchesJob(savedIntent, candidateIntent) {
         JSON.stringify(value) === JSON.stringify(candidatePayload[key]));
 }
 
+function isVerifiedPostOutcome(job, outcome) {
+  if (job?.kind !== 'post') return true;
+  const evidence = outcome?.submissionEvidence ?? {};
+  const status = evidence.verificationStatus ?? outcome?.publicReadbackEvidence?.verificationStatus;
+  if (evidence.verified === true || status === 'verified' || status === 'not-required') return true;
+  if (evidence.verificationRequired === true ||
+      status === 'pending' || status === 'quarantined' ||
+      outcome?.publicReadback === 'visible-unverified') return false;
+  return true;
+}
+
 async function reconcileUncertainPublicAction(input, ports, job, intent, previousOutcome, now, nowMs) {
   if (!['post', 'ordinary-comment', 'notification-reply', 'thread-participation'].includes(job.kind) ||
       !previousOutcome || previousOutcome.resolution?.state !== 'uncertain' ||
       !['accepted', 'timeout', 'unknown-before-recovery'].includes(previousOutcome.transportOutcome)) return null;
 
   let ready = job;
-  if (job.state === 'held' || job.state === 'deferred') {
+  if (job.state === 'completed') {
+    // Legacy releases could mark a post complete while its challenge was
+    // still pending. Reopen only the local job state for readback-only recovery.
+    ready = createJob({ ...job, state: 'queued', reason: 'public-readback-recovery-ready', nextAttemptAt: null });
+    await replaceAndSave(input, ports, job, ready);
+  } else if (job.state === 'held' || job.state === 'deferred') {
     ready = transitionJob(job, 'queued', {
       reason: 'public-readback-recovery-ready',
       nextAttemptAt: null
@@ -1363,7 +1380,18 @@ export async function runHeartbeat(input, ports) {
     };
   }
 
-  if (previousOutcome?.resolution?.state === 'visible') {
+  if (previousOutcome?.resolution?.state === 'visible' &&
+      job.kind === 'post' && !isVerifiedPostOutcome(job, previousOutcome)) {
+    // Older releases treated a visible-but-pending post as complete. Reclassify
+    // it as uncertain so the next step is readback-only, never a second POST.
+    previousOutcome = {
+      ...previousOutcome,
+      publicReadback: 'visible-unverified',
+      resolution: { state: 'uncertain', retryable: false, reason: 'post-visible-verification-pending' }
+    };
+  }
+
+  if (previousOutcome?.resolution?.state === 'visible' && isVerifiedPostOutcome(job, previousOutcome)) {
     const completed = transitionJob(job, 'completed', { reason: 'public-readback-already-confirmed' });
     await replaceAndSave(input, ports, job, completed);
     return finish(input, ports, now, 'processed', {
@@ -1375,6 +1403,23 @@ export async function runHeartbeat(input, ports) {
     input, ports, job, intent, previousOutcome, now, nowMs
   );
   if (recoveredAction) return finish(input, ports, now, recoveredAction.status, recoveredAction);
+
+  if (bucket) {
+    const sharedBudget = await getSharedCommentReplyBudget(ports.storage, now);
+    if (!sharedBudget.ok) {
+      const held = transitionJob(job, 'held', { reason: 'shared-comment-reply-budget-unavailable' });
+      await replaceAndSave(input, ports, job, held);
+      return finish(input, ports, now, 'held', { job: held, reason: held.reason });
+    }
+    if (sharedBudget.committed >= sharedBudget.limit) {
+      const deferred = transitionJob(job, 'deferred', {
+        reason: 'shared-comment-reply-daily-limit',
+        nextAttemptAt: nextMidnight(now)
+      });
+      await replaceAndSave(input, ports, job, deferred);
+      return finish(input, ports, now, 'deferred', { job: deferred, reason: deferred.reason, nextAttemptAt: deferred.nextAttemptAt });
+    }
+  }
 
   let saved = false;
   try { saved = await ports.storage.saveIntent(intent) === true; } catch { saved = false; }

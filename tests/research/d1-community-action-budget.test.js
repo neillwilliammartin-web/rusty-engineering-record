@@ -82,6 +82,17 @@ test('D1 adapter reserves capacity with one conditional INSERT statement', async
   assert.match(insert.sql, /RETURNING \*/u);
 });
 
+test('D1 adapter allows up to 45 joined discussion reservations', async () => {
+  const repository = createD1CommunityActionBudgetRepository(fakeD1());
+  for (let i = 0; i < 45; i++) {
+    const result = await repository.reserveCommunityAction({ idempotencyKey: 'joined-' + i, actionType: 'thread-participation', now });
+    assert.equal(result.ok, true);
+  }
+  const blocked = await repository.reserveCommunityAction({ idempotencyKey: 'joined-overflow', actionType: 'thread-participation', now });
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.limit, 45);
+});
+
 test('D1 adapter preserves pending and uncertain charges and only releases on confirmed absence', async () => {
   const repository = createD1CommunityActionBudgetRepository(fakeD1());
   await repository.reserveCommunityAction({ idempotencyKey: 'comment-1', actionType: 'thread-participation', now });

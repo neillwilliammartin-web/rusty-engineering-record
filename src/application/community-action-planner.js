@@ -1,4 +1,5 @@
 import { isAiWritingProof } from '../content/ai-writing-proof.js';
+import { COMMENT_POLICY } from '../domain/comment-policy.js';
 import { createJob } from '../domain/jobs.js';
 import { createPublicActionIntent, resolvePublicAction } from '../domain/public-actions.js';
 
@@ -7,7 +8,7 @@ const FOLLOW_EVIDENCE_DAYS = 2;
 const FOLLOW_MIN_SCORE = 5;
 const THREAD_MIN_SCORE = 4;
 const MAX_FOLLOWS_PER_DAY = 3;
-const MAX_ORDINARY_COMMENTS_PER_DAY = 30;
+const MAX_ORDINARY_COMMENTS_PER_DAY = 45;
 
 const cleanText = (value, field, max = 2_000) => {
   if (typeof value !== 'string' || !value.trim() || value.length > max) {
@@ -125,6 +126,7 @@ export function planCommunityActionJobs({
   existingIdempotencyKeys = [],
   followsToday = 0,
   ordinaryCommentsToday = 0,
+  sharedCommentRepliesToday = 0,
   budgetSnapshot = null,
   maxFollowsPerDay = MAX_FOLLOWS_PER_DAY,
   maxOrdinaryCommentsPerDay = MAX_ORDINARY_COMMENTS_PER_DAY,
@@ -141,7 +143,12 @@ export function planCommunityActionJobs({
   const persistedFollowCount = budgetSnapshot === null ? followsToday : budgetSnapshot.buckets?.follow?.committed;
   const persistedCommentCount = budgetSnapshot === null ? ordinaryCommentsToday : budgetSnapshot.buckets?.ordinary_comment?.committed;
   const followSlots = Math.max(0, followLimit - count(persistedFollowCount, 'persisted follow count'));
-  const commentSlots = Math.max(0, commentLimit - count(persistedCommentCount, 'persisted ordinary comment count'));
+  const persistedJoinedCount = count(persistedCommentCount, 'persisted ordinary comment count');
+  const sharedCount = count(sharedCommentRepliesToday, 'shared comment/reply count');
+  const commentSlots = Math.min(
+    Math.max(0, commentLimit - persistedJoinedCount),
+    Math.max(0, COMMENT_POLICY.PER_DAY - sharedCount - persistedJoinedCount)
+  );
   const jobs = [];
   const held = [];
 
@@ -216,9 +223,26 @@ export async function planCommunityActionJobsFromRepository({ repository, ...inp
     throw new TypeError('community action budget repository is required');
   }
   const now = input.now;
-  const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
-  if (!snapshot || !snapshot.buckets?.follow || !snapshot.buckets?.ordinary_comment) {
-    throw new Error('community action budget snapshot is incomplete');
+  const [snapshot, sharedSnapshot] = await Promise.all([
+    repository.getCommunityActionBudgetSnapshot(now),
+    typeof repository.getBudgetSnapshot === 'function'
+      ? repository.getBudgetSnapshot('commentReplyAttempts', now)
+      : Promise.resolve(null)
+  ]);
+  if (!snapshot || snapshot.dayUtc !== new Date(Date.parse(now)).toISOString().slice(0, 10) ||
+      !snapshot.buckets?.follow || !snapshot.buckets?.ordinary_comment ||
+      !sharedSnapshot || sharedSnapshot.status === 'unknown' ||
+      sharedSnapshot.dayUtc !== new Date(Date.parse(now)).toISOString().slice(0, 10) ||
+      !Number.isFinite(Number(sharedSnapshot.committed))) {
+    throw new Error('shared community action budget snapshot is incomplete');
   }
-  return { ...planCommunityActionJobs({ ...input, budgetSnapshot: snapshot }), budgetSnapshot: snapshot };
+  return {
+    ...planCommunityActionJobs({
+      ...input,
+      budgetSnapshot: snapshot,
+      sharedCommentRepliesToday: Number(sharedSnapshot.committed)
+    }),
+    budgetSnapshot: snapshot,
+    sharedCommentRepliesToday: Number(sharedSnapshot.committed)
+  };
 }

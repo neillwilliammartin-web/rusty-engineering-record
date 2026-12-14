@@ -468,6 +468,10 @@ export function createInMemoryRepository({ clock, limits } = {}) {
       }
       return clone(snapshot);
     },
+    async getCommunityActionReservation(idempotencyKey) {
+      const key = requiredText(idempotencyKey, 'idempotencyKey');
+      return clone(communityActionReservations.get(key) ?? null);
+    },
     async reserveCommunityAction(input) {
       const request = validateCommunityActionReservation(input);
       const existing = communityActionReservations.get(request.idempotencyKey);

@@ -572,10 +572,17 @@ test('research requires fresh per-agent following evidence from a visible Moltbo
     ...researchRepository,
     async saveJob(job) { jobs.push(job); return job; },
     async listOpenJobs() { return jobs.filter(job => !['completed', 'cancelled'].includes(job.state)); },
+    async getBudgetSnapshot(bucket, at) {
+      assert.equal(bucket, 'commentReplyAttempts');
+      return { dayUtc: at.slice(0, 10), status: 'available', committed: 0, remaining: 45 };
+    },
     async getCommunityActionBudgetSnapshot(at) {
       return {
         dayUtc: at.slice(0, 10),
-        buckets: { follow: { committed: 0, reserved: 0 }, ordinary_comment: { committed: 0, reserved: 0 } }
+        buckets: {
+          follow: { bucket: 'follow', dailyLimit: 3, used: 0, pending: 0, uncertain: 0, committed: 0, remaining: 3 },
+          ordinary_comment: { bucket: 'ordinary_comment', dailyLimit: 45, used: 0, pending: 0, uncertain: 0, committed: 0, remaining: 45 }
+        }
       };
     }
   };

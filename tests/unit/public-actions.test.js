@@ -33,7 +33,7 @@ test('only independent public readback proves a write is visible', () => {
     state: 'uncertain', retryable: false, reason: 'public-readback-unavailable'
   });
   assert.deepEqual(actions.resolvePublicAction(makeIntent(), 'accepted', 'visible-unverified'), {
-    state: 'visible', retryable: false, reason: 'public-readback-confirmed-verification-pending'
+    state: 'uncertain', retryable: false, reason: 'post-visible-verification-pending'
   });
   const commentIntent = actions.createPublicActionIntent({
     id: 'action-comment-1', idempotencyKey: 'moltbook:comment:1', kind: 'ordinary-comment',

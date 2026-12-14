@@ -1,6 +1,5 @@
 import { fetchMoltbookApi } from './moltbook-fetch.js';
-import { DEFAULT_VERIFICATION_MODEL } from '../content/ai-writing-service.js';
-export const DEFAULT_CHALLENGE_SOLVER_MODEL = DEFAULT_VERIFICATION_MODEL;
+export const DEFAULT_CHALLENGE_SOLVER_MODEL = '@cf/openai/gpt-oss-120b';
 const API_BASE = 'https://www.moltbook.com/api/v1';
 function obj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : null; }
 export function extractMoltbookVerificationChallenge(response) {
@@ -274,7 +273,8 @@ function normalizeEvidence(value) {
       // Moltbook challenge OCR commonly inserts or swaps letters in units and question words.
       // These corrections normalise evidence matching only; numeric values,
       // units and operation direction are still checked independently.
-      .replace(/(?:neuwtons?|neutons?|neootons?|neowotons?|newotons?|nootons?|noottons?|newtoons?)/gu, 'newtons')
+      .replace(/(?:neuwtons?|neutons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?)/gu, 'newtons')
+      .replace(/twoo/gu, 'two')
       .replace(/totaal/gu, 'total')
       .replace(/whaat/gu, 'what')
       .replace(/foorce/gu, 'force')

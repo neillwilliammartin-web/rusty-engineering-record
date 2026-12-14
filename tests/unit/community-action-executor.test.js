@@ -8,11 +8,12 @@ import { createLimitTable } from '../../src/domain/limits.js';
 import { createHarness } from '../helpers/heartbeat.js';
 import { createMoltbookCommunityActionClient } from '../../src/platform/moltbook-community-action-client.js';
 import { commentActionsUsed } from '../../src/domain/comment-heartbeat-limit.js';
+import { reserveUsage, settleUsage } from '../../src/domain/resource-ledger.js';
 
 const limits = createLimitTable({
   aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
   aiCalls: { dailyLimit: null },
-  ordinaryComments: { dailyLimit: 30, parent: 'commentReplyAttempts' },
+  ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
   notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
   commentReplyAttempts: { dailyLimit: 45 }
 });
@@ -44,6 +45,7 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
     ...h.ports.storage,
     async saveResearchRecord(record) { conversationRecords.push(structuredClone(record)); return record; },
     reserveCommunityAction: repository.reserveCommunityAction,
+    getCommunityActionReservation: repository.getCommunityActionReservation,
     markCommunityActionUncertain: repository.markCommunityActionUncertain,
     settleCommunityAction: repository.settleCommunityAction,
     releaseCommunityAction: repository.releaseCommunityAction,
@@ -66,6 +68,48 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
   };
   return { ports: { ...h.ports, storage, communityActions }, repository, calls, conversationRecords };
 }
+
+test('joined discussions borrow unused notification capacity but cannot exceed 45 combined actions', async () => {
+  const h = createHarness({ now });
+  const { ports, repository, calls } = communityPorts(h, { visible: ['community-shared-cap'] });
+  for (let i = 0; i < 30; i++) {
+    const key = 'joined-existing-' + i;
+    await repository.reserveCommunityAction({ idempotencyKey: key, actionType: 'thread-participation', now });
+    await repository.settleCommunityAction(key, { now, verifiedVisible: true });
+  }
+  for (let i = 0; i < 15; i++) {
+    const reserved = reserveUsage(h.ledger, 'notificationReplies', 1, 'notification-existing-' + i, now);
+    assert.equal(reserved.ok, true);
+    settleUsage(h.ledger, reserved.reservation.id, 1);
+  }
+  const result = await runHeartbeat({
+    runId: 'joined-shared-daily-cap', leaseMs: 60_000,
+    jobs: [makeJob('thread-participation', 'community-shared-cap')],
+    heartbeatState: h.heartbeatState
+  }, ports);
+  assert.equal(result.status, 'deferred');
+  assert.equal(result.reason, 'shared-comment-reply-daily-limit');
+  assert.equal(calls.submits.length, 0);
+});
+
+test('joined discussions can continue beyond 30 when the notification reserve is unused', async () => {
+  const h = createHarness({ now });
+  const { ports, repository, calls } = communityPorts(h, { visible: ['community-borrowed-capacity'] });
+  for (let i = 0; i < 30; i++) {
+    const key = 'joined-borrowed-' + i;
+    await repository.reserveCommunityAction({ idempotencyKey: key, actionType: 'thread-participation', now });
+    await repository.settleCommunityAction(key, { now, verifiedVisible: true });
+  }
+  const result = await runHeartbeat({
+    runId: 'joined-borrowed-capacity', leaseMs: 60_000,
+    jobs: [makeJob('thread-participation', 'community-borrowed-capacity')],
+    heartbeatState: h.heartbeatState
+  }, ports);
+  assert.equal(result.job.state, 'completed');
+  assert.equal(calls.submits.length, 1);
+  const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
+  assert.equal(snapshot.buckets.ordinary_comment.committed, 31);
+});
 
 test('heartbeat executes a self-checked discussion job with intent-before-send, readback and saved budget', async () => {
   const h = createHarness({ now, visibleIds: [] });
@@ -127,7 +171,7 @@ test('publicly visible comments complete for the owner while retaining pending p
   const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
   assert.equal(snapshot.buckets.ordinary_comment.used, 1, 'the owner-visible action consumes its original reservation');
   assert.equal(snapshot.buckets.ordinary_comment.uncertain, 0);
-  assert.equal(snapshot.buckets.ordinary_comment.remaining, 29);
+  assert.equal(snapshot.buckets.ordinary_comment.remaining, 44);
 });
 
 test('a comment response that says already following records the author as followed', async () => {
@@ -293,7 +337,7 @@ test('an accepted uncertain transport is never resent after an authoritative not
   assert.deepEqual(outcome.submissionEvidence, { accepted: true });
   const budget = await repository.getCommunityActionBudgetSnapshot(now);
   assert.equal(budget.buckets.ordinary_comment.uncertain, 1);
-  assert.equal(budget.buckets.ordinary_comment.remaining, 29);
+  assert.equal(budget.buckets.ordinary_comment.remaining, 44);
 });
 
 test('reused uncertain action completes when exact public readback finds it visible but verification-pending', async () => {
@@ -343,7 +387,7 @@ test('reused uncertain action completes when exact public readback finds it visi
   const budget = await repository.getCommunityActionBudgetSnapshot(now);
   assert.equal(budget.buckets.ordinary_comment.used, 1);
   assert.equal(budget.buckets.ordinary_comment.uncertain, 0);
-  assert.equal(budget.buckets.ordinary_comment.remaining, 29);
+  assert.equal(budget.buckets.ordinary_comment.remaining, 44);
 });
 
 
@@ -404,7 +448,7 @@ test('ambiguous or non-authoritative readback leaves the reservation charged and
   assert.equal(calls.submits.length, 1);
   const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
   assert.equal(snapshot.buckets.ordinary_comment.uncertain, 1);
-  assert.equal(snapshot.buckets.ordinary_comment.remaining, 29);
+  assert.equal(snapshot.buckets.ordinary_comment.remaining, 44);
 });
 
 test('no community action is attempted when the persistent budget store or action port is missing', async () => {
@@ -505,7 +549,7 @@ test('heartbeat and real Moltbook adapter contract complete a comment using only
   const h = createHarness({ now });
   const repository = createInMemoryRepository({ clock: h.clock, limits });
   const savedFollowStates = [];
-  const storage = { ...h.ports.storage, reserveCommunityAction: repository.reserveCommunityAction, markCommunityActionUncertain: repository.markCommunityActionUncertain, settleCommunityAction: repository.settleCommunityAction, releaseCommunityAction: repository.releaseCommunityAction, getCommunityActionBudgetSnapshot: repository.getCommunityActionBudgetSnapshot, saveResearchRecord: async record => { savedFollowStates.push(record); return record; } };
+  const storage = { ...h.ports.storage, reserveCommunityAction: repository.reserveCommunityAction, getCommunityActionReservation: repository.getCommunityActionReservation, markCommunityActionUncertain: repository.markCommunityActionUncertain, settleCommunityAction: repository.settleCommunityAction, releaseCommunityAction: repository.releaseCommunityAction, getBudgetSnapshot: h.ports.storage.getBudgetSnapshot, getCommunityActionBudgetSnapshot: repository.getCommunityActionBudgetSnapshot, saveResearchRecord: async record => { savedFollowStates.push(record); return record; } };
   const httpCalls = [];
   const readClient = {
     async getOwnProfile() { return { agent: { id: 'rusty-id', name: 'Rusty' } }; },
@@ -569,7 +613,7 @@ test('a verified follow-up preserves the original conversation and increments it
 test('a saved conversation follow-up survives the daily comment cap and executes after midnight without redrafting', async () => {
   const h = createHarness({ now });
   const { ports, repository, calls, conversationRecords } = communityPorts(h, { visible: ['conversation-reply-midnight-thread-human-7'] });
-  for (let index = 0; index < 30; index += 1) {
+  for (let index = 0; index < 45; index += 1) {
     await repository.reserveCommunityAction({ idempotencyKey: `ordinary-${index}`, actionType: 'thread-participation', now });
   }
   const base = makeJob('thread-participation', 'midnight-followup', 3);

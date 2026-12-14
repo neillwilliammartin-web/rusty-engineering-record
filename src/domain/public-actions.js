@@ -38,9 +38,13 @@ export function resolvePublicAction(intent, transportOutcome, publicReadback) {
   if (!readbacks.has(publicReadback)) throw new TypeError('unknown public readback');
 
   if (publicReadback === 'visible-unverified') {
-    // Owner-visible public content is complete for the user-facing objective.
-    // Keep platform challenge verification as separate evidence; it must not
-    // block unrelated work or cause a visible item to be submitted again.
+    // A post is not complete until Moltbook confirms its one-use challenge.
+    // Keep it in readback-only recovery; never submit the post a second time.
+    if (intent.kind === 'post') {
+      return { state: 'uncertain', retryable: false, reason: 'post-visible-verification-pending' };
+    }
+    // For comments, preserve the existing owner-visible behaviour while
+    // recording platform verification separately.
     return { state: 'visible', retryable: false, reason: 'public-readback-confirmed-verification-pending' };
   }
   if (publicReadback === 'visible') {
