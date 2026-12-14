@@ -156,8 +156,9 @@ export function buildInspirationContext({
       id: card.id, premise: clean(card.premise), category: card.category
     }))),
     recentHistory: Object.freeze(recent.slice(-20).map(item => Object.freeze({
-      text: clean(item.text), topicKey: item.topicKey, structureKey: item.structureKey,
-      inspirationIds: item.inspirationIds ?? []
+      text: clean(item.text), topicKey: item.topicKey, category: item.category ?? item.topicKey ?? null,
+      jokeMechanism: item.jokeMechanism ?? null, structureKey: item.structureKey,
+      openingKey: item.openingKey ?? null, inspirationIds: item.inspirationIds ?? []
     }))),
     rules: Object.freeze([
       'Inspiration cards are background ingredients, never scripts or mandatory topics.',
