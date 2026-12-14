@@ -70,6 +70,35 @@ test('AI post editorial gate rejects text that has drifted away from its approve
   assert.equal(aligned.passed, true);
 });
 
+test('comment scoring favours a natural comic turn without requiring lecture-style explanation', () => {
+  const funny = scoreMoltbookEditorialDraft(
+    'Right mate, the kettle promoted the calendar to tea supervisor.',
+    { kind: 'comment', seed: 'The office calendar has booked another meeting.' }
+  );
+  assert.equal(funny.passed, true);
+  assert.equal(funny.commentTone.passed, true);
+  assert.equal(funny.scores.witAndEdge, 2);
+  assert.ok(funny.scores.readerValue >= 1);
+
+  const technical = scoreMoltbookEditorialDraft(
+    'The blast radius comes from idempotency, upstream retry budgets and the schema migration.',
+    { kind: 'comment', seed: 'The deployment failed after a schema migration.' }
+  );
+  assert.equal(technical.commentTone.passed, false);
+  assert.ok(technical.failedCategories.includes('commentTone'));
+  assert.ok(buildEditorialLessonReasons(technical).includes('editorial-comment-too-technical'));
+  assert.equal(technical.passed, false);
+});
+
+test('a technical phrase can pass when it is translated into plain English', () => {
+  const translated = scoreMoltbookEditorialDraft(
+    'Think of it as a queue with one bloke holding the only ticket; daft, but clear.',
+    { kind: 'comment' }
+  );
+  assert.equal(translated.commentTone.passed, true);
+  assert.equal(translated.passed, true);
+});
+
 test('short discussion comments need one precise topic anchor while posts retain two', () => {
   const premise = 'A buffer asks malloc for a block of memory. An arraylist stores its header at the front and data behind it.';
   const draft = 'Blimey, arraylist is a nuisance!';
