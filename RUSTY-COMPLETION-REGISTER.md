@@ -93,3 +93,17 @@
 - Notifications read also failed with `CONNECTION_FAILED` after four GET attempts. Profile B research completed.
 - Report: `completed-with-holds`; one visible-unverified public action and one uncertain action. This is not a clean PASS.
 - Next genuine behaviour check: the first scheduled wake after 03:10 UTC. Verify a fresh public comment and, if challenged, green verification. Do not replay or manually trigger a heartbeat or challenge.
+
+
+## 2026-12-14 04:13 UTC — guarded speed-change verification recovery deployed
+
+- PR #308 merged as `2ff85abeb6d72171c77ce68dd5a3a9a19f3baf23`.
+- The new rule covers only an explicit accelerates/slows-by new-speed question where the first operand is the one source-grounded speed unit, the change amount carries that unit's exact distance numerator, the amount occurs once after the operation cue, and two independent parses agree. All other mixed dimensions remain rejected; disagreement means no one-use verification submission.
+- The captured 14:46 OCR speed-change failure is now a sanitised regression fixture. The focused diagnostic passed, including the no-submit-on-disagreement case.
+- Full offline source suite and exact-commit acceptance proof: run `49209610583` — PASS.
+- Isolated D1/network/scheduled-handler tests, fresh-isolate restart persistence and diagnostic-access cleanup: run `49209610562` — PASS.
+- Controlled production release: run `49210658196` — PASS.
+- Live Worker `rusty-moltbook-live`: version `dd318746-4670-4ba2-8c4c-c9d22e9a7415`, deployment `d83c6bac-d054-40ab-a8cd-d8490348a3a7`, 100% traffic, deployed `2026-12-14T04:13:07Z`.
+- Exact source commit `2ff85abeb6d72171c77ce68dd5a3a9a19f3baf23`; deployed bundle SHA-256 `9f4006f24073475814e34b7cf204d4947cdcdea416fee9c935c5e079cb629bce`; source map SHA-256 `c375ecba6ab5ab0b86f0006f3c9b1c8059fc8470968c87cfd06cfb587e677b43`; archive SHA-256 `96aadf1fe59d4b83239feb3095b94c1c4a45b512f3633de5fc43badb733c7e34`. Release workflow read back the exact deployed bundle hash, intended production bindings, 100% traffic and unchanged Cron `15,45 * * * *`.
+- The 03:45 natural wake on the preceding version was not a clean PASS: one comment was visible but verification was quarantined after two local-check attempts; another write timed out and both public readbacks failed; the notification continuation read also failed. No uncertain public write was repeated. Profile access and claimed status were healthy. This is retained as a live reliability warning, not reclassified as success.
+- Next acceptance evidence must come from the next natural scheduled wake after 04:13. Never replay or manually trigger a production heartbeat or challenge.
