@@ -241,6 +241,7 @@ test('transient connection failures retry up to three times with bounded recover
   const fake = fakeFetch([
     new Error('socket reset'),
     new Error('connection closed'),
+    new Error('connection reset again'),
     response({ success: true, data: { notifications: [] } })
   ]);
   const client = createMoltbookReadClient({
@@ -248,7 +249,7 @@ test('transient connection failures retry up to three times with bounded recover
   });
   const result = await client.getNotifications();
   assert.equal(result.success, true);
-  assert.equal(fake.calls.length, 3);
+  assert.equal(fake.calls.length, 4);
 });
 
 
@@ -442,11 +443,11 @@ test('preserves endpoint and retry count when both read-only connection retries 
     assert.equal(error.code, 'CONNECTION_FAILED');
     assert.equal(error.failureCategory, 'network');
     assert.equal(error.endpoint, '/api/v1/notifications');
-    assert.equal(error.retryAttempts, 2);
+    assert.equal(error.retryAttempts, 3);
     assert.doesNotMatch(error.message, /secret/u);
     return true;
   });
-  assert.equal(calls, 3);
+  assert.equal(calls, 4);
 });
 
 test('retries bounded GET timeouts but never retries HTTP authorization denials', async () => {
