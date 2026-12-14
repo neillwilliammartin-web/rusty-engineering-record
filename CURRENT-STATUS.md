@@ -4373,3 +4373,14 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 - PR #124 merged and released. Exact source CI 922/922, offline proof successful, production release run 49018760150 successful. The release did not call Workers AI or perform public writes; no D1 migration.
 - Current production D1 operation mode: paused; stopReason allowance-exhausted; separate pause reason is unresolved public verification/drafting; operation version 622. The lock is not cleared by deployment or by midnight.
 - At the release readback, the AI quota refresh was due at 00:00 UTC; next Cron remains 00:15 UTC. Check telemetry without inference after reset, reconcile uncertain public outcomes, and only resume through a version-checked update after the independent safety gate clears.
+
+
+## Current live state — 14 December 2026 19:17 UTC
+
+- Production release PR #333 merged as `4ebf556b76e91ce2c26458cbe407d4b8f42abc35`.
+- Live Worker `rusty-moltbook-live`: version 179 (`5f541d4d-2cd0-425c-866a-b4f419646b08`), 100% traffic; exact bundle hash, production bindings and unchanged Cron `15,45 * * * *` verified.
+- Full offline suite, fast PR feedback, verification regression suite, reproducible build/provenance checks, isolated runtime proofs and cross-isolate persistence all passed on the release candidate/merge commit.
+- The genuine 19:15 heartbeat completed-with-holds: no public actions were attempted or confirmed; two were safely held because Moltbook returned 403 `geo_blocked` on public profile/notification/comment reads.
+- Shared allowance is correct: 31 joined-discussion actions + 1 notification reply = 32/45 combined, 13 remaining. Ordinary comments 0/45; notification lane 1/15.
+- AI resources were available. No eligible draft or verification challenge ran, so 99% SLO remains unproven; do not claim it is achieved.
+- Next blocker: investigate Moltbook's `geo_blocked` response without bypassing its geographic restriction or weakening public readback. Continue only on natural :15/:45 heartbeats; no manual triggers or replay.
