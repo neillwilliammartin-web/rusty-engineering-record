@@ -131,7 +131,7 @@ test('matches digit evidence to one exact spelled-out source number without repa
   const challengeText = String.raw`A] Lobster exerts TwEnTy FiVe] NeWtOnS~ PlUs+ FiFtEeN} NeWtOnS< during a fight. HoW^ MuCh] ToTaL} ClAw| FoRcE?`;
   const interpretation = {
     operandA: 25, operandB: 15, operator: '+', confidence: 1,
-    aE: '25 Newtons', bE: '15 Newtons', opE: 'plus',
+    aE: '25N', bE: '15N', opE: 'plus',
     qE: 'How much total claw force?'
   };
   const passes = [];
@@ -158,7 +158,7 @@ test('matches numeric evidence to a spelled-out source value but keeps an incomp
   const challengeText = String.raw`The claw force is ThIrTy TwO NeW/ToNs and its push makes a wave with velocity of FoUr. What is the multiplication product?`;
   const interpretation = {
     operandA: 32, operandB: 4, operator: '*', confidence: 0.95,
-    aE: '32 Newtons', bE: '4', opE: 'multiplication product',
+    aE: '32N', bE: '4', opE: 'multiplication product',
     qE: 'What is the multiplication product?'
   };
   const passes = [];
