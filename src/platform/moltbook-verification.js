@@ -1957,14 +1957,14 @@ export function buildVerificationLearningGuidance(records = []) {
   });
   // Keep the generic reason and several distinct evidence failures, rather
   // than repeating records from the same solver attempt.
-  const negative = failed.slice(0, positive.length ? 3 : 4)
+  const negative = failed.slice(0, 12)
     .map(lesson => 'Rule: ' + lesson);
   const lessons = [...negative, ...positive];
   const bounded = [];
   let used = 0;
   for (const lesson of lessons) {
     const cost = lesson.length + (bounded.length ? 1 : 0);
-    if (used + cost > 700) break;
+    if (used + cost > 850) break;
     bounded.push(lesson);
     used += cost;
   }
