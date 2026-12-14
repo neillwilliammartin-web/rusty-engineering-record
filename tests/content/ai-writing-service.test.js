@@ -22,7 +22,7 @@ function repository({ reservation = { ok: true, reservation: { id: 'r1', status:
 
 test('writing reservation uses padded model-specific neuron pricing', () => {
   const estimate = estimateWritingReservation();
-  assert.equal(estimate, 515, 'the 12,000-character reservation uses the selected GPT-OSS 20B writer ceiling');
+  assert.equal(estimate, 289, 'the 12,000-character reservation uses the conservative GPT-OSS 20B token-density estimate');
   assert.equal(estimateWritingReservation(), estimate);
 });
 
