@@ -15,7 +15,7 @@ export async function saveConfirmedConversationRecord({ job, now, readback, stor
     authorName: payload.threadAuthorName ?? null, sourceUrl: payload.threadUrl ?? null,
     community: typeof payload.threadCommunity === 'string' ? payload.threadCommunity.slice(0, 80) : null,
     communityKey: typeof payload.threadCommunity === 'string'
-      ? payload.threadCommunity.trim().toLowerCase().replace(/^m\\//u, '').replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '')
+      ? payload.threadCommunity.trim().toLowerCase().replace(/^m\//u, '').replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '')
       : null,
     joinedAt, lastCheckedAt: now,
     lastCommentCount: Number.isInteger(payload.lastCommentCount) ? payload.lastCommentCount + 1 : null,
