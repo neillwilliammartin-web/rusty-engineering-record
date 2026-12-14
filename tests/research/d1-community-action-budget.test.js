@@ -17,7 +17,6 @@ function fakeD1({ sharedCommitted = 0 } = {}) {
         return {
           async first() {
             if (sql.startsWith('SELECT *')) return rows.get(values[0]) ?? null;
-            if (sql.includes('FROM rusty_usage_reservations')) return { committed: sharedCommitted };
             if (sql.startsWith('INSERT INTO rusty_community_action_reservations')) {
               const [key, dayUtc, bucket, actionType, createdAt, updatedAt, checkDay, checkBucket, limit, checkKey] = values;
               const sharedBucket = values[10];
@@ -32,6 +31,7 @@ function fakeD1({ sharedCommitted = 0 } = {}) {
               rows.set(key, row);
               return row;
             }
+            if (sql.includes('FROM rusty_usage_reservations')) return { committed: sharedCommitted };
             return null;
           },
           async run() {
