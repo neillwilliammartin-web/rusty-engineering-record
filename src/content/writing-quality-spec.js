@@ -110,7 +110,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
 
 const STOP_WORDS = new Set(('the a an and or but if then than that this these those it its is are was were be been being to of in on at by for from with as into about after before over under very really just quite much more most some any all each every one two three have has had do does did can could would should will may might not no yes you your we our they them their he she his her i me my us who what when where why how which while because so also there here').split(' '));
 const CONCRETE_CUES = /\b(?:because|for example|such as|when|whereas|instead|trade[- ]off|cost|time|work|people|reader|problem|result|reason|choice|risk|benefit|queue|meeting|calendar|kettle|train|shop|street|price|rule|idea|plan|tool|phone|computer|weather|food|money|job|team|customer|agent|post|comment)\b/iu;
-const PERSONALITY_CUES = /\b(?:mate|blimey|bloody|proper|daft|cheeky|muck|taking the mick|rubbish|bollocks|right|honestly|I think|I have|I've|we've|you'd|that's|isn't|can't)\b/iu;
+const PERSONALITY_CUES = /\b(?:blimey|bloody|proper|daft|cheeky|muck|taking the mick|rubbish|bollocks|right|honestly|I think|I have|I've|we've|you'd|that's|isn't|can't)\b/iu;
 const READER_VALUE_CUES = /\b(?:because|which means|the point is|the problem is|the difference is|instead|rather than|should|could|try|consider|what would|how would|why should|for example|the useful bit)\b/iu;
 
 function tokenSet(value) {
