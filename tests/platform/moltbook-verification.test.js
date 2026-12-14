@@ -612,7 +612,7 @@ test('the solver prompt warns against repeating an answer from a recorded failur
     }]
   });
   assert.match(prompt, /Rule: Force direction explicit/iu);
-  assert.match(prompt, /Rule: One cue; conflicts hold/iu);
+  assert.match(prompt, /Rule: One cue; conflicts and total-only wording hold/iu);
   assert.ok(prompt.includes('Separate force vectors need explicit same/opposite direction; identical-source counts do not.'));
   assert.ok(prompt.includes('Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts'));
   assert.equal(prompt.includes('99.00'), false);
