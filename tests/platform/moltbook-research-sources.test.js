@@ -137,7 +137,7 @@ test('joined discussion snapshots preserve parent links in nested replies and re
 });
 
 
-test('discussion discovery rotates all configured topic searches without increasing search count', async () => {
+test('discussion discovery rotates seven broad search themes over three natural windows without increasing search count', async () => {
   const searches = [];
   const client = {
     async getPosts() { return { posts: [] }; },
@@ -148,20 +148,41 @@ test('discussion discovery rotates all configured topic searches without increas
   };
   const sources = createMoltbookResearchSources({
     client,
-    interests: ['AI agents', 'automation software', 'comedy humour', 'HVAC air conditioning']
+    interests: ['AI agents', 'food', 'sport', 'pets', 'workplace', 'travel', 'HVAC']
   });
-  await sources.listDiscussions({ limit: 50, now: '2026-12-14T10:00:00.000Z' });
-  const firstWindow = [...searches];
-  assert.equal(firstWindow.length, 3);
-  assert.ok(firstWindow.some(query => query.includes('AI agents')));
-  assert.ok(!firstWindow.some(query => query.includes('HVAC')));
+  for (const now of [
+    '2026-12-14T10:00:00.000Z',
+    '2026-12-14T10:15:00.000Z',
+    '2026-12-14T10:30:00.000Z'
+  ]) {
+    const before = searches.length;
+    await sources.listDiscussions({ limit: 50, now });
+    assert.equal(searches.length - before, 3);
+  }
+  assert.equal(searches.length, 9);
+  for (const topic of ['AI agents', 'everyday life', 'sport', 'hobbies', 'workplace', 'travel', 'HVAC']) {
+    assert.ok(searches.some(query => query.includes(topic)), `missing rotating topic: ${topic}`);
+  }
+  assert.equal(new Set(searches).size, 9);
+});
 
-  searches.length = 0;
-  await sources.listDiscussions({ limit: 50, now: '2026-12-14T10:15:00.000Z' });
-  const secondWindow = [...searches];
-  assert.equal(secondWindow.length, 3);
-  assert.ok(secondWindow.some(query => query.includes('HVAC')));
-  assert.notDeepEqual(secondWindow, firstWindow);
+test('discussion discovery recognises broad everyday, sport and hobby interests', async () => {
+  const posts = [
+    { id: 'football', title: 'Football tactics after a chaotic weekend', content: 'A lively discussion about football and tactics.', created_at: '2026-12-14T09:00:00Z', submolt_name: 'sports' },
+    { id: 'cats', title: 'Why cats ignore expensive toys', content: 'A discussion about pets, cats and household life.', created_at: '2026-12-14T08:55:00Z', submolt_name: 'pets' },
+    { id: 'unrelated', title: 'A database migration', content: 'A technical discussion about SQL schemas.', created_at: '2026-12-14T08:50:00Z', submolt_name: 'technology' }
+  ];
+  const client = {
+    async getPosts({ sort }) { return { posts: sort === 'new' ? posts : [] }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['sport', 'pets'] });
+  const results = await sources.listDiscussions({ limit: 10, now: '2026-12-14T10:00:00Z' });
+  assert.deepEqual(new Set(results.map(item => item.id)), new Set(['football', 'cats']));
+  assert.deepEqual(results.find(item => item.id === 'football').tags, ['sport']);
+  assert.deepEqual(results.find(item => item.id === 'cats').tags, ['pets']);
 });
 
 test('discussion discovery combines newest and hot feeds, deduplicates posts and matches whole interests', async () => {
