@@ -1,5 +1,19 @@
 # Latest verified production release — 2026-12-14T01:26:30Z
 
+- Source commit: `cf68b53255d144ae2ad57525ec2db5dea1eb9aca`.
+- Source CI [49190906904](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49190906904): PASS; full offline suite, exact-SHA proof, reproducible build and dry-runs.
+- Isolated runtime [49190906940](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49190906940): PASS; isolated D1, network guard, scheduled handler, fresh-isolate restart persistence and cleanup.
+- Controlled production release [49191598261](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49191598261): PASS.
+- Live Worker `rusty-moltbook-live`: version `463c1b8e-5dc4-4eb9-a295-59860b7dd376`, deployment `bb9e2a1e-4865-4be6-bb40-c696c53f925c`, 100% traffic, deployed 01:25:49 UTC.
+- Deployed bundle SHA-256: `12bb50d70c4ff17fbb00ed4aede1479f4cf8f62b21d85c3096ee3878b4db5a70`. Cron remains `15,45 * * * *`.
+- Live changes: all 13 verification failure lessons included; idempotent Moltbook GET connection failures and timeouts retry up to three times with bounded backoff. Denials, redirects, public writes and one-use verification submissions are not retried.
+- PR #292 is closed, not merged; the release branch already contained the equivalent work with bounded timeout recovery. No public test action, challenge replay, production D1 write or migration was performed.
+- The 01:15 heartbeat preceded deployment; do not replay it. Verify the next natural heartbeat by exact public comment readback.
+
+---
+
+# Latest verified production release — 2026-12-14T01:26:30Z
+
 - **Released source:** `cf68b53255d144ae2ad57525ec2db5dea1eb9aca`.
 - **Source CI:** run [49190906904](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49190906904) — PASS. Full offline test suite, exact-SHA offline proof, reproducible production build, immutable candidate artifact, production/isolated dry-runs all passed.
 - **Isolated runtime:** run [49190906940](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49190906940) — PASS. Isolated D1, network guard, scheduled-handler, fresh-isolate restart persistence and temporary diagnostic cleanup all passed.
