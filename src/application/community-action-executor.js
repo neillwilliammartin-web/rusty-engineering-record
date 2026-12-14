@@ -427,8 +427,10 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
           createdAt: observedAt,
           evidence: { source: confirmationSource, alreadyFollowing: true, jobId: job.id }
         });
+        followStateSaved = true;
       } catch {
         // The durable followed-agent record independently prevents another follow attempt.
+        followStateSaved = false;
       }
     } catch {
       followedRecordSaved = false;
