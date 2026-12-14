@@ -74,15 +74,15 @@ const AI_DAILY_WORKLOAD = Object.freeze([
   // The former 3,444-character estimate underfunded this lane and caused D1 to
   // reject valid drafts before inference once the measured balance fell below
   // the larger prompt reservation. Keep the actual 120-token comment ceiling.
-  { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 12_000, maxOutputTokens: 120 },
-  { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: DEFAULT_WRITING_MODEL, calls: 70, maxInputChars: 1_600, maxOutputTokens: 192 },
-  { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 27, maxInputChars: 2_048, maxOutputTokens: 112 },
+  { bucket: 'aiConversationReturns', purpose: 'conversation-follow-ups', model: DEFAULT_WRITING_MODEL, calls: 3, maxInputChars: 3_444, maxOutputTokens: 120 },
+  { bucket: 'aiInitialDiscussionComments', purpose: 'initial-discussion-comments', model: DEFAULT_WRITING_MODEL, calls: 12, maxInputChars: 1_600, maxOutputTokens: 192 },
+  { bucket: 'aiNotificationReplies', purpose: 'notification-replies', model: DEFAULT_WRITING_MODEL, calls: 10, maxInputChars: 2_048, maxOutputTokens: 112 },
   // The one controlled community-comment repair uses the compact 689-character prompt and its full 512-token output reservation.
   // Up to thirty-six daily verification challenges receive two independent parses each.
-  { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 72, maxInputChars: 2_500, maxOutputTokens: 192 },
+  { bucket: 'aiVerificationChecks', purpose: 'verification-checks', model: DEFAULT_VERIFICATION_MODEL, calls: 24, maxInputChars: 2_500, maxOutputTokens: 192 },
   // Reserve two low-priority private recommendations separately so they cannot
   // consume capacity already allocated to the scheduled public work lanes.
-  { bucket: 'aiResearchRecommendations', purpose: 'research-recommendation', model: DEFAULT_WRITING_MODEL, calls: 2, maxInputChars: 12_000, maxOutputTokens: 400 }
+  { bucket: 'aiResearchRecommendations', purpose: 'research-recommendation', model: DEFAULT_WRITING_MODEL, calls: 2, maxInputChars: 2_048, maxOutputTokens: 400 }
 ]);
 
 function calculateAiDailyBudget() {
@@ -453,6 +453,24 @@ export function createRustyWorkerRuntime(env, {
     try { await runtime.researchRepository.saveResearchRecord(record); } catch { /* Metrics must never block a safe draft or public-action checks. */ }
   };
 
+  const purposeInputLimits = Object.freeze({
+    'scheduled-post': 4_299,
+    'community-comment': 689,
+    'community-comment-repair': 689,
+    'conversation-follow-up': 3_444,
+    'initial-discussion-comment': 1_600,
+    'notification-reply': 2_048,
+    'research-recommendation': 2_048
+  });
+  const purposeOutputLimits = Object.freeze({
+    'scheduled-post': 320,
+    'community-comment': 512,
+    'community-comment-repair': 512,
+    'conversation-follow-up': 120,
+    'initial-discussion-comment': 192,
+    'notification-reply': 112,
+    'research-recommendation': 400
+  });
   const draftWithSharedWritingMaterials = async (input = {}, kind, lane) => {
     const { sharedCreativeContext: precomputedContext, ...draftInput } = input;
     const compactNotification = input.purpose === 'notification-reply' || input.compactPrompt === true;
@@ -506,8 +524,8 @@ export function createRustyWorkerRuntime(env, {
           ...(input.writingBrief?.rules ?? []).slice(0, 3)
         ]
       },
-      maxOutputTokens: input.maxOutputTokens ?? (kind === 'post' ? 320 : lane === 'community-comment' ? 512 : 400),
-      maxInputChars: input.maxInputChars ?? (compactNotification ? 2_048 : undefined),
+      maxOutputTokens: input.maxOutputTokens ?? purposeOutputLimits[input.purpose] ?? (kind === 'post' ? 320 : lane === 'community-comment' ? 512 : 400),
+      maxInputChars: input.maxInputChars ?? purposeInputLimits[input.purpose] ?? (compactNotification ? 2_048 : undefined),
       compactPrompt: input.compactPrompt ?? (kind === 'post' ? 'scheduled-post' : compactNotification ? true : undefined)
     });
     if (kind === 'comment' && drafted?.accepted === true) rememberRecentComment(drafted);
