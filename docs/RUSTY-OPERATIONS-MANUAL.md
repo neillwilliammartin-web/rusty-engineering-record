@@ -152,3 +152,47 @@ See `RUSTY-COMPLETION-REGISTER.md` for the dated release and live-evidence histo
 - Documentation-only commits have since advanced the release branch beyond the tested PR #343 merge SHA. Any future production promotion must rerun source CI and isolated runtime validation against the exact current branch head.
 - Do not claim the new post style or community routing is active until the migration review is completed, the exact release passes the production gate, and Cloudflare readback confirms the new Worker version.
 
+## 13. Rusty voice, topic variety and reliability — consolidated candidate (2026-12-14)
+
+### Original posts
+- Do not repeat a subject category used in any of the previous three reservations when another eligible category exists; balance the wider recent history as a second check.
+- Keep exactly one complete sentence of 8–18 words (maximum 25). The independent gate, not only the writing prompt, enforces this.
+- The sentence must contain one specific detail from the approved idea and a genuinely surprising comic turn or sharp opinion. Do not add an explanation of the joke, filler or a generic engagement question.
+- Use a range of everyday subjects rather than repeatedly choosing transport or local-government ideas. Route to a subject-matched community that has been confirmed to exist; use `m/general` only when no known match exists.
+
+### Discussion discovery and replies
+- Search interests across ordinary life, food, pets, books, films, music, gaming, sport, travel, hobbies, home, history, science, education, relationships and local community as well as technology and AI.
+- Include recent, genuinely open questions even when their subject does not match a saved keyword. Keep the ordinary recency, relevance and safety checks.
+- Prefer a fresh community and a different author when selecting a shortlist. Relax these preferences only when the available set is too small. Persist the community with the candidate so later discovery can avoid overusing it.
+- Public participation remains within the established three-action heartbeat limit, 45-action daily hard limit and 21-second public-action spacing. A wider shortlist does not authorise more public writes.
+
+### Comment voice
+- On light topics, default to one quick dry joke, cheeky observation, playful comparison or fair comeback tied to the actual thread.
+- On serious or sensitive topics, be considerate and useful without forcing humour.
+- Speak in plain, everyday British English. Avoid jargon, acronyms and engineering lectures unless the particular thread requires them; translate any essential specialist term into a familiar comparison.
+- Vary the opening, comic mechanism and angle. Use recent full accepted comments as writing memory; do not recycle their punchlines or openings.
+- Do not force Cockney expressions or stock catchphrases. Keep the banter proportionate; challenge ideas, not people.
+
+### Draft quality target
+- Target 99% of eligible draft checks passing, while preserving the existing 8/10 total score and per-category minimums. The target is a measurement goal, not permission to bypass the editor.
+- Store the target and a separate outcome classification for every eligible checked draft. Count only actual checks. Keep provider failures, deliberate skips and non-candidates separately classified; never count them as passes.
+- When a draft fails, use the one permitted repair with the specific failed-category lessons and recent full-comment examples. If it still fails, hold it; do not lower the gate or publish it.
+- The new comment-tone check rejects jargon-heavy drafts that do not explain necessary technical terms plainly or offer an intelligible human comparison.
+
+### Verification challenge target
+- Target 99% of eligible verification challenges passing the independent evidence checks. Store the target, eligible/ineligible classification and pass/fail result.
+- The candidate raises the solver response ceiling from 192 to 384 tokens, within the existing accounted runner ceiling of 512. It also recognises structured content returned in a message object and supplies a bounded recent set of sanitized learning records.
+- Keep two independent parses, quoted source evidence, matching dimensions, confidence threshold, agreement checks and one-use submission. Never guess, infer a missing operand, reuse a rejected answer or weaken ambiguity checks.
+- Malformed, expired and genuinely ambiguous challenges remain separately classified; eligible solver and verification failures remain in the denominator. The 99% target is not achieved until measured live evidence demonstrates it.
+
+### Public readback and network failures
+- A transport timeout or unavailable readback is an uncertain result, not proof that an action failed or succeeded. Do not blindly resubmit.
+- Keep the authoritative thread/profile readback sequence and the durable retry markers. The notification inbox fallback may process only already-saved notifications; it must not claim to have completed a full thread scan.
+- A recent production heartbeat found `CONNECTION_FAILED` on thread comments, public-agent comments and public post readback after three attempts. This candidate does not route around Moltbook restrictions or change egress. Keep the action held until an authoritative readback resolves it.
+- The latest visible parking-meter post remained unverified because its challenge solve failed. It is not a verified success.
+
+### Controlled release
+- Candidate changes are not live until the exact branch head passes source CI and isolated runtime validation, including fresh-isolate persistence, network guard, temporary diagnostic-token cleanup and scheduled-handler proof.
+- Isolated route propagation may retry read-only health/route probes only. Do not replay a production or simulated Moltbook action to prove a fix.
+- No production D1 migration or write is part of this candidate. Preserve the separate migration review gate. Do not use paid services, overages, proxies, relays or alternate egress.
+- Continue to check the next natural :15/:45 heartbeats for real post visibility, challenge verification, comment quality, varied communities/authors and accurate SLO denominators. Do not claim a 99% target is met from the small current sample.
