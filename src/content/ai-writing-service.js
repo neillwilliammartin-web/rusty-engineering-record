@@ -830,7 +830,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                 })).filter(item => item.category) : [],
             recentHistory: purpose === 'community-comment'
               ? selectRecentWritingHistory(compactBriefSource.recentHistory, 40).map(item => ({
-                  text: briefText(item?.text, 32)
+                  text: briefText(item?.text, 40)
                 }))
               : selectRecentWritingHistory(compactBriefSource.recentHistory, 4).map(item => ({
                   text: briefText(item?.text, 32),
