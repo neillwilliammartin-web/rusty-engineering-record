@@ -796,6 +796,59 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
 });
 
 
+test('comment prompts receive recent publicly accepted comments rather than draft-only fragments', async () => {
+  const now = '2026-12-14T12:05:00.000Z';
+  const aiCalls = [];
+  const runtime = createRustyWorkerRuntime(env({
+    AI: { async run(_model, input) {
+      aiCalls.push(input);
+      return { response: 'That kettle has appointed the calendar as its tea-break supervisor.', usage: { neurons: 8 } };
+    } }
+  }), {
+    clock: { now: () => now },
+    fetchImpl: async () => { throw new Error('public history drafting test must not call the network'); }
+  });
+
+  for (let index = 0; index < 4; index += 1) {
+    const jobId = `history-job-${index}`;
+    await runtime.repository.saveJob({
+      id: jobId,
+      idempotencyKey: `history-job-key-${index}`,
+      kind: 'ordinary-comment',
+      state: 'completed',
+      priority: 'normal',
+      createdAt: new Date(Date.parse(now) - index * 60_000).toISOString(),
+      payload: {}
+    });
+    await runtime.repository.savePublicActionIntent({
+      id: `history-action-${index}`,
+      idempotencyKey: `history-action-key-${index}`,
+      kind: 'ordinary-comment',
+      createdAt: new Date(Date.parse(now) - index * 60_000).toISOString(),
+      sourceId: `thread-${index}`,
+      payload: { text: `Previously public Rusty line ${index}: a distinctive observation about a kettle and a calendar.` }
+    }, jobId, 1);
+    await runtime.repository.recordPublicOutcome({
+      actionId: `history-action-${index}`,
+      transportOutcome: 'accepted',
+      publicReadback: { visible: true }
+    });
+  }
+
+  const result = await runtime.ports.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'A fresh thread',
+    context: 'A discussion about an everyday household gadget.',
+    sourceText: 'The thread asks why the kettle always seems to decide when tea happens.',
+    maxOutputTokens: 120,
+    maxInputChars: 1_500
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result));
+  const prompt = aiCalls[0].messages.map(message => message.content).join('\\n');
+  assert.match(prompt, /Previously public Rusty line 0/u);
+  assert.match(prompt, /Previously public Rusty line 3/u);
+});
+
 test('notification reply writing uses the shared current research and Rusty creative context', async () => {
   const now = '2026-12-08T12:05:00.000Z';
   const aiCalls = [];
