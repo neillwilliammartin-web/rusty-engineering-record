@@ -13,9 +13,16 @@ export function classifyWritingDraftOutcome(result, kind) {
     typeof result.draftDiagnostics === 'object' &&
     (typeof result.draftDiagnostics.valid === 'boolean' ||
       Array.isArray(result.draftDiagnostics.reasons));
+  const firstAttemptEditorialReview = result?.firstAttemptDiagnostics?.editorialReview ?? null;
+  const firstAttemptDraftDiagnostics = result?.firstAttemptDiagnostics &&
+    typeof result.firstAttemptDiagnostics === 'object' &&
+    (typeof result.firstAttemptDiagnostics.valid === 'boolean' ||
+      Array.isArray(result.firstAttemptDiagnostics.reasons));
   const qualityCheckCompleted = result?.accepted === true ||
     Boolean(finalDraftDiagnostics) ||
-    Boolean(finalEditorialReview && typeof finalEditorialReview === 'object');
+    Boolean(finalEditorialReview && typeof finalEditorialReview === 'object') ||
+    Boolean(firstAttemptDraftDiagnostics) ||
+    Boolean(firstAttemptEditorialReview && typeof firstAttemptEditorialReview === 'object');
   const candidateProduced = (typeof result?.text === 'string' && result.text.trim().length > 0) ||
     Boolean(result?.firstAttemptDiagnostics && typeof result.firstAttemptDiagnostics === 'object') ||
     Boolean(finalDraftDiagnostics) ||
