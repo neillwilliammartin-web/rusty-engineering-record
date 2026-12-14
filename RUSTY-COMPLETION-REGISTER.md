@@ -107,3 +107,14 @@
 - Exact source commit `2ff85abeb6d72171c77ce68dd5a3a9a19f3baf23`; deployed bundle SHA-256 `9f4006f24073475814e34b7cf204d4947cdcdea416fee9c935c5e079cb629bce`; source map SHA-256 `c375ecba6ab5ab0b86f0006f3c9b1c8059fc8470968c87cfd06cfb587e677b43`; archive SHA-256 `96aadf1fe59d4b83239feb3095b94c1c4a45b512f3633de5fc43badb733c7e34`. Release workflow read back the exact deployed bundle hash, intended production bindings, 100% traffic and unchanged Cron `15,45 * * * *`.
 - The 03:45 natural wake on the preceding version was not a clean PASS: one comment was visible but verification was quarantined after two local-check attempts; another write timed out and both public readbacks failed; the notification continuation read also failed. No uncertain public write was repeated. Profile access and claimed status were healthy. This is retained as a live reliability warning, not reclassified as success.
 - Next acceptance evidence must come from the next natural scheduled wake after 04:13. Never replay or manually trigger a production heartbeat or challenge.
+
+
+## Live wake check — 2026-12-14 04:15 UTC (after PR #308 release)
+
+- Natural scheduled wake `rusty-online-20261214041500000`, on Worker `dd318746-4670-4ba2-8c4c-c9d22e9a7415`, completed with holds.
+- Both worker steps ran. Two public comment actions were attempted; one was authoritatively visible, one remained uncertain. Profile A's public profile check was available and verified.
+- The first visible comment's challenge was correctly quarantined after four attempts: the source described 25 N and 15 N claw forces but did not state their directions. The solver's later parses correctly identified `force-direction-ambiguous`; do not infer a total force without direction evidence.
+- The second accepted comment's challenge was quarantined after four attempts because the model could not ground the operands/question. Its public readback failed with `CONNECTION_FAILED` after five GET retries. No duplicate write was sent.
+- Both challenge histories were saved in `rusty_research_records` as `verification-challenge-learning`; the next challenge prompt loads these records. The second action remains held for readback-only recovery.
+- Notification reads succeeded on both worker steps (17 notifications across two pages); no notification connection error was recorded. The report still has `public-readback-unavailable` and is not a clean PASS.
+- The 14:46 distance-only speed-change rule was not exercised by this wake. Wait for a genuine matching challenge; never replay one.
