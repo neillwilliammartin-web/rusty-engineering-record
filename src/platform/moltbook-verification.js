@@ -1195,7 +1195,7 @@ function hasAmbiguousForceResultant(challengeText) {
   const normalized = normalizeEvidence(challengeText);
   if (physicalDimension(challengeText) !== 'force') return false;
   if (!/(?:totalforce|totalclawforce|resultantforce)/u.test(normalized)) return false;
-  const forceUnitCount = (normalized.match(/newtons?/gu) ?? []).length;
+  const forceUnitCount = (normalized.match(/newton/gu) ?? []).length;
   if (forceUnitCount < 2) return false;
   if (/(?:samedirection|oppositedirection|actinginthesamedirection|actinginoppositedirections)/u.test(normalized)) return false;
   if (/(?:gains?|adds?|added|increasedby|increaseby|reducedby|reduces(?:the)?forceby|decreasedby|grabs?away)/u.test(normalized)) return false;
