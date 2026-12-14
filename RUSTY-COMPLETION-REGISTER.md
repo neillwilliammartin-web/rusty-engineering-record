@@ -268,6 +268,15 @@
 - **Deployment boundary:** the existing production release workflow explicitly rejects D1 migration files for separate migration review. No production D1 write or Worker deployment has been made for PR #340. Do not bypass that gate.
 - **Next:** complete CI on the latest PR head, then separate the future-reporting release from the historical D1 migration review/application if required by the controlled release process.
 
+
+## 2026-12-14 — Isolated D1 diagnostic route correction (release validation follow-up)
+
+- **Finding:** the isolated D1 persistence diagnostic mutates isolated D1 rows but was exposed as GET. Its request failed from the workers.dev edge with HTTP 404 / Cloudflare error 1042 after health and version probes passed.
+- **Correction:** move the D1 proof route ahead of the general GET-only handler gate and require POST. Unit coverage now requires GET to return 405 and verifies a valid POST runs the isolated persistence proof.
+- **Workflow:** the isolated runtime workflow now captures response headers/body and retries only Cloudflare error 1042 or an explicit already-running marker, reusing the same per-run D1 idempotency key. Arbitrary application failures are not retried.
+- **Safety:** temporary workers.dev hostname and diagnostic secret were successfully removed after the failed run. No live Worker, production D1, Moltbook post or public action was changed.
+- **Status:** operational validation fix only; not yet validated by a fresh isolated runtime run. The workflow adjustment has merged to main; exact source CI and isolated runtime proof are required after the matching workflow and entrypoint fixes land on the release branch.
+
 ## 2026-12-14 — Discussion variety, anti-repetition and fair return rotation (candidate)
 
 - **Scope:** one consolidated candidate based on the release branch that already contains the original-post variety, community-routing and strict 8–18-word punchline gate from PR #350.
