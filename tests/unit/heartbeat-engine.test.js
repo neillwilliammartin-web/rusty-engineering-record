@@ -600,7 +600,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, [
     'Pass at 8/10 or better while ensuring every editorial category scores at least one.',
     'Make the useful implication clear through a fresh angle or specific observation; let the point stand without narrating it.',
-    'Use a thread-specific dry observation or fair challenge when it fits; make the turn concrete and avoid explaining the punchline.'
+    'Use a thread-specific dry observation or fair challenge when it fits; use dry wit or a playful turn only when it naturally fits, and do not explain the punchline.'
   ]);
   assert.equal(Object.hasOwn(savedDraft, 'reviewStatus'), false);
 });
