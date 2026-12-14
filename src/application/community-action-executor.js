@@ -166,7 +166,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     'markCommunityActionUncertain', 'settleCommunityAction', 'releaseCommunityAction',
     'getCommunityActionReservation'];
   if (job.kind === 'thread-participation') {
-    requiredMethods.push('getBudgetSnapshot', 'getCommunityActionBudgetSnapshot');
+    requiredMethods.push('getBudgetSnapshot');
   }
   const missingStorageMethods = requiredMethods.filter(method => typeof storage?.[method] !== 'function');
   if (!storage || missingStorageMethods.length) {
