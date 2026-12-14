@@ -1308,6 +1308,37 @@ function deriveRepeatedForceSourceSolution(challengeText, questionEvidence = nul
   };
 }
 
+function deriveExplicitClawForceScale(challengeText) {
+  const source = normalizeEvidence(challengeText);
+  const forceIndex = source.indexOf('lobsterclawforce');
+  if (forceIndex < 0 || !['one', 'um'].includes(source.slice(0, forceIndex))) return null;
+  const afterForce = source.slice(forceIndex + 'lobsterclawforce'.length);
+  const magnitudeSource = afterForce.startsWith('is') ? afterForce.slice(2) : afterForce;
+  const magnitude = matchLeadingChallengeNumber(magnitudeSource);
+  if (!magnitude || magnitude.number <= 0) return null;
+  const afterMagnitude = magnitudeSource.slice(magnitude.phrase.length);
+  const unit = afterMagnitude.match(/^newtons?/u);
+  if (!unit) return null;
+  const afterUnit = afterMagnitude.slice(unit[0].length);
+  if (!afterUnit.startsWith('andituses')) return null;
+  const afterUses = afterUnit.slice('andituses'.length);
+  const count = matchLeadingChallengeNumber(afterUses);
+  if (!count || count.number <= 1) return null;
+  const afterCount = afterUses.slice(count.phrase.length);
+  if (!afterCount.startsWith('claws') || !afterCount.includes('whatisthetotalforce')) return null;
+  const question = deriveQuestionEvidence(challengeText);
+  if (!question || !normalizeEvidence(question).includes('totalforce') ||
+      physicalDimension(challengeText) !== 'force' || unitSignature(challengeText) !== '*newton') return null;
+  const aE = magnitude.display + ' newtons';
+  const bE = count.display + ' claws';
+  const opE = 'uses ' + count.display + ' claws';
+  if (!evidenceOccursInSource(challengeText, aE) ||
+      !evidenceOccursInSource(challengeText, bE) ||
+      !evidenceOccursInSource(challengeText, opE)) return null;
+  return { operandA: magnitude.number, operandB: count.number, operator: '*', confidence: 0.99,
+    aE, bE, opE, qE: question, _evidenceDerivedFromSource: true };
+}
+
 function deriveGroundedEvidence(value, challengeText) {
   let item = obj(value);
   if (!item) return value;
@@ -1325,8 +1356,8 @@ function deriveGroundedEvidence(value, challengeText) {
   const detectedOperations = Object.entries(OPERATOR_INFERENCE_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText))
     .map(([operator]) => operator);
-  const countedForceScale = deriveCountedForceSourceScale(challengeText);
-  if (countedForceScale && ['+', '*'].includes(item.operator) &&
+  const countedForceScale = deriveCountedForceSourceScale(challengeText) ?? deriveExplicitClawForceScale(challengeText);
+  if (countedForceScale && [null, '+', '*'].includes(item.operator) &&
       finiteOperand(item.operandA) === countedForceScale.operandA &&
       finiteOperand(item.operandB) === countedForceScale.operandB &&
       Number.isFinite(item.confidence) && item.confidence >= 0.95) {
