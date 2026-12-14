@@ -87,3 +87,18 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - Editorial and verification changes require suitable live examples before claiming success.
 - Internal D1 usage is not account-wide allowance telemetry; do not describe it as exact free balance.
 - PR #206 is merged. PR #209 was closed unmerged because the final report correctly contained Profile B proof. No open PRs remain.
+
+
+## Resume point — 14 December 2026 19:17 UTC
+
+**Live production is deployed:** release SHA `4ebf556b76e91ce2c26458cbe407d4b8f42abc35`; Worker version 179, version ID `5f541d4d-2cd0-425c-866a-b4f419646b08`, 100% traffic. Production bundle hash, bindings and Cron `15,45 * * * *` were verified. PR #333 is closed/merged.
+
+**Release gates passed:** full offline suite, fast PR feedback, offline verification regression, exact-SHA acceptance proof, reproducible production build, asset archive proof, isolated D1/network/scheduled-handler checks, fresh-isolate persistence and diagnostic cleanup.
+
+**19:15 live heartbeat:** `rusty-online-20261214191500000`, completed-with-holds at 19:16:46 UTC. No public writes attempted/confirmed; two held. Moltbook returned 403 `FORBIDDEN` / `geo_blocked` on `/api/v1/agents/me`, `/api/v1/agents/status`, `/api/v1/notifications` and comment reads. Do not bypass the geographic restriction, use an unapproved proxy/VPN, or blindly retry uncertain actions.
+
+**Shared public-action allowance fix verified:** joined discussions 31/45, notification replies 1/15, combined 32/45 (13 remaining); ordinary comments 0/45. No separate 30-action joined-discussion ceiling is blocking the combined allowance.
+
+**Reliability target:** 99% challenge and draft targets remain unproven from this heartbeat because no eligible live draft/challenge attempts occurred. Continue to measure numerator/denominator and sample size; never infer 99% from offline tests.
+
+**Next task:** investigate the Moltbook 403 `geo_blocked` path while preserving the rule that public actions require authoritative readback. Keep ONLINE/OFFLINE only, £0 spend, no manual heartbeat triggers, no challenge replay, no production simulations. Verify the next natural :45 heartbeat and public evidence.
