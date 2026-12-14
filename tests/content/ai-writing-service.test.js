@@ -76,7 +76,7 @@ test('AI writer reserves before inference and settles measured neurons', async (
     assert.ok(input.messages[0].content.includes('wet biscuit'));
     assert.equal(input.reasoning_effort, 'low');
     assert.deepEqual(input.chat_template_kwargs, { enable_thinking: false });
-    return { response: "That queue's applied for witness protection; log arrivals before the next meeting.", usage: { neurons: 23.75 } };
+    return { response: "That queue's a wet biscuit, but tracking arrivals beats another pointless meeting.", usage: { neurons: 23.75 } };
   } }, repository: repo, clock });
   const result = await writer.draft({ kind: 'comment', subject: 'A thread about queue delays and repeated meetings', context: 'The queue keeps backing up because no one tracks arrival times.', sourceText: 'The thread discusses queue delays, arrival times and repeated meetings.' });
   assert.equal(called, true);
@@ -412,8 +412,8 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   const repo = repository();
   const inputs = [];
   const outputs = [
-    { response: 'The self-checkout wants a character reference; even the biscuits need a witness.', usage: { neurons: 10 } },
-    { response: 'The self-checkout wants a character reference; even the biscuits need a witness.', usage: { neurons: 11 } }
+    { response: 'The self-checkout wants a character reference, but its biscuits think that's daft.', usage: { neurons: 10 } },
+    { response: 'The self-checkout wants a character reference, but its biscuits think that's daft.', usage: { neurons: 11 } }
   ];
   const lessons = [
     'LESSON_VALUE: show practical benefit.',
@@ -468,7 +468,7 @@ test('scheduled-post compact prompt carries the ten newest creative fingerprints
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
-      return { response: "The office kettle's called an emergency meeting; tea breaks now require board approval.", usage: { neurons: 14 } };
+      return { response: "The office kettle called a meeting, but its tea-break policy is daft.", usage: { neurons: 14 } };
     } },
     repository: repo, clock, enforceEditorialScore: true
   });
@@ -523,7 +523,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
     ai: { async run(_model, input) {
       inputs.push(input);
       return {
-        response: 'The self-checkout wants a character reference; even the biscuits need a witness.',
+        response: 'The self-checkout wants a character reference, but its biscuits think that's daft.',
         usage: { neurons: 14 }
       };
     } },
@@ -558,7 +558,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   const prompts = [];
   const outputs = [
     { response: 'Today I noticed the kettle. It boils water when you switch it on. That is useful for making tea.', usage: { neurons: 8 } },
-    { response: 'The self-checkout wants a character reference; even the biscuits need a witness.', usage: { neurons: 10 } }
+    { response: 'The self-checkout wants a character reference, but its biscuits think that's daft.', usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
