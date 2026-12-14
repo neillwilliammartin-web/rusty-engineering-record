@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {
   buildHeartbeatReport,
   createHeartbeatEvent,
-  formatHeartbeatReport
+  formatHeartbeatReport,
+  saveHeartbeatProgress
 } from '../../src/application/heartbeat-reporting.js';
 
 test('report gives a plain-English result with counts, pending work, allowance and proof references', () => {
@@ -369,13 +370,102 @@ test('allowance-exhausted heartbeat report is a short, clear UTC resource lock n
   });
 
   assert.deepEqual(report.resourceLock, {
-    resource: 'Cloudflare Workers AI daily Neuron allowance',
+    resource: 'Cloudflare Workers AI free daily allowance',
     resetAt: '2026-12-13T00:00:00.000Z'
   });
+  assert.equal(report.statusText, 'Rusty has run out of his Cloudflare Workers AI free daily allowance. It resets at 00:00 UTC.');
   assert.equal(report.plainEnglish, [
     "RUSTY'S HEARTBEAT REPORT",
-    'Status: LOCKED until 00:00 UTC on 2026-12-13.',
-    'Reason: Cloudflare Workers AI daily Neuron allowance is exhausted.',
+    'Rusty has run out of his Cloudflare Workers AI free daily allowance.',
+    'It resets at 00:00 UTC (in 5 hours 20 minutes).',
     'Next scheduled heartbeat: 00:15 UTC, only if any separate safety hold has cleared.'
   ].join('\n'));
+});
+
+
+test('heartbeat report clearly counts exhausted daily post and community-comment limits', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-daily-activity-limits',
+    startedAt: '2026-12-12T18:39:00.000Z',
+    updatedAt: '2026-12-12T18:40:00.000Z',
+    status: 'completed-with-holds',
+    dailyActivity: {
+      originalPosts: { used: 5, limit: 5 },
+      communityComments: { used: 30, limit: 30 },
+      joinedDiscussionComments: { used: 12, limit: 30 },
+      notificationReplies: { used: 15, limit: 15 },
+      combinedCommentReplies: { used: 45, limit: 45 }
+    }
+  });
+
+  assert.deepEqual(report.dailyActivity, {
+    originalPosts: { used: 5, limit: 5, remaining: 0 },
+    communityComments: { used: 30, limit: 30, remaining: 0 },
+    joinedDiscussionComments: { used: 12, limit: 30, remaining: 18 },
+    notificationReplies: { used: 15, limit: 15, remaining: 0 },
+    combinedCommentReplies: { used: 45, limit: 45, remaining: 0 },
+    resetAt: '2026-12-13T00:00:00.000Z'
+  });
+  assert.match(report.plainEnglish, /used all 5 original post slots and all 30 ordinary community-comment slots/i);
+  assert.match(report.plainEnglish, /Original post slots: 5\/5 used/);
+  assert.match(report.plainEnglish, /Ordinary community comments: 30\/30 used/);
+  assert.match(report.plainEnglish, /Ordinary comments and notification replies: 45\/45 used/);
+  assert.match(report.plainEnglish, /reset at 00:00 UTC \(in 5 hours 20 minutes\)/);
+  assert.match(report.plainEnglish, /not a Cloudflare outage/i);
+});
+
+
+test('saved heartbeat progress keeps daily activity counts in the persisted report', async () => {
+  let savedReport = null;
+  const repository = {
+    async recordHeartbeatEvent() { return { saved: true }; },
+    async listHeartbeatEvents() { return []; },
+    async saveHeartbeatReport(report) {
+      savedReport = report;
+      return { saved: true };
+    }
+  };
+  const result = await saveHeartbeatProgress(repository, {
+    heartbeatId: 'hb-saved-daily-activity',
+    startedAt: '2026-12-12T18:39:00.000Z',
+    at: '2026-12-12T18:40:00.000Z',
+    status: 'completed',
+    event: createHeartbeatEvent({
+      id: 'hb-saved-daily-activity:event',
+      heartbeatId: 'hb-saved-daily-activity',
+      at: '2026-12-12T18:40:00.000Z',
+      type: 'worker-step-finished',
+      description: 'Rusty finished the heartbeat.'
+    }),
+    dailyActivity: {
+      originalPosts: { used: 5, limit: 5 },
+      communityComments: { used: 30, limit: 30 }
+    }
+  });
+
+  assert.equal(savedReport.dailyActivity.originalPosts.used, 5);
+  assert.equal(savedReport.dailyActivity.communityComments.used, 30);
+  assert.match(result.text, /used all 5 original post slots and all 30 ordinary community-comment slots/i);
+});
+
+
+test('heartbeat report names the ordinary community-comment cap when post slots remain', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-community-limit-only',
+    startedAt: '2026-12-12T18:39:00.000Z',
+    updatedAt: '2026-12-12T18:40:00.000Z',
+    status: 'completed',
+    dailyActivity: {
+      originalPosts: { used: 2, limit: 5 },
+      communityComments: { used: 30, limit: 30 },
+      joinedDiscussionComments: { used: 12, limit: 30 },
+      notificationReplies: { used: 0, limit: 15 },
+      combinedCommentReplies: { used: 30, limit: 45 }
+    }
+  });
+
+  assert.match(report.plainEnglish, /used all 30 ordinary community-comment slots for today/i);
+  assert.match(report.plainEnglish, /Original post slots: 2\/5 used/);
+  assert.match(report.plainEnglish, /Joined-discussion comments: 12\/30 used/);
+  assert.match(report.plainEnglish, /reset at 00:00 UTC \(in 5 hours 20 minutes\)/);
 });

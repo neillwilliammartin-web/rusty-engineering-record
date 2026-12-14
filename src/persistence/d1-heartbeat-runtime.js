@@ -6,6 +6,7 @@ import { transitionJob } from '../domain/jobs.js';
 import { saveConfirmedConversationRecord } from '../application/conversation-record.js';
 import { createD1HeartbeatRepository, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_KINDS, RECOVERABLE_HELD_JOB_REASONS } from './d1-heartbeat-repository.js';
 import { createD1ResearchRepository } from '../research/d1-research-repository.js';
+import { createD1CommunityActionBudgetRepository } from '../research/d1-community-action-budget.js';
 import { createDefaultResearchSettings } from '../research/default-feeds.js';
 import { saveHeartbeatProgress } from '../application/heartbeat-reporting.js';
 import { runScheduledHeartbeatStep } from '../application/heartbeat-scheduler.js';
@@ -108,6 +109,7 @@ export function createD1HeartbeatRuntime({
     limits, clock: () => clock.now()
   }));
   const researchRepository = createD1ResearchRepository(db, { clock: () => clock.now() });
+  const communityActionBudgetRepository = createD1CommunityActionBudgetRepository(db);
   const researchAdapter = research ?? (
     researchSettings && researchSources
       ? { runCycle: ({ now, workProfile = 'all' }) => runAutonomousResearchCycle({
@@ -580,6 +582,26 @@ export function createD1HeartbeatRuntime({
 
       const remainingJobs = dueJobs(await repository.listOpenJobs(maxJobs), finishedAt);
       const resources = await resourceSnapshot(finishedAt);
+      let communityBudgetSnapshot = null;
+      try {
+        communityBudgetSnapshot = await communityActionBudgetRepository.getCommunityActionBudgetSnapshot(finishedAt);
+      } catch { communityBudgetSnapshot = null; }
+      const activityCounter = (snapshot, fallbackLimit) => {
+        if (!snapshot || typeof snapshot !== 'object') return null;
+        const used = Number(snapshot.committed ?? snapshot.used);
+        const limit = Number(snapshot.dailyLimit ?? snapshot.workingLimit ?? fallbackLimit);
+        return Number.isFinite(used) && Number.isFinite(limit) && limit > 0
+          ? { used, limit } : null;
+      };
+      const utcDay = finishedAt.slice(0, 10);
+      const postCount = Number(heartbeatState.postCountByUtcDate?.[utcDay] ?? 0);
+      const dailyActivity = {
+        originalPosts: { used: Number.isFinite(postCount) && postCount >= 0 ? postCount : 0, limit: 5 },
+        communityComments: activityCounter(resources.ordinaryComments, 30),
+        joinedDiscussionComments: activityCounter(communityBudgetSnapshot?.buckets?.ordinary_comment, 30),
+        notificationReplies: activityCounter(resources.notificationReplies, 15),
+        combinedCommentReplies: activityCounter(resources.commentReplyAttempts, 45)
+      };
       const exhaustedBuckets = Object.entries(resources)
         .filter(([, item]) => item?.status === 'exhausted')
         .map(([bucket]) => bucket);
@@ -639,6 +661,7 @@ export function createD1HeartbeatRuntime({
         status: reportStatus, scheduledSlot, event: finalEvent,
         pendingWork: describePending(remainingJobs), problems,
         resourceUsage: resources,
+        dailyActivity,
         evidence: { lastWorkerRunId: runId, lastWorkerResult: result.status }
       });
       return {
