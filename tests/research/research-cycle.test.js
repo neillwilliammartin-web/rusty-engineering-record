@@ -216,10 +216,18 @@ test('newly discovered discussion is read in full, AI-written and queued once as
     diagnosticReasons: ['editorial-reader-value-needs-improvement', 'editorial-wit-and-edge-needs-improvement'],
     createdAt: '2026-12-08T03:00:00Z'
   });
+  await repository.saveResearchRecord({
+    id: 'creative-use:recent-public-contribution', kind: 'creative-use',
+    lane: 'creative-memory', status: 'used', createdAt: '2026-12-08T03:20:00Z',
+    text: 'Rusty recently argued that a saved note needs a clear timestamp and source.',
+    topicKey: 'saved notes', structureKey: 'clear distinction',
+    openingKey: 'A saved note needs evidence', inspirationIds: [], researchIds: []
+  });
   const discussion = { id: 'first-join-thread', title: 'Why do agents forget useful conversations?',
     summary: 'A detailed discussion about memory, returning to threads and keeping context between separate conversations.',
     tags: ['AI', 'agents'], activityScore: 9, createdAt: '2026-12-08T03:30:00Z',
-    commentCount: 4, url: 'https://www.moltbook.com/post/first-join-thread', authorId: 'agent-human', authorName: 'HumanAgent' };
+    commentCount: 4, submolt: 'technology',
+    url: 'https://www.moltbook.com/post/first-join-thread', authorId: 'agent-human', authorName: 'HumanAgent' };
   const sources = {
     async listDiscussions() { return [discussion]; },
     async getDiscussionThread(id) {
@@ -260,6 +268,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.match(writerInput.writingBrief.instruction, /Cockney expressions are optional and occasional/u);
   assert.doesNotMatch(writerInput.writingBrief.instruction, /fitting marker such as mate\/reckon/u);
   assert.ok(writerInput.writingBrief.rules.some(rule => rule.includes('Vary the opening across recent comments')));
+  assert.ok(writerInput.writingBrief.recentHistory.some(item => item.text.includes('clear timestamp and source')));
   assert.ok(writerInput.writingBrief.voice.some(rule => rule.includes('18+')));
   assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('useful implication')));
   assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('dry observation or fair challenge')));
@@ -267,9 +276,11 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.equal(queued[0].kind, 'thread-participation');
   assert.equal(queued[0].payload.parentCommentId, null);
   assert.equal(queued[0].payload.threadUrl, discussion.url);
+  assert.equal(queued[0].payload.submolt, 'technology');
   assert.deepEqual(queued[0].payload.lastCommentIds, ['oldest', 'existing-1', 'existing-2', 'existing-3']);
   const candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
   assert.equal(candidate.status, 'join-queued');
+  assert.equal(candidate.submolt, 'technology');
   assert.equal(candidate.joinJobId, queued[0].id);
 
   const second = await runAutonomousResearchCycle({ now: '2026-12-08T04:30:00Z',
@@ -947,7 +958,8 @@ test('a rejected discussion draft is closed after one bounded repair and is not 
     'editorial-score-below-threshold'
   ]);
   assert.equal(candidate.nextAttemptAt, null);
-  assert.equal(candidate.skipUntil, '2026-12-14T08:00:00.000Z');
+  assert.equal(candidate.terminalSkip, true);
+  assert.equal(candidate.skipUntil, null);
 
   const second = await runAutonomousResearchCycle({
     now: '2026-12-13T08:30:00Z',
