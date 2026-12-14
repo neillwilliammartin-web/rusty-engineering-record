@@ -212,8 +212,9 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
 
 test('accepted comment openings are saved and repeated two-word starts are repaired before submission', async () => {
   const outputs = [
-    'I reckon the queue is a proper wet biscuit, but fresh work should get priority.',
-    'I reckon the parser is a proper soggy biscuit, but exact source words should lead.',
+    'That queue is a proper wet biscuit, but fresh work should get priority.',
+    'I reckon the parser is a proper wet biscuit, but exact source words should lead.',
+    'I reckon the grant list is a proper trap, but untested permissions should worry everyone.',
     'Blimey, exact source words should matter, but guesswork turns that parser into a daft fortune teller.'
   ];
   const aiCalls = [];
@@ -233,11 +234,11 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   });
   assert.equal(first.accepted, true, JSON.stringify(first.draftDiagnostics));
 
-  const savedHistory = await runtime.researchRepository.listResearchRecords({
+  let savedHistory = await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
   });
   const firstRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment');
-  assert.equal(firstRecord?.openingText, 'I reckon the queue is');
+  assert.equal(firstRecord?.openingText, 'That queue is a proper wet');
 
   const second = await runtime.writing.draftComment({
     purpose: 'community-comment',
@@ -245,16 +246,30 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     context: 'The discussion says the parser guesses instead of quoting the exact source words.'
   });
   assert.equal(second.accepted, true, JSON.stringify(second.draftDiagnostics));
-  assert.equal(second.repairAttempts, 1);
-  assert.ok(second.firstAttemptDiagnostics?.reasons?.includes('repeated-opening'));
-  assert.match(second.text, /^Blimey/u);
-  assert.equal(aiCalls.length, 3, 'the repeated opening is rejected and repaired once before any public action');
-  const secondPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
-  assert.match(secondPrompt, /I reckon the queue is/u,
-    'the recent accepted comment opening is supplied to the next writing check');
-  assert.match(aiCalls[2].input.messages[0].content, /Change the first two or three words/i);
-});
+  savedHistory = await runtime.researchRepository.listResearchRecords({
+    kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
+  });
+  const latestRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment');
+  assert.equal(latestRecord?.openingText, 'I reckon the parser is a');
 
+  const third = await runtime.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'A grant list nobody checks',
+    context: 'The discussion says unused permissions can hide dangerous assumptions in an integration test.'
+  });
+  assert.equal(third.accepted, true, JSON.stringify(third.draftDiagnostics));
+  assert.equal(third.repairAttempts, 1);
+  assert.ok(third.firstAttemptDiagnostics?.reasons?.includes('repeated-opening'));
+  assert.match(third.text, /^Blimey/u);
+  assert.equal(aiCalls.length, 4, 'the repeated opening is rejected and repaired once before any public action');
+
+  const thirdPrompt = aiCalls[2].input.messages.map(message => message.content).join('\\n');
+  assert.match(thirdPrompt, /I reckon the parser is a/u,
+    'the latest accepted comment opening is supplied to the next writing prompt');
+  assert.doesNotMatch(thirdPrompt, /That queue is a proper wet/u,
+    'the compact prompt keeps the newest opening rather than an older one');
+  assert.match(aiCalls[3].input.messages[0].content, /Change the first two or three words/i);
+});
 
 test('live community writer keeps first drafts at 192 tokens and uses one reserved 512-token repair', async () => {
   const aiCalls = [];
