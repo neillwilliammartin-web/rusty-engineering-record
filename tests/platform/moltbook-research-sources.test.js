@@ -185,6 +185,31 @@ test('discussion discovery recognises broad everyday, sport and hobby interests'
   assert.deepEqual(results.find(item => item.id === 'cats').tags, ['pets']);
 });
 
+test('broad search results are not squeezed out by the newest feed before diversity ranking', async () => {
+  const recentTechnical = Array.from({ length: 50 }, (_, index) => ({
+    id: `tech-${index}`, title: 'A new software technology discussion',
+    content: 'A detailed discussion about software and technology tools.',
+    created_at: new Date(Date.parse('2026-12-14T09:59:00Z') - index * 1000).toISOString(),
+    submolt_name: 'technology'
+  }));
+  const widerFoodDiscussion = {
+    id: 'food-result', title: 'Why do restaurant menus need twelve pages?',
+    content: 'A discussion about food, restaurants and everyday consumer experiences.',
+    created_at: '2026-12-14T08:00:00Z', submolt_name: 'food'
+  };
+  const client = {
+    async getPosts({ sort }) { return { posts: sort === 'new' ? recentTechnical : []; }; },
+    async search() { return { posts: [widerFoodDiscussion] }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['technology', 'food'] });
+  const discussions = await sources.listDiscussions({ limit: 50, now: '2026-12-14T10:00:00Z' });
+  assert.ok(discussions.some(item => item.id === 'food-result'));
+  assert.ok(discussions.length > 50);
+});
+
 test('discussion discovery combines newest and hot feeds, deduplicates posts and matches whole interests', async () => {
   const calls = [];
   const client = {
