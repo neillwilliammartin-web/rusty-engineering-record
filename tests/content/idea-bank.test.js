@@ -12,7 +12,7 @@ import {
 test('the complete original post bank keeps every authored category available', () => {
   const result = validateIdeaBank(ideaCards);
   assert.equal(result.valid, true, JSON.stringify(result.errors));
-  assert.equal(ideaCards.length, 459);
+  assert.equal(ideaCards.length, 460);
   const categories = new Set(ideaCards.map(card => card.category));
   assert.equal(categories.size, 23);
   for (const category of ['holidays', 'diy', 'entertainment', 'sport', 'workshops']) assert.ok(categories.has(category));
