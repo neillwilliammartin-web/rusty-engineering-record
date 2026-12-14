@@ -33,6 +33,13 @@ function fingerprintOf(record) {
   return record?.creativeFingerprint || record || {};
 }
 
+function materialSignature(record) {
+  const source = fingerprintOf(record);
+  return ['premise', 'angle', 'jokeMechanism', 'openingPattern', 'structure']
+    .map(field => normaliseCreativeText(source[field]))
+    .join('|');
+}
+
 const preparedCache = new WeakMap();
 function prepareFingerprint(record) {
   const source = fingerprintOf(record);
@@ -116,6 +123,12 @@ export function selectFreshIdea(cards, history = [], { maximumSimilarity = 0.64,
   if (!Number.isInteger(categoryHistoryLimit) || categoryHistoryLimit < 1) throw new TypeError('categoryHistoryLimit must be a positive integer');
   if (!Number.isInteger(categoryCooldown) || categoryCooldown < 1) throw new TypeError('categoryCooldown must be a positive integer');
   const preparedHistory = history.slice(0, similarityHistoryLimit).map(prepareFingerprint);
+  // Exact premises and complete creative constructions stay blocked across
+  // the full retained history, even after leaving the recent similarity window.
+  const historicalPremises = new Set(history
+    .map(item => normaliseCreativeText(fingerprintOf(item).premise))
+    .filter(Boolean));
+  const historicalMaterial = new Set(history.map(materialSignature).filter(Boolean));
   const cooledCategories = new Set(history.slice(0, categoryCooldown)
     .map((item) => item?.creativeFingerprint?.category ?? item?.category)
     .filter((category) => typeof category === 'string' && category.trim()));
@@ -126,6 +139,8 @@ export function selectFreshIdea(cards, history = [], { maximumSimilarity = 0.64,
   for (const category of recentCategories) categoryUseCounts.set(category, (categoryUseCounts.get(category) ?? 0) + 1);
   const ranked = cards
     .filter((card) => !excluded.has(card.id))
+    .filter((card) => !historicalPremises.has(normaliseCreativeText(card.premise)))
+    .filter((card) => !historicalMaterial.has(materialSignature(card)))
     .filter((card) => !theme || card.postThemes?.includes(theme))
     .map((card, index) => ({
       card, index,
