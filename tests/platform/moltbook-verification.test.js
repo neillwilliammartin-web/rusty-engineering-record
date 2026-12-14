@@ -1065,7 +1065,7 @@ test('learned verification failures never remove invariant evidence and ambiguit
  assert.match(prompt, /never guess or mix dimensions; never inflate confidence/iu);
  assert.match(prompt, /Compounds stay whole \(twenty-five=25\)/u);
  assert.match(prompt, /Factor of N means multiply/u);
- assert.match(prompt, /Only a unitless accelerates\\/slows-by amount may inherit the established speed unit; never convert an explicitly stated distance unit into speed/u);
+ assert.ok(prompt.includes('Only a unitless accelerates/slows-by amount may inherit the established speed unit; never convert an explicitly stated distance unit into speed'));
  assert.match(prompt, /finite numeric operands/u);
  assert.ok(prompt.length <= 2_800, `verification prompt was ${prompt.length} characters`);
 });
