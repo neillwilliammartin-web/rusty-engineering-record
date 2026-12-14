@@ -1273,7 +1273,7 @@ export async function runHeartbeat(input, ports) {
       ideaPremise: selected.card.premise,
       ideaSeed: selected.card.seed,
       ideaTheme: postSlotName,
-      submolt: selectPostCommunity(selected.card),
+      submolt: selectPostCommunity(selected.card, ports.defaultSubmolt ?? 'general'),
       ideaRepetitionScore: selected.repetitionScore,
       postDraftId: savedDraft.draftId,
       postDraftOpening: savedDraft.openingKey,
