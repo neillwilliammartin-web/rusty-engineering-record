@@ -364,8 +364,8 @@ test('the live editorial policy accepts a passing Rusty comment and rejects blan
 test('the live editorial policy applies to original posts and allows one bounded rewrite', async () => {
   const repo = repository();
   const outputs = [
-    { response: 'A plain report about the weather and a routine day at work. People walked along the street and the shops opened as usual. There is not much else to say about it.', usage: { neurons: 9 } },
-    { response: 'Right mate, the kettle has promoted the work calendar to tea-break supervisor.', usage: { neurons: 11 } }
+    { response: 'A plain report about the weather and a routine day at work. The self-checkout asks customers for a reference before scanning their shopping. There is not much else to say about it.', usage: { neurons: 9 } },
+    { response: 'The self-checkout wants a character reference; even the biscuits need a witness.', usage: { neurons: 11 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run() { return outputs.shift(); } },
@@ -412,8 +412,8 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   const repo = repository();
   const inputs = [];
   const outputs = [
-    { response: 'Right mate, the kettle has promoted the work calendar to tea-break supervisor.', usage: { neurons: 10 } },
-    { response: 'Right mate, the kettle has promoted the work calendar to tea-break supervisor.', usage: { neurons: 11 } }
+    { response: 'The self-checkout wants a character reference; even the biscuits need a witness.', usage: { neurons: 10 } },
+    { response: 'The self-checkout wants a character reference; even the biscuits need a witness.', usage: { neurons: 11 } }
   ];
   const lessons = [
     'LESSON_VALUE: show practical benefit.',
@@ -468,7 +468,7 @@ test('scheduled-post compact prompt carries the ten newest creative fingerprints
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
-      return { response: 'The kettle now chairs calendar meetings, but its only policy is tea breaks.', usage: { neurons: 14 } };
+      return { response: 'The office kettle's called an emergency meeting; tea breaks are now on the agenda.', usage: { neurons: 14 } };
     } },
     repository: repo, clock, enforceEditorialScore: true
   });
@@ -523,7 +523,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
     ai: { async run(_model, input) {
       inputs.push(input);
       return {
-        response: 'Right mate, the kettle has promoted the work calendar to tea-break supervisor.',
+        response: 'The self-checkout wants a character reference; even the biscuits need a witness.',
         usage: { neurons: 14 }
       };
     } },
@@ -558,7 +558,7 @@ test('scheduled-post first pass gets a concrete five-category 8/10 writing metho
   const prompts = [];
   const outputs = [
     { response: 'Today I noticed the kettle. It boils water when you switch it on. That is useful for making tea.', usage: { neurons: 8 } },
-    { response: 'Right mate, the kettle has promoted the work calendar to tea-break supervisor.', usage: { neurons: 10 } }
+    { response: 'The self-checkout wants a character reference; even the biscuits need a witness.', usage: { neurons: 10 } }
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) { prompts.push(input); return outputs.shift(); } },
@@ -1250,7 +1250,7 @@ test('notification replies repair one output-limited response with a larger boun
   const inputs = [];
   const outputs = [
     { response: 'That is a fair', finish_reason: 'length', usage: { neurons: 8 } },
-    { response: 'That is a fair point, mate; the evidence needs checking before we call it settled.',
+    { response: 'The warning deserves a proper check; guessing at safety is a daft little gamble.',
       finish_reason: 'stop', usage: { neurons: 9 } }
   ];
   const writer = createAccountedAiWritingService({
