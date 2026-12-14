@@ -1320,8 +1320,14 @@ function deriveGroundedEvidence(value, challengeText) {
   const source = normalizeEvidence(challengeText);
   const derivedQuestion = deriveQuestionEvidence(challengeText);
   const questionEvidence = derivedQuestion || existing.qE;
-  const repeatedForceSource = deriveRepeatedForceSourceSolution(challengeText, existing.qE);
-  if (repeatedForceSource) return { ...item, ...repeatedForceSource };
+  const repeatedForceSource = Number.isFinite(item.confidence) && item.confidence >= 0.95
+    ? deriveRepeatedForceSourceSolution(challengeText, existing.qE) : null;
+  if (repeatedForceSource &&
+      ['+', '*'].includes(item.operator) &&
+      finiteOperand(item.operandA) === repeatedForceSource.operandA &&
+      finiteOperand(item.operandB) === repeatedForceSource.operandB) {
+    return { ...item, ...repeatedForceSource };
+  }
   const detectedOperations = Object.entries(OPERATOR_INFERENCE_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText))
     .map(([operator]) => operator);
@@ -1529,12 +1535,10 @@ function checkedSolution(value, challengeText, diagnostics = null) {
   const groundedSpeedUnit = singleGroundedSpeedUnitSignature(challengeText);
   const explicitOperandUnitsA = unitSignature(rawEvidence.operandA);
   const explicitOperandUnitsB = unitSignature(rawEvidence.operandB);
-  const speedNumeratorUnit = groundedSpeedUnit?.split('|').find(component => component.startsWith('*')) ?? '';
   const operationPosition = source.indexOf(evidence.operation);
   const speedDeltaPosition = uniqueNumericEvidencePosition(source, challengeText, rawEvidence.operandB);
-  // Complete a distance-only change to speed only for a clear speed-change
-  // question, matching the one grounded speed numerator and a change amount
-  // that follows the operation cue. This does not permit general unit mixing.
+  // Only a unitless speed-change amount may inherit the established speed unit.
+  // An explicitly stated distance must never be converted into speed.
   const speedDeltaUnitCompletion = Boolean(
     ['+', '-'].includes(value.operator) &&
     speedMagnitudeChange &&
@@ -1543,8 +1547,7 @@ function checkedSolution(value, challengeText, diagnostics = null) {
     groundedSpeedUnit &&
     groundedSpeedUnit.split('|').length === 2 &&
     explicitOperandUnitsA === groundedSpeedUnit &&
-    explicitOperandUnitsB === speedNumeratorUnit &&
-    speedNumeratorUnit &&
+    !explicitOperandUnitsB &&
     operationPosition >= 0 &&
     speedDeltaPosition > operationPosition &&
     speedDeltaPosition >= 0
@@ -1856,7 +1859,7 @@ function summarizePlatformFeedback(body, statusCode) {
 export const VERIFICATION_LESSON_GUIDANCE = Object.freeze({
   'operand-or-question-evidence-not-grounded': 'Quote complete source number phrases verbatim, not converted digits; include the attached unit or counted noun and exact final question. Never infer missing words.',
   'numeric-operand-evidence-mismatch': 'Keep compound numbers whole and match each value to its exact source phrase, unit or counted object.',
-  'unit-evidence-mismatch': 'Only for an explicit accelerates/slows-by new-speed question may a distance-only amount complete to the unique source speed unit, and only when it matches that speed unit’s sole numerator; never inherit across unrelated quantities or mixed units.',
+  'unit-evidence-mismatch': 'A unitless speed-change amount may inherit the established speed unit only for a clear new-speed question; an explicitly stated distance unit must never be converted into speed.',
   'operand-dimensions-conflict': 'Reject operands whose physical dimensions differ, even when their arithmetic looks plausible.',
   'multiple-or-conflicting-operation-cues': 'Use one complete, unambiguous operation cue. Ignore unrelated names, OCR fragments and partial-word coincidences; conflicting cues mean hold.',
   'operation-evidence-not-grounded': 'Quote the operation cue exactly from the challenge; never substitute a paraphrase that is absent from the source.',
