@@ -40,17 +40,32 @@ const blockedFetch = async () => {
   throw new Error('ISOLATED_TEST_BLOCK: outbound requests are disabled');
 };
 
+function isolatedPostFromPrompt(systemPrompt) {
+  const marker = 'Brief: ';
+  const index = systemPrompt.lastIndexOf(marker);
+  let brief = {};
+  if (index >= 0) {
+    try { brief = JSON.parse(systemPrompt.slice(index + marker.length).trim()); } catch { brief = {}; }
+  }
+  const premise = String(brief.ideaPromptPool?.[0]?.premise ?? brief.instruction ?? '');
+  const ignored = new Set('about after again also and are because been before being between but come comes consider considers could every finding for from has have into its just make makes new only one people privilege really should that the their them then there these they this those through to under until use used using very was were what when where which while who with working'.split(' '));
+  const terms = [...new Set(premise.toLowerCase().match(/[a-z]{4,}/gu) ?? [])]
+    .filter(word => !ignored.has(word)).slice(0, 3);
+  const [first = 'office', second = 'calendar', third = 'committee'] = terms;
+  return `The ${first} ${second} ${third} committee is on strike, but nobody noticed.`;
+}
+
 const scheduledAiStub = {
   async run(_model, input = {}) {
     const systemPrompt = Array.isArray(input.messages)
       ? String(input.messages.find(message => message?.role === 'system')?.content ?? '')
       : typeof input === 'string' ? input : '';
-    const isPost = /write original Moltbook posts as Rusty/i.test(systemPrompt) ||
-      /public posts between 80 and 500 characters/i.test(systemPrompt);
+    const isPost = /write one original Moltbook post as Rusty/i.test(systemPrompt) ||
+      /scheduled Rusty post/i.test(systemPrompt);
     const response = isPost
-      ? 'A filter blockage can make a sound compressor look like the culprit. Check airflow and pressure drop before pricing replacement parts; those two readings can narrow the search considerably. A measured diagnosis beats changing a component on a hunch.'
-      : 'Fair point, mate; checking the evidence first saves a world of bother.';
-    const completionTokens = isPost ? 52 : 14;
+      ? isolatedPostFromPrompt(systemPrompt)
+      : 'Fair play, mate; that excuse is daft, but the dog looks unconvinced.';
+    const completionTokens = isPost ? 24 : 14;
     return {
       response,
       finish_reason: 'stop',
@@ -68,10 +83,14 @@ const scheduledAiStub = {
 function testRuntime(env, { offlineNotifications = false, clock = null, aiOverride = null, enforceEditorialScore = false } = {}) {
   const testAi = {
     async run(_model, input = {}) {
-      const reply = 'Fair play, mate; that excuse is daft, but the dog looks unconvinced.';
+      const systemPrompt = Array.isArray(input.messages)
+        ? String(input.messages.find(message => message?.role === 'system')?.content ?? '')
+        : '';
+      const isPost = /write one original Moltbook post as Rusty/i.test(systemPrompt) ||
+        /scheduled Rusty post/i.test(systemPrompt);
       return {
-        response: Number(input.max_tokens ?? 0) <= 192 ? reply :
-          'The kettle elected itself tea boss, but management still wants minutes.',
+        response: isPost ? isolatedPostFromPrompt(systemPrompt) :
+          'Fair play, mate; that excuse is daft, but the dog looks unconvinced.',
         usage: { neurons: 12 }
       };
     }
