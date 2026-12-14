@@ -191,7 +191,7 @@ test('comment readback uses the unauthenticated public agent-comments endpoint w
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
   assert.equal(result.readbackSource, 'public-agent-profile-comments');
-  assert.equal(result.evidence, 'matching-public-profile-comment-and-verification-confirmed');
+  assert.equal(result.evidence, 'matching-public-comment-visible-but-verification-not-confirmed');
 });
 
 test('comment readback falls back to the public thread endpoint when authenticated readback cannot connect', async () => {
