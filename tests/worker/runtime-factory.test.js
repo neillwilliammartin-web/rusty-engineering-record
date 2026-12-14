@@ -61,6 +61,46 @@ test('runtime builder requires a D1 binding before doing anything', () => {
   assert.throws(() => createRustyWorkerRuntime({}), /D1 binding DB is required/);
 });
 
+test('runtime remembers an accepted comment before drafting the next comment in the same heartbeat', async () => {
+  const prompts = [];
+  const runtime = createRustyWorkerRuntime(env({
+    AI: {
+      async run(_model, input) {
+        prompts.push(input.messages?.[0]?.content ?? '');
+        return {
+          response: 'The queue needs a clear owner before another worker starts.',
+          usage: { neurons: 8 }
+        };
+      }
+    }
+  }), {
+    fetchImpl: async () => { throw new Error('network must not be called by an isolated draft test'); },
+    clock: { now: () => '2026-12-14T08:30:00.000Z' }
+  });
+
+  const first = await runtime.ports.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'Queue ownership',
+    context: 'A discussion about stalled background jobs.',
+    sourceText: 'The thread asks how to stop jobs becoming stuck.',
+    maxOutputTokens: 120,
+    maxInputChars: 689
+  });
+  assert.equal(first.accepted, true, JSON.stringify(first));
+
+  const second = await runtime.ports.writing.draftComment({
+    purpose: 'community-comment',
+    subject: 'Queue ownership',
+    context: 'A second discussion about background jobs.',
+    sourceText: 'The thread asks who should own a stalled job.',
+    maxOutputTokens: 120,
+    maxInputChars: 689
+  });
+  assert.equal(second.accepted, false, JSON.stringify(second));
+  assert.ok(second.draftDiagnostics?.reasons?.includes('repeated-opening'), JSON.stringify(second));
+  assert.equal(prompts.length, 3);
+});
+
 test('runtime builder requires the Moltbook key and account identity', () => {
   assert.throws(() => createRustyWorkerRuntime(env({ MOLTBOOK_API_KEY: '' })), /MOLTBOOK_API_KEY is required/);
   assert.throws(() => createRustyWorkerRuntime(env({ MOLTBOOK_AGENT_NAME: '' })), /MOLTBOOK_AGENT_NAME is required/);
