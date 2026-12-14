@@ -86,6 +86,8 @@ test('D1 adapter reserves capacity with one conditional INSERT statement', async
   assert.equal(results.filter(result => !result.ok).length, 2);
   const insert = db.calls.find(call => call.sql.startsWith('INSERT INTO rusty_community_action_reservations'));
   assert.match(insert.sql, /SUM\(amount\)/u);
+  assert.match(insert.sql, /rusty_usage_reservations/u);
+  assert.match(insert.sql, /commentReplyAttempts/u);
   assert.match(insert.sql, /RETURNING \*/u);
 });
 
