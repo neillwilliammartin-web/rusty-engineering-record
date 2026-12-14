@@ -294,11 +294,13 @@ export function createRustyWorkerRuntime(env, {
       research: creative.research.slice(0, limits.maxResearch ?? 1).map(item => ({ id: item.id, kind: item.kind ?? null, title: String(item.title ?? '').slice(0, 70), summary: String(item.summary ?? '').slice(0, 100), source: String(item.source ?? '').slice(0, 60), sourceUrl: item.sourceUrl ?? item.url ?? null, publishedAt: item.publishedAt ?? null })),
       cockneyVocabulary: creative.cockneyVocabulary.slice(0, limits.maxVocabulary ?? 3).map(item => ({ phrase: String(item.phrase ?? '').slice(0, 30), meaning: String(item.meaning ?? '').slice(0, 35), category: item.category ?? null })),
       ideaPromptPool: creative.ideaPromptPool.slice(0, limits.maxIdeaPromptPool ?? 1).map(item => ({ id: item.id, premise: String(item.premise ?? '').slice(0, 100), category: item.category ?? null })),
-      recentHistory: [
-        ...sharedCommentHistory.slice(0, 36).map(item => ({ text: item.openingText })),
-        ...history.filter(item => typeof item?.text === 'string' && item.text.trim())
-          .slice(0, 4).map(item => ({ text: item.text.slice(0, 220) }))
-      ],
+      recentHistory: lane.includes('comment') || lane.includes('reply')
+        ? sharedCommentHistory.slice(0, 40).map(item => ({ text: item.openingText }))
+        : [
+            ...sharedCommentHistory.slice(0, 36).map(item => ({ text: item.openingText })),
+            ...history.filter(item => typeof item?.text === 'string' && item.text.trim())
+              .slice(0, 4).map(item => ({ text: item.text.slice(0, 220) }))
+          ],
       writingFeedbackRules: buildWritingQualityFeedbackRules(sharedWritingLessons)
     };
   };
