@@ -258,12 +258,20 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     fetchImpl: async () => { throw new Error('draft-only test must not call Moltbook'); },
     clock: { now: () => '2026-12-14T08:00:00.000Z' }
   });
+  runtime.repository.listPublicActionHistory = async () => [{
+    kind: 'ordinary-comment',
+    transportOutcome: 'accepted',
+    publicText: 'The printer has joined the union; it still refuses to work weekends.',
+    publicReadback: null
+  }];
   const first = await runtime.writing.draftComment({
     purpose: 'community-comment',
     subject: 'A queue that repeats stale work',
     context: 'The discussion says the queue keeps repeating old work instead of checking the saved result.'
   });
   assert.equal(first.accepted, true, JSON.stringify(first.draftDiagnostics));
+  assert.ok(aiCalls[0].input.messages[0].content.includes('The printer has joined the union'),
+    'the writer receives a full publicly accepted comment, not only its opening words');
 
   let savedHistory = await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
