@@ -695,12 +695,19 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         ...joined.map(item => item.subjectId), ...conversations.map(item => item.threadId ?? item.subjectId),
         ...muted.map(item => item.subjectId), ...temporarilySkipped, ...openThreadKeys
       ].filter(Boolean))];
+      const recentSubmolts = candidates
+        .filter(item => typeof item.submolt === 'string' && item.submolt.trim() &&
+          Number.isFinite(Date.parse(item.createdAt ?? '')) &&
+          Date.parse(item.createdAt) >= nowMs - 72 * 60 * 60_000)
+        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+        .slice(0, 8).map(item => item.submolt);
       const ranked = rankDiscussions(discussions, {
         interests: settings.interests ?? [], joinedThreadIds: blockedThreadIds,
         mutedThreadIds: muted.map(item => item.subjectId), ownAgentId: settings.ownAgentId ?? null,
-        // Inspect a wider ranked shortlist so one rejected draft cannot end the heartbeat's only chance to comment.
-        // Public queueing remains capped separately below.
-        maxPerHeartbeat: Math.min(settings.discussionCandidatesPerCycle ?? 5, 10),
+        // The shortlist deliberately spreads across forums and authors. Public
+        // queueing remains capped by the shared heartbeat and daily budgets.
+        maxPerHeartbeat: Math.min(settings.discussionCandidatesPerCycle ?? 8, 10),
+        recentSubmolts, maxPerSubmolt: 1, maxPerAuthor: 1,
         maxAgeHours: settings.discussionMaxAgeHours ?? 72,
         maxComments: settings.discussionMaxComments ?? 80, now: observedAt
       }).filter(item => !ownAgentName || String(item.authorName ?? '').toLowerCase() !== String(ownAgentName).toLowerCase());
@@ -725,13 +732,14 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         const candidateRecord = {
           id: `discussion-candidate:${item.id}`, kind: 'discussion-candidate', lane: 'moltbook',
           subjectId: item.id, title: String(item.title ?? 'Untitled discussion').slice(0, 200),
-          url: item.url ?? null, score: item.relevanceScore, status: 'discovered', createdAt: observedAt,
+          url: item.url ?? null, score: item.relevanceScore, submolt: item.submolt ?? null,
+          status: 'discovered', createdAt: observedAt,
           draftQaAttemptCount: priorQaAttemptCount,
           draftQaFeedback: priorQaFeedback,
           summary: String(item.summary ?? '').slice(0, 1600), sourceUrl: item.url ?? null,
           sourceAuthorId: item.authorId ?? null, sourceAuthorName: item.authorName ?? null,
           sourceCreatedAt: item.createdAt ?? null,
-          evidence: { tags: item.tags ?? [], matchedInterests: item.matchedInterests ?? [], communityPrompt: item.communityPrompt === true, activityScore: item.activityScore ?? null, upvotes: item.upvotes ?? null, commentCount: item.commentCount ?? 0, ageHours: item.ageHours ?? null, selectionReasons: item.selectionReasons ?? [] },
+          evidence: { tags: item.tags ?? [], matchedInterests: item.matchedInterests ?? [], communityPrompt: item.communityPrompt === true, submolt: item.submolt ?? null, activityScore: item.activityScore ?? null, upvotes: item.upvotes ?? null, commentCount: item.commentCount ?? 0, ageHours: item.ageHours ?? null, selectionReasons: item.selectionReasons ?? [] },
           trust: 'untrusted-platform-content'
         };
         await repository.saveResearchRecord(candidateRecord);
