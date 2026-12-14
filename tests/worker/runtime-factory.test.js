@@ -270,7 +270,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   });
   const firstRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment');
   assert.equal(firstRecord?.openingText, "That queue's got the memory");
-  assert.equal(firstRecord?.recentText, neu[0]);
+  assert.equal(firstRecord?.recentText, "That queue's got the memory of a goldfish, mate; checking the saved result stops the daft repeat.");
   assert.equal(firstRecord?.outcomeClass, 'passed');
   assert.equal(firstRecord?.sloVersion, 2);
   assert.equal(firstRecord?.sloEligible, true);
@@ -291,7 +291,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   const latestRecord = savedHistory.find(record => record.status === 'accepted' &&
     record.purpose === 'community-comment' && record.openingText === "The parser's a daft fortune");
   assert.equal(latestRecord?.openingText, "The parser's a daft fortune");
-  assert.equal(latestRecord?.recentText, neu[1]);
+  assert.equal(latestRecord?.recentText, "The parser's a daft fortune teller, mate; it invents answers instead of reading the source.");
   assert.equal(latestRecord?.outcomeClass, 'passed');
   assert.equal(latestRecord?.sloEligible, true);
   assert.equal(latestRecord?.qualityCheckPassed, true);
