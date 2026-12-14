@@ -572,17 +572,20 @@ test('quarantines disagreement, low confidence, expired or missing solver withou
  const cases=[
   [s,{...s,operandA:21},c.expires_at,'challenge-solution-failed-local-checks'],
   [{...s,confidence:.8},s,c.expires_at,'challenge-solution-failed-local-checks'],
-  [s,s,'2026-12-08T01:59:00Z','challenge-expired-or-too-close-to-expiry']
+  [s,s,'2026-12-08T01:59:00Z','challenge-too-close-to-expiry']
  ];
- for(const [a,b,expires,reason] of cases){let writes=0,i=0;
+ for(const [a,b,expires,reason] of cases){let writes=0,i=0;const records=[];
   const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:58:56Z'),
+   saveAttempt:async record=>{records.push(record);return true;},
    solveChallenge:async()=>[a,b][i++],fetchImpl:async()=>{writes++;return response({success:true});}});
   const out=await h({data:{verification:{...c,expires_at:expires}}});
-  assert.equal(out.status, reason === 'challenge-expired-or-too-close-to-expiry' ? 'fresh-challenge-required' : 'quarantined');
+  assert.equal(out.status, reason === 'challenge-too-close-to-expiry' ? 'fresh-challenge-required' : 'quarantined');
   assert.equal(out.reason,reason);assert.equal(writes,0);
-  if (reason === 'challenge-expired-or-too-close-to-expiry') {
+  if (reason === 'challenge-too-close-to-expiry') {
     assert.equal(out.decision, 'fresh-challenge-required');
     assert.equal(i, 2, 'recover both independent interpretations before requesting a fresh challenge');
+    assert.equal(records.at(-1).challengeReliabilityClass, 'failed');
+    assert.equal(records.at(-1).challengeSloEligible, true);
   }
  }
 });
@@ -2412,6 +2415,10 @@ test('an uncertain verification submission is never repeated and requires reconc
   assert.equal(result.reconciliationRequired, true);
   assert.equal(solverCalls, 2);
   assert.equal(submissions, 1);
+  assert.equal(records.at(-1).challengeReliabilityClass, 'failed');
+  assert.equal(records.at(-1).challengeSloEligible, true,
+    'an uncertain response from an otherwise valid current challenge remains in the denominator');
+  assert.equal(records.at(-1).challengeSloPass, false);
 });
 
 
