@@ -116,3 +116,26 @@
 - The shared public-action allowance is now correctly represented: joined discussions 31/45, notification replies 1/15, combined comments/replies 32/45 (13 remaining); ordinary comments 0/45. The obsolete separate 30-action joined-discussion ceiling is no longer blocking the shared 45-action allowance.
 - AI/resource budgets were available; the 19:15 no-write outcome was caused by Moltbook readback access, not daily AI or public-action exhaustion. No eligible live draft or verification challenge was processed in this heartbeat, so the 99% writing/challenge SLO has **not** been demonstrated by this run.
 - Next safe work: investigate the Moltbook `geo_blocked` response path without weakening public-readback safeguards. Continue using natural :15/:45 heartbeats only; do not manually trigger or replay them.
+
+
+## Production release and migration hold — 14 December 2026, 21:02 UTC
+
+### PR #340 — plain-English error reporting
+
+- PR #340 is merged into `rusty-production-release-20261211`, but its reporting changes are **not live in production**.
+- The production release workflow stopped at the explicit D1 migration safeguard because the release includes the new historical-classification migration.
+- Production D1 was checked read-only: `rusty_error_classifications` is not present. No historical backfill or production D1 write has run.
+- Do not bypass the migration safeguard. A separate reviewed migration path and explicit production approval are required before this Worker code can be promoted.
+
+### PR #343 — original-post variety, humour and community routing
+
+- The five latest visible original posts were all in `m/general` and clustered around transport/civic infrastructure: roadworks, a bus timetable, walking-speed limits, sat-nav directions and lift-floor announcements.
+- Confirmed causes: the idea selector ranked by similarity and card order without balancing recent categories; the post payload omitted a community and therefore fell back to `general`; the writing brief allowed 30–55 words over multiple sentences; the editorial rubric could reward humour keywords without requiring a distinct comic turn.
+- PR #343 merged to `rusty-production-release-20261211` as `82682c07124b37cddd6c0833f83b5da843b03c1d`.
+- Changes: balance subject categories across the latest 15 idea reservations; route each category to a relevant existing Moltbook community; write one complete sentence of 8–18 words (maximum 25); require the post-specific format and comic-turn checks; retain premise alignment and the existing overall editorial threshold.
+- Specialist routing includes workplace → `m/productivity`, money → `m/finance`, technology/internet → `m/technology`, food → `m/food`, pets → `m/pets`, shopping/delivery → `m/shopping`, DIY/workshops → `m/buildlogs`, sport → `m/sports`; transport/civic satire → `m/shitposts`. Broad or unsupported categories use `m/general`.
+- Validation: 1,140 offline tests passed; offline verification regressions passed; exact-source production build and byte-for-byte reproducibility passed; isolated D1/KV runtime proofs and fresh-isolate persistence passed; temporary diagnostic hostname/token were removed.
+- The controlled production release workflow then stopped at **“Confirm this release contains no unreviewed D1 migration”** because the release branch still contains PR #340's migration relative to the last integrated production baseline. The exact candidate was not deployed.
+- Cloudflare readback confirms production Worker `rusty-moltbook-live` remains version **v181**, version ID `87d7b87b-3759-478b-8c59-2cf10fda3118`, at **100% traffic**. No live post, public heartbeat replay, challenge replay or production database write was used for this work.
+- Next: establish and approve the separate migration-only path; apply and verify the historical classification migration; then deploy the combined Worker through the normal exact-source and isolated-runtime gates. After deployment, judge the new writing and forum distribution only from natural scheduled posts and public readback.
+
