@@ -1327,7 +1327,7 @@ function deriveRepeatedForceSourceSolution(challengeText, questionEvidence = nul
   if (!match || numberMatches.length !== 2 || !question ||
       !normalizedSource.includes('whatstotalforce')) return null;
   const operandA = parseLeadingNumberEvidence(match[1]);
-  const countedAmountEvidence = match[2].replace(/(?:\\s*lobsters?)+$/iu, '').trim();
+  const countedAmountEvidence = match[2].replace(/(?:\s*lobsters?)+$/iu, '').trim();
   const operandB = parseLeadingNumberEvidence(countedAmountEvidence);
   const sourceUnits = unitSignature(challengeText);
   const operandUnits = unitSignature(match[1] + ' newtons');
