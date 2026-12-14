@@ -418,19 +418,12 @@ export default {
             try { savedReport = row?.payload_json ? JSON.parse(row.payload_json) : null; }
             catch { savedReport = null; }
           }
-          const eventRows = typeof heartbeatId === 'string' && heartbeatId
-            ? await env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='heartbeat_event' AND parent_id=?").bind(heartbeatId).all()
-            : { results: [] };
-          const storedEvents = (eventRows?.results ?? []).flatMap(row => {
-            try { return [JSON.parse(row.payload_json)]; } catch { return []; }
-          });
           scheduledProofSteps.push({
             ran: step?.ran === true,
             reportFound: Boolean(savedReport),
             heartbeatId,
             reportStatus: savedReport?.status ?? step?.heartbeatStatus ?? null,
             errorCount: Number.isSafeInteger(savedReport?.counts?.errors) ? savedReport.counts.errors : null,
-            errorEvents: storedEvents.filter(event => event.details?.error === true || event.details?.errorCode || ['error-detected','worker-step-failed','notification-inbox-unavailable','profile-check-unavailable','research-profile-failed','research-profile-execution-failed'].includes(event.type)).map(event => ({ type: event.type, reason: event.details?.reason, errorCode: event.details?.errorCode, errorDescription: event.details?.errorDescription })),
             publicWrites: Number.isFinite(Number(step?.publicWrites)) ? Number(step.publicWrites) : 0
           });
         }
