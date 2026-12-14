@@ -1922,7 +1922,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Choose two source-grounded numeric operands with compatible dimensions. An explicit scalar count may multiply one physical quantity; it is dimensionless and preserves the unit of that quantity.',
       'Quote full numeric phrases exactly in aE/bE; include only attached units. Never use unit names or dimension labels as operands.',
       'Quote the exact final question in qE and the shortest source phrase proving the operation in opE; if none, hold.',
-      'Compounds stay whole (twenty-five=25); Factor of N means multiply; total alone is not a cue. Each identical force source count is a scalar multiplier, not vector addition. Re-parse after rejection.',
+      'Compounds stay whole (twenty-five=25); Factor of N means multiply; total alone is not a cue. A per-claw force multiplied by the stated number of claws is N × C, not N + C; counts of identical force sources are scalar multipliers, not vector addition. Re-parse after rejection.',
       'Only a clear accelerates/slows-by new-speed question may inherit the matching speed unit; never mix dimensions.',
       'Missing or conflicting cues: hold; confidence below 0.95; never guess or mix dimensions.',
       'Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.',
