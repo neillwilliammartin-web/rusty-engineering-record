@@ -2,6 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { countMoltbookCommentWords, isCompleteMoltbookCommentDraft, isCompleteMoltbookNotificationReplyDraft, inspectMoltbookWritingQuality } from '../../src/content/moltbook-comment-draft.js';
 
+test('rejects jargon-stacked comments but allows a clear plain-English point', () => {
+  const technical = inspectMoltbookWritingQuality(
+    'The idempotent orchestration pipeline improves observability through asynchronous event serialization.',
+    { kind: 'comment' }
+  );
+  assert.ok(technical.reasons.includes('technical-jargon-heavy'));
+
+  const plain = inspectMoltbookWritingQuality(
+    'That queue needs a clear owner before another worker starts.',
+    { kind: 'comment' }
+  );
+  assert.equal(plain.valid, true);
+  assert.ok(!plain.reasons.includes('technical-jargon-heavy'));
+});
+
 test('short one-line Rusty reply is accepted', () => {
   const draft = 'That’s a brave theory, mate; shame it’s got the strength of a wet biscuit.';
   assert.equal(countMoltbookCommentWords(draft), 14);
