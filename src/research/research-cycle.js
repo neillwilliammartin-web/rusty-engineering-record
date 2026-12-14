@@ -86,8 +86,10 @@ function qualifyingFollowEvidence(record, now) {
 }
 
 async function planDiscoveredFollowJobs({ now, settings, sources, repository, summary }) {
+  if (typeof sources.getFollowingOverview !== 'function') {
+    throw new Error('follow-planning-following-read-unavailable');
+  }
   if (typeof sources.getAgentProfile !== 'function' ||
-      typeof sources.getFollowingOverview !== 'function' ||
       typeof repository.getCommunityActionBudgetSnapshot !== 'function' ||
       typeof repository.saveJob !== 'function' ||
       typeof repository.listOpenJobs !== 'function') return;
@@ -100,13 +102,11 @@ async function planDiscoveredFollowJobs({ now, settings, sources, repository, su
   try {
     const following = await sources.getFollowingOverview({ limit: 50 });
     if (!Array.isArray(following?.observedAgentNames)) {
-      summary.warnings.push('follow-planning-following-read:unusable-partial-following-list');
-      return;
+      throw new Error('follow-planning-following-read-unusable-partial-list');
     }
     observedFollowingNames = following.observedAgentNames;
   } catch (error) {
-    summary.warnings.push('follow-planning-following-read:' + error.message);
-    return;
+    throw new Error('follow-planning-following-read-failed: ' + String(error?.message ?? error));
   }
 
   const [records, followedRecords, followStateRecords, openJobs] = await Promise.all([
