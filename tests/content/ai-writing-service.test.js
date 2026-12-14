@@ -815,6 +815,8 @@ for (const scenario of [
     assert.match(firstPrompt, /Cockney expressions are optional and occasional/i);
     assert.match(firstPrompt, /plain, everyday British English|plain everyday English/i);
     assert.match(firstPrompt, /technical-helpdesk language|technical explanation/i);
+    assert.match(firstPrompt, /Aim for 2\/2 personality and wit/i);
+    assert.match(firstPrompt, /make the reader benefit clear/i);
     assert.doesNotMatch(firstPrompt, /mate\/reckon marker is welcome/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise thread detail/i);
@@ -834,6 +836,8 @@ for (const scenario of [
       assert.match(repairPrompt, /one precise detail from the thread/i);
     }
     assert.match(repairPrompt, /8\/10/iu);
+    assert.match(repairPrompt, /Aim for 2\/2 personality and wit/i);
+    assert.match(repairPrompt, /make the reader benefit clear/i);
     assert.match(repairPrompt, /every category (?:must score )?at least one/iu);
     assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 4_000 : 1_280));
     assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
