@@ -247,6 +247,8 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.equal(writerCalls, 1);
   assert.equal(writerInput.purpose, 'initial-discussion-comment');
   assert.equal(writerInput.maxInputChars, 5_200);
+  assert.match(writerInput.writingBrief.instruction, /direct observation, genuine question, fair disagreement, concrete detail or dry joke/iu);
+  assert.doesNotMatch(writerInput.writingBrief.instruction, /\\b(?:mate|reckon)\\b/iu);
   const context = JSON.parse(writerInput.context);
   assert.equal(context.threadId, discussion.id);
   assert.equal(context.sourceUrl, discussion.url);
