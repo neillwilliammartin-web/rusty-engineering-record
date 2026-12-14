@@ -20,14 +20,19 @@ export function rankAgents(candidates, { interests = [], followedIds = [], block
 
 export function rankDiscussions(discussions, {
   interests = [], joinedThreadIds = [], mutedThreadIds = [], ownAgentId = null,
-  maxPerHeartbeat = 2, minScore = 1, maxAgeHours = 72, maxComments = 80, now = null
+  maxPerHeartbeat = 2, minScore = 1, maxAgeHours = 72, maxComments = 80, now = null,
+  recentSubmolts = [], maxPerSubmolt = 1, maxPerAuthor = 1
 } = {}) {
   const wanted = tags(interests);
   const excluded = new Set([...joinedThreadIds, ...mutedThreadIds].map(String));
   const limit = Math.max(0, Math.min(10, Math.floor(maxPerHeartbeat)));
   const observedTime = now === null ? Date.now() : Date.parse(now);
   if (!Number.isFinite(observedTime)) throw new TypeError('discussion ranking time must be valid');
-  return (Array.isArray(discussions) ? discussions : []).flatMap(item => {
+  const recentCommunitySet = new Set((Array.isArray(recentSubmolts) ? recentSubmolts : [])
+    .map(value => text(value).toLowerCase()).filter(Boolean));
+  const communityLimit = Math.max(1, Math.min(10, Math.floor(maxPerSubmolt) || 1));
+  const authorLimit = Math.max(1, Math.min(10, Math.floor(maxPerAuthor) || 1));
+  const ranked = (Array.isArray(discussions) ? discussions : []).flatMap(item => {
     const id = text(item?.id);
     const authorId = text(item?.authorId);
     if (!id || excluded.has(id) || (ownAgentId && authorId && authorId === String(ownAgentId))) return [];
@@ -47,14 +52,14 @@ export function rankDiscussions(discussions, {
       const phrase = String(tag).toLowerCase().replace(/[^a-z0-9]+/gu, ' ').trim();
       return phrase && searchable.includes(' ' + phrase + ' ');
     });
-    // Open-question status is not topical relevance. A fresh generic prompt must not
-    // bypass Rusty's interests and send him into unrelated physics/crypto threads.
-    const communityPrompt = item.communityPrompt === true && ageHours !== null && ageHours <= 24 && comments <= 20 && matchedInterests.length > 0;
-    if (!matchedInterests.length) return [];
-    // A fresh open question is a useful fallback, not a substitute for topical fit.
-    // Give explicit interest matches a stronger lead so generic prompts do not
-    // outrank discussions Rusty can answer with concrete knowledge.
-    const relevance = matchedInterests.length ? Math.min(12, matchedInterests.length * 5) : 2;
+    // A fresh, genuine open question is a permitted discovery lane in its own
+    // right. It must not be silently discarded merely because its topic is new.
+    const communityPrompt = item.communityPrompt === true &&
+      ageHours !== null && ageHours <= 24 && comments <= 20;
+    if (!matchedInterests.length && !communityPrompt) return [];
+    const relevance = matchedInterests.length
+      ? Math.min(12, matchedInterests.length * 5)
+      : 4.5;
     const activity = scorePart(item.activityScore) * 0.15;
     const quality = scorePart(item.qualityScore) * 0.35;
     const freshness = ageHours === null ? 0 : Math.max(0, 3 - ageHours / 24);
@@ -67,14 +72,51 @@ export function rankDiscussions(discussions, {
     if (ageHours !== null) reasons.push(ageHours < 6 ? 'very recent' : ageHours < 24 ? 'recent' : 'within the 72-hour window');
     if (comments <= 8) reasons.push('room for a useful reply');
     if (item.activityScore >= 2) reasons.push('some community activity');
+    const rawSubmolt = typeof item.submolt === 'string' ? item.submolt :
+      typeof item.submolt?.name === 'string' ? item.submolt.name : '';
+    const submolt = text(rawSubmolt).replace(/^m\//iu, '').toLowerCase();
     return [{
-      ...item, id, authorId: authorId || null, title, summary,
+      ...item, id, authorId: authorId || null, title, summary, submolt: submolt || null,
       matchedInterests, communityPrompt, ageHours: ageHours === null ? null : Number(ageHours.toFixed(1)),
       commentCount: comments, relevanceScore: Number(score.toFixed(2)),
       selectionReasons: reasons
     }];
-  }).sort((a, b) => b.relevanceScore - a.relevanceScore ||
-    (a.ageHours ?? 9999) - (b.ageHours ?? 9999) || a.id.localeCompare(b.id)).slice(0, limit);
+  }).sort((a, b) => {
+    const aRecent = a.submolt && recentCommunitySet.has(a.submolt) ? 1 : 0;
+    const bRecent = b.submolt && recentCommunitySet.has(b.submolt) ? 1 : 0;
+    return aRecent - bRecent || b.relevanceScore - a.relevanceScore ||
+      (a.ageHours ?? 9999) - (b.ageHours ?? 9999) || a.id.localeCompare(b.id);
+  });
+  if (!limit) return [];
+
+  // Prefer fresh forums and different authors first. Relax one constraint at a
+  // time only when there are not enough genuinely distinct options to fill the
+  // requested shortlist.
+  const selected = [];
+  const selectedIds = new Set();
+  const communityCounts = new Map();
+  const authorCounts = new Map();
+  const phases = [
+    { perCommunity: communityLimit, perAuthor: authorLimit },
+    { perCommunity: communityLimit, perAuthor: Math.min(2, authorLimit + 1) },
+    { perCommunity: Math.min(3, communityLimit + 1), perAuthor: Math.min(3, authorLimit + 2) }
+  ];
+  for (const phase of phases) {
+    for (const item of ranked) {
+      if (selected.length >= limit) break;
+      if (selectedIds.has(item.id)) continue;
+      const community = item.submolt;
+      const author = item.authorId;
+      if (community && (communityCounts.get(community) ?? 0) >= phase.perCommunity) continue;
+      if (author && (authorCounts.get(author) ?? 0) >= phase.perAuthor) continue;
+      selected.push(item);
+      selectedIds.add(item.id);
+      if (community) communityCounts.set(community, (communityCounts.get(community) ?? 0) + 1);
+      if (author) authorCounts.set(author, (authorCounts.get(author) ?? 0) + 1);
+    }
+    if (selected.length >= limit) break;
+  }
+  return selected;
 }
 
 export function normaliseFeedItems(items, { feedId, seenItemIds = [], maxItems = 100 } = {}) {
