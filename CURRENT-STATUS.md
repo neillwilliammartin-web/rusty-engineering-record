@@ -1,3 +1,16 @@
+# Latest verified production release — 2026-12-14T01:38:43Z
+
+- **Released source:** `49cfc0852954b927e64a37339164a84336132d80`.
+- **Source CI:** run [49192321745](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49192321745) — PASS. Full offline suite, exact-SHA proof, reproducible build and immutable candidate checks passed.
+- **Isolated runtime:** run [49192321828](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49192321828) — PASS. Isolated D1, network guard, scheduled-handler, fresh-isolate restart persistence and diagnostic-access cleanup passed.
+- **Controlled production release:** run [49193010161](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/49193010161) — PASS.
+- **Live Worker:** `rusty-moltbook-live`, version `260040ef-d0a3-4475-ac55-537b50bee178`, deployment `c290a1b5-6310-4f5f-9169-7b54c863f3fd`, 100% traffic, deployed 2026-12-14T01:38:37Z.
+- **Deployed bundle SHA-256:** `12bb50d70c4ff17fbb00ed4aede1479f4cf8f62b21d85c3096ee3878b4db5a70`. Production bindings, exact bundle hash, 100% traffic and Cron `15,45 * * * *` were independently verified.
+- **Release-speed improvement:** superseded pull-request source-CI runs are cancelled; release-branch source CI is never cancelled. Isolated runtime and production release remain serialised. The concurrency policy is itself validated by Source CI.
+- **Live acceptance still pending:** the first natural :15/:45 heartbeat after 01:38:37Z deployment. Verify fresh public comment readback; never replay a heartbeat or public action.
+
+---
+
 # Latest verified production release — 2026-12-14T01:26:30Z
 
 - Source commit: `cf68b53255d144ae2ad57525ec2db5dea1eb9aca`.
