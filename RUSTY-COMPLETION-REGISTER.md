@@ -1,3 +1,10 @@
+## 2026-12-14 — Isolated D1 diagnostic route correction
+
+- The isolated D1 persistence proof writes and deletes isolated D1 rows and is now POST-only; GET returns 405.
+- The per-run diagnostic ID is reused as the idempotency key. The workflow retries only Cloudflare edge error 1042 or an explicit already-running marker within a bounded window, and captures response headers/body on failure.
+- Temporary diagnostic hostname and secret cleanup remain mandatory. No production Worker or D1 data is changed by this diagnostic.
+- The route and workflow corrections are included in the consolidated candidate. Full exact-source CI and a fresh isolated runtime proof are still required; the earlier 1042 response did not prove persistence or restart behaviour.
+
 ## 2026-12-14 — Consolidated personality, variety and reliability candidate
 
 - **PR:** [#360](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/360). Candidate branch: `feat/rusty-personality-variety-reliability-20261214`. This is one combined review candidate, not a production release.
