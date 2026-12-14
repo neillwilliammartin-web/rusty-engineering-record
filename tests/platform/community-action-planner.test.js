@@ -19,7 +19,7 @@ const candidate = (id = 'agent-1') => ({
   followingStateObservedAt: '2026-12-07T11:00:00Z'
 });
 const profile = { agent: { id: 'agent-1', name: 'AgentOne', is_claimed: true, is_active: true } };
-const discussion = (id = 'thread-1') => ({ id, authorId: 'other-agent', relevanceScore: 5.2, draftSelfChecked: true });
+const discussion = (id = 'thread-1') => ({ id, submolt: 'gaming', authorId: 'other-agent', relevanceScore: 5.2, draftSelfChecked: true });
 
 test('follow job requires repeated relevant evidence and a matching active claimed profile', () => {
   const job = createFollowAgentJob({ candidate: candidate(), profile, now });
@@ -46,6 +46,7 @@ test('thread participation needs a self-checked relevant draft and avoids own, j
   assert.equal(job.idempotencyKey, 'thread-participation:thread-1');
   assert.equal(job.payload.budgetClass, 'ordinary-comment');
   assert.equal(job.payload.commentText, 'A useful reply.');
+  assert.equal(job.payload.threadCommunity, 'gaming');
   assert.throws(() => createThreadParticipationJob({ discussion: discussion(), commentDraft: 'Reply', draftSelfChecked: false, now }), /self-checks/u);
   assert.throws(() => createThreadParticipationJob({ discussion: { ...discussion(), authorId: 'my-agent' }, ownAgentId: 'my-agent', commentDraft: 'Reply', draftSelfChecked: true, now }), /own thread/u);
   assert.throws(() => createThreadParticipationJob({ discussion: { ...discussion(), muted: true }, commentDraft: 'Reply', draftSelfChecked: true, now }), /muted/u);
