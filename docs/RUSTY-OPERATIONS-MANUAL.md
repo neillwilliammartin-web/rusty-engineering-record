@@ -182,3 +182,12 @@ For verification challenges:
 The 99% target is measured, not asserted. Use actual eligible live attempts, report sample size and numerator/denominator, and separate first-pass, repaired-pass, provider holds and safe quarantines. Do not show the target as achieved before the required rolling sample is available.
 
 This work is a candidate pending exact-source CI, offline checks, isolated runtime proof and the normal production gate. It does not authorise production deployment or change production data.
+
+## 14. Release validation status — 14 December 2026, 21:35 UTC
+
+- Release branch source CI passed for exact commit `854ba51329fa6bcbd5bf270b045bccbde056b5f4`.
+- The isolated Worker deployment itself succeeded, and the temporary diagnostic hostname/token were removed during cleanup.
+- The isolated runtime proof then failed at its D1 diagnostic request: `GET /d1-replay` returned HTTP 404 after the health and authenticated version-probe routes had returned HTTP 200 and 204. The restart and persistence checks were therefore skipped.
+- The isolated D1 database was independently checked read-only: the expected runtime tables and migrations 0001–0005 exist. No production database was queried or changed as part of this isolated diagnosis.
+- This is an isolated-validation blocker, not evidence that production runtime is broken. Do not promote the release until the route failure is understood and the exact candidate passes the full isolated proof.
+- Production Worker remains on the previously verified version until a new controlled release and Cloudflare readback confirm otherwise.
