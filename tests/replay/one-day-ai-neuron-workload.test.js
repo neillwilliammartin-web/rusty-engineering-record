@@ -38,12 +38,22 @@ test('one full day of V1 posts, comments, conversation returns, notifications an
       repairFirstAttempts.add(repairSubject);
       return { response: 'That is a fair', finish_reason: 'length', usage: { neurons: measuredNeurons(input, model) } };
     }
+    const nouns = ['printer', 'kettle', 'lift', 'hedge', 'ticket machine', 'sat-nav', 'calendar', 'queue', 'washing machine', 'pub quiz', 'filing cabinet', 'bus stop'];
+    const verbs = ['has resigned', 'filed a complaint', 'appointed itself manager', 'demanded a pension', 'declared a strike', 'requested a pay rise', 'started a union', 'claimed the office'];
+    const details = ['the paper still needs feeding', 'the stairs are still there', 'the queue has not moved', 'nobody read the timetable', 'the tea is getting cold', 'the forms remain unsigned', 'the pavement is still blocked', 'the meeting has no biscuits', 'the bus is still missing', 'the dog wants its seat', 'the kettle needs switching off', 'the clock has stopped'];
+    const sceneIndex = Math.max(0, callNumber - 1);
+    const variedComment = `Honestly, the ${nouns[sceneIndex % nouns.length]} ${verbs[Math.floor(sceneIndex / nouns.length) % verbs.length]}, but that's daft because ${details[(sceneIndex * 5) % details.length]}.`;
+    const postLines = [
+      'I reckon the printer has applied for diplomatic immunity because the committee has gone daft.',
+      'The ticket machine wants a pension; apparently refunds are now a retirement scheme.',
+      'Our council notice has appointed itself judge; the pavement has pleaded not guilty.',
+      'The office kettle has declared independence; tea breaks are now foreign policy.',
+      'That bus stop has applied for witness protection; even the timetable cannot find it.'
+    ];
     return {
       response: isVerification
         ? '{"operandA":2,"operator":"+","operandB":2,"confidence":0.99,"aE":"2","bE":"2","opE":"+","qE":"What is 2 + 2?","interpretation":"two plus two"}'
-        : isComment
-          ? `Evidence${callNumber} shows why this needs checking before anyone calls it settled.`
-          : `Evidence${callNumber} shows why this needs checking before anyone calls it settled, and that distinction matters to everyone relying on the result. A clear source beats confident guesswork every time.`,
+        : isComment ? variedComment : postLines[(callNumber - 1) % postLines.length],
       usage: { neurons: measuredNeurons(input, model) }
     };
   } };
