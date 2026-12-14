@@ -985,7 +985,7 @@ function finiteOperand(value) {
 const OPERATION_CUES = Object.freeze({
   '+': /(?:receiv\w*more|plus|ad(?:s|ed|ing)?|sum|altogether|inall|combined|increaseby|increasesby|increasingby|increasedby|gain|gains|gained|accelerateby|acceleratesby|acceleratedby|acceleratingby|speedupby|speedsupby|increasespeedby|boostsby|boostsvelocityby|boostsvelawciteby|boostsvelawciteeby|boostsvelawciteby|booostsvelawciteeby|samedirection)/u,
   '-': /(?:minus|subtract|subtracts|subtracted|subtracting|takenaway|grabs?away|slowsby|reducedby|reduces(?:the)?forceby|reduces|reducespeedby|reducesspeedby|reducesspedby|reducingspeedby|decreasedby|lose|loses|lost|losing|removed|left|remaining|difference|oppositedirection)/u,
-  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|multiplication|product(?:of)?|factorof|forcedistance|triple|triples|tripled|tripling|uses?twoclaw(?:s)?|pushtogether)/u,
+  '*': /(?:times|multipliedby|multiplies(?:by)?|multiply|multiplication|product(?:of)?|factorof|forcedistance|triple|triples|tripled|tripling|uses?twoclaw(?:s)?)/u,
   '/': /(?:dividedby|quotient|over)/u
 });
 const OPERATOR_INFERENCE_CUES = Object.freeze({
@@ -2083,7 +2083,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Use two finite numeric operands grounded in the source. Quote full numeric phrases exactly in aE/bE despite OCR noise; include attached units or counted nouns. Never use unit names or dimension labels as operands.',
       'Quote the exact final question in qE. In opE quote only the source words or symbol proving +, -, * or /. Use complete operation phrases/symbols only; ignore names/OCR/partial words; hold conflicts.',
       'Addition/subtraction require compatible dimensions; multiplication may combine two explicitly quoted units only when the final question asks for their product. An explicit scalar count may multiply one physical quantity.',
-      'A count of identical force sources is a scalar multiplier, not vector addition. If each lobster has N newtons of claw force and M lobsters push together, derive N × M only when the source explicitly says the sources are identical and asks for total force.',
+      'A count of identical force sources is a scalar multiplier, not vector addition. Count only the same named source; different source nouns are not interchangeable. If each lobster has N newtons of claw force and M lobsters push together, derive N × M only when the source explicitly says the sources are identical and asks for total force.',
       'Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.',
       'Compounds stay whole (twenty-five=25); Factor of N means multiply; total alone is not an operation cue. Quote “thirty two”, not 32.',
       'Only a unitless accelerates/slows-by amount may inherit the established speed unit; never convert an explicitly stated distance unit into speed.',
