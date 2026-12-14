@@ -352,7 +352,8 @@ test('heartbeat proof keeps notification inbox read failures and bounded retry c
   assert.deepEqual(report.proof.notificationReadFailures, [{
     at: '2026-12-13T11:15:30.000Z',
     reason: 'moltbook-notifications-read-failed',
-    errorCode: 'CONNECTION_FAILED',
+    errorCode: 'RST-NET-001',
+    sourceErrorCode: 'CONNECTION_FAILED',
     errorStatus: null,
     failureCategory: 'network',
     errorEndpoint: '/api/v1/notifications',
