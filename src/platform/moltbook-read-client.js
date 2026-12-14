@@ -123,8 +123,8 @@ export function createMoltbookReadClient({
   timeoutMs = DEFAULT_TIMEOUT_MS,
   maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES,
   // The retry loop below is GET-only; keep its default ceiling aligned with validation.
-  connectionRetries = 2,
-  retryDelayMs = 200
+  connectionRetries = 3,
+  retryDelayMs = 250
 } = {}) {
   const key = requiredText(apiKey, 'apiKey', 512);
   if (typeof fetchImpl !== 'function') throw new TypeError('fetchImpl must be a function');
@@ -134,8 +134,8 @@ export function createMoltbookReadClient({
   if (!Number.isInteger(maxResponseBytes) || maxResponseBytes < 1_024 || maxResponseBytes > 5_000_000) {
     throw new TypeError('maxResponseBytes must be between 1024 and 5000000');
   }
-  if (!Number.isInteger(connectionRetries) || connectionRetries < 0 || connectionRetries > 2) {
-    throw new TypeError('connectionRetries must be between 0 and 2');
+  if (!Number.isInteger(connectionRetries) || connectionRetries < 0 || connectionRetries > 3) {
+    throw new TypeError('connectionRetries must be between 0 and 3');
   }
   if (!Number.isInteger(retryDelayMs) || retryDelayMs < 0 || retryDelayMs > 2_000) {
     throw new TypeError('retryDelayMs must be between 0 and 2000');
@@ -173,11 +173,12 @@ export function createMoltbookReadClient({
           });
         }
         const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
-        // This client only performs idempotent GETs. Retry transient
-        // connection failures at most twice, but never retry timeouts or HTTP denials.
-        if (!timedOut && retryAttempts < connectionRetries) {
+        // GET is idempotent: retry transient connection failures and timeouts.
+        // Redirects and HTTP denials are not retried; writes use a separate client.
+        if (retryAttempts < connectionRetries) {
           retryAttempts += 1;
-          if (retryDelayMs > 0) await new Promise(resolve => setTimeout(resolve, retryDelayMs));
+          const delay = Math.min(2_000, retryDelayMs * (2 ** (retryAttempts - 1)));
+          if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
           continue;
         }
         throw new MoltbookReadError(timedOut ? 'Moltbook read timed out.' : 'Moltbook read could not connect.', {
