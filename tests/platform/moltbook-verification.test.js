@@ -655,7 +655,7 @@ test('challenge solver verifies only an explicitly repeated identical force sour
     assert.match(prompt, /In opE quote only the source words or symbol proving/u);
     assert.match(prompt, /valid only for the same named source/iu);
     assert.ok(prompt.includes('Keep compound numbers whole (twenty-five=25)'));
-    assert.match(prompt, /Separate force vectors require explicit same\/opposite direction; scalar counts of identical sources do not/u);
+    assert.match(prompt, /Separate force vectors need explicit same\/opposite direction; identical-source counts do not/u);
   }
 });
 
