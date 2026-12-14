@@ -464,7 +464,7 @@ test('preserves endpoint and retry count when both read-only connection retries 
   assert.equal(calls, 3);
 });
 
-test('does not retry timeouts or HTTP authorization denials', async () => {
+test('retries transient timeouts but never retries HTTP authorization denials', async () => {
   let timeoutCalls = 0;
   const timeoutClient = createMoltbookReadClient({
     apiKey: 'secret',
@@ -480,10 +480,10 @@ test('does not retry timeouts or HTTP authorization denials', async () => {
     assert.equal(error.code, 'TIMEOUT');
     assert.equal(error.failureCategory, 'timeout');
     assert.equal(error.endpoint, '/api/v1/home');
-    assert.equal(error.retryAttempts, 0);
+    assert.equal(error.retryAttempts, 3);
     return true;
   });
-  assert.equal(timeoutCalls, 1);
+  assert.equal(timeoutCalls, 4);
 
   let deniedCalls = 0;
   const deniedClient = createMoltbookReadClient({
