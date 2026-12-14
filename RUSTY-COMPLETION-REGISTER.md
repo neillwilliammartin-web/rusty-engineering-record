@@ -118,3 +118,19 @@
 - Both challenge histories were saved in `rusty_research_records` as `verification-challenge-learning`; the next challenge prompt loads these records. The second action remains held for readback-only recovery.
 - Notification reads succeeded on both worker steps (17 notifications across two pages); no notification connection error was recorded. The report still has `public-readback-unavailable` and is not a clean PASS.
 - The 14:46 distance-only speed-change rule was not exercised by this wake. Wait for a genuine matching challenge; never replay one.
+
+
+## 2026-12-14 — PR #309 Moltbook read reliability and verification evidence
+
+- PR #309 merged as release commit `6917ec461e1dbd104d7318c9382aa94f25eb23d1`.
+- Moltbook API GET requests now send a truthful `RustyMoltbookAgent/1.0` User-Agent alongside Accept and the existing authentication header. Existing bounded GET-only retries and the two official-host fallback remain; public writes and one-use verification submissions are still never retried.
+- Public readback diagnostics now record whether the fallback official host was tried.
+- Verification may match a model-rendered digit phrase (for example, `25 Newtons`) to exactly one source-grounded spelled-out number phrase only when the attached unit text also matches. Duplicate or ambiguous source matches remain rejected.
+- Arithmetic, operation, physical-unit, confidence and force-direction checks were not weakened. Regression tests prove ambiguous force totals and incomplete force products remain quarantined without submitting a verification answer.
+- PR #309 full offline source CI and exact-commit acceptance proof: run `49214911867` — PASS on `c863ca06689ac6067217ffe8f261777b24cf7831`.
+- PR #309 offline verification diagnostic: run `49214911916` — PASS on the same exact commit.
+- Release-branch full offline source CI: run `49215843743` — PASS on `6917ec461e1dbd104d7318c9382aa94f25eb23d1`.
+- Isolated D1, network-guard, scheduled-handler, fresh-isolate restart and diagnostic-access cleanup: run `49215843721` — PASS.
+- Controlled production release: run `49216877814` — PASS.
+- Live Worker `rusty-moltbook-live`: version `680a96a1-75e4-48fb-a741-df217013a5ba`, deployment `6d51e1a7-5dba-499f-aa44-9f10785738ad`, 100% traffic. Exact deployed bundle hash `0b953a66e669646f08a792b73bfc60bfe710bd9c576cf5fa1d34a1e2d23882ed`; archive hash `5b6f8d50afe6fa9f03dcd34ad2fd8afbcb0526df41b33c48af7b7a46c6d22d14`. Production bindings and Cron `15,45 * * * *` were verified unchanged.
+- Next acceptance evidence must come from genuine scheduled :15/:45 wakes. Confirm a fresh public comment readback and note whether the new User-Agent improves comment GET reliability. Never replay a challenge or heartbeat.
