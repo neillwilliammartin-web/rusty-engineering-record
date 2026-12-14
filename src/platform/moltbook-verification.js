@@ -1186,6 +1186,40 @@ function normalizeChallengeSolverOutput(value) {
   };
 }
 
+function deriveRepeatedForceSourceSolution(challengeText) {
+  const normalizedSource = normalizeEvidence(challengeText);
+  const question = deriveQuestionEvidence(challengeText);
+  const numberWords = [...new Set([...NUMBER_WORD_VALUES.keys()].map(normalizeEvidence))]
+    .sort((left, right) => right.length - left.length)
+    .map(word => word.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'));
+  const numberPattern = '(?:' + numberWords.join('|') + '|\\\\d+(?:\\\\.\\\\d+)?)';
+  const structure = new RegExp('each[a-z]*has(' + numberPattern +
+    ')newtons?clawforceand(' + numberPattern + ')lobster.*?pushtogether', 'u');
+  const match = structure.exec(normalizedSource);
+  if (!match || !question || !containsNoisyTerm(question, ['total']) ||
+      !containsNoisyTerm(question, ['force'])) return null;
+  const numberMatches = normalizedSource.match(new RegExp(numberPattern, 'gu')) ?? [];
+  if (numberMatches.length !== 2) return null;
+
+  const operandA = parseLeadingNumberEvidence(match[1]);
+  const operandB = parseLeadingNumberEvidence(match[2]);
+  if (!Number.isFinite(operandA) || operandA <= 0 ||
+      !Number.isFinite(operandB) || operandB <= 0 ||
+      !unitSignature('newtons').startsWith('*')) return null;
+
+  return {
+    operandA,
+    operandB,
+    operator: '*',
+    confidence: 0.99,
+    aE: match[1] + ' newtons',
+    bE: match[2] + ' lobster',
+    opE: 'push together',
+    qE: question,
+    _evidenceDerivedFromSource: true
+  };
+}
+
 function deriveGroundedEvidence(value, challengeText) {
   let item = obj(value);
   if (!item) return value;
@@ -1198,6 +1232,8 @@ function deriveGroundedEvidence(value, challengeText) {
   const source = normalizeEvidence(challengeText);
   const derivedQuestion = deriveQuestionEvidence(challengeText);
   const questionEvidence = derivedQuestion || existing.qE;
+  const repeatedForceSource = deriveRepeatedForceSourceSolution(challengeText);
+  if (repeatedForceSource) return { ...item, ...repeatedForceSource };
   const detectedOperations = Object.entries(OPERATOR_INFERENCE_CUES)
     .filter(([, pattern]) => operationCueMatches(pattern, challengeText))
     .map(([operator]) => operator);
@@ -1886,7 +1922,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Choose two source-grounded numeric operands with compatible dimensions. An explicit scalar count may multiply one physical quantity; it is dimensionless and preserves the unit of that quantity.',
       'Quote full numeric phrases exactly in aE/bE; include only attached units. Never use unit names or dimension labels as operands.',
       'Quote the exact final question in qE and the shortest source phrase proving the operation in opE; if none, hold.',
-      'Compounds stay whole (twenty-five=25); Factor of N means multiply; total alone is not a cue. Each identical force source count is a scalar multiplier, not vector addition: each source has N newtons and C sources push together means N × C. After rejection, re-parse the full challenge.',
+      'Compounds stay whole (twenty-five=25); Factor of N means multiply; total alone is not a cue. A count of identical force sources multiplies the per-source magnitude as a dimensionless scalar, not vector addition; each source has N newtons and C sources push together means N × C. Re-parse after rejection.',
       'Only a clear accelerates/slows-by new-speed question may inherit the matching speed unit; never mix dimensions.',
       'Missing or conflicting cues: hold; confidence below 0.95; never guess or mix dimensions.',
       'Separate force vectors require explicit same/opposite direction; scalar counts of identical sources do not.',
