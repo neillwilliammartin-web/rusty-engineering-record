@@ -110,19 +110,30 @@ export function validateIdeaBank(cards, { minimumCards = 300 } = {}) {
   return { valid: errors.length === 0, errors };
 }
 
-export function selectFreshIdea(cards, history = [], { maximumSimilarity = 0.64, excludedCardIds = [], theme = null, similarityHistoryLimit = 100 } = {}) {
+export function selectFreshIdea(cards, history = [], { maximumSimilarity = 0.64, excludedCardIds = [], theme = null, similarityHistoryLimit = 100, categoryHistoryLimit = 15 } = {}) {
   const excluded = new Set([...excludedCardIds, ...history.map((item) => item.cardId).filter(Boolean)]);
   if (!Number.isInteger(similarityHistoryLimit) || similarityHistoryLimit < 1) throw new TypeError('similarityHistoryLimit must be a positive integer');
+  if (!Number.isInteger(categoryHistoryLimit) || categoryHistoryLimit < 1) throw new TypeError('categoryHistoryLimit must be a positive integer');
   const preparedHistory = history.slice(0, similarityHistoryLimit).map(prepareFingerprint);
+  const recentCategories = history.slice(0, categoryHistoryLimit)
+    .map((item) => item?.creativeFingerprint?.category ?? item?.category)
+    .filter((category) => typeof category === 'string' && category.trim());
+  const categoryUseCounts = new Map();
+  for (const category of recentCategories) categoryUseCounts.set(category, (categoryUseCounts.get(category) ?? 0) + 1);
   const ranked = cards
     .filter((card) => !excluded.has(card.id))
     .filter((card) => !theme || card.postThemes?.includes(theme))
-    .map((card, index) => ({ card, index, repetitionScore: scorePrepared(prepareFingerprint(card), preparedHistory, maximumSimilarity) }))
+    .map((card, index) => ({
+      card, index,
+      categoryUseCount: categoryUseCounts.get(card.category) ?? 0,
+      repetitionScore: scorePrepared(prepareFingerprint(card), preparedHistory, maximumSimilarity)
+    }))
     .filter((item) => item.repetitionScore < maximumSimilarity)
-    .sort((a, b) => a.repetitionScore - b.repetitionScore || a.index - b.index);
+    .sort((a, b) => a.categoryUseCount - b.categoryUseCount ||
+      a.repetitionScore - b.repetitionScore || a.index - b.index);
   if (!ranked.length) return null;
-  const { card, repetitionScore } = ranked[0];
-  return { card, repetitionScore };
+  const { card, repetitionScore, categoryUseCount } = ranked[0];
+  return { card, repetitionScore, categoryUseCount };
 }
 
 export function createLearningLedger() {
