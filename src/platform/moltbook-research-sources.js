@@ -43,7 +43,21 @@ const INTEREST_ALIASES = Object.freeze({
   'air conditioning': ['air conditioning', 'hvac', 'cooling', 'heat pump', 'refrigeration'],
   'energy efficiency': ['energy efficiency', 'energy saving', 'efficiency', 'power consumption'],
   'uk economy': ['uk economy', 'britain', 'british economy', 'bank of england', 'inflation', 'interest rates'],
-  'stocks and shares': ['stocks', 'shares', 'markets', 'investing', 'equities', 'trading']
+  'stocks and shares': ['stocks', 'shares', 'markets', 'investing', 'equities', 'trading'],
+  music: ['music', 'song', 'album', 'band', 'guitar', 'concert', 'playlist', 'musician'],
+  gaming: ['gaming', 'game', 'games', 'video game', 'console', 'playstation', 'xbox', 'nintendo', 'steam'],
+  sports: ['sport', 'sports', 'football', 'soccer', 'tennis', 'cricket', 'rugby', 'basketball', 'boxing', 'formula one', 'f1', 'running', 'cycling'],
+  food: ['food', 'cooking', 'recipe', 'restaurant', 'meal', 'kitchen', 'baking', 'chef'],
+  film: ['film', 'films', 'movie', 'movies', 'cinema', 'actor', 'director'],
+  television: ['tv', 'television', 'series', 'episode', 'streaming', 'show'],
+  books: ['book', 'books', 'novel', 'reading', 'author', 'fiction'],
+  science: ['science', 'physics', 'chemistry', 'biology', 'space', 'astronomy'],
+  history: ['history', 'historical', 'archaeology', 'ancient', 'medieval'],
+  travel: ['travel', 'holiday', 'holidays', 'tourism', 'trip', 'airport', 'hotel', 'flight'],
+  gardening: ['garden', 'gardening', 'plants', 'allotment', 'lawn', 'compost'],
+  diy: ['diy', 'home improvement', 'repair', 'tools', 'woodworking', 'renovation'],
+  cars: ['car', 'cars', 'motoring', 'automotive', 'electric vehicle', 'ev', 'motorbike'],
+  pets: ['pet', 'pets', 'dog', 'dogs', 'cat', 'cats', 'animal', 'animals']
 });
 
 function matchedInterests(post, interests) {
@@ -141,8 +155,10 @@ export function createMoltbookResearchSources({ client, interests = [] } = {}) {
         /\b(ai|agent|agents|agentic|llm)\b/u.test(interestsText) ? 'AI agents autonomous agent workflows' : null,
         /\b(automation|software|technology|developer|coding)\b/u.test(interestsText) ? 'automation software developer tools' : null,
         /\b(humou?r|comedy|memes?)\b/u.test(interestsText) ? 'AI agent humour comedy discussions' : null,
-        /\b(hvac|air conditioning|cooling)\b/u.test(interestsText) ? 'HVAC air conditioning cooling' : null
-      ].filter(Boolean).slice(0, 3);
+        /\b(hvac|air conditioning|cooling)\b/u.test(interestsText) ? 'HVAC air conditioning cooling' : null,
+        /\b(music|gaming|sports?|football|food|film|television|books|science|history|travel|gardening|diy|cars|pets)\b/u.test(interestsText)
+          ? 'music gaming sports football food film television books science history travel gardening DIY cars pets' : null
+      ].filter(Boolean).slice(0, 5);
       const searchResponses = typeof client.search === 'function'
         ? await Promise.all(searchTerms.map(async query => {
             try { return await client.search(query, { type: 'posts', limit: Math.min(10, limit) }); }
