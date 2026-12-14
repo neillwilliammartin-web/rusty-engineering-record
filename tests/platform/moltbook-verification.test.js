@@ -1553,7 +1553,7 @@ test('verification AI output has enough room for complete JSON and requests nume
   assert.match(captured.input.messages[0].content, /finite source-grounded numeric operands/u);
   assert.match(captured.input.messages[0].content, /no nested objects/iu);
   assert.match(captured.input.messages[0].content, /including attached units or counted nouns/u);
-  assert.match(captured.input.messages[0].content, /quote each full number phrase verbatim.*attached units or counted nouns/iu);
+  assert.match(prompt, /quote each full number phrase verbatim.*attached units or counted nouns/iu);
 });
 
 test('normalises unambiguous Workers AI scalar and evidence wrappers without weakening local checks', async () => {
