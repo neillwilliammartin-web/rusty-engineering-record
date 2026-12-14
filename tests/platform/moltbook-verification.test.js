@@ -1973,6 +1973,9 @@ test('replays the exact noisy centimetres-per-second challenge captured from liv
   assert.equal(submissions, 1);
   assert.equal(submittedAnswer, '30.00');
   assert.ok(savedLearningRecord);
+  assert.equal(savedLearningRecord.challengeReliabilityClass, 'passed');
+  assert.equal(savedLearningRecord.challengeSloEligible, true);
+  assert.equal(savedLearningRecord.challengeSloVersion, 1);
   assert.equal(savedLearningRecord.solverAttempts[0].unitDiagnostics.source, '*centimetre|/second');
   assert.equal(savedLearningRecord.solverAttempts[0].unitDiagnostics.operandA, '*centimetre|/second');
   assert.equal(savedLearningRecord.solverAttempts[0].unitDiagnostics.operandB, '*centimetre|/second');
