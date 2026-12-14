@@ -91,6 +91,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-originality-needs-improvement': 'Push the angle beyond the obvious premise; use a fresh observation or different comic mechanism without changing the facts.',
   'editorial-specificity-needs-improvement': 'Anchor the sentence in one precise detail from this exact discussion; replace generic wording with the concrete subject or action.',
   'editorial-personality-needs-improvement': 'Make the line sound naturally like Rusty: a natural, dry British voice, cheeky and recognisable; Cockney expressions are optional and occasional, never a stock opener or forced marker.',
+  'technical-jargon-heavy': 'Rewrite in plain, conversational British English. Keep only essential specialist terms, explain them in everyday words, and remove jargon stacks or unexplained acronyms.',
   'editorial-reader-value-needs-improvement': 'Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread.',
   'editorial-wit-and-edge-needs-improvement': 'Make the point distinctive with a thread-specific dry observation or fair challenge when it fits; never force a joke.',
   'comment-not-grounded-in-thread': 'Read the actual parent discussion and reply to its point; never invent context or answer a different conversation.',
