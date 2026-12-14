@@ -583,16 +583,18 @@ test('repairs one ungrounded operation phrase from the unique explicit source cu
  assert.equal(out.verificationAttempts[2].acceptedByLocalChecks,true);
 });
 
-test('rejects evidence phrases that are not present in the actual puzzle', async () => {
+test('replaces an unsupported operand quote only with the unique source-grounded phrase', async () => {
  const unsupported={...s,aE:'ninety nine metres'};
+ const submissions=[];
  const h=createMoltbookVerificationHandler({apiKey:'k',clock:()=>Date.parse('2026-12-08T01:59:00Z'),
    solveChallenge:async()=>unsupported,
-   fetchImpl:async()=>{throw new Error('must not submit');}});
+   fetchImpl:async(_url,init)=>{submissions.push(JSON.parse(init.body));return response({success:true});}});
  const out=await h({success:true,data:{verification:c}});
- assert.equal(out.status,'uncertain');
- assert.equal(out.verified,false);
- assert.equal(out.decision,'fresh-challenge-required');
- assert.equal(out.reason,'challenge-solution-failed-local-checks');
+ assert.equal(out.status,'verified');
+ assert.equal(out.verified,true);
+ assert.equal(submissions.length,1);
+ assert.equal(submissions[0].answer,'15.00');
+ assert.ok(out.verificationAttempts.every(attempt=>attempt.acceptedByLocalChecks));
 });
 
 test('AI solver prompt includes the retired failure safeguards and asks for exact evidence', async () => {
@@ -1315,7 +1317,7 @@ test('recovers clear obfuscated Moltbook force and speed challenge patterns from
   }
 });
 
-test('Rusty gets one bounded correction pass using its own failed local-check lesson', async () => {
+test('Rusty recovers a unique source-grounded operand without an extra correction pass', async () => {
   const solverPasses = [];
   let saved = null;
   let submissions = 0;
@@ -1337,7 +1339,7 @@ test('Rusty gets one bounded correction pass using its own failed local-check le
   // Source-grounded evidence recovery already corrects this wording locally;
   // two independent parses are enough and no third AI correction is needed.
   assert.deepEqual(solverPasses.map(item => item.pass), [1, 2]);
-  assert.ok(solverPasses[2].previousFailures[0].solverAttempts[0].localCheckFailures.includes('operand-or-question-evidence-not-grounded'));
+  assert.equal(solverPasses.every(item => item.repairAttempt !== 1), true);
   assert.equal(out.verificationAttemptCount, 2);
   assert.equal(saved.solverAttempts.length, 2);
   assert.deepEqual(saved.verifiedInterpretation.solverPasses, [1, 2]);
