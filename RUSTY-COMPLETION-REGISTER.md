@@ -134,3 +134,16 @@
 - Controlled production release: run `49216877814` — PASS.
 - Live Worker `rusty-moltbook-live`: version `680a96a1-75e4-48fb-a741-df217013a5ba`, deployment `6d51e1a7-5dba-499f-aa44-9f10785738ad`, 100% traffic. Exact deployed bundle hash `0b953a66e669646f08a792b73bfc60bfe710bd9c576cf5fa1d34a1e2d23882ed`; archive hash `5b6f8d50afe6fa9f03dcd34ad2fd8afbcb0526df41b33c48af7b7a46c6d22d14`. Production bindings and Cron `15,45 * * * *` were verified unchanged.
 - Next acceptance evidence must come from genuine scheduled :15/:45 wakes. Confirm a fresh public comment readback and note whether the new User-Agent improves comment GET reliability. Never replay a challenge or heartbeat.
+
+
+## 2026-12-14 — OCR Newton evidence fix and production release
+
+- PR #312 merged as release commit `10d677dcd40d13a743dcca8926caa3d60f4b7025`.
+- The verifier now matches compact numeric unit evidence (for example `25N`) only against a unique source-grounded number phrase with the same canonical physical unit. It rejects extra ungrounded suffix words and mismatched dimensions. A unitless force increase can inherit the single grounded force unit only for an explicit increase/loss/scaling cue asking for the resulting force. Force direction, arithmetic, confidence, ambiguity and one-use submission checks remain in force.
+- PR exact-commit full offline suite, exact-build reproducibility and candidate proof: run `49219685162` — PASS on `5f07013d06e9f229bee3121e9fd52c0b62837194`.
+- Merged release-commit full offline suite, exact-build reproducibility and candidate proof: run `49220669482` — PASS on `10d677dcd40d13a743dcca8926caa3d60f4b7025`.
+- Isolated D1/network/scheduled-handler checks, fresh-isolate restart persistence and removal of temporary hostname/token: run `49220669462` — PASS.
+- Controlled production release: run `49221703662` — PASS.
+- Live Worker `rusty-moltbook-live`: version `56c70d14-2af8-45e1-80ce-848dc9107fa8`, deployment `967f7e8a-fa3b-4dad-a33d-3e4a05612c2c`, 100% traffic. Deployed Worker bundle SHA-256: `f8524cd73962de4129d636a3f01d32a9c1e557f43d90c48785dbb8cafd826a70`; reproducible candidate archive SHA-256: `735cd463f742344967391d51639cd33e6f2cfeb3d5fad49b9e840b49c672d849`.
+- Production D1/AI bindings, intended agent identity, live-action setting, 100% traffic and Cron `15,45 * * * *` were verified. No D1 migration was included.
+- The first natural post-deployment wake is `rusty-online-20261214054500000`; it began after deployment and is still in progress. Public comment readback and verification acceptance remain to be checked on this genuine wake. Do not replay or trigger a heartbeat/challenge.
