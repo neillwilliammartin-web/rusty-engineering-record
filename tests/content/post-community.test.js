@@ -13,6 +13,7 @@ test('scheduled post categories use only known topical Moltbook communities', ()
 test('unknown categories retain the configured default community', () => {
   assert.equal(selectPostCommunity({ category: 'local-government' }), 'general');
   assert.equal(selectPostCommunity({ category: 'food' }, 'town-square'), 'town-square');
+  assert.equal(selectPostCommunity({ category: 'TRANSPORT' }), 'travel');
 });
 
 test('invalid fallback community names safely use general', () => {
