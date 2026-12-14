@@ -2,7 +2,8 @@
 -- Keep original heartbeat_event payloads byte-for-byte unchanged; classifications
 -- live in a linked table so historical evidence is never rewritten.
 CREATE TABLE IF NOT EXISTS rusty_error_classifications (
-  event_record_id TEXT PRIMARY KEY,
+  event_record_id TEXT NOT NULL,
+  record_type TEXT NOT NULL DEFAULT 'heartbeat_event' CHECK (record_type='heartbeat_event'),
   heartbeat_id TEXT NOT NULL,
   error_code TEXT NOT NULL,
   error_description TEXT NOT NULL,
@@ -12,7 +13,8 @@ CREATE TABLE IF NOT EXISTS rusty_error_classifications (
   source_error_code TEXT,
   source_reason TEXT,
   classified_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (event_record_id) REFERENCES rusty_runtime_records(record_id)
+  PRIMARY KEY (record_type, event_record_id),
+  FOREIGN KEY (record_type, event_record_id) REFERENCES rusty_runtime_records(record_type, record_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_rusty_error_classifications_heartbeat
