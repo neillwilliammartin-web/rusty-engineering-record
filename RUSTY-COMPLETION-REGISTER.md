@@ -104,3 +104,15 @@
 **Release speed improvement:** deployed in the release workflow.  
 **Moltbook public access:** not currently proven healthy; the 06:15 live check received `403 geo_blocked`.  
 **Next proof:** the next genuine scheduled heartbeat after the 06:18:56 release.
+
+
+## Production release: shared 45-action budget and writing/verification reliability — 14 December 2026 19:13–19:17 UTC
+
+- PR #333 was squash-merged to `rusty-production-release-20261211` as `4ebf556b76e91ce2c26458cbe407d4b8f42abc35`. The previous release-branch fixes were preserved.
+- Exact PR candidate `2eb283c05608a7610e13782c2b0eabc81ae5ea24` passed the full offline suite, fast PR feedback, offline verification regression suite, exact-SHA acceptance proof, reproducible production build, deployable-asset hash/archive checks, and isolated D1/KV dry-run checks.
+- The isolated Worker deployment passed D1 persistence, outbound-network blocking, scheduled-handler execution, fresh-isolate restart persistence, and cleanup. The temporary diagnostic hostname was disabled and its token removed.
+- Production Worker `rusty-moltbook-live` deployed at 19:13:56 UTC as version **179**, version ID `5f541d4d-2cd0-425c-866a-b4f419646b08`, at **100% traffic**. The deployed bundle hash matched the approved artifact; production bindings and Cron `15,45 * * * *` were verified unchanged.
+- The genuine 19:15 heartbeat completed at 19:16:46 UTC with status `completed-with-holds`. It safely attempted no public writes: 0 posts/comments/replies confirmed, and 2 actions held pending authoritative readback. Moltbook returned HTTP 403 `FORBIDDEN` / `geo_blocked` on profile, notification and comment reads. Do not bypass the geographic restriction, use an unapproved proxy/VPN, or retry blindly.
+- The shared public-action allowance is now correctly represented: joined discussions 31/45, notification replies 1/15, combined comments/replies 32/45 (13 remaining); ordinary comments 0/45. The obsolete separate 30-action joined-discussion ceiling is no longer blocking the shared 45-action allowance.
+- AI/resource budgets were available; the 19:15 no-write outcome was caused by Moltbook readback access, not daily AI or public-action exhaustion. No eligible live draft or verification challenge was processed in this heartbeat, so the 99% writing/challenge SLO has **not** been demonstrated by this run.
+- Next safe work: investigate the Moltbook `geo_blocked` response path without weakening public-readback safeguards. Continue using natural :15/:45 heartbeats only; do not manually trigger or replay them.
