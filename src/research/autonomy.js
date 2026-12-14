@@ -84,7 +84,7 @@ export function rankDiscussions(discussions, {
   const limit = Math.max(0, Math.min(10, Math.floor(maxPerHeartbeat)));
   const observedTime = now === null ? Date.now() : Date.parse(now);
   if (!Number.isFinite(observedTime)) throw new TypeError('discussion ranking time must be valid');
-  return (Array.isArray(discussions) ? discussions : []).flatMap(item => {
+  const ranked = (Array.isArray(discussions) ? discussions : []).flatMap(item => {
     const id = text(item?.id);
     const authorId = text(item?.authorId);
     if (!id || excluded.has(id) || (ownAgentId && authorId && authorId === String(ownAgentId))) return [];
